@@ -1,0 +1,131 @@
+# Architecture Rule Catalog
+
+The central list of architecture fitness functions (ADR-0016). Each rule has a stable Rule ID, a description and the ADR it protects, and must have an automated test with both a positive case (valid code passes) and a negative case (a deliberate violation is caught).
+
+**Status of this catalog:** discovery phase. Every rule below is `Planned`; none is implemented or tested yet. A rule becomes `Enforced` only when its automated test, positive and negative, runs inside `pnpm verify`. Rules are added as each ADR is implemented. Rule IDs are never reused.
+
+Not every ADR has a rule. A decision about process is verified by a checklist or approval evidence instead, tracked in the Open Items Register: ADR-0017 (template adoption: OI-03, OI-28, OI-49, OI-55), ADR-0018 (privacy investigation: OI-01, OI-02; its artifact protection gate is rule DEC-023), ADR-0019 (legacy risk register: OI-05), ADR-0026 (migration rehearsal: OI-47; legacy retirement as separate work: OI-59) and ADR-0034 (sign-off: OI-58).
+
+Exceptions are not recorded here. They live in the central exception registry (location to be set when the foundation is built; see OI-57), each with rule ID, scope, owner, reason, ADR reference and review date.
+
+## Dependency rules
+
+What may import what.
+
+| Rule ID | Rule | ADR | Status |
+|---|---|---|---|
+| DEP-001 | Domain and application layers do not import the Cloudflare SDK, `D1Database`, R2, KV, the Worker context or any runtime-specific API. | 0012 | Planned |
+| DEP-002 | The `D1Database` binding appears only in infrastructure and the composition root. | 0014 | Planned |
+| DEP-003 | A module is used from outside only through its Public Contract; no import of another module's internal services or repositories. | 0013 | Planned |
+| DEP-004 | The Core Module does not depend on any Feature Module. | 0013 | Planned |
+| DEP-005 | Feature Modules do not depend on each other. | 0013 | Planned |
+| DEP-006 | No circular dependency between modules or between layers. | 0013, 0015 | Planned |
+| DEP-007 | Modules are registered only by static import in the composition root; no dynamic plugin loading or runtime module discovery. | 0015 | Planned |
+| DEP-008 | Client code does not import Worker runtime code. (A rule the starter template already has; whether its `api.ts` exemption is kept is OI-29.) | 0016 | Planned |
+
+## Declaration rules
+
+What manifests, SQL and migrations may state.
+
+| Rule ID | Rule | ADR | Status |
+|---|---|---|---|
+| DEC-001 | Every module has a typed Module Manifest that is complete for the data it holds and the duties it carries. | 0015 | Planned |
+| DEC-002 | Module IDs, table prefixes, routes and permission namespaces are unique across modules. | 0015 | Planned |
+| DEC-003 | Every table has exactly one declared owner, and its prefix matches that owner. | 0014 | Planned |
+| DEC-004 | SQL in a module refers only to that module's tables: no cross-module read, write, JOIN or view. | 0014 | Planned |
+| DEC-005 | Every migration has one owning module and touches only that owner's tables. | 0014 | Planned |
+| DEC-006 | No foreign key and no cascade crosses a module boundary. | 0014 | Planned |
+| DEC-007 | There is one global migration sequence, and an applied migration is never edited, moved or renamed. | 0014 | Planned |
+| DEC-008 | Every module that holds data about a Person declares lifecycle handlers for a confirmed death and for Data Disposition. | 0008, 0011, 0015 | Planned |
+| DEC-009 | Every module, including the registry, has a Processing Declaration: purpose, legal basis, required data, authorised recipients and retention policy. | 0010, 0011 | Planned |
+| DEC-010 | Every event definition carries event ID, event type, schema version, aggregate ID, aggregate version and occurred-at. | 0013 | Planned |
+| DEC-011 | No inline suppression of an architecture rule exists; every exception is in the central registry, and none is expired or stale. | 0016 | Planned |
+| DEC-012 | No client code stores an authentication token in localStorage or places one in a URL query string. | 0020 | Planned |
+| DEC-013 | Public routes are exactly the explicit allow-list; adding one without changing the list fails verification. | 0021 | Planned |
+| DEC-014 | Every published metric is statically declared with a metric ID, definition, version and Publication Policy; none is built from a dynamic query, arbitrary grouping or database column name. | 0021 | Planned |
+| DEC-015 | Every GitHub Action is pinned by full commit SHA, and every workflow declares least-privilege permissions. | 0028 | Planned |
+| DEC-016 | No workflow deploys to production from a push or a tag, and no workflow refers to a production credential while the repository is on GitHub Free. | 0028 | Planned |
+| DEC-017 | The staging deployment and its remote migration depend, in the same workflow run, on the verification gate and the secret scan passing for the commit being deployed. | 0016, 0028 | Planned |
+| DEC-018 | Production configuration remains a placeholder that the deployment preflight rejects until production is approved. | 0012, 0028 | Planned |
+| DEC-019 | Every outside domain named in the Content Security Policy, in client code or in a server-side integration appears in the External Service Registry with an approved status; no third-party analytics, tracking script or external CDN is referenced. | 0031 | Planned |
+| DEC-020 | No module contains a hard-coded province or district code, organisation code, boundary, map centre or district name; these come only from the deployment configuration or registry master data. | 0032 | Planned |
+| DEC-021 | No table carries a tenant identifier, and no Permission distinguishes one district from another: Organization Scope stays within the deployment's single district. | 0032 | Planned |
+| DEC-022 | Every Data Import runs through a statically declared Import Profile with profile ID, version, domain owner, source, allowed fields, permission and Processing Purpose; no arbitrary column mapping or generic table import exists. | 0033 | Planned |
+| DEC-023 | The artifact protection gate, in CI and in local verification, rejects Playwright artifacts, database dumps, production data, logs, secrets and unauthorised data files, while allowing design assets and approved synthetic test fixtures. | 0018 | Planned |
+| DEC-024 | Module UI code uses the shared design tokens and components and contains no hard-coded colour or typography value. | 0027 | Planned |
+
+## Behaviour rules
+
+Integration tests of what the system must and must not do.
+
+| Rule ID | Rule | ADR | Status |
+|---|---|---|---|
+| BEH-001 | A request with no Permission that allows it is refused on every path: list, detail, search, map, dashboard and export. | 0009 | Planned |
+| BEH-002 | Staff of one Service Unit cannot reach a Person of another unit without a Permission that covers it. | 0007, 0009 | Planned |
+| BEH-003 | Access to the registry does not give access to a module's data; Module Scope is checked separately. | 0009 | Planned |
+| BEH-004 | A System Administrator cannot reach health data and cannot grant themselves that access without approval. | 0009 | Planned |
+| BEH-005 | A revoked Permission takes effect on the next request, before any session expires. | 0009 | Planned |
+| BEH-006 | The audit log is written on the server for granted and denied access. (What it may hold is rule BEH-050.) | 0009, 0029 | Planned |
+| BEH-007 | Emergency Access is limited by event, area, data, actions and duration, and does not allow exporting or editing everything. | 0009 | Planned |
+| BEH-008 | A module that is not Activated cannot be reached on any path, and an undeterminable activation status denies access. | 0015 | Planned |
+| BEH-009 | A Suspended module stops normal operations and scheduled jobs but still meets its Lifecycle Obligations, with task-specific access only. | 0015 | Planned |
+| BEH-010 | A module cannot be Retired until its disposition is verified and no events or Retention Holds are pending. | 0015 | Planned |
+| BEH-011 | An event is recorded if and only if its data change committed; none is produced when a conditional update matches no row. | 0013 | Planned |
+| BEH-012 | Events are delivered at least once with bounded retry and backoff; a handler failure does not roll back the registry change; delivery status is kept per event and subscriber. | 0013 | Planned |
+| BEH-013 | Handlers are idempotent under duplicate and out-of-order events, and a handler's effect and its idempotency record are written atomically. | 0013 | Planned |
+| BEH-014 | For death, revoked permissions and data disposition, the latest state is checked with the Core Module before the action is allowed. | 0013 | Planned |
+| BEH-015 | A confirmed death ends the Person's memberships, Residence, Care Responsibility and every active Module Enrollment, with history kept. | 0008 | Planned |
+| BEH-016 | Person-level Data Disposition is idempotent and retryable, blocks new references once started, and completes only when every affected module has confirmed and verification has passed. | 0011, 0014 | Planned |
+| BEH-017 | Data that has been through Data Disposition is never brought back from a backup. | 0011, 0030 | Planned |
+| BEH-018 | Persons and Dwellings are never merged automatically, and a merged-away Person ID still resolves to the Canonical Person ID. | 0004, 0006 | Planned |
+| BEH-019 | Absence from an import file changes no Registration Status, Vital Status or Vulnerability Membership. | 0008 | Planned |
+| BEH-020 | A missing assessment is never shown or counted as a result: Not Assessed and Assessment Unknown are distinct from Low Risk and from any Dependency Level. | 0002, 0005 | Planned |
+| BEH-021 | A new module can be registered, activated, suspended, receive events and carry out disposition without any change to the registry's internal code or schema, and without changing existing modules' behaviour. | 0001, 0015, 0016 | Planned |
+| BEH-022 | Migrations succeed on a fresh database and as an upgrade from the previous version. | 0014 | Planned |
+| BEH-023 | Domain and application tests run without the Cloudflare runtime. | 0012 | Planned |
+| BEH-024 | A protected request is refused, failing closed, when its token is missing, invalid, expired or issued for the wrong audience. | 0020 | Planned |
+| BEH-025 | A Verified Identity with no approved User Account, or with one whose User Account Status is suspended, is refused; a matching email alone never links an identity to an account. | 0020 | Planned |
+| BEH-026 | The application cannot be reached by any route that sidesteps the access policy, such as a `workers.dev` or preview URL. | 0020 | Planned |
+| BEH-027 | The test authentication adapter cannot be enabled in any remote environment. | 0020 | Planned |
+| BEH-028 | State-changing operations are refused without CSRF protection. | 0020 | Planned |
+| BEH-029 | A public route can return only a published snapshot; it cannot reach individual records, health-data tables or the registry's Public Contract. | 0021 | Planned |
+| BEH-030 | A value below the approved threshold, or derivable from totals or other published values, is published as Suppressed, never as a number and never as zero. | 0021 | Planned |
+| BEH-031 | If privacy validation fails, no new snapshot is published. | 0021 | Planned |
+| BEH-032 | The public dashboard serves nothing while it is disabled, and it is disabled by default. | 0021 | Planned |
+| BEH-033 | A Person Identifier is never stored in plain text: stored values are ciphertext, tampering is detected, and a missing or wrong key fails closed with no plain-text fallback. | 0022 | Planned |
+| BEH-034 | Exact-match search and duplicate prevention work through the blind index, including while a key rotation is under way. | 0022 | Planned |
+| BEH-035 | List, map, dashboard and default export responses contain no Person Identifier; a detail response contains only a Masked Identifier. | 0022 | Planned |
+| BEH-036 | Identifier Reveal and Identifier Search are each refused without their own Permission. A reveal requires a reason, is audited on the server and is not cached; a search is exact match only, rate limited and within the user's authorization scope. | 0022 | Planned |
+| BEH-037 | No plain identifier and no blind index appears in the audit log, application logs, events or URLs. | 0013, 0022, 0029 | Planned |
+| BEH-038 | Test-only identifier validation rules cannot be enabled in production. | 0022 | Planned |
+| BEH-039 | A Dwelling with no Flood Exposure Assessment is in the Assessment Queue and is never shown or counted as Low Risk. | 0023 | Planned |
+| BEH-040 | An Evacuation Priority cannot be entered directly; a Priority Override needs permission and a reason, is audited, and leaves the calculated value unchanged. | 0023 | Planned |
+| BEH-041 | Declaring a Flood Event grants no Emergency Access by itself. | 0009, 0023 | Planned |
+| BEH-042 | The Flood Module cannot change a Vulnerability Membership or the Health Profile directly; it can only ask the registry through its application service. A Relocation or Dwelling Correction prompts review and overwrites no past assessment. | 0002, 0003, 0004, 0023 | Planned |
+| BEH-043 | Age or pregnancy alone never enrols a Person in the PM2.5 Module, and delivering Area-based Protection creates no Person record. | 0024 | Planned |
+| BEH-044 | Counts of people under Individual Monitoring and counts of at-risk population in an area are never combined into one figure. | 0024 | Planned |
+| BEH-045 | A missing or out-of-date Air Quality Reading is shown as Unavailable or Stale with its time, never as good air; every reading shown states its source, nature, averaging period and freshness. | 0025 | Planned |
+| BEH-046 | Detecting a PM2.5 Episode only alerts staff: by itself it enrols nobody, sends nothing to any Person and grants no access. An episode stands only once an authorised person confirms it. | 0025 | Planned |
+| BEH-047 | If a mandatory audit event cannot be recorded, the data is not disclosed and the action is not performed. | 0029 | Planned |
+| BEH-048 | A state-changing operation commits its domain change, audit event and outbox event together or not at all. | 0013, 0029 | Planned |
+| BEH-049 | No path edits or deletes an ordinary audit record; reading or exporting the Audit Log needs the Audit Viewer permission and is itself recorded. | 0029 | Planned |
+| BEH-050 | An audit entry holds no Person Identifier, blind index, health data or before/after value. | 0022, 0029 | Planned |
+| BEH-051 | No personal data, health data, credential, token or Person ID appears in a URL, a query string or an operational log, including the platform's automatic request and exception logging. | 0029 | Planned |
+| BEH-052 | The client keeps no offline copy of personal or health data: no local database, no persistent browser storage of it. | 0022, 0030, 0033 | Planned |
+| BEH-053 | After a restore, data recorded in the Disposition Record does not come back into use, and service resumes only after recovery verification of data integrity, authorization, audit log, outbox and module lifecycle. | 0011, 0030 | Planned |
+| BEH-054 | Reducing or suspending background jobs under quota pressure never skips a Lifecycle Obligation, a mandatory audit event or a security control. | 0029, 0030 | Planned |
+| BEH-055 | In a real browser, no page makes a request to a domain outside the External Service Registry, and the Content Security Policy is served on every response, not only API routes. | 0031 | Planned |
+| BEH-056 | No request to a map provider carries a Person ID, Person Identifier, name or health data, and no location is sent automatically to a routing or geocoding service. | 0031 | Planned |
+| BEH-057 | External Navigation is unavailable while disabled; when enabled it requires its own Permission and the user's confirmation, records an audit event before data leaves, and sends the location only. | 0031 | Planned |
+| BEH-058 | The application refuses to start or serve when its deployment configuration is missing or inconsistent, and the domain tests pass under a synthetic geographic configuration that is not Song district. | 0032 | Planned |
+| BEH-059 | An import and manual entry of the same data produce the same validation, authorization, audit and domain-rule outcomes; the server re-validates everything and never trusts the browser's result. | 0033 | Planned |
+| BEH-060 | In an import, a blank cell clears nothing, absence from the file changes no status or enrollment, no Person is merged, older data never overwrites newer data, and repeating a batch changes nothing. | 0006, 0008, 0033 | Planned |
+| BEH-061 | If an architecture checker malfunctions, cannot run or cannot read its configuration, the verification gate fails. | 0016 | Planned |
+| BEH-062 | Every query and command through a Public Contract carries the caller's authorization context, and is refused without it. | 0009, 0013 | Planned |
+| BEH-063 | An event payload carries only what is necessary, and no health data or personal identifier beyond that. | 0013 | Planned |
+| BEH-064 | A module creating or changing data that refers to another module's record first checks, through the Public Contract, that the record exists and is in an allowed state, and a concurrent Person Merge or Data Disposition cannot slip between that check and the write. | 0014 | Planned |
+| BEH-065 | Encrypted Person Identifiers remain readable after a tested key recovery. | 0022 | Planned |
+| BEH-066 | Confirming a death records a Domain Event, and the Lifecycle Coordinator sends a Lifecycle Command to every module concerned, including a Suspended module and any module with a Lifecycle Obligation outstanding; delivery is tracked until each has ended its active enrollment and confirmed. | 0008, 0013, 0015 | Planned |
+| BEH-067 | Acting on a death, or correcting a mistaken record of death, deletes no enrollment or operational history, and a correction never reopens an earlier enrollment automatically. | 0008 | Planned |
+| BEH-068 | Every screen passes the automated WCAG 2.2 AA checks in a real browser, at desktop and mobile widths. | 0027 | Planned |
+| BEH-069 | No risk, priority, operational status or data-quality status is conveyed by colour alone; each has a text or icon signal. | 0027 | Planned |

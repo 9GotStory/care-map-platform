@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Care Map · เหตุการณ์น้ำท่วม (ตัวอย่างการออกแบบ)</title>
+<style>
+@font-face{font-family:Sarabun;src:url(fonts/Sarabun-Regular.ttf) format("truetype");font-weight:400;font-display:swap}
+@font-face{font-family:Sarabun;src:url(fonts/Sarabun-Medium.ttf) format("truetype");font-weight:500;font-display:swap}
+@font-face{font-family:Sarabun;src:url(fonts/Sarabun-SemiBold.ttf) format("truetype");font-weight:600;font-display:swap}
+@font-face{font-family:Sarabun;src:url(fonts/Sarabun-Bold.ttf) format("truetype");font-weight:700;font-display:swap}
+:root{
+  --paper:#f6f8f6;--card:#fff;--ink:#1c2622;--mute:#53605b;--faint:#7a8681;--line:#dce3df;--rule:#e9eeeb;--soft:#eef2f0;--ctl:#7f8b86;
+  --registry:#1f5a46;--flood:#1e4f86;--flood-tint:#e7eef7;--flood-line:#c6d5e8;--haze:#8a6416;
+  --crit:#b3261e;--crit-tint:#fbeceb;--dq:#5b4b8a;--dq-tint:#f4f2f9;--ok:#1f5a46;
+  --focus:#1e4f86;--r:8px;--r-lg:12px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--paper);color:var(--ink);font:400 15px/1.5 Sarabun,"Noto Sans Thai",sans-serif;font-variant-numeric:tabular-nums;caret-color:var(--flood);-webkit-font-smoothing:antialiased}
+::selection{background:var(--flood-line);color:var(--ink)}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:4px}
+*{scrollbar-color:var(--ctl) transparent;scrollbar-width:thin}
+button,select,input{font:inherit;color:inherit}
+a{color:var(--flood);text-underline-offset:3px}
+svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* shell */
+.app{display:grid;grid-template-columns:200px 1fr;min-height:100vh}
+.rail{background:var(--flood);color:#fff;display:flex;flex-direction:column;padding:22px 0 20px 14px;position:sticky;top:0;height:100vh}
+.brand{font-size:20px;font-weight:700;padding-left:10px;letter-spacing:-.01em}
+.org{font-size:13px;color:#d4e0ee;padding-left:10px;margin-bottom:28px}
+.nav{list-style:none;display:flex;flex-direction:column;gap:2px}
+.nav a{display:flex;align-items:center;gap:10px;min-height:42px;padding:0 12px;border-radius:var(--r) 0 0 var(--r);color:#fff;text-decoration:none;font-weight:500}
+.nav a:hover{background:rgba(255,255,255,.1)}
+.nav a[aria-current]{background:var(--paper);color:var(--flood);font-weight:700}
+.sw{width:9px;height:18px;border-radius:3px;flex:none;border:1px solid rgba(255,255,255,.55)}
+.nav a[aria-current] .sw{border-color:transparent}
+.who{margin-top:auto;padding:0 14px 0 10px;font-size:13px;color:#d4e0ee;line-height:1.45}.who b{display:block;color:#fff;font-size:14px;font-weight:600}
+.main{min-width:0;display:flex;flex-direction:column}
+.topbar{display:none}
+
+.strip{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;min-height:46px;padding:6px 28px;background:var(--flood-tint);border-bottom:1px solid var(--flood-line);font-size:14px}
+.ev{display:inline-flex;align-items:center;gap:8px;color:var(--mute);text-decoration:none}
+.ev b{color:var(--flood);font-weight:700}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--flood);box-shadow:0 0 0 3px rgba(30,79,134,.2)}
+.proposed{display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:0 11px;border:1.5px dashed var(--haze);border-radius:999px;background:#fff;color:var(--haze);font-weight:600;font-size:13px;text-decoration:none}
+.synth{margin-left:auto;font-size:12px;font-weight:600;padding:1px 8px;border:1px solid var(--mute);border-radius:4px;color:var(--mute)}
+
+.page{display:flex;flex-direction:column;gap:16px;padding:22px 28px 28px}
+.head{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap}
+h1{font-size:24px;font-weight:700;line-height:1.3;letter-spacing:-.01em;text-wrap:balance}
+.meta{font-size:14px;color:var(--mute);margin-top:2px}
+.acts{margin-left:auto;display:flex;align-items:center;gap:8px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:38px;padding:0 14px;border:1px solid var(--ctl);border-radius:var(--r);background:var(--card);font-weight:600;cursor:pointer;text-decoration:none;color:var(--ink)}
+.btn:hover{border-color:var(--mute)}
+.btn:disabled{color:var(--faint);border-color:var(--line);cursor:not-allowed}
+.btn.primary{background:var(--flood);border-color:var(--flood);color:#fff}
+.btn.primary:hover{background:#173f6c}
+.apart{width:1px;height:30px;background:var(--line);margin:0 14px 0 22px}
+.btn.danger{background:transparent;border:1.5px solid var(--ink);color:var(--ink)}
+.btn.danger:hover,.btn.danger:focus-visible{background:var(--ink);color:#fff}
+
+/* counts */
+.sum{display:flex;gap:12px;flex-wrap:wrap}
+.cnt{display:flex;background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden}
+.cnt>div{padding:9px 18px 10px;min-width:122px;border-left:1px solid var(--line)}.cnt>div:first-child{border-left:0}
+.cnt dt{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:600;color:var(--mute)}
+.cnt dd{font-size:26px;font-weight:700;line-height:1.25}
+.cnt dd small{font-size:14px;font-weight:500;color:var(--mute);margin-left:4px}
+.cnt .total{background:var(--soft)}
+.cnt.dq{border-color:#d9d3e8}.cnt.dq dt{color:var(--dq)}.cnt.dq dt span{border-bottom:1.5px dotted var(--dq)}
+
+/* stamp glyphs: form before colour */
+.g{width:16px;height:16px;flex:none}
+
+/* filters */
+.filters{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.f{display:flex;align-items:center;gap:8px;min-height:38px;padding:0 6px 0 12px;border:1px solid var(--ctl);border-radius:var(--r);background:var(--card)}
+.f label{font-size:14px;color:var(--mute)}
+.f select{border:0;background:transparent;font-weight:600;cursor:pointer;padding:6px 4px}
+.chk{display:flex;align-items:center;gap:8px;min-height:38px;padding:0 12px;border:1px solid var(--ctl);border-radius:var(--r);background:var(--card);font-weight:500;cursor:pointer}
+.chk input{width:17px;height:17px;accent-color:var(--flood)}
+.link{border:0;background:none;color:var(--flood);font-weight:600;cursor:pointer;min-height:38px;padding:0 6px}
+.view{display:none}
+.page>.export{display:none;justify-content:center;min-height:46px}
+
+/* work area */
+.work{display:grid;grid-template-columns:minmax(0,1fr) 288px;gap:16px;align-items:start}
+.list{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden}
+table{width:100%;border-collapse:collapse}
+th{height:40px;padding:0 8px;text-align:left;font-size:13px;font-weight:600;color:var(--mute);background:var(--soft);border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{padding-left:16px}
+th:last-child,td:last-child{padding-right:14px}
+th button{border:0;background:none;font-weight:600;color:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:3px;padding:4px 0}
+th button svg{width:12px;height:12px;opacity:.55}
+th[aria-sort] button{color:var(--ink)}th[aria-sort] button svg{opacity:1}
+td{padding:9px 8px;border-bottom:1px solid var(--rule);vertical-align:middle}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:#f9fbfa}
+tbody tr.sel{background:var(--flood-tint)}
+td b{font-weight:600}
+.sub{display:block;color:var(--mute);font-size:14px}
+.nil{color:var(--faint)}
+.nw{white-space:nowrap}
+.phone{color:var(--ink);text-decoration:none;border-bottom:1px solid var(--line)}
+
+/* priority: its own language (bars + word) */
+.pr{display:inline-flex;align-items:center;gap:8px;font-weight:700;white-space:nowrap}
+.bars{display:inline-flex;align-items:flex-end;gap:2px}
+.bars i{width:4px;background:#d3dad7}
+.bars i:nth-child(1){height:7px}.bars i:nth-child(2){height:11px}.bars i:nth-child(3){height:15px}
+.pr.high{color:var(--crit)}.pr.high i{background:var(--crit)}
+.pr.mid i:nth-child(-n+2){background:var(--ink)}
+.pr.low{color:var(--mute);font-weight:600}.pr.low i:first-child{background:var(--mute)}
+.over{display:block;font-size:13px;color:var(--mute)}
+
+/* data quality: third language (violet, dotted, outlined) */
+.dqt{display:inline-block;white-space:nowrap;font-size:13px;font-weight:600;line-height:20px;padding:0 6px;border:1px solid var(--dq);border-radius:4px;color:var(--dq);background:var(--dq-tint)}
+.dqu{color:var(--dq);border-bottom:1.5px dotted var(--dq)}
+
+/* the status stamp: signature move */
+.stamp{display:inline-flex;align-items:center;gap:8px;width:188px;min-height:44px;padding:5px 9px;text-align:left;cursor:pointer;font:inherit;border:1.5px solid currentColor;border-radius:var(--r);line-height:1.3;background:var(--card)}
+.stamp b{display:block;font-weight:700}
+.stamp .e{margin-left:auto;width:16px;height:16px;color:var(--faint)}
+.stamp:hover .e{color:var(--ink)}
+.stamp>span{min-width:0}
+.stamp small{display:block;font-size:13px;font-weight:500;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stamp.done{color:var(--ok);box-shadow:inset 0 0 0 2px #fff,inset 0 0 0 3px rgba(31,90,70,.4)}
+.stamp.waiting{color:var(--flood);border-style:dashed}
+.stamp.none{color:var(--ink);border-style:dotted;border-radius:3px;background:transparent}
+.stamp.none small{font-style:italic}
+.stamp.unreach{color:var(--ink)}
+.stamp.stay{color:var(--ink);border-right-style:dotted}
+
+.pin{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;border:1.5px solid var(--ink);background:#fff;font-size:14px;font-weight:700}
+tr.sel .pin{background:var(--flood);border-color:var(--flood);color:#fff;box-shadow:0 0 0 2px #fff,0 0 0 4px var(--flood)}
+.pin.nocoord{border-style:dotted;border-color:var(--dq);color:var(--dq)}
+
+.lf{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 12px 0 16px;color:var(--mute);font-size:14px}
+.lf .pg{margin-left:auto;display:flex;align-items:center;gap:8px}.lf .btn{min-height:32px;padding:0 10px;font-size:14px}
+.empty{display:none;padding:28px 16px 32px;text-align:center;color:var(--mute)}
+.empty b{display:block;color:var(--ink);font-size:16px;margin-bottom:4px}
+
+/* map */
+.map{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden;position:sticky;top:16px}
+.mh{display:flex;align-items:center;min-height:40px;padding:0 8px 0 14px;background:var(--soft);border-bottom:1px solid var(--line);font-size:13px;font-weight:600;color:var(--mute)}
+.mh span{margin-left:auto;display:flex;gap:4px}
+.mh button{display:grid;place-items:center;width:30px;height:30px;border:1px solid var(--ctl);border-radius:var(--r);background:#fff;cursor:pointer}
+.mh button svg{width:14px;height:14px}
+.map svg.m{display:block;width:100%;height:auto}
+.mp{cursor:pointer}
+.mp circle{fill:#fff;stroke:var(--ink);stroke-width:1.5}
+.mp text{font:700 13px Sarabun,sans-serif;text-anchor:middle;dominant-baseline:central;fill:var(--ink)}
+.mp.sel circle.c{fill:var(--flood);stroke:var(--flood)}.mp.sel circle.r{fill:none;stroke:var(--flood);stroke-width:2}.mp.sel text{fill:#fff}
+.mp:not(.sel) circle.r{display:none}
+.mf{padding:10px 14px 14px;border-top:1px solid var(--line);font-size:14px;line-height:1.55}
+
+/* update panel */
+.sheet{display:none;background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:16px}
+.sheet.open{display:block}
+.sheet h2{font-size:17px;font-weight:700;margin-bottom:2px}
+.sheet .who2{color:var(--mute);font-size:14px;margin-bottom:12px}
+.opts{display:grid;gap:6px;border:0}
+.opt{display:flex;align-items:center;gap:10px;min-height:46px;padding:0 12px;border:1px solid var(--line);border-radius:var(--r);cursor:pointer;font-weight:600}
+.opt:has(input:checked){border-color:var(--flood);background:var(--flood-tint)}
+.opt input{accent-color:var(--flood);width:18px;height:18px}
+.field{display:grid;gap:4px;margin-top:12px;font-size:14px;color:var(--mute)}
+.field input,.field select{min-height:42px;padding:0 10px;border:1px solid var(--ctl);border-radius:var(--r);background:#fff;color:var(--ink)}
+.row2{display:flex;gap:8px;margin-top:14px}
+.row2 .btn{flex:1;justify-content:center;min-height:46px}
+.msg{display:none;margin-top:12px;padding:10px 12px;border-radius:var(--r);font-size:14px;line-height:1.5}
+.msg.err{display:block;border:1.5px solid var(--crit);background:var(--crit-tint);color:#7d1a14}
+.msg.okm{display:block;border:1.5px solid var(--ok);background:#edf4f1;color:#173f32}
+.sim{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;color:var(--mute)}
+
+/* tablet: map becomes a view */
+@media (max-width:1199px){
+  .work{grid-template-columns:1fr}
+  .view{display:inline-flex;border:1px solid var(--ctl);border-radius:var(--r);overflow:hidden;margin-left:auto}
+  .view button{min-height:38px;padding:0 14px;border:0;background:var(--card);font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+  .view button[aria-pressed=true]{background:var(--flood);color:#fff}
+  .work.show-map .list{display:none}.work:not(.show-map) .map{display:none}
+  .map{position:static}
+}
+/* phone: cards, top bar */
+@media (max-width:760px){
+  body{font-size:16px}
+  .app{display:block}
+  .rail{display:none}
+  .topbar{display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5;min-height:54px;padding:0 12px 0 16px;background:var(--flood);color:#fff}
+  .topbar b{font-size:20px}.topbar span{font-size:13px;color:#d4e0ee}
+  .topbar button{margin-left:auto;display:grid;place-items:center;width:44px;height:44px;border:0;background:transparent;color:#fff}
+  .strip{padding:8px 16px;font-size:13px}.ev{flex-wrap:wrap;gap:0 6px}.synth{margin-left:auto}
+  h1{font-size:19px}
+  .page{padding:14px 16px 96px;gap:12px}
+  h1{font-size:20px}
+  .acts{margin-left:0;width:100%}.acts .apart,.acts .coord{display:none}
+  .acts .btn{flex:1;justify-content:center;min-height:44px}
+  .head{order:0}.acts{display:none}
+  .sum{display:grid;gap:8px}
+  .cnt{display:grid;grid-template-columns:1fr 1fr}
+  .cnt>div{min-width:0;padding:6px 12px;border-left:0;border-top:1px solid var(--line)}
+  .cnt>div:nth-child(-n+2){border-top:0}.cnt>div:nth-child(2n){border-left:1px solid var(--line)}
+  .cnt>div{padding:4px 12px 5px}
+  .cnt dt{font-size:13px}.cnt dd{font-size:19px;line-height:1.2}
+  .filters{gap:8px}.filters .f:first-child,.filters .link{display:none}
+  .filters .chk{min-height:44px}
+  .filters .f{flex:1}
+  .view{width:auto;margin-left:0}.view button{min-height:44px}
+  .page>.export{display:flex}
+  table,thead,tbody,tr,td{display:block}
+  thead{display:none}
+  .list{border:0;background:transparent;overflow:visible}
+  tbody{display:grid;gap:10px}
+  tbody tr{display:grid;grid-template-columns:36px 1fr;column-gap:10px;row-gap:6px;padding:12px 14px;background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg)}
+  tbody tr.sel{border-color:var(--flood)}
+  td{padding:0;border:0}
+  td:first-child{padding:0;grid-row:span 7;order:-1}
+  td{order:2}td.c-name{order:0}td:last-child{order:1}
+  td.c-plan::before{content:"จุดอพยพ: ";color:var(--mute)}
+  td.c-name b{font-size:17px}
+  td.c-dev:empty,td.c-dev.nil{display:none}
+  td.c-dev:not(.nil)::before{content:"อุปกรณ์: ";color:var(--mute)}
+  .stamp{min-width:0;width:100%}
+  .lf{flex-wrap:wrap;padding:4px 0;gap:8px}.lf .pg{margin-left:0;width:100%;justify-content:space-between}
+  .map{border-radius:var(--r-lg)}
+  .sheet{position:fixed;left:0;right:0;bottom:0;z-index:10;border-radius:16px 16px 0 0;box-shadow:0 -8px 28px rgba(28,38,34,.18);max-height:86vh;overflow:auto;padding:18px 16px 22px}
+}
+@media (prefers-reduced-motion:no-preference){
+  .sheet.open{animation:rise .32s cubic-bezier(.16,1,.3,1)}
+  @keyframes rise{from{transform:translateY(24px);opacity:.6}to{transform:none;opacity:1}}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="g-done" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.5"/><path d="M5 8.2l2 2 4-4.2"/></symbol>
+  <symbol id="g-wait" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="8" r="6.5" stroke-dasharray="3 2.4"/></symbol>
+  <symbol id="g-none" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="1.8" y="1.8" width="12.4" height="12.4" rx="1.5" stroke-dasharray="0.1 2.6"/></symbol>
+  <symbol id="g-unreach" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="8" cy="8" r="6.5"/><path d="M3.5 12.5l9-9"/></symbol>
+  <symbol id="g-stay" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 1.5a6.5 6.5 0 0 0 0 13"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13" stroke-dasharray="2.4 2.2"/><path d="M8 5v3.5"/></symbol>
+  <symbol id="i-sort" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 4.5L6 2l2.5 2.5M3.5 7.5L6 10l2.5-2.5"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 2.5l3 3L6 13H3v-3z"/></symbol>
+  <symbol id="i-down" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2v8M3 7l3 3 3-3"/></symbol>
+</svg>
+<div class="app">
+  <aside class="rail" aria-label="เมนูหลัก">
+    <div class="brand">Care Map</div>
+    <div class="org">สสอ.สอง</div>
+    <ul class="nav">
+      <li><a href="#"><i class="sw" style="background:var(--registry)"></i>คนในความดูแล</a></li>
+      <li><a href="#" aria-current="page"><i class="sw" style="background:var(--flood)"></i>น้ำท่วม</a></li>
+      <li><a href="#"><i class="sw" style="background:var(--haze)"></i>ฝุ่น PM2.5</a></li>
+      <li><a href="#"><i class="sw"></i>งานของ สสอ.</a></li>
+      <li><a href="#"><i class="sw"></i>ผู้ดูแลระบบ</a></li>
+    </ul>
+    <div class="who"><b>ผู้ประสานเหตุการณ์ภัย</b>สสอ.สอง</div>
+  </aside>
+  <div class="main">
+    <header class="topbar"><div><b>Care Map</b> <span>· น้ำท่วม</span></div>
+      <button aria-label="เปิดเมนู"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></header>
+    <div class="strip" role="region" aria-label="เหตุการณ์ที่เปิดอยู่">
+      <a class="ev" href="#"><i class="dot"></i><b>น้ำท่วม ต.บ้านกลาง, ต.ห้วยหม้าย</b>ประกาศ 14 ส.ค. 06:40 · เปิดอยู่ 5 ชม.</a>
+      <a class="proposed" href="#">PM2.5 ต.สะเอียบ · รอยืนยัน</a>
+      <span class="synth">ข้อมูลสมมติ</span>
+    </div>
+    <main class="page">
+      <div class="head">
+        <div><h1>เหตุการณ์น้ำท่วม — <span class="nw">ต.บ้านกลาง</span>, <span class="nw">ต.ห้วยหม้าย</span></h1>
+          <p class="meta">เรียงตามความสำคัญ (ลำดับชั่วคราว: เกณฑ์ยังรออนุมัติ) · ข้อมูลล่าสุด 11:42</p></div>
+        <div class="acts">
+          <button class="btn">ส่งออกรายชื่อส่งต่อ (PDF)</button>
+          <button class="btn coord">ปรับพื้นที่</button>
+          <i class="apart" aria-hidden="true"></i>
+          <button class="btn danger coord">ปิดเหตุการณ์…</button>
+        </div>
+      </div>
+
+      <section class="sum" aria-label="สรุปจำนวน">
+        <dl class="cnt">
+          <div><dt><svg class="g"><use href="#g-none"/></svg>ยังไม่ได้ติดต่อ</dt><dd>9</dd></div>
+          <div style="color:var(--flood)"><dt><svg class="g"><use href="#g-wait"/></svg>รออพยพ</dt><dd style="color:var(--ink)">6</dd></div>
+          <div style="color:var(--ok)"><dt><svg class="g"><use href="#g-done"/></svg>อพยพแล้ว</dt><dd style="color:var(--ink)">14</dd></div>
+          <div><dt><svg class="g"><use href="#g-stay"/></svg>อยู่ที่เดิม</dt><dd>3</dd></div>
+          <div><dt><svg class="g"><use href="#g-unreach"/></svg>ติดต่อไม่ได้</dt><dd>2</dd></div>
+          <div class="total"><dt>รวม</dt><dd>34<small>คน</small></dd></div>
+        </dl>
+        <dl class="cnt dq">
+          <div><dt><span>บ้านยังไม่ประเมิน</span></dt><dd>5<small>หลัง</small></dd></div>
+          <div><dt><span>ไม่มีหน่วยรับผิดชอบ</span></dt><dd>1<small>คน</small></dd></div>
+        </dl>
+      </section>
+
+      <div class="filters">
+        <div class="f"><label for="fu">หน่วย</label><select id="fu"><option>ทุกหน่วย</option><option>รพ.สต.บ้านกลาง</option><option>รพ.สต.ห้วยหม้าย</option></select></div>
+        <div class="f"><label for="fs">สถานะ</label><select id="fs"><option value="">ทุกสถานะ</option><option value="none">ยังไม่ได้ติดต่อ</option><option value="waiting">รออพยพ</option><option value="done">อพยพแล้ว</option><option value="stay">อยู่ที่เดิม</option><option value="unreach">ติดต่อไม่ได้</option></select></div>
+        <label class="chk"><input type="checkbox" id="fd">พึ่งอุปกรณ์การแพทย์</label>
+        <button class="link" id="reset">ล้างตัวกรอง</button>
+        <div class="view" role="group" aria-label="มุมมอง"><button aria-pressed="true" data-v="list">รายการ</button><button aria-pressed="false" data-v="map">แผนที่</button></div>
+      </div>
+
+      <div class="work" id="work">
+        <section class="list" aria-label="รายชื่อตามลำดับความสำคัญ">
+          <table>
+            <thead><tr>
+              <th aria-sort="ascending"><button>ลำดับ<svg><use href="#i-down"/></svg></button></th>
+              <th><button>ชื่อ<svg><use href="#i-sort"/></svg></button></th>
+              <th><button>ความสำคัญ<svg><use href="#i-sort"/></svg></button></th>
+              <th>อุปกรณ์</th>
+              <th>ผู้ดูแล / โทร</th>
+              <th>จุดอพยพตามแผน</th>
+              <th><button>สถานะ<svg><use href="#i-sort"/></svg></button></th>
+            </tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+          <div class="empty" id="empty"><b>ไม่มีคนตรงกับตัวกรองนี้</b>การไม่มีรายชื่อไม่ได้แปลว่าทุกคนปลอดภัย ลองล้างตัวกรอง</div>
+          <div class="lf"><span id="shown">แสดง 1–8 จาก 34 คน</span><span class="pg"><button class="btn" disabled>ก่อนหน้า</button><span>หน้า 1 / 5</span><button class="btn">ถัดไป</button></span></div>
+        </section>
+        <div>
+          <section class="map" aria-label="แผนที่">
+            <div class="mh">แผนที่ · 7 จาก 8 หลัง<span><button aria-label="ขยาย"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button aria-label="ย่อ"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button></span></div>
+            <svg class="m" viewBox="0 0 340 420" role="img" aria-label="แผนที่ ต.บ้านกลาง และ ต.ห้วยหม้าย พร้อมหมุดตามลำดับ">
+              <rect width="340" height="420" fill="#eef2f0"/>
+              <path d="M20 26 L226 14 L262 118 L196 214 L30 230 Z" fill="#fff" stroke="#a9b4af" stroke-width="1.2"/>
+              <path d="M196 214 L262 118 L322 142 L326 392 L126 408 L92 286 Z" fill="#fff" stroke="#a9b4af" stroke-width="1.2"/>
+              <path d="M330 4 C282 62 254 130 230 180 S150 310 54 416" fill="none" stroke="#1e4f86" stroke-opacity=".32" stroke-width="7" stroke-linecap="round"/>
+              <text x="276" y="34" font-family="Sarabun" font-size="12" fill="#1e4f86">แม่น้ำยม</text>
+              <text x="36" y="50" font-family="Sarabun" font-size="13" font-weight="600" fill="#53605b">ต.บ้านกลาง</text>
+              <text x="150" y="392" font-family="Sarabun" font-size="13" font-weight="600" fill="#53605b">ต.ห้วยหม้าย</text>
+              <g id="pins"></g>
+            </svg>
+            <div class="mf"><span class="dqu">1 หลังไม่มีพิกัด</span><span class="sub">ลำดับ 4 นายแก้ว สมมุติ ยังอยู่ในรายการ แต่วางบนแผนที่ไม่ได้</span></div>
+          </section>
+          <section class="sheet" id="sheet" aria-label="อัปเดตสถานะ" style="margin-top:16px">
+            <h2>อัปเดตสถานะการอพยพ</h2>
+            <p class="who2" id="sheetWho">—</p>
+            <fieldset class="opts"><legend class="vh">สถานะ</legend>
+              <label class="opt"><input type="radio" name="st" value="none"><svg class="g"><use href="#g-none"/></svg>ยังไม่ได้ติดต่อ</label>
+              <label class="opt" style="color:var(--flood)"><input type="radio" name="st" value="waiting"><svg class="g"><use href="#g-wait"/></svg><span style="color:var(--ink)">รออพยพ</span></label>
+              <label class="opt" style="color:var(--ok)"><input type="radio" name="st" value="done"><svg class="g"><use href="#g-done"/></svg><span style="color:var(--ink)">อพยพแล้ว</span></label>
+              <label class="opt"><input type="radio" name="st" value="stay"><svg class="g"><use href="#g-stay"/></svg>อยู่ที่เดิม (ต้องระบุเหตุผล)</label>
+              <label class="opt"><input type="radio" name="st" value="unreach"><svg class="g"><use href="#g-unreach"/></svg>ติดต่อไม่ได้</label>
+            </fieldset>
+            <label class="field">เวลาที่เกิดขึ้นจริง<input type="time" value="11:40"></label>
+            <div class="row2"><button class="btn" id="cancel">ยกเลิก</button><button class="btn primary" id="save">บันทึก</button></div>
+            <label class="sim"><input type="checkbox" id="simfail">จำลอง: ระบบบันทึกประวัติไม่ได้</label>
+            <div class="msg" id="msg" role="status"></div>
+          </section>
+        </div>
+      </div>
+      <button class="btn export">ส่งออกรายชื่อส่งต่อ (PDF)</button>
+    </main>
+  </div>
+</div>
+<script>
+const P=[
+ {n:1,name:"นางบัวเรียน สมมุติ",age:82,v:"ม.3 บ้านกลาง",pr:"high",dev:"เครื่องผลิต<wbr>ออกซิเจน",cg:"ลูกสาว",tel:"081-000-0101",plan:"วัดบ้านกลาง",st:"none",x:88,y:138},
+ {n:2,name:"นายทองดี ทดสอบ",age:76,v:"ม.5 ห้วยหม้าย",pr:"high",cg:"หลาน",tel:"081-000-0102",plan:"รร.บ้านห้วยหม้าย",st:"waiting",note:"10:12 · รพ.สต.ห้วยหม้าย",x:232,y:262},
+ {n:3,name:"นางคำปัน ตัวอย่าง",age:88,v:"ม.1 บ้านกลาง",pr:"high",over:"ปรับโดย สสอ.",dev:"เตียงลม",cg:"ไม่มีผู้ดูแล",plan:"วัดบ้านกลาง",st:"done",note:"09:40 → วัดบ้านกลาง",x:62,y:196},
+ {n:4,name:"นายแก้ว สมมุติ",age:69,v:"ม.7 ห้วยหม้าย",pr:"na",nocoord:1,cg:"ภรรยา",tel:"081-000-0104",planq:1,st:"none"},
+ {n:5,name:"นางจันทร์ ทดลอง",age:91,v:"ม.2 บ้านกลาง",pr:"mid",cgq:"ผู้ดูแลยังไม่บันทึก",plan:"ศาลาหมู่บ้าน ม.2",st:"stay",note:"ไม่ยอมย้าย · 10:05",x:170,y:70},
+ {n:6,name:"นายสม ทดสอบ",age:73,v:"ม.4 ห้วยหม้าย",pr:"mid",dev:"ที่ดูดเสมหะ",cg:"ลูกชาย",tel:"081-000-0106",plan:"รร.บ้านห้วยหม้าย",st:"unreach",note:"10:30 · โทร 2 ครั้ง",x:182,y:336},
+ {n:7,name:"นางแสง ตัวอย่าง",age:80,v:"ม.6 บ้านกลาง",pr:"low",cg:"หลาน",tel:"081-000-0107",plan:"วัดบ้านกลาง",st:"done",note:"08:55 → วัดบ้านกลาง",x:52,y:96},
+ {n:8,name:"นายอินทร์ สมมุติ",age:77,v:"ม.8 ห้วยหม้าย",pr:"high",unassigned:1,cgq:"ผู้ดูแลยังไม่บันทึก",planq:1,st:"none",x:282,y:196}];
+const ST={none:["ยังไม่ได้ติดต่อ","g-none"],waiting:["รออพยพ","g-wait"],done:["อพยพแล้ว","g-done"],stay:["อยู่ที่เดิม","g-stay"],unreach:["ติดต่อไม่ได้","g-unreach"]};
+const PR={high:"สูง",mid:"กลาง",low:"ต่ำ"};
+let sel=1;
+const $=s=>document.querySelector(s);
+const pr=p=>p.pr==="na"?`<span class="dqt">ยังคำนวณไม่ได้</span><span class="sub"><span class="dqu nw">บ้านยังไม่ประเมิน</span></span>`:
+ `<span class="pr ${p.pr}"><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span>${PR[p.pr]}</span>${p.over?`<span class="over">${p.over}</span>`:""}`;
+const stamp=p=>`<button class="stamp ${p.st}" aria-label="อัปเดตสถานะของ ${p.name} (ตอนนี้: ${ST[p.st][0]})"><svg class="g"><use href="#${ST[p.st][1]}"/></svg><span><b>${ST[p.st][0]}</b><small title="${p.note||""}">${p.note||"ยังไม่มีบันทึก"}</small></span><svg class="e"><use href="#i-edit"/></svg></button>`;
+function render(){
+ const fs=$("#fs").value,fd=$("#fd").checked;
+ const list=P.filter(p=>(!fs||p.st===fs)&&(!fd||p.dev));
+ $("#rows").innerHTML=list.map(p=>`<tr data-n="${p.n}"${p.n===sel?' class="sel" aria-current="true"':""}>
+  <td><span class="pin${p.nocoord?" nocoord":""}">${p.n}</span></td>
+  <td class="c-name"><b>${p.name}</b><span class="sub">${p.age} ปี · <span class="nw">${p.v}</span></span>${p.unassigned?`<span class="sub"><span class="dqt">ไม่มีหน่วยรับผิดชอบ</span></span>`:""}${p.nocoord?`<span class="sub"><span class="dqt">ไม่มีพิกัด</span></span>`:""}</td>
+  <td>${pr(p)}</td>
+  <td class="c-dev${p.dev?"":" nil"}">${p.dev?p.dev.split("<wbr>").map(w=>`<span class="nw">${w}</span>`).join("<wbr>"):"—"}</td>
+  <td>${p.cgq?`<span class="dqu nw">${p.cgq}</span>`:p.cg?`${p.cg}${p.tel?`<span class="sub"><a class="phone" href="tel:${p.tel}">${p.tel}</a></span>`:""}`:`<span class="nil">—</span>`}</td>
+  <td class="c-plan">${p.plan?`<span class="nw">${p.plan}</span>`:`<span class="dqu nw">จุดอพยพยังไม่บันทึก</span>`}</td>
+  <td>${stamp(p)}</td></tr>`).join("");
+ $("#empty").style.display=list.length?"none":"block";
+ $("#shown").textContent=list.length?`แสดง ${list.length} คนในหน้านี้ จาก 34 คน`:"ไม่มีรายชื่อในตัวกรองนี้";
+ $("#pins").innerHTML=P.filter(p=>!p.nocoord).map(p=>`<g class="mp${p.n===sel?" sel":""}" data-n="${p.n}" role="button" aria-label="ลำดับ ${p.n} ${p.name}"><circle class="r" cx="${p.x}" cy="${p.y}" r="17"/><circle class="c" cx="${p.x}" cy="${p.y}" r="12.5"/><text x="${p.x}" y="${p.y}">${p.n}</text></g>`).join("")+(()=>{const p=P.find(q=>q.n===sel);if(!p||p.nocoord)return"";const short=p.name.split(" ")[0],w=short.length*8.6+18,left=p.x+w+24>336,x=left?p.x-22-w:p.x+22;return`<g aria-hidden="true"><rect x="${x}" y="${p.y-13}" width="${w}" height="26" rx="5" fill="#fff" stroke="#1e4f86"/><text x="${x+w/2}" y="${p.y}" font-family="Sarabun" font-size="13" font-weight="600" fill="#1c2622" text-anchor="middle" dominant-baseline="central">${short}</text></g>`})();
+}
+function pick(n,open){sel=n;render();const p=P.find(q=>q.n===n);
+ if(open){$("#sheetWho").textContent=`ลำดับ ${p.n} · ${p.name} · ${p.v}`;document.querySelectorAll("input[name=st]").forEach(r=>r.checked=r.value===p.st);$("#msg").className="msg";$("#sheet").classList.add("open");}}
+$("#rows").addEventListener("click",e=>{const tr=e.target.closest("tr");if(!tr||e.target.closest("a"))return;pick(+tr.dataset.n,!!e.target.closest(".stamp"))});
+$("#pins").addEventListener("click",e=>{const g=e.target.closest(".mp");if(g)pick(+g.dataset.n,false)});
+["#fs","#fd"].forEach(s=>$(s).addEventListener("change",render));
+$("#reset").addEventListener("click",()=>{$("#fs").value="";$("#fd").checked=false;render()});
+$("#cancel").addEventListener("click",()=>$("#sheet").classList.remove("open"));
+$("#save").addEventListener("click",()=>{const m=$("#msg");
+ if($("#simfail").checked){m.className="msg err";m.textContent="บันทึกไม่สำเร็จ: ระบบบันทึกประวัติการใช้งานไม่ได้ สถานะยังเป็นค่าเดิม กรุณาลองอีกครั้ง";return}
+ const v=document.querySelector("input[name=st]:checked");if(!v)return;const p=P.find(q=>q.n===sel);p.st=v.value;p.note="11:40 · บันทึกโดยคุณ";render();
+ m.className="msg okm";m.textContent=`บันทึกแล้ว: ${ST[p.st][0]} · 11:40`;});
+document.querySelectorAll(".view button").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".view button").forEach(x=>x.setAttribute("aria-pressed",x===b));$("#work").classList.toggle("show-map",b.dataset.v==="map")}));
+render();
+if(location.hash==="#update")pick(sel,true);
+</script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+@AGENTS.md
+
+## Care Map
+
+This repository is the new Care Map platform for สำนักงานสาธารณสุขอำเภอสอง. It started on 2026-12-09 from the starter template at commit `38f6549` and the project's documents, with a clean history (ADR-0036). The legacy system and the history of these documents stay in `9GotStory/care-map`.
+
+- `GLOSSARY.md`, `docs/adr/` and `DESIGN.md` are canonical. Where `AGENTS.md`, `CODING_STANDARDS.md` or anything under `docs/template/` (the template's own ADRs, glossary and deployment guide, kept for reference) disagree with them, the Care Map documents govern.
+- Synthetic Data only (ADR-0018). No real personal data, endpoint URL or secret in any file, test, fixture, commit or log.
+- This repository is not connected to any deployment (ADR-0036, ADR-0034). Never run `wrangler deploy`, `--remote` commands, or add deployment workflows.
+
+## Agent skills
+
+### Issue tracker
+
+Issues live in GitHub Issues for `9GotStory/care-map`, not this repository (via the `gh` CLI with `--repo`). See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default five-role vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.

@@ -1,0 +1,5 @@
+# Local Cloudflare Worker secrets (optional).
+# Copy to `.dev.vars` only when your project needs local secrets.
+# The Base Template runs and passes `pnpm verify` without creating `.dev.vars`.
+#
+# EXAMPLE_API_KEY=replace-me-for-local-dev

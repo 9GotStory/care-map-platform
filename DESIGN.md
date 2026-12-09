@@ -1,0 +1,506 @@
+---
+name: Care Map
+description: A Thai health booklet for a district's vulnerable people. Every module wears its cover colour, and every recorded fact carries a dated stamp.
+colors:
+  registry: "#1f5a46"
+  flood: "#1e4f86"
+  haze: "#8a6416"
+  flood-tint: "#e7eef7"
+  flood-line: "#c6d5e8"
+  flood-deep: "#173f6c"
+  crit: "#b3261e"
+  crit-tint: "#fbeceb"
+  crit-ink: "#7d1a14"
+  ok: "#1f5a46"
+  ok-tint: "#edf4f1"
+  ok-ink: "#173f32"
+  dq: "#5b4b8a"
+  dq-tint: "#f4f2f9"
+  dq-line: "#d9d3e8"
+  focus: "#1e4f86"
+  paper: "#f6f8f6"
+  card: "#ffffff"
+  ink: "#1c2622"
+  mute: "#53605b"
+  faint: "#7a8681"
+  line: "#dce3df"
+  rule: "#e9eeeb"
+  soft: "#eef2f0"
+  ctl: "#7f8b86"
+  row-hover: "#f9fbfa"
+  bar-empty: "#d3dad7"
+  map-boundary: "#a9b4af"
+  rail-text: "#d4e0ee"
+typography:
+  wordmark:
+    fontFamily: "Sarabun, 'Noto Sans Thai', sans-serif"
+    fontSize: "20px"
+    fontWeight: 700
+    lineHeight: 1.5
+    letterSpacing: "-0.01em"
+  headline:
+    fontFamily: "Sarabun, 'Noto Sans Thai', sans-serif"
+    fontSize: "24px"
+    fontWeight: 700
+    lineHeight: 1.3
+    letterSpacing: "-0.01em"
+  headline-phone:
+    fontFamily: "Sarabun, 'Noto Sans Thai', sans-serif"
+    fontSize: "20px"
+    fontWeight: 700
+    lineHeight: 1.3
+    letterSpacing: "-0.01em"
+  figure:
+    fontFamily: "Sarabun, 'Noto Sans Thai', sans-serif"
+    fontSize: "26px"
+    fontWeight: 700
+    lineHeight: 1.25
+    fontFeature: "tnum"
+  figure-phone:
+    fontFamily: "Sarabun, 'Noto Sans Thai', sans-serif"
+    fontSize: "19px"
+    fontWeight: 700
+    lineHeight: 1.2
+    fontFeature: "tnum"
+  title:
+    fontFamily: "Sarabun, 'Noto Sans Thai', sans-serif"
+    fontSize: "17px"
+    fontWeight: 700
+    lineHeight: 1.5
+  body:
+    fontFamily: "Sarabun, 'Noto Sans Thai', sans-serif"
+    fontSize: "15px"
+    fontWeight: 400
+    lineHeight: 1.5
+    fontFeature: "tnum"
+  body-phone:
+    fontFamily: "Sarabun, 'Noto Sans Thai', sans-serif"
+    fontSize: "16px"
+    fontWeight: 400
+    lineHeight: 1.5
+    fontFeature: "tnum"
+  control:
+    fontFamily: "Sarabun, 'Noto Sans Thai', sans-serif"
+    fontSize: "15px"
+    fontWeight: 600
+    lineHeight: 1.5
+  secondary:
+    fontFamily: "Sarabun, 'Noto Sans Thai', sans-serif"
+    fontSize: "14px"
+    fontWeight: 400
+    lineHeight: 1.5
+  label:
+    fontFamily: "Sarabun, 'Noto Sans Thai', sans-serif"
+    fontSize: "13px"
+    fontWeight: 600
+    lineHeight: 1.5
+  caption:
+    fontFamily: "Sarabun, 'Noto Sans Thai', sans-serif"
+    fontSize: "12px"
+    fontWeight: 600
+    lineHeight: 1.5
+rounded:
+  box: "3px"
+  tag: "4px"
+  control: "8px"
+  panel: "12px"
+  sheet: "16px"
+  pill: "9999px"
+spacing:
+  hair: "2px"
+  xs: "4px"
+  sm: "8px"
+  md: "12px"
+  lg: "16px"
+  xl: "22px"
+  xxl: "28px"
+components:
+  button:
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.ink}"
+    typography: "{typography.control}"
+    rounded: "{rounded.control}"
+    padding: "0 14px"
+    height: "38px"
+  button-disabled:
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.faint}"
+  button-primary:
+    backgroundColor: "{colors.flood}"
+    textColor: "{colors.card}"
+    typography: "{typography.control}"
+    rounded: "{rounded.control}"
+    padding: "0 14px"
+    height: "38px"
+  button-primary-hover:
+    backgroundColor: "{colors.flood-deep}"
+  button-phone:
+    height: "44px"
+  input-field:
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.control}"
+    padding: "0 10px"
+    height: "42px"
+  filter-select:
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.control}"
+    padding: "0 6px 0 12px"
+    height: "38px"
+  nav-rail:
+    backgroundColor: "{colors.flood}"
+    textColor: "{colors.card}"
+    width: "200px"
+  nav-item:
+    textColor: "{colors.card}"
+    rounded: "{rounded.control}"
+    padding: "0 12px"
+    height: "42px"
+  nav-item-active:
+    backgroundColor: "{colors.paper}"
+    textColor: "{colors.flood}"
+  topbar-phone:
+    backgroundColor: "{colors.flood}"
+    textColor: "{colors.card}"
+    height: "54px"
+  event-strip:
+    backgroundColor: "{colors.flood-tint}"
+    textColor: "{colors.mute}"
+    padding: "6px 28px"
+    height: "46px"
+  proposed-chip:
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.haze}"
+    typography: "{typography.label}"
+    rounded: "{rounded.pill}"
+    padding: "0 11px"
+    height: "28px"
+  synthetic-label:
+    textColor: "{colors.mute}"
+    typography: "{typography.caption}"
+    rounded: "{rounded.tag}"
+    padding: "1px 8px"
+  count-group:
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.ink}"
+    typography: "{typography.figure}"
+    padding: "9px 18px 10px"
+  count-total:
+    backgroundColor: "{colors.soft}"
+  count-group-quality:
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.dq}"
+  table-header:
+    backgroundColor: "{colors.soft}"
+    textColor: "{colors.mute}"
+    typography: "{typography.label}"
+    padding: "0 8px"
+    height: "40px"
+  list-row:
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.ink}"
+    padding: "9px 8px"
+  list-row-hover:
+    backgroundColor: "{colors.row-hover}"
+  list-row-selected:
+    backgroundColor: "{colors.flood-tint}"
+  person-card-phone:
+    backgroundColor: "{colors.card}"
+    rounded: "{rounded.panel}"
+    padding: "12px 14px"
+  priority-high:
+    textColor: "{colors.crit}"
+  priority-mid:
+    textColor: "{colors.ink}"
+  priority-low:
+    textColor: "{colors.mute}"
+  quality-tag:
+    backgroundColor: "{colors.dq-tint}"
+    textColor: "{colors.dq}"
+    typography: "{typography.label}"
+    rounded: "{rounded.tag}"
+    padding: "0 6px"
+    height: "20px"
+  status-stamp:
+    backgroundColor: "{colors.card}"
+    typography: "{typography.body}"
+    rounded: "{rounded.control}"
+    padding: "5px 9px"
+    height: "44px"
+    width: "188px"
+  status-stamp-evacuated:
+    textColor: "{colors.ok}"
+  status-stamp-awaiting:
+    textColor: "{colors.flood}"
+  status-stamp-not-contacted:
+    textColor: "{colors.ink}"
+    rounded: "{rounded.box}"
+  status-stamp-unreachable:
+    textColor: "{colors.ink}"
+  status-stamp-staying:
+    textColor: "{colors.ink}"
+  order-pin:
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.pill}"
+    size: "28px"
+  order-pin-selected:
+    backgroundColor: "{colors.flood}"
+    textColor: "{colors.card}"
+  order-pin-no-coordinates:
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.dq}"
+  panel:
+    backgroundColor: "{colors.card}"
+    rounded: "{rounded.panel}"
+  status-option:
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.ink}"
+    typography: "{typography.control}"
+    rounded: "{rounded.control}"
+    padding: "0 12px"
+    height: "46px"
+  status-option-checked:
+    backgroundColor: "{colors.flood-tint}"
+  bottom-sheet-phone:
+    backgroundColor: "{colors.card}"
+    rounded: "{rounded.sheet}"
+    padding: "18px 16px 22px"
+  message-saved:
+    backgroundColor: "{colors.ok-tint}"
+    textColor: "{colors.ok-ink}"
+    typography: "{typography.secondary}"
+    rounded: "{rounded.control}"
+    padding: "10px 12px"
+---
+
+# Design System: Care Map
+
+**Status: approved. The Product Owner gave the visual sign-off on 2026-12-09 (ADR-0027).** This record is taken from one built specimen, the Flood Event work list at `docs/design/specimen/flood-event.html` (desktop, tablet and phone), filled with Synthetic Data only. With the sign-off, this direction may be used to build real screens once implementation is unblocked; until then it governs specifications and design artifacts only. The registry and PM2.5 module shells are not built yet; where this document speaks for them, it extends the rules the Flood specimen proves.
+
+## Overview
+
+**Creative North Star: "The Thai Health Booklet"**
+
+Care Map keeps every person the way a Thai health booklet does. Each module has its own cover colour, the pages are plain paper with ruled lines, and every fact written in it carries a dated stamp that says what happened, when, and who recorded it. The system is built for one district office (สสอ.สอง) and its service units, working at a desk and in the field on a phone, in rain or glare, during a declared hazard. Density is a form's density: compact rows, tabular figures, hairline rules, nothing floating.
+
+The world refuses the category's grey admin with coloured badges, where "not yet contacted" and "evacuated" are two pills of equal weight. Here state is carried by form first. A status stamp's ring is solid, dashed, dotted, struck or half-broken before it is coloured, so the page still reads in greyscale, under glare and for colour-blind staff. Three kinds of state that are easy to confuse each get their own visual language: priority is bars and a word, Evacuation Status is the stamp, and data-quality state is muted violet with dotted underlines and outlined tags. Unknown is never drawn as safe.
+
+The surface is flat paper. Depth comes from tone (paper, card, soft header bands) and hairlines, never from shadows on content. Colour is spent on identity (the module cover owns the shell), on the few states that need it, and on nothing else. The only motion is the phone's update sheet rising into view.
+
+**Key Characteristics:**
+- Cool paper-white ground with green-black ink; module cover colour owns the shell.
+- Sarabun throughout, self-hosted, with tabular figures everywhere numbers appear.
+- The status stamp is the signature: form before colour, with effective time and recorder.
+- Three separate state languages: priority, Evacuation Status, data quality.
+- Flat and ruled: 8px corners, hairline borders, no content shadows.
+- Dense desktop table; on a phone the same order becomes cards with 44px targets.
+
+## Colors
+
+A restrained booklet palette: neutral paper and ink carry almost everything, three module cover colours carry identity, and three state colours are rationed by rule.
+
+### Primary
+- **Registry Booklet Green** (registry): the cover colour of the `Vulnerable Person Registry` module. In the Flood specimen it appears only as the module swatch in the rail; it owns the registry shell once that is built.
+- **River Blue** (flood): the cover colour of the Flood module. It fills the rail and the phone top bar, tints the open-event strip, fills the primary button, marks the selected person in the list and on the map, and colours the awaiting-evacuation stamp.
+- **Haze Ochre** (haze): the cover colour of the PM2.5 module. In the specimen it is the module swatch and the dashed outline of a proposed PM2.5 episode waiting to be confirmed.
+
+### Secondary
+- **River Wash** (flood-tint): the open-event strip, the selected list row and the checked status option.
+- **River Hairline** (flood-line): the strip's bottom rule and the text-selection highlight.
+- **Deep River** (flood-deep): primary button hover only.
+
+### Tertiary
+- **Critical Red** (crit): high `Evacuation Priority`. It colours the priority word and all three priority bars, and nothing else in the list, the counts or the map.
+- **Evacuated Green** (ok): the evacuated stamp and the saved confirmation. It shares its value with the registry cover on purpose: a person who is safe is back in the registry's keeping.
+- **Saved Wash / Saved Ink** (ok-tint, ok-ink): background and text of the "saved" message in the update panel.
+- **Data-Quality Violet** (dq): every data-quality state: outlined tags, dotted underlines, the data-quality count group, the dotted pin of a dwelling with no coordinates.
+- **Violet Wash / Violet Hairline** (dq-tint, dq-line): tag fill and the data-quality count group border.
+- **Critical Wash / Critical Ink** (crit-tint, crit-ink): the save-failure message, the one use of red outside the list, the counts and the map: a save that did not happen must not be missed (decided at sign-off review, 2026-12-09).
+- **Focus Blue** (focus): the 2px focus outline. In the specimen it equals River Blue; whether focus follows each module's cover colour is not yet decided.
+
+### Neutral
+- **Booklet Paper** (paper): the page ground, and the active rail tab that "opens" into the page.
+- **Card White** (card): tables, panels, cards, controls and stamps.
+- **Green-Black Ink** (ink): body text, figures, unreachable and staying stamps, pin outlines.
+- **Pencil Grey** (mute): secondary text, labels, column headers, the low-priority word.
+- **Faint Grey** (faint): disabled text, the stamp's edit icon and empty-value dashes. Non-essential glyphs only.
+- **Ruled Line** (line): panel and card borders, count dividers.
+- **Row Rule** (rule): the rule between table rows.
+- **Header Band** (soft): table and map headers, the total count cell, the map ground.
+- **Control Hairline** (ctl): the border of buttons, selects and fields; also the scrollbar thumb.
+- **Row Hover** (row-hover): table row hover.
+- **Empty Bar** (bar-empty): unfilled priority bars.
+- **Map Boundary** (map-boundary): sub-district outlines on the map.
+- **Rail Pencil** (rail-text): secondary text on the River Blue rail and top bar (6.2:1).
+
+### Mapping to the implementation foundation
+Tokens are named so they map one-to-one onto Tailwind CSS v4 theme variables (`--color-paper`, `--color-ink`, `--radius-control` and so on) and onto shadcn/ui's semantic slots: background is paper, card is card, foreground is ink, muted-foreground is mute, border is line, input is ctl, ring is focus, and primary is the active module's cover colour. The destructive slot stays unassigned until the red question below is decided.
+
+### Named Rules
+**The Cover Colour Rule.** A module's cover colour owns its shell (rail, phone top bar, event strip, primary action, selection, focus). Other modules' cover colours appear only as identification swatches, never as decoration.
+
+**The Red Means High Rule.** In the list, the counts and the map, Critical Red means high `Evacuation Priority` and nothing else. Unreachable is ink, not red; an alarming colour on a contact failure would read as a priority.
+
+**The Third Language Rule.** Data-quality state is always violet, dotted and outlined. It never borrows a priority bar or a status stamp, and a priority or status never borrows violet.
+
+## Typography
+
+**Display Font:** Sarabun 700 (with "Noto Sans Thai", sans-serif)
+**Body Font:** Sarabun 400, 500 and 600 (same fallback)
+
+**Character:** One Thai humanist sans in four weights does every job, the way a printed government form uses one face. Hierarchy comes from weight and size, never from a second family. Sarabun is self-hosted from the project's own files (OFL); no font is loaded from an external CDN (ADR-0031).
+
+### Hierarchy
+- **Wordmark** (700, 20px, -0.01em; 18px on a phone): the plain text "Care Map" in the rail, with the owner line "สสอ.สอง" beneath in 13px Rail Pencil. It is set type, not a logo.
+- **Headline** (700, 24px, 1.3, -0.01em; 20px on a phone): the page title, balanced across lines. One per page.
+- **Figure** (700, 26px, 1.25, tabular; 19px on a phone): counts in the summary groups, with the unit (คน, หลัง) in 14px/500 Pencil Grey beside it.
+- **Title** (700, 17px): panel headings such as the update sheet, and the person's name on a phone card.
+- **Body** (400, 15px, 1.5, tabular; 16px on a phone): table cells and running text.
+- **Control** (600, 15px): button labels, selected filter values, status options. Rail links use 500, the current one 700.
+- **Secondary** (400, 14px): meta lines, the line under a name (age · village), phone numbers, panel text.
+- **Label** (600, 13px): column headers, count labels, data-quality tags, the stamp's time-and-recorder line (at 500).
+- **Caption** (600, 12px): the Synthetic Data label.
+
+### Named Rules
+**The Tabular Figures Rule.** All figures are tabular (`tnum`), everywhere: counts, times, ages, order numbers, phone numbers. Columns of numbers must align.
+
+**The Thai Case Rule.** No uppercase transforms and no tracking on labels. Thai has no case, and letter-spacing breaks Thai vowel and tone-mark stacking. Only the wordmark and headline take a slight negative tracking (-0.01em).
+
+## Layout
+
+The desktop shell is a two-column grid: a 200px rail in the module cover colour, sticky at full height, and the main column. The main column opens with the open-event strip (46px, River Wash, hairline below), then the page at 22px top and 28px side padding, stacking its blocks with a 16px gap: title and actions, count groups, filters, then the work area.
+
+The work area puts the priority list and the map side by side: the list takes the remaining width and the map a fixed 288px column, 16px apart, with the map sticky 16px from the top. The table fills its panel width; the status stamp column sits at the far right.
+
+Spacing is a dense form rhythm, not a strict 4/8 grid. The structural steps are 2, 4, 8, 12, 16, 22 and 28px; inside controls 6, 10 and 14px also occur. Control heights carry the touch contract: 38px on desktop, 42px for fields and rail links, 44px minimum for every target on a phone, 46px for status options and the sheet's buttons.
+
+Responsive behaviour:
+- **Below 1200px:** list and map stop sitting side by side. A List / Map toggle (segmented, River Blue when pressed) shows one at a time, and the map stops being sticky.
+- **At 760px and below (phone):** the rail is replaced by a sticky 54px top bar in the cover colour with a 44px menu button. Body text rises to 16px. Page padding is 14px top, 16px sides and 96px bottom. Count groups become two-column grids. The table becomes a stack of person cards (10px apart): a 36px order-pin column on the left, then name, stamp and the rest of the row as labelled lines ("จุดอพยพ:", "อุปกรณ์:"). Header actions collapse to one full-width export button at the foot of the page; area changes and closing the event are desktop jobs. The update panel becomes a bottom sheet.
+
+## Elevation & Depth
+
+The system is flat. Depth is tonal: Booklet Paper ground, Card White panels, Header Band strips for table and map headers, and 1px hairlines (Ruled Line, Row Rule) separate everything. Content never casts a shadow.
+
+`box-shadow` appears in two ways only. It draws rings, which are geometry rather than depth: the selected order pin's double ring, the evacuated stamp's inner rule, and the halo around the live-event dot. And it lifts the one true overlay, the phone's bottom sheet.
+
+### Shadow Vocabulary
+- **Sheet lift** (`box-shadow: 0 -8px 28px rgba(28,38,34,.18)`): the phone bottom sheet only, the single element that sits above the page.
+- **Selection ring** (`box-shadow: 0 0 0 2px #fff, 0 0 0 4px #1e4f86`): the selected order pin in the list.
+- **Evacuated inner rule** (`box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 3px rgba(31,90,70,.4)`): the second ring inside the evacuated stamp.
+- **Live halo** (`box-shadow: 0 0 0 3px rgba(30,79,134,.2)`): the dot that marks the open event in the strip.
+
+### Named Rules
+**The Paper Lies Flat Rule.** Nothing on the page casts a shadow. A shadow is allowed only on an element that physically covers the page (the phone sheet), and a ring drawn with `box-shadow` must read as a ring, never as lift.
+
+## Shapes
+
+Corners are gently rounded and consistent: 8px on controls, stamps and status options; 12px on panels, the map and phone person cards; 4px on small outlined tags, the Synthetic Data label and the focus outline; 16px on the bottom sheet's top corners. Fully round shapes are kept for things that are round in the world: order pins, the live-event dot and the proposed-episode chip. The rail's current tab is squared on its right edge (8px on the left only), so it reads as a page tab opening into the paper.
+
+Borders do the work shadows do elsewhere. Hairlines are 1px. State outlines are 1.5px (stamps, pins, the proposed chip, the outlined destructive action, messages), and the line style itself carries meaning: solid is settled, dashed is pending, dotted is missing or not yet done. The not-contacted stamp is the one squared form (3px): an empty box, not a ring.
+
+Icons are inline SVG line drawings: round caps and joins, 1.6 to 2px stroke on a 16px or 18px box, drawn in currentColor. No icon fonts, no external icon packages.
+
+**The Dashed Means Pending Rule.** A dashed outline always means "waiting for something": an awaiting-evacuation stamp, a proposed episode waiting for confirmation. Never use a dashed border decoratively.
+
+## Components
+
+### Status Stamp (signature)
+The stamp is how Evacuation Status is recorded and read. It is a button, a fixed 188px wide on desktop so the column keeps one edge, and at least 44px tall (full width on a phone card); a long note truncates with an ellipsis and keeps its full text in a title, with a 1.5px outline in currentColor, 8px corners and a Card White fill. Inside, left to right: the 16px state glyph, the state word in bold, the effective time and recorder (or note) on a 13px Pencil Grey line beneath it, and an edit pencil in Faint Grey at the far right that darkens to ink on hover. The accessible name states the person and the current state ("อัปเดตสถานะของ … (ตอนนี้: …)").
+
+The state is carried by form before colour:
+- **อพยพแล้ว (evacuated):** solid ring with a check; solid outline plus a second inner rule; Evacuated Green.
+- **รออพยพ (awaiting evacuation):** dashed ring; dashed outline; River Blue.
+- **ยังไม่ได้ติดต่อ (not yet contacted):** dotted empty box; dotted outline, squared 3px corners, no fill; ink. With nothing recorded, the second line reads "ยังไม่มีบันทึก" in italic.
+- **ติดต่อไม่ได้ (unreachable):** struck ring (a ring with a diagonal stroke); solid outline; ink, never red.
+- **อยู่ที่เดิม (staying in place):** half-solid, half-dashed ring with a short tick; solid outline with a dotted right edge; ink. Choosing it requires a reason.
+
+The same five glyphs label the status count group and the options in the update panel, so a state looks the same wherever it appears.
+
+**The Stamp Before Colour Rule.** Every Evacuation Status must be identifiable in greyscale by its glyph and outline style alone. Colour is a second signal, never the first.
+
+**The Dated Stamp Rule.** A recorded status always shows when it took effect and who recorded it (for example "10:12 · รพ.สต.ห้วยหม้าย"). The effective time is entered by the person recording, separately from the time of saving.
+
+### Priority Mark
+Priority is three ascending bars (7, 11 and 15px tall, 4px wide, 2px apart) followed by the Thai word. High fills all three bars and the word in Critical Red; mid fills two bars in ink with an ink word; low fills one bar in Pencil Grey with a Pencil Grey word at 600. Unfilled bars are Empty Bar. A district override shows as a 13px Pencil Grey line beneath ("ปรับโดย สสอ."). When priority cannot be calculated, no bars are drawn at all: the cell shows a data-quality tag ("ยังคำนวณไม่ได้") and the reason with a dotted underline. It never falls back to low.
+
+### Data-Quality Marks
+- **Tag:** 13px/600 Data-Quality Violet text on Violet Wash, 1px violet outline, 4px corners, 20px tall. Used for states such as "ไม่มีหน่วยรับผิดชอบ" and "ไม่มีพิกัด".
+- **Dotted underline:** a 1.5px dotted violet underline on inline text that names something missing ("ผู้ดูแลยังไม่บันทึก", "จุดอพยพยังไม่บันทึก").
+- **No-coordinates pin:** the order pin with a dotted violet outline and violet number. The person stays in the list; the map footer says how many dwellings could not be placed.
+
+### Count Groups
+Counts sit in white grouped strips with hairline dividers, each cell a label (glyph plus word, 14px/600 Pencil Grey) over a Figure. The status group always begins with not yet contacted, then awaiting, evacuated, staying and unreachable, then the total on a Header Band cell. Data-quality counts are a separate group with a Violet Hairline border, violet labels and dotted underlines. On a phone each group becomes a two-column grid.
+
+**The Unknown Is Counted Rule.** "Not yet contacted" is always counted on its own and shown first. It is never folded into a total, a safe count or a progress figure.
+
+### Buttons
+- **Shape:** gently rounded (8px), 38px tall on desktop, 44px on a phone, 14px side padding, 600 weight, optional 18px line icon.
+- **Default:** Card White with a Control Hairline outline and ink text; the outline darkens to Pencil Grey on hover.
+- **Primary:** River Blue fill, white text; Deep River on hover. One per panel at most (the sheet's บันทึก).
+- **Disabled:** Faint Grey text with a Ruled Line outline and a not-allowed cursor.
+- **Text link button:** River Blue 600 text without a box (ล้างตัวกรอง).
+- **Irreversible action:** the close-event action sits apart from the other actions, after a 1px by 30px Ruled Line separator with 22px space before it, as the last item. It is outlined only (1.5px) in ink, never filled at rest, its label ends with an ellipsis ("ปิดเหตุการณ์…") because a confirmation follows, and it fills with ink on hover or focus. Its weight comes from isolation and the confirmation, not from red.
+- **Focus:** every interactive element shows a 2px Focus Blue outline offset 2px with 4px corners.
+
+### Inputs / Fields
+- **Filter select:** a Card White box with a Control Hairline outline and 8px corners, 38px tall, holding a 14px Pencil Grey label and the 600-weight value inline.
+- **Checkbox filter:** the same box with a 17px native checkbox tinted River Blue.
+- **Field:** 42px tall, 10px side padding, Card White, Control Hairline outline, 8px corners, with its 14px Pencil Grey label above.
+- **Status option:** a 46px row (8px corners, Ruled Line outline) holding a radio, the state glyph and the word. Checked, it takes a River Blue outline and River Wash fill.
+- **Messages:** saved is Saved Wash with a 1.5px Evacuated Green outline and Saved Ink text; it names the state and the time saved. A failure message says what failed and that the status kept its old value.
+
+### Navigation
+- **Rail (desktop):** River Blue, 200px, the wordmark and owner line at the top, the role and office at the foot. Each module link carries a 9 by 18px cover-colour swatch with a white hairline. Links are 42px tall, white 500 text, a faint white wash on hover. The current link becomes a Booklet Paper tab with River Blue 700 text, squared on the right so it joins the page.
+- **Top bar (phone):** sticky, 54px, cover colour, "Care Map · น้ำท่วม" and a 44px menu button.
+- **Open-event strip:** under the shell on every page while an event is open: the live dot, the event name in River Blue 700, when it was declared and for how long. A proposed episode in another module shows as a dashed chip in that module's cover colour with "รอยืนยัน". The Synthetic Data label sits at the far right.
+
+### Priority List and Person Cards
+A white panel with 12px corners. The header band is 40px of 13px/600 Pencil Grey labels; sortable headers carry a small sort glyph that strengthens when that column is sorted. Rows have 9px vertical padding, a Row Rule between them, Row Hover on hover and River Wash when selected. The first column is the order pin: a 28px white circle with a 1.5px ink outline and the order number in 14px/700. Missing values show a Faint Grey dash. On a phone each row becomes a card (12px corners, 12px by 14px padding) with a River Blue outline when selected.
+
+### Map Companion
+A white panel with a Header Band header ("แผนที่ · 7 จาก 8 หลัง") and 30px zoom buttons. The map shows sub-districts as white shapes on Header Band ground with Map Boundary outlines, the river in River Blue at low opacity, and place names in Sarabun. Pins repeat the list's order numbers. The map provider is not yet decided (ADR-0031); the specimen's map is a schematic drawing.
+
+**The One Selection Mark Rule.** The selected person carries the same mark in the list and on the map: a River Blue filled pin with an outer ring. The map pin adds a white name label outlined in River Blue, and the list row takes River Wash. No other colour or shape means "selected".
+
+### Update Panel / Bottom Sheet
+On desktop the panel opens under the map as a white 12px panel with 16px padding: a Title, a line naming the person (order · name · village), the five status options, the effective-time field, then ยกเลิก and บันทึก side by side, 46px tall. On a phone it is a bottom sheet: fixed to the bottom, 16px top corners, Sheet lift, up to 86% of the viewport height, rising 24px into place over 0.32s (`cubic-bezier(.16,1,.3,1)`) only when the user has not asked for reduced motion.
+
+### Synthetic Data Label
+Every artifact carries "ข้อมูลสมมติ" as a small outlined label (12px/600 Pencil Grey, 1px Pencil Grey outline, 4px corners) in the event strip (ADR-0018).
+
+**The Synthetic Label Rule.** No design artifact, specimen or demo may show a person's data without the Synthetic Data label in view. Names, phone numbers and places are invented ("สมมุติ", "ทดสอบ", "ตัวอย่าง", 081-000-xxxx).
+
+### Resolved at the sign-off review (2026-12-09)
+- Irreversible actions, such as closing an event, are ink, isolated by space and confirmed; they are never red.
+- A failed save keeps Critical Wash, a 1.5px red outline and Critical Ink text, so a change that was not recorded cannot be missed. This is the only red outside the list, the counts and the map.
+- The Control Hairline was darkened to #7f8b86, 3.5:1 on white and 3.3:1 on Booklet Paper, so every field and button boundary meets WCAG 2.2 AA.
+- One-off radii were folded into the scale: count groups use the 12px panel radius and the map zoom buttons the 8px control radius.
+
+## Do's and Don'ts
+
+### Do:
+- **Do** give every Evacuation Status its stamp form first (solid ring with check, dashed ring, dotted empty box, struck ring, half-dashed ring) and its colour second.
+- **Do** show effective time and recorder on every recorded status.
+- **Do** count "not yet contacted" separately and place it first in the status counts.
+- **Do** keep the three state languages apart: bars and a word for priority, the stamp for Evacuation Status, violet with dotted underlines and outlined tags for data quality.
+- **Do** let the active module's cover colour own the shell: registry #1f5a46, Flood #1e4f86, PM2.5 #8a6416.
+- **Do** set everything in self-hosted Sarabun with tabular figures.
+- **Do** keep phone targets at 44px or more and keep the person list leading on a phone, with the map one tap away.
+- **Do** isolate irreversible actions behind a separator, outlined, last in the row, with an ellipsis label and a confirmation step.
+- **Do** show the Synthetic Data label ("ข้อมูลสมมติ") on every design artifact and demo.
+- **Do** write the "Care Map" wordmark as plain Sarabun 700 text with the owner line "สสอ.สอง".
+
+### Don't:
+- **Don't** use Critical Red for unreachable, overdue, alerts or decoration in the list, the counts or the map; it means high priority there.
+- **Don't** render statuses as equal-weight coloured pills; two states that differ only by hue fail this system.
+- **Don't** show a missing, stale or uncalculable value as low, zero, safe or blank: use the data-quality language.
+- **Don't** put shadows on content; only the phone sheet lifts.
+- **Don't** use a dashed outline for anything that is not pending.
+- **Don't** create or imply a logo, emblem or mark for Care Map.
+- **Don't** load fonts, icons or scripts from an external CDN (ADR-0031).
+- **Don't** set Thai labels in uppercase transforms or add letter-spacing to them.
+- **Don't** use Faint Grey for text that carries meaning; it is for disabled states and non-essential glyphs.
+- **Don't** lighten the Control Hairline below 3:1 against its ground; it is the only thing that shows where an empty field is.

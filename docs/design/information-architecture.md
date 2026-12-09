@@ -1,0 +1,118 @@
+# Information Architecture
+
+Decided by the Product Owner on 2026-12-09 through `/grill-with-docs`, after the three briefs in `docs/design/briefs/` and the V1 scope (OI-49, `docs/legacy/feature-parity-checklist.md`). Structure only: no visual direction, which belongs to the new `DESIGN.md` and the Product Owner's visual sign-off (ADR-0027). Terms in `code style` are defined in `GLOSSARY.md`; where this document and an ADR differ, the ADR governs. Screen labels below describe purpose; final Thai wording comes with the design.
+
+## 1. Main sections
+
+| Section | Who sees it |
+|---|---|
+| People in care (คนในความดูแล) | Users with access to people's data |
+| Flood (น้ำท่วม) | Users with access to people's data |
+| PM2.5 (ฝุ่น PM2.5) | Users with access to people's data |
+| District Health Office work (งานของ สสอ.) | `District Health Office Staff` only |
+| Administration (ผู้ดูแลระบบ) | Holders of the relevant `Permission` only |
+
+A section the user has no permission for is not shown at all (ADR-0009).
+
+## 2. Home after sign-in
+
+| Role | Home |
+|---|---|
+| `Service Unit Staff` | The unit's people list. During a `Flood Event` whose area holds people of the unit, the home becomes that event's list instead, with the ordinary list one tap away. A `PM2.5 Episode` does not change the home. |
+| `District Health Office Staff` | A district overview: open events, the size of each work queue, and the reading status of each subdistrict. Every figure opens the list behind it. |
+| `System Administrator` | Account management. |
+
+## 3. Open-event strip
+
+- While any Flood Event or PM2.5 Episode is open, every page shows a strip listing each one by name and area. Tapping one opens its work page.
+- An episode the system has proposed but nobody has confirmed is shown only to an `Event Coordinator`.
+- With no open event, there is no strip.
+
+## 4. People in care
+
+- **Who appears:**
+  - Service Unit Staff see the people their unit is responsible for.
+  - District Health Office Staff see every person in the district and can filter by unit.
+- **Layout:**
+  - One list, shown as cards on a phone and as a sortable table on a desktop, with the map as its companion view.
+  - A row opens the person page; rows never expand in place.
+- **Row content and filters:** as in `docs/legacy/feature-parity-checklist.md`, rows 7, 9 and 10.
+- **Registering a new person:**
+  - Starts from this list, and always begins with a search.
+  - If no match is found, or the user chooses to register anyway, the minimum registration is filled in and saved.
+  - The new person page then opens, showing the sections still to complete.
+  - `Emergency Enrollment` follows the same flow, started from a Flood Event list.
+
+## 5. Person page (the hub)
+
+1. **Header:**
+   - name and age;
+   - `Primary Responsible Unit`;
+   - `Registration Status` and `Vital Status`, shown separately;
+   - any flags.
+2. **Registry sections:**
+   - identity and identifiers (masked);
+   - dwelling and residence;
+   - care network;
+   - health (ADL and devices);
+   - vulnerability memberships;
+   - responsible units.
+3. **One section for each `Module` the person is enrolled in.** Examples: the Flood evacuation plan and status, and the PM2.5 follow-up history.
+4. **History.**
+
+Every section shows whether its data is recorded, not recorded or unknown, and when it was last confirmed. A new module adds a section without changing the page's structure (ADR-0013). A `Transfer` request starts from this page, and the District Health Office decides it in its work queues.
+
+**No shareable link.** A person page cannot be bookmarked or shared. It is reached only from a list, a search or a work queue, because no `Person ID` may travel in a URL or reach a platform log (ADR-0029). Back and reload still work by keeping the reference in the part of the address the browser never sends to the server.
+
+## 6. Flood
+
+- **What the section opens to:**
+  - with an event open, that event's page;
+  - otherwise, the list of closed events with their summaries.
+- **The event page holds:**
+  - the priority-ordered list with its companion map:
+    - a unit sees its own people;
+    - the District Health Office sees everyone and can filter by unit;
+  - the overview by village and by unit (District Health Office);
+  - the `Unassigned` people inside the area;
+  - the `Handoff Export`.
+- **Event Coordinator controls.** Declare, adjust the area and close are shown only to an Event Coordinator.
+
+## 7. PM2.5
+
+- **Watch view.** The section opens to the readings for Song's eight subdistricts. Everyone who can open the section sees it.
+- **Episode page.** While an episode is open, it holds the unit's follow-up list and the `Protection Actions`.
+- **History.** Closed episodes are kept with their reviews.
+
+## 8. District Health Office work
+
+One page with a tab for each queue:
+- `Unassigned`;
+- `Data Quality Review`;
+- `Registration Review`;
+- possible duplicates, leading to `Person Merge`;
+- `Transfer` requests, which units start from the person page (added 2026-12-09).
+
+The workflows are set out in `docs/design/briefs/district-office-work-queues.md`.
+
+## 9. Administration
+
+- **Holds:**
+  - account management;
+  - the audit log, for holders of the Audit Viewer `Permission` (OI-52 decides who);
+  - import, once an `Import Profile` is approved (OI-51).
+- **No way into people's data.** Nothing in this section leads to people's records (ADR-0009, ADR-0029).
+
+## 10. Access decided here
+
+- **District Health Office Staff see everything.** They see every person in the district and every module's data. The access is granted explicitly to each account (ADR-0009).
+- **Full identifiers stay behind a reveal.** The role holds `Identifier Reveal` and `Identifier Search` by default. Each reveal still needs a stated reason and an audit entry (ADR-0022), and lists, maps and dashboards never show identifiers.
+
+## 11. Still open
+
+| Question | Owner |
+|---|---|
+| The full permission model and who holds Audit Viewer (OI-52). | Product Owner |
+| Import Profiles (OI-51). | Product Owner, District Health Office |
+| Map provider (ADR-0031). | Technical spike |
+| Final Thai labels for sections and screens. | `DESIGN.md` stage |
