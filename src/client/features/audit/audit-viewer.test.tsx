@@ -22,6 +22,8 @@ const ENTRY = {
   targetReference: null,
   outcome: 'refused',
   reason: null,
+  details: null,
+  authorizationContext: { roles: [{ role: 'district_health_office_staff' }], permissionSets: [] },
   correlationId: 'c1',
 };
 
@@ -72,6 +74,64 @@ describe('the Audit Viewer screen', () => {
     const row = within(table).getAllByRole('row')[1]!;
     expect(within(row).getByText('audit.search')).toBeInTheDocument();
     expect(within(row).getByText('ปฏิเสธ')).toBeInTheDocument();
+  });
+
+  it("shows each entry's reason", async () => {
+    serve(VIEWER_ME, () =>
+      Response.json({
+        entries: [{ ...ENTRY, reason: 'VALIDATION_ERROR' }],
+        total: 1,
+        page: 1,
+        pageSize: 50,
+      }),
+    );
+    renderAt('/audit');
+
+    const table = await screen.findByRole('table');
+    expect(within(table).getByRole('columnheader', { name: 'เหตุผล' })).toBeInTheDocument();
+    const row = within(table).getAllByRole('row')[1]!;
+    expect(within(row).getByText('VALIDATION_ERROR')).toBeInTheDocument();
+  });
+
+  it('shows the roles, with their Service Unit, and permission sets each entry was made under', async () => {
+    serve(VIEWER_ME, () =>
+      Response.json({
+        entries: [
+          {
+            ...ENTRY,
+            authorizationContext: {
+              roles: [{ role: 'service_unit_staff', serviceUnitId: 'SU-SYN-01' }],
+              permissionSets: ['identifier_reveal'],
+            },
+          },
+        ],
+        total: 1,
+        page: 1,
+        pageSize: 50,
+      }),
+    );
+    renderAt('/audit');
+
+    const table = await screen.findByRole('table');
+    expect(within(table).getByRole('columnheader', { name: 'สิทธิ์ที่ใช้' })).toBeInTheDocument();
+    const row = within(table).getAllByRole('row')[1]!;
+    expect(within(row).getByText('เจ้าหน้าที่หน่วยบริการ (SU-SYN-01)')).toBeInTheDocument();
+    expect(within(row).getByText('การเปิดดูเลขเต็ม')).toBeInTheDocument();
+  });
+
+  it('says when the authority an entry was made under cannot be read, rather than leaving it blank', async () => {
+    serve(VIEWER_ME, () =>
+      Response.json({
+        entries: [{ ...ENTRY, authorizationContext: null }],
+        total: 1,
+        page: 1,
+        pageSize: 50,
+      }),
+    );
+    renderAt('/audit');
+
+    const row = within(await screen.findByRole('table')).getAllByRole('row')[1]!;
+    expect(within(row).getByText('อ่านไม่ได้')).toBeInTheDocument();
   });
 
   it('sends the filters in the request body, never in the address', async () => {
@@ -132,6 +192,18 @@ describe('the Audit Viewer screen', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('ระบบบันทึกการตรวจสอบไม่พร้อม จึงไม่ได้แสดงข้อมูลใด ๆ');
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  });
+
+  it('turns into the expired-sign-in page when the sign-in expires during a search', async () => {
+    serve(VIEWER_ME, () =>
+      Response.json({ error: { code: 'SESSION_EXPIRED', message: 'x' } }, { status: 401 }),
+    );
+    renderAt('/audit');
+
+    expect(await screen.findByText('การเข้าสู่ระบบหมดอายุแล้ว')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'เข้าสู่ระบบอีกครั้ง' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'บันทึกการตรวจสอบ' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'เมนู' })).not.toBeInTheDocument();
   });
 
   it('never repeats an audited read on its own, even where queries retry by default', async () => {

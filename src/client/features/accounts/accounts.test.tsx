@@ -221,6 +221,46 @@ describe('account management screens', () => {
     expect(await within(section).findByRole('alert')).toHaveTextContent('ไม่ได้บันทึกการเปลี่ยนแปลงนี้');
   });
 
+  it('turns into the not-approved page, with the sign-in reference, when the account stops being approved', async () => {
+    serve({
+      'GET /api/me': () => Response.json(ADMIN_ME),
+      'GET /api/accounts': () =>
+        Response.json(
+          {
+            error: {
+              code: 'NOT_APPROVED',
+              message: 'x',
+              details: { signInReference: 'K7PQ-3MZA', syntheticDataLabel: true },
+            },
+          },
+          { status: 403 },
+        ),
+    });
+    renderAt('/accounts');
+
+    expect(await screen.findByText('K7PQ-3MZA')).toBeInTheDocument();
+    expect(screen.getByText('บัญชีนี้ยังใช้ Care Map ไม่ได้')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'บัญชีผู้ใช้' })).not.toBeInTheDocument();
+    expect(screen.queryByText('ผู้ดูแลระบบ ทดสอบ')).not.toBeInTheDocument();
+  });
+
+  it('turns into the expired-sign-in page when the sign-in expires during a save', async () => {
+    serve({
+      'GET /api/me': () => Response.json(ADMIN_ME),
+      [`GET /api/accounts/${STAFF_ID}`]: () =>
+        Response.json({ account: { ...STAFF, identities: [] } }),
+      [`PUT /api/accounts/${STAFF_ID}/status`]: () =>
+        Response.json({ error: { code: 'SESSION_EXPIRED', message: 'x' } }, { status: 401 }),
+    });
+    renderAt(`/accounts/${STAFF_ID}`);
+    const section = (await screen.findByRole('heading', { name: 'สถานะบัญชี' })).closest('section')!;
+    await userEvent.type(within(section).getByLabelText('เหตุผล'), 'ลาออก');
+    await userEvent.click(within(section).getByRole('button', { name: 'ระงับบัญชี' }));
+
+    expect(await screen.findByText('การเข้าสู่ระบบหมดอายุแล้ว')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'สถานะบัญชี' })).not.toBeInTheDocument();
+  });
+
   it('never repeats an audited account read on its own', async () => {
     let reads = 0;
     serve({

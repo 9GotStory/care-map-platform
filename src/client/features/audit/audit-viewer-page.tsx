@@ -6,6 +6,7 @@ import {
   primaryButtonClass,
   secondaryButtonClass,
 } from '@/components/shell/form-controls';
+import { PERMISSION_SET_LABEL, roleText } from '@/features/accounts/labels';
 import { AUDIT_OUTCOMES, type AuditFilters } from '@shared/schemas/audit-search';
 import { auditSearchOptions, AuditSearchError } from './queries';
 
@@ -110,7 +111,7 @@ export function AuditViewerPage() {
                 <p className="text-mute">ไม่พบรายการ</p>
               ) : (
                 <div className="overflow-x-auto rounded-xl border border-line bg-card">
-                  <table className="w-full min-w-[760px] text-left text-sm">
+                  <table className="w-full min-w-[960px] text-left text-sm">
                     <thead className="bg-soft text-label font-semibold whitespace-nowrap text-mute">
                       <tr>
                         <th className="px-3 py-2">เวลา</th>
@@ -119,6 +120,8 @@ export function AuditViewerPage() {
                         <th className="px-3 py-2">โมดูล</th>
                         <th className="px-3 py-2">เป้าหมาย</th>
                         <th className="px-3 py-2">ผลลัพธ์</th>
+                        <th className="px-3 py-2">เหตุผล</th>
+                        <th className="px-3 py-2">สิทธิ์ที่ใช้</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -137,6 +140,25 @@ export function AuditViewerPage() {
                           </td>
                           <td className="px-3 py-2 font-semibold">
                             {OUTCOME_LABEL[entry.outcome]}
+                          </td>
+                          <td className="px-3 py-2">{entry.reason ?? '—'}</td>
+                          <td className="px-3 py-2">
+                            {entry.authorizationContext === null ? (
+                              <span className="text-mute">อ่านไม่ได้</span>
+                            ) : (
+                              <>
+                                {entry.authorizationContext.roles.map((assignment) => (
+                                  <span key={assignment.role} className="block whitespace-nowrap">
+                                    {roleText(assignment)}
+                                  </span>
+                                ))}
+                                {entry.authorizationContext.permissionSets.map((set) => (
+                                  <span key={set} className="block">
+                                    {PERMISSION_SET_LABEL[set]}
+                                  </span>
+                                ))}
+                              </>
+                            )}
                           </td>
                         </tr>
                       ))}

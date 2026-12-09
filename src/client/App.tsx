@@ -1,5 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, type ReactNode } from 'react';
 import { NavLink, Route, Routes } from 'react-router';
 import { SyntheticDataLabel } from '@/components/shell/synthetic-data-label';
 import { AccountPage } from '@/features/accounts/account-page';
@@ -9,11 +9,35 @@ import { AuditViewerPage } from '@/features/audit/audit-viewer-page';
 import { linkClass, primaryButtonClass } from '@/components/shell/form-controls';
 import { HOME_ORDER, type RoleAssignment } from '@shared/schemas/access';
 import { sessionQueryOptions, type Session } from '@/features/session/queries';
+import { SessionEndedError } from '@/lib/api';
 
 /** Cloudflare Access ends the session at this address. */
 const SIGN_OUT_URL = '/cdn-cgi/access/logout';
 
+/** When any screen's request finds the session has ended, the whole shell says so, as `/api/me` would. */
+function useSessionEnd() {
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    const onError = (error: unknown) => {
+      if (error instanceof SessionEndedError) {
+        queryClient.setQueryData(sessionQueryOptions.queryKey, error.end);
+      }
+    };
+    const stopQueries = queryClient.getQueryCache().subscribe((event) => {
+      if (event.type === 'updated' && event.action.type === 'error') onError(event.action.error);
+    });
+    const stopMutations = queryClient.getMutationCache().subscribe((event) => {
+      if (event.type === 'updated' && event.action.type === 'error') onError(event.action.error);
+    });
+    return () => {
+      stopQueries();
+      stopMutations();
+    };
+  }, [queryClient]);
+}
+
 export function App() {
+  useSessionEnd();
   const session = useQuery(sessionQueryOptions);
   const data = session.data;
   // The label is shown unless the deployment has explicitly turned it off.
