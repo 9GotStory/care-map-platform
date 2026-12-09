@@ -12,7 +12,8 @@ import {
   d1AuditSink,
   type AuditSink,
 } from './platform/audit/audit-log';
-import { auditSearchSchema, PAGE_SIZE, searchAuditLog } from './platform/audit/audit-search';
+import { auditSearchSchema, PAGE_SIZE } from '@shared/schemas/audit-search';
+import { searchAuditLog } from './platform/audit/audit-search';
 import {
   accessAuthenticationAdapter,
   fetchAccessKeys,

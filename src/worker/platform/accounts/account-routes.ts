@@ -4,35 +4,20 @@ import { createMiddleware } from 'hono/factory';
 import { z } from 'zod';
 import { errorBody, type AppEnv } from '../http/app-env';
 import { commitChange } from '../transactions';
-import { accessSchema, reasonSchema, type Access } from '@shared/schemas/access';
+import type { Access } from '@shared/schemas/access';
+import {
+  changeAccessSchema,
+  changeStatusSchema,
+  createAccountSchema,
+  linkIdentitySchema,
+  userIdSchema,
+} from '@shared/schemas/accounts';
 import { accessProblem } from './access-model';
 import { findAccount, listAccounts, type SignedInAccount } from './account-repository';
 import { findPendingSignIn, type PendingSignIn } from './pending-sign-in';
 import { signInReference } from './sign-in-reference';
 
 const MODULE_ID = 'platform';
-
-const referenceSchema = z
-  .string()
-  .trim()
-  .toUpperCase()
-  .regex(/^[A-Z2-9]{4}-?[A-Z2-9]{4}$/)
-  .transform((value) => (value.includes('-') ? value : `${value.slice(0, 4)}-${value.slice(4)}`));
-
-const bindingSchema = { signInReference: referenceSchema, email: z.email().max(254) };
-
-const createSchema = accessSchema
-  .extend({
-    displayName: z.string().trim().min(1).max(100),
-    reason: reasonSchema,
-    ...bindingSchema,
-  })
-  .strict();
-const changeAccessSchema = accessSchema.extend({ reason: reasonSchema }).strict();
-const changeStatusSchema = z
-  .object({ status: z.enum(['approved', 'suspended']), reason: reasonSchema })
-  .strict();
-const linkIdentitySchema = z.object({ reason: reasonSchema, ...bindingSchema }).strict();
 
 const BINDING_MESSAGES = {
   REFERENCE_NOT_FOUND: 'No recent sign-in has this reference; ask the person to sign in again',
@@ -55,8 +40,6 @@ const ACTION = {
 
 const isAdministrator = (c: Context<AppEnv>) =>
   c.var.account.roles.some((assignment) => assignment.role === 'system_administrator');
-
-const userIdSchema = z.uuid();
 
 type RefusalStatus = 400 | 403 | 404 | 409 | 422;
 
@@ -271,8 +254,8 @@ export const accountRoutes = new Hono<AppEnv>()
   .post(
     '/',
     allowed(ACTION.create, { ownAccount: 'n/a' }),
-    checkedBody(createSchema, ACTION.create),
-    zValidator('json', createSchema),
+    checkedBody(createAccountSchema, ACTION.create),
+    zValidator('json', createAccountSchema),
     async (c) => {
       const input = c.req.valid('json');
       const invalid = await invalidAccess(c, ACTION.create, input);
