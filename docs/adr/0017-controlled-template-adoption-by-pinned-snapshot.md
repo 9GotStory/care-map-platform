@@ -13,7 +13,13 @@ status: accepted
 - Template repository: `9GotStory/react-cf-d1-starter-template`
 - Pinned commit: `38f65498d384f5124069a432a0ec69b48ff53884` (2026-12-02)
 - Licence: MIT
-- Date adopted and list of files changed from the snapshot: to be recorded here when adoption happens.
+- Date adopted: 2026-12-09, as the first commit of `9GotStory/care-map-platform` (ADR-0036). Changed from the snapshot:
+  - left out: `.agents/` and `skills-lock.json`, and the deployment workflows `deploy-staging.yml` and `deploy-production.yml`;
+  - moved to `docs/template/`: the template's ADRs, glossary and deployment guide;
+  - replaced by Care Map's: `CLAUDE.md`, `GLOSSARY.md` and `docs/`;
+  - added to `.gitignore`: the agent and design tool artifact folders.
+
+  Then removed in ticket #5: the sample `items` feature (table, seed, routes, queries, schema, screens) and the deployment preflight script.
 
 ## Considered Options
 

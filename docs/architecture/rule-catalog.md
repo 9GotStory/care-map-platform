@@ -2,11 +2,11 @@
 
 The central list of architecture fitness functions (ADR-0016). Each rule has a stable Rule ID, a description and the ADR it protects, and must have an automated test with both a positive case (valid code passes) and a negative case (a deliberate violation is caught).
 
-**Status of this catalog:** discovery phase. Every rule below is `Planned`; none is implemented or tested yet. A rule becomes `Enforced` only when its automated test, positive and negative, runs inside `pnpm verify`. Rules are added as each ADR is implemented. Rule IDs are never reused.
+**Status of this catalog:** foundation built (9GotStory/care-map#5, 2026-12-09). DEP-008, DEC-011 and DEC-023 are `Enforced`: each runs in `pnpm verify` through the harness in `scripts/architecture/`, which on every run also proves each rule both ways against its own valid and violation examples and fails closed if a checker, the file list or the registry cannot be read. Every other rule is `Planned`. A rule becomes `Enforced` only when it is registered in `scripts/architecture/rules/index.ts` with positive and negative tests. Rules are added as each ADR is implemented. Rule IDs are never reused.
 
 Not every ADR has a rule. A decision about process is verified by a checklist or approval evidence instead, tracked in the Open Items Register: ADR-0017 (template adoption: OI-03, OI-28, OI-49, OI-55), ADR-0018 (privacy investigation: OI-01, OI-02; its artifact protection gate is rule DEC-023), ADR-0019 (legacy risk register: OI-05), ADR-0026 (migration rehearsal: OI-47; legacy retirement as separate work: OI-59) and ADR-0034 (sign-off: OI-58).
 
-Exceptions are not recorded here. They live in the central exception registry (location to be set when the foundation is built; see OI-57), each with rule ID, scope, owner, reason, ADR reference and review date.
+Exceptions are not recorded here. They live in the central exception registry, `docs/architecture/exception-registry.json` (OI-57), each with rule ID, scope (one repository path), owner, reason, ADR reference and review date. The gate fails on an exception that has expired, no longer matches a violation, names an unknown rule or leaves a field empty. The registry is empty.
 
 ## Dependency rules
 
@@ -21,7 +21,7 @@ What may import what.
 | DEP-005 | Feature Modules do not depend on each other. | 0013 | Planned |
 | DEP-006 | No circular dependency between modules or between layers. | 0013, 0015 | Planned |
 | DEP-007 | Modules are registered only by static import in the composition root; no dynamic plugin loading or runtime module discovery. | 0015 | Planned |
-| DEP-008 | Client code does not import Worker runtime code. (A rule the starter template already has; whether its `api.ts` exemption is kept is OI-29.) | 0016 | Planned |
+| DEP-008 | Client code does not import Worker runtime code. A type-only import is allowed, since TypeScript erases it; this replaces the template's `api.ts` exemption (OI-29). | 0016 | Enforced |
 
 ## Declaration rules
 
@@ -39,7 +39,7 @@ What manifests, SQL and migrations may state.
 | DEC-008 | Every module that holds data about a Person declares lifecycle handlers for a confirmed death and for Data Disposition. | 0008, 0011, 0015 | Planned |
 | DEC-009 | Every module, including the registry, has a Processing Declaration: purpose, legal basis, required data, authorised recipients and retention policy. | 0010, 0011 | Planned |
 | DEC-010 | Every event definition carries event ID, event type, schema version, aggregate ID, aggregate version and occurred-at. | 0013 | Planned |
-| DEC-011 | No inline suppression of an architecture rule exists; every exception is in the central registry, and none is expired or stale. | 0016 | Planned |
+| DEC-011 | No inline suppression of an architecture rule exists; every exception is in the central registry, and none is expired or stale. | 0016 | Enforced (inline ESLint directives that switch off `no-restricted-imports` or every rule; generated `worker-configuration.d.ts` excluded) |
 | DEC-012 | No client code stores an authentication token in localStorage or places one in a URL query string. | 0020 | Planned |
 | DEC-013 | Public routes are exactly the explicit allow-list; adding one without changing the list fails verification. | 0021 | Planned |
 | DEC-014 | Every published metric is statically declared with a metric ID, definition, version and Publication Policy; none is built from a dynamic query, arbitrary grouping or database column name. | 0021 | Planned |
@@ -51,7 +51,7 @@ What manifests, SQL and migrations may state.
 | DEC-020 | No module contains a hard-coded province or district code, organisation code, boundary, map centre or district name; these come only from the deployment configuration or registry master data. | 0032 | Planned |
 | DEC-021 | No table carries a tenant identifier, and no Permission distinguishes one district from another: Organization Scope stays within the deployment's single district. | 0032 | Planned |
 | DEC-022 | Every Data Import runs through a statically declared Import Profile with profile ID, version, domain owner, source, allowed fields, permission and Processing Purpose; no arbitrary column mapping or generic table import exists. | 0033 | Planned |
-| DEC-023 | The artifact protection gate, in CI and in local verification, rejects Playwright artifacts, database dumps, production data, logs, secrets and unauthorised data files, while allowing design assets and approved synthetic test fixtures. | 0018 | Planned |
+| DEC-023 | The artifact protection gate, in CI and in local verification, rejects Playwright artifacts, database dumps, production data, logs, secrets and unauthorised data files, while allowing design assets and approved synthetic test fixtures. | 0018 | Enforced (path-based; secrets in content are left to Gitleaks, which runs in CI) |
 | DEC-024 | Module UI code uses the shared design tokens and components and contains no hard-coded colour or typography value. | 0027 | Planned |
 
 ## Behaviour rules

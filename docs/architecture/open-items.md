@@ -83,8 +83,8 @@ Architecture-critical spikes block Final Architecture Sign-off; each closes with
 
 | ID | Item | ADR | Owner | Status | Required evidence | Blocking gate |
 |---|---|---|---|---|---|---|
-| OI-28 | Verify the template baseline with `pnpm verify` before adoption, and verify again after adoption and before any domain implementation. | 0017 | Developer | Open | The baseline result recorded before adoption; the post-adoption result recorded before domain work begins. | Template Adoption |
-| OI-29 | Examine the template's `api.ts` lint exemption before it enters the exception registry. | 0016 | Developer | Open | A decision: remove, replace or register with owner, reason and review date. | Template Adoption |
+| OI-28 | Verify the template baseline with `pnpm verify` before adoption, and verify again after adoption and before any domain implementation. | 0017 | Developer | Closed 2026-12-09: before adoption `pnpm verify` passed on the template at `38f6549`; after adoption it failed only on Prettier over 22 Care Map documents, resolved by excluding prose documents from Prettier; after the sample feature was removed and the harness added it passes (9GotStory/care-map#5) | The baseline result recorded before adoption; the post-adoption result recorded before domain work begins. | Template Adoption |
+| OI-29 | Examine the template's `api.ts` lint exemption before it enters the exception registry. | 0016 | Developer | Closed 2026-12-09: the exemption is removed; DEP-008 allows type-only imports instead (Product Owner, ticket #5) | A decision: remove, replace or register with owner, reason and review date. | Template Adoption |
 | OI-55 | At adoption: adapt the template ADRs that still apply into Care Map ADRs with a reference to their origin, and record the adoption date and the list of files changed from the snapshot. | 0017 | Developer | Open | New ADRs for the adapted decisions; ADR-0017 completed. | Template Adoption |
 | OI-30 | Choose a dependency-analysis tool that supports the current TypeScript and ESLint versions. | 0016 | Developer | Open | Spike note; the tool catching a deliberate violation. | Final Architecture Sign-off |
 | OI-31 | Establish how accurately SQL table ownership can be checked, and write down the limits of static analysis. | 0014, 0016 | Developer | Open | Spike note with the limits stated. | Final Architecture Sign-off |
@@ -113,7 +113,7 @@ Architecture-critical spikes block Final Architecture Sign-off; each closes with
 | OI-48 | Security, privacy, UAT, accessibility (WCAG 2.2 AA) and design verification, including what automated checks cannot judge. | 0027, 0034 | Product Owner | Open | Verification records. | Production Readiness Sign-off |
 | OI-54 | Set the review rounds for Emergency Access, Identifier Reveal, export and suspicious access patterns. | 0029 | Product Owner, Operator | Open | The schedule and who carries out each review. | Production Readiness Sign-off |
 | OI-56 | For each module: security review and migration verification before it is Activated. | 0015 | Developer, Operator | Open | A passed security review and migration verification per module. | Module Activation (Flood; PM2.5) |
-| OI-57 | Create the central exception registry and fix its location. | 0016 | Developer | Open | The registry in the repository, referenced from the Architecture Rule Catalog. | Production Readiness Sign-off |
+| OI-57 | Create the central exception registry and fix its location. | 0016 | Developer | Closed 2026-12-09: `docs/architecture/exception-registry.json`, referenced from the Architecture Rule Catalog; empty | The registry in the repository, referenced from the Architecture Rule Catalog. | Production Readiness Sign-off |
 
 ## Product and design discovery
 
