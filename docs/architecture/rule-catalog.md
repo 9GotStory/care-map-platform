@@ -2,7 +2,7 @@
 
 The central list of architecture fitness functions (ADR-0016). Each rule has a stable Rule ID, a description and the ADR it protects, and must have an automated test with both a positive case (valid code passes) and a negative case (a deliberate violation is caught).
 
-**Status of this catalog:** foundation built (9GotStory/care-map#5, 2026-12-09). DEP-008, DEC-011 and DEC-023 are `Enforced`: each runs in `pnpm verify` through the harness in `scripts/architecture/`, which on every run also proves each rule both ways against its own valid and violation examples and fails closed if a checker, the file list or the registry cannot be read. Every other rule is `Planned`. A rule becomes `Enforced` only when it is registered in `scripts/architecture/rules/index.ts` with positive and negative tests. Rules are added as each ADR is implemented. Rule IDs are never reused.
+**Status of this catalog:** foundation built (9GotStory/care-map#5, 2026-12-09). DEP-008, DEC-011 and DEC-023 are `Enforced`: each runs in `pnpm verify` through the harness in `scripts/architecture/`, which on every run also proves each rule both ways against its own valid and violation examples and fails closed if a checker, the file list or the registry cannot be read. Every other rule is `Planned`. A Dependency or Declaration rule becomes `Enforced` only when it is registered in `scripts/architecture/rules/index.ts` with positive and negative tests; a Behaviour rule, when its integration tests, allowed and refused, run in `pnpm verify`. BEH-024 to BEH-028 are `Enforced` (9GotStory/care-map#6). Rules are added as each ADR is implemented. Rule IDs are never reused.
 
 Not every ADR has a rule. A decision about process is verified by a checklist or approval evidence instead, tracked in the Open Items Register: ADR-0017 (template adoption: OI-03, OI-28, OI-49, OI-55), ADR-0018 (privacy investigation: OI-01, OI-02; its artifact protection gate is rule DEC-023), ADR-0019 (legacy risk register: OI-05), ADR-0026 (migration rehearsal: OI-47; legacy retirement as separate work: OI-59) and ADR-0034 (sign-off: OI-58).
 
@@ -83,11 +83,11 @@ Integration tests of what the system must and must not do.
 | BEH-021 | A new module can be registered, activated, suspended, receive events and carry out disposition without any change to the registry's internal code or schema, and without changing existing modules' behaviour. | 0001, 0015, 0016 | Planned |
 | BEH-022 | Migrations succeed on a fresh database and as an upgrade from the previous version. | 0014 | Planned |
 | BEH-023 | Domain and application tests run without the Cloudflare runtime. | 0012 | Planned |
-| BEH-024 | A protected request is refused, failing closed, when its token is missing, invalid, expired or issued for the wrong audience. | 0020 | Planned |
-| BEH-025 | A Verified Identity with no approved User Account, or with one whose User Account Status is suspended, is refused; a matching email alone never links an identity to an account. | 0020 | Planned |
-| BEH-026 | The application cannot be reached by any route that sidesteps the access policy, such as a `workers.dev` or preview URL. | 0020 | Planned |
-| BEH-027 | The test authentication adapter cannot be enabled in any remote environment. | 0020 | Planned |
-| BEH-028 | State-changing operations are refused without CSRF protection. | 0020 | Planned |
+| BEH-024 | A protected request is refused, failing closed, when its token is missing, invalid, expired or issued for the wrong audience. | 0020 | Enforced |
+| BEH-025 | A Verified Identity with no approved User Account, or with one whose User Account Status is suspended, is refused; a matching email alone never links an identity to an account. | 0020 | Enforced |
+| BEH-026 | The application cannot be reached by any route that sidesteps the access policy, such as a `workers.dev` or preview URL. | 0020 | Enforced |
+| BEH-027 | The test authentication adapter cannot be enabled in any remote environment. | 0020 | Enforced |
+| BEH-028 | State-changing operations are refused without CSRF protection. | 0020 | Enforced |
 | BEH-029 | A public route can return only a published snapshot; it cannot reach individual records, health-data tables or the registry's Public Contract. | 0021 | Planned |
 | BEH-030 | A value below the approved threshold, or derivable from totals or other published values, is published as Suppressed, never as a number and never as zero. | 0021 | Planned |
 | BEH-031 | If privacy validation fails, no new snapshot is published. | 0021 | Planned |
