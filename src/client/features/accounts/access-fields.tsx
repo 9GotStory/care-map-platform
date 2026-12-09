@@ -67,7 +67,7 @@ export function AccessFields({
               />
               {PERMISSION_SET_LABEL[set]}
             </label>
-            <p id={`${id}-${set}`} className="ml-8 text-[13px] text-mute">
+            <p id={`${id}-${set}`} className="ml-8 text-label text-mute">
               {PERMISSION_SET_HINT[set]}
             </p>
           </div>

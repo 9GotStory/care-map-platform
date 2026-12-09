@@ -12,6 +12,8 @@ import {
   AuditLog,
   AuditUnavailableError,
   d1AuditSink,
+  PLATFORM_MODULE_ID,
+  type AuditedAction,
   type AuditSink,
 } from './platform/audit/audit-log';
 import { auditSearchSchema, PAGE_SIZE } from '@shared/schemas/audit-search';
@@ -24,12 +26,7 @@ import {
 import { testAuthenticationAdapter } from './platform/authentication/test-adapter';
 import type { AuthenticationAdapter } from './platform/authentication/verified-identity';
 import { errorBody, type AppEnv } from './platform/http/app-env';
-import {
-  checkedBody,
-  PLATFORM_MODULE_ID,
-  refuse,
-  type AuditedAction,
-} from './platform/http/refusal';
+import { checkedBody, refuse } from './platform/http/refusal';
 import { bypassesAccessPolicy, failsCsrfCheck } from './platform/http/request-guards';
 import { ChangeNotSavedError } from './platform/transactions';
 import { readConfiguration, type PlatformConfiguration } from './platform/configuration';

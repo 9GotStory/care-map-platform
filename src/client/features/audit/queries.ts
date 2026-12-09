@@ -3,7 +3,6 @@ import type { AuditFilters } from '@shared/schemas/audit-search';
 import type { InferResponseType } from 'hono/client';
 import { apiClient, okBody } from '@/lib/api';
 
-export type { AuditFilters };
 export type AuditEntry = InferResponseType<
   typeof apiClient.api.audit.search.$post,
   200

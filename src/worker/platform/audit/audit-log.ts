@@ -1,9 +1,19 @@
 import type { AuthorizationContext } from '@shared/schemas/access';
+import type { AuditOutcome } from '@shared/schemas/audit-search';
 /**
  * The one audit service for every Module (ADR-0029). Entries hold references
  * only: never an identifier, blind index, health data or before-and-after value.
  */
-export type AuditOutcome = 'granted' | 'refused' | 'failed';
+export type { AuditOutcome };
+
+/** The Core Module's ID in the Audit Log. */
+export const PLATFORM_MODULE_ID = 'platform';
+
+/** What the Audit Log records a request as: the module it belongs to and its action. */
+export interface AuditedAction {
+  moduleId: string;
+  action: string;
+}
 
 export type AuditActor = { type: 'user'; userId: string } | { type: 'system'; process: string };
 
@@ -15,7 +25,6 @@ export interface ListReadDetails {
 }
 
 /** The authority the actor acted under: their roles and permission sets at the time. */
-export type { AuthorizationContext };
 
 export interface AuditEntryInput {
   action: string;

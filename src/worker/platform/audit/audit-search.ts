@@ -35,8 +35,12 @@ interface AuditEntryRow {
 
 /** An entry written before the context carried each role's Service Unit is shown as unreadable, not guessed. */
 function readAuthorizationContext(stored: string): AuthorizationContext | null {
-  const parsed = authorizationContextSchema.safeParse(JSON.parse(stored));
-  return parsed.success ? parsed.data : null;
+  try {
+    const parsed = authorizationContextSchema.safeParse(JSON.parse(stored));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Reads one page of the Audit Log, newest first. Nothing is disclosed until the caller has audited the read. */

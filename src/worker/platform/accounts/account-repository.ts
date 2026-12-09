@@ -6,7 +6,7 @@ import type { PendingSignIn } from './pending-sign-in';
 export interface SignedInAccount {
   userId: string;
   displayName: string;
-  status: 'approved' | 'suspended';
+  status: AccountStatus;
   roles: RoleAssignment[];
   permissionSets: PermissionSet[];
   lastSignInAt: string | null;
@@ -15,7 +15,7 @@ export interface SignedInAccount {
 interface AccessRow {
   user_id: string;
   display_name: string;
-  status: 'approved' | 'suspended';
+  status: AccountStatus;
   roles: string;
   permission_sets: string;
   last_sign_in_at: string | null;

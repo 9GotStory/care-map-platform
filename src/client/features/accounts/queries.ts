@@ -1,5 +1,4 @@
 import { queryOptions } from '@tanstack/react-query';
-import type { Access } from '@shared/schemas/access';
 import type {
   ChangeAccess,
   ChangeStatus,
@@ -9,7 +8,6 @@ import type {
 import type { InferResponseType } from 'hono/client';
 import { apiClient, okBody } from '@/lib/api';
 
-export type { Access };
 export type AccountSummary = InferResponseType<
   typeof apiClient.api.accounts.$get,
   200
@@ -26,7 +24,7 @@ export class AccountRequestError extends Error {
   }
 }
 
-const fromAccounts = <R extends { ok: boolean; json(): Promise<unknown> }>(response: R) =>
+const unwrapAccountResponse = <R extends { ok: boolean; json(): Promise<unknown> }>(response: R) =>
   okBody(response, (code) => new AccountRequestError(code));
 
 // Every read is audited on the server, so reads are not repeated behind the user's back.
@@ -34,7 +32,7 @@ export const accountsQueryOptions = queryOptions({
   queryKey: ['accounts'] as const,
   staleTime: Infinity,
   retry: false,
-  queryFn: async () => fromAccounts(await apiClient.api.accounts.$get()),
+  queryFn: async () => unwrapAccountResponse(await apiClient.api.accounts.$get()),
 });
 
 export function accountQueryOptions(userId: string) {
@@ -43,28 +41,28 @@ export function accountQueryOptions(userId: string) {
     staleTime: Infinity,
     retry: false,
     queryFn: async () =>
-      fromAccounts(await apiClient.api.accounts[':userId'].$get({ param: { userId } })),
+      unwrapAccountResponse(await apiClient.api.accounts[':userId'].$get({ param: { userId } })),
   });
 }
 
 export async function createAccount(input: CreateAccount) {
-  return fromAccounts(await apiClient.api.accounts.$post({ json: input }));
+  return unwrapAccountResponse(await apiClient.api.accounts.$post({ json: input }));
 }
 
 export async function changeAccess(userId: string, input: ChangeAccess) {
-  return fromAccounts(
+  return unwrapAccountResponse(
     await apiClient.api.accounts[':userId'].access.$put({ param: { userId }, json: input }),
   );
 }
 
 export async function changeStatus(userId: string, input: ChangeStatus) {
-  return fromAccounts(
+  return unwrapAccountResponse(
     await apiClient.api.accounts[':userId'].status.$put({ param: { userId }, json: input }),
   );
 }
 
 export async function linkIdentity(userId: string, input: LinkIdentity) {
-  return fromAccounts(
+  return unwrapAccountResponse(
     await apiClient.api.accounts[':userId'].identities.$post({ param: { userId }, json: input }),
   );
 }

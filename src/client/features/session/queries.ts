@@ -1,7 +1,7 @@
 import { queryOptions } from '@tanstack/react-query';
 import type { PermissionSet, RoleAssignment } from '@shared/schemas/access';
-import { apiErrorSchema, notApprovedDetailsSchema } from '@shared/schemas/api-error';
-import { apiClient, parseApiError } from '@/lib/api';
+import { notApprovedDetailsSchema } from '@shared/schemas/api-error';
+import { apiClient, apiError, parseApiError } from '@/lib/api';
 
 export type Session =
   | {
@@ -30,13 +30,7 @@ export const sessionQueryOptions = queryOptions({
         syntheticDataLabel: body.syntheticDataLabel,
       };
     }
-    const parsed = apiErrorSchema.safeParse(
-      await response
-        .clone()
-        .json()
-        .catch(() => undefined),
-    );
-    const error = parsed.success ? parsed.data.error : undefined;
+    const error = await apiError(response.clone());
     if (error?.code === 'NOT_APPROVED') {
       const details = notApprovedDetailsSchema.safeParse(error.details);
       if (details.success) return { kind: 'not-approved', ...details.data };

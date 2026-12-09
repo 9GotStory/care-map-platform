@@ -12,7 +12,8 @@ interface ErrorLikeResponse {
   json(): Promise<unknown>;
 }
 
-async function apiError(response: { json(): Promise<unknown> }) {
+/** The server's error, read through the shared envelope schema; undefined if the body is not one. */
+export async function apiError(response: { json(): Promise<unknown> }) {
   const parsed = apiErrorSchema.safeParse(await response.json().catch(() => undefined));
   return parsed.success ? parsed.data.error : undefined;
 }

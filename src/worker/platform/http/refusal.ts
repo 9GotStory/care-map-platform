@@ -1,16 +1,8 @@
 import type { Context } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import type { z } from 'zod';
+import type { AuditedAction } from '../audit/audit-log';
 import { errorBody, type AppEnv } from './app-env';
-
-/** The Core Module's ID in the Audit Log. */
-export const PLATFORM_MODULE_ID = 'platform';
-
-/** What the Audit Log records a request as: the module it belongs to and its action. */
-export interface AuditedAction {
-  moduleId: string;
-  action: string;
-}
 
 type RefusalStatus = 400 | 403 | 404 | 409 | 422;
 

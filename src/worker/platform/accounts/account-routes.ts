@@ -2,7 +2,8 @@ import { zValidator } from '@hono/zod-validator';
 import { Hono, type Context } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import type { AppEnv } from '../http/app-env';
-import { checkedBody, PLATFORM_MODULE_ID, refuse, type AuditedAction } from '../http/refusal';
+import { PLATFORM_MODULE_ID, type AuditedAction } from '../audit/audit-log';
+import { checkedBody, refuse } from '../http/refusal';
 import { commitChange } from '../transactions';
 import type { Access } from '@shared/schemas/access';
 import {

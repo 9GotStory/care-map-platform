@@ -2,10 +2,12 @@ import { useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import {
   controlClass,
+  FailureAlert,
   primaryButtonClass,
   secondaryButtonClass,
 } from '@/components/shell/form-controls';
-import { auditSearchOptions, AuditSearchError, type AuditFilters } from './queries';
+import { AUDIT_OUTCOMES, type AuditFilters } from '@shared/schemas/audit-search';
+import { auditSearchOptions, AuditSearchError } from './queries';
 
 const OUTCOME_LABEL = { granted: 'อนุญาต', refused: 'ปฏิเสธ', failed: 'ล้มเหลว' } as const;
 
@@ -25,13 +27,21 @@ const timeFormat = new Intl.DateTimeFormat('th-TH', {
 });
 
 function filtersFrom(form: HTMLFormElement): AuditFilters {
-  const filters: Record<string, string> = {};
-  for (const [name, value] of new FormData(form)) {
-    const text = String(value).trim();
-    if (text !== '') filters[name] = text;
-  }
-  // Only known fields reach here and the server validates them, refusing and recording anything else.
-  return filters as AuditFilters;
+  const data = new FormData(form);
+  const read = (name: keyof AuditFilters) => {
+    const text = String(data.get(name) ?? '').trim();
+    return text === '' ? undefined : text;
+  };
+  const outcome = read('outcome');
+  return {
+    actorId: read('actorId'),
+    action: read('action'),
+    moduleId: read('moduleId'),
+    targetReference: read('targetReference'),
+    from: read('from'),
+    to: read('to'),
+    outcome: AUDIT_OUTCOMES.find((known) => known === outcome),
+  };
 }
 
 export function AuditViewerPage() {
@@ -88,14 +98,11 @@ export function AuditViewerPage() {
 
           {search.isPending && <p className="text-mute">กำลังค้นหา…</p>}
           {search.isError && (
-            <p
-              role="alert"
-              className="max-w-xl rounded-lg border-[1.5px] border-crit bg-crit-tint p-4 text-crit-ink"
-            >
+            <FailureAlert>
               {failure === 'AUDIT_UNAVAILABLE'
                 ? 'ระบบบันทึกการตรวจสอบไม่พร้อม จึงไม่ได้แสดงข้อมูลใด ๆ ลองใหม่อีกครั้ง'
                 : 'ค้นหาไม่สำเร็จ จึงไม่ได้แสดงข้อมูลใด ๆ ลองใหม่อีกครั้ง'}
-            </p>
+            </FailureAlert>
           )}
           {search.data && !search.isError && (
             <>
@@ -104,7 +111,7 @@ export function AuditViewerPage() {
               ) : (
                 <div className="overflow-x-auto rounded-xl border border-line bg-card">
                   <table className="w-full min-w-[760px] text-left text-sm">
-                    <thead className="bg-soft text-[13px] font-semibold whitespace-nowrap text-mute">
+                    <thead className="bg-soft text-label font-semibold whitespace-nowrap text-mute">
                       <tr>
                         <th className="px-3 py-2">เวลา</th>
                         <th className="px-3 py-2">ผู้กระทำ</th>

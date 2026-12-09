@@ -37,7 +37,7 @@ export function AccountsPage() {
         ) : (
           <div className="overflow-x-auto rounded-xl border border-line bg-card">
             <table className="w-full min-w-[720px] text-left text-sm">
-              <thead className="bg-soft text-[13px] font-semibold whitespace-nowrap text-mute">
+              <thead className="bg-soft text-label font-semibold whitespace-nowrap text-mute">
                 <tr>
                   <th className="px-3 py-2">ชื่อ</th>
                   <th className="px-3 py-2">บทบาท</th>
