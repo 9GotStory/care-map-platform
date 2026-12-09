@@ -222,6 +222,14 @@ _Avoid_: Email, username, uid
 A sign-in identity issued by an outside identity provider and linked to a **User Account**, kept apart from it so the provider can change. A matching email address alone never links one to an account.
 _Avoid_: Google account (as the user), login email
 
+**Sign-in Reference** (รหัสอ้างอิงการเข้าสู่ระบบ):
+A short code, derived from an **External Identity** and the same every time, that the page shows someone who signed in without an approved **User Account**. They read it out to the District Health Office so that a System Administrator can create or link their account. It never links on its own: the email they give must also match.
+_Avoid_: Invitation code, registration code, OTP
+
+**Pending Sign-in**:
+What the platform keeps of a sign-in that has no **User Account** yet (the **External Identity**, the email the provider sent and when it last signed in), only so that a System Administrator can bind it by its **Sign-in Reference**. It binds for seven days from the last sign-in, then is deleted; signing in again restarts the seven days (ADR-0037).
+_Avoid_: Registration request, access request, pending account
+
 **Verified Identity**:
 The confirmation, for one request, that the caller has proven who they are. It says nothing about what they may do; that comes from the **User Account** and its **Permissions**.
 _Avoid_: Logged-in user, session, token

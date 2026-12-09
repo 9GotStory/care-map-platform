@@ -162,6 +162,25 @@ describe('account management screens', () => {
     );
   });
 
+  it('tells the System Administrator that a sign-in reference lasts seven days', async () => {
+    serve({
+      'GET /api/me': () => Response.json(ADMIN_ME),
+      'POST /api/accounts': () =>
+        Response.json({ error: { code: 'REFERENCE_NOT_FOUND', message: 'x' } }, { status: 422 }),
+    });
+    renderAt('/accounts/new');
+    await userEvent.type(await screen.findByLabelText('รหัสอ้างอิงการเข้าสู่ระบบ'), 'K7PQ-3MZA');
+    await userEvent.type(screen.getByLabelText('อีเมล (ใช้ตรวจทานเท่านั้น)'), 'x@example.test');
+    await userEvent.type(screen.getByLabelText('ชื่อที่แสดง'), 'ใครสักคน');
+    await userEvent.click(screen.getByRole('checkbox', { name: 'เจ้าหน้าที่ สสอ.' }));
+    await userEvent.type(screen.getByLabelText('เหตุผล'), 'ทดสอบ');
+    await userEvent.click(screen.getByRole('button', { name: 'เพิ่มบัญชี' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'ไม่พบการเข้าสู่ระบบที่มีรหัสอ้างอิงนี้ในช่วง 7 วัน',
+    );
+  });
+
   it('suspends another account with a reason', async () => {
     const calls = serve({
       'GET /api/me': () => Response.json(ADMIN_ME),

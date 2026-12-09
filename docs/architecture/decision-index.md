@@ -2,7 +2,7 @@
 
 The 34 architecture decision records of the Care Map replatforming, at the closeout of architecture discovery, which was formally closed on 2026-12-08 (OI-58). Each line states the decision in brief; the ADR itself governs. Open items are listed in `docs/architecture/open-items.md`.
 
-**Statuses:** 36 accepted. ADR-0010 was accepted by the Product Owner's risk acceptance (ADR-0035), not by a legal opinion. Two accepted ADRs describe work that has not started or is not finished: ADR-0017 (template adoption, not started; amended by ADR-0036 to a new repository) and ADR-0018 (real data found on 2026-12-09; remediation of this repository pending, OI-02).
+**Statuses:** 37 accepted. ADR-0010 was accepted by the Product Owner's risk acceptance (ADR-0035), not by a legal opinion. Two accepted ADRs describe work that has not started or is not finished: ADR-0017 (template adoption, not started; amended by ADR-0036 to a new repository) and ADR-0018 (real data found on 2026-12-09; remediation of this repository pending, OI-02).
 
 ## Registry domain
 
@@ -29,6 +29,7 @@ The 34 architecture decision records of the Care Map replatforming, at the close
 | [0022](../adr/0022-field-level-encryption-for-person-identifiers.md) | Person Identifiers are encrypted field by field, searched by blind index, and revealed only on purpose | Accepted | Mandatory baseline in V1; does not make data inaccessible to Cloudflare. |
 | [0029](../adr/0029-audit-log-is-separate-from-operational-logs-and-fails-closed.md) | The Audit Log is a platform record separate from operational logs, and sensitive actions fail closed without it | Accepted | Central audit service; no values or identifiers stored; append-only; separate viewer permission. |
 | [0031](../adr/0031-external-services-are-denied-by-default.md) | Contact with outside services is denied by default, in the browser and on the server | Accepted | External service registry, application-wide CSP, self-hosted assets; external navigation off by default. Map provider not chosen. |
+| [0037](../adr/0037-a-pending-sign-in-is-kept-for-seven-days.md) | A Pending Sign-in is kept for seven days | Accepted | Staff data of someone not yet approved binds for seven days from their last sign-in, then is deleted; signing in again restarts the clock. |
 
 ## Platform and structure
 
