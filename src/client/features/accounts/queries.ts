@@ -1,14 +1,13 @@
 import { queryOptions } from '@tanstack/react-query';
-import type { RoleAssignment } from '@/features/session/queries';
+import type { PermissionSet, RoleAssignment } from '@shared/schemas/access';
 import { apiClient } from '@/lib/api';
-import type { PermissionSet } from './labels';
 
 export interface AccountSummary {
   userId: string;
   displayName: string;
   status: 'approved' | 'suspended';
   roles: RoleAssignment[];
-  permissionSets: string[];
+  permissionSets: PermissionSet[];
   lastSignInAt: string | null;
 }
 

@@ -1,9 +1,6 @@
 import { queryOptions } from '@tanstack/react-query';
+import type { PermissionSet, RoleAssignment } from '@shared/schemas/access';
 import { apiClient, parseApiError } from '@/lib/api';
-
-export type RoleAssignment =
-  | { role: 'service_unit_staff'; serviceUnitId: string }
-  | { role: 'district_health_office_staff' | 'system_administrator' };
 
 export type Session =
   | {
@@ -11,7 +8,7 @@ export type Session =
       userId: string;
       displayName: string;
       roles: RoleAssignment[];
-      permissionSets: string[];
+      permissionSets: PermissionSet[];
       syntheticDataLabel: boolean;
     }
   | { kind: 'not-approved'; signInReference: string; syntheticDataLabel: boolean }

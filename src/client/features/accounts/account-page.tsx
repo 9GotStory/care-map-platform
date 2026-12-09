@@ -18,7 +18,6 @@ import {
   PERMISSION_SET_LABEL,
   roleText,
   STATUS_LABEL,
-  type PermissionSet,
 } from './labels';
 import {
   accountQueryOptions,
@@ -74,9 +73,7 @@ function AccountView({ account, ownAccount }: { account: AccountDetail; ownAccou
         <dd>
           {account.permissionSets.length === 0
             ? '—'
-            : account.permissionSets
-                .map((set) => PERMISSION_SET_LABEL[set as PermissionSet] ?? set)
-                .join(', ')}
+            : account.permissionSets.map((set) => PERMISSION_SET_LABEL[set]).join(', ')}
         </dd>
         <dt className="text-sm text-mute">เข้าสู่ระบบล่าสุด</dt>
         <dd className="tabular-nums">{lastSignInText(account.lastSignInAt)}</dd>

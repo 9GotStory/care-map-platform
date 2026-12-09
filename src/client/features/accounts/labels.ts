@@ -1,24 +1,18 @@
-import type { RoleAssignment } from '@/features/session/queries';
+import type { PermissionSet, Role, RoleAssignment } from '@shared/schemas/access';
 
-export const ROLE_LABEL = {
+export const ROLE_LABEL: Record<Role, string> = {
   service_unit_staff: 'เจ้าหน้าที่หน่วยบริการ',
   district_health_office_staff: 'เจ้าหน้าที่ สสอ.',
   system_administrator: 'ผู้ดูแลระบบ',
-} as const;
+};
 
-export type Role = keyof typeof ROLE_LABEL;
-export const ROLES = Object.keys(ROLE_LABEL) as Role[];
-
-export const PERMISSION_SET_LABEL = {
+export const PERMISSION_SET_LABEL: Record<PermissionSet, string> = {
   event_coordinator: 'ผู้ประสานเหตุการณ์ภัย',
   registry_steward: 'ผู้ดูแลความถูกต้องของทะเบียน',
   identifier_reveal: 'การเปิดดูเลขเต็ม',
   identifier_search: 'การค้นหาด้วยเลขระบุตัวตน',
   audit_viewer: 'ดูบันทึกการตรวจสอบ',
-} as const;
-
-export type PermissionSet = keyof typeof PERMISSION_SET_LABEL;
-export const PERMISSION_SETS = Object.keys(PERMISSION_SET_LABEL) as PermissionSet[];
+};
 
 /** What each permission set needs; the server enforces the same rule. */
 export const PERMISSION_SET_HINT: Record<PermissionSet, string> = {

@@ -6,7 +6,8 @@ import { AccountPage } from '@/features/accounts/account-page';
 import { AccountsPage } from '@/features/accounts/accounts-page';
 import { NewAccountPage } from '@/features/accounts/new-account-page';
 import { AuditViewerPage } from '@/features/audit/audit-viewer-page';
-import { sessionQueryOptions, type RoleAssignment, type Session } from '@/features/session/queries';
+import { HOME_ORDER, type RoleAssignment } from '@shared/schemas/access';
+import { sessionQueryOptions, type Session } from '@/features/session/queries';
 
 /** Cloudflare Access ends the session at this address. */
 const SIGN_OUT_URL = '/cdn-cgi/access/logout';
@@ -80,13 +81,6 @@ function SessionView({ session }: { session: Session }) {
       );
   }
 }
-
-/** The home follows the first of District Health Office Staff, Service Unit Staff, System Administrator. */
-const HOME_ORDER = [
-  'district_health_office_staff',
-  'service_unit_staff',
-  'system_administrator',
-] as const;
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   `inline-flex min-h-11 items-center rounded-[4px] font-semibold text-flood hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flood sm:min-h-0 ${isActive ? 'underline underline-offset-4' : ''}`;

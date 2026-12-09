@@ -1,11 +1,10 @@
-import type { RoleAssignment } from '@/features/session/queries';
 import {
-  PERMISSION_SET_LABEL,
   PERMISSION_SETS,
   ROLES,
   type PermissionSet,
   type Role,
-} from './labels';
+  type RoleAssignment,
+} from '@shared/schemas/access';
 import type { Access } from './queries';
 
 export interface AccessDraft {
@@ -22,8 +21,8 @@ export function draftFrom(access: {
   return {
     roles: access.roles.map((assignment) => assignment.role),
     serviceUnitId: unit && 'serviceUnitId' in unit ? unit.serviceUnitId : '',
-    permissionSets: access.permissionSets.filter(
-      (set): set is PermissionSet => set in PERMISSION_SET_LABEL,
+    permissionSets: access.permissionSets.filter((set): set is PermissionSet =>
+      (PERMISSION_SETS as readonly string[]).includes(set),
     ),
   };
 }

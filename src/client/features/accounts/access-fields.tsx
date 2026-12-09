@@ -1,12 +1,7 @@
 import { useId } from 'react';
 import { controlClass } from '@/components/shell/form-controls';
-import {
-  PERMISSION_SET_HINT,
-  PERMISSION_SET_LABEL,
-  PERMISSION_SETS,
-  ROLE_LABEL,
-  ROLES,
-} from './labels';
+import { PERMISSION_SETS, ROLES } from '@shared/schemas/access';
+import { PERMISSION_SET_HINT, PERMISSION_SET_LABEL, ROLE_LABEL } from './labels';
 import type { AccessDraft } from './access-draft';
 
 function toggle<T>(list: T[], item: T, on: boolean): T[] {

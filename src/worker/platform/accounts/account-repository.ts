@@ -1,12 +1,12 @@
 import type { VerifiedIdentity } from '../authentication/verified-identity';
-import type { RoleAssignment } from './access-model';
+import type { PermissionSet, RoleAssignment } from '@shared/schemas/access';
 
 export interface SignedInAccount {
   userId: string;
   displayName: string;
   status: 'approved' | 'suspended';
   roles: RoleAssignment[];
-  permissionSets: string[];
+  permissionSets: PermissionSet[];
   lastSignInAt: string | null;
 }
 
@@ -35,7 +35,7 @@ export function accountFromRow(row: AccessRow): SignedInAccount {
     displayName: row.display_name,
     status: row.status,
     roles: JSON.parse(row.roles) as RoleAssignment[],
-    permissionSets: JSON.parse(row.permission_sets) as string[],
+    permissionSets: JSON.parse(row.permission_sets) as PermissionSet[],
     lastSignInAt: row.last_sign_in_at,
   };
 }

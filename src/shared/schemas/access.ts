@@ -1,0 +1,48 @@
+import { z } from 'zod';
+
+/** The fixed roles (ADR-0009). There is no role editor; changing this list is a code change. */
+export const ROLES = [
+  'service_unit_staff',
+  'district_health_office_staff',
+  'system_administrator',
+] as const;
+export type Role = (typeof ROLES)[number];
+
+/** The fixed permission sets. Rows still open in OI-52 are not built. */
+export const PERMISSION_SETS = [
+  'event_coordinator',
+  'registry_steward',
+  'identifier_reveal',
+  'identifier_search',
+  'audit_viewer',
+] as const;
+export type PermissionSet = (typeof PERMISSION_SETS)[number];
+
+/** The order the home follows: District Health Office Staff, Service Unit Staff, System Administrator. */
+export const HOME_ORDER: readonly Role[] = [
+  'district_health_office_staff',
+  'service_unit_staff',
+  'system_administrator',
+];
+
+/** A role as it is held: Service Unit Staff always with their unit, the others without one. */
+export const roleAssignmentSchema = z.discriminatedUnion('role', [
+  z
+    .object({
+      role: z.literal('service_unit_staff'),
+      serviceUnitId: z.string().trim().min(1).max(50),
+    })
+    .strict(),
+  z.object({ role: z.enum(['district_health_office_staff', 'system_administrator']) }).strict(),
+]);
+export type RoleAssignment = z.infer<typeof roleAssignmentSchema>;
+
+/** The roles and permission sets a User Account holds. */
+export const accessSchema = z.object({
+  roles: z.array(roleAssignmentSchema).min(1).max(ROLES.length),
+  permissionSets: z.array(z.enum(PERMISSION_SETS)).max(PERMISSION_SETS.length),
+});
+export type Access = z.infer<typeof accessSchema>;
+
+/** Every account change is recorded with who, when and why, so a reason is required. */
+export const reasonSchema = z.string().trim().min(1).max(500);
