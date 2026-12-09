@@ -45,6 +45,7 @@ export function auditSearchOptions(filters: AuditFilters, page: number) {
     placeholderData: keepPreviousData,
     // Every read is audited on the server, so a read is never repeated behind the user's back.
     staleTime: Infinity,
+    retry: false,
     queryFn: async (): Promise<AuditPage> => {
       const response = await apiClient.api.audit.search.$post({ json: { filters, page } });
       if (response.ok) return (await response.json()) as AuditPage;

@@ -26,6 +26,11 @@ export async function commitChange(db: D1Database, change: Change): Promise<void
   try {
     await db.batch([...change.changes, auditStatement, ...(change.events ?? [])]);
   } catch (error) {
+    // The attempt is recorded as failed when the Audit Log can still be written;
+    // when it cannot, nothing more can be recorded and the change stays unsaved.
+    await change.audit
+      .record({ ...change.entry, outcome: 'failed', reason: 'SAVE_FAILED' })
+      .catch(() => undefined);
     throw new ChangeNotSavedError(error);
   }
 }

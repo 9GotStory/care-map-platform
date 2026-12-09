@@ -111,7 +111,7 @@ const signedIn = (dependencies: Required<AppDependencies>) =>
         sink: dependencies.auditSink,
         actor: { type: 'user', userId: account.userId },
         authorizationContext: {
-          roles: account.roles.map((assignment) => assignment.role),
+          roles: account.roles,
           permissionSets: account.permissionSets,
         },
         correlationId,
@@ -186,11 +186,18 @@ export function createApp(overrides: AppDependencies = {}) {
           action: 'audit.search',
           moduleId: 'platform',
           outcome: 'refused',
+          reason: 'FORBIDDEN',
         });
         return c.json(errorBody('FORBIDDEN', 'The Audit Viewer permission is required'), 403);
       }
       const parsed = auditSearchSchema.safeParse(await c.req.json().catch(() => undefined));
       if (!parsed.success) {
+        await c.var.audit.record({
+          action: 'audit.search',
+          moduleId: 'platform',
+          outcome: 'refused',
+          reason: 'VALIDATION_ERROR',
+        });
         return c.json(errorBody('VALIDATION_ERROR', 'Invalid audit search'), 400);
       }
       const search = parsed.data;

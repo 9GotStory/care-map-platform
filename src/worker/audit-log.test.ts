@@ -106,15 +106,21 @@ describe('the Audit Log and the Audit Viewer', () => {
     });
   });
 
-  it('offers no way to edit or delete an audit entry (BEH-049)', async () => {
-    for (const method of ['PUT', 'PATCH', 'DELETE']) {
-      const response = await createApp().request(
-        `${BASE}/api/audit/entries/any-entry`,
-        { method, headers: { ...VIEWER, Origin: BASE, 'X-Care-Map-Request': '1' } },
-        env,
-      );
-      expect(response.status).toBe(404);
-    }
+  it('refuses, in the database itself, any edit or deletion of an audit entry (BEH-049)', async () => {
+    await search(VIEWER);
+    const before = await env.DB.prepare('SELECT COUNT(*) AS n FROM platform_audit_entry').first<{
+      n: number;
+    }>();
+    await expect(
+      env.DB.prepare("UPDATE platform_audit_entry SET outcome = 'granted'").run(),
+    ).rejects.toThrow(/append-only/);
+    await expect(env.DB.prepare('DELETE FROM platform_audit_entry').run()).rejects.toThrow(
+      /append-only/,
+    );
+    const after = await env.DB.prepare('SELECT COUNT(*) AS n FROM platform_audit_entry').first<{
+      n: number;
+    }>();
+    expect(after?.n).toBe(before?.n);
   });
 
   it('filters by period and pages the results, newest first', async () => {
@@ -175,6 +181,39 @@ describe('the Audit Log and the Audit Viewer', () => {
     });
     const { entries } = (await response.json()) as { entries: AuditEntry[] };
     expect(entries).toEqual([expect.objectContaining({ outcome: 'refused' })]);
+  });
+
+  it('records why a search was refused, malformed searches by a viewer included', async () => {
+    const at = { now: () => Date.parse('2026-06-01T09:00:00.000Z') };
+    await search(STAFF, {}, at);
+    await search(VIEWER, { filters: { nationalId: 'x' } }, at);
+    const response = await search(VIEWER, {
+      filters: { outcome: 'refused', from: '2026-06-01', to: '2026-06-01' },
+    });
+    const { entries } = (await response.json()) as { entries: (AuditEntry & { reason: string })[] };
+    expect(entries.map((entry) => entry.reason).sort()).toEqual(['FORBIDDEN', 'VALIDATION_ERROR']);
+  });
+
+  it("records the actor's authority, the Service Unit of a unit role included", async () => {
+    await seedAccount(env.DB, {
+      userId: '0b9f6a2e-0000-4000-8000-0000000000b2',
+      displayName: 'เจ้าหน้าที่หน่วย ทดสอบ',
+      status: 'approved',
+      issuer: 'test',
+      subject: 'unit-staff-2',
+      roles: [{ role: 'service_unit_staff', serviceUnitId: 'SU-SYN-01' }],
+    });
+    await search({ 'X-Test-Identity': 'test|unit-staff-2' });
+    const response = await search(VIEWER, {
+      filters: { actorId: '0b9f6a2e-0000-4000-8000-0000000000b2' },
+    });
+    const { entries } = (await response.json()) as {
+      entries: { authorizationContext: unknown }[];
+    };
+    expect(entries[0]?.authorizationContext).toEqual({
+      roles: [{ role: 'service_unit_staff', serviceUnitId: 'SU-SYN-01' }],
+      permissionSets: [],
+    });
   });
 
   it('refuses a search with an unknown filter', async () => {

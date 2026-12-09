@@ -220,4 +220,31 @@ describe('account management screens', () => {
 
     expect(await within(section).findByRole('alert')).toHaveTextContent('ไม่ได้บันทึกการเปลี่ยนแปลงนี้');
   });
+
+  it('never repeats an audited account read on its own', async () => {
+    let reads = 0;
+    serve({
+      'GET /api/me': () => Response.json(ADMIN_ME),
+      'GET /api/accounts': () => {
+        reads += 1;
+        return Response.json(
+          { error: { code: 'AUDIT_UNAVAILABLE', message: 'x' } },
+          { status: 503 },
+        );
+      },
+    });
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: 1, retryDelay: 0 } },
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/accounts']}>
+          <App />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    // The error is shown only once every allowed retry has run, so the count is final here.
+    await screen.findByRole('alert');
+    expect(reads).toBe(1);
+  });
 });

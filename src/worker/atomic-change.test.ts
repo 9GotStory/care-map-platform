@@ -18,11 +18,12 @@ const withRenameRoute = (extra: AppDependencies = {}) =>
     ...extra,
     extendApi: (api) =>
       api.post('/test/rename', async (c) => {
+        const { name } = (await c.req.json().catch(() => ({}))) as { name?: string };
         await commitChange(c.env.DB, {
           changes: [
             c.env.DB.prepare(
               'UPDATE platform_user_account SET display_name = ? WHERE user_id = ?',
-            ).bind('ชื่อใหม่ ทดสอบ', c.var.account.userId),
+            ).bind(name ?? 'ชื่อใหม่ ทดสอบ', c.var.account.userId),
           ],
           audit: c.var.audit,
           entry: {
@@ -42,6 +43,14 @@ async function displayName(): Promise<string> {
 }
 
 beforeAll(async () => {
+  await seedAccount(env.DB, {
+    userId: '0b9f6a2e-0000-4000-8000-0000000000c2',
+    displayName: 'ผู้ตรวจสอบ ทดสอบ',
+    status: 'approved',
+    issuer: 'test',
+    subject: 'atomic-auditor',
+    permissionSets: ['audit_viewer'],
+  });
   await seedAccount(env.DB, {
     userId: USER_ID,
     displayName: 'ชื่อเดิม ทดสอบ',
@@ -74,5 +83,40 @@ describe('a state change and its audit entry commit together (BEH-048)', () => {
     );
     expect(response.status).toBe(200);
     expect(await displayName()).toBe('ชื่อใหม่ ทดสอบ');
+  });
+
+  it('records a failed outcome when the change itself cannot be saved', async () => {
+    const response = await withRenameRoute({
+      now: () => Date.parse('2026-07-01T09:00:00.000Z'),
+    }).request(
+      `${BASE}/api/test/rename`,
+      {
+        method: 'POST',
+        headers: { ...HEADERS, 'content-type': 'application/json' },
+        body: JSON.stringify({ name: '   ' }),
+      },
+      env,
+    );
+    expect(response.status).toBe(503);
+
+    const search = await createApp().request(
+      `${BASE}/api/audit/search`,
+      {
+        method: 'POST',
+        headers: {
+          ...HEADERS,
+          'X-Test-Identity': 'test|atomic-auditor',
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          filters: { action: 'test.rename', from: '2026-07-01', to: '2026-07-01' },
+        }),
+      },
+      env,
+    );
+    const { entries } = (await search.json()) as { entries: { outcome: string; reason: string }[] };
+    expect(entries).toEqual([
+      expect.objectContaining({ outcome: 'failed', reason: 'SAVE_FAILED' }),
+    ]);
   });
 });

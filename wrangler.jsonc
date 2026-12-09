@@ -13,10 +13,12 @@
   },
   "workers_dev": false,
   "preview_urls": false,
+  // Deployable as it stands, so it authenticates nobody: with no AUTH_MODE every
+  // request is refused (503). Local runs switch on the test adapter in the
+  // untracked `.dev.vars` (copy `.dev.vars.example`); tests set it in
+  // vitest.worker.config.ts. DEC-025 keeps the test adapter out of this file.
   "vars": {
-    "APP_ENV": "local",
-    "AUTH_MODE": "test",
-    "TEST_IDENTITY": "test|local-developer",
+    "APP_ENV": "unconfigured",
     "SYNTHETIC_DATA_LABEL": "on",
   },
   "d1_databases": [
