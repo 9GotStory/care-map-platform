@@ -6,7 +6,13 @@ import {
   primaryButtonClass,
   secondaryButtonClass,
 } from '@/components/shell/form-controls';
-import { AUDIT_OUTCOMES, type AuditFilters } from '@shared/schemas/audit-search';
+import { DataQualityTag } from '@/components/shell/data-quality-tag';
+import { PERMISSION_SET_LABEL, roleText } from '@/features/accounts/labels';
+import {
+  AUDIT_OUTCOMES,
+  listReadDetailsSchema,
+  type AuditFilters,
+} from '@shared/schemas/audit-search';
 import { auditSearchOptions, AuditSearchError } from './queries';
 
 const OUTCOME_LABEL = { granted: 'อนุญาต', refused: 'ปฏิเสธ', failed: 'ล้มเหลว' } as const;
@@ -42,6 +48,26 @@ function filtersFrom(form: HTMLFormElement): AuditFilters {
     to: read('to'),
     outcome: AUDIT_OUTCOMES.find((known) => known === outcome),
   };
+}
+
+/** DESIGN.md: an empty value is a Faint Grey dash. */
+const EMPTY = <span className="text-faint">—</span>;
+
+/** A list read's list, filters and result count (OI-37); nothing for other entries. */
+function ListReadCell({ details }: { details: unknown }) {
+  const read = listReadDetailsSchema.safeParse(details);
+  if (!read.success) return EMPTY;
+  const filters = Object.entries(read.data.filters)
+    .map(([name, value]) => `${name}: ${value}`)
+    .join(', ');
+  return (
+    <>
+      <span className="block whitespace-nowrap">
+        รายการ {read.data.list} พบ {read.data.resultCount} รายการ
+      </span>
+      {filters !== '' && <span className="block text-mute">{filters}</span>}
+    </>
+  );
 }
 
 export function AuditViewerPage() {
@@ -110,7 +136,7 @@ export function AuditViewerPage() {
                 <p className="text-mute">ไม่พบรายการ</p>
               ) : (
                 <div className="overflow-x-auto rounded-xl border border-line bg-card">
-                  <table className="w-full min-w-[760px] text-left text-sm">
+                  <table className="w-full min-w-[960px] text-left text-sm">
                     <thead className="bg-soft text-label font-semibold whitespace-nowrap text-mute">
                       <tr>
                         <th className="px-3 py-2">เวลา</th>
@@ -119,6 +145,9 @@ export function AuditViewerPage() {
                         <th className="px-3 py-2">โมดูล</th>
                         <th className="px-3 py-2">เป้าหมาย</th>
                         <th className="px-3 py-2">ผลลัพธ์</th>
+                        <th className="px-3 py-2">เหตุผล</th>
+                        <th className="px-3 py-2">สิทธิ์ที่ใช้</th>
+                        <th className="px-3 py-2">รายละเอียด</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -133,10 +162,32 @@ export function AuditViewerPage() {
                           <td className="px-3 py-2">{entry.action}</td>
                           <td className="px-3 py-2">{entry.moduleId}</td>
                           <td className="px-3 py-2 font-mono text-xs whitespace-nowrap">
-                            {entry.targetReference ?? '—'}
+                            {entry.targetReference ?? EMPTY}
                           </td>
                           <td className="px-3 py-2 font-semibold">
                             {OUTCOME_LABEL[entry.outcome]}
+                          </td>
+                          <td className="px-3 py-2">{entry.reason ?? EMPTY}</td>
+                          <td className="px-3 py-2">
+                            {entry.authorizationContext === null ? (
+                              <DataQualityTag>อ่านไม่ได้</DataQualityTag>
+                            ) : (
+                              <>
+                                {entry.authorizationContext.roles.map((assignment) => (
+                                  <span key={assignment.role} className="block whitespace-nowrap">
+                                    {roleText(assignment)}
+                                  </span>
+                                ))}
+                                {entry.authorizationContext.permissionSets.map((set) => (
+                                  <span key={set} className="block">
+                                    {PERMISSION_SET_LABEL[set]}
+                                  </span>
+                                ))}
+                              </>
+                            )}
+                          </td>
+                          <td className="px-3 py-2">
+                            <ListReadCell details={entry.details} />
                           </td>
                         </tr>
                       ))}

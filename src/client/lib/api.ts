@@ -1,4 +1,9 @@
-import { apiErrorSchema } from '@shared/schemas/api-error';
+import {
+  apiErrorSchema,
+  notApprovedDetailsSchema,
+  type ApiErrorResponse,
+  type NotApprovedDetails,
+} from '@shared/schemas/api-error';
 import { hc } from 'hono/client';
 import type { SuccessStatusCode } from 'hono/utils/http-status';
 import type { AppType } from '../../worker/app';
@@ -33,6 +38,27 @@ type OkBody<R> = R extends { status: infer S; json(): Promise<infer T> }
     : T
   : never;
 
+/** How a session can end while a screen is open. */
+export type SessionEnd =
+  { kind: 'session-expired' } | ({ kind: 'not-approved' } & NotApprovedDetails);
+
+/** The session end an error reports, if it reports one. */
+export function sessionEndOf(error: ApiErrorResponse['error'] | undefined): SessionEnd | undefined {
+  if (error?.code === 'SESSION_EXPIRED') return { kind: 'session-expired' };
+  if (error?.code === 'NOT_APPROVED') {
+    const details = notApprovedDetailsSchema.safeParse(error.details);
+    if (details.success) return { kind: 'not-approved', ...details.data };
+  }
+  return undefined;
+}
+
+/** Thrown in place of a screen's own error when the session has ended, so the shell can say so. */
+export class SessionEndedError extends Error {
+  constructor(readonly end: SessionEnd) {
+    super(end.kind);
+  }
+}
+
 /**
  * The body of a successful response, typed from the route; otherwise the error the
  * caller builds from the server's error code. TypeScript cannot narrow a generic
@@ -43,5 +69,8 @@ export async function okBody<R extends { ok: boolean; json(): Promise<unknown> }
   toError: (code: string | undefined) => Error,
 ): Promise<OkBody<R>> {
   if (response.ok) return (await response.json()) as OkBody<R>;
-  throw toError((await apiError(response))?.code);
+  const error = await apiError(response);
+  const end = sessionEndOf(error);
+  if (end) throw new SessionEndedError(end);
+  throw toError(error?.code);
 }

@@ -6,6 +6,14 @@ export const PAGE_SIZE = 50;
 export const AUDIT_OUTCOMES = ['granted', 'refused', 'failed'] as const;
 export type AuditOutcome = (typeof AUDIT_OUTCOMES)[number];
 
+/** Until OI-37, a list read records the list, its filters and the result count. */
+export const listReadDetailsSchema = z.object({
+  list: z.string(),
+  filters: z.record(z.string(), z.union([z.string(), z.number()])),
+  resultCount: z.number(),
+});
+export type ListReadDetails = z.infer<typeof listReadDetailsSchema>;
+
 /** A closed list of filters; they travel in the body, since a target reference may identify a Person. */
 export const auditFiltersSchema = z
   .object({

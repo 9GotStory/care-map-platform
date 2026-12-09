@@ -1,5 +1,5 @@
 import type { AuthorizationContext } from '@shared/schemas/access';
-import type { AuditOutcome } from '@shared/schemas/audit-search';
+import type { AuditOutcome, ListReadDetails } from '@shared/schemas/audit-search';
 /**
  * The one audit service for every Module (ADR-0029). Entries hold references
  * only: never an identifier, blind index, health data or before-and-after value.
@@ -17,12 +17,7 @@ export interface AuditedAction {
 
 export type AuditActor = { type: 'user'; userId: string } | { type: 'system'; process: string };
 
-export interface ListReadDetails {
-  /** Until OI-37, a list read records the list, its filters and the result count. */
-  list: string;
-  filters: Record<string, string | number>;
-  resultCount: number;
-}
+export type { ListReadDetails };
 
 /** The authority the actor acted under: their roles and permission sets at the time. */
 
