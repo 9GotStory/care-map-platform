@@ -25,6 +25,7 @@ function filtersFrom(form: HTMLFormElement): AuditFilters {
     const text = String(value).trim();
     if (text !== '') filters[name] = text;
   }
+  // Only known fields reach here and the server validates them, refusing and recording anything else.
   return filters as AuditFilters;
 }
 

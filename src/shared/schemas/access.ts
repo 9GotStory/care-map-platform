@@ -44,5 +44,12 @@ export const accessSchema = z.object({
 });
 export type Access = z.infer<typeof accessSchema>;
 
+/** The authority an actor acted under, as the Audit Log records it with each entry. */
+export const authorizationContextSchema = z.object({
+  roles: z.array(roleAssignmentSchema),
+  permissionSets: z.array(z.enum(PERMISSION_SETS)),
+});
+export type AuthorizationContext = z.infer<typeof authorizationContextSchema>;
+
 /** Every account change is recorded with who, when and why, so a reason is required. */
 export const reasonSchema = z.string().trim().min(1).max(500);

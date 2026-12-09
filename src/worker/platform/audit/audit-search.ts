@@ -1,3 +1,4 @@
+import { authorizationContextSchema, type AuthorizationContext } from '@shared/schemas/access';
 import { PAGE_SIZE, type AuditOutcome, type AuditSearch } from '@shared/schemas/audit-search';
 
 export interface AuditEntryView {
@@ -12,12 +13,12 @@ export interface AuditEntryView {
   reason: string | null;
   /** For a list read: the list, its filters and the result count (OI-37). */
   details: unknown;
-  /** The roles (with their Service Unit) and permission sets the actor acted under. */
-  authorizationContext: unknown;
+  /** The roles (with their Service Unit) and permission sets the actor acted under; null if unreadable. */
+  authorizationContext: AuthorizationContext | null;
   correlationId: string;
 }
 
-interface Row {
+interface AuditEntryRow {
   audit_event_id: string;
   occurred_at: string;
   actor_type: 'user' | 'system';
@@ -30,6 +31,12 @@ interface Row {
   details: string | null;
   authorization_context: string;
   correlation_id: string;
+}
+
+/** An entry written before the context carried each role's Service Unit is shown as unreadable, not guessed. */
+function readAuthorizationContext(stored: string): AuthorizationContext | null {
+  const parsed = authorizationContextSchema.safeParse(JSON.parse(stored));
+  return parsed.success ? parsed.data : null;
 }
 
 /** Reads one page of the Audit Log, newest first. Nothing is disclosed until the caller has audited the read. */
@@ -54,7 +61,7 @@ export async function searchAuditLog(
   add('occurred_at <= ?', filters.to && `${filters.to}T23:59:59.999Z`);
   const clause = where.length > 0 ? `WHERE ${where.join(' AND ')}` : '';
 
-  const [count, rows] = await db.batch<{ total: number } | Row>([
+  const [count, rows] = await db.batch<{ total: number } | AuditEntryRow>([
     db.prepare(`SELECT COUNT(*) AS total FROM platform_audit_entry ${clause}`).bind(...values),
     db
       .prepare(
@@ -67,7 +74,7 @@ export async function searchAuditLog(
       .bind(...values, PAGE_SIZE, (page - 1) * PAGE_SIZE),
   ]);
   const total = (count?.results[0] as { total: number } | undefined)?.total ?? 0;
-  const entries = ((rows?.results ?? []) as Row[]).map((row) => ({
+  const entries = ((rows?.results ?? []) as AuditEntryRow[]).map((row) => ({
     auditEventId: row.audit_event_id,
     occurredAt: row.occurred_at,
     actorType: row.actor_type,
@@ -78,7 +85,7 @@ export async function searchAuditLog(
     outcome: row.outcome,
     reason: row.reason,
     details: row.details === null ? null : (JSON.parse(row.details) as unknown),
-    authorizationContext: JSON.parse(row.authorization_context) as unknown,
+    authorizationContext: readAuthorizationContext(row.authorization_context),
     correlationId: row.correlation_id,
   }));
   return { entries, total };

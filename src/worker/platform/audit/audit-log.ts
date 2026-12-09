@@ -1,3 +1,4 @@
+import type { AuthorizationContext } from '@shared/schemas/access';
 /**
  * The one audit service for every Module (ADR-0029). Entries hold references
  * only: never an identifier, blind index, health data or before-and-after value.
@@ -14,10 +15,7 @@ export interface ListReadDetails {
 }
 
 /** The authority the actor acted under: their roles and permission sets at the time. */
-export interface AuthorizationContext {
-  roles: readonly { role: string; serviceUnitId?: string }[];
-  permissionSets: readonly string[];
-}
+export type { AuthorizationContext };
 
 export interface AuditEntryInput {
   action: string;

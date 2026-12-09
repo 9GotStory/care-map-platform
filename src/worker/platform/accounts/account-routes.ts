@@ -85,6 +85,9 @@ const requireAccountManager = (
     return undefined;
   });
 
+/** A refusal's response; spelled out so each result below stays a union TypeScript can narrow. */
+type Refused = Awaited<ReturnType<typeof refuse>>;
+
 async function invalidAccess(
   c: Context<AppEnv>,
   action: AuditedAction,
@@ -102,7 +105,7 @@ async function pendingFor(
   action: AuditedAction,
   binding: { signInReference: string; email: string },
   target?: string,
-) {
+): Promise<{ pending: PendingSignIn } | { refused: Refused }> {
   const lookup = await findPendingSignIn(
     c.env.DB,
     binding.signInReference,
@@ -170,7 +173,11 @@ function summary(account: SignedInAccount) {
   };
 }
 
-async function loadTarget(c: Context<AppEnv>, action: AuditedAction, userId: string) {
+async function loadTarget(
+  c: Context<AppEnv>,
+  action: AuditedAction,
+  userId: string,
+): Promise<{ account: SignedInAccount } | { missing: Refused }> {
   const account = await findAccount(c.env.DB, userId);
   return account
     ? { account }

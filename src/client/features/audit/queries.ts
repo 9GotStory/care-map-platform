@@ -1,35 +1,13 @@
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';
-import { apiClient } from '@/lib/api';
+import type { AuditFilters } from '@shared/schemas/audit-search';
+import type { InferResponseType } from 'hono/client';
+import { apiClient, okBody } from '@/lib/api';
 
-export interface AuditFilters {
-  actorId?: string;
-  action?: string;
-  outcome?: 'granted' | 'refused' | 'failed';
-  moduleId?: string;
-  targetReference?: string;
-  from?: string;
-  to?: string;
-}
-
-export interface AuditEntry {
-  auditEventId: string;
-  occurredAt: string;
-  actorType: 'user' | 'system';
-  actorId: string;
-  action: string;
-  moduleId: string;
-  targetReference: string | null;
-  outcome: 'granted' | 'refused' | 'failed';
-  reason: string | null;
-  correlationId: string;
-}
-
-export interface AuditPage {
-  entries: AuditEntry[];
-  total: number;
-  page: number;
-  pageSize: number;
-}
+export type { AuditFilters };
+export type AuditEntry = InferResponseType<
+  typeof apiClient.api.audit.search.$post,
+  200
+>['entries'][number];
 
 /** The server's refusal or failure code, so the screen can say what happened. */
 export class AuditSearchError extends Error {
@@ -46,11 +24,10 @@ export function auditSearchOptions(filters: AuditFilters, page: number) {
     // Every read is audited on the server, so a read is never repeated behind the user's back.
     staleTime: Infinity,
     retry: false,
-    queryFn: async (): Promise<AuditPage> => {
-      const response = await apiClient.api.audit.search.$post({ json: { filters, page } });
-      if (response.ok) return (await response.json()) as AuditPage;
-      const body = (await response.json().catch(() => ({}))) as { error?: { code?: string } };
-      throw new AuditSearchError(body.error?.code ?? 'UNKNOWN');
-    },
+    queryFn: async () =>
+      okBody(
+        await apiClient.api.audit.search.$post({ json: { filters, page } }),
+        (code) => new AuditSearchError(code ?? 'UNKNOWN'),
+      ),
   });
 }
