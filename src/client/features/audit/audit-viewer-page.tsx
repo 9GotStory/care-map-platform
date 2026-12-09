@@ -1,5 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
+import {
+  controlClass,
+  primaryButtonClass,
+  secondaryButtonClass,
+} from '@/components/shell/form-controls';
 import { auditSearchOptions, AuditSearchError, type AuditFilters } from './queries';
 
 const OUTCOME_LABEL = { granted: 'อนุญาต', refused: 'ปฏิเสธ', failed: 'ล้มเหลว' } as const;
@@ -62,19 +67,12 @@ export function AuditViewerPage() {
             {FIELDS.map((field) => (
               <label key={field.name} className="flex flex-col gap-1 text-sm text-mute">
                 {field.label}
-                <input
-                  name={field.name}
-                  type={field.type ?? 'text'}
-                  className="h-[42px] rounded-lg border border-ctl bg-card px-2.5 text-base text-ink"
-                />
+                <input name={field.name} type={field.type ?? 'text'} className={controlClass} />
               </label>
             ))}
             <label className="flex flex-col gap-1 text-sm text-mute">
               ผลลัพธ์
-              <select
-                name="outcome"
-                className="h-[42px] rounded-lg border border-ctl bg-card px-2.5 text-base text-ink"
-              >
+              <select name="outcome" className={controlClass}>
                 <option value="">ทั้งหมด</option>
                 <option value="granted">{OUTCOME_LABEL.granted}</option>
                 <option value="refused">{OUTCOME_LABEL.refused}</option>
@@ -82,10 +80,7 @@ export function AuditViewerPage() {
               </select>
             </label>
             <div className="flex items-end">
-              <button
-                type="submit"
-                className="h-[42px] rounded-lg bg-flood px-[14px] font-semibold text-white hover:bg-flood-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flood"
-              >
+              <button type="submit" className={primaryButtonClass}>
                 ค้นหา
               </button>
             </div>
@@ -148,7 +143,7 @@ export function AuditViewerPage() {
                   aria-label="หน้าก่อนหน้า"
                   disabled={page <= 1}
                   onClick={() => setPage((current) => current - 1)}
-                  className="h-[38px] rounded-lg border border-ctl bg-card px-[14px] font-semibold disabled:cursor-not-allowed disabled:border-rule disabled:text-faint"
+                  className={secondaryButtonClass}
                 >
                   ก่อนหน้า
                 </button>
@@ -160,7 +155,7 @@ export function AuditViewerPage() {
                   aria-label="หน้าถัดไป"
                   disabled={page >= pageCount}
                   onClick={() => setPage((current) => current + 1)}
-                  className="h-[38px] rounded-lg border border-ctl bg-card px-[14px] font-semibold disabled:cursor-not-allowed disabled:border-rule disabled:text-faint"
+                  className={secondaryButtonClass}
                 >
                   ถัดไป
                 </button>

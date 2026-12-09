@@ -6,6 +6,7 @@ import { AccountPage } from '@/features/accounts/account-page';
 import { AccountsPage } from '@/features/accounts/accounts-page';
 import { NewAccountPage } from '@/features/accounts/new-account-page';
 import { AuditViewerPage } from '@/features/audit/audit-viewer-page';
+import { primaryButtonClass } from '@/components/shell/form-controls';
 import { HOME_ORDER, type RoleAssignment } from '@shared/schemas/access';
 import { sessionQueryOptions, type Session } from '@/features/session/queries';
 
@@ -23,7 +24,9 @@ export function App() {
       <header className="border-b border-line bg-card">
         <div className="mx-auto flex max-w-5xl items-center gap-4 px-4 py-3">
           <div className="leading-tight whitespace-nowrap">
-            <span className="block text-lg font-bold tracking-[-0.01em] sm:text-xl">Care Map</span>
+            <span className="block text-[18px] font-bold tracking-[-0.01em] sm:text-[20px]">
+              Care Map
+            </span>
             <span className="block text-[13px] text-mute">สสอ.สอง</span>
           </div>
           <div className="ml-auto flex items-center gap-3 text-sm whitespace-nowrap sm:gap-4">
@@ -73,7 +76,7 @@ function SessionView({ session }: { session: Session }) {
           <button
             type="button"
             onClick={() => window.location.assign(window.location.href)}
-            className="mt-4 h-[38px] rounded-lg bg-flood px-[14px] font-semibold text-white hover:bg-flood-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flood"
+            className={`mt-4 ${primaryButtonClass}`}
           >
             เข้าสู่ระบบอีกครั้ง
           </button>

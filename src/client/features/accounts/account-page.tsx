@@ -129,7 +129,7 @@ function ChangeSection({
 }) {
   return (
     <section className="space-y-4 rounded-xl border border-line bg-card p-4 sm:p-6">
-      <h2 className="text-lg font-bold">{title}</h2>
+      <h2 className="text-[17px] font-bold">{title}</h2>
       <form onSubmit={onSubmit} className="space-y-4">
         {children}
         {error !== null && <FailureAlert>{failureText(codeOf(error), NOT_SAVED)}</FailureAlert>}
