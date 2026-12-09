@@ -10,9 +10,9 @@ Read `GLOSSARY.md`, `CODING_STANDARDS.md`, and `docs/adr/` before making archite
 - `src/worker/` — Cloudflare Worker (Hono API under `/api/*`, parameterized Raw SQL repositories under `repositories/`).
 - `src/shared/` — Runtime-agnostic Zod schemas and shared types (no React, DOM, or Worker imports).
 - `migrations/` — Native Wrangler D1 SQL migrations (`0001_*.sql`).
-- `scripts/` — Local seed SQL (`seed.sql`) and `Deployment Preflight` script (`deployment-preflight.mjs`).
-- `docs/adr/` — Architecture Decision Records.
-- `docs/deployment.md` — Promoting a `Base Template` into a `Connected Project`.
+- `scripts/architecture/` — Architecture fitness-function harness (ADR-0016): `pnpm arch`, rules under `rules/`, exceptions only in `docs/architecture/exception-registry.json`.
+- `docs/adr/` — Care Map Architecture Decision Records (canonical).
+- `docs/template/` — The starter template's own ADRs, glossary and deployment guide, kept for reference only.
 
 ## Verification Gate (Required)
 
@@ -27,8 +27,9 @@ pnpm verify
 1. `pnpm typecheck` (`tsconfig.client.json`, `tsconfig.worker.json`, `tsconfig.node.json`)
 2. `pnpm lint` (ESLint Flat Config)
 3. `pnpm format:check` (Prettier)
-4. `pnpm test` (Vitest client/shared + `@cloudflare/vitest-plugin` with in-memory D1 migrations)
-5. `pnpm build` (Vite production bundle)
+4. `pnpm test` (Vitest client/shared + `@cloudflare/vitest-plugin` with in-memory D1 migrations + the architecture harness tests)
+5. `pnpm arch` (every enforced architecture rule against the repository; see `docs/architecture/rule-catalog.md`)
+6. `pnpm build` (Vite production bundle)
 
 All checks must pass **100% offline** with zero Cloudflare credentials or `.dev.vars`.
 
@@ -41,7 +42,7 @@ All checks must pass **100% offline** with zero Cloudflare credentials or `.dev.
 
 ## Database & Deployment Rules
 
-- **Raw SQL only**: do not introduce an ORM without an approved ADR superseding `docs/adr/0002-raw-sql-wrangler-migrations.md`.
+- **Raw SQL only**: do not introduce an ORM without an approved ADR superseding `docs/template/adr/0002-raw-sql-wrangler-migrations.md`.
 - **Expand-and-contract migrations**: keep D1 migrations backward-compatible (add columns/tables first, drop in a later release) so Staging/Production deploys remain safe.
 - **Never touch remote environments**: never run `--remote` D1 commands, `wrangler deploy`, or commit `.dev.vars` / secrets unless explicitly instructed by the user.
 - **Type sync**: run `pnpm cf-typegen` after modifying bindings or vars in `wrangler.jsonc`.

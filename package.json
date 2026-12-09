@@ -16,15 +16,14 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "pnpm test:client && pnpm test:worker",
+    "test": "pnpm test:client && pnpm test:worker && pnpm test:arch",
     "test:client": "vitest run --config vitest.client.config.ts",
     "test:worker": "vitest run --config vitest.worker.config.ts",
-    "verify": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && pnpm build",
+    "test:arch": "vitest run --config vitest.arch.config.ts",
+    "arch": "node scripts/architecture/cli.ts",
+    "verify": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && pnpm arch && pnpm build",
     "db:migrate:local": "wrangler d1 migrations apply app-db-local --local -y",
-    "db:seed:local": "wrangler d1 execute app-db-local --local --file=./scripts/seed.sql",
-    "db:reset:local": "rm -rf .wrangler/state/v3/d1 && pnpm db:migrate:local",
-    "preflight:staging": "node scripts/deployment-preflight.mjs staging",
-    "preflight:production": "node scripts/deployment-preflight.mjs production"
+    "db:reset:local": "rm -rf .wrangler/state/v3/d1 && pnpm db:migrate:local"
   },
   "dependencies": {
     "@hono/zod-validator": "^0.9.1",
