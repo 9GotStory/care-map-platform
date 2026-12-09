@@ -1,4 +1,4 @@
-import type { ApiErrorResponse } from '@shared/schemas/item';
+import type { ApiErrorResponse } from '@shared/schemas/api-error';
 import { hc } from 'hono/client';
 import type { AppType } from '../../worker/app';
 

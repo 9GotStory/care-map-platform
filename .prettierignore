@@ -5,3 +5,9 @@ pnpm-lock.yaml
 worker-configuration.d.ts
 .agents/
 skills-lock.json
+
+# Care Map prose documents keep their own form (decided on ticket #5)
+docs/
+GLOSSARY.md
+DESIGN.md
+PRODUCT.md

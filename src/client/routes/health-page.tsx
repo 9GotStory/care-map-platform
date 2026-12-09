@@ -3,7 +3,7 @@ import { RefreshCw } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { healthQueryOptions } from '@/features/items/queries';
+import { healthQueryOptions } from '@/features/health/queries';
 
 export function HealthPage() {
   const healthQuery = useQuery(healthQueryOptions);
