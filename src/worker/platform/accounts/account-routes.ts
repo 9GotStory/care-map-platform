@@ -13,7 +13,16 @@ import {
   userIdSchema,
 } from '@shared/schemas/accounts';
 import { accessProblem } from './access-model';
-import { findAccount, listAccounts, type SignedInAccount } from './account-repository';
+import {
+  bindIdentityStatements,
+  createAccountStatement,
+  findAccount,
+  listAccounts,
+  listIdentities,
+  replaceAccessStatements,
+  setStatusStatement,
+  type SignedInAccount,
+} from './account-repository';
 import { findPendingSignIn, type PendingSignIn } from './pending-sign-in';
 import { signInReference } from './sign-in-reference';
 
@@ -125,42 +134,6 @@ async function pendingFor(
   return { pending: lookup.pending };
 }
 
-function accessStatements(db: D1Database, userId: string, access: Access) {
-  return [
-    db.prepare('DELETE FROM platform_role_assignment WHERE user_id = ?').bind(userId),
-    db.prepare('DELETE FROM platform_permission_set_grant WHERE user_id = ?').bind(userId),
-    ...access.roles.map((assignment) =>
-      db
-        .prepare(
-          'INSERT INTO platform_role_assignment (user_id, role, service_unit_id) VALUES (?, ?, ?)',
-        )
-        .bind(
-          userId,
-          assignment.role,
-          'serviceUnitId' in assignment ? assignment.serviceUnitId : null,
-        ),
-    ),
-    ...access.permissionSets.map((set) =>
-      db
-        .prepare(
-          'INSERT INTO platform_permission_set_grant (user_id, permission_set) VALUES (?, ?)',
-        )
-        .bind(userId, set),
-    ),
-  ];
-}
-
-function bindStatements(db: D1Database, userId: string, pending: PendingSignIn) {
-  return [
-    db
-      .prepare('INSERT INTO platform_external_identity (issuer, subject, user_id) VALUES (?, ?, ?)')
-      .bind(pending.issuer, pending.subject, userId),
-    db
-      .prepare('DELETE FROM platform_pending_sign_in WHERE issuer = ? AND subject = ?')
-      .bind(pending.issuer, pending.subject),
-  ];
-}
-
 /** What account management shows: staff accounts only, never a Person or health data. */
 function summary(account: SignedInAccount) {
   return {
@@ -205,13 +178,8 @@ export const accountRoutes = new Hono<AppEnv>()
     const userId = c.req.param('userId');
     const target = await loadTarget(c, ACTION.read, userId);
     if ('missing' in target) return target.missing;
-    const { results } = await c.env.DB.prepare(
-      'SELECT issuer, subject FROM platform_external_identity WHERE user_id = ? ORDER BY issuer, subject',
-    )
-      .bind(userId)
-      .all<{ issuer: string; subject: string }>();
     const identities = await Promise.all(
-      results.map(async (identity) => ({
+      (await listIdentities(c.env.DB, userId)).map(async (identity) => ({
         issuer: identity.issuer,
         signInReference: await signInReference(identity),
       })),
@@ -239,13 +207,9 @@ export const accountRoutes = new Hono<AppEnv>()
       const db = c.env.DB;
       await commitChange(db, {
         changes: [
-          db
-            .prepare(
-              "INSERT INTO platform_user_account (user_id, display_name, status) VALUES (?, ?, 'approved')",
-            )
-            .bind(userId, input.displayName),
-          ...bindStatements(db, userId, found.pending),
-          ...accessStatements(db, userId, input),
+          createAccountStatement(db, userId, input.displayName),
+          ...bindIdentityStatements(db, userId, found.pending),
+          ...replaceAccessStatements(db, userId, input),
         ],
         audit: c.var.audit,
         entry: {
@@ -271,7 +235,7 @@ export const accountRoutes = new Hono<AppEnv>()
       const target = await loadTarget(c, ACTION.changeAccess, userId);
       if ('missing' in target) return target.missing;
       await commitChange(c.env.DB, {
-        changes: accessStatements(c.env.DB, userId, input),
+        changes: replaceAccessStatements(c.env.DB, userId, input),
         audit: c.var.audit,
         entry: {
           ...ACTION.changeAccess,
@@ -294,12 +258,7 @@ export const accountRoutes = new Hono<AppEnv>()
       const target = await loadTarget(c, ACTION.changeStatus, userId);
       if ('missing' in target) return target.missing;
       await commitChange(c.env.DB, {
-        changes: [
-          c.env.DB.prepare('UPDATE platform_user_account SET status = ? WHERE user_id = ?').bind(
-            status,
-            userId,
-          ),
-        ],
+        changes: [setStatusStatement(c.env.DB, userId, status)],
         audit: c.var.audit,
         entry: {
           ...(status === 'suspended' ? ACTION.suspend : ACTION.reactivate),
@@ -324,7 +283,7 @@ export const accountRoutes = new Hono<AppEnv>()
       const found = await pendingFor(c, ACTION.linkIdentity, input, userId);
       if ('refused' in found) return found.refused;
       await commitChange(c.env.DB, {
-        changes: bindStatements(c.env.DB, userId, found.pending),
+        changes: bindIdentityStatements(c.env.DB, userId, found.pending),
         audit: c.var.audit,
         entry: {
           ...ACTION.linkIdentity,
