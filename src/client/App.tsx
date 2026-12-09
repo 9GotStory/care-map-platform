@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { NavLink, Route, Routes } from 'react-router';
 import { SyntheticDataLabel } from '@/components/shell/synthetic-data-label';
+import { AuditViewerPage } from '@/features/audit/audit-viewer-page';
 import { sessionQueryOptions, type Session } from '@/features/session/queries';
 
 /** Cloudflare Access ends the session at this address. */
@@ -51,7 +53,7 @@ export function App() {
 function SessionView({ session }: { session: Session }) {
   switch (session.kind) {
     case 'signed-in':
-      return <p className="text-mute">ยังไม่มีงานในหน้านี้ เมนูของแต่ละงานจะเพิ่มเข้ามาภายหลัง</p>;
+      return <SignedInShell permissionSets={session.permissionSets} />;
     case 'not-approved':
       return (
         <Notice title="บัญชีนี้ยังใช้ Care Map ไม่ได้">
@@ -74,6 +76,33 @@ function SessionView({ session }: { session: Session }) {
         </Notice>
       );
   }
+}
+
+function SignedInShell({ permissionSets }: { permissionSets: readonly string[] }) {
+  const canReadAuditLog = permissionSets.includes('audit_viewer');
+  return (
+    <div className="space-y-6">
+      {canReadAuditLog && (
+        <nav aria-label="เมนู" className="flex gap-4 text-sm">
+          <NavLink
+            to="/audit"
+            className={({ isActive }) =>
+              `inline-flex min-h-11 items-center rounded-[4px] font-semibold text-flood hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flood sm:min-h-0 ${isActive ? 'underline underline-offset-4' : ''}`
+            }
+          >
+            บันทึกการตรวจสอบ
+          </NavLink>
+        </nav>
+      )}
+      <Routes>
+        <Route path="/audit" element={<AuditViewerPage />} />
+        <Route
+          path="*"
+          element={<p className="text-mute">ยังไม่มีงานในหน้านี้ เมนูของแต่ละงานจะเพิ่มเข้ามาภายหลัง</p>}
+        />
+      </Routes>
+    </div>
+  );
 }
 
 function Notice({ title, children, role }: { title: string; children: ReactNode; role?: 'alert' }) {

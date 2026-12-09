@@ -1,0 +1,78 @@
+import { env } from 'cloudflare:workers';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { createApp, type AppDependencies } from './app';
+import { commitChange } from './platform/transactions';
+import { seedAccount } from './test/accounts';
+
+const BASE = 'https://caremap.test';
+const USER_ID = '0b9f6a2e-0000-4000-8000-0000000000c1';
+const HEADERS = {
+  'X-Test-Identity': 'test|renamer',
+  Origin: BASE,
+  'X-Care-Map-Request': '1',
+};
+
+/** A test-only route standing in for a module's state change (the example Module of OI-40 comes later). */
+const withRenameRoute = (extra: AppDependencies = {}) =>
+  createApp({
+    ...extra,
+    extendApi: (api) =>
+      api.post('/test/rename', async (c) => {
+        await commitChange(c.env.DB, {
+          changes: [
+            c.env.DB.prepare(
+              'UPDATE platform_user_account SET display_name = ? WHERE user_id = ?',
+            ).bind('ชื่อใหม่ ทดสอบ', c.var.account.userId),
+          ],
+          audit: c.var.audit,
+          entry: {
+            action: 'test.rename',
+            moduleId: 'platform',
+            outcome: 'granted',
+            targetReference: USER_ID,
+          },
+        });
+        return c.json({ ok: true });
+      }),
+  });
+
+async function displayName(): Promise<string> {
+  const response = await createApp().request(`${BASE}/api/me`, { headers: HEADERS }, env);
+  return ((await response.json()) as { user: { displayName: string } }).user.displayName;
+}
+
+beforeAll(async () => {
+  await seedAccount(env.DB, {
+    userId: USER_ID,
+    displayName: 'ชื่อเดิม ทดสอบ',
+    status: 'approved',
+    issuer: 'test',
+    subject: 'renamer',
+  });
+});
+
+describe('a state change and its audit entry commit together (BEH-048)', () => {
+  it('saves nothing when the audit entry cannot be written', async () => {
+    const brokenSink = {
+      statementFor: (db: D1Database) => db.prepare('INSERT INTO no_such_audit_table VALUES (1)'),
+    };
+    const response = await withRenameRoute({ auditSink: brokenSink }).request(
+      `${BASE}/api/test/rename`,
+      { method: 'POST', headers: HEADERS },
+      env,
+    );
+    expect(response.status).toBe(503);
+    expect(((await response.json()) as { error: { code: string } }).error.code).toBe('SAVE_FAILED');
+    expect(await displayName()).toBe('ชื่อเดิม ทดสอบ');
+  });
+
+  it('saves the change with its audit entry when both can be written', async () => {
+    const response = await withRenameRoute().request(
+      `${BASE}/api/test/rename`,
+      { method: 'POST', headers: HEADERS },
+      env,
+    );
+    expect(response.status).toBe(200);
+    expect(await displayName()).toBe('ชื่อใหม่ ทดสอบ');
+  });
+});

@@ -8,6 +8,13 @@ import {
 } from './platform/accounts/account-repository';
 import { signInReference } from './platform/accounts/sign-in-reference';
 import {
+  AuditLog,
+  AuditUnavailableError,
+  d1AuditSink,
+  type AuditSink,
+} from './platform/audit/audit-log';
+import { auditSearchSchema, PAGE_SIZE, searchAuditLog } from './platform/audit/audit-search';
+import {
   accessAuthenticationAdapter,
   fetchAccessKeys,
   type AccessKeySource,
@@ -15,12 +22,17 @@ import {
 import { testAuthenticationAdapter } from './platform/authentication/test-adapter';
 import type { AuthenticationAdapter } from './platform/authentication/verified-identity';
 import { bypassesAccessPolicy, failsCsrfCheck } from './platform/http/request-guards';
+import { ChangeNotSavedError } from './platform/transactions';
 import { readConfiguration, type PlatformConfiguration } from './platform/configuration';
 import { checkDatabaseHealth } from './repositories/database-health';
 
 type WorkerBindings = Cloudflare.Env;
-type Variables = { configuration: PlatformConfiguration; account: SignedInAccount };
-type AppEnv = { Bindings: WorkerBindings; Variables: Variables };
+type Variables = {
+  configuration: PlatformConfiguration;
+  account: SignedInAccount;
+  audit: AuditLog;
+};
+export type AppEnv = { Bindings: WorkerBindings; Variables: Variables };
 
 function errorBody(code: string, message: string, extra: Record<string, unknown> = {}) {
   return { error: { code, message, ...extra } };
@@ -30,6 +42,11 @@ export interface AppDependencies {
   /** Where the Access adapter gets its signing keys; Cloudflare Access by default. */
   accessKeys?: AccessKeySource;
   now?: () => number;
+  /** Where audit entries are written; tests replace it to make the Audit Log unavailable. */
+  auditSink?: AuditSink;
+  newId?: () => string;
+  /** Test-only: adds routes that stand in for a module (the example Module of OI-40 comes later). */
+  extendApi?: (api: Hono<AppEnv>) => void;
 }
 
 function adapterFor(
@@ -82,6 +99,20 @@ const signedIn = (dependencies: Required<AppDependencies>) =>
       );
     }
     c.set('account', account);
+    const correlationId = dependencies.newId();
+    c.header('X-Correlation-Id', correlationId);
+    c.set(
+      'audit',
+      new AuditLog({
+        db: c.env.DB,
+        sink: dependencies.auditSink,
+        actor: { type: 'user', userId: account.userId },
+        authorizationContext: { permissionSets: account.permissionSets },
+        correlationId,
+        now: dependencies.now,
+        newId: dependencies.newId,
+      }),
+    );
     await next();
   });
 
@@ -89,6 +120,9 @@ export function createApp(overrides: AppDependencies = {}) {
   const dependencies: Required<AppDependencies> = {
     accessKeys: fetchAccessKeys,
     now: () => Date.now(),
+    auditSink: d1AuditSink,
+    newId: () => crypto.randomUUID(),
+    extendApi: () => undefined,
     ...overrides,
   };
   const baseApp = new Hono<AppEnv>();
@@ -97,6 +131,16 @@ export function createApp(overrides: AppDependencies = {}) {
   baseApp.use('/api/*', signedIn(dependencies));
 
   baseApp.onError((err, c) => {
+    if (err instanceof AuditUnavailableError) {
+      // Fail closed (BEH-047): nothing was saved or shown.
+      return c.json(
+        errorBody('AUDIT_UNAVAILABLE', 'The Audit Log is unavailable; nothing was saved or shown'),
+        503,
+      );
+    }
+    if (err instanceof ChangeNotSavedError) {
+      return c.json(errorBody('SAVE_FAILED', 'Nothing was saved'), 503);
+    }
     if (err instanceof HTTPException) {
       return c.json(
         errorBody(
@@ -124,10 +168,41 @@ export function createApp(overrides: AppDependencies = {}) {
     .get('/me', (c) =>
       c.json({
         user: { displayName: c.var.account.displayName },
+        permissionSets: c.var.account.permissionSets,
         syntheticDataLabel: c.var.configuration.syntheticDataLabel,
       }),
-    );
+    )
+    .post('/audit/search', async (c) => {
+      // The permission is checked first, so every refusal is recorded, malformed or not.
+      if (!c.var.account.permissionSets.includes('audit_viewer')) {
+        await c.var.audit.record({
+          action: 'audit.search',
+          moduleId: 'platform',
+          outcome: 'refused',
+        });
+        return c.json(errorBody('FORBIDDEN', 'The Audit Viewer permission is required'), 403);
+      }
+      const parsed = auditSearchSchema.safeParse(await c.req.json().catch(() => undefined));
+      if (!parsed.success) {
+        return c.json(errorBody('VALIDATION_ERROR', 'Invalid audit search'), 400);
+      }
+      const search = parsed.data;
+      const result = await searchAuditLog(c.env.DB, search);
+      // The viewer's own read is recorded before anything is returned (BEH-049).
+      await c.var.audit.record({
+        action: 'audit.search',
+        moduleId: 'platform',
+        outcome: 'granted',
+        details: {
+          list: 'audit-log',
+          filters: { ...search.filters, page: search.page },
+          resultCount: result.entries.length,
+        },
+      });
+      return c.json({ ...result, page: search.page, pageSize: PAGE_SIZE });
+    });
 
+  dependencies.extendApi(apiRoutes);
   const app = baseApp.route('/api', apiRoutes);
 
   app.notFound((c) => {
