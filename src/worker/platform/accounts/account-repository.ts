@@ -1,19 +1,21 @@
 import type { VerifiedIdentity } from '../authentication/verified-identity';
-import type { RoleAssignment } from './access-model';
+import type { Access, PermissionSet, RoleAssignment } from '@shared/schemas/access';
+import type { AccountStatus } from '@shared/schemas/accounts';
+import type { PendingSignIn } from './pending-sign-in';
 
 export interface SignedInAccount {
   userId: string;
   displayName: string;
-  status: 'approved' | 'suspended';
+  status: AccountStatus;
   roles: RoleAssignment[];
-  permissionSets: string[];
+  permissionSets: PermissionSet[];
   lastSignInAt: string | null;
 }
 
 interface AccessRow {
   user_id: string;
   display_name: string;
-  status: 'approved' | 'suspended';
+  status: AccountStatus;
   roles: string;
   permission_sets: string;
   last_sign_in_at: string | null;
@@ -35,7 +37,7 @@ export function accountFromRow(row: AccessRow): SignedInAccount {
     displayName: row.display_name,
     status: row.status,
     roles: JSON.parse(row.roles) as RoleAssignment[],
-    permissionSets: JSON.parse(row.permission_sets) as string[],
+    permissionSets: JSON.parse(row.permission_sets) as PermissionSet[],
     lastSignInAt: row.last_sign_in_at,
   };
 }
@@ -93,4 +95,72 @@ export async function noteSignIn(
     )
     .bind(signedInAt, account.userId, signedInAt)
     .run();
+}
+
+/** The sign-ins bound to an account, in a stable order. */
+export async function listIdentities(
+  db: D1Database,
+  userId: string,
+): Promise<{ issuer: string; subject: string }[]> {
+  const { results } = await db
+    .prepare(
+      'SELECT issuer, subject FROM platform_external_identity WHERE user_id = ? ORDER BY issuer, subject',
+    )
+    .bind(userId)
+    .all<{ issuer: string; subject: string }>();
+  return results;
+}
+
+/** A new, approved account; part of one atomic change. */
+export function createAccountStatement(db: D1Database, userId: string, displayName: string) {
+  return db
+    .prepare(
+      "INSERT INTO platform_user_account (user_id, display_name, status) VALUES (?, ?, 'approved')",
+    )
+    .bind(userId, displayName);
+}
+
+/** Suspends or reactivates the account; part of one atomic change. */
+export function setStatusStatement(db: D1Database, userId: string, status: AccountStatus) {
+  return db
+    .prepare('UPDATE platform_user_account SET status = ? WHERE user_id = ?')
+    .bind(status, userId);
+}
+
+/** Replaces the account's roles and permission sets; part of one atomic change. */
+export function replaceAccessStatements(db: D1Database, userId: string, access: Access) {
+  return [
+    db.prepare('DELETE FROM platform_role_assignment WHERE user_id = ?').bind(userId),
+    db.prepare('DELETE FROM platform_permission_set_grant WHERE user_id = ?').bind(userId),
+    ...access.roles.map((assignment) =>
+      db
+        .prepare(
+          'INSERT INTO platform_role_assignment (user_id, role, service_unit_id) VALUES (?, ?, ?)',
+        )
+        .bind(
+          userId,
+          assignment.role,
+          'serviceUnitId' in assignment ? assignment.serviceUnitId : null,
+        ),
+    ),
+    ...access.permissionSets.map((set) =>
+      db
+        .prepare(
+          'INSERT INTO platform_permission_set_grant (user_id, permission_set) VALUES (?, ?)',
+        )
+        .bind(userId, set),
+    ),
+  ];
+}
+
+/** Binds the pending sign-in to the account and uses its reference up; part of one atomic change. */
+export function bindIdentityStatements(db: D1Database, userId: string, pending: PendingSignIn) {
+  return [
+    db
+      .prepare('INSERT INTO platform_external_identity (issuer, subject, user_id) VALUES (?, ?, ?)')
+      .bind(pending.issuer, pending.subject, userId),
+    db
+      .prepare('DELETE FROM platform_pending_sign_in WHERE issuer = ? AND subject = ?')
+      .bind(pending.issuer, pending.subject),
+  ];
 }

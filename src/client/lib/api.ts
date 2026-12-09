@@ -1,5 +1,6 @@
-import type { ApiErrorResponse } from '@shared/schemas/api-error';
+import { apiErrorSchema } from '@shared/schemas/api-error';
 import { hc } from 'hono/client';
+import type { SuccessStatusCode } from 'hono/utils/http-status';
 import type { AppType } from '../../worker/app';
 
 /** Every request carries the Care Map request header, which the Worker requires for CSRF protection. */
@@ -11,15 +12,36 @@ interface ErrorLikeResponse {
   json(): Promise<unknown>;
 }
 
-export async function parseApiError(response: ErrorLikeResponse): Promise<string> {
-  try {
-    const data = (await response.json()) as Partial<ApiErrorResponse>;
-    if (data.error?.message) {
-      return data.error.message;
-    }
-  } catch {
-    // Fall back to HTTP status text when response is not JSON.
-  }
+/** The server's error, read through the shared envelope schema; undefined if the body is not one. */
+export async function apiError(response: { json(): Promise<unknown> }) {
+  const parsed = apiErrorSchema.safeParse(await response.json().catch(() => undefined));
+  return parsed.success ? parsed.data.error : undefined;
+}
 
-  return response.statusText || `Request failed with status ${response.status}`;
+export async function parseApiError(response: ErrorLikeResponse): Promise<string> {
+  const error = await apiError(response);
+  return error?.message || response.statusText || `Request failed with status ${response.status}`;
+}
+
+/**
+ * The body type Hono RPC infers for the successful responses of a route. A response
+ * whose status was left to the default can be any status, so it counts as one.
+ */
+type OkBody<R> = R extends { status: infer S; json(): Promise<infer T> }
+  ? [S & SuccessStatusCode] extends [never]
+    ? never
+    : T
+  : never;
+
+/**
+ * The body of a successful response, typed from the route; otherwise the error the
+ * caller builds from the server's error code. TypeScript cannot narrow a generic
+ * response by `ok`, so the one cast lives here instead of at every call.
+ */
+export async function okBody<R extends { ok: boolean; json(): Promise<unknown> }>(
+  response: R,
+  toError: (code: string | undefined) => Error,
+): Promise<OkBody<R>> {
+  if (response.ok) return (await response.json()) as OkBody<R>;
+  throw toError((await apiError(response))?.code);
 }

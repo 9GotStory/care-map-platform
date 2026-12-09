@@ -1,0 +1,53 @@
+import type { Context } from 'hono';
+import { createMiddleware } from 'hono/factory';
+import type { z } from 'zod';
+import type { AuditedAction } from '../audit/audit-log';
+import { errorBody, type AppEnv } from './app-env';
+
+type RefusalStatus = 400 | 403 | 404 | 409 | 422;
+
+export interface Refusal {
+  code: string;
+  message: string;
+  status: RefusalStatus;
+  /** A well-formed reference only; whatever the caller typed never reaches the Audit Log. */
+  target?: string;
+}
+
+/** Every refused request is recorded with its code as the reason (BEH-006), then answered. */
+export async function refuse(c: Context<AppEnv>, action: AuditedAction, refusal: Refusal) {
+  await c.var.audit.record({
+    ...action,
+    outcome: 'refused',
+    targetReference: refusal.target,
+    reason: refusal.code,
+  });
+  return c.json(errorBody(refusal.code, refusal.message), refusal.status);
+}
+
+const JSON_CONTENT_TYPE = /^application\/([a-z-.]+\+)?json(;|$)/i;
+
+/**
+ * Reads and checks the body before the typed validator does, so that a body that
+ * is not JSON, or does not fit the schema, is refused and recorded like any other
+ * refusal. The validator that follows only gives the handler its typed input.
+ */
+export const checkedBody = (
+  schema: z.ZodType,
+  action: AuditedAction,
+  targetOf: (c: Context<AppEnv>) => string | undefined = () => undefined,
+) =>
+  createMiddleware<AppEnv>(async (c, next) => {
+    const isJson = JSON_CONTENT_TYPE.test(c.req.header('content-type') ?? '');
+    const body: unknown = isJson ? await c.req.json().catch(() => undefined) : undefined;
+    if (!schema.safeParse(body).success) {
+      return refuse(c, action, {
+        code: 'VALIDATION_ERROR',
+        message: 'Invalid request',
+        status: 400,
+        target: targetOf(c),
+      });
+    }
+    await next();
+    return undefined;
+  });

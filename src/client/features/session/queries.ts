@@ -1,9 +1,7 @@
 import { queryOptions } from '@tanstack/react-query';
-import { apiClient, parseApiError } from '@/lib/api';
-
-export type RoleAssignment =
-  | { role: 'service_unit_staff'; serviceUnitId: string }
-  | { role: 'district_health_office_staff' | 'system_administrator' };
+import type { PermissionSet, RoleAssignment } from '@shared/schemas/access';
+import { notApprovedDetailsSchema } from '@shared/schemas/api-error';
+import { apiClient, apiError, parseApiError } from '@/lib/api';
 
 export type Session =
   | {
@@ -11,16 +9,11 @@ export type Session =
       userId: string;
       displayName: string;
       roles: RoleAssignment[];
-      permissionSets: string[];
+      permissionSets: PermissionSet[];
       syntheticDataLabel: boolean;
     }
   | { kind: 'not-approved'; signInReference: string; syntheticDataLabel: boolean }
   | { kind: 'session-expired' };
-
-interface MeErrorBody {
-  error?: { code?: string; signInReference?: string };
-  syntheticDataLabel?: boolean;
-}
 
 export const sessionQueryOptions = queryOptions({
   queryKey: ['session'] as const,
@@ -37,18 +30,12 @@ export const sessionQueryOptions = queryOptions({
         syntheticDataLabel: body.syntheticDataLabel,
       };
     }
-    const body = (await response
-      .clone()
-      .json()
-      .catch(() => ({}))) as MeErrorBody;
-    if (body.error?.code === 'NOT_APPROVED' && body.error.signInReference) {
-      return {
-        kind: 'not-approved',
-        signInReference: body.error.signInReference,
-        syntheticDataLabel: body.syntheticDataLabel !== false,
-      };
+    const error = await apiError(response.clone());
+    if (error?.code === 'NOT_APPROVED') {
+      const details = notApprovedDetailsSchema.safeParse(error.details);
+      if (details.success) return { kind: 'not-approved', ...details.data };
     }
-    if (body.error?.code === 'SESSION_EXPIRED') return { kind: 'session-expired' };
+    if (error?.code === 'SESSION_EXPIRED') return { kind: 'session-expired' };
     throw new Error(await parseApiError(response));
   },
 });

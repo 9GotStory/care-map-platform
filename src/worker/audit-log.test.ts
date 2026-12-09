@@ -216,6 +216,28 @@ describe('the Audit Log and the Audit Viewer', () => {
     });
   });
 
+  it('shows an authorization context it cannot read as unreadable, not as an error', async () => {
+    for (const [id, stored] of [
+      [
+        'e0000000-0000-4000-8000-000000000001',
+        '{"roles":["system_administrator"],"permissionSets":[]}',
+      ],
+      ['e0000000-0000-4000-8000-000000000002', 'not json'],
+    ]) {
+      await env.DB.prepare(
+        `INSERT INTO platform_audit_entry (audit_event_id, occurred_at, actor_type, actor_id, action,
+           module_id, authorization_context, outcome, correlation_id)
+         VALUES (?, '2026-03-01T00:00:00.000Z', 'user', 'old-actor', 'old.action', 'platform', ?, 'granted', 'c')`,
+      )
+        .bind(id, stored)
+        .run();
+    }
+    const response = await search(VIEWER, { filters: { actorId: 'old-actor' } });
+    expect(response.status).toBe(200);
+    const { entries } = (await response.json()) as { entries: { authorizationContext: unknown }[] };
+    expect(entries.map((entry) => entry.authorizationContext)).toEqual([null, null]);
+  });
+
   it('refuses a search with an unknown filter', async () => {
     const response = await search(VIEWER, { filters: { nationalId: 'x' } });
     expect(response.status).toBe(400);

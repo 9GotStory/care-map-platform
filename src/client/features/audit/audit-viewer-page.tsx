@@ -1,6 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { auditSearchOptions, AuditSearchError, type AuditFilters } from './queries';
+import {
+  controlClass,
+  FailureAlert,
+  primaryButtonClass,
+  secondaryButtonClass,
+} from '@/components/shell/form-controls';
+import { AUDIT_OUTCOMES, type AuditFilters } from '@shared/schemas/audit-search';
+import { auditSearchOptions, AuditSearchError } from './queries';
 
 const OUTCOME_LABEL = { granted: 'อนุญาต', refused: 'ปฏิเสธ', failed: 'ล้มเหลว' } as const;
 
@@ -20,12 +27,21 @@ const timeFormat = new Intl.DateTimeFormat('th-TH', {
 });
 
 function filtersFrom(form: HTMLFormElement): AuditFilters {
-  const filters: Record<string, string> = {};
-  for (const [name, value] of new FormData(form)) {
-    const text = String(value).trim();
-    if (text !== '') filters[name] = text;
-  }
-  return filters as AuditFilters;
+  const data = new FormData(form);
+  const read = (name: keyof AuditFilters) => {
+    const text = String(data.get(name) ?? '').trim();
+    return text === '' ? undefined : text;
+  };
+  const outcome = read('outcome');
+  return {
+    actorId: read('actorId'),
+    action: read('action'),
+    moduleId: read('moduleId'),
+    targetReference: read('targetReference'),
+    from: read('from'),
+    to: read('to'),
+    outcome: AUDIT_OUTCOMES.find((known) => known === outcome),
+  };
 }
 
 export function AuditViewerPage() {
@@ -61,19 +77,12 @@ export function AuditViewerPage() {
             {FIELDS.map((field) => (
               <label key={field.name} className="flex flex-col gap-1 text-sm text-mute">
                 {field.label}
-                <input
-                  name={field.name}
-                  type={field.type ?? 'text'}
-                  className="h-[42px] rounded-lg border border-ctl bg-card px-2.5 text-base text-ink"
-                />
+                <input name={field.name} type={field.type ?? 'text'} className={controlClass} />
               </label>
             ))}
             <label className="flex flex-col gap-1 text-sm text-mute">
               ผลลัพธ์
-              <select
-                name="outcome"
-                className="h-[42px] rounded-lg border border-ctl bg-card px-2.5 text-base text-ink"
-              >
+              <select name="outcome" className={controlClass}>
                 <option value="">ทั้งหมด</option>
                 <option value="granted">{OUTCOME_LABEL.granted}</option>
                 <option value="refused">{OUTCOME_LABEL.refused}</option>
@@ -81,10 +90,7 @@ export function AuditViewerPage() {
               </select>
             </label>
             <div className="flex items-end">
-              <button
-                type="submit"
-                className="h-[42px] rounded-lg bg-flood px-[14px] font-semibold text-white hover:bg-flood-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flood"
-              >
+              <button type="submit" className={primaryButtonClass}>
                 ค้นหา
               </button>
             </div>
@@ -92,14 +98,11 @@ export function AuditViewerPage() {
 
           {search.isPending && <p className="text-mute">กำลังค้นหา…</p>}
           {search.isError && (
-            <p
-              role="alert"
-              className="max-w-xl rounded-lg border-[1.5px] border-crit bg-crit-tint p-4 text-crit-ink"
-            >
+            <FailureAlert>
               {failure === 'AUDIT_UNAVAILABLE'
                 ? 'ระบบบันทึกการตรวจสอบไม่พร้อม จึงไม่ได้แสดงข้อมูลใด ๆ ลองใหม่อีกครั้ง'
                 : 'ค้นหาไม่สำเร็จ จึงไม่ได้แสดงข้อมูลใด ๆ ลองใหม่อีกครั้ง'}
-            </p>
+            </FailureAlert>
           )}
           {search.data && !search.isError && (
             <>
@@ -108,7 +111,7 @@ export function AuditViewerPage() {
               ) : (
                 <div className="overflow-x-auto rounded-xl border border-line bg-card">
                   <table className="w-full min-w-[760px] text-left text-sm">
-                    <thead className="bg-soft text-[13px] font-semibold whitespace-nowrap text-mute">
+                    <thead className="bg-soft text-label font-semibold whitespace-nowrap text-mute">
                       <tr>
                         <th className="px-3 py-2">เวลา</th>
                         <th className="px-3 py-2">ผู้กระทำ</th>
@@ -147,7 +150,7 @@ export function AuditViewerPage() {
                   aria-label="หน้าก่อนหน้า"
                   disabled={page <= 1}
                   onClick={() => setPage((current) => current - 1)}
-                  className="h-[38px] rounded-lg border border-ctl bg-card px-[14px] font-semibold disabled:cursor-not-allowed disabled:border-rule disabled:text-faint"
+                  className={secondaryButtonClass}
                 >
                   ก่อนหน้า
                 </button>
@@ -159,7 +162,7 @@ export function AuditViewerPage() {
                   aria-label="หน้าถัดไป"
                   disabled={page >= pageCount}
                   onClick={() => setPage((current) => current + 1)}
-                  className="h-[38px] rounded-lg border border-ctl bg-card px-[14px] font-semibold disabled:cursor-not-allowed disabled:border-rule disabled:text-faint"
+                  className={secondaryButtonClass}
                 >
                   ถัดไป
                 </button>

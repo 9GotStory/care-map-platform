@@ -26,7 +26,7 @@
   src: url('/fonts/Sarabun-Bold.ttf') format('truetype');
 }
 
-/* Care Map colours from DESIGN.md (approved 2026-12-09). */
+/* Care Map tokens from DESIGN.md (approved 2026-12-09). */
 @theme {
   --font-sans: 'Sarabun', 'Noto Sans Thai', sans-serif;
   --color-registry: #1f5a46;
@@ -43,6 +43,20 @@
   --color-line: #dce3df;
   --color-rule: #e9eeeb;
   --color-soft: #eef2f0;
+
+  /* DESIGN.md: a phone is 760px and below, so the one breakpoint opens at 761px. */
+  --breakpoint-sm: 47.5625rem;
+
+  /* DESIGN.md's type sizes; weight is set where each is used. */
+  --text-caption: 12px;
+  --text-label: 13px;
+  --text-secondary: 14px;
+  --text-body: 15px;
+  --text-body-phone: 16px;
+  --text-control: 15px;
+  --text-title: 17px;
+  --text-wordmark: 20px;
+  --text-wordmark-phone: 18px;
 }
 
 :root {

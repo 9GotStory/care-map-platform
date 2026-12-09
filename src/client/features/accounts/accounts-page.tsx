@@ -1,13 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { FailureAlert, linkClass, primaryButtonClass } from '@/components/shell/form-controls';
-import {
-  lastSignInText,
-  PERMISSION_SET_LABEL,
-  roleText,
-  STATUS_LABEL,
-  type PermissionSet,
-} from './labels';
+import { lastSignInText, PERMISSION_SET_LABEL, roleText, STATUS_LABEL } from './labels';
 import { AccountRequestError, accountsQueryOptions } from './queries';
 
 /** Account management: staff accounts only; nothing here leads to a Person. */
@@ -43,7 +37,7 @@ export function AccountsPage() {
         ) : (
           <div className="overflow-x-auto rounded-xl border border-line bg-card">
             <table className="w-full min-w-[720px] text-left text-sm">
-              <thead className="bg-soft text-[13px] font-semibold whitespace-nowrap text-mute">
+              <thead className="bg-soft text-label font-semibold whitespace-nowrap text-mute">
                 <tr>
                   <th className="px-3 py-2">ชื่อ</th>
                   <th className="px-3 py-2">บทบาท</th>
@@ -73,7 +67,7 @@ export function AccountsPage() {
                       ) : (
                         account.permissionSets.map((set) => (
                           <span key={set} className="block">
-                            {PERMISSION_SET_LABEL[set as PermissionSet] ?? set}
+                            {PERMISSION_SET_LABEL[set]}
                           </span>
                         ))
                       )}

@@ -1,37 +1,31 @@
 import { zValidator } from '@hono/zod-validator';
 import { Hono, type Context } from 'hono';
 import { createMiddleware } from 'hono/factory';
-import { z } from 'zod';
-import { errorBody, type AppEnv } from '../http/app-env';
+import type { AppEnv } from '../http/app-env';
+import { PLATFORM_MODULE_ID, type AuditedAction } from '../audit/audit-log';
+import { checkedBody, refuse } from '../http/refusal';
 import { commitChange } from '../transactions';
-import { accessProblem, accessSchema, reasonSchema, type Access } from './access-model';
-import { findAccount, listAccounts, type SignedInAccount } from './account-repository';
+import type { Access } from '@shared/schemas/access';
+import {
+  changeAccessSchema,
+  changeStatusSchema,
+  createAccountSchema,
+  linkIdentitySchema,
+  userIdSchema,
+} from '@shared/schemas/accounts';
+import { accessProblem } from './access-model';
+import {
+  bindIdentityStatements,
+  createAccountStatement,
+  findAccount,
+  listAccounts,
+  listIdentities,
+  replaceAccessStatements,
+  setStatusStatement,
+  type SignedInAccount,
+} from './account-repository';
 import { findPendingSignIn, type PendingSignIn } from './pending-sign-in';
 import { signInReference } from './sign-in-reference';
-
-const MODULE_ID = 'platform';
-
-const referenceSchema = z
-  .string()
-  .trim()
-  .toUpperCase()
-  .regex(/^[A-Z2-9]{4}-?[A-Z2-9]{4}$/)
-  .transform((value) => (value.includes('-') ? value : `${value.slice(0, 4)}-${value.slice(4)}`));
-
-const bindingSchema = { signInReference: referenceSchema, email: z.email().max(254) };
-
-const createSchema = accessSchema
-  .extend({
-    displayName: z.string().trim().min(1).max(100),
-    reason: reasonSchema,
-    ...bindingSchema,
-  })
-  .strict();
-const changeAccessSchema = accessSchema.extend({ reason: reasonSchema }).strict();
-const changeStatusSchema = z
-  .object({ status: z.enum(['approved', 'suspended']), reason: reasonSchema })
-  .strict();
-const linkIdentitySchema = z.object({ reason: reasonSchema, ...bindingSchema }).strict();
 
 const BINDING_MESSAGES = {
   REFERENCE_NOT_FOUND: 'No recent sign-in has this reference; ask the person to sign in again',
@@ -44,36 +38,18 @@ const BINDING_MESSAGES = {
 
 /** The actions account management records in the Audit Log. */
 const ACTION = {
-  list: 'account.list',
-  read: 'account.read',
-  create: 'account.create',
-  changeAccess: 'account.access.change',
-  changeStatus: 'account.status.change',
-  linkIdentity: 'account.identity.link',
-} as const;
+  list: { moduleId: PLATFORM_MODULE_ID, action: 'account.list' },
+  read: { moduleId: PLATFORM_MODULE_ID, action: 'account.read' },
+  create: { moduleId: PLATFORM_MODULE_ID, action: 'account.create' },
+  changeAccess: { moduleId: PLATFORM_MODULE_ID, action: 'account.access.change' },
+  changeStatus: { moduleId: PLATFORM_MODULE_ID, action: 'account.status.change' },
+  linkIdentity: { moduleId: PLATFORM_MODULE_ID, action: 'account.identity.link' },
+  suspend: { moduleId: PLATFORM_MODULE_ID, action: 'account.suspend' },
+  reactivate: { moduleId: PLATFORM_MODULE_ID, action: 'account.reactivate' },
+} satisfies Record<string, AuditedAction>;
 
 const isAdministrator = (c: Context<AppEnv>) =>
   c.var.account.roles.some((assignment) => assignment.role === 'system_administrator');
-
-const userIdSchema = z.uuid();
-
-type RefusalStatus = 400 | 403 | 404 | 409 | 422;
-
-/** Every refused request is recorded with its code as the reason (BEH-006), then answered. */
-async function refuse(
-  c: Context<AppEnv>,
-  action: string,
-  refusal: { code: string; message: string; status: RefusalStatus; target?: string },
-) {
-  await c.var.audit.record({
-    action,
-    moduleId: MODULE_ID,
-    outcome: 'refused',
-    targetReference: refusal.target,
-    reason: refusal.code,
-  });
-  return c.json(errorBody(refusal.code, refusal.message), refusal.status);
-}
 
 /** A User ID from the address, only when it is well formed; nothing else reaches the Audit Log. */
 function targetOf(c: Context<AppEnv>): string | undefined {
@@ -86,7 +62,10 @@ function targetOf(c: Context<AppEnv>): string | undefined {
  * roles, permission sets, unit, status or identities. Both are checked before
  * the request is read, so every refusal is recorded, malformed or not.
  */
-const allowed = (action: string, { ownAccount }: { ownAccount: 'refused' | 'n/a' }) =>
+const requireAccountManager = (
+  action: AuditedAction,
+  { ownAccount }: { ownAccount: 'refused' | 'n/a' },
+) =>
   createMiddleware<AppEnv>(async (c, next) => {
     const target = targetOf(c);
     if (!isAdministrator(c)) {
@@ -116,30 +95,15 @@ const allowed = (action: string, { ownAccount }: { ownAccount: 'refused' | 'n/a'
     return undefined;
   });
 
-const JSON_CONTENT_TYPE = /^application\/([a-z-.]+\+)?json(;|$)/i;
+/** A refusal's response; spelled out so each result below stays a union TypeScript can narrow. */
+type Refused = Awaited<ReturnType<typeof refuse>>;
 
-/**
- * Reads and checks the body before the typed validator does, so that a body that
- * is not JSON, or does not fit the schema, is refused and recorded like any other
- * refusal. The validator that follows only gives the handler its typed input.
- */
-const checkedBody = (schema: z.ZodType, action: string) =>
-  createMiddleware<AppEnv>(async (c, next) => {
-    const isJson = JSON_CONTENT_TYPE.test(c.req.header('content-type') ?? '');
-    const body: unknown = isJson ? await c.req.json().catch(() => undefined) : undefined;
-    if (!schema.safeParse(body).success) {
-      return refuse(c, action, {
-        code: 'VALIDATION_ERROR',
-        message: 'Invalid request',
-        status: 400,
-        target: targetOf(c),
-      });
-    }
-    await next();
-    return undefined;
-  });
-
-async function invalidAccess(c: Context<AppEnv>, action: string, access: Access, target?: string) {
+async function invalidAccess(
+  c: Context<AppEnv>,
+  action: AuditedAction,
+  access: Access,
+  target?: string,
+) {
   const problem = accessProblem(access);
   return problem
     ? refuse(c, action, { code: 'INVALID_ACCESS', message: problem, status: 422, target })
@@ -148,10 +112,10 @@ async function invalidAccess(c: Context<AppEnv>, action: string, access: Access,
 
 async function pendingFor(
   c: Context<AppEnv>,
-  action: string,
+  action: AuditedAction,
   binding: { signInReference: string; email: string },
   target?: string,
-) {
+): Promise<{ pending: PendingSignIn } | { refused: Refused }> {
   const lookup = await findPendingSignIn(
     c.env.DB,
     binding.signInReference,
@@ -171,42 +135,6 @@ async function pendingFor(
   return { pending: lookup.pending };
 }
 
-function accessStatements(db: D1Database, userId: string, access: Access) {
-  return [
-    db.prepare('DELETE FROM platform_role_assignment WHERE user_id = ?').bind(userId),
-    db.prepare('DELETE FROM platform_permission_set_grant WHERE user_id = ?').bind(userId),
-    ...access.roles.map((assignment) =>
-      db
-        .prepare(
-          'INSERT INTO platform_role_assignment (user_id, role, service_unit_id) VALUES (?, ?, ?)',
-        )
-        .bind(
-          userId,
-          assignment.role,
-          'serviceUnitId' in assignment ? assignment.serviceUnitId : null,
-        ),
-    ),
-    ...access.permissionSets.map((set) =>
-      db
-        .prepare(
-          'INSERT INTO platform_permission_set_grant (user_id, permission_set) VALUES (?, ?)',
-        )
-        .bind(userId, set),
-    ),
-  ];
-}
-
-function bindStatements(db: D1Database, userId: string, pending: PendingSignIn) {
-  return [
-    db
-      .prepare('INSERT INTO platform_external_identity (issuer, subject, user_id) VALUES (?, ?, ?)')
-      .bind(pending.issuer, pending.subject, userId),
-    db
-      .prepare('DELETE FROM platform_pending_sign_in WHERE issuer = ? AND subject = ?')
-      .bind(pending.issuer, pending.subject),
-  ];
-}
-
 /** What account management shows: staff accounts only, never a Person or health data. */
 function summary(account: SignedInAccount) {
   return {
@@ -219,7 +147,11 @@ function summary(account: SignedInAccount) {
   };
 }
 
-async function loadTarget(c: Context<AppEnv>, action: string, userId: string) {
+async function loadTarget(
+  c: Context<AppEnv>,
+  action: AuditedAction,
+  userId: string,
+): Promise<{ account: SignedInAccount } | { missing: Refused }> {
   const account = await findAccount(c.env.DB, userId);
   return account
     ? { account }
@@ -234,34 +166,27 @@ async function loadTarget(c: Context<AppEnv>, action: string, userId: string) {
 }
 
 export const accountRoutes = new Hono<AppEnv>()
-  .get('/', allowed(ACTION.list, { ownAccount: 'n/a' }), async (c) => {
+  .get('/', requireAccountManager(ACTION.list, { ownAccount: 'n/a' }), async (c) => {
     const accounts = await listAccounts(c.env.DB);
     await c.var.audit.record({
-      action: ACTION.list,
-      moduleId: MODULE_ID,
+      ...ACTION.list,
       outcome: 'granted',
       details: { list: 'accounts', filters: {}, resultCount: accounts.length },
     });
     return c.json({ accounts: accounts.map(summary) });
   })
-  .get('/:userId', allowed(ACTION.read, { ownAccount: 'n/a' }), async (c) => {
+  .get('/:userId', requireAccountManager(ACTION.read, { ownAccount: 'n/a' }), async (c) => {
     const userId = c.req.param('userId');
     const target = await loadTarget(c, ACTION.read, userId);
     if ('missing' in target) return target.missing;
-    const { results } = await c.env.DB.prepare(
-      'SELECT issuer, subject FROM platform_external_identity WHERE user_id = ? ORDER BY issuer, subject',
-    )
-      .bind(userId)
-      .all<{ issuer: string; subject: string }>();
     const identities = await Promise.all(
-      results.map(async (identity) => ({
+      (await listIdentities(c.env.DB, userId)).map(async (identity) => ({
         issuer: identity.issuer,
         signInReference: await signInReference(identity),
       })),
     );
     await c.var.audit.record({
-      action: ACTION.read,
-      moduleId: MODULE_ID,
+      ...ACTION.read,
       outcome: 'granted',
       targetReference: userId,
     });
@@ -269,9 +194,9 @@ export const accountRoutes = new Hono<AppEnv>()
   })
   .post(
     '/',
-    allowed(ACTION.create, { ownAccount: 'n/a' }),
-    checkedBody(createSchema, ACTION.create),
-    zValidator('json', createSchema),
+    requireAccountManager(ACTION.create, { ownAccount: 'n/a' }),
+    checkedBody(createAccountSchema, ACTION.create, targetOf),
+    zValidator('json', createAccountSchema),
     async (c) => {
       const input = c.req.valid('json');
       const invalid = await invalidAccess(c, ACTION.create, input);
@@ -283,18 +208,13 @@ export const accountRoutes = new Hono<AppEnv>()
       const db = c.env.DB;
       await commitChange(db, {
         changes: [
-          db
-            .prepare(
-              "INSERT INTO platform_user_account (user_id, display_name, status) VALUES (?, ?, 'approved')",
-            )
-            .bind(userId, input.displayName),
-          ...bindStatements(db, userId, found.pending),
-          ...accessStatements(db, userId, input),
+          createAccountStatement(db, userId, input.displayName),
+          ...bindIdentityStatements(db, userId, found.pending),
+          ...replaceAccessStatements(db, userId, input),
         ],
         audit: c.var.audit,
         entry: {
-          action: ACTION.create,
-          moduleId: MODULE_ID,
+          ...ACTION.create,
           outcome: 'granted',
           targetReference: userId,
           reason: input.reason,
@@ -305,8 +225,8 @@ export const accountRoutes = new Hono<AppEnv>()
   )
   .put(
     '/:userId/access',
-    allowed(ACTION.changeAccess, { ownAccount: 'refused' }),
-    checkedBody(changeAccessSchema, ACTION.changeAccess),
+    requireAccountManager(ACTION.changeAccess, { ownAccount: 'refused' }),
+    checkedBody(changeAccessSchema, ACTION.changeAccess, targetOf),
     zValidator('json', changeAccessSchema),
     async (c) => {
       const userId = c.req.param('userId');
@@ -316,11 +236,10 @@ export const accountRoutes = new Hono<AppEnv>()
       const target = await loadTarget(c, ACTION.changeAccess, userId);
       if ('missing' in target) return target.missing;
       await commitChange(c.env.DB, {
-        changes: accessStatements(c.env.DB, userId, input),
+        changes: replaceAccessStatements(c.env.DB, userId, input),
         audit: c.var.audit,
         entry: {
-          action: ACTION.changeAccess,
-          moduleId: MODULE_ID,
+          ...ACTION.changeAccess,
           outcome: 'granted',
           targetReference: userId,
           reason: input.reason,
@@ -331,8 +250,8 @@ export const accountRoutes = new Hono<AppEnv>()
   )
   .put(
     '/:userId/status',
-    allowed(ACTION.changeStatus, { ownAccount: 'refused' }),
-    checkedBody(changeStatusSchema, ACTION.changeStatus),
+    requireAccountManager(ACTION.changeStatus, { ownAccount: 'refused' }),
+    checkedBody(changeStatusSchema, ACTION.changeStatus, targetOf),
     zValidator('json', changeStatusSchema),
     async (c) => {
       const userId = c.req.param('userId');
@@ -340,16 +259,10 @@ export const accountRoutes = new Hono<AppEnv>()
       const target = await loadTarget(c, ACTION.changeStatus, userId);
       if ('missing' in target) return target.missing;
       await commitChange(c.env.DB, {
-        changes: [
-          c.env.DB.prepare('UPDATE platform_user_account SET status = ? WHERE user_id = ?').bind(
-            status,
-            userId,
-          ),
-        ],
+        changes: [setStatusStatement(c.env.DB, userId, status)],
         audit: c.var.audit,
         entry: {
-          action: status === 'suspended' ? 'account.suspend' : 'account.reactivate',
-          moduleId: MODULE_ID,
+          ...(status === 'suspended' ? ACTION.suspend : ACTION.reactivate),
           outcome: 'granted',
           targetReference: userId,
           reason,
@@ -360,8 +273,8 @@ export const accountRoutes = new Hono<AppEnv>()
   )
   .post(
     '/:userId/identities',
-    allowed(ACTION.linkIdentity, { ownAccount: 'refused' }),
-    checkedBody(linkIdentitySchema, ACTION.linkIdentity),
+    requireAccountManager(ACTION.linkIdentity, { ownAccount: 'refused' }),
+    checkedBody(linkIdentitySchema, ACTION.linkIdentity, targetOf),
     zValidator('json', linkIdentitySchema),
     async (c) => {
       const userId = c.req.param('userId');
@@ -371,11 +284,10 @@ export const accountRoutes = new Hono<AppEnv>()
       const found = await pendingFor(c, ACTION.linkIdentity, input, userId);
       if ('refused' in found) return found.refused;
       await commitChange(c.env.DB, {
-        changes: bindStatements(c.env.DB, userId, found.pending),
+        changes: bindIdentityStatements(c.env.DB, userId, found.pending),
         audit: c.var.audit,
         entry: {
-          action: ACTION.linkIdentity,
-          moduleId: MODULE_ID,
+          ...ACTION.linkIdentity,
           outcome: 'granted',
           targetReference: userId,
           reason: input.reason,

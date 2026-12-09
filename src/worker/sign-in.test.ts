@@ -40,16 +40,23 @@ describe('sign-in with the test authentication adapter', () => {
 
     const first = await request();
     expect(first.status).toBe(403);
+    // The uniform error envelope: what the page needs travels in details, nothing beside error.
     const body = (await first.json()) as {
-      error: { code: string; signInReference: string };
-      syntheticDataLabel: boolean;
+      error: { code: string; message: string; details: { signInReference: string } };
     };
-    expect(body.error.code).toBe('NOT_APPROVED');
-    expect(body.error.signInReference).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/);
-    expect(body.syntheticDataLabel).toBe(true);
+    expect(body).toEqual({
+      error: {
+        code: 'NOT_APPROVED',
+        message: expect.any(String),
+        details: {
+          signInReference: expect.stringMatching(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/),
+          syntheticDataLabel: true,
+        },
+      },
+    });
 
     const again = (await (await request()).json()) as typeof body;
-    expect(again.error.signInReference).toBe(body.error.signInReference);
+    expect(again.error.details.signInReference).toBe(body.error.details.signInReference);
   });
 
   it('gives different identities different sign-in references', async () => {
@@ -59,8 +66,8 @@ describe('sign-in with the test authentication adapter', () => {
         { headers: { 'X-Test-Identity': `test|${subject}` } },
         env,
       );
-      return ((await response.json()) as { error: { signInReference: string } }).error
-        .signInReference;
+      return ((await response.json()) as { error: { details: { signInReference: string } } }).error
+        .details.signInReference;
     };
     expect(await referenceOf('stranger-a')).not.toBe(await referenceOf('stranger-b'));
   });

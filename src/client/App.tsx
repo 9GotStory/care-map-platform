@@ -6,7 +6,9 @@ import { AccountPage } from '@/features/accounts/account-page';
 import { AccountsPage } from '@/features/accounts/accounts-page';
 import { NewAccountPage } from '@/features/accounts/new-account-page';
 import { AuditViewerPage } from '@/features/audit/audit-viewer-page';
-import { sessionQueryOptions, type RoleAssignment, type Session } from '@/features/session/queries';
+import { linkClass, primaryButtonClass } from '@/components/shell/form-controls';
+import { HOME_ORDER, type RoleAssignment } from '@shared/schemas/access';
+import { sessionQueryOptions, type Session } from '@/features/session/queries';
 
 /** Cloudflare Access ends the session at this address. */
 const SIGN_OUT_URL = '/cdn-cgi/access/logout';
@@ -22,8 +24,10 @@ export function App() {
       <header className="border-b border-line bg-card">
         <div className="mx-auto flex max-w-5xl items-center gap-4 px-4 py-3">
           <div className="leading-tight whitespace-nowrap">
-            <span className="block text-lg font-bold tracking-[-0.01em] sm:text-xl">Care Map</span>
-            <span className="block text-[13px] text-mute">สสอ.สอง</span>
+            <span className="block text-wordmark-phone font-bold tracking-[-0.01em] sm:text-wordmark">
+              Care Map
+            </span>
+            <span className="block text-label text-mute">สสอ.สอง</span>
           </div>
           <div className="ml-auto flex items-center gap-3 text-sm whitespace-nowrap sm:gap-4">
             {data?.kind === 'signed-in' && (
@@ -31,7 +35,7 @@ export function App() {
             )}
             <a
               href={SIGN_OUT_URL}
-              className="inline-flex min-h-11 items-center rounded-[4px] font-semibold text-flood hover:underline sm:min-h-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flood"
+              className={`inline-flex min-h-11 items-center sm:min-h-0 ${linkClass}`}
             >
               ออกจากระบบ
             </a>
@@ -61,7 +65,7 @@ function SessionView({ session }: { session: Session }) {
       return (
         <Notice title="บัญชีนี้ยังใช้ Care Map ไม่ได้">
           <p>กรุณาติดต่อสำนักงานสาธารณสุขอำเภอสอง และแจ้งรหัสอ้างอิงนี้ เพื่อให้ผู้ดูแลระบบเปิดบัญชีให้</p>
-          <p className="mt-4 text-[13px] text-mute">รหัสอ้างอิงการเข้าสู่ระบบ</p>
+          <p className="mt-4 text-label text-mute">รหัสอ้างอิงการเข้าสู่ระบบ</p>
           <p className="text-2xl font-bold tabular-nums">{session.signInReference}</p>
         </Notice>
       );
@@ -72,7 +76,7 @@ function SessionView({ session }: { session: Session }) {
           <button
             type="button"
             onClick={() => window.location.assign(window.location.href)}
-            className="mt-4 h-[38px] rounded-lg bg-flood px-[14px] font-semibold text-white hover:bg-flood-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flood"
+            className={`mt-4 ${primaryButtonClass}`}
           >
             เข้าสู่ระบบอีกครั้ง
           </button>
@@ -80,13 +84,6 @@ function SessionView({ session }: { session: Session }) {
       );
   }
 }
-
-/** The home follows the first of District Health Office Staff, Service Unit Staff, System Administrator. */
-const HOME_ORDER = [
-  'district_health_office_staff',
-  'service_unit_staff',
-  'system_administrator',
-] as const;
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   `inline-flex min-h-11 items-center rounded-[4px] font-semibold text-flood hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flood sm:min-h-0 ${isActive ? 'underline underline-offset-4' : ''}`;

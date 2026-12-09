@@ -66,8 +66,11 @@ describe('the Care Map shell', () => {
     respondToMe(
       Response.json(
         {
-          error: { code: 'NOT_APPROVED', message: 'x', signInReference: 'K7PQ-3MZA' },
-          syntheticDataLabel: true,
+          error: {
+            code: 'NOT_APPROVED',
+            message: 'x',
+            details: { signInReference: 'K7PQ-3MZA', syntheticDataLabel: true },
+          },
         },
         { status: 403 },
       ),

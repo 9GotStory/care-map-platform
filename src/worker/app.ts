@@ -1,3 +1,5 @@
+import { zValidator } from '@hono/zod-validator';
+import type { NotApprovedDetails } from '@shared/schemas/api-error';
 import { Hono } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import { HTTPException } from 'hono/http-exception';
@@ -10,9 +12,12 @@ import {
   AuditLog,
   AuditUnavailableError,
   d1AuditSink,
+  PLATFORM_MODULE_ID,
+  type AuditedAction,
   type AuditSink,
 } from './platform/audit/audit-log';
-import { auditSearchSchema, PAGE_SIZE, searchAuditLog } from './platform/audit/audit-search';
+import { auditSearchSchema, PAGE_SIZE } from '@shared/schemas/audit-search';
+import { searchAuditLog } from './platform/audit/audit-search';
 import {
   accessAuthenticationAdapter,
   fetchAccessKeys,
@@ -21,6 +26,7 @@ import {
 import { testAuthenticationAdapter } from './platform/authentication/test-adapter';
 import type { AuthenticationAdapter } from './platform/authentication/verified-identity';
 import { errorBody, type AppEnv } from './platform/http/app-env';
+import { checkedBody, refuse } from './platform/http/refusal';
 import { bypassesAccessPolicy, failsCsrfCheck } from './platform/http/request-guards';
 import { ChangeNotSavedError } from './platform/transactions';
 import { readConfiguration, type PlatformConfiguration } from './platform/configuration';
@@ -88,13 +94,12 @@ const signedIn = (dependencies: Required<AppDependencies>) =>
           () => undefined,
         );
       }
+      const details: NotApprovedDetails = {
+        signInReference: reference,
+        syntheticDataLabel: configuration.syntheticDataLabel,
+      };
       return c.json(
-        {
-          ...errorBody('NOT_APPROVED', 'This sign-in has no approved User Account', {
-            signInReference: reference,
-          }),
-          syntheticDataLabel: configuration.syntheticDataLabel,
-        },
+        errorBody('NOT_APPROVED', 'This sign-in has no approved User Account', details),
         403,
       );
     }
@@ -121,6 +126,21 @@ const signedIn = (dependencies: Required<AppDependencies>) =>
     );
     await next();
   });
+
+const AUDIT_SEARCH: AuditedAction = { moduleId: PLATFORM_MODULE_ID, action: 'audit.search' };
+
+/** The permission is checked before the request is read, so every refusal is recorded, malformed or not. */
+const requireAuditViewer = createMiddleware<AppEnv>(async (c, next) => {
+  if (!c.var.account.permissionSets.includes('audit_viewer')) {
+    return refuse(c, AUDIT_SEARCH, {
+      code: 'FORBIDDEN',
+      message: 'The Audit Viewer permission is required',
+      status: 403,
+    });
+  }
+  await next();
+  return undefined;
+});
 
 export function createApp(overrides: AppDependencies = {}) {
   const dependencies: Required<AppDependencies> = {
@@ -179,42 +199,27 @@ export function createApp(overrides: AppDependencies = {}) {
         syntheticDataLabel: c.var.configuration.syntheticDataLabel,
       }),
     )
-    .post('/audit/search', async (c) => {
-      // The permission is checked first, so every refusal is recorded, malformed or not.
-      if (!c.var.account.permissionSets.includes('audit_viewer')) {
+    .post(
+      '/audit/search',
+      requireAuditViewer,
+      checkedBody(auditSearchSchema, AUDIT_SEARCH),
+      zValidator('json', auditSearchSchema),
+      async (c) => {
+        const search = c.req.valid('json');
+        const result = await searchAuditLog(c.env.DB, search);
+        // The viewer's own read is recorded before anything is returned (BEH-049).
         await c.var.audit.record({
-          action: 'audit.search',
-          moduleId: 'platform',
-          outcome: 'refused',
-          reason: 'FORBIDDEN',
+          ...AUDIT_SEARCH,
+          outcome: 'granted',
+          details: {
+            list: 'audit-log',
+            filters: { ...search.filters, page: search.page },
+            resultCount: result.entries.length,
+          },
         });
-        return c.json(errorBody('FORBIDDEN', 'The Audit Viewer permission is required'), 403);
-      }
-      const parsed = auditSearchSchema.safeParse(await c.req.json().catch(() => undefined));
-      if (!parsed.success) {
-        await c.var.audit.record({
-          action: 'audit.search',
-          moduleId: 'platform',
-          outcome: 'refused',
-          reason: 'VALIDATION_ERROR',
-        });
-        return c.json(errorBody('VALIDATION_ERROR', 'Invalid audit search'), 400);
-      }
-      const search = parsed.data;
-      const result = await searchAuditLog(c.env.DB, search);
-      // The viewer's own read is recorded before anything is returned (BEH-049).
-      await c.var.audit.record({
-        action: 'audit.search',
-        moduleId: 'platform',
-        outcome: 'granted',
-        details: {
-          list: 'audit-log',
-          filters: { ...search.filters, page: search.page },
-          resultCount: result.entries.length,
-        },
-      });
-      return c.json({ ...result, page: search.page, pageSize: PAGE_SIZE });
-    })
+        return c.json({ ...result, page: search.page, pageSize: PAGE_SIZE });
+      },
+    )
     .route('/accounts', accountRoutes);
 
   dependencies.extendApi(apiRoutes);

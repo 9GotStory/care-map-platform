@@ -1,25 +1,5 @@
-import { z } from 'zod';
-
-export const PAGE_SIZE = 50;
-
-export const auditSearchSchema = z.object({
-  filters: z
-    .object({
-      actorId: z.string().trim().min(1).max(100).optional(),
-      action: z.string().trim().min(1).max(100).optional(),
-      outcome: z.enum(['granted', 'refused', 'failed']).optional(),
-      moduleId: z.string().trim().min(1).max(50).optional(),
-      targetReference: z.string().trim().min(1).max(200).optional(),
-      /** Inclusive dates, YYYY-MM-DD. */
-      from: z.iso.date().optional(),
-      to: z.iso.date().optional(),
-    })
-    .strict()
-    .default({}),
-  page: z.number().int().min(1).max(10_000).default(1),
-});
-
-export type AuditSearch = z.infer<typeof auditSearchSchema>;
+import { authorizationContextSchema, type AuthorizationContext } from '@shared/schemas/access';
+import { PAGE_SIZE, type AuditOutcome, type AuditSearch } from '@shared/schemas/audit-search';
 
 export interface AuditEntryView {
   auditEventId: string;
@@ -29,16 +9,16 @@ export interface AuditEntryView {
   action: string;
   moduleId: string;
   targetReference: string | null;
-  outcome: 'granted' | 'refused' | 'failed';
+  outcome: AuditOutcome;
   reason: string | null;
   /** For a list read: the list, its filters and the result count (OI-37). */
   details: unknown;
-  /** The roles (with their Service Unit) and permission sets the actor acted under. */
-  authorizationContext: unknown;
+  /** The roles (with their Service Unit) and permission sets the actor acted under; null if unreadable. */
+  authorizationContext: AuthorizationContext | null;
   correlationId: string;
 }
 
-interface Row {
+interface AuditEntryRow {
   audit_event_id: string;
   occurred_at: string;
   actor_type: 'user' | 'system';
@@ -46,11 +26,21 @@ interface Row {
   action: string;
   module_id: string;
   target_reference: string | null;
-  outcome: 'granted' | 'refused' | 'failed';
+  outcome: AuditOutcome;
   reason: string | null;
   details: string | null;
   authorization_context: string;
   correlation_id: string;
+}
+
+/** An entry written before the context carried each role's Service Unit is shown as unreadable, not guessed. */
+function readAuthorizationContext(stored: string): AuthorizationContext | null {
+  try {
+    const parsed = authorizationContextSchema.safeParse(JSON.parse(stored));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Reads one page of the Audit Log, newest first. Nothing is disclosed until the caller has audited the read. */
@@ -75,7 +65,7 @@ export async function searchAuditLog(
   add('occurred_at <= ?', filters.to && `${filters.to}T23:59:59.999Z`);
   const clause = where.length > 0 ? `WHERE ${where.join(' AND ')}` : '';
 
-  const [count, rows] = await db.batch<{ total: number } | Row>([
+  const [count, rows] = await db.batch<{ total: number } | AuditEntryRow>([
     db.prepare(`SELECT COUNT(*) AS total FROM platform_audit_entry ${clause}`).bind(...values),
     db
       .prepare(
@@ -88,7 +78,7 @@ export async function searchAuditLog(
       .bind(...values, PAGE_SIZE, (page - 1) * PAGE_SIZE),
   ]);
   const total = (count?.results[0] as { total: number } | undefined)?.total ?? 0;
-  const entries = ((rows?.results ?? []) as Row[]).map((row) => ({
+  const entries = ((rows?.results ?? []) as AuditEntryRow[]).map((row) => ({
     auditEventId: row.audit_event_id,
     occurredAt: row.occurred_at,
     actorType: row.actor_type,
@@ -99,7 +89,7 @@ export async function searchAuditLog(
     outcome: row.outcome,
     reason: row.reason,
     details: row.details === null ? null : (JSON.parse(row.details) as unknown),
-    authorizationContext: JSON.parse(row.authorization_context) as unknown,
+    authorizationContext: readAuthorizationContext(row.authorization_context),
     correlationId: row.correlation_id,
   }));
   return { entries, total };

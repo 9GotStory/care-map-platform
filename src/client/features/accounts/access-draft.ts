@@ -1,12 +1,11 @@
-import type { RoleAssignment } from '@/features/session/queries';
 import {
-  PERMISSION_SET_LABEL,
   PERMISSION_SETS,
   ROLES,
   type PermissionSet,
   type Role,
-} from './labels';
-import type { Access } from './queries';
+  type RoleAssignment,
+} from '@shared/schemas/access';
+import type { Access } from '@shared/schemas/access';
 
 export interface AccessDraft {
   roles: Role[];
@@ -16,15 +15,13 @@ export interface AccessDraft {
 
 export function draftFrom(access: {
   roles: RoleAssignment[];
-  permissionSets: readonly string[];
+  permissionSets: readonly PermissionSet[];
 }): AccessDraft {
   const unit = access.roles.find((assignment) => assignment.role === 'service_unit_staff');
   return {
     roles: access.roles.map((assignment) => assignment.role),
     serviceUnitId: unit && 'serviceUnitId' in unit ? unit.serviceUnitId : '',
-    permissionSets: access.permissionSets.filter(
-      (set): set is PermissionSet => set in PERMISSION_SET_LABEL,
-    ),
+    permissionSets: [...access.permissionSets],
   };
 }
 
