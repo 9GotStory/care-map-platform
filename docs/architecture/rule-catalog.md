@@ -2,7 +2,7 @@
 
 The central list of architecture fitness functions (ADR-0016). Each rule has a stable Rule ID, a description and the ADR it protects, and must have an automated test with both a positive case (valid code passes) and a negative case (a deliberate violation is caught).
 
-**Status of this catalog:** foundation built (9GotStory/care-map#5, 2026-12-09). DEP-008, DEC-011 and DEC-023 are `Enforced`: each runs in `pnpm verify` through the harness in `scripts/architecture/`, which on every run also proves each rule both ways against its own valid and violation examples and fails closed if a checker, the file list or the registry cannot be read. Every other rule is `Planned`. A Dependency or Declaration rule becomes `Enforced` only when it is registered in `scripts/architecture/rules/index.ts` with positive and negative tests; a Behaviour rule, when its integration tests, allowed and refused, run in `pnpm verify`. BEH-024 to BEH-028 are `Enforced` (9GotStory/care-map#6). Rules are added as each ADR is implemented. Rule IDs are never reused.
+**Status of this catalog:** foundation built (9GotStory/care-map#5, 2026-12-09). DEP-008, DEC-011 and DEC-023 are `Enforced`: each runs in `pnpm verify` through the harness in `scripts/architecture/`, which on every run also proves each rule both ways against its own valid and violation examples and fails closed if a checker, the file list or the registry cannot be read. Every other rule is `Planned`. A Dependency or Declaration rule becomes `Enforced` only when it is registered in `scripts/architecture/rules/index.ts` with positive and negative tests; a Behaviour rule, when its integration tests, allowed and refused, run in `pnpm verify`. BEH-024 to BEH-028 are `Enforced` (9GotStory/care-map#6). BEH-006 and BEH-047 to BEH-050 are `Enforced` (9GotStory/care-map#7). BEH-050 holds by the entry's shape: no field takes a changed value, and the Audit Viewer's filters are a closed list. Each Module that writes a target reference or reason must still show in its own tests that these hold references only. Rules are added as each ADR is implemented. Rule IDs are never reused.
 
 Not every ADR has a rule. A decision about process is verified by a checklist or approval evidence instead, tracked in the Open Items Register: ADR-0017 (template adoption: OI-03, OI-28, OI-49, OI-55), ADR-0018 (privacy investigation: OI-01, OI-02; its artifact protection gate is rule DEC-023), ADR-0019 (legacy risk register: OI-05), ADR-0026 (migration rehearsal: OI-47; legacy retirement as separate work: OI-59) and ADR-0034 (sign-off: OI-58).
 
@@ -65,7 +65,7 @@ Integration tests of what the system must and must not do.
 | BEH-003 | Access to the registry does not give access to a module's data; Module Scope is checked separately. | 0009 | Planned |
 | BEH-004 | A System Administrator cannot reach health data and cannot grant themselves that access without approval. | 0009 | Planned |
 | BEH-005 | A revoked Permission takes effect on the next request, before any session expires. | 0009 | Planned |
-| BEH-006 | The audit log is written on the server for granted and denied access. (What it may hold is rule BEH-050.) | 0009, 0029 | Planned |
+| BEH-006 | The audit log is written on the server for granted and denied access. (What it may hold is rule BEH-050.) | 0009, 0029 | Enforced |
 | BEH-007 | Emergency Access is limited by event, area, data, actions and duration, and does not allow exporting or editing everything. | 0009 | Planned |
 | BEH-008 | A module that is not Activated cannot be reached on any path, and an undeterminable activation status denies access. | 0015 | Planned |
 | BEH-009 | A Suspended module stops normal operations and scheduled jobs but still meets its Lifecycle Obligations, with task-specific access only. | 0015 | Planned |
@@ -106,10 +106,10 @@ Integration tests of what the system must and must not do.
 | BEH-044 | Counts of people under Individual Monitoring and counts of at-risk population in an area are never combined into one figure. | 0024 | Planned |
 | BEH-045 | A missing or out-of-date Air Quality Reading is shown as Unavailable or Stale with its time, never as good air; every reading shown states its source, nature, averaging period and freshness. | 0025 | Planned |
 | BEH-046 | Detecting a PM2.5 Episode only alerts staff: by itself it enrols nobody, sends nothing to any Person and grants no access. An episode stands only once an authorised person confirms it. | 0025 | Planned |
-| BEH-047 | If a mandatory audit event cannot be recorded, the data is not disclosed and the action is not performed. | 0029 | Planned |
-| BEH-048 | A state-changing operation commits its domain change, audit event and outbox event together or not at all. | 0013, 0029 | Planned |
-| BEH-049 | No path edits or deletes an ordinary audit record; reading or exporting the Audit Log needs the Audit Viewer permission and is itself recorded. | 0029 | Planned |
-| BEH-050 | An audit entry holds no Person Identifier, blind index, health data or before/after value. | 0022, 0029 | Planned |
+| BEH-047 | If a mandatory audit event cannot be recorded, the data is not disclosed and the action is not performed. | 0029 | Enforced |
+| BEH-048 | A state-changing operation commits its domain change, audit event and outbox event together or not at all. | 0013, 0029 | Enforced |
+| BEH-049 | No path edits or deletes an ordinary audit record; reading or exporting the Audit Log needs the Audit Viewer permission and is itself recorded. | 0029 | Enforced |
+| BEH-050 | An audit entry holds no Person Identifier, blind index, health data or before/after value. | 0022, 0029 | Enforced |
 | BEH-051 | No personal data, health data, credential, token or Person ID appears in a URL, a query string or an operational log, including the platform's automatic request and exception logging. | 0029 | Planned |
 | BEH-052 | The client keeps no offline copy of personal or health data: no local database, no persistent browser storage of it. | 0022, 0030, 0033 | Planned |
 | BEH-053 | After a restore, data recorded in the Disposition Record does not come back into use, and service resumes only after recovery verification of data integrity, authorization, audit log, outbox and module lifecycle. | 0011, 0030 | Planned |

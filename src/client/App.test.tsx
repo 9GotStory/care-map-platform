@@ -27,7 +27,11 @@ describe('the Care Map shell', () => {
 
   it('shows a signed-in user the empty shell with the Synthetic Data label and sign out', async () => {
     respondToMe(
-      Response.json({ user: { displayName: 'นางสาวทดสอบ ตัวอย่าง' }, syntheticDataLabel: true }),
+      Response.json({
+        user: { displayName: 'นางสาวทดสอบ ตัวอย่าง' },
+        permissionSets: [],
+        syntheticDataLabel: true,
+      }),
     );
     renderApp();
 
@@ -42,7 +46,11 @@ describe('the Care Map shell', () => {
 
   it('sends the Care Map request header with its API requests', async () => {
     const fetchSpy = respondToMe(
-      Response.json({ user: { displayName: 'นางสาวทดสอบ ตัวอย่าง' }, syntheticDataLabel: true }),
+      Response.json({
+        user: { displayName: 'นางสาวทดสอบ ตัวอย่าง' },
+        permissionSets: [],
+        syntheticDataLabel: true,
+      }),
     );
     renderApp();
     await screen.findByText('นางสาวทดสอบ ตัวอย่าง');
@@ -97,7 +105,11 @@ describe('the Care Map shell', () => {
 
   it('hides the label only when the deployment turns it off', async () => {
     respondToMe(
-      Response.json({ user: { displayName: 'นางสาวทดสอบ ตัวอย่าง' }, syntheticDataLabel: false }),
+      Response.json({
+        user: { displayName: 'นางสาวทดสอบ ตัวอย่าง' },
+        permissionSets: [],
+        syntheticDataLabel: false,
+      }),
     );
     renderApp();
 

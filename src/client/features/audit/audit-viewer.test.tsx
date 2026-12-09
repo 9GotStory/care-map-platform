@@ -1,0 +1,134 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { App } from '@/App';
+
+const VIEWER_ME = {
+  user: { displayName: 'ผู้ตรวจสอบ สมมุติ' },
+  permissionSets: ['audit_viewer'],
+  syntheticDataLabel: true,
+};
+
+const ENTRY = {
+  auditEventId: 'e1',
+  occurredAt: '2026-12-09T02:15:00.000Z',
+  actorType: 'user',
+  actorId: '0b9f6a2e-0000-4000-8000-0000000000b1',
+  action: 'audit.search',
+  moduleId: 'platform',
+  targetReference: null,
+  outcome: 'refused',
+  reason: null,
+  correlationId: 'c1',
+};
+
+type Handler = (body: unknown) => Response;
+
+function serve(me: unknown, onSearch: Handler) {
+  return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const href = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    const url = new URL(href, 'https://caremap.test');
+    if (url.pathname === '/api/me') return Response.json(me);
+    if (url.pathname === '/api/audit/search') {
+      const body = input instanceof Request ? await input.clone().text() : String(init?.body);
+      return onSearch(JSON.parse(body));
+    }
+    return Response.json({ error: { code: 'NOT_FOUND', message: 'x' } }, { status: 404 });
+  });
+}
+
+function renderAt(path: string) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={[path]}>
+        <App />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+describe('the Audit Viewer screen', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('is offered in the shell only to holders of the Audit Viewer permission', async () => {
+    serve({ ...VIEWER_ME, permissionSets: [] }, () => Response.json({}));
+    renderAt('/');
+    await screen.findByText('ผู้ตรวจสอบ สมมุติ');
+    expect(screen.queryByRole('link', { name: 'บันทึกการตรวจสอบ' })).not.toBeInTheDocument();
+  });
+
+  it('lists entries with their outcome in words', async () => {
+    serve(VIEWER_ME, () => Response.json({ entries: [ENTRY], total: 1, page: 1, pageSize: 50 }));
+    renderAt('/');
+    await userEvent.click(await screen.findByRole('link', { name: 'บันทึกการตรวจสอบ' }));
+
+    const table = await screen.findByRole('table');
+    const row = within(table).getAllByRole('row')[1]!;
+    expect(within(row).getByText('audit.search')).toBeInTheDocument();
+    expect(within(row).getByText('ปฏิเสธ')).toBeInTheDocument();
+  });
+
+  it('sends the filters in the request body, never in the address', async () => {
+    const bodies: unknown[] = [];
+    const fetchSpy = serve(VIEWER_ME, (body) => {
+      bodies.push(body);
+      return Response.json({ entries: [], total: 0, page: 1, pageSize: 50 });
+    });
+    renderAt('/audit');
+    await screen.findByText('ไม่พบรายการ');
+
+    await userEvent.type(screen.getByLabelText('ผู้กระทำ (User ID)'), 'user-42');
+    await userEvent.selectOptions(screen.getByLabelText('ผลลัพธ์'), 'refused');
+    await userEvent.click(screen.getByRole('button', { name: 'ค้นหา' }));
+
+    await vi.waitFor(() =>
+      expect(bodies.at(-1)).toEqual({
+        filters: { actorId: 'user-42', outcome: 'refused' },
+        page: 1,
+      }),
+    );
+    for (const [input] of fetchSpy.mock.calls) {
+      const url = input instanceof Request ? input.url : String(input);
+      expect(url).not.toContain('user-42');
+    }
+  });
+
+  it('moves to the next page', async () => {
+    const pages: number[] = [];
+    serve(VIEWER_ME, (body) => {
+      const page = (body as { page: number }).page;
+      pages.push(page);
+      return Response.json({ entries: [ENTRY], total: 51, page, pageSize: 50 });
+    });
+    renderAt('/audit');
+
+    expect(await screen.findByText('หน้า 1 จาก 2')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'หน้าถัดไป' }));
+    expect(await screen.findByText('หน้า 2 จาก 2')).toBeInTheDocument();
+    expect(pages.at(-1)).toBe(2);
+  });
+
+  it('tells someone without the permission that the Audit Log is not theirs to read', async () => {
+    serve({ ...VIEWER_ME, permissionSets: [] }, () =>
+      Response.json({ error: { code: 'FORBIDDEN', message: 'x' } }, { status: 403 }),
+    );
+    renderAt('/audit');
+    expect(await screen.findByText('บัญชีนี้ไม่มีสิทธิ์ดูบันทึกการตรวจสอบ')).toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  });
+
+  it('says plainly that nothing was shown when the read could not be audited', async () => {
+    serve(VIEWER_ME, () =>
+      Response.json({ error: { code: 'AUDIT_UNAVAILABLE', message: 'x' } }, { status: 503 }),
+    );
+    renderAt('/audit');
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('ระบบบันทึกการตรวจสอบไม่พร้อม จึงไม่ได้แสดงข้อมูลใด ๆ');
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  });
+});

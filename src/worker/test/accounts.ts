@@ -5,6 +5,7 @@ export interface SeededAccount {
   status: 'approved' | 'suspended';
   issuer: string;
   subject: string;
+  permissionSets?: string[];
 }
 
 export async function seedAccount(db: D1Database, account: SeededAccount): Promise<void> {
@@ -15,6 +16,13 @@ export async function seedAccount(db: D1Database, account: SeededAccount): Promi
     db
       .prepare('INSERT INTO platform_external_identity (issuer, subject, user_id) VALUES (?, ?, ?)')
       .bind(account.issuer, account.subject, account.userId),
+    ...(account.permissionSets ?? []).map((set) =>
+      db
+        .prepare(
+          'INSERT INTO platform_permission_set_grant (user_id, permission_set) VALUES (?, ?)',
+        )
+        .bind(account.userId, set),
+    ),
   ]);
 }
 

@@ -24,6 +24,7 @@ describe('sign-in with the test authentication adapter', () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
       user: { displayName: 'นางสาวทดสอบ ตัวอย่าง' },
+      permissionSets: [],
       syntheticDataLabel: true,
     });
   });

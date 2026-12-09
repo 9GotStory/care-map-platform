@@ -2,7 +2,12 @@ import { queryOptions } from '@tanstack/react-query';
 import { apiClient, parseApiError } from '@/lib/api';
 
 export type Session =
-  | { kind: 'signed-in'; displayName: string; syntheticDataLabel: boolean }
+  | {
+      kind: 'signed-in';
+      displayName: string;
+      permissionSets: string[];
+      syntheticDataLabel: boolean;
+    }
   | { kind: 'not-approved'; signInReference: string; syntheticDataLabel: boolean }
   | { kind: 'session-expired' };
 
@@ -20,6 +25,7 @@ export const sessionQueryOptions = queryOptions({
       return {
         kind: 'signed-in',
         displayName: body.user.displayName,
+        permissionSets: body.permissionSets,
         syntheticDataLabel: body.syntheticDataLabel,
       };
     }
