@@ -1,10 +1,16 @@
 import { queryOptions } from '@tanstack/react-query';
 import { apiClient, parseApiError } from '@/lib/api';
 
+export type RoleAssignment =
+  | { role: 'service_unit_staff'; serviceUnitId: string }
+  | { role: 'district_health_office_staff' | 'system_administrator' };
+
 export type Session =
   | {
       kind: 'signed-in';
+      userId: string;
       displayName: string;
+      roles: RoleAssignment[];
       permissionSets: string[];
       syntheticDataLabel: boolean;
     }
@@ -24,7 +30,9 @@ export const sessionQueryOptions = queryOptions({
       const body = await response.json();
       return {
         kind: 'signed-in',
+        userId: body.user.userId,
         displayName: body.user.displayName,
+        roles: body.roles,
         permissionSets: body.permissionSets,
         syntheticDataLabel: body.syntheticDataLabel,
       };

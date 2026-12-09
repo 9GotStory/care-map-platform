@@ -1,0 +1,322 @@
+import { env } from 'cloudflare:workers';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { createApp, type AppDependencies } from './app';
+import { seedAccount } from './test/accounts';
+
+const BASE = 'https://caremap.test';
+const ADMIN_ID = '0b9f6a2e-0000-4000-8000-0000000000e1';
+const ADMIN = 'test|sys-admin';
+
+function call(
+  identity: string,
+  method: string,
+  path: string,
+  body?: unknown,
+  dependencies: AppDependencies = {},
+) {
+  return createApp(dependencies).request(
+    `${BASE}${path}`,
+    {
+      method,
+      headers: {
+        'X-Test-Identity': identity,
+        Origin: BASE,
+        'X-Care-Map-Request': '1',
+        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    },
+    env,
+  );
+}
+
+/** Someone not yet approved signs in, and reads their sign-in reference off the page. */
+async function referenceOf(identity: string): Promise<string> {
+  const response = await call(identity, 'GET', '/api/me');
+  expect(response.status).toBe(403);
+  return ((await response.json()) as { error: { signInReference: string } }).error.signInReference;
+}
+
+async function errorCode(response: Response): Promise<string> {
+  return ((await response.json()) as { error: { code: string } }).error.code;
+}
+
+beforeAll(async () => {
+  await seedAccount(env.DB, {
+    userId: ADMIN_ID,
+    displayName: 'ผู้ดูแลระบบ ทดสอบ',
+    status: 'approved',
+    issuer: 'test',
+    subject: 'sys-admin',
+    roles: [{ role: 'system_administrator' }],
+  });
+});
+
+describe('account management by the System Administrator', () => {
+  it('binds a new User Account by the sign-in reference, after which the person can sign in', async () => {
+    const newcomer = 'test|newcomer-1|somchai@example.test';
+    const reference = await referenceOf(newcomer);
+
+    const created = await call(ADMIN, 'POST', '/api/accounts', {
+      displayName: 'สมชาย ทดสอบ',
+      signInReference: reference,
+      email: 'Somchai@example.test',
+      roles: [{ role: 'district_health_office_staff' }],
+      permissionSets: ['registry_steward'],
+      reason: 'เริ่มงานที่ สสอ. ตามคำสั่งที่ 1/2569',
+    });
+    expect(created.status).toBe(201);
+    const { userId } = (await created.json()) as { userId: string };
+    expect(userId).toMatch(/^[0-9a-f-]{36}$/);
+
+    const me = await call(newcomer, 'GET', '/api/me');
+    expect(me.status).toBe(200);
+    expect(await me.json()).toEqual(
+      expect.objectContaining({
+        user: { userId, displayName: 'สมชาย ทดสอบ' },
+        roles: [{ role: 'district_health_office_staff' }],
+        permissionSets: ['registry_steward'],
+      }),
+    );
+  });
+
+  it('never binds by email alone: a wrong reference with the right email is refused', async () => {
+    const person = 'test|newcomer-2|malee@example.test';
+    await referenceOf(person);
+    const response = await call(ADMIN, 'POST', '/api/accounts', {
+      ...newAccount('ZZZZ-ZZZZ'),
+      email: 'malee@example.test',
+    });
+    expect(response.status).toBe(409);
+    expect(await errorCode(response)).toBe('REFERENCE_NOT_FOUND');
+    expect((await call(person, 'GET', '/api/me')).status).toBe(403);
+  });
+
+  it('refuses a binding whose email does not match the sign-in', async () => {
+    const reference = await referenceOf('test|newcomer-3|wichai@example.test');
+    const response = await call(ADMIN, 'POST', '/api/accounts', {
+      ...newAccount(reference),
+      email: 'someone-else@example.test',
+    });
+    expect(response.status).toBe(409);
+    expect(await errorCode(response)).toBe('EMAIL_MISMATCH');
+  });
+
+  it('refuses to bind a sign-in that already belongs to an account', async () => {
+    const reference = await referenceOf('test|newcomer-4');
+    expect((await call(ADMIN, 'POST', '/api/accounts', newAccount(reference))).status).toBe(201);
+    const again = await call(ADMIN, 'POST', '/api/accounts', newAccount(reference));
+    expect(again.status).toBe(409);
+  });
+
+  it('allows only roles and permission sets from the fixed list, in allowed combinations', async () => {
+    const reference = await referenceOf('test|newcomer-5');
+    const unknownRole = await call(ADMIN, 'POST', '/api/accounts', {
+      ...newAccount(reference),
+      roles: [{ role: 'superuser' }],
+    });
+    expect(unknownRole.status).toBe(400);
+
+    const stewardWithoutOffice = await call(ADMIN, 'POST', '/api/accounts', {
+      ...newAccount(reference),
+      roles: [{ role: 'service_unit_staff', serviceUnitId: 'SU-SYN-01' }],
+      permissionSets: ['registry_steward'],
+    });
+    expect(stewardWithoutOffice.status).toBe(422);
+    expect(await errorCode(stewardWithoutOffice)).toBe('INVALID_ACCESS');
+
+    const unitStaffWithoutUnit = await call(ADMIN, 'POST', '/api/accounts', {
+      ...newAccount(reference),
+      roles: [{ role: 'service_unit_staff' }],
+    });
+    expect(unitStaffWithoutUnit.status).toBe(400);
+  });
+
+  it('refuses account management to anyone who is not a System Administrator, and records it', async () => {
+    const person = 'test|newcomer-6';
+    const userId = await createAccount(person, {
+      roles: [{ role: 'district_health_office_staff' }],
+    });
+    for (const [method, path] of [
+      ['GET', '/api/accounts'],
+      ['GET', `/api/accounts/${ADMIN_ID}`],
+      ['PUT', `/api/accounts/${ADMIN_ID}/status`],
+    ] as const) {
+      const response = await call(person, method, path, method === 'PUT' ? suspend : undefined);
+      expect(response.status).toBe(403);
+      expect(await errorCode(response)).toBe('FORBIDDEN');
+    }
+    expect(await auditActions({ actorId: userId, outcome: 'refused' })).toEqual(
+      expect.arrayContaining(['account.list', 'account.read', 'account.status.change']),
+    );
+  });
+
+  it('refuses every change to your own account, even by a System Administrator', async () => {
+    const own = [
+      [
+        'PUT',
+        `/api/accounts/${ADMIN_ID}/access`,
+        {
+          roles: [{ role: 'system_administrator' }],
+          permissionSets: ['audit_viewer'],
+          reason: 'x',
+        },
+      ],
+      ['PUT', `/api/accounts/${ADMIN_ID}/status`, suspend],
+      [
+        'POST',
+        `/api/accounts/${ADMIN_ID}/identities`,
+        { signInReference: 'ABCD-EFGH', email: 'a@example.test', reason: 'x' },
+      ],
+    ] as const;
+    for (const [method, path, body] of own) {
+      const response = await call(ADMIN, method, path, body);
+      expect(response.status).toBe(403);
+      expect(await errorCode(response)).toBe('SELF_CHANGE_REFUSED');
+    }
+    const me = (await (await call(ADMIN, 'GET', '/api/me')).json()) as { permissionSets: string[] };
+    expect(me.permissionSets).toEqual([]);
+  });
+
+  it('suspends on the very next request, reactivates, and records who, when and why', async () => {
+    const person = 'test|newcomer-7';
+    const userId = await createAccount(person);
+    expect((await call(person, 'GET', '/api/me')).status).toBe(200);
+
+    expect((await call(ADMIN, 'PUT', `/api/accounts/${userId}/status`, suspend)).status).toBe(200);
+    expect(await errorCode(await call(person, 'GET', '/api/me'))).toBe('NOT_APPROVED');
+
+    const reactivate = { status: 'approved', reason: 'กลับมาปฏิบัติงาน' };
+    expect((await call(ADMIN, 'PUT', `/api/accounts/${userId}/status`, reactivate)).status).toBe(
+      200,
+    );
+    expect((await call(person, 'GET', '/api/me')).status).toBe(200);
+
+    const entries = await auditEntries({ targetReference: userId, actorId: ADMIN_ID });
+    expect(entries.map((entry) => [entry.action, entry.reason])).toEqual([
+      ['account.reactivate', 'กลับมาปฏิบัติงาน'],
+      ['account.suspend', 'ย้ายไปปฏิบัติงานที่อื่น'],
+      ['account.create', 'เริ่มงานตามคำสั่งที่ 1/2569'],
+    ]);
+  });
+
+  it('takes a revoked permission set away on the next request', async () => {
+    const person = 'test|newcomer-8';
+    const userId = await createAccount(person, { permissionSets: ['audit_viewer'] });
+    expect((await call(person, 'POST', '/api/audit/search', {})).status).toBe(200);
+
+    const revoke = {
+      roles: [{ role: 'district_health_office_staff' }],
+      permissionSets: [],
+      reason: 'ถอนสิทธิ์',
+    };
+    expect((await call(ADMIN, 'PUT', `/api/accounts/${userId}/access`, revoke)).status).toBe(200);
+    expect((await call(person, 'POST', '/api/audit/search', {})).status).toBe(403);
+  });
+
+  it('lists accounts with roles, status and last sign-in, and nothing about any Person', async () => {
+    const person = 'test|newcomer-9';
+    const userId = await createAccount(person, {
+      roles: [{ role: 'service_unit_staff', serviceUnitId: 'SU-SYN-01' }],
+      permissionSets: ['identifier_reveal'],
+    });
+    await call(person, 'GET', '/api/me', undefined, {
+      now: () => Date.parse('2026-12-01T01:00:00.000Z'),
+    });
+
+    const list = (await (await call(ADMIN, 'GET', '/api/accounts')).json()) as {
+      accounts: Record<string, unknown>[];
+    };
+    const entry = list.accounts.find((account) => account.userId === userId);
+    expect(entry).toEqual({
+      userId,
+      displayName: 'ผู้ใช้ใหม่ ทดสอบ',
+      status: 'approved',
+      roles: [{ role: 'service_unit_staff', serviceUnitId: 'SU-SYN-01' }],
+      permissionSets: ['identifier_reveal'],
+      lastSignInAt: '2026-12-01T01:00:00.000Z',
+    });
+
+    const detail = (await (await call(ADMIN, 'GET', `/api/accounts/${userId}`)).json()) as {
+      account: { identities: { issuer: string; signInReference: string }[] };
+    };
+    expect(detail.account.identities).toEqual([
+      { issuer: 'test', signInReference: expect.stringMatching(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/) },
+    ]);
+  });
+
+  it('links a further sign-in to an existing account by its reference', async () => {
+    const userId = await createAccount('test|newcomer-10');
+    const second = 'test|newcomer-10-phone';
+    const reference = await referenceOf(second);
+    const linked = await call(ADMIN, 'POST', `/api/accounts/${userId}/identities`, {
+      signInReference: reference.toLowerCase().replace('-', ''),
+      email: 'any@example.test',
+      reason: 'เพิ่มบัญชี Google สำรอง',
+    });
+    expect(linked.status).toBe(201);
+    const me = (await (await call(second, 'GET', '/api/me')).json()) as {
+      user: { userId: string };
+    };
+    expect(me.user.userId).toBe(userId);
+  });
+
+  it('does not make a System Administrator an Audit Viewer', async () => {
+    const response = await call(ADMIN, 'POST', '/api/audit/search', {});
+    expect(response.status).toBe(403);
+  });
+});
+
+const suspend = { status: 'suspended', reason: 'ย้ายไปปฏิบัติงานที่อื่น' };
+
+function newAccount(reference: string) {
+  return {
+    displayName: 'ผู้ใช้ใหม่ ทดสอบ',
+    signInReference: reference,
+    email: 'new@example.test',
+    roles: [{ role: 'district_health_office_staff' }],
+    permissionSets: [],
+    reason: 'เริ่มงานตามคำสั่งที่ 1/2569',
+  };
+}
+
+async function createAccount(
+  identity: string,
+  access: Record<string, unknown> = {},
+): Promise<string> {
+  const reference = await referenceOf(identity);
+  const response = await call(ADMIN, 'POST', '/api/accounts', {
+    ...newAccount(reference),
+    ...access,
+  });
+  expect(response.status).toBe(201);
+  return ((await response.json()) as { userId: string }).userId;
+}
+
+const AUDITOR = 'test|account-auditor';
+
+interface Entry {
+  action: string;
+  reason: string | null;
+}
+
+async function auditEntries(filters: Record<string, string>): Promise<Entry[]> {
+  const response = await call(AUDITOR, 'POST', '/api/audit/search', { filters });
+  expect(response.status).toBe(200);
+  return ((await response.json()) as { entries: Entry[] }).entries;
+}
+
+async function auditActions(filters: Record<string, string>): Promise<string[]> {
+  return (await auditEntries(filters)).map((entry) => entry.action);
+}
+
+beforeAll(async () => {
+  await seedAccount(env.DB, {
+    userId: '0b9f6a2e-0000-4000-8000-0000000000e2',
+    displayName: 'ผู้ตรวจสอบ ทดสอบ',
+    status: 'approved',
+    issuer: 'test',
+    subject: 'account-auditor',
+    permissionSets: ['audit_viewer'],
+  });
+});

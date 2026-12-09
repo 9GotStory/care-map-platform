@@ -13,6 +13,12 @@ export interface ListReadDetails {
   resultCount: number;
 }
 
+/** The authority the actor acted under: their roles and permission sets at the time. */
+export interface AuthorizationContext {
+  roles: readonly string[];
+  permissionSets: readonly string[];
+}
+
 export interface AuditEntryInput {
   action: string;
   moduleId: string;
@@ -26,7 +32,7 @@ export interface AuditRecord extends AuditEntryInput {
   auditEventId: string;
   occurredAt: string;
   actor: AuditActor;
-  authorizationContext: { permissionSets: readonly string[] };
+  authorizationContext: AuthorizationContext;
   correlationId: string;
 }
 
@@ -70,7 +76,7 @@ export interface AuditContext {
   db: D1Database;
   sink: AuditSink;
   actor: AuditActor;
-  authorizationContext: { permissionSets: readonly string[] };
+  authorizationContext: AuthorizationContext;
   correlationId: string;
   now: () => number;
   newId: () => string;

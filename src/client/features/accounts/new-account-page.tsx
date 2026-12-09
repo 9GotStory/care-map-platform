@@ -1,0 +1,99 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useState, type FormEvent } from 'react';
+import { Link, useNavigate } from 'react-router';
+import {
+  controlClass,
+  FailureAlert,
+  linkClass,
+  primaryButtonClass,
+  textareaClass,
+} from '@/components/shell/form-controls';
+import { accessFrom, EMPTY_DRAFT } from './access-draft';
+import { AccessFields } from './access-fields';
+import { failureText } from './labels';
+import { AccountRequestError, createAccount } from './queries';
+
+export function NewAccountPage() {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [draft, setDraft] = useState(EMPTY_DRAFT);
+  const [noRole, setNoRole] = useState(false);
+  const create = useMutation({
+    mutationFn: createAccount,
+    onSuccess: async ({ userId }) => {
+      await queryClient.invalidateQueries({ queryKey: ['accounts'], exact: true });
+      await navigate(`/accounts/${userId}`);
+    },
+  });
+
+  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (draft.roles.length === 0) {
+      setNoRole(true);
+      return;
+    }
+    setNoRole(false);
+    const form = new FormData(event.currentTarget);
+    create.mutate({
+      signInReference: String(form.get('signInReference')).trim(),
+      email: String(form.get('email')).trim(),
+      displayName: String(form.get('displayName')).trim(),
+      ...accessFrom(draft),
+      reason: String(form.get('reason')).trim(),
+    });
+  };
+
+  return (
+    <section className="max-w-3xl space-y-6">
+      <Link to="/accounts" className={`${linkClass} text-sm`}>
+        ← บัญชีผู้ใช้
+      </Link>
+      <h1 className="text-2xl leading-snug font-bold tracking-[-0.01em]">เพิ่มบัญชีผู้ใช้</h1>
+      <p className="text-mute">
+        ใช้รหัสอ้างอิงที่ผู้ใช้เห็นในหน้า “บัญชีนี้ยังใช้ Care Map ไม่ได้” อีเมลใช้ตรวจทานเท่านั้น ไม่ใช้ผูกบัญชี
+      </p>
+      <form
+        onSubmit={onSubmit}
+        className="space-y-6 rounded-xl border border-line bg-card p-4 sm:p-6"
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="flex flex-col gap-1 text-sm text-mute">
+            รหัสอ้างอิงการเข้าสู่ระบบ
+            <input
+              name="signInReference"
+              required
+              autoComplete="off"
+              placeholder="XXXX-XXXX"
+              className={`${controlClass} font-semibold tracking-wider uppercase tabular-nums`}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-sm text-mute">
+            อีเมล (ใช้ตรวจทานเท่านั้น)
+            <input name="email" type="email" required autoComplete="off" className={controlClass} />
+          </label>
+          <label className="flex flex-col gap-1 text-sm text-mute sm:col-span-2">
+            ชื่อที่แสดง
+            <input name="displayName" required maxLength={100} className={controlClass} />
+          </label>
+        </div>
+        <AccessFields value={draft} onChange={setDraft} />
+        <label className="flex flex-col gap-1 text-sm text-mute">
+          เหตุผล
+          <textarea name="reason" required maxLength={500} className={textareaClass} />
+        </label>
+        {noRole && <FailureAlert>เลือกบทบาทอย่างน้อยหนึ่งบทบาท ยังไม่ได้เพิ่มบัญชี</FailureAlert>}
+        {create.isError && !noRole && (
+          <FailureAlert>
+            {failureText(
+              create.error instanceof AccountRequestError ? create.error.code : undefined,
+              'ไม่ได้เพิ่มบัญชี',
+            )}
+          </FailureAlert>
+        )}
+        <button type="submit" disabled={create.isPending} className={primaryButtonClass}>
+          เพิ่มบัญชี
+        </button>
+      </form>
+    </section>
+  );
+}

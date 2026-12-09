@@ -2,6 +2,10 @@
 export interface VerifiedIdentity {
   issuer: string;
   subject: string;
+  /** The provider's email, used only to cross-check a binding; it never binds on its own. */
+  email?: string;
+  /** When the provider signed the person in, in milliseconds since the epoch. */
+  signedInAt?: number;
 }
 
 export type AuthenticationResult =

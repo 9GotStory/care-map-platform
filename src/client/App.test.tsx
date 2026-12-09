@@ -28,7 +28,8 @@ describe('the Care Map shell', () => {
   it('shows a signed-in user the empty shell with the Synthetic Data label and sign out', async () => {
     respondToMe(
       Response.json({
-        user: { displayName: 'นางสาวทดสอบ ตัวอย่าง' },
+        user: { userId: 'u1', displayName: 'นางสาวทดสอบ ตัวอย่าง' },
+        roles: [],
         permissionSets: [],
         syntheticDataLabel: true,
       }),
@@ -47,7 +48,8 @@ describe('the Care Map shell', () => {
   it('sends the Care Map request header with its API requests', async () => {
     const fetchSpy = respondToMe(
       Response.json({
-        user: { displayName: 'นางสาวทดสอบ ตัวอย่าง' },
+        user: { userId: 'u1', displayName: 'นางสาวทดสอบ ตัวอย่าง' },
+        roles: [],
         permissionSets: [],
         syntheticDataLabel: true,
       }),
@@ -106,7 +108,8 @@ describe('the Care Map shell', () => {
   it('hides the label only when the deployment turns it off', async () => {
     respondToMe(
       Response.json({
-        user: { displayName: 'นางสาวทดสอบ ตัวอย่าง' },
+        user: { userId: 'u1', displayName: 'นางสาวทดสอบ ตัวอย่าง' },
+        roles: [],
         permissionSets: [],
         syntheticDataLabel: false,
       }),

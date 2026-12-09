@@ -2,8 +2,11 @@ import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { NavLink, Route, Routes } from 'react-router';
 import { SyntheticDataLabel } from '@/components/shell/synthetic-data-label';
+import { AccountPage } from '@/features/accounts/account-page';
+import { AccountsPage } from '@/features/accounts/accounts-page';
+import { NewAccountPage } from '@/features/accounts/new-account-page';
 import { AuditViewerPage } from '@/features/audit/audit-viewer-page';
-import { sessionQueryOptions, type Session } from '@/features/session/queries';
+import { sessionQueryOptions, type RoleAssignment, type Session } from '@/features/session/queries';
 
 /** Cloudflare Access ends the session at this address. */
 const SIGN_OUT_URL = '/cdn-cgi/access/logout';
@@ -53,7 +56,7 @@ export function App() {
 function SessionView({ session }: { session: Session }) {
   switch (session.kind) {
     case 'signed-in':
-      return <SignedInShell permissionSets={session.permissionSets} />;
+      return <SignedInShell roles={session.roles} permissionSets={session.permissionSets} />;
     case 'not-approved':
       return (
         <Notice title="บัญชีนี้ยังใช้ Care Map ไม่ได้">
@@ -78,28 +81,55 @@ function SessionView({ session }: { session: Session }) {
   }
 }
 
-function SignedInShell({ permissionSets }: { permissionSets: readonly string[] }) {
+/** The home follows the first of District Health Office Staff, Service Unit Staff, System Administrator. */
+const HOME_ORDER = [
+  'district_health_office_staff',
+  'service_unit_staff',
+  'system_administrator',
+] as const;
+
+const navLinkClass = ({ isActive }: { isActive: boolean }) =>
+  `inline-flex min-h-11 items-center rounded-[4px] font-semibold text-flood hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flood sm:min-h-0 ${isActive ? 'underline underline-offset-4' : ''}`;
+
+function SignedInShell({
+  roles,
+  permissionSets,
+}: {
+  roles: readonly RoleAssignment[];
+  permissionSets: readonly string[];
+}) {
+  const held = roles.map((assignment) => assignment.role);
+  const home = HOME_ORDER.find((role) => held.includes(role));
+  const managesAccounts = held.includes('system_administrator');
   const canReadAuditLog = permissionSets.includes('audit_viewer');
+  const emptyHome = <p className="text-mute">ยังไม่มีงานในหน้านี้ เมนูของแต่ละงานจะเพิ่มเข้ามาภายหลัง</p>;
   return (
     <div className="space-y-6">
-      {canReadAuditLog && (
-        <nav aria-label="เมนู" className="flex gap-4 text-sm">
-          <NavLink
-            to="/audit"
-            className={({ isActive }) =>
-              `inline-flex min-h-11 items-center rounded-[4px] font-semibold text-flood hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flood sm:min-h-0 ${isActive ? 'underline underline-offset-4' : ''}`
-            }
-          >
-            บันทึกการตรวจสอบ
-          </NavLink>
+      {(managesAccounts || canReadAuditLog) && (
+        <nav aria-label="เมนู" className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
+          {managesAccounts && (
+            <NavLink to="/accounts" className={navLinkClass}>
+              บัญชีผู้ใช้
+            </NavLink>
+          )}
+          {canReadAuditLog && (
+            <NavLink to="/audit" className={navLinkClass}>
+              บันทึกการตรวจสอบ
+            </NavLink>
+          )}
         </nav>
       )}
       <Routes>
-        <Route path="/audit" element={<AuditViewerPage />} />
-        <Route
-          path="*"
-          element={<p className="text-mute">ยังไม่มีงานในหน้านี้ เมนูของแต่ละงานจะเพิ่มเข้ามาภายหลัง</p>}
-        />
+        {managesAccounts && (
+          <>
+            <Route path="/accounts" element={<AccountsPage />} />
+            <Route path="/accounts/new" element={<NewAccountPage />} />
+            <Route path="/accounts/:userId" element={<AccountPage />} />
+          </>
+        )}
+        {canReadAuditLog && <Route path="/audit" element={<AuditViewerPage />} />}
+        <Route path="/" element={home === 'system_administrator' ? <AccountsPage /> : emptyHome} />
+        <Route path="*" element={emptyHome} />
       </Routes>
     </div>
   );
