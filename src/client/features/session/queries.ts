@@ -1,7 +1,6 @@
 import { queryOptions } from '@tanstack/react-query';
 import type { PermissionSet, RoleAssignment } from '@shared/schemas/access';
-import { notApprovedDetailsSchema } from '@shared/schemas/api-error';
-import { apiClient, apiError, parseApiError } from '@/lib/api';
+import { apiClient, apiError, parseApiError, sessionEndOf, type SessionEnd } from '@/lib/api';
 
 export type Session =
   | {
@@ -12,8 +11,7 @@ export type Session =
       permissionSets: PermissionSet[];
       syntheticDataLabel: boolean;
     }
-  | { kind: 'not-approved'; signInReference: string; syntheticDataLabel: boolean }
-  | { kind: 'session-expired' };
+  | SessionEnd;
 
 export const sessionQueryOptions = queryOptions({
   queryKey: ['session'] as const,
@@ -30,12 +28,8 @@ export const sessionQueryOptions = queryOptions({
         syntheticDataLabel: body.syntheticDataLabel,
       };
     }
-    const error = await apiError(response.clone());
-    if (error?.code === 'NOT_APPROVED') {
-      const details = notApprovedDetailsSchema.safeParse(error.details);
-      if (details.success) return { kind: 'not-approved', ...details.data };
-    }
-    if (error?.code === 'SESSION_EXPIRED') return { kind: 'session-expired' };
+    const end = sessionEndOf(await apiError(response.clone()));
+    if (end) return end;
     throw new Error(await parseApiError(response));
   },
 });

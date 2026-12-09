@@ -134,6 +134,34 @@ describe('the Audit Viewer screen', () => {
     expect(within(row).getByText('อ่านไม่ได้')).toBeInTheDocument();
   });
 
+  it('shows which list a list read read, with its filters and how many results it gave', async () => {
+    serve(VIEWER_ME, () =>
+      Response.json({
+        entries: [
+          {
+            ...ENTRY,
+            outcome: 'granted',
+            details: {
+              list: 'audit-log',
+              filters: { actorId: 'user-42', page: 2 },
+              resultCount: 3,
+            },
+          },
+        ],
+        total: 1,
+        page: 1,
+        pageSize: 50,
+      }),
+    );
+    renderAt('/audit');
+
+    const table = await screen.findByRole('table');
+    expect(within(table).getByRole('columnheader', { name: 'รายละเอียด' })).toBeInTheDocument();
+    const row = within(table).getAllByRole('row')[1]!;
+    expect(within(row).getByText('รายการ audit-log พบ 3 รายการ')).toBeInTheDocument();
+    expect(within(row).getByText('actorId: user-42, page: 2')).toBeInTheDocument();
+  });
+
   it('sends the filters in the request body, never in the address', async () => {
     const bodies: unknown[] = [];
     const fetchSpy = serve(VIEWER_ME, (body) => {

@@ -1,4 +1,9 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useQuery,
+  useQueryClient,
+  type MutationCacheNotifyEvent,
+  type QueryCacheNotifyEvent,
+} from '@tanstack/react-query';
 import { useEffect, type ReactNode } from 'react';
 import { NavLink, Route, Routes } from 'react-router';
 import { SyntheticDataLabel } from '@/components/shell/synthetic-data-label';
@@ -18,21 +23,21 @@ const SIGN_OUT_URL = '/cdn-cgi/access/logout';
 function useSessionEnd() {
   const queryClient = useQueryClient();
   useEffect(() => {
-    const onError = (error: unknown) => {
-      if (error instanceof SessionEndedError) {
-        queryClient.setQueryData(sessionQueryOptions.queryKey, error.end);
-      }
+    const onEvent = (event: QueryCacheNotifyEvent | MutationCacheNotifyEvent) => {
+      if (event.type !== 'updated' || event.action.type !== 'error') return;
+      const { error } = event.action;
+      if (!(error instanceof SessionEndedError)) return;
+      queryClient.setQueryData(sessionQueryOptions.queryKey, error.end);
+      // Nothing read under the ended session is shown again without a fresh, audited read.
+      queryClient.removeQueries({
+        predicate: (query) => query.queryKey[0] !== sessionQueryOptions.queryKey[0],
+      });
     };
-    const stopQueries = queryClient.getQueryCache().subscribe((event) => {
-      if (event.type === 'updated' && event.action.type === 'error') onError(event.action.error);
-    });
-    const stopMutations = queryClient.getMutationCache().subscribe((event) => {
-      if (event.type === 'updated' && event.action.type === 'error') onError(event.action.error);
-    });
-    return () => {
-      stopQueries();
-      stopMutations();
-    };
+    const stops = [
+      queryClient.getQueryCache().subscribe(onEvent),
+      queryClient.getMutationCache().subscribe(onEvent),
+    ];
+    return () => stops.forEach((stop) => stop());
   }, [queryClient]);
 }
 
