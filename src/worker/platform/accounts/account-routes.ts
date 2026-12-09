@@ -42,6 +42,16 @@ const BINDING_MESSAGES = {
   EMAIL_NOT_AVAILABLE: 'This sign-in came with no email to cross-check, so it cannot be bound',
 } as const;
 
+/** The actions account management records in the Audit Log. */
+const ACTION = {
+  list: 'account.list',
+  read: 'account.read',
+  create: 'account.create',
+  changeAccess: 'account.access.change',
+  changeStatus: 'account.status.change',
+  linkIdentity: 'account.identity.link',
+} as const;
+
 const isAdministrator = (c: Context<AppEnv>) =>
   c.var.account.roles.some((assignment) => assignment.role === 'system_administrator');
 
@@ -106,21 +116,28 @@ const allowed = (action: string, { ownAccount }: { ownAccount: 'refused' | 'n/a'
     return undefined;
   });
 
+const JSON_CONTENT_TYPE = /^application\/([a-z-.]+\+)?json(;|$)/i;
+
 /**
- * A malformed body is refused and recorded like any other refusal. The validator
- * cannot infer the app's context type, but it always runs after the signed-in
- * middleware that sets the account and the Audit Log, so the context is narrowed here.
+ * Reads and checks the body before the typed validator does, so that a body that
+ * is not JSON, or does not fit the schema, is refused and recorded like any other
+ * refusal. The validator that follows only gives the handler its typed input.
  */
-const refuseInvalidBody = (action: string) => async (result: { success: boolean }, c: Context) => {
-  if (result.success) return undefined;
-  const app = c as unknown as Context<AppEnv>;
-  return refuse(app, action, {
-    code: 'VALIDATION_ERROR',
-    message: 'Invalid request',
-    status: 400,
-    target: targetOf(app),
+const checkedBody = (schema: z.ZodType, action: string) =>
+  createMiddleware<AppEnv>(async (c, next) => {
+    const isJson = JSON_CONTENT_TYPE.test(c.req.header('content-type') ?? '');
+    const body: unknown = isJson ? await c.req.json().catch(() => undefined) : undefined;
+    if (!schema.safeParse(body).success) {
+      return refuse(c, action, {
+        code: 'VALIDATION_ERROR',
+        message: 'Invalid request',
+        status: 400,
+        target: targetOf(c),
+      });
+    }
+    await next();
+    return undefined;
   });
-};
 
 async function invalidAccess(c: Context<AppEnv>, action: string, access: Access, target?: string) {
   const problem = accessProblem(access);
@@ -217,19 +234,19 @@ async function loadTarget(c: Context<AppEnv>, action: string, userId: string) {
 }
 
 export const accountRoutes = new Hono<AppEnv>()
-  .get('/', allowed('account.list', { ownAccount: 'n/a' }), async (c) => {
+  .get('/', allowed(ACTION.list, { ownAccount: 'n/a' }), async (c) => {
     const accounts = await listAccounts(c.env.DB);
     await c.var.audit.record({
-      action: 'account.list',
+      action: ACTION.list,
       moduleId: MODULE_ID,
       outcome: 'granted',
       details: { list: 'accounts', filters: {}, resultCount: accounts.length },
     });
     return c.json({ accounts: accounts.map(summary) });
   })
-  .get('/:userId', allowed('account.read', { ownAccount: 'n/a' }), async (c) => {
+  .get('/:userId', allowed(ACTION.read, { ownAccount: 'n/a' }), async (c) => {
     const userId = c.req.param('userId');
-    const target = await loadTarget(c, 'account.read', userId);
+    const target = await loadTarget(c, ACTION.read, userId);
     if ('missing' in target) return target.missing;
     const { results } = await c.env.DB.prepare(
       'SELECT issuer, subject FROM platform_external_identity WHERE user_id = ? ORDER BY issuer, subject',
@@ -243,7 +260,7 @@ export const accountRoutes = new Hono<AppEnv>()
       })),
     );
     await c.var.audit.record({
-      action: 'account.read',
+      action: ACTION.read,
       moduleId: MODULE_ID,
       outcome: 'granted',
       targetReference: userId,
@@ -252,13 +269,14 @@ export const accountRoutes = new Hono<AppEnv>()
   })
   .post(
     '/',
-    allowed('account.create', { ownAccount: 'n/a' }),
-    zValidator('json', createSchema, refuseInvalidBody('account.create')),
+    allowed(ACTION.create, { ownAccount: 'n/a' }),
+    checkedBody(createSchema, ACTION.create),
+    zValidator('json', createSchema),
     async (c) => {
       const input = c.req.valid('json');
-      const invalid = await invalidAccess(c, 'account.create', input);
+      const invalid = await invalidAccess(c, ACTION.create, input);
       if (invalid) return invalid;
-      const found = await pendingFor(c, 'account.create', input);
+      const found = await pendingFor(c, ACTION.create, input);
       if ('refused' in found) return found.refused;
 
       const userId = c.var.newId();
@@ -275,7 +293,7 @@ export const accountRoutes = new Hono<AppEnv>()
         ],
         audit: c.var.audit,
         entry: {
-          action: 'account.create',
+          action: ACTION.create,
           moduleId: MODULE_ID,
           outcome: 'granted',
           targetReference: userId,
@@ -287,20 +305,21 @@ export const accountRoutes = new Hono<AppEnv>()
   )
   .put(
     '/:userId/access',
-    allowed('account.access.change', { ownAccount: 'refused' }),
-    zValidator('json', changeAccessSchema, refuseInvalidBody('account.access.change')),
+    allowed(ACTION.changeAccess, { ownAccount: 'refused' }),
+    checkedBody(changeAccessSchema, ACTION.changeAccess),
+    zValidator('json', changeAccessSchema),
     async (c) => {
       const userId = c.req.param('userId');
       const input = c.req.valid('json');
-      const invalid = await invalidAccess(c, 'account.access.change', input, userId);
+      const invalid = await invalidAccess(c, ACTION.changeAccess, input, userId);
       if (invalid) return invalid;
-      const target = await loadTarget(c, 'account.access.change', userId);
+      const target = await loadTarget(c, ACTION.changeAccess, userId);
       if ('missing' in target) return target.missing;
       await commitChange(c.env.DB, {
         changes: accessStatements(c.env.DB, userId, input),
         audit: c.var.audit,
         entry: {
-          action: 'account.access.change',
+          action: ACTION.changeAccess,
           moduleId: MODULE_ID,
           outcome: 'granted',
           targetReference: userId,
@@ -312,12 +331,13 @@ export const accountRoutes = new Hono<AppEnv>()
   )
   .put(
     '/:userId/status',
-    allowed('account.status.change', { ownAccount: 'refused' }),
-    zValidator('json', changeStatusSchema, refuseInvalidBody('account.status.change')),
+    allowed(ACTION.changeStatus, { ownAccount: 'refused' }),
+    checkedBody(changeStatusSchema, ACTION.changeStatus),
+    zValidator('json', changeStatusSchema),
     async (c) => {
       const userId = c.req.param('userId');
       const { status, reason } = c.req.valid('json');
-      const target = await loadTarget(c, 'account.status.change', userId);
+      const target = await loadTarget(c, ACTION.changeStatus, userId);
       if ('missing' in target) return target.missing;
       await commitChange(c.env.DB, {
         changes: [
@@ -340,20 +360,21 @@ export const accountRoutes = new Hono<AppEnv>()
   )
   .post(
     '/:userId/identities',
-    allowed('account.identity.link', { ownAccount: 'refused' }),
-    zValidator('json', linkIdentitySchema, refuseInvalidBody('account.identity.link')),
+    allowed(ACTION.linkIdentity, { ownAccount: 'refused' }),
+    checkedBody(linkIdentitySchema, ACTION.linkIdentity),
+    zValidator('json', linkIdentitySchema),
     async (c) => {
       const userId = c.req.param('userId');
       const input = c.req.valid('json');
-      const target = await loadTarget(c, 'account.identity.link', userId);
+      const target = await loadTarget(c, ACTION.linkIdentity, userId);
       if ('missing' in target) return target.missing;
-      const found = await pendingFor(c, 'account.identity.link', input, userId);
+      const found = await pendingFor(c, ACTION.linkIdentity, input, userId);
       if ('refused' in found) return found.refused;
       await commitChange(c.env.DB, {
         changes: bindStatements(c.env.DB, userId, found.pending),
         audit: c.var.audit,
         entry: {
-          action: 'account.identity.link',
+          action: ACTION.linkIdentity,
           moduleId: MODULE_ID,
           outcome: 'granted',
           targetReference: userId,

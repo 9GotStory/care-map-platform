@@ -243,8 +243,8 @@ describe('account management screens', () => {
         </MemoryRouter>
       </QueryClientProvider>,
     );
+    // The error is shown only once every allowed retry has run, so the count is final here.
     await screen.findByRole('alert');
-    await new Promise((resolve) => setTimeout(resolve, 50));
     expect(reads).toBe(1);
   });
 });

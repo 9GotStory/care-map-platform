@@ -53,7 +53,7 @@ What manifests, SQL and migrations may state.
 | DEC-022 | Every Data Import runs through a statically declared Import Profile with profile ID, version, domain owner, source, allowed fields, permission and Processing Purpose; no arbitrary column mapping or generic table import exists. | 0033 | Planned |
 | DEC-023 | The artifact protection gate, in CI and in local verification, rejects Playwright artifacts, database dumps, production data, logs, secrets and unauthorised data files, while allowing design assets and approved synthetic test fixtures. | 0018 | Enforced (path-based; secrets in content are left to Gitleaks, which runs in CI) |
 | DEC-024 | Module UI code uses the shared design tokens and components and contains no hard-coded colour or typography value. | 0027 | Planned |
-| DEC-025 | No deployable Worker configuration enables the test authentication adapter: `wrangler.jsonc` never sets `AUTH_MODE` to `test` or a default `TEST_IDENTITY`; local runs set them in the untracked `.dev.vars`. | 0020 | Enforced |
+| DEC-025 | No deployable Worker configuration enables the test authentication adapter: no wrangler configuration file (`wrangler.jsonc`, `wrangler.json`, `wrangler.toml`) sets `AUTH_MODE` to `test`, a default `TEST_IDENTITY`, or `APP_ENV` to `local`; local runs set them in the untracked `.dev.vars`. Text-based; variables set in a dashboard are outside its reach. | 0020 | Enforced |
 
 ## Behaviour rules
 
