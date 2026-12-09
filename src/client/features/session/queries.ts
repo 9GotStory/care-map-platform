@@ -1,5 +1,6 @@
 import { queryOptions } from '@tanstack/react-query';
 import type { PermissionSet, RoleAssignment } from '@shared/schemas/access';
+import { apiErrorSchema, notApprovedDetailsSchema } from '@shared/schemas/api-error';
 import { apiClient, parseApiError } from '@/lib/api';
 
 export type Session =
@@ -13,11 +14,6 @@ export type Session =
     }
   | { kind: 'not-approved'; signInReference: string; syntheticDataLabel: boolean }
   | { kind: 'session-expired' };
-
-interface MeErrorBody {
-  error?: { code?: string; signInReference?: string };
-  syntheticDataLabel?: boolean;
-}
 
 export const sessionQueryOptions = queryOptions({
   queryKey: ['session'] as const,
@@ -34,18 +30,18 @@ export const sessionQueryOptions = queryOptions({
         syntheticDataLabel: body.syntheticDataLabel,
       };
     }
-    const body = (await response
-      .clone()
-      .json()
-      .catch(() => ({}))) as MeErrorBody;
-    if (body.error?.code === 'NOT_APPROVED' && body.error.signInReference) {
-      return {
-        kind: 'not-approved',
-        signInReference: body.error.signInReference,
-        syntheticDataLabel: body.syntheticDataLabel !== false,
-      };
+    const parsed = apiErrorSchema.safeParse(
+      await response
+        .clone()
+        .json()
+        .catch(() => undefined),
+    );
+    const error = parsed.success ? parsed.data.error : undefined;
+    if (error?.code === 'NOT_APPROVED') {
+      const details = notApprovedDetailsSchema.safeParse(error.details);
+      if (details.success) return { kind: 'not-approved', ...details.data };
     }
-    if (body.error?.code === 'SESSION_EXPIRED') return { kind: 'session-expired' };
+    if (error?.code === 'SESSION_EXPIRED') return { kind: 'session-expired' };
     throw new Error(await parseApiError(response));
   },
 });

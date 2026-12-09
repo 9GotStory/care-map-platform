@@ -13,6 +13,7 @@ export interface AppEnv {
   };
 }
 
-export function errorBody(code: string, message: string, extra: Record<string, unknown> = {}) {
-  return { error: { code, message, ...extra } };
+/** The uniform error envelope: anything more than the code and message goes in details. */
+export function errorBody(code: string, message: string, details?: unknown) {
+  return { error: { code, message, ...(details === undefined ? {} : { details }) } };
 }

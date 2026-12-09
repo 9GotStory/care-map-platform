@@ -1,4 +1,5 @@
 import { zValidator } from '@hono/zod-validator';
+import type { NotApprovedDetails } from '@shared/schemas/api-error';
 import { Hono } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import { HTTPException } from 'hono/http-exception';
@@ -96,13 +97,12 @@ const signedIn = (dependencies: Required<AppDependencies>) =>
           () => undefined,
         );
       }
+      const details: NotApprovedDetails = {
+        signInReference: reference,
+        syntheticDataLabel: configuration.syntheticDataLabel,
+      };
       return c.json(
-        {
-          ...errorBody('NOT_APPROVED', 'This sign-in has no approved User Account', {
-            signInReference: reference,
-          }),
-          syntheticDataLabel: configuration.syntheticDataLabel,
-        },
+        errorBody('NOT_APPROVED', 'This sign-in has no approved User Account', details),
         403,
       );
     }

@@ -34,7 +34,8 @@ function call(
 async function referenceOf(identity: string): Promise<string> {
   const response = await call(identity, 'GET', '/api/me');
   expect(response.status).toBe(403);
-  return ((await response.json()) as { error: { signInReference: string } }).error.signInReference;
+  return ((await response.json()) as { error: { details: { signInReference: string } } }).error
+    .details.signInReference;
 }
 
 async function errorCode(response: Response): Promise<string> {

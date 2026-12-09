@@ -172,8 +172,9 @@ describe('binding and last sign-in through Cloudflare Access', () => {
 
   it("cross-checks the token's email and records the provider's sign-in time", async () => {
     const refused = await as('access-newcomer', 'GET', '/api/me');
-    const { signInReference } = ((await refused.json()) as { error: { signInReference: string } })
-      .error;
+    const { signInReference } = (
+      (await refused.json()) as { error: { details: { signInReference: string } } }
+    ).error.details;
     const account = {
       displayName: 'นายนิด สมมุติ',
       signInReference,
