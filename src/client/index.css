@@ -1,5 +1,47 @@
 @import 'tailwindcss';
 
+/* Sarabun (SIL OFL 1.1, see public/fonts/OFL.txt): the face of DESIGN.md. */
+@font-face {
+  font-family: 'Sarabun';
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/Sarabun-Regular.ttf') format('truetype');
+}
+@font-face {
+  font-family: 'Sarabun';
+  font-weight: 500;
+  font-display: swap;
+  src: url('/fonts/Sarabun-Medium.ttf') format('truetype');
+}
+@font-face {
+  font-family: 'Sarabun';
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fonts/Sarabun-SemiBold.ttf') format('truetype');
+}
+@font-face {
+  font-family: 'Sarabun';
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/Sarabun-Bold.ttf') format('truetype');
+}
+
+/* Care Map colours from DESIGN.md (approved 2026-12-09). */
+@theme {
+  --font-sans: 'Sarabun', 'Noto Sans Thai', sans-serif;
+  --color-registry: #1f5a46;
+  --color-flood: #1e4f86;
+  --color-flood-deep: #173f6c;
+  --color-crit: #b3261e;
+  --color-paper: #f6f8f6;
+  --color-ink: #1c2622;
+  --color-mute: #53605b;
+  --color-faint: #7a8681;
+  --color-line: #dce3df;
+  --color-rule: #e9eeeb;
+  --color-soft: #eef2f0;
+}
+
 :root {
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);

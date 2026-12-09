@@ -2,7 +2,8 @@ import type { ApiErrorResponse } from '@shared/schemas/api-error';
 import { hc } from 'hono/client';
 import type { AppType } from '../../worker/app';
 
-export const apiClient = hc<AppType>('/');
+/** Every request carries the Care Map request header, which the Worker requires for CSRF protection. */
+export const apiClient = hc<AppType>('/', { headers: { 'X-Care-Map-Request': '1' } });
 
 interface ErrorLikeResponse {
   status: number;

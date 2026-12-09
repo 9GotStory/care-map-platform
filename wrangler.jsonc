@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "react-cf-d1-starter-local",
+  "name": "care-map-local",
   "main": "src/worker/index.ts",
   "compatibility_date": "2026-04-01",
   "compatibility_flags": ["nodejs_compat"],
@@ -11,8 +11,13 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"],
   },
+  "workers_dev": false,
+  "preview_urls": false,
   "vars": {
     "APP_ENV": "local",
+    "AUTH_MODE": "test",
+    "TEST_IDENTITY": "test|local-developer",
+    "SYNTHETIC_DATA_LABEL": "on",
   },
   "d1_databases": [
     {
@@ -24,9 +29,15 @@
   ],
   "env": {
     "staging": {
-      "name": "react-cf-d1-starter-staging",
+      "name": "care-map-staging",
+      "workers_dev": false,
+      "preview_urls": false,
       "vars": {
         "APP_ENV": "staging",
+        "AUTH_MODE": "access",
+        "ACCESS_TEAM_DOMAIN": "REPLACE_WITH_ACCESS_TEAM_DOMAIN",
+        "ACCESS_AUD": "REPLACE_WITH_STAGING_ACCESS_AUD",
+        "SYNTHETIC_DATA_LABEL": "on",
       },
       "d1_databases": [
         {
@@ -38,9 +49,15 @@
       ],
     },
     "production": {
-      "name": "react-cf-d1-starter-production",
+      "name": "care-map-production",
+      "workers_dev": false,
+      "preview_urls": false,
       "vars": {
         "APP_ENV": "production",
+        "AUTH_MODE": "access",
+        "ACCESS_TEAM_DOMAIN": "REPLACE_WITH_ACCESS_TEAM_DOMAIN",
+        "ACCESS_AUD": "REPLACE_WITH_PRODUCTION_ACCESS_AUD",
+        "SYNTHETIC_DATA_LABEL": "on",
       },
       "d1_databases": [
         {

@@ -1,20 +1,86 @@
-import { Route, Routes } from 'react-router';
-import { HealthPage } from '@/routes/health-page';
+import { useQuery } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
+import { SyntheticDataLabel } from '@/components/shell/synthetic-data-label';
+import { sessionQueryOptions, type Session } from '@/features/session/queries';
+
+/** Cloudflare Access ends the session at this address. */
+const SIGN_OUT_URL = '/cdn-cgi/access/logout';
 
 export function App() {
+  const session = useQuery(sessionQueryOptions);
+  const data = session.data;
+  // The label is shown unless the deployment has explicitly turned it off.
+  const showLabel = !(data && data.kind !== 'session-expired' && data.syntheticDataLabel === false);
+
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <header className="border-b">
-        <div className="mx-auto max-w-3xl px-4 py-4">
-          <span className="text-sm font-semibold tracking-tight">Care Map</span>
+    <div className="min-h-screen bg-paper text-ink">
+      <header className="border-b border-line bg-card">
+        <div className="mx-auto flex max-w-5xl items-center gap-4 px-4 py-3">
+          <div className="leading-tight whitespace-nowrap">
+            <span className="block text-lg font-bold tracking-[-0.01em] sm:text-xl">Care Map</span>
+            <span className="block text-[13px] text-mute">สสอ.สอง</span>
+          </div>
+          <div className="ml-auto flex items-center gap-3 text-sm whitespace-nowrap sm:gap-4">
+            {data?.kind === 'signed-in' && (
+              <span className="hidden font-medium sm:inline">{data.displayName}</span>
+            )}
+            <a
+              href={SIGN_OUT_URL}
+              className="inline-flex min-h-11 items-center rounded-[4px] font-semibold text-flood hover:underline sm:min-h-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flood"
+            >
+              ออกจากระบบ
+            </a>
+            {showLabel && <SyntheticDataLabel />}
+          </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-3xl px-4 py-8">
-        <Routes>
-          <Route path="/" element={<HealthPage />} />
-        </Routes>
+      <main className="mx-auto max-w-5xl px-4 py-8">
+        {session.isPending && <p className="text-mute">กำลังตรวจสอบบัญชี…</p>}
+        {session.isError && (
+          <Notice role="alert" title="เปิด Care Map ไม่สำเร็จ">
+            ลองโหลดหน้านี้ใหม่ หากยังไม่ได้ ให้ติดต่อสำนักงานสาธารณสุขอำเภอสอง
+          </Notice>
+        )}
+        {data && <SessionView session={data} />}
       </main>
     </div>
+  );
+}
+
+function SessionView({ session }: { session: Session }) {
+  switch (session.kind) {
+    case 'signed-in':
+      return <p className="text-mute">ยังไม่มีงานในหน้านี้ เมนูของแต่ละงานจะเพิ่มเข้ามาภายหลัง</p>;
+    case 'not-approved':
+      return (
+        <Notice title="บัญชีนี้ยังใช้ Care Map ไม่ได้">
+          <p>กรุณาติดต่อสำนักงานสาธารณสุขอำเภอสอง และแจ้งรหัสอ้างอิงนี้ เพื่อให้ผู้ดูแลระบบเปิดบัญชีให้</p>
+          <p className="mt-4 text-[13px] text-mute">รหัสอ้างอิงการเข้าสู่ระบบ</p>
+          <p className="text-2xl font-bold tabular-nums">{session.signInReference}</p>
+        </Notice>
+      );
+    case 'session-expired':
+      return (
+        <Notice title="การเข้าสู่ระบบหมดอายุแล้ว">
+          <p>เข้าสู่ระบบอีกครั้งเพื่อกลับมาที่หน้านี้</p>
+          <button
+            type="button"
+            onClick={() => window.location.assign(window.location.href)}
+            className="mt-4 h-[38px] rounded-lg bg-flood px-[14px] font-semibold text-white hover:bg-flood-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flood"
+          >
+            เข้าสู่ระบบอีกครั้ง
+          </button>
+        </Notice>
+      );
+  }
+}
+
+function Notice({ title, children, role }: { title: string; children: ReactNode; role?: 'alert' }) {
+  return (
+    <section role={role} className="max-w-xl rounded-xl border border-line bg-card p-6">
+      <h1 className="mb-2 text-2xl leading-snug font-bold tracking-[-0.01em]">{title}</h1>
+      <div className="text-ink">{children}</div>
+    </section>
   );
 }
