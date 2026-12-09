@@ -33,6 +33,8 @@ export interface AuditEntryView {
   reason: string | null;
   /** For a list read: the list, its filters and the result count (OI-37). */
   details: unknown;
+  /** The roles (with their Service Unit) and permission sets the actor acted under. */
+  authorizationContext: unknown;
   correlationId: string;
 }
 
@@ -47,6 +49,7 @@ interface Row {
   outcome: 'granted' | 'refused' | 'failed';
   reason: string | null;
   details: string | null;
+  authorization_context: string;
   correlation_id: string;
 }
 
@@ -77,7 +80,7 @@ export async function searchAuditLog(
     db
       .prepare(
         `SELECT audit_event_id, occurred_at, actor_type, actor_id, action, module_id,
-                target_reference, outcome, reason, details, correlation_id
+                target_reference, outcome, reason, details, authorization_context, correlation_id
            FROM platform_audit_entry ${clause}
           ORDER BY occurred_at DESC, audit_event_id DESC
           LIMIT ? OFFSET ?`,
@@ -96,6 +99,7 @@ export async function searchAuditLog(
     outcome: row.outcome,
     reason: row.reason,
     details: row.details === null ? null : (JSON.parse(row.details) as unknown),
+    authorizationContext: JSON.parse(row.authorization_context) as unknown,
     correlationId: row.correlation_id,
   }));
   return { entries, total };

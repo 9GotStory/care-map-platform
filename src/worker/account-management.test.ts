@@ -102,8 +102,15 @@ describe('account management by the System Administrator', () => {
     expect(await errorCode(response)).toBe('EMAIL_MISMATCH');
   });
 
+  it('refuses to bind a sign-in that has no email to cross-check', async () => {
+    const reference = await referenceOf('test|newcomer-no-email');
+    const response = await call(ADMIN, 'POST', '/api/accounts', newAccount(reference));
+    expect(response.status).toBe(409);
+    expect(await errorCode(response)).toBe('EMAIL_NOT_AVAILABLE');
+  });
+
   it('refuses to bind a sign-in that already belongs to an account', async () => {
-    const reference = await referenceOf('test|newcomer-4');
+    const reference = await referenceOf('test|newcomer-4|new@example.test');
     expect((await call(ADMIN, 'POST', '/api/accounts', newAccount(reference))).status).toBe(201);
     const again = await call(ADMIN, 'POST', '/api/accounts', newAccount(reference));
     expect(again.status).toBe(409);
@@ -247,7 +254,7 @@ describe('account management by the System Administrator', () => {
 
   it('links a further sign-in to an existing account by its reference', async () => {
     const userId = await createAccount('test|newcomer-10');
-    const second = 'test|newcomer-10-phone';
+    const second = 'test|newcomer-10-phone|any@example.test';
     const reference = await referenceOf(second);
     const linked = await call(ADMIN, 'POST', `/api/accounts/${userId}/identities`, {
       signInReference: reference.toLowerCase().replace('-', ''),
@@ -259,6 +266,51 @@ describe('account management by the System Administrator', () => {
       user: { userId: string };
     };
     expect(me.user.userId).toBe(userId);
+  });
+
+  it('records every refused account request with its reason, and only a valid User ID as target', async () => {
+    const at = { now: () => Date.parse('2026-05-01T09:00:00.000Z') };
+    const reference = await referenceOf('test|newcomer-11|wan@example.test');
+    const userId = await createAccount('test|newcomer-12');
+    const attempts: [string, string, unknown][] = [
+      ['POST', '/api/accounts', { ...newAccount('ZZZZ-ZZZZ') }],
+      ['POST', '/api/accounts', { ...newAccount(reference), email: 'not-wan@example.test' }],
+      [
+        'POST',
+        '/api/accounts',
+        {
+          ...newAccount(reference),
+          permissionSets: ['event_coordinator'],
+          roles: [{ role: 'system_administrator' }],
+        },
+      ],
+      ['POST', '/api/accounts', { displayName: '' }],
+      ['PUT', `/api/accounts/0b9f6a2e-0000-4000-8000-00000000ffff/status`, suspend],
+      ['GET', '/api/accounts/1103700012345', undefined],
+    ];
+    for (const [method, path, body] of attempts) {
+      const response = await call(ADMIN, method, path, body, at);
+      expect(response.status).toBeGreaterThanOrEqual(400);
+    }
+    expect(userId).toBeTruthy();
+
+    const entries = (await auditEntries({
+      actorId: ADMIN_ID,
+      outcome: 'refused',
+      from: '2026-05-01',
+      to: '2026-05-01',
+    })) as (Entry & { targetReference: string | null })[];
+    expect(entries.map((entry) => entry.reason).sort()).toEqual(
+      [
+        'EMAIL_MISMATCH',
+        'INVALID_ACCESS',
+        'NOT_FOUND',
+        'REFERENCE_NOT_FOUND',
+        'VALIDATION_ERROR',
+        'VALIDATION_ERROR',
+      ].sort(),
+    );
+    expect(entries.map((entry) => entry.targetReference)).not.toContain('1103700012345');
   });
 
   it('does not make a System Administrator an Audit Viewer', async () => {
@@ -280,11 +332,16 @@ function newAccount(reference: string) {
   };
 }
 
+/** The test identity with the email the System Administrator is given, as the provider would send it. */
+function withEmail(identity: string): string {
+  return identity.split('|').length === 2 ? `${identity}|new@example.test` : identity;
+}
+
 async function createAccount(
   identity: string,
   access: Record<string, unknown> = {},
 ): Promise<string> {
-  const reference = await referenceOf(identity);
+  const reference = await referenceOf(withEmail(identity));
   const response = await call(ADMIN, 'POST', '/api/accounts', {
     ...newAccount(reference),
     ...access,

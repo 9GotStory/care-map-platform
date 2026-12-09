@@ -133,4 +133,25 @@ describe('the Audit Viewer screen', () => {
     expect(alert).toHaveTextContent('ระบบบันทึกการตรวจสอบไม่พร้อม จึงไม่ได้แสดงข้อมูลใด ๆ');
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
+
+  it('never repeats an audited read on its own, even where queries retry by default', async () => {
+    let searches = 0;
+    serve(VIEWER_ME, () => {
+      searches += 1;
+      return Response.json({ error: { code: 'AUDIT_UNAVAILABLE', message: 'x' } }, { status: 503 });
+    });
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: 1, retryDelay: 0 } },
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/audit']}>
+          <App />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await screen.findByRole('alert');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(searches).toBe(1);
+  });
 });

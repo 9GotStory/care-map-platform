@@ -38,6 +38,7 @@ async function unwrap<T>(response: { ok: boolean; json(): Promise<unknown> }): P
 export const accountsQueryOptions = queryOptions({
   queryKey: ['accounts'] as const,
   staleTime: Infinity,
+  retry: false,
   queryFn: async () => unwrap<{ accounts: AccountSummary[] }>(await apiClient.api.accounts.$get()),
 });
 
@@ -45,6 +46,7 @@ export function accountQueryOptions(userId: string) {
   return queryOptions({
     queryKey: ['accounts', userId] as const,
     staleTime: Infinity,
+    retry: false,
     queryFn: async () =>
       unwrap<{ account: AccountDetail }>(
         await apiClient.api.accounts[':userId'].$get({ param: { userId } }),

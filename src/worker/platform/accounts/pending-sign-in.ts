@@ -43,7 +43,11 @@ export type PendingLookup =
   | { pending: PendingSignIn }
   | {
       problem:
-        'REFERENCE_NOT_FOUND' | 'REFERENCE_AMBIGUOUS' | 'IDENTITY_ALREADY_BOUND' | 'EMAIL_MISMATCH';
+        | 'REFERENCE_NOT_FOUND'
+        | 'REFERENCE_AMBIGUOUS'
+        | 'IDENTITY_ALREADY_BOUND'
+        | 'EMAIL_NOT_AVAILABLE'
+        | 'EMAIL_MISMATCH';
     };
 
 /**
@@ -71,7 +75,9 @@ export async function findPendingSignIn(
   if (results.length > 1) return { problem: 'REFERENCE_AMBIGUOUS' };
   const [found] = results as [PendingSignIn & { bound: number }];
   if (found.bound) return { problem: 'IDENTITY_ALREADY_BOUND' };
-  if (found.email !== null && found.email.toLowerCase() !== email.trim().toLowerCase()) {
+  // Without the provider's email there is nothing to cross-check, so nothing binds.
+  if (found.email === null) return { problem: 'EMAIL_NOT_AVAILABLE' };
+  if (found.email.toLowerCase() !== email.trim().toLowerCase()) {
     return { problem: 'EMAIL_MISMATCH' };
   }
   return { pending: { issuer: found.issuer, subject: found.subject, email: found.email } };

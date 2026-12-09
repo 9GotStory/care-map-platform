@@ -15,7 +15,7 @@ export interface ListReadDetails {
 
 /** The authority the actor acted under: their roles and permission sets at the time. */
 export interface AuthorizationContext {
-  roles: readonly string[];
+  roles: readonly { role: string; serviceUnitId?: string }[];
   permissionSets: readonly string[];
 }
 

@@ -1,5 +1,8 @@
-# Local Cloudflare Worker secrets (optional).
-# Copy to `.dev.vars` only when your project needs local secrets.
-# The Base Template runs and passes `pnpm verify` without creating `.dev.vars`.
-#
-# EXAMPLE_API_KEY=replace-me-for-local-dev
+# Local-only Worker variables. Copy to `.dev.vars` for `pnpm dev`; never commit `.dev.vars`.
+# They switch on the test authentication adapter, which Care Map accepts only when
+# APP_ENV is local (ADR-0020, BEH-027). wrangler.jsonc must never set these (DEC-025).
+# Synthetic Data only: the identity below is the synthetic local developer account
+# from scripts/fixtures/synthetic/local-account.sql.
+APP_ENV=local
+AUTH_MODE=test
+TEST_IDENTITY=test|local-developer

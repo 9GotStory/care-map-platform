@@ -12,8 +12,13 @@ export default defineConfig({
     cloudflareTest({
       wrangler: { configPath: './wrangler.jsonc' },
       miniflare: {
+        // Tests run with the test authentication adapter, set here and never in
+        // wrangler.jsonc (DEC-025). No `.dev.vars` is needed to run the suite.
         bindings: {
           TEST_MIGRATIONS: migrations,
+          APP_ENV: 'local',
+          AUTH_MODE: 'test',
+          TEST_IDENTITY: 'test|local-developer',
         },
       },
     }),

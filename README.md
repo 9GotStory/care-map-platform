@@ -17,11 +17,13 @@ The new Care Map for สำนักงานสาธารณสุขอำ�
 ```bash
 pnpm install
 pnpm cf-typegen
+cp .dev.vars.example .dev.vars   # local only: switches on the test sign-in (never committed)
+pnpm db:migrate:local && pnpm db:seed:local   # synthetic local accounts
 pnpm dev        # local Worker + SPA
 pnpm verify     # the single gate: types, lint, format, tests, architecture rules, build
 ```
 
-`pnpm verify` runs offline with no Cloudflare credentials. CI runs the same command.
+`pnpm verify` runs offline with no Cloudflare credentials and no `.dev.vars`. CI runs the same command. Without `.dev.vars`, `pnpm dev` refuses every request, as a deployment of `wrangler.jsonc` would.
 
 ## Origin
 
