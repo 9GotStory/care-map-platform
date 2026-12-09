@@ -2,10 +2,9 @@ import { Hono } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import { HTTPException } from 'hono/http-exception';
 import { secureHeaders } from 'hono/secure-headers';
-import {
-  findAccountByIdentity,
-  type SignedInAccount,
-} from './platform/accounts/account-repository';
+import { accountRoutes } from './platform/accounts/account-routes';
+import { findAccountByIdentity, noteSignIn } from './platform/accounts/account-repository';
+import { rememberPendingSignIn } from './platform/accounts/pending-sign-in';
 import { signInReference } from './platform/accounts/sign-in-reference';
 import {
   AuditLog,
@@ -21,22 +20,13 @@ import {
 } from './platform/authentication/access-adapter';
 import { testAuthenticationAdapter } from './platform/authentication/test-adapter';
 import type { AuthenticationAdapter } from './platform/authentication/verified-identity';
+import { errorBody, type AppEnv } from './platform/http/app-env';
 import { bypassesAccessPolicy, failsCsrfCheck } from './platform/http/request-guards';
 import { ChangeNotSavedError } from './platform/transactions';
 import { readConfiguration, type PlatformConfiguration } from './platform/configuration';
 import { checkDatabaseHealth } from './repositories/database-health';
 
-type WorkerBindings = Cloudflare.Env;
-type Variables = {
-  configuration: PlatformConfiguration;
-  account: SignedInAccount;
-  audit: AuditLog;
-};
-export type AppEnv = { Bindings: WorkerBindings; Variables: Variables };
-
-function errorBody(code: string, message: string, extra: Record<string, unknown> = {}) {
-  return { error: { code, message, ...extra } };
-}
+export type { AppEnv };
 
 export interface AppDependencies {
   /** Where the Access adapter gets its signing keys; Cloudflare Access by default. */
@@ -54,7 +44,8 @@ function adapterFor(
   dependencies: Required<AppDependencies>,
 ): AuthenticationAdapter {
   const { auth } = configuration;
-  if (auth.mode === 'test') return testAuthenticationAdapter(auth.defaultIdentity);
+  if (auth.mode === 'test')
+    return testAuthenticationAdapter(auth.defaultIdentity, dependencies.now);
   return accessAuthenticationAdapter({
     teamDomain: auth.teamDomain,
     audience: auth.audience,
@@ -86,19 +77,31 @@ const signedIn = (dependencies: Required<AppDependencies>) =>
         ? c.json(errorBody('SESSION_EXPIRED', 'The sign-in has expired'), 401)
         : c.json(errorBody('UNAUTHENTICATED', 'Sign-in is required'), 401);
     }
-    const account = await findAccountByIdentity(c.env.DB, result.identity);
+    const { identity } = result;
+    const account = await findAccountByIdentity(c.env.DB, identity);
     if (!account || account.status !== 'approved') {
+      const reference = await signInReference(identity);
+      if (!account) {
+        // Kept so a System Administrator can bind it by the reference. If this
+        // fails, the person still sees the page and binding works after a retry.
+        await rememberPendingSignIn(c.env.DB, identity, reference, dependencies.now()).catch(
+          () => undefined,
+        );
+      }
       return c.json(
         {
           ...errorBody('NOT_APPROVED', 'This sign-in has no approved User Account', {
-            signInReference: await signInReference(result.identity),
+            signInReference: reference,
           }),
           syntheticDataLabel: configuration.syntheticDataLabel,
         },
         403,
       );
     }
+    await noteSignIn(c.env.DB, account, identity);
     c.set('account', account);
+    c.set('now', dependencies.now);
+    c.set('newId', dependencies.newId);
     const correlationId = dependencies.newId();
     c.header('X-Correlation-Id', correlationId);
     c.set(
@@ -107,7 +110,10 @@ const signedIn = (dependencies: Required<AppDependencies>) =>
         db: c.env.DB,
         sink: dependencies.auditSink,
         actor: { type: 'user', userId: account.userId },
-        authorizationContext: { permissionSets: account.permissionSets },
+        authorizationContext: {
+          roles: account.roles.map((assignment) => assignment.role),
+          permissionSets: account.permissionSets,
+        },
         correlationId,
         now: dependencies.now,
         newId: dependencies.newId,
@@ -167,7 +173,8 @@ export function createApp(overrides: AppDependencies = {}) {
     })
     .get('/me', (c) =>
       c.json({
-        user: { displayName: c.var.account.displayName },
+        user: { userId: c.var.account.userId, displayName: c.var.account.displayName },
+        roles: c.var.account.roles,
         permissionSets: c.var.account.permissionSets,
         syntheticDataLabel: c.var.configuration.syntheticDataLabel,
       }),
@@ -200,7 +207,8 @@ export function createApp(overrides: AppDependencies = {}) {
         },
       });
       return c.json({ ...result, page: search.page, pageSize: PAGE_SIZE });
-    });
+    })
+    .route('/accounts', accountRoutes);
 
   dependencies.extendApi(apiRoutes);
   const app = baseApp.route('/api', apiRoutes);

@@ -19,6 +19,8 @@ interface Claims {
   sub?: unknown;
   exp?: unknown;
   nbf?: unknown;
+  iat?: unknown;
+  email?: unknown;
 }
 
 const UNAUTHENTICATED: AuthenticationResult = { failure: 'unauthenticated' };
@@ -69,7 +71,16 @@ export function accessAuthenticationAdapter(options: AccessAdapterOptions): Auth
         if (typeof claims.nbf === 'number' && claims.nbf > nowSeconds) return UNAUTHENTICATED;
         if (claims.exp <= nowSeconds) return { failure: 'session-expired' };
 
-        return { identity: { issuer, subject: claims.sub } };
+        return {
+          identity: {
+            issuer,
+            subject: claims.sub,
+            ...(typeof claims.email === 'string' && claims.email !== ''
+              ? { email: claims.email }
+              : {}),
+            ...(typeof claims.iat === 'number' ? { signedInAt: claims.iat * 1000 } : {}),
+          },
+        };
       } catch {
         return UNAUTHENTICATED;
       }

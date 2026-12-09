@@ -1,0 +1,97 @@
+import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router';
+import { FailureAlert, linkClass, primaryButtonClass } from '@/components/shell/form-controls';
+import {
+  lastSignInText,
+  PERMISSION_SET_LABEL,
+  roleText,
+  STATUS_LABEL,
+  type PermissionSet,
+} from './labels';
+import { AccountRequestError, accountsQueryOptions } from './queries';
+
+/** Account management: staff accounts only; nothing here leads to a Person. */
+export function AccountsPage() {
+  const accounts = useQuery(accountsQueryOptions);
+  const code = accounts.error instanceof AccountRequestError ? accounts.error.code : undefined;
+
+  return (
+    <section className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-2xl leading-snug font-bold tracking-[-0.01em]">บัญชีผู้ใช้</h1>
+        <Link to="/accounts/new" className={`${primaryButtonClass} inline-flex items-center`}>
+          เพิ่มบัญชี
+        </Link>
+      </div>
+
+      {accounts.isPending && <p className="text-mute">กำลังโหลด…</p>}
+      {accounts.isError &&
+        (code === 'FORBIDDEN' ? (
+          <p className="max-w-xl rounded-xl border border-line bg-card p-6">
+            บัญชีนี้ไม่มีสิทธิ์จัดการบัญชีผู้ใช้
+          </p>
+        ) : (
+          <FailureAlert>
+            {code === 'AUDIT_UNAVAILABLE'
+              ? 'ระบบบันทึกการตรวจสอบไม่พร้อม จึงไม่ได้แสดงข้อมูลใด ๆ ลองใหม่อีกครั้ง'
+              : 'โหลดรายการบัญชีไม่สำเร็จ ลองใหม่อีกครั้ง'}
+          </FailureAlert>
+        ))}
+      {accounts.data &&
+        (accounts.data.accounts.length === 0 ? (
+          <p className="text-mute">ยังไม่มีบัญชี</p>
+        ) : (
+          <div className="overflow-x-auto rounded-xl border border-line bg-card">
+            <table className="w-full min-w-[720px] text-left text-sm">
+              <thead className="bg-soft text-[13px] font-semibold whitespace-nowrap text-mute">
+                <tr>
+                  <th className="px-3 py-2">ชื่อ</th>
+                  <th className="px-3 py-2">บทบาท</th>
+                  <th className="px-3 py-2">ชุดสิทธิ์</th>
+                  <th className="px-3 py-2">สถานะ</th>
+                  <th className="px-3 py-2">เข้าสู่ระบบล่าสุด</th>
+                </tr>
+              </thead>
+              <tbody>
+                {accounts.data.accounts.map((account) => (
+                  <tr key={account.userId} className="border-t border-rule align-top">
+                    <td className="px-3 py-2 whitespace-nowrap">
+                      <Link to={`/accounts/${account.userId}`} className={linkClass}>
+                        {account.displayName}
+                      </Link>
+                    </td>
+                    <td className="px-3 py-2">
+                      {account.roles.map((assignment) => (
+                        <span key={assignment.role} className="block whitespace-nowrap">
+                          {roleText(assignment)}
+                        </span>
+                      ))}
+                    </td>
+                    <td className="px-3 py-2">
+                      {account.permissionSets.length === 0 ? (
+                        <span className="text-faint">—</span>
+                      ) : (
+                        account.permissionSets.map((set) => (
+                          <span key={set} className="block">
+                            {PERMISSION_SET_LABEL[set as PermissionSet] ?? set}
+                          </span>
+                        ))
+                      )}
+                    </td>
+                    <td
+                      className={`px-3 py-2 font-semibold ${account.status === 'suspended' ? 'text-crit-ink' : ''}`}
+                    >
+                      {STATUS_LABEL[account.status]}
+                    </td>
+                    <td className="px-3 py-2 whitespace-nowrap tabular-nums">
+                      {lastSignInText(account.lastSignInAt)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ))}
+    </section>
+  );
+}

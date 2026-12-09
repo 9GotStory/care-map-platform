@@ -137,3 +137,71 @@ describe('sign-in through Cloudflare Access (BEH-024)', () => {
     expect(response.status).toBe(503);
   });
 });
+
+describe('binding and last sign-in through Cloudflare Access', () => {
+  const ADMIN_ID = '0b9f6a2e-0000-4000-8000-000000000011';
+
+  beforeAll(async () => {
+    await seedAccount(env.DB, {
+      userId: ADMIN_ID,
+      displayName: 'ผู้ดูแลระบบ สมมุติ',
+      status: 'approved',
+      issuer: ISSUER,
+      subject: 'access-admin',
+      roles: [{ role: 'system_administrator' }],
+    });
+  });
+
+  async function as(subject: string, method: string, path: string, body?: unknown) {
+    const token = await signToken(key, claims({ sub: subject, email: `${subject}@example.test` }));
+    return app().request(
+      `${BASE}${path}`,
+      {
+        method,
+        headers: {
+          'Cf-Access-Jwt-Assertion': token,
+          Origin: BASE,
+          'X-Care-Map-Request': '1',
+          ...(body ? { 'content-type': 'application/json' } : {}),
+        },
+        body: body ? JSON.stringify(body) : undefined,
+      },
+      accessEnv,
+    );
+  }
+
+  it("cross-checks the token's email and records the provider's sign-in time", async () => {
+    const refused = await as('access-newcomer', 'GET', '/api/me');
+    const { signInReference } = ((await refused.json()) as { error: { signInReference: string } })
+      .error;
+    const account = {
+      displayName: 'นายนิด สมมุติ',
+      signInReference,
+      roles: [{ role: 'district_health_office_staff' }],
+      permissionSets: [],
+      reason: 'เริ่มงาน',
+    };
+
+    const mismatch = await as('access-admin', 'POST', '/api/accounts', {
+      ...account,
+      email: 'someone-else@example.test',
+    });
+    expect(((await mismatch.json()) as { error: { code: string } }).error.code).toBe(
+      'EMAIL_MISMATCH',
+    );
+    const created = await as('access-admin', 'POST', '/api/accounts', {
+      ...account,
+      email: 'access-newcomer@example.test',
+    });
+    expect(created.status).toBe(201);
+    const { userId } = (await created.json()) as { userId: string };
+
+    expect((await as('access-newcomer', 'GET', '/api/me')).status).toBe(200);
+    const list = (await (await as('access-admin', 'GET', '/api/accounts')).json()) as {
+      accounts: { userId: string; lastSignInAt: string | null }[];
+    };
+    expect(list.accounts.find((entry) => entry.userId === userId)?.lastSignInAt).toBe(
+      new Date(NOW - 60_000).toISOString(),
+    );
+  });
+});

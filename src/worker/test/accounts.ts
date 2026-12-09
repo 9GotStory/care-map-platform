@@ -1,4 +1,4 @@
-/** Arranges synthetic User Accounts for API tests (no admin screens exist yet). */
+/** Arranges synthetic User Accounts for API tests. */
 export interface SeededAccount {
   userId: string;
   displayName: string;
@@ -6,6 +6,7 @@ export interface SeededAccount {
   issuer: string;
   subject: string;
   permissionSets?: string[];
+  roles?: { role: string; serviceUnitId?: string }[];
 }
 
 export async function seedAccount(db: D1Database, account: SeededAccount): Promise<void> {
@@ -16,6 +17,13 @@ export async function seedAccount(db: D1Database, account: SeededAccount): Promi
     db
       .prepare('INSERT INTO platform_external_identity (issuer, subject, user_id) VALUES (?, ?, ?)')
       .bind(account.issuer, account.subject, account.userId),
+    ...(account.roles ?? []).map((assignment) =>
+      db
+        .prepare(
+          'INSERT INTO platform_role_assignment (user_id, role, service_unit_id) VALUES (?, ?, ?)',
+        )
+        .bind(account.userId, assignment.role, assignment.serviceUnitId ?? null),
+    ),
     ...(account.permissionSets ?? []).map((set) =>
       db
         .prepare(

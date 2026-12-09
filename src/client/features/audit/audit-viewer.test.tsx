@@ -6,7 +6,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/App';
 
 const VIEWER_ME = {
-  user: { displayName: 'ผู้ตรวจสอบ สมมุติ' },
+  user: { userId: 'u-auditor', displayName: 'ผู้ตรวจสอบ สมมุติ' },
+  roles: [{ role: 'district_health_office_staff' }],
   permissionSets: ['audit_viewer'],
   syntheticDataLabel: true,
 };
@@ -113,12 +114,13 @@ describe('the Audit Viewer screen', () => {
     expect(pages.at(-1)).toBe(2);
   });
 
-  it('tells someone without the permission that the Audit Log is not theirs to read', async () => {
+  it('offers no Audit Log at its address to someone without the permission', async () => {
     serve({ ...VIEWER_ME, permissionSets: [] }, () =>
       Response.json({ error: { code: 'FORBIDDEN', message: 'x' } }, { status: 403 }),
     );
     renderAt('/audit');
-    expect(await screen.findByText('บัญชีนี้ไม่มีสิทธิ์ดูบันทึกการตรวจสอบ')).toBeInTheDocument();
+    await screen.findByText('ผู้ตรวจสอบ สมมุติ');
+    expect(screen.queryByRole('heading', { name: 'บันทึกการตรวจสอบ' })).not.toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 
