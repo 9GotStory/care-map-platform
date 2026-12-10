@@ -30,6 +30,7 @@ import { checkedBody, refuse } from './platform/http/refusal';
 import { bypassesAccessPolicy, failsCsrfCheck } from './platform/http/request-guards';
 import { ChangeNotSavedError, ChangeRefusedError } from './platform/transactions';
 import { readConfiguration, type PlatformConfiguration } from './platform/configuration';
+import { writeOperationalLog } from './platform/operational-log';
 import { checkDatabaseHealth } from './repositories/database-health';
 
 export type { AppEnv };
@@ -72,6 +73,15 @@ const signedIn = (dependencies: Required<AppDependencies>) =>
     }
     const read = readConfiguration(c.env as unknown as Record<string, unknown>);
     if ('problem' in read) {
+      // The mistake is seen (ADR-0039) in the Operational Log, never the browser (ADR-0029).
+      const correlationId = dependencies.newId();
+      writeOperationalLog({
+        level: 'error',
+        code: 'CONFIGURATION_ERROR',
+        message: read.problem,
+        correlationId,
+      });
+      c.header('X-Correlation-Id', correlationId);
       return c.json(errorBody('CONFIGURATION_ERROR', 'Care Map is not configured correctly'), 503);
     }
     const { configuration } = read;

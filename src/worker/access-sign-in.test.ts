@@ -2,20 +2,13 @@ import { env } from 'cloudflare:workers';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from './app';
 import { generateTestKey, signToken, type TestKey } from './test/access-tokens';
+import { AUDIENCE as AUD, TEAM_DOMAIN as TEAM, accessDeployment } from './test/access-deployment';
 import { seedAccount } from './test/accounts';
 
 const BASE = 'https://caremap.test';
-const TEAM = 'caremap-test.cloudflareaccess.com';
 const ISSUER = `https://${TEAM}`;
-const AUD = 'synthetic-audience-0001';
 const NOW = Date.UTC(2026, 11, 9, 8, 0, 0);
-const accessEnv = {
-  ...env,
-  APP_ENV: 'staging',
-  AUTH_MODE: 'access',
-  ACCESS_TEAM_DOMAIN: TEAM,
-  ACCESS_AUD: AUD,
-};
+const accessEnv = { ...env, ...accessDeployment };
 
 let key: TestKey;
 let otherKey: TestKey;
