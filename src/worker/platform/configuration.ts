@@ -8,7 +8,7 @@ export type AuthConfiguration =
 export interface PlatformConfiguration {
   appEnv: string;
   auth: AuthConfiguration;
-  /** On unless a production deployment past the real-data gate turns it off (ADR-0039). */
+  /** On unless a production deployment past the Real-Data Gate turns it off (ADR-0039, BEH-071). */
   syntheticDataLabel: boolean;
 }
 
@@ -18,15 +18,9 @@ export function readConfiguration(
 ): { configuration: PlatformConfiguration } | { problem: string } {
   const appEnv = text(env.APP_ENV);
   if (!appEnv) return { problem: 'APP_ENV is not set' };
-  let syntheticDataLabel = true;
-  if (env.SYNTHETIC_DATA_LABEL === 'off') {
-    if (appEnv !== 'production') {
-      return { problem: `SYNTHETIC_DATA_LABEL=off is refused in ${appEnv}` };
-    }
-    const gate = gateProblem(env.REAL_DATA_GATE);
-    if (gate) return { problem: `SYNTHETIC_DATA_LABEL=off is refused: ${gate}` };
-    syntheticDataLabel = false;
-  }
+  const label = readSyntheticDataLabel(appEnv, env);
+  if ('problem' in label) return label;
+  const { syntheticDataLabel } = label;
 
   if (env.AUTH_MODE === 'test') {
     // The test adapter exists for local runs and tests only (ADR-0020, BEH-027).
@@ -53,6 +47,23 @@ export function readConfiguration(
   return { problem: 'AUTH_MODE must be "access" or "test"' };
 }
 
+/**
+ * The label is on unless a production deployment past the Real-Data Gate sets it off.
+ * Off anywhere else, or without a complete declaration, is a problem (ADR-0039, BEH-071).
+ */
+function readSyntheticDataLabel(
+  appEnv: string,
+  env: Record<string, unknown>,
+): { syntheticDataLabel: boolean } | { problem: string } {
+  if (env.SYNTHETIC_DATA_LABEL !== 'off') return { syntheticDataLabel: true };
+  if (appEnv !== 'production') {
+    return { problem: `SYNTHETIC_DATA_LABEL=off is refused in ${appEnv}` };
+  }
+  const problem = gateProblem(env.REAL_DATA_GATE);
+  if (problem) return { problem: `SYNTHETIC_DATA_LABEL=off is refused: ${problem}` };
+  return { syntheticDataLabel: false };
+}
+
 /** The approvals ADR-0034 requires before real data, each named in REAL_DATA_GATE by its record. */
 const GATE_APPROVALS = ['legal-and-privacy', 'production-readiness'];
 
@@ -61,10 +72,14 @@ function gateProblem(value: unknown): string | undefined {
   const seen = new Set<string>();
   const named = new Set<string>();
   for (const entry of (text(value) ?? '').split(';')) {
-    const [name, record] = entry.split('=').map((part) => part.trim());
-    if (!name) continue;
+    if (!entry.trim()) continue;
+    const parts = entry.split('=').map((part) => part.trim());
+    if (parts.length !== 2 || !parts[0]) {
+      return `REAL_DATA_GATE has "${entry.trim()}", which is not approval=record`;
+    }
+    const [name, record] = parts as [string, string];
     if (!GATE_APPROVALS.includes(name)) {
-      return `REAL_DATA_GATE names ${name}, which is not an approval of the real-data gate`;
+      return `REAL_DATA_GATE names ${name}, which is not an approval of the Real-Data Gate`;
     }
     if (seen.has(name)) return `REAL_DATA_GATE names ${name} twice`;
     seen.add(name);
