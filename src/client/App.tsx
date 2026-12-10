@@ -11,10 +11,13 @@ import { AccountPage } from '@/features/accounts/account-page';
 import { AccountsPage } from '@/features/accounts/accounts-page';
 import { NewAccountPage } from '@/features/accounts/new-account-page';
 import { AuditViewerPage } from '@/features/audit/audit-viewer-page';
+import { ModuleActivationPage } from '@/features/modules/module-activation-page';
 import { linkClass, primaryButtonClass } from '@/components/shell/form-controls';
 import { HOME_ORDER, type RoleAssignment } from '@shared/schemas/access';
 import { sessionQueryOptions, type Session } from '@/features/session/queries';
 import { SessionEndedError } from '@/lib/api';
+import { FRONTEND_MODULES } from '@/modules';
+import { activatedManifests, type FrontendModuleManifest } from '@/modules/manifest';
 
 /** Cloudflare Access ends the session at this address. */
 const SIGN_OUT_URL = '/cdn-cgi/access/logout';
@@ -41,7 +44,12 @@ function useSessionEnd() {
   }, [queryClient]);
 }
 
-export function App() {
+export function App({
+  modules = FRONTEND_MODULES,
+}: {
+  /** The registered frontend manifests; tests add the example Module (OI-40). */
+  modules?: readonly FrontendModuleManifest[];
+}) {
   useSessionEnd();
   const session = useQuery(sessionQueryOptions);
   const data = session.data;
@@ -80,16 +88,28 @@ export function App() {
             ลองโหลดหน้านี้ใหม่ หากยังไม่ได้ ให้ติดต่อสำนักงานสาธารณสุขอำเภอสอง
           </Notice>
         )}
-        {data && <SessionView session={data} />}
+        {data && <SessionView session={data} modules={modules} />}
       </main>
     </div>
   );
 }
 
-function SessionView({ session }: { session: Session }) {
+function SessionView({
+  session,
+  modules,
+}: {
+  session: Session;
+  modules: readonly FrontendModuleManifest[];
+}) {
   switch (session.kind) {
     case 'signed-in':
-      return <SignedInShell roles={session.roles} permissionSets={session.permissionSets} />;
+      return (
+        <SignedInShell
+          roles={session.roles}
+          permissionSets={session.permissionSets}
+          modules={activatedManifests(modules, session.activatedModules)}
+        />
+      );
     case 'not-approved':
       return (
         <Notice title="บัญชีนี้ยังใช้ Care Map ไม่ได้">
@@ -120,19 +140,32 @@ const navLinkClass = ({ isActive }: { isActive: boolean }) =>
 function SignedInShell({
   roles,
   permissionSets,
+  modules,
 }: {
   roles: readonly RoleAssignment[];
   permissionSets: readonly string[];
+  /** Activated Modules only. */
+  modules: readonly FrontendModuleManifest[];
 }) {
   const held = roles.map((assignment) => assignment.role);
   const home = HOME_ORDER.find((role) => held.includes(role));
   const managesAccounts = held.includes('system_administrator');
   const canReadAuditLog = permissionSets.includes('audit_viewer');
+  const approvesModules = permissionSets.includes('module_activation_approver');
   const emptyHome = <p className="text-mute">ยังไม่มีงานในหน้านี้ เมนูของแต่ละงานจะเพิ่มเข้ามาภายหลัง</p>;
+  const moduleLinks = modules.flatMap((manifest) => manifest.navigation);
+  const homeTiles = modules.flatMap((manifest) => manifest.homeTiles);
+  const roleHome =
+    home === 'system_administrator' ? <AccountsPage /> : homeTiles.length === 0 && emptyHome;
   return (
     <div className="space-y-6">
-      {(managesAccounts || canReadAuditLog) && (
+      {(moduleLinks.length > 0 || managesAccounts || canReadAuditLog || approvesModules) && (
         <nav aria-label="เมนู" className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
+          {moduleLinks.map((link) => (
+            <NavLink key={link.to} to={link.to} className={navLinkClass}>
+              {link.label}
+            </NavLink>
+          ))}
           {managesAccounts && (
             <NavLink to="/accounts" className={navLinkClass}>
               บัญชีผู้ใช้
@@ -141,6 +174,11 @@ function SignedInShell({
           {canReadAuditLog && (
             <NavLink to="/audit" className={navLinkClass}>
               บันทึกการตรวจสอบ
+            </NavLink>
+          )}
+          {approvesModules && (
+            <NavLink to="/modules" className={navLinkClass}>
+              โมดูล
             </NavLink>
           )}
         </nav>
@@ -154,7 +192,27 @@ function SignedInShell({
           </>
         )}
         {canReadAuditLog && <Route path="/audit" element={<AuditViewerPage />} />}
-        <Route path="/" element={home === 'system_administrator' ? <AccountsPage /> : emptyHome} />
+        {approvesModules && <Route path="/modules" element={<ModuleActivationPage />} />}
+        {modules.flatMap((manifest) =>
+          manifest.routes.map((route) => (
+            <Route key={route.path} path={route.path} element={route.element} />
+          )),
+        )}
+        <Route
+          path="/"
+          element={
+            <>
+              {homeTiles.length > 0 && (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {homeTiles.map((tile) => (
+                    <div key={tile.key}>{tile.element}</div>
+                  ))}
+                </div>
+              )}
+              {roleHome}
+            </>
+          }
+        />
         <Route path="*" element={emptyHome} />
       </Routes>
     </div>

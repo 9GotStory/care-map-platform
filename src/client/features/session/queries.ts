@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
-import type { PermissionSet, RoleAssignment } from '@shared/schemas/access';
+import type { HeldPermissionSet, RoleAssignment } from '@shared/schemas/access';
 import { apiClient, apiError, parseApiError, sessionEndOf, type SessionEnd } from '@/lib/api';
 
 export type Session =
@@ -8,8 +8,10 @@ export type Session =
       userId: string;
       displayName: string;
       roles: RoleAssignment[];
-      permissionSets: PermissionSet[];
+      permissionSets: HeldPermissionSet[];
       syntheticDataLabel: boolean;
+      /** The Modules whose contributions the shell may show. */
+      activatedModules: string[];
     }
   | SessionEnd;
 
@@ -26,6 +28,7 @@ export const sessionQueryOptions = queryOptions({
         roles: body.roles,
         permissionSets: body.permissionSets,
         syntheticDataLabel: body.syntheticDataLabel,
+        activatedModules: body.activatedModules,
       };
     }
     const end = sessionEndOf(await apiError(response.clone()));

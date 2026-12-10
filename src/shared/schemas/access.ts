@@ -18,6 +18,16 @@ export const PERMISSION_SETS = [
 ] as const;
 export type PermissionSet = (typeof PERMISSION_SETS)[number];
 
+/**
+ * Permission sets an account may hold but account management cannot yet grant:
+ * OI-52 has not named their holders, so only fixtures give them.
+ */
+export const UNGRANTABLE_PERMISSION_SETS = ['module_activation_approver'] as const;
+
+/** Every permission set an account may hold. */
+export const HELD_PERMISSION_SETS = [...PERMISSION_SETS, ...UNGRANTABLE_PERMISSION_SETS] as const;
+export type HeldPermissionSet = (typeof HELD_PERMISSION_SETS)[number];
+
 /** The order the home follows: District Health Office Staff, Service Unit Staff, System Administrator. */
 export const HOME_ORDER: readonly Role[] = [
   'district_health_office_staff',
@@ -47,7 +57,7 @@ export type Access = z.infer<typeof accessSchema>;
 /** The authority an actor acted under, as the Audit Log records it with each entry. */
 export const authorizationContextSchema = z.object({
   roles: z.array(roleAssignmentSchema),
-  permissionSets: z.array(z.enum(PERMISSION_SETS)),
+  permissionSets: z.array(z.enum(HELD_PERMISSION_SETS)),
 });
 export type AuthorizationContext = z.infer<typeof authorizationContextSchema>;
 

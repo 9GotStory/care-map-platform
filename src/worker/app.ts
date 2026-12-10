@@ -32,6 +32,15 @@ import { ChangeNotSavedError, ChangeRefusedError } from './platform/transactions
 import { readConfiguration, type PlatformConfiguration } from './platform/configuration';
 import { writeOperationalLog } from './platform/operational-log';
 import { checkDatabaseHealth } from './repositories/database-health';
+import { MODULES } from './modules';
+import { validateManifests, type BackendModuleManifest } from './platform/modules/manifest';
+import { requireActivated } from './platform/modules/activation-gate';
+import { moduleActivationRoutes } from './platform/modules/module-activation-routes';
+import {
+  currentStatuses,
+  d1ModuleStatusSource,
+  type ModuleStatusSource,
+} from './platform/modules/module-status';
 
 export type { AppEnv };
 
@@ -44,6 +53,10 @@ export interface AppDependencies {
   newId?: () => string;
   /** Test-only: adds routes that stand in for a module (the example Module of OI-40 comes later). */
   extendApi?: (api: Hono<AppEnv>) => void;
+  /** The registered Modules; the test composition root adds the example Module (OI-40). */
+  modules?: readonly BackendModuleManifest[];
+  /** Where Module Activation Statuses are read; tests replace it to make a status unknown. */
+  moduleStatuses?: ModuleStatusSource;
 }
 
 function adapterFor(
@@ -159,8 +172,11 @@ export function createApp(overrides: AppDependencies = {}) {
     auditSink: d1AuditSink,
     newId: () => crypto.randomUUID(),
     extendApi: () => undefined,
+    modules: MODULES,
+    moduleStatuses: d1ModuleStatusSource,
     ...overrides,
   };
+  validateManifests(dependencies.modules);
   const baseApp = new Hono<AppEnv>();
 
   baseApp.use('/api/*', secureHeaders());
@@ -204,14 +220,24 @@ export function createApp(overrides: AppDependencies = {}) {
         database: 'connected' as const,
       });
     })
-    .get('/me', (c) =>
-      c.json({
+    .get('/me', async (c) => {
+      // Only an Activated Module contributes to the shell; an unknown status counts as not.
+      const statuses = await currentStatuses(
+        dependencies.moduleStatuses,
+        c.env.DB,
+        dependencies.modules.map((manifest) => manifest.moduleId),
+      );
+      const activatedModules = [...statuses]
+        .filter(([, status]) => status === 'activated')
+        .map(([moduleId]) => moduleId);
+      return c.json({
         user: { userId: c.var.account.userId, displayName: c.var.account.displayName },
         roles: c.var.account.roles,
         permissionSets: c.var.account.permissionSets,
         syntheticDataLabel: c.var.configuration.syntheticDataLabel,
-      }),
-    )
+        activatedModules,
+      });
+    })
     .post(
       '/audit/search',
       requireAuditViewer,
@@ -233,8 +259,16 @@ export function createApp(overrides: AppDependencies = {}) {
         return c.json({ ...result, page: search.page, pageSize: PAGE_SIZE });
       },
     )
-    .route('/accounts', accountRoutes);
+    .route('/accounts', accountRoutes)
+    .route('/module-activation', moduleActivationRoutes(dependencies.modules));
 
+  for (const manifest of dependencies.modules) {
+    if (!manifest.routes) continue;
+    const gated = new Hono<AppEnv>()
+      .use('*', requireActivated(manifest.moduleId, dependencies.moduleStatuses))
+      .route('/', manifest.routes);
+    apiRoutes.route(`/modules/${manifest.moduleId}`, gated);
+  }
   dependencies.extendApi(apiRoutes);
   const app = baseApp.route('/api', apiRoutes);
 

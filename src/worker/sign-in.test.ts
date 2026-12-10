@@ -27,6 +27,8 @@ describe('sign-in with the test authentication adapter', () => {
       roles: [],
       permissionSets: [],
       syntheticDataLabel: true,
+      // Every Module, the registry included, starts Not Activated.
+      activatedModules: [],
     });
   });
 

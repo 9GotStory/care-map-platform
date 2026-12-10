@@ -1,5 +1,11 @@
 import type { VerifiedIdentity } from '../authentication/verified-identity';
-import type { Access, PermissionSet, RoleAssignment } from '@shared/schemas/access';
+import {
+  PERMISSION_SETS,
+  type Access,
+  type HeldPermissionSet,
+  type PermissionSet,
+  type RoleAssignment,
+} from '@shared/schemas/access';
 import type { AccountStatus } from '@shared/schemas/accounts';
 import type { PendingSignIn } from './pending-sign-in';
 
@@ -8,7 +14,7 @@ export interface SignedInAccount {
   displayName: string;
   status: AccountStatus;
   roles: RoleAssignment[];
-  permissionSets: PermissionSet[];
+  permissionSets: HeldPermissionSet[];
   lastSignInAt: string | null;
   /** Moves on with every change to status, roles, permission sets or sign-ins (ADR-0038). */
   accessVersion: number;
@@ -40,7 +46,7 @@ export function accountFromRow(row: AccessRow): SignedInAccount {
     displayName: row.display_name,
     status: row.status,
     roles: JSON.parse(row.roles) as RoleAssignment[],
-    permissionSets: JSON.parse(row.permission_sets) as PermissionSet[],
+    permissionSets: JSON.parse(row.permission_sets) as HeldPermissionSet[],
     lastSignInAt: row.last_sign_in_at,
     accessVersion: row.access_version,
   };
@@ -131,11 +137,29 @@ export function setStatusStatement(db: D1Database, userId: string, status: Accou
     .bind(status, userId);
 }
 
-/** Replaces the account's roles and permission sets; part of one atomic change. */
+const isGrantable = (set: HeldPermissionSet): set is PermissionSet =>
+  (PERMISSION_SETS as readonly string[]).includes(set);
+
+/** The access account management deals in: the roles and the permission sets it may grant. */
+export function grantableAccess(
+  account: Pick<SignedInAccount, 'roles' | 'permissionSets'>,
+): Access {
+  return { roles: account.roles, permissionSets: account.permissionSets.filter(isGrantable) };
+}
+
+/**
+ * Replaces the account's roles and the permission sets account management may
+ * grant; a set it cannot grant stays as it is. Part of one atomic change.
+ */
 export function replaceAccessStatements(db: D1Database, userId: string, access: Access) {
   return [
     db.prepare('DELETE FROM platform_role_assignment WHERE user_id = ?').bind(userId),
-    db.prepare('DELETE FROM platform_permission_set_grant WHERE user_id = ?').bind(userId),
+    db
+      .prepare(
+        `DELETE FROM platform_permission_set_grant
+          WHERE user_id = ? AND permission_set IN (${PERMISSION_SETS.map(() => '?').join(', ')})`,
+      )
+      .bind(userId, ...PERMISSION_SETS),
     ...access.roles.map((assignment) =>
       db
         .prepare(

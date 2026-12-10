@@ -241,6 +241,31 @@ describe('account management by the System Administrator', () => {
     expect((await call(person, 'POST', '/api/audit/search', {})).status).toBe(403);
   });
 
+  it('keeps a permission set it cannot grant when it changes the rest of an account', async () => {
+    const person = 'test|approver-1';
+    const userId = '0b9f6a2e-0000-4000-8000-0000000000f9';
+    await seedAccount(env.DB, {
+      userId,
+      displayName: 'ผู้อนุมัติโมดูล ทดสอบ',
+      status: 'approved',
+      issuer: 'test',
+      subject: 'approver-1',
+      roles: [{ role: 'district_health_office_staff' }],
+      permissionSets: ['module_activation_approver'],
+    });
+
+    const change = {
+      roles: [{ role: 'district_health_office_staff' }],
+      permissionSets: ['registry_steward'],
+      reason: 'มอบหมายงานทะเบียน',
+    };
+    expect((await call(ADMIN, 'PUT', `/api/accounts/${userId}/access`, change)).status).toBe(200);
+    const me = (await (await call(person, 'GET', '/api/me')).json()) as {
+      permissionSets: string[];
+    };
+    expect(me.permissionSets).toEqual(['module_activation_approver', 'registry_steward']);
+  });
+
   it('lists accounts with roles, status and last sign-in, and nothing about any Person', async () => {
     const person = 'test|newcomer-9';
     const userId = await createAccount(person, {

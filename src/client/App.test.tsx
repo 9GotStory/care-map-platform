@@ -32,6 +32,7 @@ describe('the Care Map shell', () => {
         roles: [],
         permissionSets: [],
         syntheticDataLabel: true,
+        activatedModules: [],
       }),
     );
     renderApp();
@@ -52,6 +53,7 @@ describe('the Care Map shell', () => {
         roles: [],
         permissionSets: [],
         syntheticDataLabel: true,
+        activatedModules: [],
       }),
     );
     renderApp();
@@ -115,6 +117,7 @@ describe('the Care Map shell', () => {
         roles: [],
         permissionSets: [],
         syntheticDataLabel: false,
+        activatedModules: [],
       }),
     );
     renderApp();
