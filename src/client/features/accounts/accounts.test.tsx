@@ -24,6 +24,21 @@ const STAFF = {
   lastSignInAt: '2026-12-01T01:00:00.000Z',
 };
 
+/** A request, made by another System Administrator, that waits for a decision. */
+const GRANT_REQUEST = {
+  kind: 'access',
+  proposedAccess: {
+    roles: [{ role: 'district_health_office_staff' }],
+    permissionSets: ['audit_viewer'],
+  },
+  reason: 'มอบหมายตามคำสั่งที่ 2/2569',
+  requestedBy: {
+    userId: '0b9f6a2e-0000-4000-8000-0000000000e3',
+    displayName: 'ผู้ดูแลระบบคนที่สอง ทดสอบ',
+  },
+  requestedAt: '2026-12-10T03:00:00.000Z',
+};
+
 type Route = (body: unknown) => Response;
 
 /** Serves the API by "METHOD /path"; records each request's body. */
@@ -76,6 +91,18 @@ describe('account management screens', () => {
     for (const link of within(screen.getByRole('main')).getAllByRole('link')) {
       expect(link.getAttribute('href')).toMatch(/^\/accounts(\/|$)/);
     }
+  });
+
+  it('marks an account whose grant request waits for a decision', async () => {
+    serve({
+      'GET /api/me': () => Response.json(ADMIN_ME),
+      'GET /api/accounts': () =>
+        Response.json({ accounts: [{ ...STAFF, grantRequestPending: true }] }),
+    });
+    renderAt('/accounts');
+
+    const row = within(await screen.findByRole('table')).getByRole('row', { name: /สมศรี ทดสอบ/ });
+    expect(within(row).getByText('มีคำขอรออนุมัติ')).toBeInTheDocument();
   });
 
   it('keeps the office home for someone who is also District Health Office Staff', async () => {
@@ -181,6 +208,45 @@ describe('account management screens', () => {
     );
   });
 
+  it('explains that a System Administrator or Audit Viewer is granted after the account exists', async () => {
+    serve({
+      'GET /api/me': () => Response.json(ADMIN_ME),
+      'POST /api/accounts': () =>
+        Response.json({ error: { code: 'GRANT_NEEDS_APPROVAL', message: 'x' } }, { status: 422 }),
+    });
+    renderAt('/accounts/new');
+    await userEvent.type(await screen.findByLabelText('รหัสอ้างอิงการเข้าสู่ระบบ'), 'K7PQ-3MZA');
+    await userEvent.type(screen.getByLabelText('อีเมล (ใช้ตรวจทานเท่านั้น)'), 'x@example.test');
+    await userEvent.type(screen.getByLabelText('ชื่อที่แสดง'), 'ใครสักคน');
+    await userEvent.click(screen.getByRole('checkbox', { name: 'ผู้ดูแลระบบ' }));
+    await userEvent.type(screen.getByLabelText('เหตุผล'), 'ทดสอบ');
+    await userEvent.click(screen.getByRole('button', { name: 'เพิ่มบัญชี' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'ให้สร้างบัญชีก่อน แล้วจึงขอบทบาทผู้ดูแลระบบหรือสิทธิ์ดูบันทึกการตรวจสอบ ซึ่งต้องให้ผู้ดูแลระบบอีกคนอนุมัติ ไม่ได้เพิ่มบัญชี',
+    );
+  });
+
+  it('says a change waits while a grant request for the account is undecided', async () => {
+    serve({
+      'GET /api/me': () => Response.json(ADMIN_ME),
+      [`GET /api/accounts/${STAFF_ID}`]: () =>
+        Response.json({ account: { ...STAFF, identities: [], grantRequest: null } }),
+      [`PUT /api/accounts/${STAFF_ID}/access`]: () =>
+        Response.json({ error: { code: 'REQUEST_PENDING', message: 'x' } }, { status: 409 }),
+    });
+    renderAt(`/accounts/${STAFF_ID}`);
+    const section = (await screen.findByRole('heading', { name: 'บทบาทและชุดสิทธิ์' })).closest(
+      'section',
+    )!;
+    await userEvent.type(within(section).getByLabelText('เหตุผล'), 'ปรับสิทธิ์');
+    await userEvent.click(within(section).getByRole('button', { name: 'บันทึกบทบาทและชุดสิทธิ์' }));
+
+    expect(await within(section).findByRole('alert')).toHaveTextContent(
+      'บัญชีนี้มีคำขอที่รออนุมัติอยู่ ให้ตัดสินคำขอนั้นก่อน ไม่ได้บันทึกการเปลี่ยนแปลงนี้',
+    );
+  });
+
   it('suspends another account with a reason', async () => {
     const calls = serve({
       'GET /api/me': () => Response.json(ADMIN_ME),
@@ -199,6 +265,100 @@ describe('account management screens', () => {
         calls.find((call) => call.key === `PUT /api/accounts/${STAFF_ID}/status`)?.body,
       ).toEqual({ status: 'suspended', reason: 'ลาออก' }),
     );
+  });
+
+  it('says a System Administrator or Audit Viewer grant now waits for another System Administrator', async () => {
+    serve({
+      'GET /api/me': () => Response.json(ADMIN_ME),
+      [`GET /api/accounts/${STAFF_ID}`]: () =>
+        Response.json({ account: { ...STAFF, identities: [], grantRequest: null } }),
+      [`PUT /api/accounts/${STAFF_ID}/access`]: () =>
+        Response.json({ pending: true }, { status: 202 }),
+    });
+    renderAt(`/accounts/${STAFF_ID}`);
+    const section = (await screen.findByRole('heading', { name: 'บทบาทและชุดสิทธิ์' })).closest(
+      'section',
+    )!;
+    await userEvent.click(within(section).getByRole('checkbox', { name: 'ดูบันทึกการตรวจสอบ' }));
+    await userEvent.type(within(section).getByLabelText('เหตุผล'), 'มอบหมายตามคำสั่ง');
+    await userEvent.click(within(section).getByRole('button', { name: 'บันทึกบทบาทและชุดสิทธิ์' }));
+
+    expect(await within(section).findByRole('status')).toHaveTextContent(
+      'ส่งคำขอแล้ว ยังไม่มีผลจนกว่าผู้ดูแลระบบอีกคนจะอนุมัติ',
+    );
+  });
+
+  it('lets another System Administrator approve a waiting request, with a reason', async () => {
+    const calls = serve({
+      'GET /api/me': () => Response.json(ADMIN_ME),
+      [`GET /api/accounts/${STAFF_ID}`]: () =>
+        Response.json({ account: { ...STAFF, identities: [], grantRequest: GRANT_REQUEST } }),
+      [`POST /api/accounts/${STAFF_ID}/grant-request/approve`]: () => Response.json({ ok: true }),
+    });
+    renderAt(`/accounts/${STAFF_ID}`);
+    const section = (await screen.findByRole('heading', { name: 'คำขอที่รออนุมัติ' })).closest(
+      'section',
+    )!;
+    expect(within(section).getByText('ดูบันทึกการตรวจสอบ')).toBeInTheDocument();
+    expect(within(section).getByText(/ผู้ดูแลระบบคนที่สอง ทดสอบ/)).toBeInTheDocument();
+    expect(within(section).getByText('มอบหมายตามคำสั่งที่ 2/2569')).toBeInTheDocument();
+
+    await userEvent.type(within(section).getByLabelText('เหตุผล'), 'ตรวจคำสั่งแล้ว');
+    await userEvent.click(within(section).getByRole('button', { name: 'อนุมัติ' }));
+
+    await vi.waitFor(() =>
+      expect(
+        calls.find((call) => call.key === `POST /api/accounts/${STAFF_ID}/grant-request/approve`)
+          ?.body,
+      ).toEqual({ reason: 'ตรวจคำสั่งแล้ว' }),
+    );
+  });
+
+  it('lets a System Administrator reject a waiting request, with a reason', async () => {
+    const calls = serve({
+      'GET /api/me': () => Response.json(ADMIN_ME),
+      [`GET /api/accounts/${STAFF_ID}`]: () =>
+        Response.json({ account: { ...STAFF, identities: [], grantRequest: GRANT_REQUEST } }),
+      [`POST /api/accounts/${STAFF_ID}/grant-request/reject`]: () => Response.json({ ok: true }),
+    });
+    renderAt(`/accounts/${STAFF_ID}`);
+    const section = (await screen.findByRole('heading', { name: 'คำขอที่รออนุมัติ' })).closest(
+      'section',
+    )!;
+    await userEvent.type(within(section).getByLabelText('เหตุผล'), 'ไม่พบคำสั่ง');
+    await userEvent.click(within(section).getByRole('button', { name: 'ไม่อนุมัติ' }));
+
+    await vi.waitFor(() =>
+      expect(
+        calls.find((call) => call.key === `POST /api/accounts/${STAFF_ID}/grant-request/reject`)
+          ?.body,
+      ).toEqual({ reason: 'ไม่พบคำสั่ง' }),
+    );
+    expect(calls.some((call) => call.key.endsWith('/grant-request/approve'))).toBe(false);
+  });
+
+  it('offers the System Administrator who asked no way to approve their own request', async () => {
+    serve({
+      'GET /api/me': () => Response.json(ADMIN_ME),
+      [`GET /api/accounts/${STAFF_ID}`]: () =>
+        Response.json({
+          account: {
+            ...STAFF,
+            identities: [],
+            grantRequest: {
+              ...GRANT_REQUEST,
+              requestedBy: { userId: ADMIN_ID, displayName: 'ผู้ดูแลระบบ ทดสอบ' },
+            },
+          },
+        }),
+    });
+    renderAt(`/accounts/${STAFF_ID}`);
+    const section = (await screen.findByRole('heading', { name: 'คำขอที่รออนุมัติ' })).closest(
+      'section',
+    )!;
+    expect(within(section).queryByRole('button', { name: 'อนุมัติ' })).not.toBeInTheDocument();
+    expect(within(section).getByText('คุณเป็นผู้ขอ จึงต้องให้ผู้ดูแลระบบคนอื่นอนุมัติ')).toBeInTheDocument();
+    expect(within(section).getByRole('button', { name: 'ไม่อนุมัติ' })).toBeInTheDocument();
   });
 
   it('offers no change to your own account', async () => {

@@ -3,6 +3,7 @@ import type {
   ChangeAccess,
   ChangeStatus,
   CreateAccount,
+  GrantDecision,
   LinkIdentity,
 } from '@shared/schemas/accounts';
 import type { InferResponseType } from 'hono/client';
@@ -64,5 +65,23 @@ export async function changeStatus(userId: string, input: ChangeStatus) {
 export async function linkIdentity(userId: string, input: LinkIdentity) {
   return unwrapAccountResponse(
     await apiClient.api.accounts[':userId'].identities.$post({ param: { userId }, json: input }),
+  );
+}
+
+export async function approveGrantRequest(userId: string, input: GrantDecision) {
+  return unwrapAccountResponse(
+    await apiClient.api.accounts[':userId']['grant-request'].approve.$post({
+      param: { userId },
+      json: input,
+    }),
+  );
+}
+
+export async function rejectGrantRequest(userId: string, input: GrantDecision) {
+  return unwrapAccountResponse(
+    await apiClient.api.accounts[':userId']['grant-request'].reject.$post({
+      param: { userId },
+      json: input,
+    }),
   );
 }

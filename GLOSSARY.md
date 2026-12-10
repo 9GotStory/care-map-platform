@@ -246,6 +246,10 @@ _Avoid_: Audit log, access log
 A user given the separate **Permission** to read the **Audit Log**. It does not come with being a **System Administrator**, and reading or exporting the Audit Log is itself recorded there.
 _Avoid_: Admin, log access
 
+**Grant Request** (คำขอที่รออนุมัติ):
+A change that would make someone a **System Administrator** or an **Audit Viewer**, or would reactivate a suspended account that is one, held until a second System Administrator decides it. The one who asked can never approve it, and while it waits the account's access stays as it is.
+_Avoid_: Approval workflow, ticket, pending change
+
 **Service Unit Staff** (เจ้าหน้าที่หน่วยบริการ):
 A user who works at a **Service Unit** and reaches **Persons** only through what that unit's **Care Responsibility** and their own permissions allow.
 _Avoid_: Viewer, hospital user
