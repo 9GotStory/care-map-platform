@@ -2,7 +2,7 @@
 
 The architecture decision records of the Care Map replatforming. Architecture discovery was formally closed on 2026-12-08 (OI-58) with ADR-0001 to ADR-0034; ADR-0035 onwards were accepted after the closeout. The status line below gives the current count. Each line states the decision in brief; the ADR itself governs. Open items are listed in `docs/architecture/open-items.md`.
 
-**Statuses:** 39 accepted. ADR-0010 was accepted by the Product Owner's risk acceptance (ADR-0035), not by a legal opinion. Two accepted ADRs describe work that has not started or is not finished: ADR-0017 (template adoption, not started; amended by ADR-0036 to a new repository) and ADR-0018 (real data found on 2026-12-09; remediation of this repository pending, OI-02).
+**Statuses:** 40 accepted. ADR-0010 was accepted by the Product Owner's risk acceptance (ADR-0035), not by a legal opinion. Two accepted ADRs describe work that has not started or is not finished: ADR-0017 (template adoption, not started; amended by ADR-0036 to a new repository) and ADR-0018 (real data found on 2026-12-09; remediation of this repository pending, OI-02).
 
 ## Registry domain
 
@@ -67,6 +67,7 @@ The architecture decision records of the Care Map replatforming. Architecture di
 | [0035](../adr/0035-product-owner-accepts-legal-and-privacy-risk.md) | The Product Owner accepts the legal and privacy risk in place of a written legal opinion | Accepted | Closes OI-08 to OI-10 by risk acceptance; OI-07 and OI-11 to OI-17 still hold; no real data before the other gates. |
 | [0036](../adr/0036-new-platform-starts-in-a-new-repository.md) | The new platform starts in a new repository with a clean history | Accepted | Amends ADR-0017 and ADR-0018: real data in this history; documents move as files; OI-01 to OI-03 no longer gate development. |
 | [0039](../adr/0039-the-synthetic-data-label-turns-off-only-past-the-real-data-gate.md) | The Synthetic Data label turns off only in production past the Real-Data Gate | Accepted | Local and staging refuse `off`; production turns it off only with `REAL_DATA_GATE` naming the Legal and Privacy Approval and the Production Readiness Sign-off records; anything else shows the label. |
+| [0040](../adr/0040-a-changed-processing-declaration-stops-a-module-until-approved.md) | A changed Processing Declaration stops a Module until it is approved, and pending parts do not block activation | Accepted | Every declaration change is a new version needing approval; until then the Module is Awaiting Re-approval (no normal work, Lifecycle Obligations continue); activation cites each of ADR-0015's reviews by kind; pending parts do not block it. |
 
 ## Related documents
 
