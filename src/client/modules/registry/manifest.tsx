@@ -7,4 +7,6 @@ export const registryFrontend: FrontendModuleManifest = {
   navigation: [],
   routes: [],
   homeTiles: [],
+  personPageSections: [],
+  openEventEntries: [],
 };

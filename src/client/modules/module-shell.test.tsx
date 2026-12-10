@@ -12,6 +12,8 @@ const exampleFrontend: FrontendModuleManifest = {
   navigation: [{ to: '/example', label: 'โมดูลตัวอย่าง' }],
   routes: [{ path: '/example', element: <h1>หน้าของโมดูลตัวอย่าง</h1> }],
   homeTiles: [{ key: 'example', element: <p>ไทล์ของโมดูลตัวอย่าง</p> }],
+  personPageSections: [],
+  openEventEntries: [],
 };
 
 const me = (activatedModules: string[]) => ({

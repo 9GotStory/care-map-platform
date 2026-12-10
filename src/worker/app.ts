@@ -26,7 +26,8 @@ import {
 import { testAuthenticationAdapter } from './platform/authentication/test-adapter';
 import type { AuthenticationAdapter } from './platform/authentication/verified-identity';
 import { errorBody, type AppEnv } from './platform/http/app-env';
-import { checkedBody, refuse } from './platform/http/refusal';
+import { requirePermissionSet } from './platform/http/permission-guard';
+import { checkedBody } from './platform/http/refusal';
 import { bypassesAccessPolicy, failsCsrfCheck } from './platform/http/request-guards';
 import { ChangeNotSavedError, ChangeRefusedError } from './platform/transactions';
 import { readConfiguration, type PlatformConfiguration } from './platform/configuration';
@@ -36,11 +37,8 @@ import { MODULES } from './modules';
 import { validateManifests, type BackendModuleManifest } from './platform/modules/manifest';
 import { requireActivated } from './platform/modules/activation-gate';
 import { moduleActivationRoutes } from './platform/modules/module-activation-routes';
-import {
-  currentStatuses,
-  d1ModuleStatusSource,
-  type ModuleStatusSource,
-} from './platform/modules/module-status';
+import { currentStatuses, type ModuleStatusSource } from './platform/modules/module-status';
+import { d1ModuleStatusSource } from './platform/modules/module-status-repository';
 
 export type { AppEnv };
 
@@ -51,8 +49,6 @@ export interface AppDependencies {
   /** Where audit entries are written; tests replace it to make the Audit Log unavailable. */
   auditSink?: AuditSink;
   newId?: () => string;
-  /** Test-only: adds routes that stand in for a module (the example Module of OI-40 comes later). */
-  extendApi?: (api: Hono<AppEnv>) => void;
   /** The registered Modules; the test composition root adds the example Module (OI-40). */
   modules?: readonly BackendModuleManifest[];
   /** Where Module Activation Statuses are read; tests replace it to make a status unknown. */
@@ -152,18 +148,11 @@ const signedIn = (dependencies: Required<AppDependencies>) =>
 
 const AUDIT_SEARCH: AuditedAction = { moduleId: PLATFORM_MODULE_ID, action: 'audit.search' };
 
-/** The permission is checked before the request is read, so every refusal is recorded, malformed or not. */
-const requireAuditViewer = createMiddleware<AppEnv>(async (c, next) => {
-  if (!c.var.account.permissionSets.includes('audit_viewer')) {
-    return refuse(c, AUDIT_SEARCH, {
-      code: 'FORBIDDEN',
-      message: 'The Audit Viewer permission is required',
-      status: 403,
-    });
-  }
-  await next();
-  return undefined;
-});
+const requireAuditViewer = requirePermissionSet(
+  'audit_viewer',
+  AUDIT_SEARCH,
+  'The Audit Viewer permission is required',
+);
 
 export function createApp(overrides: AppDependencies = {}) {
   const dependencies: Required<AppDependencies> = {
@@ -171,7 +160,6 @@ export function createApp(overrides: AppDependencies = {}) {
     now: () => Date.now(),
     auditSink: d1AuditSink,
     newId: () => crypto.randomUUID(),
-    extendApi: () => undefined,
     modules: MODULES,
     moduleStatuses: d1ModuleStatusSource,
     ...overrides,
@@ -269,7 +257,6 @@ export function createApp(overrides: AppDependencies = {}) {
       .route('/', manifest.routes);
     apiRoutes.route(`/modules/${manifest.moduleId}`, gated);
   }
-  dependencies.extendApi(apiRoutes);
   const app = baseApp.route('/api', apiRoutes);
 
   app.notFound((c) => {

@@ -1,13 +1,18 @@
 import { zValidator } from '@hono/zod-validator';
 import { Hono } from 'hono';
-import { moduleStatusChangeSchema, type ModuleActivationStatus } from '@shared/schemas/modules';
+import {
+  ALLOWED_TRANSITIONS,
+  moduleStatusChangeSchema,
+  statusAfter,
+} from '@shared/schemas/modules';
 import { PLATFORM_MODULE_ID, type AuditedAction } from '../audit/audit-log';
 import type { AppEnv } from '../http/app-env';
+import { requirePermissionSet } from '../http/permission-guard';
 import { checkedBody, refuse } from '../http/refusal';
 import { createMiddleware } from 'hono/factory';
 import { commitChange, type ExpectedRefusal } from '../transactions';
 import type { BackendModuleManifest } from './manifest';
-import { recordStatusChangeStatement, statusHistory } from './module-status';
+import { recordStatusChangeStatement, statusHistory } from './module-status-repository';
 
 /** The actions module activation records in the Audit Log. */
 const ACTION = {
@@ -22,30 +27,13 @@ const STATUS_CHANGED: ExpectedRefusal = {
   message: 'The status changed while this change was being made; check it and try again',
 };
 
-/** The changes the lifecycle allows from each status (ADR-0015). */
-const NEXT: Record<ModuleActivationStatus, readonly ModuleActivationStatus[]> = {
-  not_activated: ['activated'],
-  activated: ['suspended'],
-  suspended: ['activated'],
-  retired: [],
-};
-
-/**
- * Only the module activation approver sees and changes statuses. Checked before
- * the request is read, so every refusal is recorded, malformed or not.
- */
+/** Only the module activation approver sees and changes statuses. */
 const requireApprover = (action: AuditedAction) =>
-  createMiddleware<AppEnv>(async (c, next) => {
-    if (!c.var.account.permissionSets.includes('module_activation_approver')) {
-      return refuse(c, action, {
-        code: 'FORBIDDEN',
-        message: 'The module activation approver permission is required',
-        status: 403,
-      });
-    }
-    await next();
-    return undefined;
-  });
+  requirePermissionSet(
+    'module_activation_approver',
+    action,
+    'The module activation approver permission is required',
+  );
 
 /** The audited platform operation that changes a Module Activation Status (ADR-0015). */
 export function moduleActivationRoutes(modules: readonly BackendModuleManifest[]) {
@@ -72,7 +60,7 @@ export function moduleActivationRoutes(modules: readonly BackendModuleManifest[]
           return {
             moduleId: manifest.moduleId,
             displayName: manifest.displayName,
-            status: history.at(-1)?.toStatus ?? ('not_activated' as const),
+            status: statusAfter(history),
             processingDeclaration: manifest.processingDeclaration,
             // The sequence only orders the history; the screen reads it in order.
             history: history.map((entry) => ({
@@ -108,8 +96,7 @@ export function moduleActivationRoutes(modules: readonly BackendModuleManifest[]
           });
         }
         const history = await statusHistory(c.env.DB, moduleId);
-        const latest = history.at(-1);
-        const from = latest?.toStatus ?? 'not_activated';
+        const from = statusAfter(history);
         if (change.status === 'retired') {
           // Fails closed until pending data, deliveries, Lifecycle Commands and
           // Retention Holds can be checked (#25, BEH-010).
@@ -120,7 +107,7 @@ export function moduleActivationRoutes(modules: readonly BackendModuleManifest[]
             target: moduleId,
           });
         }
-        if (!NEXT[from].includes(change.status)) {
+        if (!ALLOWED_TRANSITIONS[from].includes(change.status)) {
           return refuse(c, ACTION.changeStatus, {
             code: 'TRANSITION_NOT_ALLOWED',
             message: `A Module that is ${from} cannot become ${change.status}`,
@@ -132,7 +119,7 @@ export function moduleActivationRoutes(modules: readonly BackendModuleManifest[]
           changes: [
             recordStatusChangeStatement(c.env.DB, {
               moduleId,
-              sequence: (latest?.sequence ?? 0) + 1,
+              sequence: history.length + 1,
               fromStatus: from,
               change,
               approvedBy: c.var.account.userId,

@@ -1,8 +1,11 @@
 import { env } from 'cloudflare:workers';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { createApp, type AppDependencies } from './app';
+import { Hono } from 'hono';
+import { createApp, type AppDependencies, type AppEnv } from './app';
+import { MODULES } from './modules';
 import { commitChange } from './platform/transactions';
 import { seedAccount } from './test/accounts';
+import { exampleModule } from './test/example-module';
 
 const BASE = 'https://caremap.test';
 const USER_ID = '0b9f6a2e-0000-4000-8000-0000000000c1';
@@ -12,29 +15,37 @@ const HEADERS = {
   'X-Care-Map-Request': '1',
 };
 
-/** A test-only route standing in for a module's state change (the example Module of OI-40 comes later). */
+/** A test Module whose one route stands in for a Module's state change, served only while Activated. */
+const renamer = {
+  ...exampleModule,
+  moduleId: 'renamer',
+  ownedTables: { prefix: 'renamer_', tables: [] },
+  permissions: { namespace: 'renamer', actions: [] },
+  routes: new Hono<AppEnv>().post('/rename', async (c) => {
+    const { name } = (await c.req.json().catch(() => ({}))) as { name?: string };
+    await commitChange(c.env.DB, {
+      changes: [
+        c.env.DB.prepare(
+          'UPDATE platform_user_account SET display_name = ? WHERE user_id = ?',
+        ).bind(name ?? 'ชื่อใหม่ ทดสอบ', c.var.account.userId),
+      ],
+      audit: c.var.audit,
+      entry: {
+        action: 'test.rename',
+        moduleId: 'renamer',
+        outcome: 'granted',
+        targetReference: USER_ID,
+      },
+    });
+    return c.json({ ok: true });
+  }),
+};
+
 const withRenameRoute = (extra: AppDependencies = {}) =>
   createApp({
     ...extra,
-    extendApi: (api) =>
-      api.post('/test/rename', async (c) => {
-        const { name } = (await c.req.json().catch(() => ({}))) as { name?: string };
-        await commitChange(c.env.DB, {
-          changes: [
-            c.env.DB.prepare(
-              'UPDATE platform_user_account SET display_name = ? WHERE user_id = ?',
-            ).bind(name ?? 'ชื่อใหม่ ทดสอบ', c.var.account.userId),
-          ],
-          audit: c.var.audit,
-          entry: {
-            action: 'test.rename',
-            moduleId: 'platform',
-            outcome: 'granted',
-            targetReference: USER_ID,
-          },
-        });
-        return c.json({ ok: true });
-      }),
+    modules: [...MODULES, renamer],
+    moduleStatuses: { read: async () => new Map([['renamer', 'activated']]) },
   });
 
 async function displayName(): Promise<string> {
@@ -66,7 +77,7 @@ describe('a state change and its audit entry commit together (BEH-048)', () => {
       statementFor: (db: D1Database) => db.prepare('INSERT INTO no_such_audit_table VALUES (1)'),
     };
     const response = await withRenameRoute({ auditSink: brokenSink }).request(
-      `${BASE}/api/test/rename`,
+      `${BASE}/api/modules/renamer/rename`,
       { method: 'POST', headers: HEADERS },
       env,
     );
@@ -77,7 +88,7 @@ describe('a state change and its audit entry commit together (BEH-048)', () => {
 
   it('saves the change with its audit entry when both can be written', async () => {
     const response = await withRenameRoute().request(
-      `${BASE}/api/test/rename`,
+      `${BASE}/api/modules/renamer/rename`,
       { method: 'POST', headers: HEADERS },
       env,
     );
@@ -89,7 +100,7 @@ describe('a state change and its audit entry commit together (BEH-048)', () => {
     const response = await withRenameRoute({
       now: () => Date.parse('2026-07-01T09:00:00.000Z'),
     }).request(
-      `${BASE}/api/test/rename`,
+      `${BASE}/api/modules/renamer/rename`,
       {
         method: 'POST',
         headers: { ...HEADERS, 'content-type': 'application/json' },

@@ -1,6 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import type { ModuleActivationStatus } from '@shared/schemas/modules';
+import {
+  ALLOWED_TRANSITIONS,
+  MAX_REVIEW_REFERENCE_LENGTH,
+  MAX_REVIEW_REFERENCES,
+  type ModuleActivationStatus,
+} from '@shared/schemas/modules';
 import { DataQualityTag } from '@/components/shell/data-quality-tag';
 import {
   FailureAlert,
@@ -17,25 +22,19 @@ import {
   type ModuleView,
 } from './queries';
 
-/** The change the lifecycle allows next, and how the button names it. Retirement waits for #25. */
-const NEXT_CHANGE: Partial<
-  Record<
-    ModuleActivationStatus,
-    { status: 'activated' | 'suspended'; action: string; consequence: string }
-  >
+/** How the form names the change from each status; which change is allowed is shared with the server. */
+const CHANGE_COPY: Partial<
+  Record<ModuleActivationStatus, { action: string; consequence: string }>
 > = {
   not_activated: {
-    status: 'activated',
     action: 'เปิดใช้โมดูลนี้',
     consequence: 'โมดูลจะเริ่มทำงานและใช้ข้อมูลตามคำประกาศฉบับนี้',
   },
   activated: {
-    status: 'suspended',
     action: 'ระงับชั่วคราว',
     consequence: 'งานปกติและหน้าจอของโมดูลจะหยุด แต่หน้าที่ต่อข้อมูลที่ถืออยู่ยังดำเนินต่อ และไม่มีข้อมูลทะเบียนถูกเปลี่ยน',
   },
   suspended: {
-    status: 'activated',
     action: 'เปิดใช้อีกครั้ง',
     consequence: 'โมดูลจะกลับมาทำงานและใช้ข้อมูลตามคำประกาศฉบับนี้',
   },
@@ -106,13 +105,16 @@ function Declaration({
   );
 }
 
-/** A part still awaiting review, or an empty list, is said in the data-quality language. */
+/** A part still awaiting review is shown as pending; an empty list in the data-quality language. */
 function DeclaredValue({ value }: { value: DeclarationView[keyof DeclarationView] }) {
   if (typeof value === 'string') return <>{value}</>;
   if ('pending' in value) {
     return (
       <>
-        <DataQualityTag>รอการทบทวน</DataQualityTag>{' '}
+        {/* DESIGN.md: dashed is pending; violet stays for a value that is missing. */}
+        <span className="inline-flex h-5 items-center rounded-[4px] border-[1.5px] border-dashed border-ctl px-1.5 text-label font-semibold whitespace-nowrap text-ink">
+          รอการทบทวน
+        </span>{' '}
         <span className="text-mute tabular-nums">({value.pending})</span>
       </>
     );
@@ -121,9 +123,6 @@ function DeclaredValue({ value }: { value: DeclarationView[keyof DeclarationView
   return <>{value.join(', ')}</>;
 }
 
-const MAX_REFERENCES = 10;
-const MAX_REFERENCE_LENGTH = 100;
-
 /** The references typed one per line, or why the server would refuse them. */
 function readReferences(text: string): { references: string[] } | { problem: string } {
   const references = text
@@ -131,12 +130,14 @@ function readReferences(text: string): { references: string[] } | { problem: str
     .map((line) => line.trim())
     .filter((line) => line.length > 0);
   if (references.length === 0) return { problem: 'ใส่หลักฐานอย่างน้อย 1 รายการ' };
-  if (references.length > MAX_REFERENCES) {
-    return { problem: `ใส่ได้ไม่เกิน ${MAX_REFERENCES} รายการ` };
+  if (references.length > MAX_REVIEW_REFERENCES) {
+    return { problem: `ใส่ได้ไม่เกิน ${MAX_REVIEW_REFERENCES} รายการ` };
   }
-  const tooLong = references.findIndex((reference) => reference.length > MAX_REFERENCE_LENGTH);
+  const tooLong = references.findIndex(
+    (reference) => reference.length > MAX_REVIEW_REFERENCE_LENGTH,
+  );
   if (tooLong >= 0) {
-    return { problem: `รายการที่ ${tooLong + 1} ยาวเกิน ${MAX_REFERENCE_LENGTH} ตัวอักษร` };
+    return { problem: `รายการที่ ${tooLong + 1} ยาวเกิน ${MAX_REVIEW_REFERENCE_LENGTH} ตัวอักษร` };
   }
   return { references };
 }
@@ -244,8 +245,10 @@ function StatusChangeForm({
   });
   const [problem, setProblem] = useState<string>();
   const referencesRef = useRef<HTMLTextAreaElement>(null);
-  const next = NEXT_CHANGE[module.status];
-  if (!next) return null;
+  const nextStatus = ALLOWED_TRANSITIONS[module.status][0];
+  const copy = CHANGE_COPY[module.status];
+  if (!nextStatus || !copy) return null;
+  const next = { status: nextStatus, ...copy };
   const referencesId = `${module.moduleId}-references`;
   const referencesHintId = `${module.moduleId}-references-hint`;
   const referencesProblemId = `${module.moduleId}-references-problem`;

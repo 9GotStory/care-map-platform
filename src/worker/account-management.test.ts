@@ -611,6 +611,28 @@ describe('the two-person rule for System Administrator and Audit Viewer', () => 
     expect((await call(person, 'POST', '/api/audit/search', {})).status).toBe(403);
   });
 
+  it('counts a change of permission sets alone as a change to the account', async () => {
+    const person = 'test|two-person-sets-only';
+    const userId = await createAccount(person);
+    await call(ADMIN, 'PUT', `/api/accounts/${userId}/access`, asAuditor);
+    // Only a permission set changes while the request waits, written as any
+    // future path might, without touching the roles (ADR-0038).
+    await env.DB.prepare(
+      "INSERT INTO platform_permission_set_grant (user_id, permission_set) VALUES (?, 'registry_steward')",
+    )
+      .bind(userId)
+      .run();
+
+    const approved = await call(
+      SECOND_ADMIN,
+      'POST',
+      `/api/accounts/${userId}/grant-request/approve`,
+      { requestId: await waitingRequestId(ADMIN, userId), reason: 'อนุมัติ' },
+    );
+    expect(approved.status).toBe(409);
+    expect(await errorCode(approved)).toBe('REQUEST_STALE');
+  });
+
   it('refuses to approve a request whose requester is no longer a System Administrator', async () => {
     const requesterId = '0b9f6a2e-0000-4000-8000-0000000000ab';
     await seedAccount(env.DB, {

@@ -16,6 +16,29 @@ INSERT INTO platform_permission_set_grant_new (user_id, permission_set)
 DROP TABLE platform_permission_set_grant;
 ALTER TABLE platform_permission_set_grant_new RENAME TO platform_permission_set_grant;
 
+-- Dropping the table dropped its triggers: put back 0004's, so every change of
+-- permission sets still moves the account's access version (ADR-0038).
+CREATE TRIGGER platform_permission_set_grant_insert_moves_version
+AFTER INSERT ON platform_permission_set_grant
+BEGIN
+  UPDATE platform_user_account SET access_version = access_version + 1
+   WHERE user_id = NEW.user_id;
+END;
+
+CREATE TRIGGER platform_permission_set_grant_update_moves_version
+AFTER UPDATE ON platform_permission_set_grant
+BEGIN
+  UPDATE platform_user_account SET access_version = access_version + 1
+   WHERE user_id = NEW.user_id;
+END;
+
+CREATE TRIGGER platform_permission_set_grant_delete_moves_version
+AFTER DELETE ON platform_permission_set_grant
+BEGIN
+  UPDATE platform_user_account SET access_version = access_version + 1
+   WHERE user_id = OLD.user_id;
+END;
+
 -- Each approved change of a Module's status, with its evidence. A Module with no
 -- row is Not Activated; its current status is that of its latest row. The
 -- sequence makes two changes from the same status collide instead of both landing.
