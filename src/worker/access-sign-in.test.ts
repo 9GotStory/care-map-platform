@@ -206,3 +206,40 @@ describe('binding and last sign-in through Cloudflare Access', () => {
     );
   });
 });
+
+describe('the Synthetic Data label behind Cloudflare Access (BEH-071, characterization)', () => {
+  const GATE_PASSED = 'legal-and-privacy=ADR-0035; production-readiness=PRS-SYNTHETIC-001';
+
+  async function meIn(deployment: Record<string, string>) {
+    return app().request(
+      `${BASE}/api/me`,
+      { headers: { 'Cf-Access-Jwt-Assertion': await signToken(key, claims()) } },
+      { ...accessEnv, ...deployment },
+    );
+  }
+
+  it('refuses every request in staging that sets the label off', async () => {
+    const response = await meIn({ SYNTHETIC_DATA_LABEL: 'off', REAL_DATA_GATE: GATE_PASSED });
+    expect(response.status).toBe(503);
+    expect(((await response.json()) as { error: { code: string } }).error.code).toBe(
+      'CONFIGURATION_ERROR',
+    );
+  });
+
+  it('refuses every request in production that sets the label off without the Real-Data Gate', async () => {
+    const response = await meIn({ APP_ENV: 'production', SYNTHETIC_DATA_LABEL: 'off' });
+    expect(response.status).toBe(503);
+  });
+
+  it('turns the label off in production past the Real-Data Gate', async () => {
+    const response = await meIn({
+      APP_ENV: 'production',
+      SYNTHETIC_DATA_LABEL: 'off',
+      REAL_DATA_GATE: GATE_PASSED,
+    });
+    expect(response.status).toBe(200);
+    expect(((await response.json()) as { syntheticDataLabel: boolean }).syntheticDataLabel).toBe(
+      false,
+    );
+  });
+});

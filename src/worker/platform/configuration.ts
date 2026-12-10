@@ -8,7 +8,7 @@ export type AuthConfiguration =
 export interface PlatformConfiguration {
   appEnv: string;
   auth: AuthConfiguration;
-  /** On unless the deployment explicitly turns it off (the Synthetic Label Rule). */
+  /** On unless a production deployment past the Real-Data Gate turns it off (ADR-0039, BEH-071). */
   syntheticDataLabel: boolean;
 }
 
@@ -18,7 +18,9 @@ export function readConfiguration(
 ): { configuration: PlatformConfiguration } | { problem: string } {
   const appEnv = text(env.APP_ENV);
   if (!appEnv) return { problem: 'APP_ENV is not set' };
-  const syntheticDataLabel = env.SYNTHETIC_DATA_LABEL !== 'off';
+  const label = readSyntheticDataLabel(appEnv, env);
+  if ('problem' in label) return label;
+  const { syntheticDataLabel } = label;
 
   if (env.AUTH_MODE === 'test') {
     // The test adapter exists for local runs and tests only (ADR-0020, BEH-027).
@@ -43,6 +45,48 @@ export function readConfiguration(
     };
   }
   return { problem: 'AUTH_MODE must be "access" or "test"' };
+}
+
+/**
+ * The label is on unless a production deployment past the Real-Data Gate sets it off.
+ * Off anywhere else, or without a complete declaration, is a problem (ADR-0039, BEH-071).
+ */
+function readSyntheticDataLabel(
+  appEnv: string,
+  env: Record<string, unknown>,
+): { syntheticDataLabel: boolean } | { problem: string } {
+  if (env.SYNTHETIC_DATA_LABEL !== 'off') return { syntheticDataLabel: true };
+  if (appEnv !== 'production') {
+    return { problem: `SYNTHETIC_DATA_LABEL=off is refused in ${appEnv}` };
+  }
+  const problem = gateProblem(env.REAL_DATA_GATE);
+  if (problem) return { problem: `SYNTHETIC_DATA_LABEL=off is refused: ${problem}` };
+  return { syntheticDataLabel: false };
+}
+
+/** The approvals ADR-0034 requires before real data, each named in REAL_DATA_GATE by its record. */
+const GATE_APPROVALS = ['legal-and-privacy', 'production-readiness'];
+
+/** What is wrong with a REAL_DATA_GATE declaration, or nothing when it names every approval. */
+function gateProblem(value: unknown): string | undefined {
+  const seen = new Set<string>();
+  const named = new Set<string>();
+  for (const entry of (text(value) ?? '').split(';')) {
+    if (!entry.trim()) continue;
+    const parts = entry.split('=').map((part) => part.trim());
+    if (parts.length !== 2 || !parts[0]) {
+      return `REAL_DATA_GATE has "${entry.trim()}", which is not approval=record`;
+    }
+    const [name, record] = parts as [string, string];
+    if (!GATE_APPROVALS.includes(name)) {
+      return `REAL_DATA_GATE names ${name}, which is not an approval of the Real-Data Gate`;
+    }
+    if (seen.has(name)) return `REAL_DATA_GATE names ${name} twice`;
+    seen.add(name);
+    if (configured(record)) named.add(name);
+  }
+  const missing = GATE_APPROVALS.filter((approval) => !named.has(approval));
+  return missing.length > 0 ? `REAL_DATA_GATE does not name ${missing.join(' and ')}` : undefined;
 }
 
 /** A value that is set and is not one of the REPLACE_WITH_* placeholders in wrangler.jsonc. */

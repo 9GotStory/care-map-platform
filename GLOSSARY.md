@@ -632,6 +632,10 @@ _Avoid_: Architecture Sign-off (unqualified), go-live approval
 The confirmation that the built system is ready for production use: its gates and controls verified in fact, recovery and migration rehearsed, and the operational and privacy documents ready. Real personal data also requires **Legal and Privacy Approval**, which this does not replace. Activating a **Module** or publishing the public dashboard still needs its own approval.
 _Avoid_: Go-live, launch approval, final sign-off
 
+**Real-Data Gate**:
+The approvals that must all be in place before a **Deployment** processes real personal data: **Legal and Privacy Approval** and the **Production Readiness Sign-off** (ADR-0034). A production Deployment declares that it has passed the gate by naming the record of each approval in its configuration, which the **Operator** sets. Only then may it turn the Synthetic Data label off (ADR-0039).
+_Avoid_: Go-live switch, real-data mode, production flag
+
 **Operator** (ผู้ปฏิบัติการ):
 The person who approves every operational action on production and answers for it. Anyone else, an AI agent included, acts there only under the Operator's approval.
 _Avoid_: Administrator (a **System Administrator** is a user role), sysadmin, deployer
