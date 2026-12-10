@@ -19,6 +19,7 @@ export const PERMISSION_SET_LABEL: Record<HeldPermissionSet, string> = {
   identifier_search: 'การค้นหาด้วยเลขระบุตัวตน',
   audit_viewer: 'ดูบันทึกการตรวจสอบ',
   module_activation_approver: 'อนุมัติการเปิดใช้โมดูล',
+  delivery_reviewer: 'ทบทวนการส่งเหตุการณ์ที่ค้าง',
 };
 
 /** What each permission set needs; the server enforces the same rule. */

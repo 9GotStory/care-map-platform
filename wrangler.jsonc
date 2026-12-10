@@ -13,6 +13,11 @@
   },
   "workers_dev": false,
   "preview_urls": false,
+  // The scheduler port (ADR-0012): every minute the outbox dispatcher delivers the
+  // Domain Events that are due (ADR-0013).
+  "triggers": {
+    "crons": ["* * * * *"],
+  },
   // Deployable as it stands, so it authenticates nobody: with no AUTH_MODE every
   // request is refused (503). Local runs switch on the test adapter in the
   // untracked `.dev.vars` (copy `.dev.vars.example`); tests set it in

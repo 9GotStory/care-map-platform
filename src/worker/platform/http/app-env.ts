@@ -2,6 +2,7 @@ import type { JSONValue } from 'hono/utils/types';
 import type { SignedInAccount } from '../accounts/account-repository';
 import type { AuditLog } from '../audit/audit-log';
 import type { PlatformConfiguration } from '../configuration';
+import type { Outbox } from '../outbox/outbox';
 
 export interface AppEnv {
   Bindings: Cloudflare.Env;
@@ -9,6 +10,7 @@ export interface AppEnv {
     configuration: PlatformConfiguration;
     account: SignedInAccount;
     audit: AuditLog;
+    outbox: Outbox;
     now: () => number;
     newId: () => string;
   };

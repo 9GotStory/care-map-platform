@@ -22,7 +22,10 @@ export type PermissionSet = (typeof PERMISSION_SETS)[number];
  * Permission sets an account may hold but account management cannot yet grant:
  * OI-52 has not named their holders, so only fixtures give them.
  */
-export const UNGRANTABLE_PERMISSION_SETS = ['module_activation_approver'] as const;
+export const UNGRANTABLE_PERMISSION_SETS = [
+  'module_activation_approver',
+  'delivery_reviewer',
+] as const;
 
 /** Every permission set an account may hold. */
 export const HELD_PERMISSION_SETS = [...PERMISSION_SETS, ...UNGRANTABLE_PERMISSION_SETS] as const;

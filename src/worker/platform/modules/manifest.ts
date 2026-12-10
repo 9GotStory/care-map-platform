@@ -1,5 +1,6 @@
 import type { Hono } from 'hono';
 import type { AppEnv } from '../http/app-env';
+import type { EventSubscription } from '../outbox/outbox';
 
 /**
  * A Module's Processing Declaration (ADR-0010): why it uses personal data, on
@@ -43,9 +44,9 @@ export interface BackendModuleManifest {
   routes?: Hono<AppEnv>;
   /** Its permissions, in a namespace of its own, decided by the central service. */
   permissions: { namespace: string; actions: readonly string[] };
-  /** The Domain Event types it listens to; delivered by the outbox (#11). */
-  eventSubscriptions: readonly string[];
-  /** The Lifecycle Commands it handles; delivered by the Lifecycle Coordinator (#11). */
+  /** The Domain Event types it listens to, each with its handler; delivered by the outbox. */
+  eventSubscriptions: readonly EventSubscription[];
+  /** The Lifecycle Commands it handles; delivered by the Lifecycle Coordinator (#21). */
   lifecycleHandlers: readonly LifecycleCommandType[];
   scheduledJobs: readonly { jobId: string; cron: string }[];
   processingDeclaration: ProcessingDeclaration;
