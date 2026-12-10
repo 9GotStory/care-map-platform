@@ -8,7 +8,7 @@ export type AuthConfiguration =
 export interface PlatformConfiguration {
   appEnv: string;
   auth: AuthConfiguration;
-  /** On unless the deployment explicitly turns it off (the Synthetic Label Rule). */
+  /** On unless a production deployment past the real-data gate turns it off (ADR-0039). */
   syntheticDataLabel: boolean;
 }
 
@@ -18,7 +18,15 @@ export function readConfiguration(
 ): { configuration: PlatformConfiguration } | { problem: string } {
   const appEnv = text(env.APP_ENV);
   if (!appEnv) return { problem: 'APP_ENV is not set' };
-  const syntheticDataLabel = env.SYNTHETIC_DATA_LABEL !== 'off';
+  let syntheticDataLabel = true;
+  if (env.SYNTHETIC_DATA_LABEL === 'off') {
+    if (appEnv !== 'production') {
+      return { problem: `SYNTHETIC_DATA_LABEL=off is refused in ${appEnv}` };
+    }
+    const gate = gateProblem(env.REAL_DATA_GATE);
+    if (gate) return { problem: `SYNTHETIC_DATA_LABEL=off is refused: ${gate}` };
+    syntheticDataLabel = false;
+  }
 
   if (env.AUTH_MODE === 'test') {
     // The test adapter exists for local runs and tests only (ADR-0020, BEH-027).
@@ -43,6 +51,27 @@ export function readConfiguration(
     };
   }
   return { problem: 'AUTH_MODE must be "access" or "test"' };
+}
+
+/** The approvals ADR-0034 requires before real data, each named in REAL_DATA_GATE by its record. */
+const GATE_APPROVALS = ['legal-and-privacy', 'production-readiness'];
+
+/** What is wrong with a REAL_DATA_GATE declaration, or nothing when it names every approval. */
+function gateProblem(value: unknown): string | undefined {
+  const seen = new Set<string>();
+  const named = new Set<string>();
+  for (const entry of (text(value) ?? '').split(';')) {
+    const [name, record] = entry.split('=').map((part) => part.trim());
+    if (!name) continue;
+    if (!GATE_APPROVALS.includes(name)) {
+      return `REAL_DATA_GATE names ${name}, which is not an approval of the real-data gate`;
+    }
+    if (seen.has(name)) return `REAL_DATA_GATE names ${name} twice`;
+    seen.add(name);
+    if (configured(record)) named.add(name);
+  }
+  const missing = GATE_APPROVALS.filter((approval) => !named.has(approval));
+  return missing.length > 0 ? `REAL_DATA_GATE does not name ${missing.join(' and ')}` : undefined;
 }
 
 /** A value that is set and is not one of the REPLACE_WITH_* placeholders in wrangler.jsonc. */

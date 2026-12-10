@@ -471,7 +471,7 @@ On desktop the panel opens under the map as a white 12px panel with 16px padding
 ### Synthetic Data Label
 Every artifact carries "ข้อมูลสมมติ" as a small outlined label (12px/600 Pencil Grey, 1px Pencil Grey outline, 4px corners) in the event strip (ADR-0018).
 
-**The Synthetic Label Rule.** No design artifact, specimen or demo may show a person's data without the Synthetic Data label in view. Names, phone numbers and places are invented ("สมมุติ", "ทดสอบ", "ตัวอย่าง", 081-000-xxxx).
+**The Synthetic Label Rule.** No design artifact, specimen or demo may show a person's data without the Synthetic Data label in view. Names, phone numbers and places are invented ("สมมุติ", "ทดสอบ", "ตัวอย่าง", 081-000-xxxx). In the running application the label stays in view everywhere except a production deployment past the Real-Data Gate (ADR-0039).
 
 ### Resolved at the sign-off review (2026-12-09)
 - Irreversible actions, such as closing an event, are ink, isolated by space and confirmed; they are never red.

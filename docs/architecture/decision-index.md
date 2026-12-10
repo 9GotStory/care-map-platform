@@ -2,7 +2,7 @@
 
 The 34 architecture decision records of the Care Map replatforming, at the closeout of architecture discovery, which was formally closed on 2026-12-08 (OI-58). Each line states the decision in brief; the ADR itself governs. Open items are listed in `docs/architecture/open-items.md`.
 
-**Statuses:** 38 accepted. ADR-0010 was accepted by the Product Owner's risk acceptance (ADR-0035), not by a legal opinion. Two accepted ADRs describe work that has not started or is not finished: ADR-0017 (template adoption, not started; amended by ADR-0036 to a new repository) and ADR-0018 (real data found on 2026-12-09; remediation of this repository pending, OI-02).
+**Statuses:** 39 accepted. ADR-0010 was accepted by the Product Owner's risk acceptance (ADR-0035), not by a legal opinion. Two accepted ADRs describe work that has not started or is not finished: ADR-0017 (template adoption, not started; amended by ADR-0036 to a new repository) and ADR-0018 (real data found on 2026-12-09; remediation of this repository pending, OI-02).
 
 ## Registry domain
 
@@ -66,6 +66,7 @@ The 34 architecture decision records of the Care Map replatforming, at the close
 | [0034](../adr/0034-three-stage-architecture-sign-off.md) | Sign-off has three stages, so work without real data can proceed while everything touching real data stays gated | Accepted | Provisional, Final and Production Readiness sign-offs. Real data needs legal and privacy approval, production readiness and each specific approval. |
 | [0035](../adr/0035-product-owner-accepts-legal-and-privacy-risk.md) | The Product Owner accepts the legal and privacy risk in place of a written legal opinion | Accepted | Closes OI-08 to OI-10 by risk acceptance; OI-07 and OI-11 to OI-17 still hold; no real data before the other gates. |
 | [0036](../adr/0036-new-platform-starts-in-a-new-repository.md) | The new platform starts in a new repository with a clean history | Accepted | Amends ADR-0017 and ADR-0018: real data in this history; documents move as files; OI-01 to OI-03 no longer gate development. |
+| [0039](../adr/0039-the-synthetic-data-label-turns-off-only-past-the-real-data-gate.md) | The Synthetic Data label turns off only in production past the Real-Data Gate | Accepted | Local and staging refuse `off`; production turns it off only with `REAL_DATA_GATE` naming the Legal and Privacy Approval and the Production Readiness Sign-off records; anything else shows the label. |
 
 ## Related documents
 

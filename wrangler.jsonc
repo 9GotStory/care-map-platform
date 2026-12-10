@@ -17,6 +17,9 @@
   // request is refused (503). Local runs switch on the test adapter in the
   // untracked `.dev.vars` (copy `.dev.vars.example`); tests set it in
   // vitest.worker.config.ts. DEC-025 keeps the test adapter out of this file.
+  // SYNTHETIC_DATA_LABEL stays "on" everywhere: only production may set "off", and
+  // only with REAL_DATA_GATE naming the record of each approval (ADR-0039). The
+  // Operator sets both at the production deployment; they are never set here.
   "vars": {
     "APP_ENV": "unconfigured",
     "SYNTHETIC_DATA_LABEL": "on",
