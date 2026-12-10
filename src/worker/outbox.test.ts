@@ -90,7 +90,7 @@ class ExampleUnavailable extends Error {
 }
 
 /** Things whose handling waits at a gate, so two dispatcher runs can be made to overlap. */
-const gates = new Map<string, () => Promise<void>>();
+const gates = new Map<string, (db: D1Database) => Promise<void>>();
 
 /** A gate that opens once the given number of callers have reached it, or after a second. */
 function barrier(parties: number): () => Promise<void> {
@@ -104,6 +104,30 @@ function barrier(parties: number): () => Promise<void> {
     arrived += 1;
     if (arrived >= parties) open();
     await opened;
+  };
+}
+
+/**
+ * Two runs meet at the gate; the second then fails, but only once the first has
+ * written its effect, so the failure lands on a delivery already delivered.
+ */
+function secondFailsAfterFirstLands(thingId: string): (db: D1Database) => Promise<void> {
+  const gate = barrier(2);
+  let calls = 0;
+  return async (db) => {
+    calls += 1;
+    const call = calls;
+    await gate();
+    if (call === 1) return;
+    for (let tries = 0; tries < 100; tries += 1) {
+      const landed = await db
+        .prepare('SELECT 1 FROM example_note WHERE text = ?')
+        .bind(`recorded ${thingId}`)
+        .first();
+      if (landed) break;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    throw new ExampleUnavailable();
   };
 }
 
@@ -125,7 +149,7 @@ const subscriber: BackendModuleManifest = {
       eventType: 'publisher.thing-recorded',
       handle: async (event, { db }) => {
         const thingId = String(event.payload.thingId);
-        await gates.get(thingId)?.();
+        await gates.get(thingId)?.(db);
         if (thingId.startsWith('F-') && !recovered.has(thingId)) throw new ExampleUnavailable();
         return [
           db
@@ -415,6 +439,36 @@ describe('failed deliveries are reviewable (BEH-012)', () => {
     );
   });
 
+  it('fails, for review, a delivery whose subscriber no longer subscribes', async () => {
+    const occurredAt = '2027-08-01T08:00:00.000Z';
+    const t0 = Date.parse(occurredAt);
+    await post('/api/modules/publisher/things', { thingId: 'S-1' }, { now: () => t0 });
+    const exampleHeld = {
+      read: async () =>
+        new Map([
+          ['publisher', 'activated'],
+          ['example', 'suspended'],
+          ['bystander', 'activated'],
+        ]),
+    };
+    await runScheduler({ now: () => t0, moduleStatuses: exampleHeld });
+
+    const unsubscribed = { ...subscriber, eventSubscriptions: [] };
+    await runScheduler({
+      now: () => t0,
+      modules: [...MODULES, publisher, unsubscribed, bystander],
+    });
+
+    expect(await reviewList(occurredAt)).toEqual([
+      expect.objectContaining({
+        subscriber: 'example',
+        state: 'failed',
+        attempts: 1,
+        lastErrorCode: 'NO_SUBSCRIPTION',
+      }),
+    ]);
+  });
+
   // Characterization: the permission guard came with the list itself.
   it('refuses the list to anyone without the delivery reviewer permission', async () => {
     const response = await get('/api/deliveries');
@@ -459,6 +513,19 @@ describe('handling an event twice does no harm (BEH-013)', () => {
     await Promise.all([runScheduler({ now: () => t0 }), runScheduler({ now: () => t0 })]);
 
     expect((await notes()).filter((note) => note.includes('I-1'))).toEqual(['recorded I-1']);
+    expect(await reviewList(occurredAt)).toEqual([]);
+  });
+
+  it('keeps a delivery delivered when an overlapping run fails on it afterwards', async () => {
+    const occurredAt = '2027-07-02T08:00:00.000Z';
+    const t0 = Date.parse(occurredAt);
+    await post('/api/modules/publisher/things', { thingId: 'I-2' }, { now: () => t0 });
+    gates.set('I-2', secondFailsAfterFirstLands('I-2'));
+
+    await Promise.all([runScheduler({ now: () => t0 }), runScheduler({ now: () => t0 })]);
+    await runScheduler({ now: () => t0 + 60 * 60_000 });
+
+    expect((await notes()).filter((note) => note.includes('I-2'))).toEqual(['recorded I-2']);
     expect(await reviewList(occurredAt)).toEqual([]);
   });
 });

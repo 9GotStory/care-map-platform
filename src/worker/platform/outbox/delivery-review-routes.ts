@@ -8,8 +8,12 @@ import { checkedBody, refuse } from '../http/refusal';
 import { commitChange } from '../transactions';
 import { deliveriesForReview, deliveryState, retryStatement } from './delivery-repository';
 
-/** The actions the delivery review records in the Audit Log. */
-const ACTION = {
+/**
+ * The delivery review's actions as the Audit Log records them. A read of the
+ * list is not recorded when granted, as it holds no personal data; a refused
+ * read is, like every refusal (BEH-006).
+ */
+const REVIEW_ACTION = {
   list: { moduleId: PLATFORM_MODULE_ID, action: 'delivery.list' },
   retry: { moduleId: PLATFORM_MODULE_ID, action: 'delivery.retry' },
 } satisfies Record<string, AuditedAction>;
@@ -23,19 +27,19 @@ const requireReviewer = (action: AuditedAction) =>
  * retrying or failed, with attempts and error code, never the payload.
  */
 export const deliveryReviewRoutes = new Hono<AppEnv>()
-  .get('/', requireReviewer(ACTION.list), async (c) =>
+  .get('/', requireReviewer(REVIEW_ACTION.list), async (c) =>
     c.json({ deliveries: await deliveriesForReview(c.env.DB) }),
   )
   .post(
     '/retry',
-    requireReviewer(ACTION.retry),
-    checkedBody(deliveryRetrySchema, ACTION.retry),
+    requireReviewer(REVIEW_ACTION.retry),
+    checkedBody(deliveryRetrySchema, REVIEW_ACTION.retry),
     zValidator('json', deliveryRetrySchema),
     async (c) => {
       const { eventId, subscriber } = c.req.valid('json');
       const state = await deliveryState(c.env.DB, { eventId, subscriber });
       if (state === undefined) {
-        return refuse(c, ACTION.retry, {
+        return refuse(c, REVIEW_ACTION.retry, {
           code: 'DELIVERY_NOT_FOUND',
           message: 'There is no such delivery',
           status: 404,
@@ -43,7 +47,7 @@ export const deliveryReviewRoutes = new Hono<AppEnv>()
         });
       }
       if (state !== 'failed') {
-        return refuse(c, ACTION.retry, {
+        return refuse(c, REVIEW_ACTION.retry, {
           code: 'DELIVERY_NOT_FAILED',
           message: 'Only a failed delivery can be retried',
           status: 409,
@@ -54,7 +58,7 @@ export const deliveryReviewRoutes = new Hono<AppEnv>()
       await commitChange(c.env.DB, {
         changes: [retryStatement(c.env.DB, { eventId, subscriber }, c.var.now())],
         audit: c.var.audit,
-        entry: { ...ACTION.retry, outcome: 'granted', targetReference: eventId },
+        entry: { ...REVIEW_ACTION.retry, outcome: 'granted', targetReference: eventId },
       });
       return c.json({ ok: true as const });
     },

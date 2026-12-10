@@ -159,6 +159,25 @@ describe('account management screens', () => {
     expect(screen.getAllByRole('checkbox', { name: 'เจ้าหน้าที่ สสอ.' })).toHaveLength(1);
   });
 
+  // Names the set without "เหตุการณ์", which in Care Map means a hazard event (critique F3).
+  it('names the delivery reviewer an account holds, but offers it nowhere to grant', async () => {
+    serve({
+      'GET /api/me': () => Response.json(ADMIN_ME),
+      'GET /api/accounts': () =>
+        Response.json({ accounts: [{ ...STAFF, permissionSets: ['delivery_reviewer'] }] }),
+    });
+    renderAt('/');
+
+    const row = within(await screen.findByRole('table')).getByRole('row', { name: /สมศรี ทดสอบ/ });
+    expect(within(row).getByText('ทบทวนการส่งต่อระหว่างโมดูลที่ค้าง')).toBeInTheDocument();
+
+    renderAt('/accounts/new');
+    await screen.findByRole('checkbox', { name: 'ผู้ดูแลความถูกต้องของทะเบียน' });
+    expect(
+      screen.queryByRole('checkbox', { name: 'ทบทวนการส่งต่อระหว่างโมดูลที่ค้าง' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('asks for a role before sending anything', async () => {
     const calls = serve({ 'GET /api/me': () => Response.json(ADMIN_ME) });
     renderAt('/accounts/new');

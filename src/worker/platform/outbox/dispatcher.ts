@@ -1,6 +1,16 @@
 import type { BackendModuleManifest } from '../modules/manifest';
 import { currentStatuses, type ModuleStatusSource } from '../modules/module-status';
-import type { EventHandler, EventPayload, RecordedEvent } from './outbox';
+import {
+  ALREADY_HANDLED,
+  dueDeliveries,
+  eventsToFanOut,
+  idempotencyRecord,
+  markDelivered,
+  openDeliveries,
+  recordFailedAttempt,
+  type DueDelivery,
+} from './delivery-repository';
+import type { EventHandler } from './outbox';
 
 export interface DispatchContext {
   db: D1Database;
@@ -11,7 +21,7 @@ export interface DispatchContext {
   now: () => number;
 }
 
-/** How many deliveries one run attempts at most. */
+/** How many events one run fans out, and how many deliveries it attempts, at most. */
 const BATCH_LIMIT = 50;
 
 /** A delivery is failed, and waits for review, after this many attempts (BEH-012). */
@@ -19,18 +29,6 @@ export const MAX_ATTEMPTS = 5;
 
 /** The wait after the first failed attempt; each later wait is twice the last. */
 const FIRST_BACKOFF_MS = 60_000;
-
-interface DueDelivery {
-  event_id: string;
-  subscriber: string;
-  attempts: number;
-  event_type: string;
-  schema_version: number;
-  aggregate_id: string;
-  aggregate_version: number;
-  occurred_at: string;
-  payload: string;
-}
 
 /**
  * One run of the dispatcher (ADR-0013), started by the scheduler: opens a
@@ -48,28 +46,20 @@ export async function dispatchDue(context: DispatchContext): Promise<void> {
   );
   const activated = [...statuses].filter(([, status]) => status === 'activated').map(([id]) => id);
   if (activated.length === 0) return;
-  const { results } = await db
-    .prepare(
-      `SELECT d.event_id, d.subscriber, d.attempts, e.event_type, e.schema_version, e.aggregate_id,
-              e.aggregate_version, e.occurred_at, e.payload
-         FROM platform_outbox_delivery d
-         JOIN platform_outbox_event e ON e.event_id = d.event_id
-        WHERE d.state IN ('pending', 'retrying') AND d.next_attempt_at <= ?
-          AND d.subscriber IN (SELECT value FROM json_each(?))
-        ORDER BY d.next_attempt_at, e.occurred_at
-        LIMIT ?`,
-    )
-    .bind(at, JSON.stringify(activated), BATCH_LIMIT)
-    .all<DueDelivery>();
-  for (const due of results) {
-    const handler = handlerFor(context.modules, due.subscriber, due.event_type);
-    if (!handler) continue;
+  const due = await dueDeliveries(db, { at, subscribers: activated, limit: BATCH_LIMIT });
+  for (const delivery of due) {
+    const handler = handlerFor(context.modules, delivery.key.subscriber, delivery.event.eventType);
+    if (!handler) {
+      // Its Module no longer subscribes: no retry can help, so it goes to review at once.
+      await failAttempt(db, delivery, 'NO_SUBSCRIPTION', now(), { final: true });
+      continue;
+    }
     try {
-      await deliver(db, due, handler, at);
+      await deliver(db, delivery, handler, at);
     } catch (error) {
       // A failed attempt stays with this delivery: the change that raised the
       // event and every other delivery are untouched (BEH-012).
-      await recordFailedAttempt(db, due, errorCode(error), now());
+      await failAttempt(db, delivery, errorCode(error), now());
     }
   }
 }
@@ -81,31 +71,21 @@ function errorCode(error: unknown): string {
 }
 
 /** Counts the attempt, then waits longer before the next, or gives up after the last (BEH-012). */
-async function recordFailedAttempt(
+async function failAttempt(
   db: D1Database,
-  due: DueDelivery,
+  delivery: DueDelivery,
   code: string,
   now: number,
+  { final = false } = {},
 ): Promise<void> {
-  const attempts = due.attempts + 1;
-  const state = attempts >= MAX_ATTEMPTS ? 'failed' : 'retrying';
-  const nextAttemptAt = new Date(now + FIRST_BACKOFF_MS * 2 ** (attempts - 1)).toISOString();
-  await db
-    .prepare(
-      `UPDATE platform_outbox_delivery
-          SET state = ?, attempts = ?, next_attempt_at = ?, last_attempt_at = ?, last_error_code = ?
-        WHERE event_id = ? AND subscriber = ?`,
-    )
-    .bind(
-      state,
-      attempts,
-      nextAttemptAt,
-      new Date(now).toISOString(),
-      code,
-      due.event_id,
-      due.subscriber,
-    )
-    .run();
+  const attempts = delivery.attempts + 1;
+  await recordFailedAttempt(db, delivery.key, {
+    state: final || attempts >= MAX_ATTEMPTS ? 'failed' : 'retrying',
+    attempts,
+    nextAttemptAt: new Date(now + FIRST_BACKOFF_MS * 2 ** (attempts - 1)).toISOString(),
+    at: new Date(now).toISOString(),
+    errorCode: code,
+  });
 }
 
 function handlerFor(
@@ -120,74 +100,35 @@ function handlerFor(
 
 async function fanOut({ db, modules, now }: DispatchContext): Promise<void> {
   const at = new Date(now()).toISOString();
-  const { results } = await db
-    .prepare(
-      `SELECT event_id, event_type FROM platform_outbox_event
-        WHERE fanned_out_at IS NULL ORDER BY occurred_at LIMIT ?`,
-    )
-    .bind(BATCH_LIMIT)
-    .all<{ event_id: string; event_type: string }>();
-  for (const event of results) {
-    const subscribers = modules.filter((manifest) =>
-      manifest.eventSubscriptions.some(
-        (subscription) => subscription.eventType === event.event_type,
-      ),
-    );
-    await db.batch([
-      ...subscribers.map((manifest) =>
-        db
-          .prepare(
-            `INSERT OR IGNORE INTO platform_outbox_delivery (event_id, subscriber, state, next_attempt_at)
-             VALUES (?, ?, 'pending', ?)`,
-          )
-          .bind(event.event_id, manifest.moduleId, at),
-      ),
-      db
-        .prepare('UPDATE platform_outbox_event SET fanned_out_at = ? WHERE event_id = ?')
-        .bind(at, event.event_id),
-    ]);
+  for (const event of await eventsToFanOut(db, BATCH_LIMIT)) {
+    const subscribers = modules
+      .filter((manifest) =>
+        manifest.eventSubscriptions.some(
+          (subscription) => subscription.eventType === event.eventType,
+        ),
+      )
+      .map((manifest) => manifest.moduleId);
+    await openDeliveries(db, event.eventId, subscribers, at);
   }
 }
 
+/** The subscriber's effect, its idempotency record and the delivered state: one batch (BEH-013). */
 async function deliver(
   db: D1Database,
-  due: DueDelivery,
+  delivery: DueDelivery,
   handler: EventHandler,
   at: string,
 ): Promise<void> {
-  const event: RecordedEvent = {
-    eventId: due.event_id,
-    eventType: due.event_type,
-    schemaVersion: due.schema_version,
-    aggregateId: due.aggregate_id,
-    aggregateVersion: due.aggregate_version,
-    occurredAt: due.occurred_at,
-    payload: JSON.parse(due.payload) as EventPayload,
-  };
-  const effect = await handler(event, { db });
-  // The idempotency record goes first: if the event was already handled, the batch
-  // fails on it, the effect is not written again and the delivery stays delivered.
+  const effect = await handler(delivery.event, { db });
   await db
     .batch([
-      db
-        .prepare(
-          'INSERT INTO platform_outbox_processed (event_id, subscriber, processed_at) VALUES (?, ?, ?)',
-        )
-        .bind(due.event_id, due.subscriber, at),
+      idempotencyRecord(db, delivery.key, at),
       ...effect,
-      db
-        .prepare(
-          `UPDATE platform_outbox_delivery
-            SET state = 'delivered', attempts = attempts + 1, last_attempt_at = ?, last_error_code = NULL
-          WHERE event_id = ? AND subscriber = ?`,
-        )
-        .bind(at, due.event_id, due.subscriber),
+      markDelivered(db, delivery.key, at),
     ])
     .catch((error: unknown) => {
+      // Another run handled it first: the effect is not written again, and it stays delivered.
       if (ALREADY_HANDLED.test(error instanceof Error ? error.message : String(error))) return;
       throw error;
     });
 }
-
-/** Another run handled the same delivery first and recorded it (BEH-013). */
-const ALREADY_HANDLED = /UNIQUE constraint failed: platform_outbox_processed/;
