@@ -7,6 +7,7 @@ ALTER TABLE platform_user_account ADD COLUMN access_version INTEGER NOT NULL DEF
 
 CREATE TRIGGER platform_user_account_status_changed
 AFTER UPDATE OF status ON platform_user_account
+WHEN OLD.status IS NOT NEW.status
 BEGIN
   UPDATE platform_user_account SET access_version = access_version + 1
    WHERE user_id = NEW.user_id;
@@ -87,7 +88,8 @@ CREATE TABLE platform_grant_request (
   -- The account's version when the request was made; approval is refused once
   -- the account has changed (ADR-0038).
   base_version INTEGER NOT NULL,
-  -- The sign-in an identity request would link, and the email it was checked against.
+  -- The sign-in an identity request would link, and the email it was checked
+  -- against; kept only while the request waits (ADR-0037).
   identity_issuer TEXT,
   identity_subject TEXT,
   identity_email TEXT,
@@ -99,7 +101,10 @@ CREATE TABLE platform_grant_request (
   decided_at TEXT,
   decision_reason TEXT,
   CHECK ((status = 'pending') = (decided_by IS NULL)),
-  CHECK ((kind = 'identity') = (identity_issuer IS NOT NULL AND identity_subject IS NOT NULL))
+  CHECK (status <> 'pending'
+    OR (kind = 'identity') = (identity_issuer IS NOT NULL AND identity_subject IS NOT NULL)),
+  CHECK (status = 'pending'
+    OR (identity_issuer IS NULL AND identity_subject IS NULL AND identity_email IS NULL))
 );
 CREATE UNIQUE INDEX platform_grant_request_one_pending
   ON platform_grant_request (user_id) WHERE status = 'pending';

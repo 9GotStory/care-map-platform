@@ -18,6 +18,7 @@ import {
   PERMISSION_SET_LABEL,
   roleText,
   STATUS_LABEL,
+  timeText,
 } from './labels';
 import {
   accountQueryOptions,
@@ -195,12 +196,6 @@ const REQUEST_KIND_TEXT = {
   identity: 'ผูกการเข้าสู่ระบบเพิ่มกับบัญชีนี้',
 } as const;
 
-const requestedAtFormat = new Intl.DateTimeFormat('th-TH', {
-  dateStyle: 'medium',
-  timeStyle: 'short',
-  timeZone: 'Asia/Bangkok',
-});
-
 /** A grant waiting for another System Administrator's decision (ADR-0038). */
 function GrantRequestSection({
   account,
@@ -273,8 +268,7 @@ function GrantRequestSection({
           </>
         )}
         <p className="mt-2 text-sm text-mute tabular-nums">
-          ขอโดย {request.requestedBy.displayName} เมื่อ{' '}
-          {requestedAtFormat.format(new Date(request.requestedAt))}
+          ขอโดย {request.requestedBy.displayName} เมื่อ {timeText(request.requestedAt)}
         </p>
         <p className="mt-1">{request.reason}</p>
       </div>

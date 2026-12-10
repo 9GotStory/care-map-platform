@@ -1,4 +1,5 @@
 import type { Access } from '@shared/schemas/access';
+import { signInReference } from './sign-in-reference';
 /**
  * What a request asks for: a change of access, reactivating a suspended account,
  * or linking a further sign-in to an account that holds a guarded grant.
@@ -66,6 +67,13 @@ interface GrantRequestBase {
 export type GrantRequest = GrantRequestBase &
   ({ kind: 'access' | 'reactivation' } | { kind: 'identity'; identity: RequestedIdentity });
 
+const REQUEST_SELECT = `
+  SELECT r.request_id, r.status, r.kind, r.proposed_access, r.base_version, r.identity_issuer,
+         r.identity_subject, r.identity_email, r.reason, r.requested_by,
+         a.display_name AS requested_by_name, r.requested_at
+    FROM platform_grant_request r
+    JOIN platform_user_account a ON a.user_id = r.requested_by`;
+
 /**
  * One of the account's requests, with who asked: the one still waiting, or the
  * one with this ID, whatever its status.
@@ -75,19 +83,13 @@ export async function findGrantRequest(
   userId: string,
   which: 'pending' | { requestId: string },
 ): Promise<GrantRequest | undefined> {
-  const [condition, value] =
-    which === 'pending' ? ["r.status = 'pending'", null] : ['r.request_id = ?', which.requestId];
-  const statement = db.prepare(
-    `SELECT r.request_id, r.status, r.kind, r.proposed_access, r.base_version, r.identity_issuer,
-            r.identity_subject, r.identity_email, r.reason, r.requested_by,
-            a.display_name AS requested_by_name, r.requested_at
-       FROM platform_grant_request r
-       JOIN platform_user_account a ON a.user_id = r.requested_by
-      WHERE r.user_id = ? AND ${condition}`,
-  );
-  const row = await (
-    value === null ? statement.bind(userId) : statement.bind(userId, value)
-  ).first<{
+  const statement =
+    which === 'pending'
+      ? db.prepare(`${REQUEST_SELECT} WHERE r.user_id = ? AND r.status = 'pending'`).bind(userId)
+      : db
+          .prepare(`${REQUEST_SELECT} WHERE r.user_id = ? AND r.request_id = ?`)
+          .bind(userId, which.requestId);
+  const row = await statement.first<{
     request_id: string;
     status: GrantRequestStatus;
     kind: GrantRequestKind;
@@ -124,6 +126,28 @@ export async function findGrantRequest(
     : { ...base, kind: row.kind };
 }
 
+/**
+ * What a System Administrator sees of a waiting request: what it would do, who
+ * asked, when and why, and for a sign-in its reference, never its subject.
+ */
+export async function grantRequestView(request: GrantRequest) {
+  return {
+    requestId: request.requestId,
+    kind: request.kind,
+    proposedAccess: request.proposedAccess,
+    reason: request.reason,
+    requestedBy: request.requestedBy,
+    requestedAt: request.requestedAt,
+    ...(request.kind === 'identity' && {
+      identity: {
+        issuer: request.identity.issuer,
+        signInReference: await signInReference(request.identity),
+        email: request.identity.email,
+      },
+    }),
+  };
+}
+
 /** The accounts that have a request waiting. */
 export async function accountsWithPendingGrantRequest(db: D1Database): Promise<Set<string>> {
   const { results } = await db
@@ -140,7 +164,8 @@ export interface GrantDecisionRecord {
 }
 
 /**
- * Closes the request with its decision; part of one atomic change. If the request
+ * Closes the request with its decision, dropping its copy of any requested
+ * sign-in (ADR-0037); part of one atomic change. If the request
  * was decided meanwhile, the database aborts the whole change (migration 0004).
  */
 export function decideGrantStatement(
@@ -151,7 +176,8 @@ export function decideGrantStatement(
   return db
     .prepare(
       `UPDATE platform_grant_request
-          SET status = ?, decided_by = ?, decided_at = ?, decision_reason = ?
+          SET status = ?, decided_by = ?, decided_at = ?, decision_reason = ?,
+              identity_issuer = NULL, identity_subject = NULL, identity_email = NULL
         WHERE request_id = ?`,
     )
     .bind(outcome, decision.decidedBy, decision.decidedAt, decision.reason, decision.requestId);

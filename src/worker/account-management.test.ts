@@ -699,7 +699,7 @@ describe('the two-person rule for System Administrator and Audit Viewer', () => 
       { requestId: seen, reason: 'อนุมัติคำขอดูบันทึก' },
     );
     expect(approved.status).toBe(409);
-    expect(await errorCode(approved)).toBe('REQUEST_STALE');
+    expect(await errorCode(approved)).toBe('REQUEST_DECIDED');
     const me = (await (await call(person, 'GET', '/api/me')).json()) as { roles: unknown[] };
     expect(me.roles).not.toContainEqual({ role: 'system_administrator' });
   });
@@ -792,6 +792,65 @@ describe('the two-person rule for System Administrator and Audit Viewer', () => 
     // so the approval must then have found the account changed.
     expect([approved.status, linked.status]).not.toEqual([200, 201]);
     expect([200, 409]).toContain(approved.status);
+  });
+
+  it('keeps a request standing when a status change changes nothing', async () => {
+    const userId = await createAccount('test|two-person-19');
+    await call(ADMIN, 'PUT', `/api/accounts/${userId}/access`, asAuditor);
+    await call(ADMIN, 'PUT', `/api/accounts/${userId}/status`, {
+      status: 'approved',
+      reason: 'ยืนยันสถานะเดิม',
+    });
+
+    const approved = await call(
+      SECOND_ADMIN,
+      'POST',
+      `/api/accounts/${userId}/grant-request/approve`,
+      { requestId: await waitingRequestId(ADMIN, userId), reason: 'อนุมัติ' },
+    );
+    expect(approved.status).toBe(200);
+  });
+
+  it('keeps no copy of a requested sign-in once the request is decided', async () => {
+    const userId = '0b9f6a2e-0000-4000-8000-0000000000af';
+    await seedAccount(env.DB, {
+      userId,
+      displayName: 'ผู้ดูแลระบบคนที่เจ็ด ทดสอบ',
+      status: 'approved',
+      issuer: 'test',
+      subject: 'two-person-20',
+      roles: [{ role: 'system_administrator' }],
+    });
+    const phone = 'test|two-person-20-phone|new@example.test';
+    await call(ADMIN, 'POST', `/api/accounts/${userId}/identities`, {
+      signInReference: await referenceOf(phone),
+      email: 'new@example.test',
+      reason: 'เปลี่ยนโทรศัพท์',
+    });
+    await call(SECOND_ADMIN, 'POST', `/api/accounts/${userId}/grant-request/reject`, {
+      requestId: await waitingRequestId(ADMIN, userId),
+      reason: 'ไม่ใช่โทรศัพท์ของผู้ใช้',
+    });
+
+    // Retention is the behaviour under test (ADR-0037), so it is read where it is kept.
+    const kept = await env.DB.prepare(
+      `SELECT identity_issuer, identity_subject, identity_email
+         FROM platform_grant_request WHERE user_id = ?`,
+    )
+      .bind(userId)
+      .first();
+    expect(kept).toEqual({ identity_issuer: null, identity_subject: null, identity_email: null });
+  });
+
+  it('lets only one of two racing requests wait, and refuses the other as pending', async () => {
+    const userId = await createAccount('test|two-person-21');
+    const [first, second] = await Promise.all([
+      call(ADMIN, 'PUT', `/api/accounts/${userId}/access`, asAuditor),
+      call(SECOND_ADMIN, 'PUT', `/api/accounts/${userId}/access`, asAuditor),
+    ]);
+
+    expect([first.status, second.status].sort()).toEqual([202, 409]);
+    expect(await errorCode(first.status === 409 ? first : second)).toBe('REQUEST_PENDING');
   });
 
   it('gives the grant once another System Administrator approves the request', async () => {

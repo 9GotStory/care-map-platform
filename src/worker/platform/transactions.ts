@@ -12,11 +12,12 @@ export class ChangeRefusedError extends Error {
   constructor(
     readonly code: string,
     message: string,
-    readonly status: 409,
     cause: unknown,
   ) {
     super(message, { cause });
   }
+
+  readonly status = 409;
 }
 
 /** A database refusal the caller expects, matched on the error it raises. */
@@ -51,7 +52,7 @@ export async function commitChange(db: D1Database, change: Change): Promise<void
     const refusal = change.refusals?.find((expected) => expected.matches.test(message));
     if (refusal) {
       await change.audit.record({ ...change.entry, outcome: 'refused', reason: refusal.code });
-      throw new ChangeRefusedError(refusal.code, refusal.message, 409, error);
+      throw new ChangeRefusedError(refusal.code, refusal.message, error);
     }
     // The attempt is recorded as failed when the Audit Log can still be written;
     // when it cannot, nothing more can be recorded and the change stays unsaved.

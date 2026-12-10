@@ -22,14 +22,14 @@ ADR-0009 says a System Administrator cannot give themselves access to health dat
   - Nobody decides a request about their own account.
   - A decision names the request it decides. A request withdrawn and replaced while the page was open is not decided in its place.
   - The page shows what the request would do. A request to link a sign-in shows that sign-in's reference and the email it was checked against.
-- **A decision is final.** The database refuses to decide a request twice, and aborts the whole batch that tries. So when an approval and a rejection race, only one takes effect.
+- **A decision is final.** The database refuses to decide a request twice, and aborts the whole batch that tries. So when an approval and a rejection race, only one takes effect. The other is told the request is already decided (`REQUEST_DECIDED`).
 - **A request that has gone stale cannot be approved** (`REQUEST_STALE`). It is stale when any of these has happened since it was made:
-  - the account's status, roles, permission sets or linked sign-ins have changed;
+  - the account's status, roles, permission sets or linked sign-ins have changed (a status update that changes nothing does not count);
   - the one who asked is no longer an approved System Administrator;
   - the sign-in it would link has been linked elsewhere.
 
   It can only be rejected, and then asked again. Every change to an account moves its version on, through database triggers. The approving batch itself checks the version and the requester's standing, so nothing can land between the check and the change.
-- **The account is not frozen.** While a request waits, changes that give no guarded grant take effect at once, the removal of a guarded grant included (ADR-0020). Suspension is always possible. Such a change makes the waiting request stale. An account has one waiting request at a time (`REQUEST_PENDING`).
+- **The account is not frozen.** While a request waits, changes that give no guarded grant take effect at once, the removal of a guarded grant included (ADR-0020). Suspension is always possible. Such a change makes the waiting request stale. An account has one waiting request at a time (`REQUEST_PENDING`), and the database holds to this when two requests race.
 - **Creating an account** with a guarded grant is refused (`GRANT_NEEDS_APPROVAL`). The account is created first, and the grant is then requested.
 - **The first System Administrators** are set by the Operator outside the application: a seed applied under the Operator's approval (ADR-0034). The application never waives the rule, not even when only one System Administrator exists.
 - The Audit Log records the request, the approval and the rejection, each with its actor and reason.
@@ -46,5 +46,6 @@ ADR-0009 says a System Administrator cannot give themselves access to health dat
 
 - A district needs at least two System Administrators to give or restore a guarded grant. Before then, the Operator sets the first ones up.
 - Requests do not expire. A waiting request stays until someone decides it.
+- A request to link a sign-in keeps a copy of that sign-in only while it waits. Deciding it drops the copy, as ADR-0037 asks for unapproved sign-ins. Because requests do not expire, a request nobody decides keeps that copy beyond seven days.
 - The account list marks an account whose request waits. Its page shows what was asked, by whom, when and why.
-- Rule BEH-053 covers this decision.
+- Rule BEH-070 covers this decision.
