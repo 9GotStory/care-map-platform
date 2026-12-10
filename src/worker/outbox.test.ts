@@ -1,0 +1,540 @@
+import { createExecutionContext, createScheduledController } from 'cloudflare:test';
+import { env } from 'cloudflare:workers';
+import { Hono } from 'hono';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { createApp, type AppDependencies, type AppEnv } from './app';
+import { MODULES } from './modules';
+import type { BackendModuleManifest } from './platform/modules/manifest';
+import { commitChange } from './platform/transactions';
+import { createScheduledHandler } from './scheduled';
+import { seedAccount } from './test/accounts';
+import { exampleModule } from './test/example-module';
+import worker from './index';
+
+const BASE = 'https://caremap.test';
+const HEADERS = {
+  'X-Test-Identity': 'test|outbox-staff',
+  Origin: BASE,
+  'X-Care-Map-Request': '1',
+  'content-type': 'application/json',
+};
+const REVIEWER = { ...HEADERS, 'X-Test-Identity': 'test|delivery-reviewer' };
+
+/**
+ * A test Module standing in for one that changes its own data and announces it.
+ * Its table is created by the test, as the Module's own migration would.
+ */
+const publisher: BackendModuleManifest = {
+  ...exampleModule,
+  moduleId: 'publisher',
+  ownedTables: { prefix: 'publisher_', tables: ['publisher_thing'] },
+  permissions: { namespace: 'publisher', actions: [] },
+  routes: new Hono<AppEnv>()
+    .post('/things', async (c) => {
+      const { thingId } = await c.req.json<{ thingId: string }>();
+      await commitChange(c.env.DB, {
+        changes: [
+          c.env.DB.prepare('INSERT INTO publisher_thing (thing_id, version) VALUES (?, 1)').bind(
+            thingId,
+          ),
+        ],
+        events: [
+          c.var.outbox.event({
+            eventType: 'publisher.thing-recorded',
+            schemaVersion: 1,
+            aggregateId: thingId,
+            aggregateVersion: 1,
+            payload: { thingId },
+          }),
+        ],
+        audit: c.var.audit,
+        entry: { action: 'thing.record', moduleId: 'publisher', outcome: 'granted' },
+      });
+      return c.json({ ok: true });
+    })
+    .post('/things/:thingId/revise', async (c) => {
+      const thingId = c.req.param('thingId');
+      const { expectedVersion } = await c.req.json<{ expectedVersion: number }>();
+      // Optimistic concurrency: a stale version matches no row and changes nothing.
+      await commitChange(c.env.DB, {
+        changes: [
+          c.env.DB.prepare(
+            'UPDATE publisher_thing SET version = version + 1 WHERE thing_id = ? AND version = ?',
+          ).bind(thingId, expectedVersion),
+        ],
+        events: [
+          c.var.outbox.event({
+            eventType: 'publisher.thing-revised',
+            schemaVersion: 1,
+            aggregateId: thingId,
+            aggregateVersion: expectedVersion + 1,
+            payload: { thingId },
+          }),
+        ],
+        audit: c.var.audit,
+        entry: { action: 'thing.revise', moduleId: 'publisher', outcome: 'granted' },
+      });
+      return c.json({ ok: true });
+    })
+    .get('/things/:thingId', async (c) => {
+      const row = await c.env.DB.prepare('SELECT version FROM publisher_thing WHERE thing_id = ?')
+        .bind(c.req.param('thingId'))
+        .first<{ version: number }>();
+      return row ? c.json(row) : c.json({ error: 'not found' }, 404);
+    }),
+};
+
+/** A handler failure as a Module reports it: a code, never data. */
+class ExampleUnavailable extends Error {
+  readonly code = 'EXAMPLE_UNAVAILABLE';
+}
+
+/** Things whose handling waits at a gate, so two dispatcher runs can be made to overlap. */
+const gates = new Map<string, (db: D1Database) => Promise<void>>();
+
+/** A gate that opens once the given number of callers have reached it, or after a second. */
+function barrier(parties: number): () => Promise<void> {
+  let arrived = 0;
+  let open: () => void = () => undefined;
+  const opened = new Promise<void>((resolve) => {
+    open = resolve;
+    setTimeout(resolve, 1_000);
+  });
+  return async () => {
+    arrived += 1;
+    if (arrived >= parties) open();
+    await opened;
+  };
+}
+
+/**
+ * Two runs meet at the gate; the second then fails, but only once the first has
+ * written its effect, so the failure lands on a delivery already delivered.
+ */
+function secondFailsAfterFirstLands(thingId: string): (db: D1Database) => Promise<void> {
+  const gate = barrier(2);
+  let calls = 0;
+  return async (db) => {
+    calls += 1;
+    const call = calls;
+    await gate();
+    if (call === 1) return;
+    for (let tries = 0; tries < 100; tries += 1) {
+      const landed = await db
+        .prepare('SELECT 1 FROM example_note WHERE text = ?')
+        .bind(`recorded ${thingId}`)
+        .first();
+      if (landed) break;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    throw new ExampleUnavailable();
+  };
+}
+
+/** Things named F- the example Module has stopped failing on, as if its fault were fixed. */
+const recovered = new Set<string>();
+
+/** The example Module, subscribed: it notes each thing recorded, and fails on things named F-. */
+const subscriber: BackendModuleManifest = {
+  ...exampleModule,
+  ownedTables: { prefix: 'example_', tables: ['example_note'] },
+  routes: new Hono<AppEnv>().get('/notes', async (c) => {
+    const { results } = await c.env.DB.prepare('SELECT text FROM example_note ORDER BY text').all<{
+      text: string;
+    }>();
+    return c.json({ notes: results.map((row) => row.text) });
+  }),
+  eventSubscriptions: [
+    {
+      eventType: 'publisher.thing-recorded',
+      handle: async (event, { db }) => {
+        const thingId = String(event.payload.thingId);
+        await gates.get(thingId)?.(db);
+        if (thingId.startsWith('F-') && !recovered.has(thingId)) throw new ExampleUnavailable();
+        return [
+          db
+            .prepare('INSERT INTO example_note (note_id, text) VALUES (?, ?)')
+            .bind(crypto.randomUUID(), `recorded ${String(event.payload.thingId)}`),
+        ];
+      },
+    },
+    {
+      eventType: 'publisher.thing-revised',
+      handle: async (event, { db }) => [
+        db
+          .prepare('INSERT INTO example_note (note_id, text) VALUES (?, ?)')
+          .bind(
+            crypto.randomUUID(),
+            `revised ${String(event.payload.thingId)} v${event.aggregateVersion}`,
+          ),
+      ],
+    },
+  ],
+};
+
+/** A second subscriber to the same event, which never fails. */
+const bystander: BackendModuleManifest = {
+  ...exampleModule,
+  moduleId: 'bystander',
+  ownedTables: { prefix: 'bystander_', tables: ['bystander_seen'] },
+  permissions: { namespace: 'bystander', actions: [] },
+  routes: new Hono<AppEnv>().get('/seen', async (c) => {
+    const { results } = await c.env.DB.prepare(
+      'SELECT thing_id FROM bystander_seen ORDER BY thing_id',
+    ).all<{ thing_id: string }>();
+    return c.json({ seen: results.map((row) => row.thing_id) });
+  }),
+  eventSubscriptions: [
+    {
+      eventType: 'publisher.thing-recorded',
+      handle: async (event, { db }) => [
+        db
+          .prepare('INSERT INTO bystander_seen (thing_id) VALUES (?)')
+          .bind(String(event.payload.thingId)),
+      ],
+    },
+  ],
+};
+
+const MODULES_UNDER_TEST = [...MODULES, publisher, subscriber, bystander];
+
+const dependencies = (extra: AppDependencies = {}): AppDependencies => ({
+  modules: MODULES_UNDER_TEST,
+  moduleStatuses: {
+    read: async () =>
+      new Map([
+        ['publisher', 'activated'],
+        ['example', 'activated'],
+        ['bystander', 'activated'],
+      ]),
+  },
+  ...extra,
+});
+
+function post(
+  path: string,
+  body: unknown,
+  extra: AppDependencies = {},
+  headers: Record<string, string> = HEADERS,
+) {
+  return createApp(dependencies(extra)).request(
+    `${BASE}${path}`,
+    { method: 'POST', headers, body: JSON.stringify(body) },
+    env,
+  );
+}
+
+function get(path: string, headers: Record<string, string> = HEADERS) {
+  return createApp(dependencies()).request(`${BASE}${path}`, { headers }, env);
+}
+
+interface ListedDelivery {
+  eventId: string;
+  eventType: string;
+  subscriber: string;
+  state: string;
+  attempts: number;
+  lastErrorCode: string | null;
+  occurredAt: string;
+  lastAttemptAt: string | null;
+}
+
+/** The deliveries listed for review that belong to events which occurred at the given time. */
+async function reviewList(occurredAt: string): Promise<ListedDelivery[]> {
+  const response = await get('/api/deliveries', REVIEWER);
+  expect(response.status).toBe(200);
+  const { deliveries } = (await response.json()) as { deliveries: ListedDelivery[] };
+  return deliveries.filter((delivery) => delivery.occurredAt === occurredAt);
+}
+
+async function notes(): Promise<string[]> {
+  return ((await (await get('/api/modules/example/notes')).json()) as { notes: string[] }).notes;
+}
+
+async function seenByBystander(): Promise<string[]> {
+  return ((await (await get('/api/modules/bystander/seen')).json()) as { seen: string[] }).seen;
+}
+
+/** One run of the scheduler, as the cron trigger starts it. */
+async function runScheduler(extra: AppDependencies = {}): Promise<void> {
+  await createScheduledHandler(dependencies(extra))(
+    createScheduledController(),
+    env,
+    createExecutionContext(),
+  );
+}
+
+beforeAll(async () => {
+  await env.DB.batch([
+    env.DB.prepare(
+      'CREATE TABLE publisher_thing (thing_id TEXT PRIMARY KEY, version INTEGER NOT NULL)',
+    ),
+    env.DB.prepare('CREATE TABLE example_note (note_id TEXT PRIMARY KEY, text TEXT NOT NULL)'),
+    env.DB.prepare('CREATE TABLE bystander_seen (thing_id TEXT PRIMARY KEY)'),
+  ]);
+  await seedAccount(env.DB, {
+    userId: '0b9f6a2e-0000-4000-8000-0000000000f1',
+    displayName: 'ผู้บันทึก ทดสอบ',
+    status: 'approved',
+    issuer: 'test',
+    subject: 'outbox-staff',
+  });
+  await seedAccount(env.DB, {
+    userId: '0b9f6a2e-0000-4000-8000-0000000000f2',
+    displayName: 'ผู้ทบทวนการส่ง ทดสอบ',
+    status: 'approved',
+    issuer: 'test',
+    subject: 'delivery-reviewer',
+    permissionSets: ['delivery_reviewer'],
+  });
+});
+
+describe('a Domain Event is recorded with its change (BEH-011)', () => {
+  it('reaches its subscriber when the scheduler runs', async () => {
+    expect((await post('/api/modules/publisher/things', { thingId: 'T-1' })).status).toBe(200);
+    expect(await notes()).toEqual([]);
+
+    await runScheduler();
+
+    expect(await notes()).toEqual(['recorded T-1']);
+  });
+
+  it('records no event when a conditional update matches no row', async () => {
+    await post('/api/modules/publisher/things', { thingId: 'T-2' });
+    await post('/api/modules/publisher/things/T-2/revise', { expectedVersion: 7 });
+    await post('/api/modules/publisher/things/T-2/revise', { expectedVersion: 1 });
+
+    await runScheduler();
+
+    expect((await notes()).filter((note) => note.includes('T-2'))).toEqual([
+      'recorded T-2',
+      'revised T-2 v2',
+    ]);
+  });
+
+  // Characterization: the batch was already atomic before the outbox existed.
+  it('records neither the change nor its event when the audit entry cannot be written (BEH-048)', async () => {
+    const brokenSink = {
+      statementFor: (db: D1Database) => db.prepare('INSERT INTO no_such_audit_table VALUES (1)'),
+    };
+    const response = await post(
+      '/api/modules/publisher/things',
+      { thingId: 'T-3' },
+      { auditSink: brokenSink },
+    );
+    expect(response.status).toBe(503);
+
+    await runScheduler();
+
+    expect((await notes()).filter((note) => note.includes('T-3'))).toEqual([]);
+    // The change itself was not saved either: the same thing can still be recorded.
+    expect((await post('/api/modules/publisher/things', { thingId: 'T-3' })).status).toBe(200);
+  });
+});
+
+describe('delivery is isolated from the change and from other subscribers (BEH-012)', () => {
+  it("keeps the change, and still delivers to others, when the example Module's handler fails", async () => {
+    expect((await post('/api/modules/publisher/things', { thingId: 'F-1' })).status).toBe(200);
+
+    await runScheduler();
+
+    expect(await (await get('/api/modules/publisher/things/F-1')).json()).toEqual({ version: 1 });
+    expect(await seenByBystander()).toContain('F-1');
+    expect((await notes()).filter((note) => note.includes('F-1'))).toEqual([]);
+  });
+});
+
+describe('failed deliveries are reviewable (BEH-012)', () => {
+  it('lists a failing delivery with its attempts and error code, never its payload', async () => {
+    const t0 = Date.parse('2027-03-01T08:00:00.000Z');
+    await post('/api/modules/publisher/things', { thingId: 'F-2' }, { now: () => t0 });
+
+    await runScheduler({ now: () => t0 });
+
+    expect(await reviewList('2027-03-01T08:00:00.000Z')).toEqual([
+      {
+        eventId: expect.any(String),
+        eventType: 'publisher.thing-recorded',
+        subscriber: 'example',
+        state: 'retrying',
+        attempts: 1,
+        lastErrorCode: 'EXAMPLE_UNAVAILABLE',
+        occurredAt: '2027-03-01T08:00:00.000Z',
+        lastAttemptAt: '2027-03-01T08:00:00.000Z',
+      },
+    ]);
+  });
+
+  it('retries with backoff and gives up as failed after five attempts', async () => {
+    const occurredAt = '2027-04-01T08:00:00.000Z';
+    const t0 = Date.parse(occurredAt);
+    const minutes = (n: number) => t0 + n * 60_000;
+    await post('/api/modules/publisher/things', { thingId: 'F-3' }, { now: () => t0 });
+    const attemptsAt = async (at: number) => {
+      await runScheduler({ now: () => at });
+      return (await reviewList(occurredAt)).map(({ state, attempts }) => ({ state, attempts }));
+    };
+
+    expect(await attemptsAt(t0)).toEqual([{ state: 'retrying', attempts: 1 }]);
+    // Each wait is twice the last: 1, 2, 4, then 8 minutes.
+    expect(await attemptsAt(minutes(0.5))).toEqual([{ state: 'retrying', attempts: 1 }]);
+    expect(await attemptsAt(minutes(1))).toEqual([{ state: 'retrying', attempts: 2 }]);
+    expect(await attemptsAt(minutes(2.5))).toEqual([{ state: 'retrying', attempts: 2 }]);
+    expect(await attemptsAt(minutes(3))).toEqual([{ state: 'retrying', attempts: 3 }]);
+    expect(await attemptsAt(minutes(7))).toEqual([{ state: 'retrying', attempts: 4 }]);
+    expect(await attemptsAt(minutes(15))).toEqual([{ state: 'failed', attempts: 5 }]);
+    expect(await attemptsAt(minutes(600))).toEqual([{ state: 'failed', attempts: 5 }]);
+  });
+
+  it('lets the reviewer retry a failed delivery, which is then delivered', async () => {
+    const occurredAt = '2027-05-01T08:00:00.000Z';
+    const t0 = Date.parse(occurredAt);
+    await post('/api/modules/publisher/things', { thingId: 'F-4' }, { now: () => t0 });
+    for (const minute of [0, 1, 3, 7, 15]) await runScheduler({ now: () => t0 + minute * 60_000 });
+    const [failed] = await reviewList(occurredAt);
+    expect(failed).toMatchObject({ state: 'failed', attempts: 5 });
+
+    recovered.add('F-4');
+    const retry = await post(
+      '/api/deliveries/retry',
+      { eventId: failed?.eventId, subscriber: 'example' },
+      { now: () => t0 + 60 * 60_000 },
+      REVIEWER,
+    );
+    expect(retry.status).toBe(200);
+    await runScheduler({ now: () => t0 + 60 * 60_000 });
+
+    expect(await notes()).toContain('recorded F-4');
+    expect(await reviewList(occurredAt)).toEqual([]);
+  });
+
+  it('refuses to retry a delivery that has not failed, or does not exist', async () => {
+    const occurredAt = '2027-06-01T08:00:00.000Z';
+    const t0 = Date.parse(occurredAt);
+    await post('/api/modules/publisher/things', { thingId: 'F-5' }, { now: () => t0 });
+    await runScheduler({ now: () => t0 });
+    const [retrying] = await reviewList(occurredAt);
+    expect(retrying).toMatchObject({ state: 'retrying' });
+
+    const notFailed = await post(
+      '/api/deliveries/retry',
+      { eventId: retrying?.eventId, subscriber: 'example' },
+      {},
+      REVIEWER,
+    );
+    expect(notFailed.status).toBe(409);
+    expect(((await notFailed.json()) as { error: { code: string } }).error.code).toBe(
+      'DELIVERY_NOT_FAILED',
+    );
+
+    const unknown = await post(
+      '/api/deliveries/retry',
+      { eventId: retrying?.eventId, subscriber: 'bystander-nobody' },
+      {},
+      REVIEWER,
+    );
+    expect(unknown.status).toBe(404);
+    expect(((await unknown.json()) as { error: { code: string } }).error.code).toBe(
+      'DELIVERY_NOT_FOUND',
+    );
+  });
+
+  it('fails, for review, a delivery whose subscriber no longer subscribes', async () => {
+    const occurredAt = '2027-08-01T08:00:00.000Z';
+    const t0 = Date.parse(occurredAt);
+    await post('/api/modules/publisher/things', { thingId: 'S-1' }, { now: () => t0 });
+    const exampleHeld = {
+      read: async () =>
+        new Map([
+          ['publisher', 'activated'],
+          ['example', 'suspended'],
+          ['bystander', 'activated'],
+        ]),
+    };
+    await runScheduler({ now: () => t0, moduleStatuses: exampleHeld });
+
+    const unsubscribed = { ...subscriber, eventSubscriptions: [] };
+    await runScheduler({
+      now: () => t0,
+      modules: [...MODULES, publisher, unsubscribed, bystander],
+    });
+
+    expect(await reviewList(occurredAt)).toEqual([
+      expect.objectContaining({
+        subscriber: 'example',
+        state: 'failed',
+        attempts: 1,
+        lastErrorCode: 'NO_SUBSCRIPTION',
+      }),
+    ]);
+  });
+
+  // Characterization: the permission guard came with the list itself.
+  it('refuses the list to anyone without the delivery reviewer permission', async () => {
+    const response = await get('/api/deliveries');
+    expect(response.status).toBe(403);
+    expect(((await response.json()) as { error: { code: string } }).error.code).toBe('FORBIDDEN');
+  });
+});
+
+describe('a Module that is not Activated receives nothing (BEH-008)', () => {
+  it('holds its deliveries as pending, unknown status included, until it is Activated', async () => {
+    const statuses = (example: string) => ({
+      read: async () =>
+        new Map([
+          ['publisher', 'activated'],
+          ['example', example],
+          ['bystander', 'activated'],
+        ]),
+    });
+    await post('/api/modules/publisher/things', { thingId: 'H-1' });
+
+    await runScheduler({ moduleStatuses: statuses('suspended') });
+    await runScheduler({ moduleStatuses: statuses('no-such-status') });
+    await runScheduler({
+      moduleStatuses: { read: () => Promise.reject(new Error('status unreadable')) },
+    });
+
+    expect((await notes()).filter((note) => note.includes('H-1'))).toEqual([]);
+
+    await runScheduler({ moduleStatuses: statuses('activated') });
+
+    expect((await notes()).filter((note) => note.includes('H-1'))).toEqual(['recorded H-1']);
+  });
+});
+
+describe('handling an event twice does no harm (BEH-013)', () => {
+  it('writes the effect once when two dispatcher runs deliver the same event', async () => {
+    const occurredAt = '2027-07-01T08:00:00.000Z';
+    const t0 = Date.parse(occurredAt);
+    await post('/api/modules/publisher/things', { thingId: 'I-1' }, { now: () => t0 });
+    gates.set('I-1', barrier(2));
+
+    await Promise.all([runScheduler({ now: () => t0 }), runScheduler({ now: () => t0 })]);
+
+    expect((await notes()).filter((note) => note.includes('I-1'))).toEqual(['recorded I-1']);
+    expect(await reviewList(occurredAt)).toEqual([]);
+  });
+
+  it('keeps a delivery delivered when an overlapping run fails on it afterwards', async () => {
+    const occurredAt = '2027-07-02T08:00:00.000Z';
+    const t0 = Date.parse(occurredAt);
+    await post('/api/modules/publisher/things', { thingId: 'I-2' }, { now: () => t0 });
+    gates.set('I-2', secondFailsAfterFirstLands('I-2'));
+
+    await Promise.all([runScheduler({ now: () => t0 }), runScheduler({ now: () => t0 })]);
+    await runScheduler({ now: () => t0 + 60 * 60_000 });
+
+    expect((await notes()).filter((note) => note.includes('I-2'))).toEqual(['recorded I-2']);
+    expect(await reviewList(occurredAt)).toEqual([]);
+  });
+});
+
+describe('the scheduler port', () => {
+  it("is the deployed Worker's cron entry, which runs the dispatcher", async () => {
+    await expect(
+      worker.scheduled?.(createScheduledController(), env, createExecutionContext()),
+    ).resolves.toBeUndefined();
+    expect(worker.scheduled).toBeTypeOf('function');
+  });
+});

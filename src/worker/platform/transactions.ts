@@ -32,7 +32,7 @@ export interface Change {
   changes: D1PreparedStatement[];
   audit: AuditLog;
   entry: AuditEntryInput;
-  /** Outbox events, once the outbox exists (ticket #11). */
+  /** Outbox events describing the last statement of `changes`, from `Outbox.event` (ADR-0013). */
   events?: D1PreparedStatement[];
   /** Refusals the database may raise, recorded and answered as refusals, not failures. */
   refusals?: ExpectedRefusal[];
@@ -46,7 +46,8 @@ export interface Change {
 export async function commitChange(db: D1Database, change: Change): Promise<void> {
   const auditStatement = change.audit.statement(change.entry);
   try {
-    await db.batch([...change.changes, auditStatement, ...(change.events ?? [])]);
+    // Each event follows the change it describes, so it is written only if that change was.
+    await db.batch([...change.changes, ...(change.events ?? []), auditStatement]);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     const refusal = change.refusals?.find((expected) => expected.matches.test(message));

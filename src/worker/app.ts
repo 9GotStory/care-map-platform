@@ -32,6 +32,8 @@ import { bypassesAccessPolicy, failsCsrfCheck } from './platform/http/request-gu
 import { ChangeNotSavedError, ChangeRefusedError } from './platform/transactions';
 import { readConfiguration, type PlatformConfiguration } from './platform/configuration';
 import { writeOperationalLog } from './platform/operational-log';
+import { Outbox } from './platform/outbox/outbox';
+import { deliveryReviewRoutes } from './platform/outbox/delivery-review-routes';
 import { checkDatabaseHealth } from './repositories/database-health';
 import { MODULES } from './modules';
 import { validateManifests, type BackendModuleManifest } from './platform/modules/manifest';
@@ -143,6 +145,7 @@ const signedIn = (dependencies: Required<AppDependencies>) =>
         newId: dependencies.newId,
       }),
     );
+    c.set('outbox', new Outbox({ db: c.env.DB, now: dependencies.now, newId: dependencies.newId }));
     await next();
   });
 
@@ -248,7 +251,8 @@ export function createApp(overrides: AppDependencies = {}) {
       },
     )
     .route('/accounts', accountRoutes)
-    .route('/module-activation', moduleActivationRoutes(dependencies.modules));
+    .route('/module-activation', moduleActivationRoutes(dependencies.modules))
+    .route('/deliveries', deliveryReviewRoutes);
 
   for (const manifest of dependencies.modules) {
     if (!manifest.routes) continue;
