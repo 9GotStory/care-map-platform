@@ -490,6 +490,10 @@ _Avoid_: Active (for a Module), enabled, live
 The **Module Activation Status** of a **Module** whose normal work has stopped but which still holds data. It must go on meeting its **Lifecycle Obligations**, with access limited to that task. This is a **Module Activation Status**; an account that may not be used is described by its **User Account Status**.
 _Avoid_: Disabled, off, paused
 
+**Awaiting Re-approval**:
+A **Module** that is **Activated** under an earlier version of its **Processing Declaration** than the one it now declares. It does no normal work until an authorised person approves the new version; its **Lifecycle Obligations** continue. It is a condition of the Module, not a **Module Activation Status**.
+_Avoid_: Stale, outdated, needs review
+
 **Retired**:
 The **Module Activation Status** of a **Module** that no longer holds any data and has nothing pending, reached only after its **Data Disposition** has been verified.
 _Avoid_: Removed, deleted, uninstalled
