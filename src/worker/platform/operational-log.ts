@@ -1,0 +1,16 @@
+/**
+ * One structured Operational Log entry, held by Workers observability (ADR-0029).
+ * It names codes and configuration only: never personal data, health data,
+ * credentials, tokens, URLs or request bodies (BEH-051).
+ */
+export interface OperationalLogEntry {
+  level: 'error';
+  code: string;
+  message: string;
+  correlationId: string;
+}
+
+export function writeOperationalLog(entry: OperationalLogEntry): void {
+  // An object, not a string, so Workers Logs indexes each field.
+  console.error(entry);
+}
