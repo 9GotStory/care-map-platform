@@ -40,3 +40,13 @@ export type ChangeStatus = z.input<typeof changeStatusSchema>;
 
 export const linkIdentitySchema = z.object({ reason: reasonSchema, ...binding }).strict();
 export type LinkIdentity = z.input<typeof linkIdentitySchema>;
+
+/** Another System Administrator's decision on a waiting grant request (ADR-0038). */
+export const grantDecisionSchema = z
+  .object({
+    /** The request the decider saw; a different one waiting in its place is not decided. */
+    requestId: z.string().trim().min(1).max(100),
+    reason: reasonSchema,
+  })
+  .strict();
+export type GrantDecision = z.input<typeof grantDecisionSchema>;

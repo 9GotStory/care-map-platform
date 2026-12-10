@@ -16,3 +16,11 @@ INSERT OR IGNORE INTO platform_external_identity (issuer, subject, user_id)
 VALUES ('test', 'local-unit-staff', '0b9f6a2e-0000-4000-8000-00000000d002');
 INSERT OR IGNORE INTO platform_role_assignment (user_id, role, service_unit_id)
 VALUES ('0b9f6a2e-0000-4000-8000-00000000d002', 'service_unit_staff', 'SU-SYN-01');
+-- A second synthetic System Administrator, so that a Grant Request can be approved
+-- locally (ADR-0038): set TEST_IDENTITY to test|local-second-admin to act as them.
+INSERT OR IGNORE INTO platform_user_account (user_id, display_name, status)
+VALUES ('0b9f6a2e-0000-4000-8000-00000000d003', 'ผู้ดูแลระบบคนที่สอง ทดสอบ', 'approved');
+INSERT OR IGNORE INTO platform_external_identity (issuer, subject, user_id)
+VALUES ('test', 'local-second-admin', '0b9f6a2e-0000-4000-8000-00000000d003');
+INSERT OR IGNORE INTO platform_role_assignment (user_id, role, service_unit_id)
+VALUES ('0b9f6a2e-0000-4000-8000-00000000d003', 'system_administrator', NULL);

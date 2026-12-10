@@ -38,8 +38,13 @@ const timeFormat = new Intl.DateTimeFormat('th-TH', {
   timeZone: 'Asia/Bangkok',
 });
 
+/** A moment as staff in the district read it. */
+export function timeText(value: string): string {
+  return timeFormat.format(new Date(value));
+}
+
 export function lastSignInText(value: string | null): string {
-  return value === null ? 'ยังไม่เคยเข้าสู่ระบบ' : timeFormat.format(new Date(value));
+  return value === null ? 'ยังไม่เคยเข้าสู่ระบบ' : timeText(value);
 }
 
 const REFUSAL: Record<string, string> = {
@@ -49,6 +54,11 @@ const REFUSAL: Record<string, string> = {
   EMAIL_MISMATCH: 'อีเมลไม่ตรงกับการเข้าสู่ระบบของรหัสอ้างอิงนี้',
   EMAIL_NOT_AVAILABLE: 'การเข้าสู่ระบบนี้ไม่มีอีเมลให้ตรวจทาน จึงผูกบัญชีไม่ได้',
   INVALID_ACCESS: 'ชุดสิทธิ์ที่เลือกใช้กับบทบาทนี้ไม่ได้',
+  GRANT_NEEDS_APPROVAL:
+    'ให้สร้างบัญชีก่อน แล้วจึงขอบทบาทผู้ดูแลระบบหรือสิทธิ์ดูบันทึกการตรวจสอบ ซึ่งต้องให้ผู้ดูแลระบบอีกคนอนุมัติ',
+  REQUEST_PENDING: 'บัญชีนี้มีคำขอที่รออนุมัติอยู่ ให้ตัดสินคำขอนั้นก่อน',
+  REQUEST_DECIDED: 'คำขอนี้ได้รับการตัดสินไปแล้ว โหลดหน้าใหม่เพื่อดูสถานะล่าสุด',
+  REQUEST_STALE: 'บัญชีหรือผู้ขอเปลี่ยนไปหลังจากยื่นคำขอนี้ ให้ไม่อนุมัติแล้วยื่นคำขอใหม่',
   VALIDATION_ERROR: 'ข้อมูลไม่ครบหรือไม่ถูกต้อง',
   SELF_CHANGE_REFUSED: 'บัญชีของตนเองแก้ไขไม่ได้',
   FORBIDDEN: 'บัญชีนี้ไม่มีสิทธิ์จัดการบัญชีผู้ใช้',

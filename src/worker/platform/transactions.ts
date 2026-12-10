@@ -7,6 +7,26 @@ export class ChangeNotSavedError extends Error {
   }
 }
 
+/** A change the database refused for a reason the caller expected; nothing of it was saved. */
+export class ChangeRefusedError extends Error {
+  constructor(
+    readonly code: string,
+    message: string,
+    cause: unknown,
+  ) {
+    super(message, { cause });
+  }
+
+  readonly status = 409;
+}
+
+/** A database refusal the caller expects, matched on the error it raises. */
+export interface ExpectedRefusal {
+  matches: RegExp;
+  code: string;
+  message: string;
+}
+
 export interface Change {
   /** The domain change, possibly across tables with different owners. */
   changes: D1PreparedStatement[];
@@ -14,6 +34,8 @@ export interface Change {
   entry: AuditEntryInput;
   /** Outbox events, once the outbox exists (ticket #11). */
   events?: D1PreparedStatement[];
+  /** Refusals the database may raise, recorded and answered as refusals, not failures. */
+  refusals?: ExpectedRefusal[];
 }
 
 /**
@@ -26,6 +48,12 @@ export async function commitChange(db: D1Database, change: Change): Promise<void
   try {
     await db.batch([...change.changes, auditStatement, ...(change.events ?? [])]);
   } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    const refusal = change.refusals?.find((expected) => expected.matches.test(message));
+    if (refusal) {
+      await change.audit.record({ ...change.entry, outcome: 'refused', reason: refusal.code });
+      throw new ChangeRefusedError(refusal.code, refusal.message, error);
+    }
     // The attempt is recorded as failed when the Audit Log can still be written;
     // when it cannot, nothing more can be recorded and the change stays unsaved.
     await change.audit
