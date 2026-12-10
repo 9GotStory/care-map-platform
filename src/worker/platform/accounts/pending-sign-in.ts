@@ -1,7 +1,5 @@
+import { PENDING_SIGN_IN_DAYS } from '@shared/schemas/accounts';
 import type { VerifiedIdentity } from '../authentication/verified-identity';
-
-/** A pending sign-in binds only while it is recent. */
-export const PENDING_SIGN_IN_DAYS = 30;
 
 const DAY = 24 * 60 * 60 * 1000;
 

@@ -346,6 +346,36 @@ describe('account management by the System Administrator', () => {
     ]);
   });
 
+  it('keeps a pending sign-in for seven days: it binds on the seventh day and not after', async () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    const signedInAt = Date.parse('2026-06-01T09:00:00.000Z');
+    const at = (time: number) => ({ now: () => time });
+    const signIn = async (identity: string) => {
+      const response = await call(identity, 'GET', '/api/me', undefined, at(signedInAt));
+      return ((await response.json()) as { error: { details: { signInReference: string } } }).error
+        .details.signInReference;
+    };
+    const late = await signIn('test|newcomer-20|new@example.test');
+    const inTime = await signIn('test|newcomer-21|new@example.test');
+
+    const tooLate = await call(
+      ADMIN,
+      'POST',
+      '/api/accounts',
+      newAccount(late),
+      at(signedInAt + 7 * DAY + 1),
+    );
+    expect(await errorCode(tooLate)).toBe('REFERENCE_NOT_FOUND');
+    const bound = await call(
+      ADMIN,
+      'POST',
+      '/api/accounts',
+      newAccount(inTime),
+      at(signedInAt + 7 * DAY),
+    );
+    expect(bound.status).toBe(201);
+  });
+
   it('does not make a System Administrator an Audit Viewer', async () => {
     const response = await call(ADMIN, 'POST', '/api/audit/search', {});
     expect(response.status).toBe(403);

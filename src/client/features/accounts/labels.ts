@@ -1,4 +1,5 @@
 import type { PermissionSet, Role, RoleAssignment } from '@shared/schemas/access';
+import { PENDING_SIGN_IN_DAYS } from '@shared/schemas/accounts';
 
 export const ROLE_LABEL: Record<Role, string> = {
   service_unit_staff: 'เจ้าหน้าที่หน่วยบริการ',
@@ -42,8 +43,7 @@ export function lastSignInText(value: string | null): string {
 }
 
 const REFUSAL: Record<string, string> = {
-  REFERENCE_NOT_FOUND:
-    'ไม่พบการเข้าสู่ระบบที่มีรหัสอ้างอิงนี้ในช่วง 30 วัน ให้เจ้าของบัญชีเข้าสู่ระบบอีกครั้งแล้วแจ้งรหัสที่เห็น',
+  REFERENCE_NOT_FOUND: `ไม่พบการเข้าสู่ระบบที่มีรหัสอ้างอิงนี้ในช่วง ${PENDING_SIGN_IN_DAYS} วัน ให้เจ้าของบัญชีเข้าสู่ระบบอีกครั้งแล้วแจ้งรหัสที่เห็น`,
   REFERENCE_AMBIGUOUS: 'รหัสอ้างอิงนี้ตรงกับการเข้าสู่ระบบมากกว่าหนึ่งรายการ ให้เจ้าของบัญชีเข้าสู่ระบบอีกครั้ง',
   IDENTITY_ALREADY_BOUND: 'การเข้าสู่ระบบนี้ผูกกับบัญชีอื่นอยู่แล้ว',
   EMAIL_MISMATCH: 'อีเมลไม่ตรงกับการเข้าสู่ระบบของรหัสอ้างอิงนี้',
