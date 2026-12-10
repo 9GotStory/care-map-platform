@@ -66,16 +66,17 @@ function readSyntheticDataLabel(
 
 /** The approvals ADR-0034 requires before real data, each named in REAL_DATA_GATE by its record. */
 const GATE_APPROVALS = ['legal-and-privacy', 'production-readiness'] as const;
-type GateApproval = (typeof GATE_APPROVALS)[number];
+type RealDataGateApproval = (typeof GATE_APPROVALS)[number];
 
-function isGateApproval(name: string): name is GateApproval {
+/** Whether a name in REAL_DATA_GATE is one of the gate's approvals, not a misspelt or invented one. */
+function isRealDataGateApproval(name: string): name is RealDataGateApproval {
   return (GATE_APPROVALS as readonly string[]).includes(name);
 }
 
 /** What is wrong with a REAL_DATA_GATE declaration, or nothing when it names every approval. */
 function gateProblem(value: unknown): string | undefined {
-  const seen = new Set<GateApproval>();
-  const named = new Set<GateApproval>();
+  const seen = new Set<RealDataGateApproval>();
+  const named = new Set<RealDataGateApproval>();
   for (const entry of (text(value) ?? '').split(';')) {
     if (!entry.trim()) continue;
     const parts = entry.split('=').map((part) => part.trim());
@@ -83,7 +84,7 @@ function gateProblem(value: unknown): string | undefined {
       return `REAL_DATA_GATE has "${entry.trim()}", which is not approval=record`;
     }
     const [name, record] = parts as [string, string];
-    if (!isGateApproval(name)) {
+    if (!isRealDataGateApproval(name)) {
       return `REAL_DATA_GATE names ${name}, which is not an approval of the Real-Data Gate`;
     }
     if (seen.has(name)) return `REAL_DATA_GATE names ${name} twice`;
