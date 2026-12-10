@@ -4,6 +4,8 @@ status: accepted
 
 # Cloudflare Access proves who the caller is; Care Map's own accounts decide what they may do
 
+**Amended by ADR-0041 (2026-12-10):** an administrator may raise their own privileges; every such change is recorded in the Audit Log. The text below records the original decision.
+
 The legacy system uses Google Sign-In with accounts provisioned by typing emails into a spreadsheet, and keeps its session token in the URL and localStorage. The ThaiPHC Portal puts Cloudflare Access in front and verifies its JWT, but has no user table, so anyone who passes Access can do everything. The starter template has no authentication. For V1, under the working target of ADR-0012, Cloudflare Access is the authentication gateway with Google Sign-In as the main method, and Care Map keeps its own `User Accounts`. Passing Access yields only a `Verified Identity`; a caller with no approved account is refused.
 
 ## Considered Options

@@ -4,6 +4,8 @@ status: accepted
 
 # Authorization is deny-by-default, has four dimensions, and is separate from where a user works
 
+**Amended by ADR-0041 (2026-12-10):** a System Administrator still has no access to health data by default, but may now grant it to themselves; the change is recorded in the Audit Log. The text below records the original decision.
+
 The legacy Care Map has three roles (`viewer`, `supervisor`, `admin`) whose names do not match what they allow: a `viewer` can edit, an `admin` sees every health record, and anyone whose unit code is `00588` has full access whatever their role. Listing every patient is not audited at all. In the replatformed system authentication, authorization and `Care Responsibility` are three separate things. Authorization combines roles with attribute-based rules, denies by default, and defines every `Permission` along four dimensions: action, `Organization Scope`, `Module Scope` and `Field-level Access`. One central authorization service decides for the registry and every `Module`; a module may add permissions of its own without changing the registry.
 
 V1 has three kinds of user only: `Service Unit Staff`, `District Health Office Staff` and `System Administrator`. Health volunteers, caregivers and outside agencies have no accounts.
