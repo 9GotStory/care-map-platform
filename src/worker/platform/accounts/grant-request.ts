@@ -1,15 +1,4 @@
 import type { Access } from '@shared/schemas/access';
-import type { SignedInAccount } from './account-repository';
-
-/** The account's status and access, as one comparable value. */
-export function accountState(account: SignedInAccount): string {
-  return JSON.stringify({
-    status: account.status,
-    roles: account.roles,
-    permissionSets: account.permissionSets,
-  });
-}
-
 /**
  * What a request asks for: a change of access, reactivating a suspended account,
  * or linking a further sign-in to an account that holds a guarded grant.
@@ -20,6 +9,8 @@ export type GrantRequestKind = 'access' | 'reactivation' | 'identity';
 export interface RequestedIdentity {
   issuer: string;
   subject: string;
+  /** The email the sign-in carried, which the System Administrator's email matched. */
+  email: string | null;
 }
 
 export interface NewGrantRequest {
@@ -27,8 +18,8 @@ export interface NewGrantRequest {
   userId: string;
   kind: GrantRequestKind;
   proposedAccess: Access;
-  /** The account as it stood when the request was made. */
-  baseState: string;
+  /** The account's version when the request was made. */
+  baseVersion: number;
   /** Only for an identity request. */
   identity?: RequestedIdentity;
   reason: string;
@@ -41,68 +32,81 @@ export function requestGrantStatement(db: D1Database, request: NewGrantRequest) 
   return db
     .prepare(
       `INSERT INTO platform_grant_request
-         (request_id, user_id, kind, proposed_access, base_state, identity_issuer,
-          identity_subject, reason, requested_by, requested_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (request_id, user_id, kind, proposed_access, base_version, identity_issuer,
+          identity_subject, identity_email, reason, requested_by, requested_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .bind(
       request.requestId,
       request.userId,
       request.kind,
       JSON.stringify(request.proposedAccess),
-      request.baseState,
+      request.baseVersion,
       request.identity?.issuer ?? null,
       request.identity?.subject ?? null,
+      request.identity?.email ?? null,
       request.reason,
       request.requestedBy,
       request.requestedAt,
     );
 }
 
-interface PendingGrantRequestBase {
+export type GrantRequestStatus = 'pending' | 'approved' | 'rejected';
+
+interface GrantRequestBase {
   requestId: string;
+  status: GrantRequestStatus;
   proposedAccess: Access;
-  baseState: string;
+  baseVersion: number;
   reason: string;
   requestedBy: { userId: string; displayName: string };
   requestedAt: string;
 }
 
-export type PendingGrantRequest = PendingGrantRequestBase &
+export type GrantRequest = GrantRequestBase &
   ({ kind: 'access' | 'reactivation' } | { kind: 'identity'; identity: RequestedIdentity });
 
-/** The account's request that is still waiting, if any, with who asked. */
-export async function findPendingGrantRequest(
+/**
+ * One of the account's requests, with who asked: the one still waiting, or the
+ * one with this ID, whatever its status.
+ */
+export async function findGrantRequest(
   db: D1Database,
   userId: string,
-): Promise<PendingGrantRequest | undefined> {
-  const row = await db
-    .prepare(
-      `SELECT r.request_id, r.kind, r.proposed_access, r.base_state, r.identity_issuer,
-              r.identity_subject, r.reason, r.requested_by,
-              a.display_name AS requested_by_name, r.requested_at
-         FROM platform_grant_request r
-         JOIN platform_user_account a ON a.user_id = r.requested_by
-        WHERE r.user_id = ? AND r.status = 'pending'`,
-    )
-    .bind(userId)
-    .first<{
-      request_id: string;
-      kind: GrantRequestKind;
-      proposed_access: string;
-      base_state: string;
-      identity_issuer: string | null;
-      identity_subject: string | null;
-      reason: string;
-      requested_by: string;
-      requested_by_name: string;
-      requested_at: string;
-    }>();
+  which: 'pending' | { requestId: string },
+): Promise<GrantRequest | undefined> {
+  const [condition, value] =
+    which === 'pending' ? ["r.status = 'pending'", null] : ['r.request_id = ?', which.requestId];
+  const statement = db.prepare(
+    `SELECT r.request_id, r.status, r.kind, r.proposed_access, r.base_version, r.identity_issuer,
+            r.identity_subject, r.identity_email, r.reason, r.requested_by,
+            a.display_name AS requested_by_name, r.requested_at
+       FROM platform_grant_request r
+       JOIN platform_user_account a ON a.user_id = r.requested_by
+      WHERE r.user_id = ? AND ${condition}`,
+  );
+  const row = await (
+    value === null ? statement.bind(userId) : statement.bind(userId, value)
+  ).first<{
+    request_id: string;
+    status: GrantRequestStatus;
+    kind: GrantRequestKind;
+    proposed_access: string;
+    base_version: number;
+    identity_issuer: string | null;
+    identity_subject: string | null;
+    identity_email: string | null;
+    reason: string;
+    requested_by: string;
+    requested_by_name: string;
+    requested_at: string;
+  }>();
   if (!row) return undefined;
-  const base: PendingGrantRequestBase = {
+  const base: GrantRequestBase = {
     requestId: row.request_id,
+    status: row.status,
     proposedAccess: JSON.parse(row.proposed_access) as Access,
-    baseState: row.base_state,
+    baseVersion: row.base_version,
     reason: row.reason,
     requestedBy: { userId: row.requested_by, displayName: row.requested_by_name },
     requestedAt: row.requested_at,
@@ -111,7 +115,11 @@ export async function findPendingGrantRequest(
     ? {
         ...base,
         kind: 'identity',
-        identity: { issuer: row.identity_issuer ?? '', subject: row.identity_subject ?? '' },
+        identity: {
+          issuer: row.identity_issuer ?? '',
+          subject: row.identity_subject ?? '',
+          email: row.identity_email,
+        },
       }
     : { ...base, kind: row.kind };
 }

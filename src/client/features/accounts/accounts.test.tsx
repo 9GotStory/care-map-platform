@@ -26,6 +26,7 @@ const STAFF = {
 
 /** A request, made by another System Administrator, that waits for a decision. */
 const GRANT_REQUEST = {
+  requestId: 'r-0001',
   kind: 'access',
   proposedAccess: {
     roles: [{ role: 'district_health_office_staff' }],
@@ -310,7 +311,7 @@ describe('account management screens', () => {
       expect(
         calls.find((call) => call.key === `POST /api/accounts/${STAFF_ID}/grant-request/approve`)
           ?.body,
-      ).toEqual({ reason: 'ตรวจคำสั่งแล้ว' }),
+      ).toEqual({ requestId: 'r-0001', reason: 'ตรวจคำสั่งแล้ว' }),
     );
   });
 
@@ -332,7 +333,7 @@ describe('account management screens', () => {
       expect(
         calls.find((call) => call.key === `POST /api/accounts/${STAFF_ID}/grant-request/reject`)
           ?.body,
-      ).toEqual({ reason: 'ไม่พบคำสั่ง' }),
+      ).toEqual({ requestId: 'r-0001', reason: 'ไม่พบคำสั่ง' }),
     );
     expect(calls.some((call) => call.key.endsWith('/grant-request/approve'))).toBe(false);
   });
@@ -444,7 +445,11 @@ describe('account management screens', () => {
           account: {
             ...STAFF,
             identities: [],
-            grantRequest: { ...GRANT_REQUEST, kind: 'identity' },
+            grantRequest: {
+              ...GRANT_REQUEST,
+              kind: 'identity',
+              identity: { issuer: 'test', signInReference: 'K7PQ-3MZA', email: 'x@example.test' },
+            },
           },
         }),
     });
@@ -453,6 +458,8 @@ describe('account management screens', () => {
       'section',
     )!;
     expect(within(section).getByText('ผูกการเข้าสู่ระบบเพิ่มกับบัญชีนี้')).toBeInTheDocument();
+    expect(within(section).getByText('K7PQ-3MZA')).toBeInTheDocument();
+    expect(within(section).getByText('x@example.test')).toBeInTheDocument();
     expect(within(section).queryByText('ดูบันทึกการตรวจสอบ')).not.toBeInTheDocument();
   });
 

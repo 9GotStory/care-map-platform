@@ -216,7 +216,9 @@ function GrantRequestSection({
 }) {
   const decide = useAccountChange(
     ({ decision, reason }: { decision: 'approve' | 'reject'; reason: string }) =>
+      // The decision names the request shown here, so a request put in its place is not decided.
       (decision === 'approve' ? approveGrantRequest : rejectGrantRequest)(account.userId, {
+        requestId: request.requestId,
         reason,
       }),
   );
@@ -244,7 +246,18 @@ function GrantRequestSection({
     >
       <div>
         {request.kind !== 'access' ? (
-          <p className="font-semibold">{REQUEST_KIND_TEXT[request.kind]}</p>
+          <>
+            <p className="font-semibold">{REQUEST_KIND_TEXT[request.kind]}</p>
+            {request.identity && (
+              // The approver must see which sign-in would be linked, not only that one would.
+              <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 text-sm">
+                <dt className="text-mute">รหัสอ้างอิงการเข้าสู่ระบบ</dt>
+                <dd className="font-mono tabular-nums">{request.identity.signInReference}</dd>
+                <dt className="text-mute">อีเมลที่ใช้ตรวจทาน</dt>
+                <dd>{request.identity.email ?? 'ไม่มี'}</dd>
+              </dl>
+            )}
+          </>
         ) : (
           <>
             {request.proposedAccess.roles.map((assignment) => (

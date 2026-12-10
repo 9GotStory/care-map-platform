@@ -26,13 +26,12 @@ import {
   type SignedInAccount,
 } from './account-repository';
 import {
-  accountState,
   accountsWithPendingGrantRequest,
   decideGrantStatement,
-  findPendingGrantRequest,
+  findGrantRequest,
   requestGrantStatement,
   type NewGrantRequest,
-  type PendingGrantRequest,
+  type GrantRequest,
 } from './grant-request';
 import { findPendingSignIn, type PendingSignIn } from './pending-sign-in';
 import { signInReference } from './sign-in-reference';
@@ -188,7 +187,7 @@ async function requestGrant(
   account: SignedInAccount,
   request: Pick<NewGrantRequest, 'kind' | 'proposedAccess' | 'identity' | 'reason'>,
 ) {
-  if (await findPendingGrantRequest(c.env.DB, account.userId)) {
+  if (await findGrantRequest(c.env.DB, account.userId, 'pending')) {
     return refuse(c, action, {
       code: 'REQUEST_PENDING',
       message: 'A grant request for this account is waiting for a decision',
@@ -202,7 +201,7 @@ async function requestGrant(
         ...request,
         requestId: c.var.newId(),
         userId: account.userId,
-        baseState: accountState(account),
+        baseVersion: account.accessVersion,
         requestedBy: c.var.account.userId,
         requestedAt: nowIso(c),
       }),
@@ -218,29 +217,39 @@ async function requestGrant(
   return c.json({ pending: true as const }, 202);
 }
 
-/** The request waiting for a decision on this account, or the refusal that there is none. */
-async function waitingRequest(
+/**
+ * The request the decider saw, if it still waits. One decided meanwhile, or put
+ * in its place, is refused as stale; an unknown one as not found.
+ */
+async function requestToDecide(
   c: Context<AppEnv>,
   action: AuditedAction,
   userId: string,
-): Promise<{ request: PendingGrantRequest } | { missing: Refused }> {
-  const request = await findPendingGrantRequest(c.env.DB, userId);
-  return request
-    ? { request }
-    : {
-        missing: await refuse(c, action, {
-          code: 'NOT_FOUND',
-          message: 'No grant request is waiting for this account',
-          status: 404,
-          target: userId,
-        }),
-      };
+  requestId: string,
+): Promise<{ request: GrantRequest } | { refused: Refused }> {
+  const request = await findGrantRequest(c.env.DB, userId, { requestId });
+  if (request?.status === 'pending') return { request };
+  return {
+    refused: await refuse(c, action, {
+      ...(request
+        ? { code: 'REQUEST_STALE', message: 'This request has already been decided', status: 409 }
+        : { code: 'NOT_FOUND', message: 'No such grant request for this account', status: 404 }),
+      target: userId,
+    }),
+  };
 }
+
+const STALE_MESSAGE =
+  'The account or the requester has changed since the request was made; reject it and ask again';
+
+/** What the database raises when an approval no longer fits the account (migration 0004). */
+const STALE_IN_DATABASE =
+  /grant request (stale|already decided)|UNIQUE constraint failed: platform_external_identity/;
 
 const nowIso = (c: Context<AppEnv>) => new Date(c.var.now()).toISOString();
 
 /** The change an approved request makes. */
-function grantedChange(db: D1Database, userId: string, request: PendingGrantRequest) {
+function grantedChange(db: D1Database, userId: string, request: GrantRequest) {
   switch (request.kind) {
     case 'access':
       return replaceAccessStatements(db, userId, request.proposedAccess);
@@ -282,14 +291,22 @@ export const accountRoutes = new Hono<AppEnv>()
       outcome: 'granted',
       targetReference: userId,
     });
-    const request = await findPendingGrantRequest(c.env.DB, userId);
+    const request = await findGrantRequest(c.env.DB, userId, 'pending');
     const grantRequest = request
       ? {
+          requestId: request.requestId,
           kind: request.kind,
           proposedAccess: request.proposedAccess,
           reason: request.reason,
           requestedBy: request.requestedBy,
           requestedAt: request.requestedAt,
+          ...(request.kind === 'identity' && {
+            identity: {
+              issuer: request.identity.issuer,
+              signInReference: await signInReference(request.identity),
+              email: request.identity.email,
+            },
+          }),
         }
       : null;
     return c.json({ account: { ...summary(target.account), identities, grantRequest } });
@@ -412,7 +429,7 @@ export const accountRoutes = new Hono<AppEnv>()
         return requestGrant(c, ACTION.linkIdentity, target.account, {
           kind: 'identity',
           proposedAccess: { roles, permissionSets },
-          identity: { issuer: found.pending.issuer, subject: found.pending.subject },
+          identity: found.pending,
           reason: input.reason,
         });
       }
@@ -436,9 +453,9 @@ export const accountRoutes = new Hono<AppEnv>()
     zValidator('json', grantDecisionSchema),
     async (c) => {
       const userId = c.req.param('userId');
-      const { reason } = c.req.valid('json');
-      const found = await waitingRequest(c, ACTION.approveGrant, userId);
-      if ('missing' in found) return found.missing;
+      const { requestId, reason } = c.req.valid('json');
+      const found = await requestToDecide(c, ACTION.approveGrant, userId, requestId);
+      if ('refused' in found) return found.refused;
       const { request } = found;
       if (request.requestedBy.userId === c.var.account.userId) {
         return refuse(c, ACTION.approveGrant, {
@@ -454,11 +471,10 @@ export const accountRoutes = new Hono<AppEnv>()
       const requesterStands =
         requester?.status === 'approved' &&
         requester.roles.some((assignment) => assignment.role === 'system_administrator');
-      if (!requesterStands || accountState(target.account) !== request.baseState) {
+      if (!requesterStands || target.account.accessVersion !== request.baseVersion) {
         return refuse(c, ACTION.approveGrant, {
           code: 'REQUEST_STALE',
-          message:
-            'The account or the requester has changed since the request was made; reject it and ask again',
+          message: STALE_MESSAGE,
           status: 409,
           target: userId,
         });
@@ -475,6 +491,9 @@ export const accountRoutes = new Hono<AppEnv>()
         ],
         audit: c.var.audit,
         entry: { ...ACTION.approveGrant, outcome: 'granted', targetReference: userId, reason },
+        // Checked again inside the batch (migration 0004): a change, a decision or a
+        // link that landed after the checks above leaves the request stale.
+        refusals: [{ matches: STALE_IN_DATABASE, code: 'REQUEST_STALE', message: STALE_MESSAGE }],
       });
       return c.json({ ok: true as const });
     },
@@ -486,9 +505,9 @@ export const accountRoutes = new Hono<AppEnv>()
     zValidator('json', grantDecisionSchema),
     async (c) => {
       const userId = c.req.param('userId');
-      const { reason } = c.req.valid('json');
-      const found = await waitingRequest(c, ACTION.rejectGrant, userId);
-      if ('missing' in found) return found.missing;
+      const { requestId, reason } = c.req.valid('json');
+      const found = await requestToDecide(c, ACTION.rejectGrant, userId, requestId);
+      if ('refused' in found) return found.refused;
       const { request } = found;
       await commitChange(c.env.DB, {
         changes: [
@@ -501,6 +520,8 @@ export const accountRoutes = new Hono<AppEnv>()
         ],
         audit: c.var.audit,
         entry: { ...ACTION.rejectGrant, outcome: 'granted', targetReference: userId, reason },
+        // An approval that won the race leaves nothing to reject.
+        refusals: [{ matches: STALE_IN_DATABASE, code: 'REQUEST_STALE', message: STALE_MESSAGE }],
       });
       return c.json({ ok: true as const });
     },

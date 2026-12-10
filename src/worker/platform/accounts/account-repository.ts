@@ -10,6 +10,8 @@ export interface SignedInAccount {
   roles: RoleAssignment[];
   permissionSets: PermissionSet[];
   lastSignInAt: string | null;
+  /** Moves on with every change to status, roles, permission sets or sign-ins (ADR-0038). */
+  accessVersion: number;
 }
 
 interface AccessRow {
@@ -19,10 +21,11 @@ interface AccessRow {
   roles: string;
   permission_sets: string;
   last_sign_in_at: string | null;
+  access_version: number;
 }
 
 /** Roles and permission sets of `a.user_id`, as JSON, in a stable order. */
-export const ACCESS_COLUMNS = `a.user_id, a.display_name, a.status, a.last_sign_in_at,
+export const ACCESS_COLUMNS = `a.user_id, a.display_name, a.status, a.last_sign_in_at, a.access_version,
   (SELECT json_group_array(json(r.assignment)) FROM (
      SELECT CASE WHEN service_unit_id IS NULL THEN json_object('role', role)
                  ELSE json_object('role', role, 'serviceUnitId', service_unit_id) END AS assignment
@@ -39,6 +42,7 @@ export function accountFromRow(row: AccessRow): SignedInAccount {
     roles: JSON.parse(row.roles) as RoleAssignment[],
     permissionSets: JSON.parse(row.permission_sets) as PermissionSet[],
     lastSignInAt: row.last_sign_in_at,
+    accessVersion: row.access_version,
   };
 }
 

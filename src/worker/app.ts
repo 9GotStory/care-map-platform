@@ -28,7 +28,7 @@ import type { AuthenticationAdapter } from './platform/authentication/verified-i
 import { errorBody, type AppEnv } from './platform/http/app-env';
 import { checkedBody, refuse } from './platform/http/refusal';
 import { bypassesAccessPolicy, failsCsrfCheck } from './platform/http/request-guards';
-import { ChangeNotSavedError } from './platform/transactions';
+import { ChangeNotSavedError, ChangeRefusedError } from './platform/transactions';
 import { readConfiguration, type PlatformConfiguration } from './platform/configuration';
 import { checkDatabaseHealth } from './repositories/database-health';
 
@@ -163,6 +163,9 @@ export function createApp(overrides: AppDependencies = {}) {
         errorBody('AUDIT_UNAVAILABLE', 'The Audit Log is unavailable; nothing was saved or shown'),
         503,
       );
+    }
+    if (err instanceof ChangeRefusedError) {
+      return c.json(errorBody(err.code, err.message), err.status);
     }
     if (err instanceof ChangeNotSavedError) {
       return c.json(errorBody('SAVE_FAILED', 'Nothing was saved'), 503);
