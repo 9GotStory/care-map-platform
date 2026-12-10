@@ -1,6 +1,6 @@
 # Architecture Decision Index
 
-The 34 architecture decision records of the Care Map replatforming, at the closeout of architecture discovery, which was formally closed on 2026-12-08 (OI-58). Each line states the decision in brief; the ADR itself governs. Open items are listed in `docs/architecture/open-items.md`.
+The architecture decision records of the Care Map replatforming. Architecture discovery was formally closed on 2026-12-08 (OI-58) with ADR-0001 to ADR-0034; ADR-0035 onwards were accepted after the closeout. The status line below gives the current count. Each line states the decision in brief; the ADR itself governs. Open items are listed in `docs/architecture/open-items.md`.
 
 **Statuses:** 39 accepted. ADR-0010 was accepted by the Product Owner's risk acceptance (ADR-0035), not by a legal opinion. Two accepted ADRs describe work that has not started or is not finished: ADR-0017 (template adoption, not started; amended by ADR-0036 to a new repository) and ADR-0018 (real data found on 2026-12-09; remediation of this repository pending, OI-02).
 
