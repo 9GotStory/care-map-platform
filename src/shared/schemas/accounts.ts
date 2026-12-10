@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import { accessSchema, reasonSchema } from './access';
 
+/** A Pending Sign-in binds for this many days from its last sign-in (ADR-0037). */
+export const PENDING_SIGN_IN_DAYS = 7;
+
 /** A User Account's ID. */
 export const userIdSchema = z.uuid();
 

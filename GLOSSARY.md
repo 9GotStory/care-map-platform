@@ -227,7 +227,7 @@ A short code, derived from an **External Identity** and the same every time, tha
 _Avoid_: Invitation code, registration code, OTP
 
 **Pending Sign-in**:
-What the platform keeps of a sign-in that has no **User Account** yet (the **External Identity**, the email the provider sent and when it last signed in), only so that a System Administrator can bind it by its **Sign-in Reference**. It binds for seven days from the last sign-in, then is deleted; signing in again restarts the seven days (ADR-0037).
+What the platform keeps of a sign-in that has no **User Account** yet (the **External Identity**, the email the provider sent and when it last signed in), only so that a System Administrator can bind it by its **Sign-in Reference**. It binds only for a short period after its last sign-in, which is its **Retention Trigger**; signing in again restarts the period. After that it is permanently deleted without review, the one kind of data that is.
 _Avoid_: Registration request, access request, pending account
 
 **Verified Identity**:
