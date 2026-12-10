@@ -77,8 +77,8 @@ export function AccountsPage() {
                     >
                       {STATUS_LABEL[account.status]}
                       {account.grantRequestPending && (
-                        // DESIGN.md: a dashed outline is pending.
-                        <span className="mt-1 block w-fit rounded-[4px] border border-dashed border-ctl px-1.5 text-label font-semibold whitespace-nowrap text-ink">
+                        // DESIGN.md: a state outline is 1.5px, and dashed is pending.
+                        <span className="mt-1 block w-fit rounded-[4px] border-[1.5px] border-dashed border-ctl px-1.5 text-label font-semibold whitespace-nowrap text-ink">
                           มีคำขอรออนุมัติ
                         </span>
                       )}

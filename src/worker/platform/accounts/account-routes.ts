@@ -26,10 +26,13 @@ import {
   type SignedInAccount,
 } from './account-repository';
 import {
+  accountState,
   accountsWithPendingGrantRequest,
   decideGrantStatement,
   findPendingGrantRequest,
   requestGrantStatement,
+  type NewGrantRequest,
+  type PendingGrantRequest,
 } from './grant-request';
 import { findPendingSignIn, type PendingSignIn } from './pending-sign-in';
 import { signInReference } from './sign-in-reference';
@@ -175,6 +178,79 @@ async function loadTarget(
       };
 }
 
+/**
+ * Saves a Grant Request in place of a change that gives or restores a guarded
+ * grant, and answers that it waits for another System Administrator (ADR-0038).
+ */
+async function requestGrant(
+  c: Context<AppEnv>,
+  action: AuditedAction,
+  account: SignedInAccount,
+  request: Pick<NewGrantRequest, 'kind' | 'proposedAccess' | 'identity' | 'reason'>,
+) {
+  if (await findPendingGrantRequest(c.env.DB, account.userId)) {
+    return refuse(c, action, {
+      code: 'REQUEST_PENDING',
+      message: 'A grant request for this account is waiting for a decision',
+      status: 409,
+      target: account.userId,
+    });
+  }
+  await commitChange(c.env.DB, {
+    changes: [
+      requestGrantStatement(c.env.DB, {
+        ...request,
+        requestId: c.var.newId(),
+        userId: account.userId,
+        baseState: accountState(account),
+        requestedBy: c.var.account.userId,
+        requestedAt: nowIso(c),
+      }),
+    ],
+    audit: c.var.audit,
+    entry: {
+      ...ACTION.requestGrant,
+      outcome: 'granted',
+      targetReference: account.userId,
+      reason: request.reason,
+    },
+  });
+  return c.json({ pending: true as const }, 202);
+}
+
+/** The request waiting for a decision on this account, or the refusal that there is none. */
+async function waitingRequest(
+  c: Context<AppEnv>,
+  action: AuditedAction,
+  userId: string,
+): Promise<{ request: PendingGrantRequest } | { missing: Refused }> {
+  const request = await findPendingGrantRequest(c.env.DB, userId);
+  return request
+    ? { request }
+    : {
+        missing: await refuse(c, action, {
+          code: 'NOT_FOUND',
+          message: 'No grant request is waiting for this account',
+          status: 404,
+          target: userId,
+        }),
+      };
+}
+
+const nowIso = (c: Context<AppEnv>) => new Date(c.var.now()).toISOString();
+
+/** The change an approved request makes. */
+function grantedChange(db: D1Database, userId: string, request: PendingGrantRequest) {
+  switch (request.kind) {
+    case 'access':
+      return replaceAccessStatements(db, userId, request.proposedAccess);
+    case 'reactivation':
+      return [setStatusStatement(db, userId, 'approved')];
+    case 'identity':
+      return bindIdentityStatements(db, userId, request.identity);
+  }
+}
+
 export const accountRoutes = new Hono<AppEnv>()
   .get('/', requireAccountManager(ACTION.list, { ownAccount: 'n/a' }), async (c) => {
     const accounts = await listAccounts(c.env.DB);
@@ -268,36 +344,12 @@ export const accountRoutes = new Hono<AppEnv>()
       if (invalid) return invalid;
       const target = await loadTarget(c, ACTION.changeAccess, userId);
       if ('missing' in target) return target.missing;
-      if (await findPendingGrantRequest(c.env.DB, userId)) {
-        return refuse(c, ACTION.changeAccess, {
-          code: 'REQUEST_PENDING',
-          message: 'A grant request for this account is waiting for a decision',
-          status: 409,
-          target: userId,
-        });
-      }
       if (addsGuardedGrant(target.account, input)) {
-        await commitChange(c.env.DB, {
-          changes: [
-            requestGrantStatement(c.env.DB, {
-              requestId: c.var.newId(),
-              userId,
-              kind: 'access',
-              proposedAccess: { roles: input.roles, permissionSets: input.permissionSets },
-              reason: input.reason,
-              requestedBy: c.var.account.userId,
-              requestedAt: new Date(c.var.now()).toISOString(),
-            }),
-          ],
-          audit: c.var.audit,
-          entry: {
-            ...ACTION.requestGrant,
-            outcome: 'granted',
-            targetReference: userId,
-            reason: input.reason,
-          },
+        return requestGrant(c, ACTION.changeAccess, target.account, {
+          kind: 'access',
+          proposedAccess: { roles: input.roles, permissionSets: input.permissionSets },
+          reason: input.reason,
         });
-        return c.json({ pending: true as const }, 202);
       }
       await commitChange(c.env.DB, {
         changes: replaceAccessStatements(c.env.DB, userId, input),
@@ -324,30 +376,11 @@ export const accountRoutes = new Hono<AppEnv>()
       if ('missing' in target) return target.missing;
       const account = target.account;
       if (status === 'approved' && account.status === 'suspended' && holdsGuardedGrant(account)) {
-        if (await findPendingGrantRequest(c.env.DB, userId)) {
-          return refuse(c, ACTION.changeStatus, {
-            code: 'REQUEST_PENDING',
-            message: 'A grant request for this account is waiting for a decision',
-            status: 409,
-            target: userId,
-          });
-        }
-        await commitChange(c.env.DB, {
-          changes: [
-            requestGrantStatement(c.env.DB, {
-              requestId: c.var.newId(),
-              userId,
-              kind: 'reactivation',
-              proposedAccess: { roles: account.roles, permissionSets: account.permissionSets },
-              reason,
-              requestedBy: c.var.account.userId,
-              requestedAt: new Date(c.var.now()).toISOString(),
-            }),
-          ],
-          audit: c.var.audit,
-          entry: { ...ACTION.requestGrant, outcome: 'granted', targetReference: userId, reason },
+        return requestGrant(c, ACTION.changeStatus, account, {
+          kind: 'reactivation',
+          proposedAccess: { roles: account.roles, permissionSets: account.permissionSets },
+          reason,
         });
-        return c.json({ pending: true as const }, 202);
       }
       await commitChange(c.env.DB, {
         changes: [setStatusStatement(c.env.DB, userId, status)],
@@ -374,6 +407,15 @@ export const accountRoutes = new Hono<AppEnv>()
       if ('missing' in target) return target.missing;
       const found = await pendingFor(c, ACTION.linkIdentity, input, userId);
       if ('refused' in found) return found.refused;
+      if (holdsGuardedGrant(target.account)) {
+        const { roles, permissionSets } = target.account;
+        return requestGrant(c, ACTION.linkIdentity, target.account, {
+          kind: 'identity',
+          proposedAccess: { roles, permissionSets },
+          identity: { issuer: found.pending.issuer, subject: found.pending.subject },
+          reason: input.reason,
+        });
+      }
       await commitChange(c.env.DB, {
         changes: bindIdentityStatements(c.env.DB, userId, found.pending),
         audit: c.var.audit,
@@ -395,15 +437,9 @@ export const accountRoutes = new Hono<AppEnv>()
     async (c) => {
       const userId = c.req.param('userId');
       const { reason } = c.req.valid('json');
-      const request = await findPendingGrantRequest(c.env.DB, userId);
-      if (!request) {
-        return refuse(c, ACTION.approveGrant, {
-          code: 'NOT_FOUND',
-          message: 'No grant request is waiting for this account',
-          status: 404,
-          target: userId,
-        });
-      }
+      const found = await waitingRequest(c, ACTION.approveGrant, userId);
+      if ('missing' in found) return found.missing;
+      const { request } = found;
       if (request.requestedBy.userId === c.var.account.userId) {
         return refuse(c, ACTION.approveGrant, {
           code: 'SECOND_APPROVER_REQUIRED',
@@ -412,17 +448,30 @@ export const accountRoutes = new Hono<AppEnv>()
           target: userId,
         });
       }
+      const target = await loadTarget(c, ACTION.approveGrant, userId);
+      if ('missing' in target) return target.missing;
+      const requester = await findAccount(c.env.DB, request.requestedBy.userId);
+      const requesterStands =
+        requester?.status === 'approved' &&
+        requester.roles.some((assignment) => assignment.role === 'system_administrator');
+      if (!requesterStands || accountState(target.account) !== request.baseState) {
+        return refuse(c, ACTION.approveGrant, {
+          code: 'REQUEST_STALE',
+          message:
+            'The account or the requester has changed since the request was made; reject it and ask again',
+          status: 409,
+          target: userId,
+        });
+      }
       await commitChange(c.env.DB, {
         changes: [
           decideGrantStatement(c.env.DB, 'approved', {
             requestId: request.requestId,
             decidedBy: c.var.account.userId,
-            decidedAt: new Date(c.var.now()).toISOString(),
+            decidedAt: nowIso(c),
             reason,
           }),
-          ...(request.kind === 'access'
-            ? replaceAccessStatements(c.env.DB, userId, request.proposedAccess)
-            : [setStatusStatement(c.env.DB, userId, 'approved')]),
+          ...grantedChange(c.env.DB, userId, request),
         ],
         audit: c.var.audit,
         entry: { ...ACTION.approveGrant, outcome: 'granted', targetReference: userId, reason },
@@ -438,21 +487,15 @@ export const accountRoutes = new Hono<AppEnv>()
     async (c) => {
       const userId = c.req.param('userId');
       const { reason } = c.req.valid('json');
-      const request = await findPendingGrantRequest(c.env.DB, userId);
-      if (!request) {
-        return refuse(c, ACTION.rejectGrant, {
-          code: 'NOT_FOUND',
-          message: 'No grant request is waiting for this account',
-          status: 404,
-          target: userId,
-        });
-      }
+      const found = await waitingRequest(c, ACTION.rejectGrant, userId);
+      if ('missing' in found) return found.missing;
+      const { request } = found;
       await commitChange(c.env.DB, {
         changes: [
           decideGrantStatement(c.env.DB, 'rejected', {
             requestId: request.requestId,
             decidedBy: c.var.account.userId,
-            decidedAt: new Date(c.var.now()).toISOString(),
+            decidedAt: nowIso(c),
             reason,
           }),
         ],

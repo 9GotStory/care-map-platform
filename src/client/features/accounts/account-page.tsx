@@ -34,10 +34,12 @@ const NOT_SAVED = 'ไม่ได้บันทึกการเปลี่�
 const SAVED = 'บันทึกแล้ว มีผลตั้งแต่คำขอถัดไปของผู้ใช้';
 const REQUESTED = 'ส่งคำขอแล้ว ยังไม่มีผลจนกว่าผู้ดูแลระบบอีกคนจะอนุมัติ';
 
-/** What a saved change says: done, or waiting for another System Administrator (ADR-0038). */
-function doneText(result: object | undefined): string | undefined {
+/** A saved change's answer: made, or waiting for another System Administrator (ADR-0038). */
+type ChangeResult = { ok: true } | { pending: true };
+
+function doneText(result: ChangeResult | undefined, saved = SAVED): string | undefined {
   if (result === undefined) return undefined;
-  return 'pending' in result ? REQUESTED : SAVED;
+  return 'pending' in result ? REQUESTED : saved;
 }
 
 function codeOf(error: unknown) {
@@ -76,6 +78,8 @@ function AccountView({
   viewerId: string | undefined;
 }) {
   const ownAccount = viewerId === account.userId;
+  // Kept here: once decided, the request and its section are gone from the reloaded account.
+  const [decision, setDecision] = useState<string>();
   return (
     <>
       <h1 className="text-2xl leading-snug font-bold tracking-[-0.01em]">{account.displayName}</h1>
@@ -114,11 +118,17 @@ function AccountView({
         </p>
       ) : (
         <>
+          {decision && (
+            <p role="status" className="rounded-xl border border-line bg-card p-4 text-registry">
+              {decision}
+            </p>
+          )}
           {account.grantRequest && (
             <GrantRequestSection
               account={account}
               request={account.grantRequest}
               askedByViewer={account.grantRequest.requestedBy.userId === viewerId}
+              onDecided={setDecision}
             />
           )}
           <AccessSection account={account} />
@@ -180,6 +190,11 @@ function reasonOf(form: HTMLFormElement) {
   return String(new FormData(form).get('reason')).trim();
 }
 
+const REQUEST_KIND_TEXT = {
+  reactivation: 'เปิดใช้บัญชีอีกครั้ง',
+  identity: 'ผูกการเข้าสู่ระบบเพิ่มกับบัญชีนี้',
+} as const;
+
 const requestedAtFormat = new Intl.DateTimeFormat('th-TH', {
   dateStyle: 'medium',
   timeStyle: 'short',
@@ -191,11 +206,13 @@ function GrantRequestSection({
   account,
   request,
   askedByViewer,
+  onDecided,
 }: {
   account: AccountDetail;
   request: NonNullable<AccountDetail['grantRequest']>;
   /** The one who asked may withdraw the request by rejecting it, never approve it. */
   askedByViewer: boolean;
+  onDecided: (text: string) => void;
 }) {
   const decide = useAccountChange(
     ({ decision, reason }: { decision: 'approve' | 'reject'; reason: string }) =>
@@ -203,30 +220,31 @@ function GrantRequestSection({
         reason,
       }),
   );
-  const decided = decide.variables?.decision;
   return (
     <ChangeSection
       title="คำขอที่รออนุมัติ"
       error={decide.error}
-      done={
-        decide.isSuccess
-          ? decided === 'approve'
-            ? 'อนุมัติแล้ว มีผลตั้งแต่คำขอถัดไปของผู้ใช้'
-            : 'ไม่อนุมัติแล้ว ไม่มีการเปลี่ยนแปลงสิทธิ์'
-          : undefined
-      }
+      done={undefined}
       onSubmit={(event) => {
         event.preventDefault();
         const submitter = (event.nativeEvent as SubmitEvent).submitter;
-        decide.mutate({
-          decision: submitter?.getAttribute('value') === 'reject' ? 'reject' : 'approve',
-          reason: reasonOf(event.currentTarget),
-        });
+        const decision = submitter?.getAttribute('value') === 'reject' ? 'reject' : 'approve';
+        decide.mutate(
+          { decision, reason: reasonOf(event.currentTarget) },
+          {
+            onSuccess: () =>
+              onDecided(
+                decision === 'approve'
+                  ? 'อนุมัติแล้ว มีผลตั้งแต่คำขอถัดไปของผู้ใช้'
+                  : 'ไม่อนุมัติแล้ว ไม่มีการเปลี่ยนแปลงสิทธิ์',
+              ),
+          },
+        );
       }}
     >
       <div>
-        {request.kind === 'reactivation' ? (
-          <p className="font-semibold">เปิดใช้บัญชีอีกครั้ง</p>
+        {request.kind !== 'access' ? (
+          <p className="font-semibold">{REQUEST_KIND_TEXT[request.kind]}</p>
         ) : (
           <>
             {request.proposedAccess.roles.map((assignment) => (
@@ -241,7 +259,7 @@ function GrantRequestSection({
             ))}
           </>
         )}
-        <p className="mt-2 text-sm text-mute">
+        <p className="mt-2 text-sm text-mute tabular-nums">
           ขอโดย {request.requestedBy.displayName} เมื่อ{' '}
           {requestedAtFormat.format(new Date(request.requestedAt))}
         </p>
@@ -306,7 +324,7 @@ function StatusSection({ account }: { account: AccountDetail }) {
     <ChangeSection
       title="สถานะบัญชี"
       error={save.error}
-      done={save.isSuccess ? 'บันทึกแล้ว มีผลตั้งแต่คำขอถัดไปของผู้ใช้' : undefined}
+      done={doneText(save.data)}
       onSubmit={(event) => {
         event.preventDefault();
         save.mutate({
@@ -334,7 +352,7 @@ function LinkIdentitySection({ account }: { account: AccountDetail }) {
     <ChangeSection
       title="ผูกการเข้าสู่ระบบเพิ่ม"
       error={save.error}
-      done={save.isSuccess ? 'ผูกการเข้าสู่ระบบแล้ว' : undefined}
+      done={doneText(save.data, 'ผูกการเข้าสู่ระบบแล้ว')}
       onSubmit={(event) => {
         event.preventDefault();
         const form = new FormData(event.currentTarget);

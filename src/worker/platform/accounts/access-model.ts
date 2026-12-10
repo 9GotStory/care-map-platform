@@ -26,11 +26,15 @@ export function accessProblem(access: Access): string | undefined {
 }
 
 /** The grants only a second System Administrator may give (ADR-0038). */
-function guardedGrants(access: Access): string[] {
-  return [
-    ...access.roles.filter((assignment) => assignment.role === 'system_administrator'),
-    ...access.permissionSets.filter((set) => set === 'audit_viewer'),
-  ].map((grant) => (typeof grant === 'string' ? grant : grant.role));
+type GuardedGrant = 'system_administrator' | 'audit_viewer';
+
+function guardedGrants(access: Access): GuardedGrant[] {
+  const grants: GuardedGrant[] = [];
+  if (access.roles.some((assignment) => assignment.role === 'system_administrator')) {
+    grants.push('system_administrator');
+  }
+  if (access.permissionSets.includes('audit_viewer')) grants.push('audit_viewer');
+  return grants;
 }
 
 /** Whether this access holds a grant that only a second System Administrator may give. */

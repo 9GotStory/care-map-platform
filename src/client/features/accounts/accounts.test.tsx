@@ -361,6 +361,121 @@ describe('account management screens', () => {
     expect(within(section).getByRole('button', { name: 'ไม่อนุมัติ' })).toBeInTheDocument();
   });
 
+  it('says linking a sign-in to a System Administrator now waits for another one', async () => {
+    serve({
+      'GET /api/me': () => Response.json(ADMIN_ME),
+      [`GET /api/accounts/${STAFF_ID}`]: () =>
+        Response.json({ account: { ...STAFF, identities: [], grantRequest: null } }),
+      [`POST /api/accounts/${STAFF_ID}/identities`]: () =>
+        Response.json({ pending: true }, { status: 202 }),
+    });
+    renderAt(`/accounts/${STAFF_ID}`);
+    const section = (await screen.findByRole('heading', { name: 'ผูกการเข้าสู่ระบบเพิ่ม' })).closest(
+      'section',
+    )!;
+    await userEvent.type(within(section).getByLabelText('รหัสอ้างอิงการเข้าสู่ระบบ'), 'K7PQ-3MZA');
+    await userEvent.type(within(section).getByLabelText('อีเมล (ใช้ตรวจทานเท่านั้น)'), 'x@example.test');
+    await userEvent.type(within(section).getByLabelText('เหตุผล'), 'เปลี่ยนโทรศัพท์');
+    await userEvent.click(within(section).getByRole('button', { name: 'ผูกการเข้าสู่ระบบ' }));
+
+    expect(await within(section).findByRole('status')).toHaveTextContent(
+      'ส่งคำขอแล้ว ยังไม่มีผลจนกว่าผู้ดูแลระบบอีกคนจะอนุมัติ',
+    );
+  });
+
+  it('says reactivating a suspended System Administrator now waits for another one', async () => {
+    serve({
+      'GET /api/me': () => Response.json(ADMIN_ME),
+      [`GET /api/accounts/${STAFF_ID}`]: () =>
+        Response.json({
+          account: {
+            ...STAFF,
+            status: 'suspended',
+            roles: [{ role: 'system_administrator' }],
+            permissionSets: [],
+            identities: [],
+            grantRequest: null,
+          },
+        }),
+      [`PUT /api/accounts/${STAFF_ID}/status`]: () =>
+        Response.json({ pending: true }, { status: 202 }),
+    });
+    renderAt(`/accounts/${STAFF_ID}`);
+    const section = (await screen.findByRole('heading', { name: 'สถานะบัญชี' })).closest('section')!;
+    await userEvent.type(within(section).getByLabelText('เหตุผล'), 'กลับมาปฏิบัติงาน');
+    await userEvent.click(within(section).getByRole('button', { name: 'เปิดใช้บัญชีอีกครั้ง' }));
+
+    expect(await within(section).findByRole('status')).toHaveTextContent(
+      'ส่งคำขอแล้ว ยังไม่มีผลจนกว่าผู้ดูแลระบบอีกคนจะอนุมัติ',
+    );
+  });
+
+  it('still says the request was approved once the account reloads without it', async () => {
+    let decided = false;
+    serve({
+      'GET /api/me': () => Response.json(ADMIN_ME),
+      [`GET /api/accounts/${STAFF_ID}`]: () =>
+        Response.json({
+          account: { ...STAFF, identities: [], grantRequest: decided ? null : GRANT_REQUEST },
+        }),
+      [`POST /api/accounts/${STAFF_ID}/grant-request/approve`]: () => {
+        decided = true;
+        return Response.json({ ok: true });
+      },
+    });
+    renderAt(`/accounts/${STAFF_ID}`);
+    const section = (await screen.findByRole('heading', { name: 'คำขอที่รออนุมัติ' })).closest(
+      'section',
+    )!;
+    await userEvent.type(within(section).getByLabelText('เหตุผล'), 'ตรวจคำสั่งแล้ว');
+    await userEvent.click(within(section).getByRole('button', { name: 'อนุมัติ' }));
+
+    await vi.waitFor(() =>
+      expect(screen.queryByRole('heading', { name: 'คำขอที่รออนุมัติ' })).not.toBeInTheDocument(),
+    );
+    expect(screen.getByText('อนุมัติแล้ว มีผลตั้งแต่คำขอถัดไปของผู้ใช้')).toBeInTheDocument();
+  });
+
+  it('names a request to link a further sign-in for what it is', async () => {
+    serve({
+      'GET /api/me': () => Response.json(ADMIN_ME),
+      [`GET /api/accounts/${STAFF_ID}`]: () =>
+        Response.json({
+          account: {
+            ...STAFF,
+            identities: [],
+            grantRequest: { ...GRANT_REQUEST, kind: 'identity' },
+          },
+        }),
+    });
+    renderAt(`/accounts/${STAFF_ID}`);
+    const section = (await screen.findByRole('heading', { name: 'คำขอที่รออนุมัติ' })).closest(
+      'section',
+    )!;
+    expect(within(section).getByText('ผูกการเข้าสู่ระบบเพิ่มกับบัญชีนี้')).toBeInTheDocument();
+    expect(within(section).queryByText('ดูบันทึกการตรวจสอบ')).not.toBeInTheDocument();
+  });
+
+  it('explains that a request is out of date once the account or its requester changed', async () => {
+    serve({
+      'GET /api/me': () => Response.json(ADMIN_ME),
+      [`GET /api/accounts/${STAFF_ID}`]: () =>
+        Response.json({ account: { ...STAFF, identities: [], grantRequest: GRANT_REQUEST } }),
+      [`POST /api/accounts/${STAFF_ID}/grant-request/approve`]: () =>
+        Response.json({ error: { code: 'REQUEST_STALE', message: 'x' } }, { status: 409 }),
+    });
+    renderAt(`/accounts/${STAFF_ID}`);
+    const section = (await screen.findByRole('heading', { name: 'คำขอที่รออนุมัติ' })).closest(
+      'section',
+    )!;
+    await userEvent.type(within(section).getByLabelText('เหตุผล'), 'อนุมัติ');
+    await userEvent.click(within(section).getByRole('button', { name: 'อนุมัติ' }));
+
+    expect(await within(section).findByRole('alert')).toHaveTextContent(
+      'บัญชีหรือผู้ขอเปลี่ยนไปหลังจากยื่นคำขอนี้ ให้ไม่อนุมัติแล้วยื่นคำขอใหม่',
+    );
+  });
+
   it('offers no change to your own account', async () => {
     serve({
       'GET /api/me': () => Response.json(ADMIN_ME),

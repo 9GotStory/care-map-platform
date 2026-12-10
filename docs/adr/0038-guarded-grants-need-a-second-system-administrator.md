@@ -8,16 +8,26 @@ ADR-0009 says a System Administrator cannot give themselves access to health dat
 
 ## Decision
 
-- **The guarded grants** are the `system_administrator` role and the `audit_viewer` permission set.
-- **A Grant Request.** A change that gives an account a guarded grant it does not hold becomes a `Grant Request`, and changes nothing yet. So does reactivating a suspended account that holds a guarded grant, so that suspending and reactivating cannot get around the rule.
+- **Guarded grants** are the `system_administrator` role and the `audit_viewer` permission set.
+- **A Grant Request.** Any of these becomes a `Grant Request` and changes nothing yet:
+  - a change of access that gives an account a guarded grant it does not hold;
+  - reactivating a suspended account that holds a guarded grant;
+  - linking a further sign-in to an account that holds a guarded grant.
+
+  Each of these would put a guarded grant in someone's hands, so none of them can get around the rule.
 - **Another System Administrator decides.**
   - Any System Administrator other than the one who asked may approve. Approval makes the change, closes the request and writes its audit entry in one atomic batch (ADR-0029).
   - The one who asked can never approve; the server refuses it (`SECOND_APPROVER_REQUIRED`).
   - Any System Administrator, the one who asked included, may reject. A rejection changes nothing.
   - Nobody decides a request about their own account.
-- **One request at a time.** While a request waits, the account's access cannot be changed, and it cannot be reactivated (`REQUEST_PENDING`). Suspension stays possible at any time.
+- **A decision is final.** The database refuses to decide a request twice, and aborts the whole batch that tries. So when an approval and a rejection race, only one takes effect.
+- **A request that has gone stale cannot be approved** (`REQUEST_STALE`). It is stale when either of these has changed since it was made:
+  - the account's status or access;
+  - whether the one who asked is still an approved System Administrator.
+
+  It can only be rejected, and then asked again.
+- **The account is not frozen.** While a request waits, changes that give no guarded grant take effect at once, the removal of a guarded grant included (ADR-0020). Suspension is always possible. Such a change makes the waiting request stale. An account has one waiting request at a time (`REQUEST_PENDING`).
 - **Creating an account** with a guarded grant is refused (`GRANT_NEEDS_APPROVAL`). The account is created first, and the grant is then requested.
-- **Taking a guarded grant away** needs no second person, and takes effect on the next request (ADR-0020).
 - **The first System Administrators** are set by the Operator outside the application: a seed applied under the Operator's approval (ADR-0034). The application never waives the rule, not even when only one System Administrator exists.
 - The Audit Log records the request, the approval and the rejection, each with its actor and reason.
 
@@ -25,10 +35,13 @@ ADR-0009 says a System Administrator cannot give themselves access to health dat
 
 - **Grant on creation, with the guarded part waiting:** Not chosen. One path for every guarded grant is simpler to audit.
 - **Let a lone System Administrator approve their own request:** Not chosen. It would leave a hole in the rule exactly where it matters most.
-- **Reactivation without approval:** Not chosen. Suspend, then reactivate, would restore a grant without a second person.
+- **Reactivation, or linking a sign-in, without approval:** Not chosen. Either would hand a guarded grant to someone without a second person.
+- **Freeze the account while a request waits:** Not chosen. It would hold up removing a grant, which must take effect at once.
+- **Refuse in-app linking to such accounts, leaving it to the Operator:** Not chosen. A System Administrator's new phone would then need the Operator.
 
 ## Consequences
 
 - A district needs at least two System Administrators to give or restore a guarded grant. Before then, the Operator sets the first ones up.
 - Requests do not expire. A waiting request stays until someone decides it.
-- The account list marks an account whose request waits, and its page shows what was asked, by whom, when and why.
+- The account list marks an account whose request waits. Its page shows what was asked, by whom, when and why.
+- Rule BEH-053 covers this decision.

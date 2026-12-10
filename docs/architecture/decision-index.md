@@ -30,7 +30,7 @@ The 34 architecture decision records of the Care Map replatforming, at the close
 | [0029](../adr/0029-audit-log-is-separate-from-operational-logs-and-fails-closed.md) | The Audit Log is a platform record separate from operational logs, and sensitive actions fail closed without it | Accepted | Central audit service; no values or identifiers stored; append-only; separate viewer permission. |
 | [0031](../adr/0031-external-services-are-denied-by-default.md) | Contact with outside services is denied by default, in the browser and on the server | Accepted | External service registry, application-wide CSP, self-hosted assets; external navigation off by default. Map provider not chosen. |
 | [0037](../adr/0037-a-pending-sign-in-is-kept-for-seven-days.md) | A Pending Sign-in is kept for seven days, then deleted without review | Accepted | Amends ADR-0011 for this one category: staff sign-in data of someone not yet approved binds for seven days from the last sign-in, then is permanently deleted automatically. |
-| [0038](../adr/0038-guarded-grants-need-a-second-system-administrator.md) | Guarded grants need a second System Administrator | Accepted | Giving or restoring system_administrator or audit_viewer is a Grant Request that another System Administrator approves; the first ones are seeded by the Operator. |
+| [0038](../adr/0038-guarded-grants-need-a-second-system-administrator.md) | Guarded grants need a second System Administrator | Accepted | Giving or restoring system_administrator or audit_viewer, by access change, reactivation or linking a sign-in, is a Grant Request another System Administrator approves; stale requests cannot be approved; the first ones are seeded by the Operator. |
 
 ## Platform and structure
 

@@ -154,7 +154,11 @@ export function replaceAccessStatements(db: D1Database, userId: string, access: 
 }
 
 /** Binds the pending sign-in to the account and uses its reference up; part of one atomic change. */
-export function bindIdentityStatements(db: D1Database, userId: string, pending: PendingSignIn) {
+export function bindIdentityStatements(
+  db: D1Database,
+  userId: string,
+  pending: Pick<PendingSignIn, 'issuer' | 'subject'>,
+) {
   return [
     db
       .prepare('INSERT INTO platform_external_identity (issuer, subject, user_id) VALUES (?, ?, ?)')
