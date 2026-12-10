@@ -1,0 +1,99 @@
+import type { Hono } from 'hono';
+import type { AppEnv } from '../http/app-env';
+
+/**
+ * A Module's Processing Declaration (ADR-0010): why it uses personal data, on
+ * what basis, which data, who receives it and how long it is kept. Activation
+ * is approved against one version of it.
+ */
+export interface ProcessingDeclaration {
+  version: string;
+  purpose: string;
+  legalBasis: string | PendingReview;
+  requiredData: readonly string[];
+  recipients: readonly string[];
+  retention: string | PendingReview;
+}
+
+/** A part of a declaration still awaiting a review or decision; never shown as settled. */
+export interface PendingReview {
+  /** What it waits for, such as the open items that decide it. */
+  pending: string;
+}
+
+/** The Lifecycle Commands a Module may declare a handler for (ADR-0013, ADR-0015). */
+export type LifecycleCommandType = 'end-active-enrollments' | 'data-disposition';
+
+/**
+ * A Module's backend Module Manifest (ADR-0015): a declaration only, with no
+ * business logic, secrets or personal data. It agrees with the frontend
+ * manifest through the Module ID.
+ */
+export interface BackendModuleManifest {
+  /** Permanent; never changes with the display name. */
+  moduleId: string;
+  displayName: string;
+  /** The Module IDs whose Public Contract this Module uses. */
+  dependencies: readonly string[];
+  /** The Public Contracts this Module offers to the others. */
+  publicContracts: readonly string[];
+  /** Every table it owns starts with its prefix (ADR-0014). */
+  ownedTables: { prefix: string; tables: readonly string[] };
+  /** Served at `/api/modules/<moduleId>`, and only while the Module is Activated. */
+  routes?: Hono<AppEnv>;
+  /** Its permissions, in a namespace of its own, decided by the central service. */
+  permissions: { namespace: string; actions: readonly string[] };
+  /** The Domain Event types it listens to; delivered by the outbox (#11). */
+  eventSubscriptions: readonly string[];
+  /** The Lifecycle Commands it handles; delivered by the Lifecycle Coordinator (#11). */
+  lifecycleHandlers: readonly LifecycleCommandType[];
+  scheduledJobs: readonly { jobId: string; cron: string }[];
+  processingDeclaration: ProcessingDeclaration;
+}
+
+/** A Module Manifest that cannot be registered; the Worker does not start with it. */
+export class ManifestError extends Error {}
+
+/** Checks the registered manifests together, before anything is served (ADR-0015, DEC-002). */
+export function validateManifests(manifests: readonly BackendModuleManifest[]): void {
+  const seen = new Set<string>();
+  for (const { moduleId } of manifests) {
+    if (seen.has(moduleId)) throw new ManifestError(`Module ID ${moduleId} is registered twice`);
+    seen.add(moduleId);
+  }
+  unique(manifests, 'table prefix', (manifest) => manifest.ownedTables.prefix);
+  unique(manifests, 'permission namespace', (manifest) => manifest.permissions.namespace);
+  for (const manifest of manifests) {
+    const { prefix, tables } = manifest.ownedTables;
+    const stray = tables.find((table) => !table.startsWith(prefix));
+    if (stray !== undefined) {
+      throw new ManifestError(
+        `${manifest.moduleId} declares the table ${stray} outside its prefix ${prefix}`,
+      );
+    }
+    const missing = manifest.dependencies.find((dependency) => !seen.has(dependency));
+    if (missing !== undefined) {
+      throw new ManifestError(
+        `${manifest.moduleId} depends on ${missing}, which is not registered`,
+      );
+    }
+  }
+}
+
+function unique(
+  manifests: readonly BackendModuleManifest[],
+  what: string,
+  valueOf: (manifest: BackendModuleManifest) => string,
+): void {
+  const owners = new Map<string, string>();
+  for (const manifest of manifests) {
+    const value = valueOf(manifest);
+    const owner = owners.get(value);
+    if (owner !== undefined) {
+      throw new ManifestError(
+        `The ${what} ${value} is declared by ${owner} and ${manifest.moduleId}`,
+      );
+    }
+    owners.set(value, manifest.moduleId);
+  }
+}

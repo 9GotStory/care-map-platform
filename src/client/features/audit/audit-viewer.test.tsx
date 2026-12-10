@@ -10,6 +10,7 @@ const VIEWER_ME = {
   roles: [{ role: 'district_health_office_staff' }],
   permissionSets: ['audit_viewer'],
   syntheticDataLabel: true,
+  activatedModules: [],
 };
 
 const ENTRY = {

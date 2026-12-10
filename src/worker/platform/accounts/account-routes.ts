@@ -24,6 +24,7 @@ import {
   bindIdentityStatements,
   createAccountStatement,
   findAccount,
+  grantableAccess,
   listAccounts,
   listIdentities,
   replaceAccessStatements,
@@ -368,7 +369,7 @@ export const accountRoutes = new Hono<AppEnv>()
       if (invalid) return invalid;
       const target = await loadTarget(c, ACTION.changeAccess, userId);
       if ('missing' in target) return target.missing;
-      if (addsGuardedGrant(target.account, input)) {
+      if (addsGuardedGrant(grantableAccess(target.account), input)) {
         return requestGrant(c, ACTION.changeAccess, target.account, {
           kind: 'access',
           proposedAccess: { roles: input.roles, permissionSets: input.permissionSets },
@@ -399,10 +400,11 @@ export const accountRoutes = new Hono<AppEnv>()
       const target = await loadTarget(c, ACTION.changeStatus, userId);
       if ('missing' in target) return target.missing;
       const account = target.account;
-      if (status === 'approved' && account.status === 'suspended' && holdsGuardedGrant(account)) {
+      const access = grantableAccess(account);
+      if (status === 'approved' && account.status === 'suspended' && holdsGuardedGrant(access)) {
         return requestGrant(c, ACTION.changeStatus, account, {
           kind: 'reactivation',
-          proposedAccess: { roles: account.roles, permissionSets: account.permissionSets },
+          proposedAccess: access,
           reason,
         });
       }
@@ -431,11 +433,11 @@ export const accountRoutes = new Hono<AppEnv>()
       if ('missing' in target) return target.missing;
       const found = await pendingFor(c, ACTION.linkIdentity, input, userId);
       if ('refused' in found) return found.refused;
-      if (holdsGuardedGrant(target.account)) {
-        const { roles, permissionSets } = target.account;
+      const access = grantableAccess(target.account);
+      if (holdsGuardedGrant(access)) {
         return requestGrant(c, ACTION.linkIdentity, target.account, {
           kind: 'identity',
-          proposedAccess: { roles, permissionSets },
+          proposedAccess: access,
           identity: found.pending,
           reason: input.reason,
         });

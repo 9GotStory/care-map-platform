@@ -1,6 +1,7 @@
 import {
   PERMISSION_SETS,
   ROLES,
+  type HeldPermissionSet,
   type PermissionSet,
   type Role,
   type RoleAssignment,
@@ -13,15 +14,16 @@ export interface AccessDraft {
   permissionSets: PermissionSet[];
 }
 
+/** A set account management cannot grant is left out: it is neither shown nor sent. */
 export function draftFrom(access: {
   roles: RoleAssignment[];
-  permissionSets: readonly PermissionSet[];
+  permissionSets: readonly HeldPermissionSet[];
 }): AccessDraft {
   const unit = access.roles.find((assignment) => assignment.role === 'service_unit_staff');
   return {
     roles: access.roles.map((assignment) => assignment.role),
     serviceUnitId: unit && 'serviceUnitId' in unit ? unit.serviceUnitId : '',
-    permissionSets: [...access.permissionSets],
+    permissionSets: PERMISSION_SETS.filter((set) => access.permissionSets.includes(set)),
   };
 }
 

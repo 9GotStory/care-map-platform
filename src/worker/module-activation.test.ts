@@ -1,0 +1,299 @@
+import { env } from 'cloudflare:workers';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { createApp, type AppDependencies } from './app';
+import { MODULES } from './modules';
+import { seedAccount } from './test/accounts';
+import { exampleModule } from './test/example-module';
+
+const BASE = 'https://caremap.test';
+const STAFF = { 'X-Test-Identity': 'test|module-staff' };
+const APPROVER = { 'X-Test-Identity': 'test|module-approver' };
+const APPROVER_ID = '0b9f6a2e-0000-4000-8000-0000000000e2';
+const AUDITOR = { 'X-Test-Identity': 'test|module-auditor' };
+
+/** Each test registers its own copy of the example Module, so each starts Not Activated. */
+const EXAMPLES = [
+  'example',
+  'example-b',
+  'example-c',
+  'example-d',
+  'example-e',
+  'example-f',
+  'example-g',
+  'example-h',
+  'example-i',
+].map((moduleId) => ({
+  ...exampleModule,
+  moduleId,
+  ownedTables: { prefix: `${moduleId.replace('-', '_')}_`, tables: [] },
+  permissions: { namespace: moduleId, actions: [] },
+}));
+
+/** The test composition root: the deployed modules plus the example Module, nothing else changed. */
+const withExample = (dependencies: AppDependencies = {}) =>
+  createApp({ ...dependencies, modules: [...MODULES, ...EXAMPLES] });
+
+function get(path: string, headers: Record<string, string>, dependencies: AppDependencies = {}) {
+  return withExample(dependencies).request(`${BASE}${path}`, { headers }, env);
+}
+
+function changeStatus(
+  headers: Record<string, string>,
+  moduleId: string,
+  body: Record<string, unknown>,
+  dependencies: AppDependencies = {},
+) {
+  return withExample(dependencies).request(
+    `${BASE}/api/module-activation/${moduleId}`,
+    {
+      method: 'POST',
+      headers: {
+        ...headers,
+        Origin: BASE,
+        'X-Care-Map-Request': '1',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    },
+    env,
+  );
+}
+
+/** A synthetic approval: review references and the declaration version it was approved against. */
+const activation = {
+  status: 'activated',
+  processingDeclarationVersion: 'example-1',
+  reviewReferences: ['REVIEW-SYN-001', 'SECURITY-SYN-001'],
+  reason: 'ผ่านการทบทวนแล้ว (ข้อมูลสมมติ)',
+};
+
+function searchAudit(filters: Record<string, string>) {
+  return withExample().request(
+    `${BASE}/api/audit/search`,
+    {
+      method: 'POST',
+      headers: {
+        ...AUDITOR,
+        Origin: BASE,
+        'X-Care-Map-Request': '1',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ filters }),
+    },
+    env,
+  );
+}
+
+const errorCode = async (response: Response) =>
+  ((await response.json()) as { error: { code: string } }).error.code;
+
+beforeAll(async () => {
+  await seedAccount(env.DB, {
+    userId: '0b9f6a2e-0000-4000-8000-0000000000e1',
+    displayName: 'เจ้าหน้าที่ โมดูล',
+    status: 'approved',
+    issuer: 'test',
+    subject: 'module-staff',
+  });
+  await seedAccount(env.DB, {
+    userId: APPROVER_ID,
+    displayName: 'ผู้อนุมัติ โมดูล',
+    status: 'approved',
+    issuer: 'test',
+    subject: 'module-approver',
+    permissionSets: ['module_activation_approver'],
+  });
+  await seedAccount(env.DB, {
+    userId: '0b9f6a2e-0000-4000-8000-0000000000e3',
+    displayName: 'ผู้ตรวจสอบ โมดูล',
+    status: 'approved',
+    issuer: 'test',
+    subject: 'module-auditor',
+    permissionSets: ['audit_viewer'],
+  });
+});
+
+describe('Module Activation Status', () => {
+  it('refuses every path of a Module that is Not Activated (BEH-008)', async () => {
+    const response = await get('/api/modules/example/notes', STAFF);
+    expect(response.status).toBe(403);
+    expect(await errorCode(response)).toBe('MODULE_NOT_ACTIVATED');
+  });
+
+  it('serves a Module once the approver has Activated it', async () => {
+    const change = await changeStatus(APPROVER, 'example-b', activation);
+    expect(change.status).toBe(200);
+
+    const response = await get('/api/modules/example-b/notes', STAFF);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ notes: [] });
+  });
+
+  it('refuses a status change from anyone without the approver permission', async () => {
+    const change = await changeStatus(STAFF, 'example-c', activation);
+    expect(change.status).toBe(403);
+    expect(await errorCode(change)).toBe('FORBIDDEN');
+
+    const response = await get('/api/modules/example-c/notes', STAFF);
+    expect(await errorCode(response)).toBe('MODULE_NOT_ACTIVATED');
+  });
+
+  it('refuses a change the lifecycle does not allow, such as Not Activated to Suspended', async () => {
+    const change = await changeStatus(APPROVER, 'example-c', {
+      ...activation,
+      status: 'suspended',
+    });
+    expect(change.status).toBe(409);
+    expect(await errorCode(change)).toBe('TRANSITION_NOT_ALLOWED');
+  });
+
+  it('refuses a change to a Module that is not registered', async () => {
+    const change = await changeStatus(APPROVER, 'not-registered', activation);
+    expect(change.status).toBe(404);
+    expect(await errorCode(change)).toBe('MODULE_NOT_FOUND');
+  });
+
+  it('refuses an approval tied to a Processing Declaration version the Module does not declare', async () => {
+    const change = await changeStatus(APPROVER, 'example-c', {
+      ...activation,
+      processingDeclarationVersion: 'example-0',
+    });
+    expect(change.status).toBe(409);
+    expect(await errorCode(change)).toBe('DECLARATION_VERSION_MISMATCH');
+
+    const response = await get('/api/modules/example-c/notes', STAFF);
+    expect(await errorCode(response)).toBe('MODULE_NOT_ACTIVATED');
+  });
+
+  it('refuses Retirement while its safety checks do not exist yet (#25)', async () => {
+    expect((await changeStatus(APPROVER, 'example-d', activation)).status).toBe(200);
+
+    const change = await changeStatus(APPROVER, 'example-d', { ...activation, status: 'retired' });
+    expect(change.status).toBe(409);
+    expect(await errorCode(change)).toBe('RETIREMENT_NOT_AVAILABLE');
+    expect((await get('/api/modules/example-d/notes', STAFF)).status).toBe(200);
+  });
+
+  it('stops serving a Suspended Module and serves it again once re-Activated (BEH-009)', async () => {
+    expect((await changeStatus(APPROVER, 'example-e', activation)).status).toBe(200);
+    const suspend = { ...activation, status: 'suspended', reason: 'ระงับชั่วคราว (ข้อมูลสมมติ)' };
+    expect((await changeStatus(APPROVER, 'example-e', suspend)).status).toBe(200);
+
+    const suspended = await get('/api/modules/example-e/notes', STAFF);
+    expect(suspended.status).toBe(403);
+    expect(await errorCode(suspended)).toBe('MODULE_NOT_ACTIVATED');
+
+    expect((await changeStatus(APPROVER, 'example-e', activation)).status).toBe(200);
+    expect((await get('/api/modules/example-e/notes', STAFF)).status).toBe(200);
+  });
+
+  it('denies when the status cannot be told: unrecognised or unreadable (BEH-008)', async () => {
+    const unrecognised = { read: async () => new Map([['example-f', 'enabled']]) };
+    const unreadable = {
+      read: async (): Promise<Map<string, unknown>> => {
+        throw new Error('status store unavailable');
+      },
+    };
+    for (const moduleStatuses of [unrecognised, unreadable]) {
+      const response = await get('/api/modules/example-f/notes', STAFF, { moduleStatuses });
+      expect(response.status).toBe(403);
+      expect(await errorCode(response)).toBe('MODULE_STATUS_UNKNOWN');
+    }
+  });
+
+  it('lists each Module with its status and its history of approved changes, each audited', async () => {
+    expect((await changeStatus(APPROVER, 'example-g', activation)).status).toBe(200);
+
+    const list = await get('/api/module-activation', APPROVER);
+    expect(list.status).toBe(200);
+    const { modules } = (await list.json()) as { modules: { moduleId: string }[] };
+    expect(modules).toContainEqual({
+      moduleId: 'registry',
+      displayName: 'ทะเบียนกลุ่มเปราะบาง',
+      status: 'not_activated',
+      // What the approver approves, with what still awaits review marked as pending.
+      processingDeclaration: {
+        version: 'registry-draft-1',
+        purpose: 'ระบุและติดตามดูแลกลุ่มเปราะบางในอำเภอ',
+        legalBasis: { pending: 'OI-08, OI-09' },
+        requiredData: [],
+        recipients: [],
+        retention: { pending: 'OI-12' },
+      },
+      history: [],
+    });
+    expect(modules.find((module) => module.moduleId === 'example-g')).toEqual({
+      moduleId: 'example-g',
+      displayName: 'โมดูลตัวอย่าง',
+      status: 'activated',
+      processingDeclaration: expect.objectContaining({ version: 'example-1' }),
+      history: [
+        {
+          fromStatus: 'not_activated',
+          toStatus: 'activated',
+          processingDeclarationVersion: 'example-1',
+          reviewReferences: ['REVIEW-SYN-001', 'SECURITY-SYN-001'],
+          reason: 'ผ่านการทบทวนแล้ว (ข้อมูลสมมติ)',
+          approvedBy: { userId: APPROVER_ID, displayName: 'ผู้อนุมัติ โมดูล' },
+          changedAt: expect.any(String),
+        },
+      ],
+    });
+
+    const audit = await searchAudit({ targetReference: 'example-g' });
+    const { entries } = (await audit.json()) as { entries: unknown[] };
+    expect(entries).toEqual([
+      expect.objectContaining({
+        actorId: APPROVER_ID,
+        action: 'module.status.change',
+        moduleId: 'platform',
+        outcome: 'granted',
+        targetReference: 'example-g',
+      }),
+    ]);
+  });
+
+  it('refuses the list to anyone without the approver permission, and records the refusal', async () => {
+    const list = await get('/api/module-activation', STAFF);
+    expect(list.status).toBe(403);
+    expect(await errorCode(list)).toBe('FORBIDDEN');
+
+    const { entries } = (await (await searchAudit({ action: 'module.list' })).json()) as {
+      entries: unknown[];
+    };
+    expect(entries).toEqual([
+      expect.objectContaining({
+        actorId: '0b9f6a2e-0000-4000-8000-0000000000e1',
+        moduleId: 'platform',
+        outcome: 'refused',
+      }),
+    ]);
+  });
+
+  it('lets only one of two simultaneous changes from the same status land', async () => {
+    const responses = await Promise.all([
+      changeStatus(APPROVER, 'example-h', activation),
+      changeStatus(APPROVER, 'example-h', activation),
+    ]);
+    expect(responses.map((response) => response.status).sort()).toEqual([200, 409]);
+
+    const list = await get('/api/module-activation', APPROVER);
+    const { modules } = (await list.json()) as {
+      modules: { moduleId: string; history: unknown[] }[];
+    };
+    expect(modules.find((module) => module.moduleId === 'example-h')?.history).toHaveLength(1);
+  });
+
+  it('tells the shell which Modules are Activated, so the others contribute nothing', async () => {
+    const activated = async (dependencies: AppDependencies = {}) =>
+      ((await (await get('/api/me', STAFF, dependencies)).json()) as { activatedModules: string[] })
+        .activatedModules;
+    expect(await activated()).not.toContain('example-i');
+
+    expect((await changeStatus(APPROVER, 'example-i', activation)).status).toBe(200);
+    expect(await activated()).toContain('example-i');
+
+    const unrecognised = { read: async () => new Map([['example-i', 'enabled']]) };
+    expect(await activated({ moduleStatuses: unrecognised })).toEqual([]);
+  });
+});

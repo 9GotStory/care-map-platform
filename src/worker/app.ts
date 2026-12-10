@@ -26,12 +26,19 @@ import {
 import { testAuthenticationAdapter } from './platform/authentication/test-adapter';
 import type { AuthenticationAdapter } from './platform/authentication/verified-identity';
 import { errorBody, type AppEnv } from './platform/http/app-env';
-import { checkedBody, refuse } from './platform/http/refusal';
+import { requirePermissionSet } from './platform/http/permission-guard';
+import { checkedBody } from './platform/http/refusal';
 import { bypassesAccessPolicy, failsCsrfCheck } from './platform/http/request-guards';
 import { ChangeNotSavedError, ChangeRefusedError } from './platform/transactions';
 import { readConfiguration, type PlatformConfiguration } from './platform/configuration';
 import { writeOperationalLog } from './platform/operational-log';
 import { checkDatabaseHealth } from './repositories/database-health';
+import { MODULES } from './modules';
+import { validateManifests, type BackendModuleManifest } from './platform/modules/manifest';
+import { requireActivated } from './platform/modules/activation-gate';
+import { moduleActivationRoutes } from './platform/modules/module-activation-routes';
+import { currentStatuses, type ModuleStatusSource } from './platform/modules/module-status';
+import { d1ModuleStatusSource } from './platform/modules/module-status-repository';
 
 export type { AppEnv };
 
@@ -42,8 +49,10 @@ export interface AppDependencies {
   /** Where audit entries are written; tests replace it to make the Audit Log unavailable. */
   auditSink?: AuditSink;
   newId?: () => string;
-  /** Test-only: adds routes that stand in for a module (the example Module of OI-40 comes later). */
-  extendApi?: (api: Hono<AppEnv>) => void;
+  /** The registered Modules; the test composition root adds the example Module (OI-40). */
+  modules?: readonly BackendModuleManifest[];
+  /** Where Module Activation Statuses are read; tests replace it to make a status unknown. */
+  moduleStatuses?: ModuleStatusSource;
 }
 
 function adapterFor(
@@ -139,18 +148,11 @@ const signedIn = (dependencies: Required<AppDependencies>) =>
 
 const AUDIT_SEARCH: AuditedAction = { moduleId: PLATFORM_MODULE_ID, action: 'audit.search' };
 
-/** The permission is checked before the request is read, so every refusal is recorded, malformed or not. */
-const requireAuditViewer = createMiddleware<AppEnv>(async (c, next) => {
-  if (!c.var.account.permissionSets.includes('audit_viewer')) {
-    return refuse(c, AUDIT_SEARCH, {
-      code: 'FORBIDDEN',
-      message: 'The Audit Viewer permission is required',
-      status: 403,
-    });
-  }
-  await next();
-  return undefined;
-});
+const requireAuditViewer = requirePermissionSet(
+  'audit_viewer',
+  AUDIT_SEARCH,
+  'The Audit Viewer permission is required',
+);
 
 export function createApp(overrides: AppDependencies = {}) {
   const dependencies: Required<AppDependencies> = {
@@ -158,9 +160,11 @@ export function createApp(overrides: AppDependencies = {}) {
     now: () => Date.now(),
     auditSink: d1AuditSink,
     newId: () => crypto.randomUUID(),
-    extendApi: () => undefined,
+    modules: MODULES,
+    moduleStatuses: d1ModuleStatusSource,
     ...overrides,
   };
+  validateManifests(dependencies.modules);
   const baseApp = new Hono<AppEnv>();
 
   baseApp.use('/api/*', secureHeaders());
@@ -204,14 +208,24 @@ export function createApp(overrides: AppDependencies = {}) {
         database: 'connected' as const,
       });
     })
-    .get('/me', (c) =>
-      c.json({
+    .get('/me', async (c) => {
+      // Only an Activated Module contributes to the shell; an unknown status counts as not.
+      const statuses = await currentStatuses(
+        dependencies.moduleStatuses,
+        c.env.DB,
+        dependencies.modules.map((manifest) => manifest.moduleId),
+      );
+      const activatedModules = [...statuses]
+        .filter(([, status]) => status === 'activated')
+        .map(([moduleId]) => moduleId);
+      return c.json({
         user: { userId: c.var.account.userId, displayName: c.var.account.displayName },
         roles: c.var.account.roles,
         permissionSets: c.var.account.permissionSets,
         syntheticDataLabel: c.var.configuration.syntheticDataLabel,
-      }),
-    )
+        activatedModules,
+      });
+    })
     .post(
       '/audit/search',
       requireAuditViewer,
@@ -233,9 +247,16 @@ export function createApp(overrides: AppDependencies = {}) {
         return c.json({ ...result, page: search.page, pageSize: PAGE_SIZE });
       },
     )
-    .route('/accounts', accountRoutes);
+    .route('/accounts', accountRoutes)
+    .route('/module-activation', moduleActivationRoutes(dependencies.modules));
 
-  dependencies.extendApi(apiRoutes);
+  for (const manifest of dependencies.modules) {
+    if (!manifest.routes) continue;
+    const gated = new Hono<AppEnv>()
+      .use('*', requireActivated(manifest.moduleId, dependencies.moduleStatuses))
+      .route('/', manifest.routes);
+    apiRoutes.route(`/modules/${manifest.moduleId}`, gated);
+  }
   const app = baseApp.route('/api', apiRoutes);
 
   app.notFound((c) => {

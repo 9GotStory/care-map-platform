@@ -1,0 +1,49 @@
+import { describe, expect, it } from 'vitest';
+import { createApp } from './app';
+import { MODULES } from './modules';
+import { exampleModule } from './test/example-module';
+
+/** A second Module that collides with nothing: the example under its own ID, prefix and namespace. */
+const another = {
+  ...exampleModule,
+  moduleId: 'another',
+  ownedTables: { prefix: 'another_', tables: [] },
+  permissions: { namespace: 'another', actions: [] },
+};
+
+describe('the composition root', () => {
+  it('starts with the registered Modules and the example Module added', () => {
+    expect(() => createApp({ modules: [...MODULES, exampleModule, another] })).not.toThrow();
+  });
+
+  it('refuses two Modules with the same Module ID (DEC-002)', () => {
+    expect(() =>
+      createApp({ modules: [...MODULES, exampleModule, { ...another, moduleId: 'example' }] }),
+    ).toThrow(/Module ID example is registered twice/);
+  });
+
+  it('refuses two Modules that share a table prefix or a permission namespace (DEC-002)', () => {
+    const samePrefix = { ...another, ownedTables: { prefix: 'example_', tables: [] } };
+    expect(() => createApp({ modules: [...MODULES, exampleModule, samePrefix] })).toThrow(
+      /table prefix example_ is declared by example and another/,
+    );
+    const sameNamespace = { ...another, permissions: { namespace: 'example', actions: [] } };
+    expect(() => createApp({ modules: [...MODULES, exampleModule, sameNamespace] })).toThrow(
+      /permission namespace example is declared by example and another/,
+    );
+  });
+
+  it("refuses an owned table whose name does not start with its Module's prefix (DEC-003)", () => {
+    const stray = { ...another, ownedTables: { prefix: 'another_', tables: ['registry_person'] } };
+    expect(() => createApp({ modules: [...MODULES, stray] })).toThrow(
+      /another declares the table registry_person outside its prefix another_/,
+    );
+  });
+
+  it('refuses a dependency on a Module that is not registered', () => {
+    const dependent = { ...another, dependencies: ['flood'] };
+    expect(() => createApp({ modules: [...MODULES, dependent] })).toThrow(
+      /another depends on flood, which is not registered/,
+    );
+  });
+});

@@ -24,3 +24,14 @@ INSERT OR IGNORE INTO platform_external_identity (issuer, subject, user_id)
 VALUES ('test', 'local-second-admin', '0b9f6a2e-0000-4000-8000-00000000d003');
 INSERT OR IGNORE INTO platform_role_assignment (user_id, role, service_unit_id)
 VALUES ('0b9f6a2e-0000-4000-8000-00000000d003', 'system_administrator', NULL);
+-- The local developer also holds the module activation approver, to try the Modules
+-- screen. OI-52 has not named its holder, so account management cannot grant it.
+INSERT OR IGNORE INTO platform_permission_set_grant (user_id, permission_set)
+VALUES ('0b9f6a2e-0000-4000-8000-00000000d001', 'module_activation_approver');
+-- Local fixtures activate Modules with synthetic approval references (#10): the
+-- registry is Activated by the local developer, as on the Modules screen.
+INSERT OR IGNORE INTO platform_module_status_change (module_id, sequence, from_status, to_status,
+  processing_declaration_version, review_references, reason, approved_by, changed_at)
+VALUES ('registry', 1, 'not_activated', 'activated', 'registry-draft-1',
+  '["REVIEW-SYN-LOCAL-001","SECURITY-SYN-LOCAL-001"]', 'เปิดใช้สำหรับการพัฒนาในเครื่อง (ข้อมูลสมมติ)',
+  '0b9f6a2e-0000-4000-8000-00000000d001', '2026-12-10T00:00:00.000Z');

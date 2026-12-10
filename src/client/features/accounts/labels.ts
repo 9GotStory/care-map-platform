@@ -1,4 +1,9 @@
-import type { PermissionSet, Role, RoleAssignment } from '@shared/schemas/access';
+import type {
+  HeldPermissionSet,
+  PermissionSet,
+  Role,
+  RoleAssignment,
+} from '@shared/schemas/access';
 import { PENDING_SIGN_IN_DAYS } from '@shared/schemas/accounts';
 
 export const ROLE_LABEL: Record<Role, string> = {
@@ -7,12 +12,13 @@ export const ROLE_LABEL: Record<Role, string> = {
   system_administrator: 'ผู้ดูแลระบบ',
 };
 
-export const PERMISSION_SET_LABEL: Record<PermissionSet, string> = {
+export const PERMISSION_SET_LABEL: Record<HeldPermissionSet, string> = {
   event_coordinator: 'ผู้ประสานเหตุการณ์ภัย',
   registry_steward: 'ผู้ดูแลความถูกต้องของทะเบียน',
   identifier_reveal: 'การเปิดดูเลขเต็ม',
   identifier_search: 'การค้นหาด้วยเลขระบุตัวตน',
   audit_viewer: 'ดูบันทึกการตรวจสอบ',
+  module_activation_approver: 'อนุมัติการเปิดใช้โมดูล',
 };
 
 /** What each permission set needs; the server enforces the same rule. */

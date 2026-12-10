@@ -13,6 +13,7 @@ const ADMIN_ME = {
   roles: [{ role: 'system_administrator' }],
   permissionSets: [],
   syntheticDataLabel: true,
+  activatedModules: [],
 };
 
 const STAFF = {
