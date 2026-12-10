@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -I \"$CLAUDE_PROJECT_DIR/.claude/hooks/pr_gate.py\"",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/workflow/pr-gate-hook.ts\"",
             "timeout": 30,
             "statusMessage": "Checking the PR against the workflow"
           }
@@ -19,7 +19,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -I \"$CLAUDE_PROJECT_DIR/.claude/hooks/workflow_reminder.py\"",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/workflow/workflow-reminder-hook.ts\"",
             "timeout": 30
           }
         ]

@@ -10,41 +10,44 @@ This repository is the new Care Map platform for สำนักงานสา�
 
 ## Workflow
 
-Every ticket follows the Matt Pocock skills workflow, and so does fix-up work after a review. **Announce** each step as you enter it, naming the step and its skill (for example "Build · `tdd`: red, slice 3"). This way the user can follow the workflow while it runs.
+Every ticket follows the Matt Pocock skills workflow, and so does fix-up work after a review. **Announce** each step as you enter it, naming the step and its skill (for example "Build · `tdd`: red, slice 3").
 
 1. **Start:** a ticket starts when the user types `/implement <ticket>`. So do `/grill-with-docs`, `/to-spec`, `/to-tickets`, `/triage` and `/impeccable shape`: each is the user's to type.
+
+   The step is done when the ticket's title is stated and its test seams are agreed with the user.
+
 2. **Build:** load `tdd` and work in vertical slices, one test at a time:
    - write one failing test and watch it go red;
    - write the least code that passes it;
    - then write the next test.
 
-   Every behaviour change enters through a red test, refusals and user-facing messages included. Refactoring belongs to review.
+   Every behaviour change enters through a red test, refusals and user-facing messages included. A test that passes on its first run is named as characterization. Refactoring belongs to review.
 
-3. **UI:** this step applies when the branch changes `src/client/`.
+   The step is done when every behaviour in the ticket has a test that went red and now passes.
+
+3. **UI:** this step applies when the branch changes `src/client/` or `index.html`.
    - Load `impeccable` and critique the changed screens against `DESIGN.md`. Fix what it finds test-first.
-   - Then run `pnpm dev` and open each changed screen with `playwright-cli`, at desktop and mobile widths. Take a screenshot of each and show the screenshots to the user.
+   - Then run `pnpm dev` and open each changed screen with `playwright-cli`, at desktop and mobile widths. Save a screenshot of each as a `.png` file.
 
-   The step is done when every changed screen has been critiqued and seen in a real browser.
+   The step is done when every changed screen has been critiqued, seen in a real browser, and its screenshots shown to the user.
 
-4. **Review:** before opening a PR that changes code:
-   - run `code-review` against `main`, with the Standards and Spec sub-agents in parallel;
-   - show the user both reports, under Standards and Spec;
-   - fix each finding test-first, or list it in the PR body as a follow-up.
+4. **Review:** this step applies before opening a PR that changes anything but Markdown.
+   - Run `code-review` against `main`, with the Standards and Spec sub-agents in parallel.
+   - Show the user both reports, under Standards and Spec.
+   - Fix each finding test-first, or list it in the PR body as a follow-up.
 
    The step is done when every finding is one or the other.
 
 5. **Ship:**
    - The Verification Gate and Gitleaks (`--redact=100`) pass.
    - The PR has a Conventional Commit title, and its body comes from the `pr` skill. The body also has:
-     - `## Review`, with `### Standards` and `### Spec` giving the reports and what became of each finding;
-     - for a UI change, `### UI` under `## Evidence`, recording the `impeccable` critique and the `playwright-cli` check.
+     - `## Review`, with `### Standards` and `### Spec`. In each, every finding is a `- ` line marked `[fixed]`, `[follow-up]` or `[no change]`. A report with no findings says `No findings.`
+     - for a UI change, `### UI` under `## Evidence`, recording the `impeccable` critique, the `playwright-cli` check and the `.png` files.
 
-     Open the PR with `gh pr create --body-file`. The hook `.claude/hooks/pr_gate.py` denies a PR whose body lacks these sections.
+     Open the PR with `gh pr create --body-file`. The hook in `scripts/workflow/pr-gate.ts` denies a PR whose body lacks these sections.
 
    - CI is green.
    - Squash-merge, close the ticket in `9GotStory/care-map`, and report to the user in Thai.
-
-After a context compaction, the hook `.claude/hooks/workflow_reminder.py` puts this section back into context.
 
 ## Agent skills
 
