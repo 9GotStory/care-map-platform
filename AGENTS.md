@@ -10,6 +10,7 @@ Read `GLOSSARY.md`, `CODING_STANDARDS.md`, and `docs/adr/` before making archite
 - `src/worker/` — Cloudflare Worker (Hono API under `/api/*`, parameterized Raw SQL repositories under `repositories/`).
 - `src/shared/` — Runtime-agnostic Zod schemas and shared types (no React, DOM, or Worker imports).
 - `migrations/` — Native Wrangler D1 SQL migrations (`0001_*.sql`).
+- `scripts/workflow/` — Claude Code hooks that hold the skills workflow in `CLAUDE.md`: the PR gate and the reminder after a compaction, wired in `.claude/settings.json`.
 - `scripts/architecture/` — Architecture fitness-function harness (ADR-0016): `pnpm arch`, rules under `rules/`, exceptions only in `docs/architecture/exception-registry.json`.
 - `docs/adr/` — Care Map Architecture Decision Records (canonical).
 - `docs/template/` — The starter template's own ADRs, glossary and deployment guide, kept for reference only.
@@ -27,7 +28,7 @@ pnpm verify
 1. `pnpm typecheck` (`tsconfig.client.json`, `tsconfig.worker.json`, `tsconfig.node.json`)
 2. `pnpm lint` (ESLint Flat Config)
 3. `pnpm format:check` (Prettier)
-4. `pnpm test` (Vitest client/shared + `@cloudflare/vitest-plugin` with in-memory D1 migrations + the architecture harness tests)
+4. `pnpm test` (Vitest client/shared + `@cloudflare/vitest-plugin` with in-memory D1 migrations + the architecture harness tests + the workflow hook tests)
 5. `pnpm arch` (every enforced architecture rule against the repository; see `docs/architecture/rule-catalog.md`)
 6. `pnpm build` (Vite production bundle)
 

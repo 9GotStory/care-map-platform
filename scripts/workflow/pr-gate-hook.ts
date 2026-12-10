@@ -3,18 +3,14 @@
  * denies one that opens a pull request without the review the workflow requires.
  */
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { hookOutput, readStdin } from './hook-output.ts';
-import { reviewPrCommand, type GateEnvironment } from './pr-gate.ts';
+import { existsSync } from 'node:fs';
+import { z } from 'zod';
+import { preToolUseDenial, readStdin, readTextFile } from './hook-io.ts';
+import { gateReason, MAY_OPEN_PR, reviewPrCommand, type GateEnvironment } from './pr-gate.ts';
 
 const environment: GateEnvironment = {
-  readFile: (path) => {
-    try {
-      return readFileSync(path, 'utf8');
-    } catch {
-      return undefined;
-    }
-  },
+  readFile: readTextFile,
+  exists: existsSync,
   changedFiles: (cwd) => {
     try {
       const listed = execFileSync('git', ['diff', '--name-only', 'main...HEAD'], {
@@ -28,28 +24,29 @@ const environment: GateEnvironment = {
   },
 };
 
-function deny(reason: string): void {
-  console.log(
-    hookOutput('PreToolUse', { permissionDecision: 'deny', permissionDecisionReason: reason }),
-  );
+/** The part of the hook input the gate reads. */
+const bashToolInput = z.object({
+  tool_input: z.object({ command: z.string() }),
+  cwd: z.string().optional(),
+});
+
+function parsedInput(raw: string) {
+  try {
+    return bashToolInput.safeParse(JSON.parse(raw));
+  } catch {
+    return undefined;
+  }
 }
 
 const raw = await readStdin();
-let input: { command: string; cwd: string } | undefined;
-try {
-  const payload = JSON.parse(raw) as { tool_input?: { command?: unknown }; cwd?: unknown };
-  const command = payload.tool_input?.command;
-  if (typeof command === 'string') {
-    input = { command, cwd: typeof payload.cwd === 'string' ? payload.cwd : process.cwd() };
-  }
-} catch {
-  input = undefined;
-}
-
-if (input) {
-  const denial = reviewPrCommand(input, environment);
-  if (denial) deny(denial.deny);
-} else if (/gh\s+(?:pr\s+(?:create|new)|api)\b/.test(raw)) {
+const input = parsedInput(raw);
+if (input?.success) {
+  const { tool_input, cwd = process.cwd() } = input.data;
+  const denial = reviewPrCommand({ command: tool_input.command, cwd }, environment);
+  if (denial) console.log(preToolUseDenial(denial.reason));
+} else if (MAY_OPEN_PR.test(raw)) {
   // Unreadable input that may open a pull request is held, never waved through.
-  deny('Workflow gate (CLAUDE.md): the hook could not read this command, so it cannot check it.');
+  console.log(
+    preToolUseDenial(gateReason('the hook could not read this command, so it cannot check it.')),
+  );
 }

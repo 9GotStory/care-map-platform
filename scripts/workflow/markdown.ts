@@ -5,11 +5,15 @@
 export function section(markdown: string, heading: string): string | undefined {
   const depth = headingDepth(heading);
   const lines = markdown.split('\n');
-  let fenced = false;
+  let fence: string | undefined;
   let start: number | undefined;
   for (const [i, line] of lines.entries()) {
-    if (line.trimStart().startsWith('```')) fenced = !fenced;
-    if (fenced) continue;
+    const marker = /^\s*(```|~~~)/.exec(line)?.[1];
+    if (marker && (fence === undefined || fence === marker)) {
+      fence = fence === undefined ? marker : undefined;
+      continue;
+    }
+    if (fence) continue;
     const lineDepth = headingDepth(line);
     if (start === undefined) {
       if (line.trim() === heading) start = i + 1;

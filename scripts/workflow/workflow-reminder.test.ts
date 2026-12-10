@@ -1,4 +1,7 @@
 import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { workflowReminder } from './workflow-reminder.ts';
@@ -30,18 +33,20 @@ describe('the workflow reminder after a compaction', () => {
 
   it('reaches the session through the SessionStart contract, from the project CLAUDE.md', () => {
     const hook = fileURLToPath(new URL('./workflow-reminder-hook.ts', import.meta.url));
-    const project = fileURLToPath(new URL('../..', import.meta.url));
+    const project = mkdtempSync(join(tmpdir(), 'workflow-reminder-'));
+    writeFileSync(join(project, 'CLAUDE.md'), CLAUDE_MD);
     const run = spawnSync('node', [hook], {
       input: '{}',
       encoding: 'utf8',
       env: { ...process.env, CLAUDE_PROJECT_DIR: project },
     });
+    rmSync(project, { recursive: true });
 
     expect(run.status).toBe(0);
     const output = JSON.parse(run.stdout) as {
       hookSpecificOutput: { hookEventName: string; additionalContext: string };
     };
     expect(output.hookSpecificOutput.hookEventName).toBe('SessionStart');
-    expect(output.hookSpecificOutput.additionalContext).toContain('**Build:** load `tdd`');
+    expect(output.hookSpecificOutput.additionalContext).toContain('1. **Build:** load `tdd`.');
   });
 });

@@ -25,7 +25,7 @@ Every ticket follows the Matt Pocock skills workflow, and so does fix-up work af
 
    The step is done when every behaviour in the ticket has a test that went red and now passes.
 
-3. **UI:** this step applies when the branch changes `src/client/` or `index.html`.
+3. **UI:** this step applies when the branch changes `src/client/`, `public/` or `index.html`.
    - Load `impeccable` and critique the changed screens against `DESIGN.md`. Fix what it finds test-first.
    - Then run `pnpm dev` and open each changed screen with `playwright-cli`, at desktop and mobile widths. Save a screenshot of each as a `.png` file.
 
@@ -41,13 +41,15 @@ Every ticket follows the Matt Pocock skills workflow, and so does fix-up work af
 5. **Ship:**
    - The Verification Gate and Gitleaks (`--redact=100`) pass.
    - The PR has a Conventional Commit title, and its body comes from the `pr` skill. The body also has:
-     - `## Review`, with `### Standards` and `### Spec`. In each, every finding is a `- ` line marked `[fixed]`, `[follow-up]` or `[no change]`. A report with no findings says `No findings.`
-     - for a UI change, `### UI` under `## Evidence`, recording the `impeccable` critique, the `playwright-cli` check and the `.png` files.
+     - `## Review`, with `### Standards` and `### Spec`. In each, every finding is a `- ` line marked `[fixed]` or `[follow-up]`. A report with no findings says `No findings.`
+     - for a UI change, `### UI` under `## Evidence`, recording the `impeccable` critique, the `playwright-cli` check and the paths of the `.png` screenshots.
 
-     Open the PR with `gh pr create --body-file`. The hook in `scripts/workflow/pr-gate.ts` denies a PR whose body lacks these sections.
+     Write the body file first, then open the PR with `gh pr create --body-file` in a command of its own. The hook `scripts/workflow/pr-gate-hook.ts` denies a PR whose body lacks these sections.
 
    - CI is green.
    - Squash-merge, close the ticket in `9GotStory/care-map`, and report to the user in Thai.
+
+   The step is done when the PR is merged, the ticket is closed and the user has the report.
 
 ## Agent skills
 
