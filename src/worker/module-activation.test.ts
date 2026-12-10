@@ -211,14 +211,22 @@ describe('Module Activation Status', () => {
       moduleId: 'registry',
       displayName: 'ทะเบียนกลุ่มเปราะบาง',
       status: 'not_activated',
-      processingDeclarationVersion: 'registry-draft-1',
+      // What the approver approves, with what still awaits review marked as pending.
+      processingDeclaration: {
+        version: 'registry-draft-1',
+        purpose: 'ระบุและติดตามดูแลกลุ่มเปราะบางในอำเภอ',
+        legalBasis: { pending: 'OI-08, OI-09' },
+        requiredData: [],
+        recipients: [],
+        retention: { pending: 'OI-12' },
+      },
       history: [],
     });
     expect(modules.find((module) => module.moduleId === 'example-g')).toEqual({
       moduleId: 'example-g',
       displayName: 'โมดูลตัวอย่าง',
       status: 'activated',
-      processingDeclarationVersion: 'example-1',
+      processingDeclaration: expect.objectContaining({ version: 'example-1' }),
       history: [
         {
           fromStatus: 'not_activated',
@@ -226,7 +234,7 @@ describe('Module Activation Status', () => {
           processingDeclarationVersion: 'example-1',
           reviewReferences: ['REVIEW-SYN-001', 'SECURITY-SYN-001'],
           reason: 'ผ่านการทบทวนแล้ว (ข้อมูลสมมติ)',
-          approvedBy: APPROVER_ID,
+          approvedBy: { userId: APPROVER_ID, displayName: 'ผู้อนุมัติ โมดูล' },
           changedAt: expect.any(String),
         },
       ],

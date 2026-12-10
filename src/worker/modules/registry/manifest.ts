@@ -19,9 +19,9 @@ export const registryModule: BackendModuleManifest = {
     // A draft until the Purpose and Legal Basis Review (OI-08, OI-09); Synthetic Data only.
     version: 'registry-draft-1',
     purpose: 'ระบุและติดตามดูแลกลุ่มเปราะบางในอำเภอ',
-    legalBasis: 'รอการทบทวนวัตถุประสงค์และฐานทางกฎหมาย (OI-08, OI-09)',
+    legalBasis: { pending: 'OI-08, OI-09' },
     requiredData: [],
     recipients: [],
-    retention: 'รอนโยบายการเก็บรักษาข้อมูล (OI-12)',
+    retention: { pending: 'OI-12' },
   },
 };

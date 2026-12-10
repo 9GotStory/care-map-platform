@@ -73,7 +73,7 @@ export function moduleActivationRoutes(modules: readonly BackendModuleManifest[]
             moduleId: manifest.moduleId,
             displayName: manifest.displayName,
             status: history.at(-1)?.toStatus ?? ('not_activated' as const),
-            processingDeclarationVersion: manifest.processingDeclaration.version,
+            processingDeclaration: manifest.processingDeclaration,
             // The sequence only orders the history; the screen reads it in order.
             history: history.map((entry) => ({
               fromStatus: entry.fromStatus,

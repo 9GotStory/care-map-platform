@@ -178,7 +178,7 @@ function SignedInShell({
           )}
           {approvesModules && (
             <NavLink to="/modules" className={navLinkClass}>
-              โมดูล
+              การเปิดใช้โมดูล
             </NavLink>
           )}
         </nav>

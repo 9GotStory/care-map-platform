@@ -9,10 +9,16 @@ import type { AppEnv } from '../http/app-env';
 export interface ProcessingDeclaration {
   version: string;
   purpose: string;
-  legalBasis: string;
+  legalBasis: string | PendingReview;
   requiredData: readonly string[];
   recipients: readonly string[];
-  retention: string;
+  retention: string | PendingReview;
+}
+
+/** A part of a declaration still awaiting a review or decision; never shown as settled. */
+export interface PendingReview {
+  /** What it waits for, such as the open items that decide it. */
+  pending: string;
 }
 
 /** The Lifecycle Commands a Module may declare a handler for (ADR-0013, ADR-0015). */

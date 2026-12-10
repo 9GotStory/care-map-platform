@@ -57,7 +57,7 @@ export interface StatusHistoryEntry {
   processingDeclarationVersion: string;
   reviewReferences: string[];
   reason: string;
-  approvedBy: string;
+  approvedBy: { userId: string; displayName: string };
   changedAt: string;
 }
 
@@ -69,6 +69,7 @@ interface HistoryRow {
   review_references: string;
   reason: string;
   approved_by: string;
+  approver_name: string;
   changed_at: string;
 }
 
@@ -79,9 +80,12 @@ export async function statusHistory(
 ): Promise<StatusHistoryEntry[]> {
   const { results } = await db
     .prepare(
-      `SELECT sequence, from_status, to_status, processing_declaration_version, review_references,
-              reason, approved_by, changed_at
-         FROM platform_module_status_change WHERE module_id = ? ORDER BY sequence`,
+      `SELECT c.sequence, c.from_status, c.to_status, c.processing_declaration_version,
+              c.review_references, c.reason, c.approved_by, a.display_name AS approver_name,
+              c.changed_at
+         FROM platform_module_status_change c
+         JOIN platform_user_account a ON a.user_id = c.approved_by
+        WHERE c.module_id = ? ORDER BY c.sequence`,
     )
     .bind(moduleId)
     .all<HistoryRow>();
@@ -92,7 +96,7 @@ export async function statusHistory(
     processingDeclarationVersion: row.processing_declaration_version,
     reviewReferences: JSON.parse(row.review_references) as string[],
     reason: row.reason,
-    approvedBy: row.approved_by,
+    approvedBy: { userId: row.approved_by, displayName: row.approver_name },
     changedAt: row.changed_at,
   }));
 }
