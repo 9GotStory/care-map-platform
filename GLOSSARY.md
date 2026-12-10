@@ -246,14 +246,6 @@ _Avoid_: Audit log, access log
 A user given the separate **Permission** to read the **Audit Log**. It does not come with being a **System Administrator**, and reading or exporting the Audit Log is itself recorded there.
 _Avoid_: Admin, log access
 
-**Guarded Grant**:
-The **System Administrator** role or the **Audit Viewer** permission: the two grants that one System Administrator can never give, or give back, alone.
-_Avoid_: Admin rights, elevated access, privileged role
-
-**Grant Request** (คำขอที่รออนุมัติ):
-A change that would put a **Guarded Grant** in someone's hands, held until a second System Administrator decides it. The change may give the grant, reactivate a suspended account that holds it, or link a further sign-in to such an account. The one who asked can never approve it. Once the account or the one who asked has changed, it can no longer be approved, only rejected.
-_Avoid_: Approval workflow, ticket, pending change
-
 **Service Unit Staff** (เจ้าหน้าที่หน่วยบริการ):
 A user who works at a **Service Unit** and reaches **Persons** only through what that unit's **Care Responsibility** and their own permissions allow.
 _Avoid_: Viewer, hospital user
@@ -263,7 +255,7 @@ A user who works at the **District Health Office**. District-wide access is gran
 _Avoid_: Supervisor, 00588 user, full-access user
 
 **System Administrator** (ผู้ดูแลระบบ):
-A user who manages accounts and settings. The role carries no access to health data, and they cannot give it to themselves without someone else's approval.
+A user who manages accounts and settings. The role carries no access to health data by default; they may grant it, to themselves included, and every such change is recorded in the **Audit Log**.
 _Avoid_: Admin (meaning sees everything), superuser
 
 **Event Coordinator** (ผู้ประสานเหตุการณ์ภัย):

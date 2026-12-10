@@ -1,8 +1,10 @@
 ---
-status: accepted
+status: superseded
 ---
 
 # Guarded grants need a second System Administrator
+
+**Superseded by ADR-0041 (2026-12-10):** the office has one System Administrator, so grants take effect at once and there is no Grant Request. The text below records the original decision.
 
 ADR-0009 says a System Administrator cannot give themselves access to health data without approval. ADR-0029 makes reading the Audit Log a separate permission that does not come with administering. In the first build (9GotStory/care-map#8) one System Administrator could still make anyone else a System Administrator or an `Audit Viewer` alone. Two administrators acting together could then reach whatever the other could grant, and one could read the record of what they had done. The review of #6 to #8 raised this, and on 2026-12-09 the Product Owner decided that these grants need a second person. On 2026-12-10 the Product Owner settled the details below.
 

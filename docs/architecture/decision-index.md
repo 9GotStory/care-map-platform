@@ -2,7 +2,7 @@
 
 The architecture decision records of the Care Map replatforming. Architecture discovery was formally closed on 2026-12-08 (OI-58) with ADR-0001 to ADR-0034; ADR-0035 onwards were accepted after the closeout. The status line below gives the current count. Each line states the decision in brief; the ADR itself governs. Open items are listed in `docs/architecture/open-items.md`.
 
-**Statuses:** 40 accepted. ADR-0010 was accepted by the Product Owner's risk acceptance (ADR-0035), not by a legal opinion. Two accepted ADRs describe work that has not started or is not finished: ADR-0017 (template adoption, not started; amended by ADR-0036 to a new repository) and ADR-0018 (real data found on 2026-12-09; remediation of this repository pending, OI-02).
+**Statuses:** 41 recorded: 40 accepted, and ADR-0038 superseded by ADR-0041. ADR-0010 was accepted by the Product Owner's risk acceptance (ADR-0035), not by a legal opinion. Two accepted ADRs describe work that has not started or is not finished: ADR-0017 (template adoption, not started; amended by ADR-0036 to a new repository) and ADR-0018 (real data found on 2026-12-09; remediation of this repository pending, OI-02).
 
 ## Registry domain
 
@@ -30,7 +30,7 @@ The architecture decision records of the Care Map replatforming. Architecture di
 | [0029](../adr/0029-audit-log-is-separate-from-operational-logs-and-fails-closed.md) | The Audit Log is a platform record separate from operational logs, and sensitive actions fail closed without it | Accepted | Central audit service; no values or identifiers stored; append-only; separate viewer permission. |
 | [0031](../adr/0031-external-services-are-denied-by-default.md) | Contact with outside services is denied by default, in the browser and on the server | Accepted | External service registry, application-wide CSP, self-hosted assets; external navigation off by default. Map provider not chosen. |
 | [0037](../adr/0037-a-pending-sign-in-is-kept-for-seven-days.md) | A Pending Sign-in is kept for seven days, then deleted without review | Accepted | Amends ADR-0011 for this one category: staff sign-in data of someone not yet approved binds for seven days from the last sign-in, then is permanently deleted automatically. |
-| [0038](../adr/0038-guarded-grants-need-a-second-system-administrator.md) | Guarded grants need a second System Administrator | Accepted | Giving or restoring system_administrator or audit_viewer, by access change, reactivation or linking a sign-in, is a Grant Request another System Administrator approves; stale requests cannot be approved; the first ones are seeded by the Operator. |
+| [0038](../adr/0038-guarded-grants-need-a-second-system-administrator.md) | Guarded grants need a second System Administrator | **Superseded by ADR-0041** | Giving or restoring system_administrator or audit_viewer, by access change, reactivation or linking a sign-in, is a Grant Request another System Administrator approves; stale requests cannot be approved; the first ones are seeded by the Operator. |
 
 ## Platform and structure
 
@@ -68,6 +68,7 @@ The architecture decision records of the Care Map replatforming. Architecture di
 | [0036](../adr/0036-new-platform-starts-in-a-new-repository.md) | The new platform starts in a new repository with a clean history | Accepted | Amends ADR-0017 and ADR-0018: real data in this history; documents move as files; OI-01 to OI-03 no longer gate development. |
 | [0039](../adr/0039-the-synthetic-data-label-turns-off-only-past-the-real-data-gate.md) | The Synthetic Data label turns off only in production past the Real-Data Gate | Accepted | Local and staging refuse `off`; production turns it off only with `REAL_DATA_GATE` naming the Legal and Privacy Approval and the Production Readiness Sign-off records; anything else shows the label. |
 | [0040](../adr/0040-a-changed-processing-declaration-stops-a-module-until-approved.md) | A changed Processing Declaration stops a Module until it is approved, and pending parts do not block activation | Accepted | Every declaration change is a new version needing approval; until then the Module is Awaiting Re-approval (no normal work, Lifecycle Obligations continue); activation cites each of ADR-0015's reviews by kind; pending parts do not block it. |
+| [0041](../adr/0041-one-system-administrator-grants-alone.md) | One System Administrator grants alone, their own account included | Accepted | Grants take effect at once and are audited; a System Administrator may change their own account; `module_activation_approver` is grantable; the last System Administrator cannot be removed; supersedes ADR-0038 and amends ADR-0009 and ADR-0020. |
 
 ## Related documents
 
