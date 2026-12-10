@@ -24,3 +24,22 @@ export function accessProblem(access: Access): string | undefined {
   }
   return undefined;
 }
+
+/** The grants only a second System Administrator may give (ADR-0038). */
+function guardedGrants(access: Access): string[] {
+  return [
+    ...access.roles.filter((assignment) => assignment.role === 'system_administrator'),
+    ...access.permissionSets.filter((set) => set === 'audit_viewer'),
+  ].map((grant) => (typeof grant === 'string' ? grant : grant.role));
+}
+
+/** Whether this access holds a grant that only a second System Administrator may give. */
+export function holdsGuardedGrant(access: Access): boolean {
+  return guardedGrants(access).length > 0;
+}
+
+/** Whether going from one access to the other gives a guarded grant not held before. */
+export function addsGuardedGrant(current: Access, proposed: Access): boolean {
+  const held = guardedGrants(current);
+  return guardedGrants(proposed).some((grant) => !held.includes(grant));
+}

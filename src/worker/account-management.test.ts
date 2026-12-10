@@ -6,6 +6,7 @@ import { seedAccount } from './test/accounts';
 const BASE = 'https://caremap.test';
 const ADMIN_ID = '0b9f6a2e-0000-4000-8000-0000000000e1';
 const ADMIN = 'test|sys-admin';
+const SECOND_ADMIN = 'test|sys-admin-2';
 
 function call(
   identity: string,
@@ -49,6 +50,14 @@ beforeAll(async () => {
     status: 'approved',
     issuer: 'test',
     subject: 'sys-admin',
+    roles: [{ role: 'system_administrator' }],
+  });
+  await seedAccount(env.DB, {
+    userId: '0b9f6a2e-0000-4000-8000-0000000000e3',
+    displayName: 'ผู้ดูแลระบบคนที่สอง ทดสอบ',
+    status: 'approved',
+    issuer: 'test',
+    subject: 'sys-admin-2',
     roles: [{ role: 'system_administrator' }],
   });
 });
@@ -211,7 +220,16 @@ describe('account management by the System Administrator', () => {
 
   it('takes a revoked permission set away on the next request', async () => {
     const person = 'test|newcomer-8';
-    const userId = await createAccount(person, { permissionSets: ['audit_viewer'] });
+    const userId = '0b9f6a2e-0000-4000-8000-0000000000a8';
+    await seedAccount(env.DB, {
+      userId,
+      displayName: 'ผู้ตรวจสอบ ทดสอบ',
+      status: 'approved',
+      issuer: 'test',
+      subject: 'newcomer-8',
+      roles: [{ role: 'district_health_office_staff' }],
+      permissionSets: ['audit_viewer'],
+    });
     expect((await call(person, 'POST', '/api/audit/search', {})).status).toBe(200);
 
     const revoke = {
@@ -244,6 +262,7 @@ describe('account management by the System Administrator', () => {
       roles: [{ role: 'service_unit_staff', serviceUnitId: 'SU-SYN-01' }],
       permissionSets: ['identifier_reveal'],
       lastSignInAt: '2026-12-01T01:00:00.000Z',
+      grantRequestPending: false,
     });
 
     const detail = (await (await call(ADMIN, 'GET', `/api/accounts/${userId}`)).json()) as {
@@ -382,7 +401,165 @@ describe('account management by the System Administrator', () => {
   });
 });
 
+describe('the two-person rule for System Administrator and Audit Viewer', () => {
+  it('refuses to create an account that already holds either grant', async () => {
+    const asAdministrator = await call(ADMIN, 'POST', '/api/accounts', {
+      ...newAccount(await referenceOf('test|two-person-1|new@example.test')),
+      roles: [{ role: 'system_administrator' }],
+    });
+    expect(asAdministrator.status).toBe(422);
+    expect(await errorCode(asAdministrator)).toBe('GRANT_NEEDS_APPROVAL');
+
+    const asAuditor = await call(ADMIN, 'POST', '/api/accounts', {
+      ...newAccount(await referenceOf('test|two-person-2|new@example.test')),
+      permissionSets: ['audit_viewer'],
+    });
+    expect(asAuditor.status).toBe(422);
+    expect(await errorCode(asAuditor)).toBe('GRANT_NEEDS_APPROVAL');
+  });
+
+  it('turns a grant into a request that changes nothing until it is approved', async () => {
+    const person = 'test|two-person-3';
+    const userId = await createAccount(person);
+    const requested = await call(ADMIN, 'PUT', `/api/accounts/${userId}/access`, asAuditor);
+    expect(requested.status).toBe(202);
+    expect(await requested.json()).toEqual({ pending: true });
+    expect((await call(person, 'POST', '/api/audit/search', {})).status).toBe(403);
+  });
+
+  it('never lets the System Administrator who asked approve their own request', async () => {
+    const person = 'test|two-person-5';
+    const userId = await createAccount(person);
+    await call(ADMIN, 'PUT', `/api/accounts/${userId}/access`, asAuditor);
+
+    const own = await call(ADMIN, 'POST', `/api/accounts/${userId}/grant-request/approve`, {
+      reason: 'อนุมัติเอง',
+    });
+    expect(own.status).toBe(403);
+    expect(await errorCode(own)).toBe('SECOND_APPROVER_REQUIRED');
+    expect((await call(person, 'POST', '/api/audit/search', {})).status).toBe(403);
+  });
+
+  it('grants nothing when the request is rejected, and lets a new request be made', async () => {
+    const person = 'test|two-person-6';
+    const userId = await createAccount(person);
+    await call(ADMIN, 'PUT', `/api/accounts/${userId}/access`, asAuditor);
+
+    const rejected = await call(
+      SECOND_ADMIN,
+      'POST',
+      `/api/accounts/${userId}/grant-request/reject`,
+      { reason: 'ไม่พบคำสั่งมอบหมาย' },
+    );
+    expect(rejected.status).toBe(200);
+    expect((await call(person, 'POST', '/api/audit/search', {})).status).toBe(403);
+    const again = await call(ADMIN, 'PUT', `/api/accounts/${userId}/access`, asAuditor);
+    expect(again.status).toBe(202);
+  });
+
+  it("holds the account's access still while a request waits", async () => {
+    const person = 'test|two-person-7';
+    const userId = await createAccount(person);
+    await call(ADMIN, 'PUT', `/api/accounts/${userId}/access`, asAuditor);
+
+    for (const change of [
+      asAuditor,
+      {
+        roles: [{ role: 'district_health_office_staff' }],
+        permissionSets: ['registry_steward'],
+        reason: 'เพิ่มหน้าที่ดูแลทะเบียน',
+      },
+    ]) {
+      const response = await call(SECOND_ADMIN, 'PUT', `/api/accounts/${userId}/access`, change);
+      expect(response.status).toBe(409);
+      expect(await errorCode(response)).toBe('REQUEST_PENDING');
+    }
+  });
+
+  it('makes reactivating a suspended System Administrator wait for another one', async () => {
+    const userId = '0b9f6a2e-0000-4000-8000-0000000000a9';
+    await seedAccount(env.DB, {
+      userId,
+      displayName: 'ผู้ดูแลระบบที่ถูกระงับ ทดสอบ',
+      status: 'suspended',
+      issuer: 'test',
+      subject: 'two-person-8',
+      roles: [{ role: 'system_administrator' }],
+    });
+    const reactivate = { status: 'approved', reason: 'กลับมาปฏิบัติงาน' };
+
+    const requested = await call(ADMIN, 'PUT', `/api/accounts/${userId}/status`, reactivate);
+    expect(requested.status).toBe(202);
+    expect(await errorCode(await call('test|two-person-8', 'GET', '/api/me'))).toBe('NOT_APPROVED');
+
+    await call(SECOND_ADMIN, 'POST', `/api/accounts/${userId}/grant-request/approve`, {
+      reason: 'ยืนยันการกลับมาปฏิบัติงานแล้ว',
+    });
+    expect((await call('test|two-person-8', 'GET', '/api/me')).status).toBe(200);
+  });
+
+  it('shows the waiting request on the account, with who asked, when and why', async () => {
+    const userId = await createAccount('test|two-person-9');
+    await call(ADMIN, 'PUT', `/api/accounts/${userId}/access`, asAuditor, {
+      now: () => Date.parse('2026-12-10T03:00:00.000Z'),
+    });
+
+    const detail = (await (await call(SECOND_ADMIN, 'GET', `/api/accounts/${userId}`)).json()) as {
+      account: { grantRequest: unknown };
+    };
+    expect(detail.account.grantRequest).toEqual({
+      kind: 'access',
+      proposedAccess: { roles: asAuditor.roles, permissionSets: asAuditor.permissionSets },
+      reason: asAuditor.reason,
+      requestedBy: { userId: ADMIN_ID, displayName: 'ผู้ดูแลระบบ ทดสอบ' },
+      requestedAt: '2026-12-10T03:00:00.000Z',
+    });
+    const list = (await (await call(SECOND_ADMIN, 'GET', '/api/accounts')).json()) as {
+      accounts: { userId: string; grantRequestPending: boolean }[];
+    };
+    expect(list.accounts.find((account) => account.userId === userId)?.grantRequestPending).toBe(
+      true,
+    );
+  });
+
+  it('gives the grant once another System Administrator approves the request', async () => {
+    const person = 'test|two-person-4';
+    const userId = await createAccount(person);
+    await call(ADMIN, 'PUT', `/api/accounts/${userId}/access`, asAuditor);
+
+    const approved = await call(
+      SECOND_ADMIN,
+      'POST',
+      `/api/accounts/${userId}/grant-request/approve`,
+      {
+        reason: 'ตรวจคำสั่งที่ 2/2569 แล้ว',
+      },
+    );
+    expect(approved.status).toBe(200);
+    expect((await call(person, 'POST', '/api/audit/search', {})).status).toBe(200);
+
+    const entries = (await auditEntries({ targetReference: userId })) as (Entry & {
+      actorId: string;
+    })[];
+    expect(
+      entries
+        .filter((entry) => entry.action.startsWith('account.grant'))
+        .map((entry) => [entry.action, entry.actorId, entry.reason]),
+    ).toEqual([
+      ['account.grant.approve', '0b9f6a2e-0000-4000-8000-0000000000e3', 'ตรวจคำสั่งที่ 2/2569 แล้ว'],
+      ['account.grant.request', ADMIN_ID, asAuditor.reason],
+    ]);
+  });
+});
+
 const suspend = { status: 'suspended', reason: 'ย้ายไปปฏิบัติงานที่อื่น' };
+
+/** District Health Office Staff who may also read the Audit Log: a guarded grant. */
+const asAuditor = {
+  roles: [{ role: 'district_health_office_staff' }],
+  permissionSets: ['audit_viewer'],
+  reason: 'มอบหมายให้ตรวจสอบบันทึกตามคำสั่งที่ 2/2569',
+};
 
 function newAccount(reference: string) {
   return {

@@ -10,10 +10,11 @@ import {
   changeAccessSchema,
   changeStatusSchema,
   createAccountSchema,
+  grantDecisionSchema,
   linkIdentitySchema,
   userIdSchema,
 } from '@shared/schemas/accounts';
-import { accessProblem } from './access-model';
+import { accessProblem, addsGuardedGrant, holdsGuardedGrant } from './access-model';
 import {
   bindIdentityStatements,
   createAccountStatement,
@@ -24,6 +25,12 @@ import {
   setStatusStatement,
   type SignedInAccount,
 } from './account-repository';
+import {
+  accountsWithPendingGrantRequest,
+  decideGrantStatement,
+  findPendingGrantRequest,
+  requestGrantStatement,
+} from './grant-request';
 import { findPendingSignIn, type PendingSignIn } from './pending-sign-in';
 import { signInReference } from './sign-in-reference';
 
@@ -44,6 +51,9 @@ const ACTION = {
   changeAccess: { moduleId: PLATFORM_MODULE_ID, action: 'account.access.change' },
   changeStatus: { moduleId: PLATFORM_MODULE_ID, action: 'account.status.change' },
   linkIdentity: { moduleId: PLATFORM_MODULE_ID, action: 'account.identity.link' },
+  requestGrant: { moduleId: PLATFORM_MODULE_ID, action: 'account.grant.request' },
+  approveGrant: { moduleId: PLATFORM_MODULE_ID, action: 'account.grant.approve' },
+  rejectGrant: { moduleId: PLATFORM_MODULE_ID, action: 'account.grant.reject' },
   suspend: { moduleId: PLATFORM_MODULE_ID, action: 'account.suspend' },
   reactivate: { moduleId: PLATFORM_MODULE_ID, action: 'account.reactivate' },
 } satisfies Record<string, AuditedAction>;
@@ -168,12 +178,18 @@ async function loadTarget(
 export const accountRoutes = new Hono<AppEnv>()
   .get('/', requireAccountManager(ACTION.list, { ownAccount: 'n/a' }), async (c) => {
     const accounts = await listAccounts(c.env.DB);
+    const waiting = await accountsWithPendingGrantRequest(c.env.DB);
     await c.var.audit.record({
       ...ACTION.list,
       outcome: 'granted',
       details: { list: 'accounts', filters: {}, resultCount: accounts.length },
     });
-    return c.json({ accounts: accounts.map(summary) });
+    return c.json({
+      accounts: accounts.map((account) => ({
+        ...summary(account),
+        grantRequestPending: waiting.has(account.userId),
+      })),
+    });
   })
   .get('/:userId', requireAccountManager(ACTION.read, { ownAccount: 'n/a' }), async (c) => {
     const userId = c.req.param('userId');
@@ -190,7 +206,17 @@ export const accountRoutes = new Hono<AppEnv>()
       outcome: 'granted',
       targetReference: userId,
     });
-    return c.json({ account: { ...summary(target.account), identities } });
+    const request = await findPendingGrantRequest(c.env.DB, userId);
+    const grantRequest = request
+      ? {
+          kind: request.kind,
+          proposedAccess: request.proposedAccess,
+          reason: request.reason,
+          requestedBy: request.requestedBy,
+          requestedAt: request.requestedAt,
+        }
+      : null;
+    return c.json({ account: { ...summary(target.account), identities, grantRequest } });
   })
   .post(
     '/',
@@ -201,6 +227,13 @@ export const accountRoutes = new Hono<AppEnv>()
       const input = c.req.valid('json');
       const invalid = await invalidAccess(c, ACTION.create, input);
       if (invalid) return invalid;
+      if (holdsGuardedGrant(input)) {
+        return refuse(c, ACTION.create, {
+          code: 'GRANT_NEEDS_APPROVAL',
+          message: 'Create the account first; this grant then needs another System Administrator',
+          status: 422,
+        });
+      }
       const found = await pendingFor(c, ACTION.create, input);
       if ('refused' in found) return found.refused;
 
@@ -235,6 +268,37 @@ export const accountRoutes = new Hono<AppEnv>()
       if (invalid) return invalid;
       const target = await loadTarget(c, ACTION.changeAccess, userId);
       if ('missing' in target) return target.missing;
+      if (await findPendingGrantRequest(c.env.DB, userId)) {
+        return refuse(c, ACTION.changeAccess, {
+          code: 'REQUEST_PENDING',
+          message: 'A grant request for this account is waiting for a decision',
+          status: 409,
+          target: userId,
+        });
+      }
+      if (addsGuardedGrant(target.account, input)) {
+        await commitChange(c.env.DB, {
+          changes: [
+            requestGrantStatement(c.env.DB, {
+              requestId: c.var.newId(),
+              userId,
+              kind: 'access',
+              proposedAccess: { roles: input.roles, permissionSets: input.permissionSets },
+              reason: input.reason,
+              requestedBy: c.var.account.userId,
+              requestedAt: new Date(c.var.now()).toISOString(),
+            }),
+          ],
+          audit: c.var.audit,
+          entry: {
+            ...ACTION.requestGrant,
+            outcome: 'granted',
+            targetReference: userId,
+            reason: input.reason,
+          },
+        });
+        return c.json({ pending: true as const }, 202);
+      }
       await commitChange(c.env.DB, {
         changes: replaceAccessStatements(c.env.DB, userId, input),
         audit: c.var.audit,
@@ -258,6 +322,33 @@ export const accountRoutes = new Hono<AppEnv>()
       const { status, reason } = c.req.valid('json');
       const target = await loadTarget(c, ACTION.changeStatus, userId);
       if ('missing' in target) return target.missing;
+      const account = target.account;
+      if (status === 'approved' && account.status === 'suspended' && holdsGuardedGrant(account)) {
+        if (await findPendingGrantRequest(c.env.DB, userId)) {
+          return refuse(c, ACTION.changeStatus, {
+            code: 'REQUEST_PENDING',
+            message: 'A grant request for this account is waiting for a decision',
+            status: 409,
+            target: userId,
+          });
+        }
+        await commitChange(c.env.DB, {
+          changes: [
+            requestGrantStatement(c.env.DB, {
+              requestId: c.var.newId(),
+              userId,
+              kind: 'reactivation',
+              proposedAccess: { roles: account.roles, permissionSets: account.permissionSets },
+              reason,
+              requestedBy: c.var.account.userId,
+              requestedAt: new Date(c.var.now()).toISOString(),
+            }),
+          ],
+          audit: c.var.audit,
+          entry: { ...ACTION.requestGrant, outcome: 'granted', targetReference: userId, reason },
+        });
+        return c.json({ pending: true as const }, 202);
+      }
       await commitChange(c.env.DB, {
         changes: [setStatusStatement(c.env.DB, userId, status)],
         audit: c.var.audit,
@@ -294,5 +385,80 @@ export const accountRoutes = new Hono<AppEnv>()
         },
       });
       return c.json({ ok: true as const }, 201);
+    },
+  )
+  .post(
+    '/:userId/grant-request/approve',
+    requireAccountManager(ACTION.approveGrant, { ownAccount: 'refused' }),
+    checkedBody(grantDecisionSchema, ACTION.approveGrant, targetOf),
+    zValidator('json', grantDecisionSchema),
+    async (c) => {
+      const userId = c.req.param('userId');
+      const { reason } = c.req.valid('json');
+      const request = await findPendingGrantRequest(c.env.DB, userId);
+      if (!request) {
+        return refuse(c, ACTION.approveGrant, {
+          code: 'NOT_FOUND',
+          message: 'No grant request is waiting for this account',
+          status: 404,
+          target: userId,
+        });
+      }
+      if (request.requestedBy.userId === c.var.account.userId) {
+        return refuse(c, ACTION.approveGrant, {
+          code: 'SECOND_APPROVER_REQUIRED',
+          message: 'Another System Administrator must approve this request',
+          status: 403,
+          target: userId,
+        });
+      }
+      await commitChange(c.env.DB, {
+        changes: [
+          decideGrantStatement(c.env.DB, 'approved', {
+            requestId: request.requestId,
+            decidedBy: c.var.account.userId,
+            decidedAt: new Date(c.var.now()).toISOString(),
+            reason,
+          }),
+          ...(request.kind === 'access'
+            ? replaceAccessStatements(c.env.DB, userId, request.proposedAccess)
+            : [setStatusStatement(c.env.DB, userId, 'approved')]),
+        ],
+        audit: c.var.audit,
+        entry: { ...ACTION.approveGrant, outcome: 'granted', targetReference: userId, reason },
+      });
+      return c.json({ ok: true as const });
+    },
+  )
+  .post(
+    '/:userId/grant-request/reject',
+    requireAccountManager(ACTION.rejectGrant, { ownAccount: 'refused' }),
+    checkedBody(grantDecisionSchema, ACTION.rejectGrant, targetOf),
+    zValidator('json', grantDecisionSchema),
+    async (c) => {
+      const userId = c.req.param('userId');
+      const { reason } = c.req.valid('json');
+      const request = await findPendingGrantRequest(c.env.DB, userId);
+      if (!request) {
+        return refuse(c, ACTION.rejectGrant, {
+          code: 'NOT_FOUND',
+          message: 'No grant request is waiting for this account',
+          status: 404,
+          target: userId,
+        });
+      }
+      await commitChange(c.env.DB, {
+        changes: [
+          decideGrantStatement(c.env.DB, 'rejected', {
+            requestId: request.requestId,
+            decidedBy: c.var.account.userId,
+            decidedAt: new Date(c.var.now()).toISOString(),
+            reason,
+          }),
+        ],
+        audit: c.var.audit,
+        entry: { ...ACTION.rejectGrant, outcome: 'granted', targetReference: userId, reason },
+      });
+      return c.json({ ok: true as const });
     },
   );
