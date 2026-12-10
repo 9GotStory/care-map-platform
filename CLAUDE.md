@@ -14,6 +14,8 @@ Every ticket follows the Matt Pocock skills workflow, and so does fix-up work af
 
 1. **Start:** a ticket starts when the user types `/implement <ticket>`. So do `/grill-with-docs`, `/to-spec`, `/to-tickets`, `/triage` and `/impeccable shape`: each is the user's to type.
 
+   When the ticket adds or changes a Behaviour rule (`BEH-`), the agreed seams include the Worker HTTP API against real D1, with an allowed and a refused case.
+
    The step is done when the ticket's title is stated and its test seams are agreed with the user.
 
 2. **Build:** load `tdd` and work in vertical slices, one test at a time:
@@ -47,15 +49,21 @@ Every ticket follows the Matt Pocock skills workflow, and so does fix-up work af
      Write the body file first, then open the PR with `gh pr create --body-file` in a command of its own. The hook `scripts/workflow/pr-gate-hook.ts` denies a PR whose body lacks these sections.
 
    - CI is green.
-   - Squash-merge, close the ticket in `9GotStory/care-map`, and report to the user in Thai.
+   - Squash-merge and close the ticket in `9GotStory/care-map`.
+   - File each `[follow-up]` as an issue in `9GotStory/care-map`, labelled `needs-triage` and linking the PR, for the user to `/triage`.
+   - Report to the user in Thai, naming the follow-up issues and the next ticket by `docs/agents/ticket-order.md`.
 
-   The step is done when the PR is merged, the ticket is closed and the user has the report.
+   The step is done when the PR is merged, the ticket is closed, every follow-up is filed and the user has the report.
 
 ## Agent skills
 
 ### Issue tracker
 
 Issues live in GitHub Issues for `9GotStory/care-map`, not this repository (via the `gh` CLI with `--repo`). See `docs/agents/issue-tracker.md`.
+
+### Ticket order
+
+Choosing the next ticket, and recomputing the order when one closes: see `docs/agents/ticket-order.md`.
 
 ### Triage labels
 
