@@ -1,17 +1,30 @@
 import { describe, expect, it } from 'vitest';
-import { reviewPrCommand, type GateEnvironment } from './pr-gate.ts';
+import { reviewPrCommand, validatePrSubmission, type GateEnvironment } from './pr-gate.ts';
 
 const CWD = '/repo';
 
 /** A repository whose branch changed these files, holding these body files. */
 function environment(
   files: Record<string, string> = {},
-  changed: string[] | undefined = ['src/worker/app.ts'],
+  changed:
+    | string[]
+    | undefined
+    | ((cwd: string, refs: { base: string; head: string }) => string[] | undefined) = [
+    'src/worker/app.ts',
+  ],
+  options: {
+    targetRepo?: string | undefined;
+    isTracked?: (cwd: string, path: string) => boolean | undefined;
+  } = {},
 ): GateEnvironment {
+  const targetRepo = 'targetRepo' in options ? options.targetRepo : '9GotStory/care-map-platform';
+  const isTracked = options.isTracked ?? (() => false);
   return {
     readFile: (path) => files[path],
     exists: (path) => path in files,
-    changedFiles: () => changed,
+    changedFiles: typeof changed === 'function' ? changed : () => changed,
+    targetRepo: () => targetRepo,
+    isTracked,
   };
 }
 
@@ -85,9 +98,43 @@ describe('the PR gate', () => {
     expect(review('gh pr create --body-file body.md', env)).toBeUndefined();
   });
 
-  it('asks for the review when it cannot tell what the branch changes', () => {
-    const env = environment({ '/repo/body.md': '## Summary\nx\n' }, undefined);
-    expect(review('gh pr create --body-file body.md', env)?.reason).toMatch(/## Review/);
+  it('fails closed when the remote baseline diff cannot be determined, even with a complete body', () => {
+    const env = environment(
+      { '/repo/body.md': `${COMPLETE}\n${UI_CHECK}`, ...SHOTS },
+      () => undefined,
+    );
+    expect(review('gh pr create --body-file body.md', env)?.reason).toMatch(/baseline diff/i);
+  });
+
+  it('fails closed when the diff between base and head is empty', () => {
+    const env = environment({ '/repo/body.md': '## Summary\nx\n' }, []);
+    expect(review('gh pr create --body-file body.md', env)?.reason).toMatch(/no changed files/i);
+  });
+
+  it('forwards explicit --base and --head flags to the remote baseline diff check', () => {
+    const seen: { base: string; head: string }[] = [];
+    const env = environment({ '/repo/body.md': COMPLETE }, (_cwd, refs) => {
+      seen.push(refs);
+      return ['src/worker/app.ts'];
+    });
+    expect(review('gh pr create --base release --head feat/guard -F body.md', env)).toBeUndefined();
+    expect(review('gh pr create -Bmain -Hfeat/x -F body.md', env)).toBeUndefined();
+    expect(review('gh pr create -F body.md', env)).toBeUndefined();
+    expect(seen).toEqual([
+      { base: 'release', head: 'feat/guard' },
+      { base: 'main', head: 'feat/x' },
+      { base: 'main', head: 'HEAD' },
+    ]);
+  });
+
+  it.each([
+    'gh pr create -F body.md --base',
+    'gh pr create -F body.md --base=',
+    'gh pr create -F body.md --head',
+    'gh pr create -F body.md --head=',
+  ])('fails closed when base or head flag has no value: %s', (command) => {
+    const env = environment({ '/repo/body.md': COMPLETE });
+    expect(review(command, env)?.reason).toMatch(/base|head/i);
   });
 
   it.each([
@@ -237,10 +284,106 @@ describe('the PR gate', () => {
     );
   });
 
+  it('refuses a UI check whose screenshots are tracked or committed in git', () => {
+    const env = environment(
+      { '/repo/body.md': `${COMPLETE}\n${UI_CHECK}`, ...SHOTS },
+      ['src/client/app.tsx'],
+      { isTracked: (_cwd, path) => path === '/shots/accounts-desktop.png' },
+    );
+    expect(review('gh pr create -F body.md', env)?.reason).toMatch(
+      /tracked.*\/shots\/accounts-desktop\.png|\/shots\/accounts-desktop\.png.*tracked/i,
+    );
+  });
+
+  it('fails closed when git tracking status of UI screenshots cannot be determined', () => {
+    const env = environment(
+      { '/repo/body.md': `${COMPLETE}\n${UI_CHECK}`, ...SHOTS },
+      ['src/client/app.tsx'],
+      { isTracked: () => undefined },
+    );
+    expect(review('gh pr create -F body.md', env)?.reason).toMatch(/tracked|git status/i);
+  });
+
   it('reads a tilde-fenced code block in a report as text', () => {
     const body = COMPLETE.replace('### Spec', '~~~sh\n# not a heading\n~~~\n### Spec');
     expect(
       review('gh pr create -F body.md', environment({ '/repo/body.md': body })),
     ).toBeUndefined();
+  });
+
+  it('cites AGENTS.md and docs/agent-workflow.md in denial reasons, never CLAUDE.md', () => {
+    const reason = review('gh pr create --title x')?.reason ?? '';
+    expect(reason).toContain('AGENTS.md');
+    expect(reason).toContain('docs/agent-workflow.md');
+    expect(reason).not.toContain('CLAUDE.md');
+  });
+
+  it.each([
+    'gh pr create -R 9GotStory/care-map -F body.md',
+    'gh -R 9GotStory/care-map pr create -F body.md',
+    'gh pr create --repo 9GotStory/care-map -F body.md',
+    'gh pr create --repo=https://github.com/9GotStory/care-map.git -F body.md',
+    'GH_REPO=9GotStory/care-map gh pr create -F body.md',
+  ])('refuses a PR targeting another repository via flag or env: %s', (command) => {
+    const env = environment({ '/repo/body.md': COMPLETE });
+    expect(review(command, env)?.reason).toMatch(/9GotStory\/care-map-platform/);
+  });
+
+  it('refuses a PR when git origin resolves to a non-platform repository', () => {
+    const env = environment({ '/repo/body.md': COMPLETE }, ['docs/a.md'], {
+      targetRepo: '9GotStory/care-map',
+    });
+    expect(review('gh pr create -F body.md', env)?.reason).toMatch(/9GotStory\/care-map-platform/);
+  });
+
+  it('fails closed when the target repository cannot be determined', () => {
+    const env = environment({ '/repo/body.md': COMPLETE }, ['docs/a.md'], {
+      targetRepo: undefined,
+    });
+    expect(review('gh pr create -F body.md', env)?.reason).toMatch(/target repository/i);
+  });
+
+  it.each([
+    'gh pr create -R 9GotStory/care-map-platform -F body.md',
+    'gh pr create --repo=https://github.com/9gotstory/care-map-platform.git -F body.md',
+    'GH_REPO=git@github.com:9GotStory/care-map-platform.git gh pr create -F body.md',
+  ])('allows a PR explicitly targeting 9GotStory/care-map-platform: %s', (command) => {
+    const env = environment({ '/repo/body.md': COMPLETE }, ['src/worker/app.ts'], {
+      targetRepo: undefined,
+    });
+    expect(review(command, env)).toBeUndefined();
+  });
+
+  describe('shared validatePrSubmission entry point', () => {
+    it('validates body, target repository, and remote baseline diff without shell parsing', () => {
+      const env = environment({ '/repo/body.md': `${COMPLETE}\n${UI_CHECK}`, ...SHOTS }, [
+        'src/client/app.tsx',
+      ]);
+      expect(
+        validatePrSubmission(
+          {
+            bodyFile: 'body.md',
+            cwd: CWD,
+            repo: '9GotStory/care-map-platform',
+            base: 'main',
+            head: 'HEAD',
+          },
+          env,
+        ),
+      ).toBeUndefined();
+
+      expect(
+        validatePrSubmission({ bodyFile: 'body.md', cwd: CWD, repo: '9GotStory/care-map' }, env)
+          ?.reason,
+      ).toMatch(/9GotStory\/care-map-platform/);
+
+      expect(
+        validatePrSubmission({ bodyFile: 'body.md', cwd: CWD, base: '   ' }, env)?.reason,
+      ).toMatch(/base/i);
+
+      expect(
+        validatePrSubmission({ bodyFile: 'body.md', cwd: CWD, head: '' }, env)?.reason,
+      ).toMatch(/head/i);
+    });
   });
 });

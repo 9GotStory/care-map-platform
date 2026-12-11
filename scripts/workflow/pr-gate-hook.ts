@@ -1,28 +1,14 @@
 /**
- * Claude Code PreToolUse hook (Bash): runs the PR gate on each command and
- * denies one that opens a pull request without the review the workflow requires.
+ * Claude Code PreToolUse hook (Bash): runs the shared PR gate on each command
+ * and denies one that opens a pull request without meeting the workflow rules
+ * in `AGENTS.md` / `docs/agent-workflow.md`.
  */
-import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
 import { z } from 'zod';
-import { preToolUseDenial, readStdin, readTextFile } from './hook-io.ts';
-import { gateReason, MAY_OPEN_PR, reviewPrCommand, type GateEnvironment } from './pr-gate.ts';
+import { createGitGateEnvironment } from './git-environment.ts';
+import { preToolUseDenial, readStdin } from './hook-io.ts';
+import { gateReason, MAY_OPEN_PR, reviewPrCommand } from './pr-gate.ts';
 
-const environment: GateEnvironment = {
-  readFile: readTextFile,
-  exists: existsSync,
-  changedFiles: (cwd) => {
-    try {
-      const listed = execFileSync('git', ['diff', '--name-only', 'main...HEAD'], {
-        cwd,
-        encoding: 'utf8',
-      });
-      return listed.split('\n').filter(Boolean);
-    } catch {
-      return undefined;
-    }
-  },
-};
+const environment = createGitGateEnvironment();
 
 /** The part of the hook input the gate reads. */
 const bashToolInput = z.object({
