@@ -8,7 +8,14 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   {
-    ignores: ['dist/**', '.wrangler/**', 'coverage/**', 'worker-configuration.d.ts', '.agents/**'],
+    ignores: [
+      'dist/**',
+      '.wrangler/**',
+      'coverage/**',
+      'worker-configuration.d.ts',
+      '.agents/**',
+      '.impeccable/**',
+    ],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
