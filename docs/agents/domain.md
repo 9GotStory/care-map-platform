@@ -1,51 +1,37 @@
 # Domain Docs
 
-How the engineering skills should consume this repo's domain documentation when exploring the codebase.
+How engineering skills consume Care Map's domain documentation when exploring the codebase. Care Map is a **single-context** repository with canonical domain documents at the repo root (`GLOSSARY.md`, `docs/adr/`, and `DESIGN.md`).
 
 ## Before exploring, read these
 
-- **`GLOSSARY.md`** at the repo root, or
-- **`GLOSSARY-MAP.md`** at the repo root if it exists: it points at one `GLOSSARY.md` per context. Read each one relevant to the topic.
-- **`docs/adr/`**: read ADRs that touch the area you're about to work in. In multi-context repos, also check `src/<context>/docs/adr/` for context-scoped decisions.
-
-If any of these files don't exist, **proceed silently**. Don't flag their absence; don't suggest creating them upfront. The `/domain-modeling` skill (reached via `/grill-with-docs` and `/improve-codebase-architecture`) creates them lazily when terms or decisions actually get resolved.
+- **`GLOSSARY.md`** at the repo root — canonical Care Map domain vocabulary (Thai and English terms, plus `_Avoid_` synonyms).
+- **`docs/adr/`** at the repo root — canonical Care Map Architecture Decision Records (`ADR-0001` onwards); read the ADRs that touch the area you are working in.
+- **`DESIGN.md`** and **`docs/design/`** — canonical Care Map visual system, information architecture, and screen briefs (`ADR-0027`), required for any UI task.
+- **`docs/template/` is reference-only:** it holds the starter template's own historical ADRs, glossary, and deployment guide. Where `docs/template/` (or template-inherited prose) disagrees with `GLOSSARY.md`, `docs/adr/`, or `DESIGN.md`, the Care Map documents govern.
 
 ## File structure
 
-Single-context repo (most repos):
-
-```
+```text
 /
-├── GLOSSARY.md
-├── docs/adr/
-│   ├── 0001-event-sourced-orders.md
-│   └── 0002-postgres-for-write-model.md
+├── GLOSSARY.md              <- canonical Care Map domain language
+├── DESIGN.md                <- canonical Care Map design system (ADR-0027)
+├── PRODUCT.md               <- product framing
+├── docs/
+│   ├── adr/                 <- canonical Care Map ADRs
+│   ├── architecture/        <- rule catalog, exception registry, handoff
+│   ├── design/              <- information architecture, screen briefs, specimen
+│   └── template/            <- starter template reference only (non-authoritative)
 └── src/
-```
-
-Multi-context repo (presence of `GLOSSARY-MAP.md` at the root):
-
-```
-/
-├── GLOSSARY-MAP.md
-├── docs/adr/                          ← system-wide decisions
-└── src/
-    ├── ordering/
-    │   ├── GLOSSARY.md
-    │   └── docs/adr/                  ← context-specific decisions
-    └── billing/
-        ├── GLOSSARY.md
-        └── docs/adr/
 ```
 
 ## Use the glossary's vocabulary
 
-When your output names a domain concept (in an issue title, a refactor proposal, a hypothesis, a test name), use the term as defined in `GLOSSARY.md`. Don't drift to synonyms the glossary explicitly avoids.
+When your output names a domain concept (in an issue title, refactor proposal, hypothesis, route, schema, or test name), use the exact term defined in `GLOSSARY.md` (for example: `Person`, `Dwelling`, `Service Unit`, `Care Responsibility`, `Module Activation Status`, `Synthetic Data`) and avoid synonyms listed under `_Avoid_`.
 
-If the concept you need isn't in the glossary yet, that's a signal: either you're inventing language the project doesn't use (reconsider) or there's a real gap (note it for `/domain-modeling`).
+If the concept you need is not in `GLOSSARY.md` yet, either you are inventing language the project does not use (reconsider) or there is a real domain gap (note it for `/domain-modeling`). Do not add tooling or workflow terms to `GLOSSARY.md`.
 
 ## Flag ADR conflicts
 
-If your output contradicts an existing ADR, surface it explicitly rather than silently overriding:
+If your proposal or output contradicts an existing Care Map ADR under `docs/adr/`, surface the conflict explicitly rather than silently overriding it:
 
-> _Contradicts ADR-0007 (event-sourced orders), but worth reopening because…_
+> _Contradicts ADR-0018 (Synthetic Data only), but worth reopening because…_
