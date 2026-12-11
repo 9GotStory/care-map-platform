@@ -68,5 +68,5 @@ The critical path (`*`) runs `#9 → #12 → #24 → #27 → #28 → #29 → #30
 
 ### Standalone Fix-Up & Triage Queue
 
-- Ready fix-up tickets (`ready-for-agent`, rule 4 — 8 open): `#77` (ADR-0041 single-admin grant), `#75` and `#76` (ADR-0040; before real data), `#69`, `#70`, `#71`, `#72`, `#74`.
+- Ready fix-up tickets (`ready-for-agent`, rule 4 — 8 open): `#77` (ADR-0041, one System Administrator), `#75` and `#76` (ADR-0040; before real data), `#69`, `#70`, `#71`, `#72`, `#74`.
 - Untriaged follow-up issues (`needs-triage` — 13 open): `#78`–`#90` (awaiting `/triage`).
