@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import {
   useEffect,
   useRef,
@@ -31,6 +31,7 @@ import {
   renameSubdistrict,
   renameVillage,
   setServiceArea,
+  useMasterDataChange,
   type MasterData,
   type ServiceUnitView,
   type SubdistrictView,
@@ -117,15 +118,6 @@ export function MasterDataPage() {
       )}
     </section>
   );
-}
-
-/** A change to master data; once saved, master data is read again so the screen shows it. */
-function useMasterDataChange<T>(change: (input: T) => Promise<unknown>) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: change,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: masterDataQueryOptions.queryKey }),
-  });
 }
 
 /** The code a refused or failed change came back with. */

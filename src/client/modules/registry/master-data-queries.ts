@@ -1,4 +1,4 @@
-import { queryOptions } from '@tanstack/react-query';
+import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { InferResponseType } from 'hono/client';
 import type {
   AddServiceUnit,
@@ -66,4 +66,13 @@ export async function setServiceArea(serviceUnitId: string, villageCodes: string
       json: { villageCodes },
     }),
   );
+}
+
+/** A change to master data; once saved, master data is read again so the screen shows it. */
+export function useMasterDataChange<T>(change: (input: T) => Promise<unknown>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: change,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: masterDataQueryOptions.queryKey }),
+  });
 }
