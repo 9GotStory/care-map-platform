@@ -4,10 +4,20 @@ import {
   type ApiErrorResponse,
   type NotApprovedDetails,
 } from '@shared/schemas/api-error';
-import { REGISTRY_MASTER_DATA_PATH, REGISTRY_MODULE } from '@shared/modules/registry';
+import {
+  REGISTRY_MASTER_DATA_PATH,
+  REGISTRY_MODULE,
+  REGISTRY_PEOPLE_PATH,
+  REGISTRY_REGISTRATION_OPTIONS_PATH,
+} from '@shared/modules/registry';
 import { hc } from 'hono/client';
 import type { SuccessStatusCode } from 'hono/utils/http-status';
-import type { AppType, MasterDataRoutes } from '../../worker/app';
+import type {
+  AppType,
+  MasterDataRoutes,
+  PersonRoutes,
+  RegistrationOptionsRoutes,
+} from '../../worker/app';
 
 /** Every request carries the Care Map request header, which the Worker requires for CSRF protection. */
 const REQUEST_HEADERS = { 'X-Care-Map-Request': '1' };
@@ -17,6 +27,18 @@ export const apiClient = hc<AppType>('/', { headers: REQUEST_HEADERS });
 /** The registry's master data routes, served under its Module path while it is Activated. */
 export const masterDataClient = hc<MasterDataRoutes>(
   `/api/modules/${REGISTRY_MODULE.moduleId}${REGISTRY_MASTER_DATA_PATH}`,
+  { headers: REQUEST_HEADERS },
+);
+
+/** The registry's Persons (#12), reached only by session-bound handles. */
+export const peopleClient = hc<PersonRoutes>(
+  `/api/modules/${REGISTRY_MODULE.moduleId}${REGISTRY_PEOPLE_PATH}`,
+  { headers: REQUEST_HEADERS },
+);
+
+/** The master data registration chooses from (#12). */
+export const registrationOptionsClient = hc<RegistrationOptionsRoutes>(
+  `/api/modules/${REGISTRY_MODULE.moduleId}${REGISTRY_REGISTRATION_OPTIONS_PATH}`,
   { headers: REQUEST_HEADERS },
 );
 

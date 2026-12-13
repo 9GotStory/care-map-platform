@@ -13,6 +13,9 @@ const buttonClass = `h-11 rounded-lg px-[14px] text-control font-semibold sm:h-[
 
 export const primaryButtonClass = `${buttonClass} bg-flood text-white enabled:hover:bg-flood-deep`;
 
+/** The registry's primary action takes its cover colour, Registry Booklet Green (Cover Colour Rule). */
+export const registryPrimaryButtonClass = `${buttonClass} bg-registry text-white enabled:hover:bg-registry/90`;
+
 export const secondaryButtonClass = `${buttonClass} border border-ctl bg-card text-ink enabled:hover:bg-soft`;
 
 export const linkClass =

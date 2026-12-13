@@ -89,6 +89,24 @@ export async function listAccounts(db: D1Database): Promise<SignedInAccount[]> {
   return results.map(accountFromRow);
 }
 
+/**
+ * The display names of these accounts, for showing who recorded something (#12).
+ * A platform port: Modules name people only by User ID and read names through here.
+ */
+export async function displayNamesOf(
+  db: D1Database,
+  userIds: readonly string[],
+): Promise<Map<string, string>> {
+  const { results } = await db
+    .prepare(
+      `SELECT user_id AS userId, display_name AS displayName FROM platform_user_account
+        WHERE user_id IN (SELECT value FROM json_each(?))`,
+    )
+    .bind(JSON.stringify([...new Set(userIds)]))
+    .all<{ userId: string; displayName: string }>();
+  return new Map(results.map((row) => [row.userId, row.displayName]));
+}
+
 /** Records the sign-in on the account when the provider signed the person in after the last one recorded. */
 export async function noteSignIn(
   db: D1Database,

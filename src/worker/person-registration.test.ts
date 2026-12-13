@@ -317,7 +317,7 @@ interface ListedPerson {
   handle: string;
   fullName: string;
   age: { years: number; basis: string } | null;
-  village: { code: string; name: string };
+  village: { code: string; villageNumber: number; name: string };
 }
 
 async function myPeople(headers: Record<string, string>) {
@@ -336,7 +336,7 @@ describe("my unit's people (#1 stories 12, 55, 63, 68)", () => {
 
     expect(listed).toMatchObject({
       age: { years: 78, basis: 'year' },
-      village: { code: VILLAGE, name: 'บ้านลงทะเบียน' },
+      village: { code: VILLAGE, villageNumber: 1, name: 'บ้านลงทะเบียน' },
     });
     expect(JSON.stringify(listed)).not.toContain(personId);
     expect((await personPage(String(listed?.handle), UNIT_A)).fullName).toBe('นางสมมติ ในรายการ');
@@ -538,10 +538,17 @@ describe('age, from what was recorded (#1 story 76; GLOSSARY: Recorded Age)', ()
 });
 
 interface PersonDetails {
-  dependencyLevel: { level: string; provisional: boolean; criteriaVersion: string };
+  dependencyLevel: {
+    level: string;
+    provisional: boolean;
+    criteriaVersion: string;
+    totalScore: number;
+    carriedOutOn: string;
+  };
+  recorded: Record<string, { at: string; by: string | null }>;
   dwelling: {
     houseNumber: string;
-    village: { code: string; name: string };
+    village: { code: string; villageNumber: number; name: string };
     subdistrict: { code: string; name: string };
     location: string;
   };
@@ -571,7 +578,7 @@ describe('the new person page, with the sections still to complete (#1 stories 8
       },
       dwelling: {
         houseNumber: '12/1',
-        village: { code: VILLAGE, name: 'บ้านลงทะเบียน' },
+        village: { code: VILLAGE, villageNumber: 1, name: 'บ้านลงทะเบียน' },
         subdistrict: { code: SUBDISTRICT, name: 'ตำบลลงทะเบียน' },
         location: 'none',
       },
@@ -589,6 +596,28 @@ describe('the new person page, with the sections still to complete (#1 stories 8
     expect((await details(pending, UNIT_A)).nationalId).toEqual({
       answer: 'reason',
       reason: 'number_pending_entry',
+    });
+  });
+
+  it('shows each recorded section with when it was recorded and by whom, and the assessment behind the level', async () => {
+    const handle = await register(UNIT_A, minimum('นางสมมติ บันทึกโดย'));
+    const at = new Date(NOW).toISOString();
+    const by = 'เจ้าหน้าที่หน่วยเอ ลงทะเบียน';
+
+    const person = await details(handle, UNIT_A);
+
+    expect(person.dependencyLevel).toMatchObject({ totalScore: 3, carriedOutOn: '2026-12-12' });
+    expect(person.dwelling.village).toEqual({
+      code: VILLAGE,
+      villageNumber: 1,
+      name: 'บ้านลงทะเบียน',
+    });
+    expect(person.recorded).toEqual({
+      identity: { at, by },
+      nationalId: { at, by },
+      dwelling: { at, by },
+      health: { at, by },
+      responsibleUnit: { at, by },
     });
   });
 

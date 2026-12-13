@@ -9,6 +9,7 @@ import {
   type ResponsibleUnit,
 } from '@shared/schemas/person';
 import type { AuditedAction } from '../../../platform/audit/audit-log';
+import { displayNamesOf } from '../../../platform/accounts/account-repository';
 import type { OrganizationScope } from '../../../platform/authorization/authorization';
 import { requirePermission } from '../../../platform/authorization/require-permission';
 import type { AppEnv } from '../../../platform/http/app-env';
@@ -16,7 +17,7 @@ import { checkedBody, checkedQuery, refuse, type Refusal } from '../../../platfo
 import { commitChange } from '../../../platform/transactions';
 import { exists } from '../master-data/master-data-repository';
 import { PERSON_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
-import { ADL_CRITERIA_BY_VERSION, CURRENT_ADL_CRITERIA } from './adl-criteria';
+import { ADL_CRITERIA_BY_VERSION, CURRENT_ADL_CRITERIA } from '@shared/modules/adl-criteria';
 import { ageOf, dateOfBirthFrom, todayInThailand } from './person-age';
 import {
   findPerson,
@@ -26,6 +27,7 @@ import {
   type ListedPersonRow,
   type PersonDetailsRows,
   type PersonRow,
+  type RecordedRow,
 } from './person-repository';
 
 /** How many Persons one page of a people list holds. */
@@ -140,7 +142,7 @@ function datesAfter(today: string, person: RegisterPerson): boolean {
 function toComplete(row: PersonRow, more: PersonDetailsRows): PersonSection[] {
   return [
     row.birthDatePrecision === 'unknown' && 'date_of_birth',
-    more.noNationalIdReason !== null && 'national_id',
+    more.nationalId !== null && 'national_id',
     (more.dwelling === null || more.dwelling.locationState === 'none') && 'dwelling_location',
     'caregiver',
     more.assessment === null && 'adl',
@@ -150,7 +152,9 @@ function toComplete(row: PersonRow, more: PersonDetailsRows): PersonSection[] {
 }
 
 /** The person page below its header: health, Dwelling, the national ID answer, what is left. */
-function detailsView(row: PersonRow, more: PersonDetailsRows) {
+function detailsView(row: PersonRow, more: PersonDetailsRows, names: Map<string, string>) {
+  const stamp = (recorded: RecordedRow | null) =>
+    recorded && { at: recorded.recordedAt, by: names.get(recorded.recordedBy) ?? null };
   const criteria = more.assessment && ADL_CRITERIA_BY_VERSION[more.assessment.criteriaVersion];
   const { dwelling } = more;
   return {
@@ -158,19 +162,33 @@ function detailsView(row: PersonRow, more: PersonDetailsRows) {
       more.assessment && criteria
         ? {
             level: criteria.levelOf(more.assessment.totalScore),
+            totalScore: more.assessment.totalScore,
+            carriedOutOn: more.assessment.carriedOutOn,
             provisional: criteria.provisional,
             criteriaVersion: criteria.version,
           }
         : null,
     dwelling: dwelling && {
       houseNumber: dwelling.houseNumber,
-      village: { code: dwelling.villageCode, name: dwelling.villageName },
+      village: {
+        code: dwelling.villageCode,
+        villageNumber: dwelling.villageNumber,
+        name: dwelling.villageName,
+      },
       subdistrict: { code: dwelling.subdistrictCode, name: dwelling.subdistrictName },
       location: dwelling.locationState,
     },
-    nationalId: more.noNationalIdReason && {
+    nationalId: more.nationalId && {
       answer: 'reason' as const,
-      reason: more.noNationalIdReason,
+      reason: more.nationalId.noNumberReason,
+    },
+    // When each section was last recorded, and by whom (brief: every fact shows when it was last confirmed).
+    recorded: {
+      identity: stamp({ recordedAt: row.identityRecordedAt, recordedBy: row.identityRecordedBy }),
+      nationalId: stamp(more.nationalId),
+      dwelling: stamp(more.dwelling),
+      health: stamp(more.assessment),
+      responsibleUnit: stamp({ recordedAt: row.careRecordedAt, recordedBy: row.careRecordedBy }),
     },
     toComplete: toComplete(row, more),
   };
@@ -282,7 +300,11 @@ export const personRoutes = new Hono<AppEnv>()
           handle: await c.var.handles.issue('person', row.personId),
           fullName: row.fullName,
           age: ageFrom(row, now),
-          village: { code: row.villageCode, name: row.villageName },
+          village: {
+            code: row.villageCode,
+            villageNumber: row.villageNumber,
+            name: row.villageName,
+          },
         })),
       );
       c.header('Cache-Control', 'no-store');
@@ -304,8 +326,20 @@ export const personRoutes = new Hono<AppEnv>()
         targetReference: row.personId,
       });
       const more = await personDetails(c.env.DB, row.personId);
+      const names = await displayNamesOf(
+        c.env.DB,
+        [
+          row.identityRecordedBy,
+          row.careRecordedBy,
+          more.nationalId?.recordedBy,
+          more.dwelling?.recordedBy,
+          more.assessment?.recordedBy,
+        ].filter((userId) => userId !== undefined),
+      );
       c.header('Cache-Control', 'no-store');
-      return c.json({ person: { ...personView(row, c.var.now()), ...detailsView(row, more) } });
+      return c.json({
+        person: { ...personView(row, c.var.now()), ...detailsView(row, more, names) },
+      });
     },
   );
 

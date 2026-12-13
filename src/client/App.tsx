@@ -157,8 +157,15 @@ function SignedInShell({
     .flatMap((manifest) => manifest.navigation)
     .filter((link) => isForRoles(link, held));
   const homeTiles = modules.flatMap((manifest) => manifest.homeTiles);
+  const moduleHome = modules
+    .flatMap((manifest) => manifest.roleHomes ?? [])
+    .find((entry) => entry.role === home)?.element;
   const roleHome =
-    home === 'system_administrator' ? <AccountsPage /> : homeTiles.length === 0 && emptyHome;
+    home === 'system_administrator' ? (
+      <AccountsPage />
+    ) : (
+      (moduleHome ?? (homeTiles.length === 0 && emptyHome))
+    );
   return (
     <div className="space-y-6">
       {(moduleLinks.length > 0 || managesAccounts || canReadAuditLog || approvesModules) && (

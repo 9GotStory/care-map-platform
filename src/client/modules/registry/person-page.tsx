@@ -1,0 +1,244 @@
+import { useQuery } from '@tanstack/react-query';
+import { useId, type ReactNode } from 'react';
+import { Link, useLocation } from 'react-router';
+import { DataQualityTag } from '@/components/shell/data-quality-tag';
+import { FailureAlert, linkClass } from '@/components/shell/form-controls';
+import { thaiDate, thaiDateOfInstant } from '@/lib/thai-date';
+import type { NoNationalIdReason, PersonSection, Sex } from '@shared/schemas/person';
+import type { DependencyLevel } from '@shared/modules/adl-criteria';
+import { AgeText } from './person-age';
+import {
+  DEPENDENCY_LEVEL_LABEL,
+  NO_NATIONAL_ID_REASON_LABEL,
+  PERSON_SECTION_LABEL,
+  REGISTRATION_STATUS_LABEL,
+  SEX_LABEL,
+  VITAL_STATUS_LABEL,
+} from './people-labels';
+import {
+  PeopleRequestError,
+  personQueryOptions,
+  type PersonPage as Person,
+} from './people-queries';
+
+const LOCATION_LABEL: Record<string, ReactNode> = {
+  none: <DataQualityTag>ไม่มีพิกัด</DataQualityTag>,
+  unverified: <DataQualityTag>พิกัดยังไม่ยืนยัน</DataQualityTag>,
+  verified: <span className="text-sm text-mute">ยืนยันพิกัดแล้ว</span>,
+};
+
+/**
+ * The person page (#12; information architecture §5): the hub that summarises
+ * every registry fact, each section saying whether it is recorded and when. The
+ * handle travels in the fragment, which the browser never sends to the server,
+ * so back and reload work and no Person ID reaches a URL or a log (ADR-0029).
+ */
+export function PersonPage() {
+  const location = useLocation();
+  const handle = location.hash.slice(1);
+  const justRegistered = (location.state as { registered?: boolean } | null)?.registered === true;
+  const person = useQuery({ ...personQueryOptions(handle), enabled: handle !== '' });
+  const code = person.error instanceof PeopleRequestError ? person.error.code : undefined;
+
+  if (handle === '' || code === 'PERSON_NOT_FOUND' || code === 'FORBIDDEN') {
+    return (
+      <section className="max-w-xl space-y-2 rounded-xl border border-line bg-card p-6">
+        <h1 className="text-title font-bold">เปิดหน้าบุคคลนี้ไม่ได้</h1>
+        <p className="text-mute">หน้าบุคคลเปิดได้จากรายชื่อเท่านั้น และเปิดได้เฉพาะคนที่อยู่ในความรับผิดชอบของคุณ</p>
+        <Link to="/people" className={linkClass}>
+          กลับไปที่คนในความดูแล
+        </Link>
+      </section>
+    );
+  }
+  if (person.isPending) return <p className="text-mute">กำลังโหลด…</p>;
+  if (person.isError) return <FailureAlert>โหลดหน้าบุคคลไม่สำเร็จ ลองใหม่อีกครั้ง</FailureAlert>;
+  return <PersonHub person={person.data} justRegistered={justRegistered} />;
+}
+
+function PersonHub({ person, justRegistered }: { person: Person; justRegistered: boolean }) {
+  const unit =
+    person.responsibleUnit.kind === 'unit' ? (
+      person.responsibleUnit.name
+    ) : (
+      <DataQualityTag>ยังไม่มีหน่วยรับผิดชอบ</DataQualityTag>
+    );
+  return (
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_288px] lg:items-start">
+      <header className="space-y-2">
+        <Link to="/people" className={`${linkClass} text-sm`}>
+          ‹ คนในความดูแล
+        </Link>
+        {justRegistered && (
+          <p
+            role="status"
+            className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border-[1.5px] border-ok bg-ok-tint px-3 py-2 text-ok-ink"
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 16 16"
+              className="size-4"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="m3.5 8.5 3 3 6-7" />
+            </svg>
+            <strong>ลงทะเบียนแล้ว</strong>
+            <span className="text-sm">เพิ่มข้อมูลส่วนที่เหลือได้จากหน้านี้</span>
+          </p>
+        )}
+        <h1 className="text-xl leading-snug font-bold tracking-[-0.01em] text-balance sm:text-2xl">
+          {person.fullName}
+        </h1>
+        <p className="tabular-nums">
+          <AgeText age={person.age} explained /> · {SEX_LABEL[person.sex as Sex] ?? person.sex}
+        </p>
+        <p>
+          <span className="text-mute">หน่วยรับผิดชอบ: </span>
+          {unit}
+        </p>
+        <p className="flex flex-wrap gap-x-6 gap-y-1">
+          <span>
+            การลงทะเบียน:{' '}
+            {REGISTRATION_STATUS_LABEL[person.registrationStatus] ?? person.registrationStatus}
+          </span>
+          <span>สถานะชีวิต: {VITAL_STATUS_LABEL[person.vitalStatus] ?? person.vitalStatus}</span>
+        </p>
+      </header>
+
+      <ToComplete sections={person.toComplete} />
+
+      <div className="space-y-3 lg:col-start-1">
+        <Section title="ตัวตนและเลขประจำตัว" recorded={person.recorded.nationalId}>
+          {person.nationalId ? (
+            <p>
+              ยังไม่มีเลข:{' '}
+              {NO_NATIONAL_ID_REASON_LABEL[person.nationalId.reason as NoNationalIdReason] ??
+                person.nationalId.reason}
+            </p>
+          ) : (
+            <Missing>เลขประจำตัวประชาชนยังไม่บันทึก</Missing>
+          )}
+        </Section>
+        <Section title="ที่อยู่อาศัย" recorded={person.recorded.dwelling}>
+          {person.dwelling ? (
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span>
+                {person.dwelling.houseNumber} {person.dwelling.village.name} ม.
+                {person.dwelling.village.villageNumber} ต.{person.dwelling.subdistrict.name}
+              </span>
+              {LOCATION_LABEL[person.dwelling.location]}
+            </p>
+          ) : (
+            <Missing>ที่อยู่ยังไม่บันทึก</Missing>
+          )}
+        </Section>
+        <Section title="เครือข่ายผู้ดูแล">
+          <Missing>ผู้ดูแลยังไม่บันทึก</Missing>
+        </Section>
+        <Section title="สุขภาพ" recorded={person.recorded.health}>
+          {person.dependencyLevel ? (
+            <>
+              <p>
+                <span className="text-mute">ระดับการพึ่งพา: </span>
+                <strong className="font-bold">
+                  {DEPENDENCY_LEVEL_LABEL[person.dependencyLevel.level as DependencyLevel]}
+                </strong>
+              </p>
+              <p className="text-sm text-mute tabular-nums">
+                {[
+                  `คะแนน ADL ${person.dependencyLevel.totalScore}/20`,
+                  person.dependencyLevel.provisional ? 'เกณฑ์ชั่วคราว' : undefined,
+                  `ประเมินเมื่อ ${thaiDate(person.dependencyLevel.carriedOutOn)}`,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
+            </>
+          ) : (
+            <DataQualityTag>ยังไม่ได้ประเมิน ADL</DataQualityTag>
+          )}
+          <Missing>อุปกรณ์การแพทย์ยังไม่บันทึก</Missing>
+        </Section>
+        <Section title="หน่วยรับผิดชอบ" recorded={person.recorded.responsibleUnit}>
+          <p>{unit}</p>
+        </Section>
+      </div>
+    </div>
+  );
+}
+
+/** What the page still asks for, named in the data-quality language (DESIGN.md: violet, dotted). */
+function ToComplete({ sections }: { sections: readonly string[] }) {
+  if (sections.length === 0) return null;
+  return (
+    <section
+      aria-labelledby="to-complete-title"
+      className="rounded-xl border border-dq-line bg-card p-4 lg:col-start-2 lg:row-span-2 lg:row-start-1"
+    >
+      <h2 id="to-complete-title" className="mb-2 text-label font-semibold text-dq">
+        ยังต้องเพิ่ม
+      </h2>
+      <ul className="space-y-1.5">
+        {sections.map((section) => (
+          <li key={section} className="flex items-center gap-2">
+            <svg aria-hidden="true" viewBox="0 0 16 16" className="size-4 shrink-0 text-dq">
+              <circle
+                cx="8"
+                cy="8"
+                r="6"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeDasharray="0.1 3"
+                strokeLinecap="round"
+              />
+            </svg>
+            {PERSON_SECTION_LABEL[section as PersonSection] ?? section}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** A registry section of the page, with when and by whom it was last recorded. */
+function Section({
+  title,
+  recorded,
+  children,
+}: {
+  title: string;
+  recorded?: { at: string; by: string | null } | null;
+  children: ReactNode;
+}) {
+  const id = useId();
+  return (
+    <section aria-labelledby={id} className="space-y-1.5 rounded-xl border border-line bg-card p-4">
+      <h2 id={id} className="text-title font-bold">
+        {title}
+      </h2>
+      {children}
+      {recorded && (
+        <p className="text-label font-medium text-mute tabular-nums">
+          บันทึกเมื่อ {thaiDateOfInstant(recorded.at)}
+          {recorded.by ? ` โดย ${recorded.by}` : ''}
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** Something not yet recorded: violet text with a dotted underline, never blank. */
+function Missing({ children }: { children: ReactNode }) {
+  return (
+    <p>
+      <span className="text-dq underline decoration-dq decoration-dotted decoration-[1.5px] underline-offset-4">
+        {children}
+      </span>
+    </p>
+  );
+}
