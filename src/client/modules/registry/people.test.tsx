@@ -46,12 +46,14 @@ const PAGE_ONE = {
       handle: 'handle-one',
       fullName: 'นางสมมติ ทดสอบ',
       age: { years: 78, basis: 'year' },
+      responsibleUnit: { kind: 'unit', serviceUnitId: 'SU-SYN-01', name: 'รพ.สต.ทดสอบหนึ่ง' },
       village: { code: '99010101', villageNumber: 1, name: 'บ้านทดสอบเหนือ' },
     },
     {
       handle: 'handle-two',
       fullName: 'นายตัวอย่าง ไม่ทราบอายุ',
       age: null,
+      responsibleUnit: { kind: 'unassigned' },
       village: { code: '99010102', villageNumber: 2, name: 'บ้านทดสอบใต้' },
     },
   ],
@@ -192,6 +194,34 @@ describe("my unit's people (#12)", () => {
     );
   });
 
+  it('names the page in the browser tab', async () => {
+    serve(UNIT_STAFF_ME);
+    renderAt('/people');
+
+    await screen.findByRole('heading', { name: 'คนในความดูแล' });
+    expect(document.title).toBe('คนในความดูแล · Care Map');
+  });
+
+  it('shows District Health Office Staff who is responsible for each Person, Unassigned as unknown', async () => {
+    serve(DISTRICT_STAFF_ME);
+    renderAt('/people');
+
+    expect(await screen.findByRole('columnheader', { name: 'หน่วยบริการหลักที่รับผิดชอบ' })).toBeVisible();
+    const rows = screen.getAllByRole('row');
+    expect(within(rows[1]!).getByText('รพ.สต.ทดสอบหนึ่ง')).toBeVisible();
+    expect(within(rows[2]!).getByText('ยังไม่มีหน่วยรับผิดชอบ')).toBeVisible();
+  });
+
+  it('leaves the unit out for Service Unit Staff, whose people are all their own unit', async () => {
+    serve(UNIT_STAFF_ME);
+    renderAt('/people');
+
+    await screen.findByRole('columnheader', { name: 'ชื่อ-สกุล' });
+    expect(
+      screen.queryByRole('columnheader', { name: 'หน่วยบริการหลักที่รับผิดชอบ' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('is offered to District Health Office Staff, and not to a System Administrator', async () => {
     serve(DISTRICT_STAFF_ME);
     const { unmount } = renderAt('/');
@@ -289,6 +319,10 @@ describe('registering a Person (#12)', () => {
     expect(screen.getByText(/ติดสังคม: ยังไม่มีเหตุให้อยู่ในทะเบียน/)).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'บันทึกการลงทะเบียน' }));
 
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'ลงทะเบียนไม่ได้: คะแนน ADL นี้อยู่ในระดับติดสังคม',
+    );
+    expect(screen.getByLabelText('คะแนน ADL รวม')).toHaveFocus();
     expect(calls.some((call) => call.method === 'POST')).toBe(false);
   });
 
@@ -299,8 +333,33 @@ describe('registering a Person (#12)', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'บันทึกการลงทะเบียน' }));
 
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('ยังกรอกไม่ครบ');
-    expect(alert).toHaveTextContent('ชื่อ-สกุล');
+    expect(alert).toHaveTextContent('ยังบันทึกไม่ได้');
+    expect(alert).toHaveFocus();
+    expect(within(alert).getByRole('link', { name: 'ชื่อ-สกุล: ยังไม่ได้กรอก' })).toBeVisible();
+    const name = screen.getByLabelText('ชื่อ-สกุล');
+    expect(name).toHaveAttribute('aria-invalid', 'true');
+    expect(name).toHaveAccessibleDescription('ยังไม่ได้กรอก');
+    expect(calls.some((call) => call.method === 'POST')).toBe(false);
+  });
+
+  it('tells a value that is not valid apart from one that is missing, beside the field', async () => {
+    const calls = serve(UNIT_STAFF_ME);
+    renderAt('/people/new');
+    const user = await fillMinimum('25');
+    const assessed = screen.getByRole('group', { name: 'วันที่ประเมิน' });
+    await user.clear(within(assessed).getByLabelText('วัน'));
+    await user.type(within(assessed).getByLabelText('วัน'), '31');
+    await user.selectOptions(within(assessed).getByLabelText('เดือน'), 'กุมภาพันธ์');
+
+    await user.click(screen.getByRole('button', { name: 'บันทึกการลงทะเบียน' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(
+      within(alert).getByRole('link', { name: 'คะแนน ADL รวม: ต้องเป็นตัวเลข 0–20' }),
+    ).toBeVisible();
+    expect(within(alert).getByRole('link', { name: 'วันที่ประเมิน: ไม่มีวันนี้ในปฏิทิน' })).toBeVisible();
+    expect(screen.getByLabelText('คะแนน ADL รวม')).toHaveAccessibleDescription('ต้องเป็นตัวเลข 0–20');
+    expect(within(assessed).getByText('ไม่มีวันนี้ในปฏิทิน')).toBeVisible();
     expect(calls.some((call) => call.method === 'POST')).toBe(false);
   });
 
@@ -377,7 +436,7 @@ describe('the person page (#12)', () => {
     expect(within(identity).getByText('ปีเกิด พ.ศ. 2491')).toBeVisible();
     expect(within(identity).getByText('บันทึกเมื่อ 13 ธ.ค. 2569 โดย สมศรี ทดสอบ')).toBeVisible();
     const nationalId = screen.getByRole('region', { name: 'เลขประจำตัวประชาชน' });
-    expect(within(nationalId).getByText('ยังไม่มีเลข: ไม่มีบัตรประชาชน')).toBeVisible();
+    expect(within(nationalId).getByText('ไม่มีบัตรประชาชน')).toBeVisible();
     const care = screen.getByRole('region', { name: 'เครือข่ายผู้ดูแล' });
     expect(within(care).getByText('ผู้ดูแลยังไม่บันทึก')).toBeVisible();
   });
@@ -422,6 +481,21 @@ describe('the person page (#12)', () => {
     expect(await screen.findByText('ไม่ทราบอายุ')).toBeVisible();
     expect(screen.getByText('ไม่ทราบสถานะการมีชีวิต')).toBeVisible();
     expect(screen.getAllByText('ยังไม่มีหน่วยรับผิดชอบ')[0]).toBeVisible();
+  });
+
+  it('shows a number not yet entered as something still to complete, not as a settled answer', async () => {
+    serve(UNIT_STAFF_ME, (call) =>
+      call.path.startsWith('/api/modules/registry/people/')
+        ? Response.json({
+            person: { ...PERSON, nationalId: { answer: 'reason', reason: 'number_pending_entry' } },
+          })
+        : undefined,
+    );
+    renderAt('/person#handle-one');
+
+    const nationalId = await screen.findByRole('region', { name: 'เลขประจำตัวประชาชน' });
+    expect(within(nationalId).getByText('มีเลขแล้ว รอบันทึกในระบบ')).toBeVisible();
+    expect(document.title).toBe('หน้าบุคคล · Care Map');
   });
 
   it('says the Person cannot be opened when the handle is not in reach', async () => {

@@ -57,10 +57,44 @@ export const EMPTY_DRAFT: Draft = {
   responsibleUnit: '',
 };
 
-const dateOf = (draft: DateDraft) =>
-  calendarDateOf(Number(draft.day), Number(draft.month), Number(draft.year));
+/** The fields a problem can point to, with the one label the form and its error summary share. */
+export const FIELD_LABEL = {
+  fullName: 'ชื่อ-สกุล',
+  sex: 'เพศ',
+  birthPrecision: 'ข้อมูลวันเกิด',
+  birthDate: 'วันเกิด',
+  birthYear: 'ปีเกิด (พ.ศ.)',
+  recordedAgeYears: 'อายุที่บันทึก (ปี)',
+  recordedAgeAsOf: 'อายุนี้ ณ วันที่',
+  recordedAgeSource: 'ผู้ให้ข้อมูลอายุ',
+  noNumberReason: 'เหตุที่ยังไม่มีเลข',
+  houseNumber: 'บ้านเลขที่',
+  villageCode: 'หมู่บ้าน',
+  adlScore: 'คะแนน ADL รวม',
+  adlDate: 'วันที่ประเมิน',
+  responsibleUnit: 'หน่วยบริการหลักที่รับผิดชอบ',
+} as const satisfies Partial<Record<keyof Draft, string>>;
+
+export type DraftField = keyof typeof FIELD_LABEL;
+
+/** What stops one field from being saved: never entered, or entered but not a value. */
+export interface Problem {
+  field: DraftField;
+  message: string;
+}
+
+const NOT_ENTERED = 'ยังไม่ได้กรอก';
+const NOT_CHOSEN = 'ยังไม่ได้เลือก';
 
 const isBlank = (draft: DateDraft) => !draft.day && !draft.month && !draft.year;
+
+/** A date typed as day, month and Buddhist Era year: the calendar date, or what is wrong with it. */
+function dateOf(draft: DateDraft): { date: string } | { problem: string } {
+  if (isBlank(draft)) return { problem: NOT_ENTERED };
+  if (!draft.day || !draft.month || !draft.year) return { problem: 'ยังกรอกไม่ครบทั้งวัน เดือน ปี' };
+  const date = calendarDateOf(Number(draft.day), Number(draft.month), Number(draft.year));
+  return date ? { date } : { problem: 'ไม่มีวันนี้ในปฏิทิน' };
+}
 
 /** A whole number typed into a field, or nothing. */
 const wholeNumber = (text: string) => (/^\d{1,4}$/.test(text.trim()) ? Number(text) : undefined);
@@ -72,66 +106,86 @@ export function adlScoreOf(text: string) {
 }
 
 /**
- * The registration a draft makes, or the names of the fields still missing. The
- * server decides again; this only keeps an incomplete form from being sent.
- * `choosesUnit` is true for District Health Office Staff, who name the unit.
+ * The registration a draft makes, or what stops each field from being saved. The
+ * server decides again; this keeps an incomplete or impossible form from being
+ * sent and says which field to fix. `choosesUnit` is true for District Health
+ * Office Staff, who name the unit.
  */
 export function registrationOf(
   draft: Draft,
   choosesUnit: boolean,
-): { registration: RegisterPerson } | { missing: string[] } {
-  const missing: string[] = [];
-  const need = (label: string, value: unknown) => {
-    if (value === undefined || value === '') missing.push(label);
+): { registration: RegisterPerson } | { problems: Problem[] } {
+  const problems: Problem[] = [];
+  const problem = (field: DraftField, message: string) => {
+    problems.push({ field, message });
+    return undefined;
   };
-  need('ชื่อ-สกุล', draft.fullName.trim());
-  need('เพศ', draft.sex);
-  need('วันเกิด', draft.birthPrecision);
-  const birthDate = draft.birthPrecision === 'date' ? dateOf(draft.birthDate) : undefined;
-  if (draft.birthPrecision === 'date') need('วันเกิด (วัน เดือน ปี)', birthDate);
-  const birthYear = wholeNumber(draft.birthYear);
-  if (draft.birthPrecision === 'year') need('ปีเกิด (พ.ศ.)', birthYear);
+  const dated = (field: DraftField, value: DateDraft) => {
+    const result = dateOf(value);
+    return 'date' in result ? result.date : problem(field, result.problem);
+  };
+
+  const fullName = draft.fullName.trim() || problem('fullName', NOT_ENTERED);
+  const sex = draft.sex || problem('sex', NOT_CHOSEN);
+  if (!draft.birthPrecision) problem('birthPrecision', NOT_CHOSEN);
+  const birthDate =
+    draft.birthPrecision === 'date' ? dated('birthDate', draft.birthDate) : undefined;
+  let birthYear: number | undefined;
+  if (draft.birthPrecision === 'year') {
+    birthYear = wholeNumber(draft.birthYear);
+    if (draft.birthYear.trim() === '') problem('birthYear', NOT_ENTERED);
+    else if (birthYear === undefined || birthYear < 2400) {
+      birthYear = problem('birthYear', 'ต้องเป็นปี พ.ศ. 4 หลัก เช่น 2491');
+    }
+  }
   const ageGiven =
     draft.recordedAgeYears !== '' || !isBlank(draft.recordedAgeAsOf) || draft.recordedAgeSource;
-  const ageYears = wholeNumber(draft.recordedAgeYears);
-  const ageAsOf = dateOf(draft.recordedAgeAsOf);
+  let recordedAge: RegisterPerson['recordedAge'];
   if (ageGiven) {
-    need('อายุที่บันทึก (ปี)', ageYears);
-    need('อายุนี้ ณ วันที่', ageAsOf);
-    need('ผู้ให้ข้อมูลอายุ', draft.recordedAgeSource);
+    const years =
+      wholeNumber(draft.recordedAgeYears) ??
+      problem(
+        'recordedAgeYears',
+        draft.recordedAgeYears.trim() === '' ? NOT_ENTERED : 'ต้องเป็นตัวเลขจำนวนปี',
+      );
+    const asOf = dated('recordedAgeAsOf', draft.recordedAgeAsOf);
+    const source = draft.recordedAgeSource || problem('recordedAgeSource', NOT_CHOSEN);
+    if (years !== undefined && asOf && source) recordedAge = { years, asOf, source };
   }
-  need('เหตุที่ยังไม่มีเลข', draft.noNumberReason);
-  need('บ้านเลขที่', draft.houseNumber.trim());
-  need('หมู่บ้าน', draft.villageCode);
-  const adlScore = adlScoreOf(draft.adlScore);
-  need('คะแนน ADL รวม (0–20)', adlScore);
-  const carriedOutOn = dateOf(draft.adlDate);
-  need('วันที่ประเมิน', carriedOutOn);
-  if (choosesUnit) need('หน่วยบริการหลักที่รับผิดชอบ', draft.responsibleUnit);
+  const noNumberReason = draft.noNumberReason || problem('noNumberReason', NOT_CHOSEN);
+  const houseNumber = draft.houseNumber.trim() || problem('houseNumber', NOT_ENTERED);
+  const villageCode = draft.villageCode || problem('villageCode', NOT_CHOSEN);
+  const adlScore =
+    adlScoreOf(draft.adlScore) ??
+    problem('adlScore', draft.adlScore.trim() === '' ? NOT_ENTERED : 'ต้องเป็นตัวเลข 0–20');
+  const carriedOutOn = dated('adlDate', draft.adlDate);
+  if (choosesUnit && !draft.responsibleUnit) problem('responsibleUnit', NOT_CHOSEN);
+
   if (
-    missing.length > 0 ||
-    !draft.sex ||
-    !draft.noNumberReason ||
+    problems.length > 0 ||
+    !fullName ||
+    !sex ||
+    !noNumberReason ||
+    !houseNumber ||
+    !villageCode ||
     adlScore === undefined ||
-    carriedOutOn === undefined
+    !carriedOutOn
   ) {
-    return { missing };
+    return { problems };
   }
   return {
     registration: {
-      fullName: draft.fullName.trim(),
-      sex: draft.sex,
+      fullName,
+      sex,
       dateOfBirth:
         draft.birthPrecision === 'date' && birthDate
           ? { precision: 'date', date: birthDate }
           : draft.birthPrecision === 'year' && birthYear !== undefined
             ? { precision: 'year', year: ceYearOf(birthYear) }
             : { precision: 'unknown' },
-      ...(ageGiven && ageYears !== undefined && ageAsOf && draft.recordedAgeSource
-        ? { recordedAge: { years: ageYears, asOf: ageAsOf, source: draft.recordedAgeSource } }
-        : {}),
-      dwelling: { houseNumber: draft.houseNumber.trim(), villageCode: draft.villageCode },
-      nationalId: { answer: 'reason', reason: draft.noNumberReason },
+      ...(recordedAge ? { recordedAge } : {}),
+      dwelling: { houseNumber, villageCode },
+      nationalId: { answer: 'reason', reason: noNumberReason },
       adl: { totalScore: adlScore, carriedOutOn },
       ...(choosesUnit
         ? {

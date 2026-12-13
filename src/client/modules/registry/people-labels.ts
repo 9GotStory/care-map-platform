@@ -19,7 +19,14 @@ export const NO_NATIONAL_ID_REASON_LABEL: Record<NoNationalIdReason, string> = {
   no_card: 'ไม่มีบัตรประชาชน',
   not_yet_known: 'ยังไม่ทราบเลข',
   not_thai_national: 'ไม่มีสัญชาติไทย',
+  number_pending_entry: 'มีเลขแล้ว รอบันทึกในระบบ',
 };
+
+/** Reasons that leave the number still to complete, shown in the data-quality language. */
+export const NUMBER_STILL_TO_COMPLETE: ReadonlySet<NoNationalIdReason> = new Set([
+  'not_yet_known',
+  'number_pending_entry',
+]);
 
 export const RECORDED_AGE_SOURCE_LABEL: Record<RecordedAgeSource, string> = {
   the_person: 'เจ้าตัว',

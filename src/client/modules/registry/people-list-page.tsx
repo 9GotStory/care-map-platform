@@ -1,11 +1,14 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router';
+import { DataQualityTag } from '@/components/shell/data-quality-tag';
 import {
   FailureAlert,
   focusRing,
   registryPrimaryButtonClass,
   secondaryButtonClass,
 } from '@/components/shell/form-controls';
+import { sessionQueryOptions } from '@/features/session/queries';
+import { useDocumentTitle } from '@/lib/use-document-title';
 import { AgeText } from './person-age';
 import { PeopleRequestError, peoplePageQueryOptions } from './people-queries';
 
@@ -15,6 +18,12 @@ import { PeopleRequestError, peoplePageQueryOptions } from './people-queries';
  * as cards on a phone; a row opens the person page and never expands in place.
  */
 export function PeopleListPage() {
+  useDocumentTitle('คนในความดูแล');
+  const session = useQuery(sessionQueryOptions);
+  // District Health Office Staff see many units' people, so each row says whose they are (ADR-0007).
+  const showsUnit =
+    session.data?.kind === 'signed-in' &&
+    session.data.roles.some((role) => role.role === 'district_health_office_staff');
   // The page is kept in the address, so back and reload return to it.
   const [search, setSearch] = useSearchParams();
   const page = Math.max(1, Number.parseInt(search.get('page') ?? '1', 10) || 1);
@@ -70,12 +79,17 @@ export function PeopleListPage() {
                 <th scope="col" className="h-10 px-4">
                   ชื่อ-สกุล
                 </th>
-                <th scope="col" className="h-10 w-24 px-4">
+                <th scope="col" className="h-10 px-4 whitespace-nowrap">
                   อายุ
                 </th>
                 <th scope="col" className="h-10 px-4">
                   หมู่บ้าน
                 </th>
+                {showsUnit && (
+                  <th scope="col" className="h-10 px-4">
+                    หน่วยบริการหลักที่รับผิดชอบ
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody className="max-sm:block max-sm:space-y-2.5">
@@ -92,12 +106,24 @@ export function PeopleListPage() {
                       {person.fullName}
                     </Link>
                   </td>
-                  <td className="px-4 py-[9px] text-body max-sm:inline max-sm:p-0 max-sm:text-sm max-sm:text-mute">
+                  <td className="px-4 py-[9px] text-body whitespace-nowrap max-sm:inline max-sm:p-0 max-sm:text-sm max-sm:text-mute">
                     <AgeText age={person.age} />
                   </td>
-                  <td className="px-4 py-[9px] text-body max-sm:inline max-sm:p-0 max-sm:text-sm max-sm:text-mute max-sm:before:content-['_·_']">
+                  <td className="px-4 py-[9px] text-body max-sm:inline max-sm:p-0 max-sm:text-sm max-sm:text-mute">
+                    <span aria-hidden="true" className="sm:hidden">
+                      {' · '}
+                    </span>
                     {person.village.name} ม.{person.village.villageNumber}
                   </td>
+                  {showsUnit && (
+                    <td className="px-4 py-[9px] text-body max-sm:mt-1 max-sm:block max-sm:p-0 max-sm:text-sm">
+                      {person.responsibleUnit.kind === 'unit' ? (
+                        person.responsibleUnit.name
+                      ) : (
+                        <DataQualityTag>ยังไม่มีหน่วยรับผิดชอบ</DataQualityTag>
+                      )}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

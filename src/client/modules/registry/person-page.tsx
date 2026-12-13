@@ -1,14 +1,16 @@
 import { useQuery } from '@tanstack/react-query';
-import { useId, type ReactNode } from 'react';
-import { Link, useLocation } from 'react-router';
+import { useEffect, useId, useState, type ReactNode } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { DataQualityTag, NotRecorded } from '@/components/shell/data-quality-tag';
 import { FailureAlert, linkClass } from '@/components/shell/form-controls';
 import { beYearOf, thaiDate, thaiDateOfInstant } from '@/lib/thai-date';
+import { useDocumentTitle } from '@/lib/use-document-title';
 import type { LocationState, PersonSection } from '@shared/schemas/person';
 import { AgeText } from './person-age';
 import {
   DEPENDENCY_LEVEL_LABEL,
   NO_NATIONAL_ID_REASON_LABEL,
+  NUMBER_STILL_TO_COMPLETE,
   PERSON_SECTION_LABEL,
   RECORDED_AGE_SOURCE_LABEL,
   REGISTRATION_STATUS_LABEL,
@@ -30,9 +32,18 @@ const LOCATION_LABEL: Record<LocationState, ReactNode> = {
  * so back and reload work and no Person ID reaches a URL or a log (ADR-0029).
  */
 export function PersonPage() {
+  // The title never names the Person: the browser keeps it in history.
+  useDocumentTitle('หน้าบุคคล');
   const location = useLocation();
+  const navigate = useNavigate();
   const handle = location.hash.slice(1);
-  const justRegistered = (location.state as { registered?: boolean } | null)?.registered === true;
+  // Said once: the saved message is not kept in history, so a reload never repeats it.
+  const [justRegistered] = useState(
+    () => (location.state as { registered?: boolean } | null)?.registered === true,
+  );
+  useEffect(() => {
+    if (justRegistered) void navigate({ hash: location.hash }, { replace: true, state: null });
+  }, [justRegistered, navigate, location.hash]);
   const person = useQuery({ ...personQueryOptions(handle), enabled: handle !== '' });
   const code = person.error instanceof PeopleRequestError ? person.error.code : undefined;
 
@@ -62,7 +73,10 @@ function PersonHub({ person, justRegistered }: { person: PersonView; justRegiste
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_288px] lg:items-start">
       <header className="space-y-2">
-        <Link to="/people" className={`${linkClass} text-sm`}>
+        <Link
+          to="/people"
+          className={`${linkClass} inline-flex min-h-11 items-center text-sm sm:min-h-0`}
+        >
           ‹ คนในความดูแล
         </Link>
         {justRegistered && (
@@ -127,7 +141,15 @@ function PersonHub({ person, justRegistered }: { person: PersonView; justRegiste
         </Section>
         <Section title="เลขประจำตัวประชาชน" recorded={person.recorded.nationalId}>
           {person.nationalId ? (
-            <p>ยังไม่มีเลข: {NO_NATIONAL_ID_REASON_LABEL[person.nationalId.reason]}</p>
+            <p>
+              {NUMBER_STILL_TO_COMPLETE.has(person.nationalId.reason) ? (
+                <DataQualityTag>
+                  {NO_NATIONAL_ID_REASON_LABEL[person.nationalId.reason]}
+                </DataQualityTag>
+              ) : (
+                NO_NATIONAL_ID_REASON_LABEL[person.nationalId.reason]
+              )}
+            </p>
           ) : (
             <Missing>เลขประจำตัวประชาชนยังไม่บันทึก</Missing>
           )}
