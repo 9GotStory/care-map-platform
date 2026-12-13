@@ -535,6 +535,24 @@ describe('age, from what was recorded (#1 story 76; GLOSSARY: Recorded Age)', ()
 
     expect((await personPage(handle, UNIT_A)).age).toEqual(age);
   });
+
+  it('shows the Date of Birth and the Recorded Age as they were recorded, with who stated the age', async () => {
+    const recordedAge = { years: 70, asOf: '2020-06-01', source: 'a_relative' };
+    const yearOnly = await register(UNIT_A, { ...minimum('นางสมมติ ที่มาอายุ'), recordedAge });
+    const fullDate = await register(UNIT_A, {
+      ...minimum('นายสมมติ วันเกิดครบ'),
+      dateOfBirth: { precision: 'date', date: '1950-03-05' },
+    });
+
+    expect(await personPage(yearOnly, UNIT_A)).toMatchObject({
+      dateOfBirth: { precision: 'year', year: 1948 },
+      recordedAge,
+    });
+    expect(await personPage(fullDate, UNIT_A)).toMatchObject({
+      dateOfBirth: { precision: 'date', date: '1950-03-05' },
+      recordedAge: null,
+    });
+  });
 });
 
 interface PersonDetails {

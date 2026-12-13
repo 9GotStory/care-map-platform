@@ -3,7 +3,9 @@ import type {
   NoNationalIdReason,
   PersonSection,
   RecordedAgeSource,
+  RegistrationStatus,
   Sex,
+  VitalStatus,
 } from '@shared/schemas/person';
 
 /** Thai labels for the registry's declared lists (#12); provisional until the PO confirms them (#104). */
@@ -40,20 +42,21 @@ export const PERSON_SECTION_LABEL: Record<PersonSection, string> = {
   caregiver: 'ผู้ดูแล',
   adl: 'การประเมิน ADL',
   medical_device_dependency: 'อุปกรณ์การแพทย์',
-  responsible_unit: 'หน่วยรับผิดชอบ',
+  responsible_unit: 'หน่วยบริการหลักที่รับผิดชอบ',
 };
 
-export const REGISTRATION_STATUS_LABEL: Record<string, string> = {
+/** GLOSSARY's Thai for Registration Status (สถานะการขึ้นทะเบียน); Active and Inactive have none yet. */
+export const REGISTRATION_STATUS_LABEL: Record<RegistrationStatus, string> = {
   active: 'ใช้งาน',
   inactive: 'ไม่ใช้งาน',
-  moved_out: 'ย้ายออก',
-  registered_in_error: 'ลงทะเบียนผิดพลาด',
+  moved_out: 'ย้ายออกนอกพื้นที่',
+  registered_in_error: 'ขึ้นทะเบียนผิดพลาด',
 };
 
-export const VITAL_STATUS_LABEL: Record<string, string> = {
+/** GLOSSARY's Thai for Vital Status (สถานะการมีชีวิต); unknown is shown as a data-quality tag. */
+export const VITAL_STATUS_LABEL: Record<Exclude<VitalStatus, 'unknown'>, string> = {
   alive: 'มีชีวิต',
   deceased: 'เสียชีวิต',
-  unknown: 'ไม่ทราบ',
 };
 
 /** What a refused or failed registration says, by the server's code. */
@@ -68,7 +71,7 @@ export function registrationFailureText(code: string | undefined): string {
     case 'SERVICE_UNIT_NOT_FOUND':
       return 'บันทึกไม่สำเร็จ: ไม่พบหน่วยบริการนี้ในข้อมูลหลัก';
     case 'RESPONSIBLE_UNIT_REQUIRED':
-      return 'บันทึกไม่สำเร็จ: เลือกหน่วยรับผิดชอบ หรือ "ยังไม่มีหน่วยรับผิดชอบ"';
+      return 'บันทึกไม่สำเร็จ: เลือกหน่วยบริการหลักที่รับผิดชอบ หรือ “ยังไม่มีหน่วยรับผิดชอบ”';
     case 'NOT_YOUR_UNIT':
     case 'FORBIDDEN':
       return 'บันทึกไม่สำเร็จ: บัญชีนี้ลงทะเบียนให้หน่วยนี้ไม่ได้';

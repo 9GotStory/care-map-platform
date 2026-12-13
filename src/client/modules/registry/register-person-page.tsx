@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useId, useState, type FormEvent, type ReactNode } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import {
   controlClass,
@@ -8,17 +8,15 @@ import {
   registryPrimaryButtonClass,
 } from '@/components/shell/form-controls';
 import { sessionQueryOptions } from '@/features/session/queries';
-import { calendarDateOf, THAI_MONTHS } from '@/lib/thai-date';
-import { CURRENT_ADL_CRITERIA } from '@shared/modules/adl-criteria';
+import { CURRENT_ADL_CRITERIA, type DependencyLevel } from '@shared/modules/adl-criteria';
 import {
   NO_NATIONAL_ID_REASONS,
   RECORDED_AGE_SOURCES,
   SEXES,
   type NoNationalIdReason,
   type RecordedAgeSource,
-  type RegisterPerson,
-  type Sex,
 } from '@shared/schemas/person';
+import { Choice, DateFields, Field, Part } from './form-fields';
 import {
   DEPENDENCY_LEVEL_LABEL,
   NO_NATIONAL_ID_REASON_LABEL,
@@ -32,149 +30,20 @@ import {
   registrationOptionsQueryOptions,
   type RegistrationOptions,
 } from './people-queries';
-
-/** A date as the form holds it: day, month (1–12) and Buddhist Era year, as typed. */
-interface DateDraft {
-  day: string;
-  month: string;
-  year: string;
-}
-
-const NO_DATE: DateDraft = { day: '', month: '', year: '' };
-
-type BirthPrecision = 'date' | 'year' | 'unknown';
+import {
+  adlScoreOf,
+  EMPTY_DRAFT,
+  registrationOf,
+  UNASSIGNED,
+  type BirthPrecision,
+  type Draft,
+} from './registration-draft';
 
 const BIRTH_PRECISIONS: readonly { value: BirthPrecision; label: string }[] = [
   { value: 'date', label: 'วันเดือนปี' },
   { value: 'year', label: 'ปีเกิดเท่านั้น' },
   { value: 'unknown', label: 'ไม่ทราบ' },
 ];
-
-const UNASSIGNED = 'unassigned';
-
-interface Draft {
-  fullName: string;
-  sex: Sex | '';
-  birthPrecision: BirthPrecision | '';
-  birthDate: DateDraft;
-  birthYear: string;
-  recordedAgeYears: string;
-  recordedAgeAsOf: DateDraft;
-  recordedAgeSource: RecordedAgeSource | '';
-  noNumberReason: NoNationalIdReason | '';
-  houseNumber: string;
-  subdistrictCode: string;
-  villageCode: string;
-  adlScore: string;
-  adlDate: DateDraft;
-  responsibleUnit: string;
-}
-
-const EMPTY: Draft = {
-  fullName: '',
-  sex: '',
-  birthPrecision: '',
-  birthDate: NO_DATE,
-  birthYear: '',
-  recordedAgeYears: '',
-  recordedAgeAsOf: NO_DATE,
-  recordedAgeSource: '',
-  noNumberReason: '',
-  houseNumber: '',
-  subdistrictCode: '',
-  villageCode: '',
-  adlScore: '',
-  adlDate: NO_DATE,
-  responsibleUnit: '',
-};
-
-const dateOf = (draft: DateDraft) =>
-  calendarDateOf(Number(draft.day), Number(draft.month), Number(draft.year));
-
-const isBlank = (draft: DateDraft) => !draft.day && !draft.month && !draft.year;
-
-/** A whole number typed into a field, or nothing. */
-const wholeNumber = (text: string) => (/^\d{1,4}$/.test(text.trim()) ? Number(text) : undefined);
-
-/** The ADL total typed, when it is one (0–20). */
-function adlScoreOf(text: string) {
-  const score = wholeNumber(text);
-  return score !== undefined && score <= 20 ? score : undefined;
-}
-
-/**
- * The registration the draft makes, or the names of the fields still missing.
- * The server decides again; this only keeps an incomplete form from being sent.
- */
-function registrationOf(
-  draft: Draft,
-  choosesUnit: boolean,
-): { registration: RegisterPerson } | { missing: string[] } {
-  const missing: string[] = [];
-  const need = (label: string, value: unknown) => {
-    if (value === undefined || value === '') missing.push(label);
-  };
-  need('ชื่อ-สกุล', draft.fullName.trim());
-  need('เพศ', draft.sex);
-  need('วันเกิด', draft.birthPrecision);
-  const birthDate = draft.birthPrecision === 'date' ? dateOf(draft.birthDate) : undefined;
-  if (draft.birthPrecision === 'date') need('วันเกิด (วัน เดือน ปี)', birthDate);
-  const birthYear = wholeNumber(draft.birthYear);
-  if (draft.birthPrecision === 'year') need('ปีเกิด (พ.ศ.)', birthYear);
-  const ageGiven =
-    draft.recordedAgeYears !== '' || !isBlank(draft.recordedAgeAsOf) || draft.recordedAgeSource;
-  const ageYears = wholeNumber(draft.recordedAgeYears);
-  const ageAsOf = dateOf(draft.recordedAgeAsOf);
-  if (ageGiven) {
-    need('อายุที่บันทึก (ปี)', ageYears);
-    need('อายุนี้ ณ วันที่', ageAsOf);
-    need('ผู้ให้ข้อมูลอายุ', draft.recordedAgeSource);
-  }
-  need('เหตุที่ยังไม่มีเลข', draft.noNumberReason);
-  need('บ้านเลขที่', draft.houseNumber.trim());
-  need('หมู่บ้าน', draft.villageCode);
-  const adlScore = adlScoreOf(draft.adlScore);
-  need('คะแนน ADL รวม (0–20)', adlScore);
-  const carriedOutOn = dateOf(draft.adlDate);
-  need('วันที่ประเมิน', carriedOutOn);
-  if (choosesUnit) need('หน่วยรับผิดชอบ', draft.responsibleUnit);
-  if (
-    missing.length > 0 ||
-    !draft.sex ||
-    !draft.noNumberReason ||
-    adlScore === undefined ||
-    carriedOutOn === undefined
-  ) {
-    return { missing };
-  }
-  const year = birthYear === undefined ? undefined : birthYear - 543;
-  return {
-    registration: {
-      fullName: draft.fullName.trim(),
-      sex: draft.sex,
-      dateOfBirth:
-        draft.birthPrecision === 'date' && birthDate
-          ? { precision: 'date', date: birthDate }
-          : draft.birthPrecision === 'year' && year !== undefined
-            ? { precision: 'year', year }
-            : { precision: 'unknown' },
-      ...(ageGiven && ageYears !== undefined && ageAsOf && draft.recordedAgeSource
-        ? { recordedAge: { years: ageYears, asOf: ageAsOf, source: draft.recordedAgeSource } }
-        : {}),
-      dwelling: { houseNumber: draft.houseNumber.trim(), villageCode: draft.villageCode },
-      nationalId: { answer: 'reason', reason: draft.noNumberReason },
-      adl: { totalScore: adlScore, carriedOutOn },
-      ...(choosesUnit
-        ? {
-            responsibleUnit:
-              draft.responsibleUnit === UNASSIGNED
-                ? { kind: 'unassigned' as const }
-                : { kind: 'unit' as const, serviceUnitId: draft.responsibleUnit },
-          }
-        : {}),
-    },
-  };
-}
 
 /**
  * Registering a Person (#12; brief decision 4): the minimum in one form of five
@@ -185,7 +54,7 @@ export function RegisterPersonPage() {
   const session = useQuery(sessionQueryOptions);
   const options = useQuery(registrationOptionsQueryOptions);
   const navigate = useNavigate();
-  const [draft, setDraft] = useState<Draft>(EMPTY);
+  const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [missing, setMissing] = useState<string[]>([]);
   const register = useMutation({
     mutationFn: registerPerson,
@@ -197,6 +66,9 @@ export function RegisterPersonPage() {
   const roles = session.data?.kind === 'signed-in' ? session.data.roles : [];
   const choosesUnit = roles.some((role) => role.role === 'district_health_office_staff');
   const ownUnitId = roles.find((role) => role.role === 'service_unit_staff')?.serviceUnitId;
+  const ownUnitName = options.data?.serviceUnits.find(
+    (unit) => unit.serviceUnitId === ownUnitId,
+  )?.name;
   const level =
     adlScoreOf(draft.adlScore) === undefined
       ? undefined
@@ -376,9 +248,9 @@ export function RegisterPersonPage() {
             <AdlResult level={level} />
           </Part>
 
-          <Part title="หน่วยรับผิดชอบ">
+          <Part title="หน่วยบริการหลักที่รับผิดชอบ">
             {choosesUnit ? (
-              <Field label="หน่วยรับผิดชอบ">
+              <Field label="หน่วยบริการหลักที่รับผิดชอบ">
                 {(id) => (
                   <select
                     id={id}
@@ -398,9 +270,7 @@ export function RegisterPersonPage() {
               </Field>
             ) : (
               <p className="font-semibold">
-                {options.data.serviceUnits.find((unit) => unit.serviceUnitId === ownUnitId)?.name ??
-                  ownUnitId}{' '}
-                (หน่วยของคุณ)
+                {ownUnitName ? `${ownUnitName} (หน่วยของคุณ)` : 'หน่วยของคุณ'}
               </p>
             )}
           </Part>
@@ -422,142 +292,6 @@ export function RegisterPersonPage() {
         </form>
       )}
     </section>
-  );
-}
-
-/** One section of the form: a fieldset whose legend is its title. */
-function Part({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <fieldset className="space-y-3 rounded-xl border border-line bg-card p-4">
-      <legend className="float-left mb-1 w-full text-title font-bold">{title}</legend>
-      <div className="clear-left space-y-3">{children}</div>
-    </fieldset>
-  );
-}
-
-/** A labelled field: its 14px Pencil Grey label above it (DESIGN.md, Inputs). */
-function Field({
-  label,
-  narrow = false,
-  children,
-}: {
-  label: string;
-  narrow?: boolean;
-  children: (id: string) => ReactNode;
-}) {
-  const id = useId();
-  return (
-    <div className={`flex flex-col gap-1 ${narrow ? '' : 'max-w-md'}`}>
-      <label htmlFor={id} className="text-sm text-mute">
-        {label}
-      </label>
-      {children(id)}
-    </div>
-  );
-}
-
-/** A radio group as DESIGN.md's options: 44px targets on a phone, the checked one in the cover colour. */
-function Choice<T extends string>({
-  legend,
-  name,
-  value,
-  options,
-  onChange,
-}: {
-  legend: string;
-  name: string;
-  value: T | '';
-  options: readonly { value: T; label: string }[];
-  onChange: (value: T) => void;
-}) {
-  return (
-    <fieldset>
-      <legend className="mb-1 text-sm text-mute">{legend}</legend>
-      <div className="flex flex-wrap gap-2">
-        {options.map((option) => (
-          <label
-            key={option.value}
-            className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 text-control font-semibold has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-flood sm:min-h-[38px] ${
-              value === option.value
-                ? 'border-registry bg-ok-tint text-ink'
-                : 'border-ctl bg-card text-ink'
-            }`}
-          >
-            <input
-              type="radio"
-              name={name}
-              value={option.value}
-              checked={value === option.value}
-              onChange={() => onChange(option.value)}
-              className="size-4 accent-registry"
-            />
-            {option.label}
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
-
-/** A date as day, Thai month and Buddhist Era year (PO 2026-12-13). */
-function DateFields({
-  legend,
-  value,
-  onChange,
-}: {
-  legend: string;
-  value: DateDraft;
-  onChange: (value: DateDraft) => void;
-}) {
-  const id = useId();
-  return (
-    <fieldset>
-      <legend className="mb-1 text-sm text-mute">{legend}</legend>
-      <div className="flex flex-wrap gap-2">
-        <span className="flex flex-col gap-1">
-          <label htmlFor={`${id}-day`} className="text-label text-mute">
-            วัน
-          </label>
-          <input
-            id={`${id}-day`}
-            inputMode="numeric"
-            className={`${controlClass} w-16 tabular-nums`}
-            value={value.day}
-            onChange={(event) => onChange({ ...value, day: event.target.value })}
-          />
-        </span>
-        <span className="flex flex-col gap-1">
-          <label htmlFor={`${id}-month`} className="text-label text-mute">
-            เดือน
-          </label>
-          <select
-            id={`${id}-month`}
-            className={controlClass}
-            value={value.month}
-            onChange={(event) => onChange({ ...value, month: event.target.value })}
-          >
-            <option value="">เลือก</option>
-            {THAI_MONTHS.map((month, index) => (
-              <option key={month} value={String(index + 1)}>
-                {month}
-              </option>
-            ))}
-          </select>
-        </span>
-        <span className="flex flex-col gap-1">
-          <label htmlFor={`${id}-year`} className="text-label text-mute">
-            ปี (พ.ศ.)
-          </label>
-          <input
-            id={`${id}-year`}
-            inputMode="numeric"
-            className={`${controlClass} w-24 tabular-nums`}
-            value={value.year}
-            onChange={(event) => onChange({ ...value, year: event.target.value })}
-          />
-        </span>
-      </div>
-    </fieldset>
   );
 }
 
@@ -629,11 +363,7 @@ function AddressFields({
 }
 
 /** The Dependency Level the score gives under the provisional criteria, as it will be recorded. */
-function AdlResult({
-  level,
-}: {
-  level: ReturnType<typeof CURRENT_ADL_CRITERIA.levelOf> | undefined;
-}) {
+function AdlResult({ level }: { level: DependencyLevel | undefined }) {
   if (level === undefined) return null;
   if (level === 'socially_active') {
     return (
@@ -644,7 +374,7 @@ function AdlResult({
   }
   return (
     <p role="status" className="flex flex-wrap items-baseline gap-x-2">
-      <span className="text-sm text-mute">ระดับการพึ่งพา</span>
+      <span className="text-sm text-mute">ระดับภาวะพึ่งพิง</span>
       <strong className="font-bold">{DEPENDENCY_LEVEL_LABEL[level]}</strong>
       <span className="text-sm text-mute">ตามเกณฑ์ชั่วคราว</span>
     </p>

@@ -66,6 +66,8 @@ const PERSON = {
   fullName: 'นางสมมติ ทดสอบ',
   sex: 'female',
   age: { years: 78, basis: 'year' },
+  dateOfBirth: { precision: 'year', year: 1948 },
+  recordedAge: null,
   responsibleUnit: { kind: 'unit', serviceUnitId: 'SU-SYN-01', name: 'รพ.สต.ทดสอบหนึ่ง' },
   registrationStatus: 'active',
   vitalStatus: 'alive',
@@ -158,7 +160,7 @@ describe("my unit's people (#12)", () => {
       'href',
       '/person#handle-one',
     );
-    expect(within(rows[1]!).getByText('78 ปี')).toBeVisible();
+    expect(within(rows[1]!).getByText('ประมาณ 78 ปี')).toBeVisible();
     expect(within(rows[1]!).getByText('บ้านทดสอบเหนือ ม.1')).toBeVisible();
     expect(within(rows[2]!).getByText('ไม่ทราบอายุ')).toBeVisible();
   });
@@ -307,7 +309,7 @@ describe('registering a Person (#12)', () => {
     renderAt('/people/new');
     const user = await fillMinimum();
 
-    await user.selectOptions(screen.getByLabelText('หน่วยรับผิดชอบ'), 'ยังไม่มีหน่วยรับผิดชอบ');
+    await user.selectOptions(screen.getByLabelText('หน่วยบริการหลักที่รับผิดชอบ'), 'ยังไม่มีหน่วยรับผิดชอบ');
     await user.click(screen.getByRole('button', { name: 'บันทึกการลงทะเบียน' }));
 
     await screen.findByText('ลงทะเบียนแล้ว');
@@ -347,8 +349,8 @@ describe('the person page (#12)', () => {
 
     await screen.findByRole('heading', { name: 'นางสมมติ ทดสอบ' });
     expect(screen.getByText('ประมาณ 78 ปี (จากปีเกิด) · หญิง')).toBeVisible();
-    expect(screen.getByText('การลงทะเบียน: ใช้งาน')).toBeVisible();
-    expect(screen.getByText('สถานะชีวิต: มีชีวิต')).toBeVisible();
+    expect(screen.getByText('สถานะการขึ้นทะเบียน: ใช้งาน')).toBeVisible();
+    expect(screen.getByText('สถานะการมีชีวิต: มีชีวิต')).toBeVisible();
     const toComplete = screen.getByRole('region', { name: 'ยังต้องเพิ่ม' });
     expect(
       within(toComplete)
@@ -370,10 +372,34 @@ describe('the person page (#12)', () => {
     const dwelling = screen.getByRole('region', { name: 'ที่อยู่อาศัย' });
     expect(within(dwelling).getByText('12/1 บ้านทดสอบเหนือ ม.1 ต.ตำบลสมมติหนึ่ง')).toBeVisible();
     expect(within(dwelling).getByText('ไม่มีพิกัด')).toBeVisible();
-    const identity = screen.getByRole('region', { name: 'ตัวตนและเลขประจำตัว' });
-    expect(within(identity).getByText('ยังไม่มีเลข: ไม่มีบัตรประชาชน')).toBeVisible();
+    expect(within(health).getByText('ระดับภาวะพึ่งพิง:')).toBeVisible();
+    const identity = screen.getByRole('region', { name: 'ตัวตน' });
+    expect(within(identity).getByText('ปีเกิด พ.ศ. 2491')).toBeVisible();
+    expect(within(identity).getByText('บันทึกเมื่อ 13 ธ.ค. 2569 โดย สมศรี ทดสอบ')).toBeVisible();
+    const nationalId = screen.getByRole('region', { name: 'เลขประจำตัวประชาชน' });
+    expect(within(nationalId).getByText('ยังไม่มีเลข: ไม่มีบัตรประชาชน')).toBeVisible();
     const care = screen.getByRole('region', { name: 'เครือข่ายผู้ดูแล' });
     expect(within(care).getByText('ผู้ดูแลยังไม่บันทึก')).toBeVisible();
+  });
+
+  it('shows a Recorded Age as stated, with its date and who stated it, beside an unknown Date of Birth', async () => {
+    serve(UNIT_STAFF_ME, (call) =>
+      call.path.startsWith('/api/modules/registry/people/')
+        ? Response.json({
+            person: {
+              ...PERSON,
+              age: { years: 70, basis: 'recorded', asOf: '2020-06-01' },
+              dateOfBirth: { precision: 'unknown' },
+              recordedAge: { years: 70, asOf: '2020-06-01', source: 'a_relative' },
+            },
+          })
+        : undefined,
+    );
+    renderAt('/person#handle-one');
+
+    expect(await screen.findByText('70 ปี เมื่อ 1 มิ.ย. 2563 (อายุที่บันทึก จากญาติ) · หญิง')).toBeVisible();
+    const identity = screen.getByRole('region', { name: 'ตัวตน' });
+    expect(within(identity).getByText('ไม่ทราบวันเกิด')).toBeVisible();
   });
 
   it('shows Unassigned and an unknown age in the data-quality language', async () => {
@@ -383,6 +409,8 @@ describe('the person page (#12)', () => {
             person: {
               ...PERSON,
               age: null,
+              dateOfBirth: { precision: 'unknown' },
+              vitalStatus: 'unknown',
               responsibleUnit: { kind: 'unassigned' },
               toComplete: ['date_of_birth', ...PERSON.toComplete, 'responsible_unit'],
             },
@@ -392,6 +420,7 @@ describe('the person page (#12)', () => {
     renderAt('/person#handle-one');
 
     expect(await screen.findByText('ไม่ทราบอายุ')).toBeVisible();
+    expect(screen.getByText('ไม่ทราบสถานะการมีชีวิต')).toBeVisible();
     expect(screen.getAllByText('ยังไม่มีหน่วยรับผิดชอบ')[0]).toBeVisible();
   });
 

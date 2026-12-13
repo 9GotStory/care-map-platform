@@ -1,4 +1,13 @@
-import type { DateOfBirth, RegisterPerson } from '@shared/schemas/person';
+import type {
+  DateOfBirth,
+  LocationState,
+  NoNationalIdReason,
+  RecordedAgeSource,
+  RegisterPerson,
+  RegistrationStatus,
+  Sex,
+  VitalStatus,
+} from '@shared/schemas/person';
 import type { OrganizationScope } from '../../../platform/authorization/authorization';
 
 /**
@@ -45,15 +54,16 @@ const CURRENT_FACTS = `
 export interface PersonRow {
   personId: string;
   fullName: string;
-  sex: string;
+  sex: Sex;
   birthDatePrecision: DateOfBirth['precision'];
   birthDate: string | null;
   recordedAgeYears: number | null;
   recordedAgeAsOf: string | null;
+  recordedAgeSource: RecordedAgeSource | null;
   serviceUnitId: string | null;
   serviceUnitName: string | null;
-  registrationStatus: string;
-  vitalStatus: string;
+  registrationStatus: RegistrationStatus;
+  vitalStatus: VitalStatus;
   identityRecordedAt: string;
   identityRecordedBy: string;
   careRecordedAt: string;
@@ -63,7 +73,7 @@ export interface PersonRow {
 const PERSON_COLUMNS = `
   p.person_id AS personId, i.full_name AS fullName, i.sex,
   i.birth_date_precision AS birthDatePrecision, i.birth_date AS birthDate,
-  ra.age_years AS recordedAgeYears, ra.as_of AS recordedAgeAsOf,
+  ra.age_years AS recordedAgeYears, ra.as_of AS recordedAgeAsOf, ra.age_source AS recordedAgeSource,
   c.primary_service_unit_id AS serviceUnitId, u.name AS serviceUnitName,
   r.status AS registrationStatus, v.status AS vitalStatus,
   i.recorded_at AS identityRecordedAt, i.recorded_by AS identityRecordedBy,
@@ -85,13 +95,13 @@ export async function findPerson(
     .first<PersonRow>();
 }
 
-/** What the person page shows beyond its header, for a Person already found in scope. */
 /** When a fact was recorded, and by whose User ID. */
 export interface RecordedRow {
   recordedAt: string;
   recordedBy: string;
 }
 
+/** What the person page shows beyond its header, for a Person already found in scope. */
 export interface PersonDetailsRows {
   assessment:
     ({ totalScore: number; criteriaVersion: string; carriedOutOn: string } & RecordedRow) | null;
@@ -103,10 +113,10 @@ export interface PersonDetailsRows {
         villageName: string;
         subdistrictCode: string;
         subdistrictName: string;
-        locationState: string;
+        locationState: LocationState;
       } & RecordedRow)
     | null;
-  nationalId: ({ noNumberReason: string } & RecordedRow) | null;
+  nationalId: ({ noNumberReason: NoNationalIdReason } & RecordedRow) | null;
 }
 
 export async function personDetails(db: D1Database, personId: string): Promise<PersonDetailsRows> {

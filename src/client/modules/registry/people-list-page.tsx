@@ -2,14 +2,12 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router';
 import {
   FailureAlert,
+  focusRing,
   registryPrimaryButtonClass,
   secondaryButtonClass,
 } from '@/components/shell/form-controls';
 import { AgeText } from './person-age';
 import { PeopleRequestError, peoplePageQueryOptions } from './people-queries';
-
-const focusRing =
-  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flood';
 
 /**
  * My unit's people (#12; information architecture §4): the Persons the unit is

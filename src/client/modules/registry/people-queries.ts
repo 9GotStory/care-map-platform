@@ -5,7 +5,7 @@ import { okBody, peopleClient, registrationOptionsClient } from '@/lib/api';
 
 export type PeoplePage = InferResponseType<(typeof peopleClient)['index']['$get'], 200>;
 export type ListedPerson = PeoplePage['people'][number];
-export type PersonPage = InferResponseType<(typeof peopleClient)[':handle']['$get'], 200>['person'];
+export type PersonView = InferResponseType<(typeof peopleClient)[':handle']['$get'], 200>['person'];
 export type RegistrationOptions = InferResponseType<
   (typeof registrationOptionsClient)['index']['$get'],
   200

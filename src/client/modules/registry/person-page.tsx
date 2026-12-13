@@ -1,27 +1,23 @@
 import { useQuery } from '@tanstack/react-query';
 import { useId, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
-import { DataQualityTag } from '@/components/shell/data-quality-tag';
+import { DataQualityTag, NotRecorded } from '@/components/shell/data-quality-tag';
 import { FailureAlert, linkClass } from '@/components/shell/form-controls';
-import { thaiDate, thaiDateOfInstant } from '@/lib/thai-date';
-import type { NoNationalIdReason, PersonSection, Sex } from '@shared/schemas/person';
-import type { DependencyLevel } from '@shared/modules/adl-criteria';
+import { beYearOf, thaiDate, thaiDateOfInstant } from '@/lib/thai-date';
+import type { LocationState, PersonSection } from '@shared/schemas/person';
 import { AgeText } from './person-age';
 import {
   DEPENDENCY_LEVEL_LABEL,
   NO_NATIONAL_ID_REASON_LABEL,
   PERSON_SECTION_LABEL,
+  RECORDED_AGE_SOURCE_LABEL,
   REGISTRATION_STATUS_LABEL,
   SEX_LABEL,
   VITAL_STATUS_LABEL,
 } from './people-labels';
-import {
-  PeopleRequestError,
-  personQueryOptions,
-  type PersonPage as Person,
-} from './people-queries';
+import { PeopleRequestError, personQueryOptions, type PersonView } from './people-queries';
 
-const LOCATION_LABEL: Record<string, ReactNode> = {
+const LOCATION_LABEL: Record<LocationState, ReactNode> = {
   none: <DataQualityTag>ไม่มีพิกัด</DataQualityTag>,
   unverified: <DataQualityTag>พิกัดยังไม่ยืนยัน</DataQualityTag>,
   verified: <span className="text-sm text-mute">ยืนยันพิกัดแล้ว</span>,
@@ -56,7 +52,7 @@ export function PersonPage() {
   return <PersonHub person={person.data} justRegistered={justRegistered} />;
 }
 
-function PersonHub({ person, justRegistered }: { person: Person; justRegistered: boolean }) {
+function PersonHub({ person, justRegistered }: { person: PersonView; justRegistered: boolean }) {
   const unit =
     person.responsibleUnit.kind === 'unit' ? (
       person.responsibleUnit.name
@@ -94,31 +90,44 @@ function PersonHub({ person, justRegistered }: { person: Person; justRegistered:
           {person.fullName}
         </h1>
         <p className="tabular-nums">
-          <AgeText age={person.age} explained /> · {SEX_LABEL[person.sex as Sex] ?? person.sex}
+          <AgeText age={person.age} source={person.recordedAge?.source} explained /> ·{' '}
+          {person.sex === 'unknown' ? (
+            <DataQualityTag>ไม่ทราบเพศ</DataQualityTag>
+          ) : (
+            SEX_LABEL[person.sex]
+          )}
         </p>
         <p>
-          <span className="text-mute">หน่วยรับผิดชอบ: </span>
+          <span className="text-mute">หน่วยบริการหลักที่รับผิดชอบ: </span>
           {unit}
         </p>
         <p className="flex flex-wrap gap-x-6 gap-y-1">
-          <span>
-            การลงทะเบียน:{' '}
-            {REGISTRATION_STATUS_LABEL[person.registrationStatus] ?? person.registrationStatus}
-          </span>
-          <span>สถานะชีวิต: {VITAL_STATUS_LABEL[person.vitalStatus] ?? person.vitalStatus}</span>
+          <span>สถานะการขึ้นทะเบียน: {REGISTRATION_STATUS_LABEL[person.registrationStatus]}</span>
+          {person.vitalStatus === 'unknown' ? (
+            <DataQualityTag>ไม่ทราบสถานะการมีชีวิต</DataQualityTag>
+          ) : (
+            <span>สถานะการมีชีวิต: {VITAL_STATUS_LABEL[person.vitalStatus]}</span>
+          )}
         </p>
       </header>
 
       <ToComplete sections={person.toComplete} />
 
       <div className="space-y-3 lg:col-start-1">
-        <Section title="ตัวตนและเลขประจำตัว" recorded={person.recorded.nationalId}>
-          {person.nationalId ? (
-            <p>
-              ยังไม่มีเลข:{' '}
-              {NO_NATIONAL_ID_REASON_LABEL[person.nationalId.reason as NoNationalIdReason] ??
-                person.nationalId.reason}
+        <Section title="ตัวตน" recorded={person.recorded.identity}>
+          <p className="tabular-nums">
+            <BirthText dateOfBirth={person.dateOfBirth} />
+          </p>
+          {person.recordedAge && (
+            <p className="tabular-nums">
+              อายุที่บันทึก {person.recordedAge.years} ปี เมื่อ {thaiDate(person.recordedAge.asOf)} จาก
+              {RECORDED_AGE_SOURCE_LABEL[person.recordedAge.source]}
             </p>
+          )}
+        </Section>
+        <Section title="เลขประจำตัวประชาชน" recorded={person.recorded.nationalId}>
+          {person.nationalId ? (
+            <p>ยังไม่มีเลข: {NO_NATIONAL_ID_REASON_LABEL[person.nationalId.reason]}</p>
           ) : (
             <Missing>เลขประจำตัวประชาชนยังไม่บันทึก</Missing>
           )}
@@ -143,9 +152,9 @@ function PersonHub({ person, justRegistered }: { person: Person; justRegistered:
           {person.dependencyLevel ? (
             <>
               <p>
-                <span className="text-mute">ระดับการพึ่งพา: </span>
+                <span className="text-mute">ระดับภาวะพึ่งพิง: </span>
                 <strong className="font-bold">
-                  {DEPENDENCY_LEVEL_LABEL[person.dependencyLevel.level as DependencyLevel]}
+                  {DEPENDENCY_LEVEL_LABEL[person.dependencyLevel.level]}
                 </strong>
               </p>
               <p className="text-sm text-mute tabular-nums">
@@ -163,7 +172,7 @@ function PersonHub({ person, justRegistered }: { person: Person; justRegistered:
           )}
           <Missing>อุปกรณ์การแพทย์ยังไม่บันทึก</Missing>
         </Section>
-        <Section title="หน่วยรับผิดชอบ" recorded={person.recorded.responsibleUnit}>
+        <Section title="หน่วยบริการหลักที่รับผิดชอบ" recorded={person.recorded.responsibleUnit}>
           <p>{unit}</p>
         </Section>
       </div>
@@ -232,13 +241,18 @@ function Section({
   );
 }
 
-/** Something not yet recorded: violet text with a dotted underline, never blank. */
+/** Something not yet recorded, as its own line: never blank. */
 function Missing({ children }: { children: ReactNode }) {
   return (
     <p>
-      <span className="text-dq underline decoration-dq decoration-dotted decoration-[1.5px] underline-offset-4">
-        {children}
-      </span>
+      <NotRecorded>{children}</NotRecorded>
     </p>
   );
+}
+
+/** The Date of Birth as recorded: a full date, a Buddhist Era year only, or unknown. */
+function BirthText({ dateOfBirth }: { dateOfBirth: PersonView['dateOfBirth'] }) {
+  if (dateOfBirth.precision === 'date') return <>วันเกิด {thaiDate(dateOfBirth.date)}</>;
+  if (dateOfBirth.precision === 'year') return <>ปีเกิด พ.ศ. {beYearOf(dateOfBirth.year)}</>;
+  return <DataQualityTag>ไม่ทราบวันเกิด</DataQualityTag>;
 }

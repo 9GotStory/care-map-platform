@@ -74,6 +74,18 @@ function personView(row: PersonRow, now: number) {
     fullName: row.fullName,
     sex: row.sex,
     age: ageFrom(row, now),
+    // As recorded: a Recorded Age is never turned into a Date of Birth (GLOSSARY).
+    dateOfBirth: dateOfBirthFrom(row.birthDatePrecision, row.birthDate),
+    recordedAge:
+      row.recordedAgeYears === null ||
+      row.recordedAgeAsOf === null ||
+      row.recordedAgeSource === null
+        ? null
+        : {
+            years: row.recordedAgeYears,
+            asOf: row.recordedAgeAsOf,
+            source: row.recordedAgeSource,
+          },
     responsibleUnit:
       row.serviceUnitId === null
         ? { kind: 'unassigned' as const }

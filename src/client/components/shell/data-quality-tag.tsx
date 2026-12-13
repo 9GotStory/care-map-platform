@@ -11,3 +11,12 @@ export function DataQualityTag({ children }: { children: ReactNode }) {
     </span>
   );
 }
+
+/** DESIGN.md's dotted underline: violet inline text naming something not yet recorded. */
+export function NotRecorded({ children }: { children: ReactNode }) {
+  return (
+    <span className="text-dq underline decoration-dq decoration-dotted decoration-[1.5px] underline-offset-4">
+      {children}
+    </span>
+  );
+}
