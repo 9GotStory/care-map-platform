@@ -25,6 +25,7 @@ export const requirePermission = (
       });
     }
     c.set('organizationScope', decision.organizationScope);
+    c.set('authorization', decision.context);
     await next();
     return undefined;
   });

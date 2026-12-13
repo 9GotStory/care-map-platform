@@ -46,4 +46,11 @@ describe('the composition root', () => {
       /another depends on flood, which is not registered/,
     );
   });
+
+  it('refuses a dependency on a Module that offers no Public Contract (ADR-0013)', () => {
+    const dependent = { ...another, dependencies: ['example'] };
+    expect(() => createApp({ modules: [...MODULES, exampleModule, dependent] })).toThrow(
+      /another depends on example, which offers no Public Contract/,
+    );
+  });
 });

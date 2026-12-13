@@ -9,6 +9,7 @@ import type {
   VitalStatus,
 } from '@shared/schemas/person';
 import type { OrganizationScope } from '../../../platform/authorization/authorization';
+import type { PageRequest, PersonIdPage, PersonState } from '../public-contract';
 
 /**
  * The registry's Persons (#12): registration writes, and reads with the
@@ -361,4 +362,67 @@ export function registrationStatements(
       )
       .bind(personId, ...stamp),
   ];
+}
+
+/**
+ * One page of the Active, not Deceased Persons in scope whose Primary Residence is
+ * in one of the villages (Public Contract, Persons by area), in Person ID order so
+ * that paging is stable. One query, with the scope inside it.
+ */
+export async function personIdsInVillages(
+  db: D1Database,
+  scope: OrganizationScope,
+  villageCodes: readonly string[],
+  page: PageRequest,
+): Promise<PersonIdPage> {
+  const condition = inScope(scope);
+  const { results } = await db
+    .prepare(
+      `SELECT p.person_id AS personId
+         FROM registry_person p ${CURRENT_FACTS}
+         JOIN registry_residence_version res
+           ON res.person_id = p.person_id AND ${latest('registry_residence_version', 'res')}
+         JOIN registry_dwelling_address_version a
+           ON a.dwelling_id = res.dwelling_id
+          AND ${latest('registry_dwelling_address_version', 'a', 'dwelling_id')}
+        WHERE r.status = 'active' AND v.status <> 'deceased'
+          AND a.village_code IN (SELECT value FROM json_each(?))
+          AND ${condition.sql}
+        ORDER BY p.person_id
+        LIMIT ? OFFSET ?`,
+    )
+    .bind(
+      JSON.stringify(villageCodes),
+      ...condition.binds,
+      page.size + 1,
+      (page.number - 1) * page.size,
+    )
+    .all<{ personId: string }>();
+  return {
+    personIds: results.slice(0, page.size).map((row) => row.personId),
+    hasMore: results.length > page.size,
+  };
+}
+
+/**
+ * The latest Registration Status and Vital Status of each of these Persons who is
+ * in scope (Public Contract, Person exists and is in an allowed state), in one
+ * query. A Person outside the scope is left out, as one who never existed is.
+ */
+export async function personStatesIn(
+  db: D1Database,
+  scope: OrganizationScope,
+  personIds: readonly string[],
+): Promise<PersonState[]> {
+  if (personIds.length === 0) return [];
+  const condition = inScope(scope);
+  const { results } = await db
+    .prepare(
+      `SELECT p.person_id AS personId, r.status AS registrationStatus, v.status AS vitalStatus
+         FROM registry_person p ${CURRENT_FACTS}
+        WHERE p.person_id IN (SELECT value FROM json_each(?)) AND ${condition.sql}`,
+    )
+    .bind(JSON.stringify(personIds), ...condition.binds)
+    .all<PersonState>();
+  return results;
 }

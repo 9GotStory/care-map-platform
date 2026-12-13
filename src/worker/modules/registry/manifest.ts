@@ -7,10 +7,12 @@ import {
 } from '@shared/modules/registry';
 import type { AppEnv } from '../../platform/http/app-env';
 import type { BackendModuleManifest } from '../../platform/modules/manifest';
+import { registryContract } from './contract/registry-contract';
 import { masterDataRoutes } from './master-data/master-data-routes';
 import { personRoutes } from './people/person-routes';
 import { registrationOptionsRoutes } from './people/registration-options-routes';
 import { REGISTRY_PERMISSIONS } from './permissions';
+import { REGISTRY_CONTRACT } from './public-contract';
 
 /**
  * The Vulnerable Person Registry as the Core Module. It is subject to the same
@@ -20,7 +22,7 @@ import { REGISTRY_PERMISSIONS } from './permissions';
 export const registryModule: BackendModuleManifest = {
   ...REGISTRY_MODULE,
   dependencies: [],
-  publicContracts: [],
+  publicContracts: [{ contractId: REGISTRY_CONTRACT, provide: registryContract }],
   ownedTables: {
     prefix: 'registry_',
     tables: [

@@ -1,9 +1,10 @@
 import type { JSONValue } from 'hono/utils/types';
 import type { SignedInAccount } from '../accounts/account-repository';
 import type { AuditLog } from '../audit/audit-log';
-import type { OrganizationScope } from '../authorization/authorization';
+import type { AuthorizationContext, OrganizationScope } from '../authorization/authorization';
 import type { PlatformConfiguration } from '../configuration';
 import type { Handles } from '../handles/handles';
+import type { PublicContracts } from '../modules/public-contract';
 import type { Outbox } from '../outbox/outbox';
 
 export interface AppEnv {
@@ -17,6 +18,10 @@ export interface AppEnv {
     handles: Handles;
     /** Set only by requirePermission: whose Persons this request may reach. */
     organizationScope: OrganizationScope;
+    /** Set only by requirePermission: the decision a Public Contract call carries (ADR-0009). */
+    authorization: AuthorizationContext;
+    /** Set for a Module's routes: the Public Contracts of the Modules it depends on. */
+    publicContracts: PublicContracts;
     now: () => number;
     newId: () => string;
   };
