@@ -580,6 +580,18 @@ describe('the new person page, with the sections still to complete (#1 stories 8
     expect((await details(homeBound, UNIT_A)).dependencyLevel.level).toBe('home_bound');
   });
 
+  it('keeps a number that exists but is not yet entered apart from a number that is not known', async () => {
+    const pending = await register(UNIT_A, {
+      ...minimum('นางสมมติ มีเลขรอบันทึก'),
+      nationalId: { answer: 'reason', reason: 'number_pending_entry' },
+    });
+
+    expect((await details(pending, UNIT_A)).nationalId).toEqual({
+      answer: 'reason',
+      reason: 'number_pending_entry',
+    });
+  });
+
   it('lists what a minimum registration still leaves to complete', async () => {
     const minimal = await register(UNIT_A, minimum('นางสมมติ ยังไม่ครบ'));
     const leastKnown = await register(DHO, {

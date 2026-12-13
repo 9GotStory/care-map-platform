@@ -54,7 +54,7 @@ CREATE TABLE registry_national_id_answer_version (
   person_id TEXT NOT NULL REFERENCES registry_person (person_id),
   version INTEGER NOT NULL CHECK (version >= 1),
   no_number_reason TEXT NOT NULL CHECK (no_number_reason IN (
-    'no_card', 'not_yet_known', 'not_thai_national'
+    'no_card', 'not_yet_known', 'not_thai_national', 'number_pending_entry'
   )),
   effective_from TEXT NOT NULL,
   recorded_at TEXT NOT NULL,

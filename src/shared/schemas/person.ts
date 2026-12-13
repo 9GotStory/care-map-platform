@@ -10,7 +10,13 @@ export const SEXES = ['male', 'female', 'unknown'] as const;
 export type Sex = (typeof SEXES)[number];
 
 /** Why the Thai national ID has no number yet. The number itself arrives with #13. */
-export const NO_NATIONAL_ID_REASONS = ['no_card', 'not_yet_known', 'not_thai_national'] as const;
+export const NO_NATIONAL_ID_REASONS = [
+  'no_card',
+  'not_yet_known',
+  'not_thai_national',
+  // Interim until the number itself can be entered (#13): it exists and is known.
+  'number_pending_entry',
+] as const;
 export type NoNationalIdReason = (typeof NO_NATIONAL_ID_REASONS)[number];
 
 /** Who stated a Recorded Age. */
