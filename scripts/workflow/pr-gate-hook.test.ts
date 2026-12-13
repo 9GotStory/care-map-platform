@@ -2,30 +2,18 @@ import { spawnSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, it } from 'vitest';
-import { createTempGitRepo, type TempGitRepo } from './test-git-repo.ts';
+import { describe, expect, it } from 'vitest';
+import { cleanWorkflowEnv, COMPLETE_PR_BODY, useTempGitRepos } from './test-git-repo.ts';
 
 const HOOK = fileURLToPath(new URL('./pr-gate-hook.ts', import.meta.url));
 
-const COMPLETE_BODY = [
-  '## Summary',
-  'Change summary.',
-  '## Review',
-  '### Standards',
-  'No findings.',
-  '### Spec',
-  '- Clarified gate wording [fixed]',
-  '## Merge Danger',
-  'Low.',
-].join('\n');
-
 /** Runs the hook as Claude Code does: JSON on stdin, a decision on stdout. */
 function runHook(stdin: string, envOverrides?: Record<string, string | undefined>) {
-  const env: NodeJS.ProcessEnv = { ...process.env, ...envOverrides };
-  if (envOverrides && 'GH_REPO' in envOverrides && envOverrides.GH_REPO === undefined) {
-    delete env.GH_REPO;
-  }
-  const run = spawnSync('node', [HOOK], { input: stdin, encoding: 'utf8', env });
+  const run = spawnSync('node', [HOOK], {
+    input: stdin,
+    encoding: 'utf8',
+    env: cleanWorkflowEnv(envOverrides),
+  });
   return { status: run.status, stdout: run.stdout, stderr: run.stderr };
 }
 
@@ -51,22 +39,10 @@ function denialReason(stdout: string): string {
 }
 
 describe('the PR gate hook', () => {
-  const repos: TempGitRepo[] = [];
-
-  afterEach(() => {
-    while (repos.length > 0) repos.pop()?.cleanup();
-  });
-
-  function makeRepo(options?: { remoteUrl?: string; wireInsteadOf?: boolean }) {
-    const repo = createTempGitRepo(options);
-    repos.push(repo);
-    return repo;
-  }
+  const makeRepo = useTempGitRepos();
 
   it('denies through the PreToolUse contract, exiting 0 and citing AGENTS.md / docs/agent-workflow.md', () => {
-    const { status, stdout } = runHook(hookPayload('gh pr create --title x', '/'), {
-      GH_REPO: undefined,
-    });
+    const { status, stdout } = runHook(hookPayload('gh pr create --title x', '/'));
 
     expect(status).toBe(0);
     const reason = denialReason(stdout);
@@ -92,25 +68,21 @@ describe('the PR gate hook', () => {
     repo.write('src/worker/app.ts', 'export const ok = true;\n');
     repo.commitAll('feat: update worker');
     const bodyPath = join(repo.root, 'pr-body.md');
-    writeFileSync(bodyPath, COMPLETE_BODY);
+    writeFileSync(bodyPath, COMPLETE_PR_BODY);
 
-    const run = runHook(hookPayload(`gh pr create --body-file ${bodyPath}`, repo.workDir), {
-      GH_REPO: undefined,
-    });
+    const run = runHook(hookPayload(`gh pr create --body-file ${bodyPath}`, repo.workDir));
     expect(run).toMatchObject({ status: 0, stdout: '' });
   });
 
-  it('refuses a PR targeting 9GotStory/care-map via git origin or -R flag', () => {
+  it('refuses a PR targeting 9GotStory/care-map via git origin, -R flag, export GH_REPO, or subshell', () => {
     const wrongOrigin = makeRepo({ remoteUrl: 'https://github.com/9GotStory/care-map.git' });
     wrongOrigin.git(['checkout', '-b', 'docs/note']);
     wrongOrigin.write('docs/note.md', '# note\n');
     wrongOrigin.commitAll('docs: add note');
     const bodyA = join(wrongOrigin.root, 'body.md');
-    writeFileSync(bodyA, COMPLETE_BODY);
+    writeFileSync(bodyA, COMPLETE_PR_BODY);
 
-    const resA = runHook(hookPayload(`gh pr create -F ${bodyA}`, wrongOrigin.workDir), {
-      GH_REPO: undefined,
-    });
+    const resA = runHook(hookPayload(`gh pr create -F ${bodyA}`, wrongOrigin.workDir));
     expect(resA.status).toBe(0);
     expect(denialReason(resA.stdout)).toMatch(/9GotStory\/care-map-platform/);
 
@@ -119,14 +91,17 @@ describe('the PR gate hook', () => {
     rightOrigin.write('docs/note.md', '# note\n');
     rightOrigin.commitAll('docs: add note');
     const bodyB = join(rightOrigin.root, 'body.md');
-    writeFileSync(bodyB, COMPLETE_BODY);
+    writeFileSync(bodyB, COMPLETE_PR_BODY);
 
-    const resB = runHook(
-      hookPayload(`gh pr create -R 9GotStory/care-map -F ${bodyB}`, rightOrigin.workDir),
-      { GH_REPO: undefined },
-    );
-    expect(resB.status).toBe(0);
-    expect(denialReason(resB.stdout)).toMatch(/9GotStory\/care-map-platform/);
+    for (const command of [
+      `gh pr create -R 9GotStory/care-map -F ${bodyB}`,
+      `export GH_REPO=9GotStory/care-map && gh pr create -F ${bodyB}`,
+      `GH_REPO=9GotStory/care-map bash -c 'gh pr create -F ${bodyB}'`,
+    ]) {
+      const res = runHook(hookPayload(command, rightOrigin.workDir));
+      expect(res.status).toBe(0);
+      expect(denialReason(res.stdout)).toMatch(/9GotStory\/care-map-platform/);
+    }
   });
 
   it('diffs against the latest remote baseline rather than a stale or skewed local main branch', () => {
@@ -144,9 +119,7 @@ describe('the PR gate hook', () => {
     const docsOnlyBody = join(repo.root, 'body.md');
     writeFileSync(docsOnlyBody, '## Summary\nDocs only.\n');
 
-    const run = runHook(hookPayload(`gh pr create -F ${docsOnlyBody}`, repo.workDir), {
-      GH_REPO: undefined,
-    });
+    const run = runHook(hookPayload(`gh pr create -F ${docsOnlyBody}`, repo.workDir));
     expect(run.status).toBe(0);
     expect(denialReason(run.stdout)).toMatch(/## Review/);
   });
@@ -161,11 +134,9 @@ describe('the PR gate hook', () => {
     const trackedBody = join(repo.root, 'tracked-body.md');
     writeFileSync(
       trackedBody,
-      `${COMPLETE_BODY}\n## Evidence\n### UI\nimpeccable critique: clean. playwright-cli: ${trackedShot}\n`,
+      `${COMPLETE_PR_BODY}\n## Evidence\n### UI\nimpeccable critique: clean. playwright-cli: ${trackedShot}\n`,
     );
-    const denied = runHook(hookPayload(`gh pr create -F ${trackedBody}`, repo.workDir), {
-      GH_REPO: undefined,
-    });
+    const denied = runHook(hookPayload(`gh pr create -F ${trackedBody}`, repo.workDir));
     expect(denied.status).toBe(0);
     expect(denialReason(denied.stdout)).toMatch(/tracked in git/i);
 
@@ -174,11 +145,9 @@ describe('the PR gate hook', () => {
     const okBody = join(repo.root, 'ok-body.md');
     writeFileSync(
       okBody,
-      `${COMPLETE_BODY}\n## Evidence\n### UI\nimpeccable critique: clean. playwright-cli: ${untrackedShot}\n`,
+      `${COMPLETE_PR_BODY}\n## Evidence\n### UI\nimpeccable critique: clean. playwright-cli: ${untrackedShot}\n`,
     );
-    const allowed = runHook(hookPayload(`gh pr create -F ${okBody}`, repo.workDir), {
-      GH_REPO: undefined,
-    });
+    const allowed = runHook(hookPayload(`gh pr create -F ${okBody}`, repo.workDir));
     expect(allowed).toMatchObject({ status: 0, stdout: '' });
   });
 
@@ -195,11 +164,9 @@ describe('the PR gate hook', () => {
     repo.write('docs/note.md', '# note\n');
     repo.commitAll('docs: note');
     const bodyPath = join(repo.root, 'body.md');
-    writeFileSync(bodyPath, COMPLETE_BODY);
+    writeFileSync(bodyPath, COMPLETE_PR_BODY);
 
-    const run = runHook(hookPayload(`gh pr create -F ${bodyPath}`, repo.workDir), {
-      GH_REPO: undefined,
-    });
+    const run = runHook(hookPayload(`gh pr create -F ${bodyPath}`, repo.workDir));
     expect(run.status).toBe(0);
     expect(denialReason(run.stdout)).toMatch(/baseline diff/i);
   });

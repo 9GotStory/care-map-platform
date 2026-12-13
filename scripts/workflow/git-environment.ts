@@ -4,9 +4,14 @@
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, realpathSync } from 'node:fs';
-import { isAbsolute, relative, resolve } from 'node:path';
+import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { readTextFile } from './hook-io.ts';
-import type { GateEnvironment, PrDiffRefs } from './pr-gate.ts';
+import {
+  ALLOWED_PR_REPO,
+  normalizeGitHubRepo,
+  type GateEnvironment,
+  type PrDiffRefs,
+} from './pr-gate.ts';
 
 function gitStdout(args: string[], cwd: string): string | undefined {
   try {
@@ -47,6 +52,13 @@ export function createGitGateEnvironment(env: NodeJS.ProcessEnv = process.env): 
       const headRef = refs.head;
       if (!safeRef(baseBranch) || !safeRef(headRef)) return undefined;
 
+      // Fail closed unless `origin` itself resolves to the allowed platform repository,
+      // so `--repo` / `GH_REPO` overrides cannot diff against another repository's baseline.
+      const originRepo = normalizeGitHubRepo(
+        gitStdout(['config', '--get', 'remote.origin.url'], cwd),
+      );
+      if (originRepo?.toLowerCase() !== ALLOWED_PR_REPO.toLowerCase()) return undefined;
+
       // Always fetch the latest remote baseline so a stale local `main` (or stale
       // `origin/main`) can never mask code or screen changes.
       const fetched = gitStdout(['fetch', '--no-tags', '--quiet', 'origin', baseBranch], cwd);
@@ -60,7 +72,8 @@ export function createGitGateEnvironment(env: NodeJS.ProcessEnv = process.env): 
       if (listed === undefined) return undefined;
       return listed.split('\n').filter(Boolean);
     },
-    isTracked: (cwd, filePath) => {
+    isTracked: (cwd, filePath, head) => {
+      if (!safeRef(head)) return undefined;
       const topLevel = gitStdout(['rev-parse', '--show-toplevel'], cwd);
       if (!topLevel) return undefined;
       const realTop = safeRealpath(topLevel);
@@ -68,15 +81,27 @@ export function createGitGateEnvironment(env: NodeJS.ProcessEnv = process.env): 
       const rel = relative(realTop, realFile);
       if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) return false;
 
-      const result = spawnSync('git', ['ls-files', '--error-unmatch', '--', rel], {
+      const indexCheck = spawnSync('git', ['ls-files', '--error-unmatch', '--', rel], {
         cwd: realTop,
         encoding: 'utf8',
         stdio: ['ignore', 'pipe', 'pipe'],
       });
-      if (result.error || result.status === null) return undefined;
-      if (result.status === 0) return true;
-      if (result.status === 1) return false;
-      return undefined;
+      if (indexCheck.error || indexCheck.status === null) return undefined;
+      if (indexCheck.status === 0) return true;
+      if (indexCheck.status !== 1) return undefined;
+
+      // Also check the target PR `head` commit tree so screenshots committed on `--head`
+      // while another branch is checked out (or removed from the index only) are still caught.
+      const headCommit = gitStdout(['rev-parse', '--verify', `${head}^{commit}`], realTop);
+      if (!headCommit) return undefined;
+      const relPosix = rel.split(sep).join('/');
+      const treeCheck = spawnSync('git', ['ls-tree', '--name-only', headCommit, '--', relPosix], {
+        cwd: realTop,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+      if (treeCheck.error || treeCheck.status !== 0) return undefined;
+      return treeCheck.stdout.trim().length > 0;
     },
   };
 }

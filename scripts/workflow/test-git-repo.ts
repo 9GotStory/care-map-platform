@@ -7,6 +7,19 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { afterEach } from 'vitest';
+
+export const COMPLETE_PR_BODY = [
+  '## Summary',
+  'Change summary.',
+  '## Review',
+  '### Standards',
+  'No findings.',
+  '### Spec',
+  '- Checked all criteria [fixed]',
+  '## Merge Danger',
+  'Low.',
+].join('\n');
 
 export interface TempGitRepo {
   root: string;
@@ -16,6 +29,15 @@ export interface TempGitRepo {
   write: (relPath: string, content: string) => string;
   commitAll: (message: string, cwd?: string) => void;
   cleanup: () => void;
+}
+
+export function cleanWorkflowEnv(
+  overrides?: Record<string, string | undefined>,
+): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...process.env, ...overrides };
+  delete env.GH_REPO;
+  if (overrides?.GH_REPO !== undefined) env.GH_REPO = overrides.GH_REPO;
+  return env;
 }
 
 function runGit(args: string[], cwd: string): string {
@@ -81,5 +103,18 @@ export function createTempGitRepo(options?: {
     write,
     commitAll,
     cleanup: () => rmSync(root, { recursive: true, force: true }),
+  };
+}
+
+/** Registers `afterEach` cleanup and returns a factory for temporary git repositories. */
+export function useTempGitRepos() {
+  const repos: TempGitRepo[] = [];
+  afterEach(() => {
+    while (repos.length > 0) repos.pop()?.cleanup();
+  });
+  return (options?: { remoteUrl?: string; wireInsteadOf?: boolean }) => {
+    const repo = createTempGitRepo(options);
+    repos.push(repo);
+    return repo;
   };
 }

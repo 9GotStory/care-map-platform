@@ -21,8 +21,8 @@ export interface GateEnvironment {
   changedFiles: (cwd: string, refs: PrDiffRefs) => string[] | undefined;
   /** Target repository resolved from git origin / environment, or undefined when unknown. */
   targetRepo: (cwd: string) => string | undefined;
-  /** Whether a file path is tracked/committed in git, or undefined when unknown. */
-  isTracked: (cwd: string, path: string) => boolean | undefined;
+  /** Whether a file path is tracked in the git index or committed on `head`, or undefined when unknown. */
+  isTracked: (cwd: string, path: string, head: string) => boolean | undefined;
 }
 
 export const ALLOWED_PR_REPO = '9GotStory/care-map-platform';
@@ -160,25 +160,49 @@ function filesWritten(words: string[], program: string): string[] {
 }
 
 /** The `gh pr create` and `gh api` calls a script makes, each with the directory it runs in. */
-function ghCalls(script: string, cwd: string): GhCall[] {
+function ghCalls(script: string, cwd: string, inheritedRepo?: string): GhCall[] {
   const calls: GhCall[] = [];
   const written = new Set<string>();
   let directory = cwd;
+  let exportedRepo = inheritedRepo;
+  let shellRepo: string | undefined;
   for (const command of simpleCommands(script)) {
     const firstWord = command.findIndex((word) => !/^[A-Za-z_]\w*=/.test(word));
     const envAssignments = firstWord === -1 ? command : command.slice(0, firstWord);
     const words = firstWord === -1 ? [] : command.slice(firstWord);
-    let envRepo: string | undefined;
+    let inlineRepo: string | undefined;
     for (const assignment of envAssignments) {
-      if (assignment.startsWith('GH_REPO=')) envRepo = assignment.slice('GH_REPO='.length);
+      if (assignment.startsWith('GH_REPO=')) inlineRepo = assignment.slice('GH_REPO='.length);
+    }
+    if (words.length === 0) {
+      if (inlineRepo !== undefined) shellRepo = inlineRepo;
+      continue;
     }
     const program = basename(words[0] ?? '');
     for (const file of filesWritten(words, program)) written.add(resolve(directory, file));
-    if (program === 'cd') {
+    if (program === 'export') {
+      const unexport = words.includes('-n');
+      for (const arg of words.slice(1)) {
+        if (arg.startsWith('-')) continue;
+        if (arg.startsWith('GH_REPO=')) {
+          const value = arg.slice('GH_REPO='.length);
+          shellRepo = value;
+          exportedRepo = unexport ? undefined : value;
+        } else if (arg === 'GH_REPO') {
+          exportedRepo = unexport ? undefined : (shellRepo ?? exportedRepo);
+        }
+      }
+    } else if (program === 'unset') {
+      if (words.slice(1).includes('GH_REPO')) {
+        shellRepo = undefined;
+        exportedRepo = undefined;
+      }
+    } else if (program === 'cd') {
       const target = (words[1] ?? '~').replace(/^~(?=\/|$)/, process.env.HOME ?? '~');
       directory = isAbsolute(target) ? target : resolve(directory, target);
     } else if (['bash', 'sh', 'zsh'].includes(program) && words.includes('-c')) {
-      calls.push(...ghCalls(words[words.indexOf('-c') + 1] ?? '', directory));
+      const subshellRepo = inlineRepo ?? exportedRepo;
+      calls.push(...ghCalls(words[words.indexOf('-c') + 1] ?? '', directory, subshellRepo));
     } else if (program === 'gh') {
       const { kept, repo: flagRepo } = splitRepoFlags(words.slice(1));
       const [group, sub, ...rest] = kept;
@@ -187,7 +211,7 @@ function ghCalls(script: string, cwd: string): GhCall[] {
           kind: 'create',
           args: rest,
           cwd: directory,
-          repo: flagRepo ?? envRepo,
+          repo: flagRepo ?? inlineRepo ?? exportedRepo,
           writtenBefore: new Set(written),
         });
       } else if (group === 'api') {
@@ -226,13 +250,7 @@ function flagValue(
 
 /** The body file gh will read: the last one given, as with any repeated flag. */
 function bodyFile(args: string[]): string | undefined {
-  let file: string | undefined;
-  for (const [i, arg] of args.entries()) {
-    if (arg === '--body-file' || arg === '-F') file = args[i + 1];
-    else if (arg.startsWith('--body-file=')) file = arg.slice('--body-file='.length);
-    else if (arg.startsWith('-F') && arg.length > 2) file = arg.slice(2);
-  }
-  return file;
+  return flagValue(args, '--body-file', '-F').value;
 }
 
 /** What the screens are made of (docs/agent-workflow.md, Delivery Gate 5). */
@@ -282,7 +300,12 @@ function missingReview(body: string): Denial | undefined {
  * A screen change needs its UI check under Evidence: the critique, the browser
  * check, and screenshots that exist on disk and are not tracked/committed in git.
  */
-function missingUiCheck(body: string, cwd: string, env: GateEnvironment): Denial | undefined {
+function missingUiCheck(
+  body: string,
+  cwd: string,
+  head: string,
+  env: GateEnvironment,
+): Denial | undefined {
   const ui = section(section(body, '## Evidence') ?? '', '### UI');
   const shots = [...(ui ?? '').matchAll(/[^\s`'"(),]+\.png\b/g)].map(([shot]) =>
     resolve(cwd, shot),
@@ -292,7 +315,7 @@ function missingUiCheck(body: string, cwd: string, env: GateEnvironment): Denial
   const unknownTracking: string[] = [];
   for (const shot of shots) {
     if (!env.exists(shot)) continue;
-    const status = env.isTracked(cwd, shot);
+    const status = env.isTracked(cwd, shot, head);
     if (status === true) tracked.push(shot);
     else if (status === undefined) unknownTracking.push(shot);
   }
@@ -378,7 +401,7 @@ export function validatePrSubmission(
   );
   return (
     (changesCode ? missingReview(body) : undefined) ??
-    (changesScreens ? missingUiCheck(body, input.cwd, env) : undefined)
+    (changesScreens ? missingUiCheck(body, input.cwd, refs.head, env) : undefined)
   );
 }
 

@@ -21,6 +21,22 @@ interface CliArgs {
   cwd: string;
 }
 
+type StringOptionKey = 'bodyFile' | 'repo' | 'base' | 'head' | 'cwd';
+
+interface OptionSpec {
+  key: StringOptionKey;
+  long: string;
+  short?: string;
+}
+
+const OPTION_SPECS: readonly OptionSpec[] = [
+  { key: 'bodyFile', long: '--body-file', short: '-F' },
+  { key: 'repo', long: '--repo', short: '-R' },
+  { key: 'base', long: '--base', short: '-B' },
+  { key: 'head', long: '--head', short: '-H' },
+  { key: 'cwd', long: '--cwd' },
+];
+
 const USAGE = [
   'Usage: node scripts/workflow/pr-gate-cli.ts --body-file <path> [options]',
   '',
@@ -38,6 +54,21 @@ function fail(reason: string): never {
   process.exit(1);
 }
 
+function matchOption(arg: string): { spec: OptionSpec; inline: string | undefined } | undefined {
+  for (const spec of OPTION_SPECS) {
+    if (arg === spec.long || (spec.short !== undefined && arg === spec.short)) {
+      return { spec, inline: undefined };
+    }
+    if (arg.startsWith(`${spec.long}=`)) {
+      return { spec, inline: arg.slice(`${spec.long}=`.length) };
+    }
+    if (spec.short !== undefined && arg.startsWith(spec.short) && arg.length > spec.short.length) {
+      return { spec, inline: arg.slice(spec.short.length) };
+    }
+  }
+  return undefined;
+}
+
 function parseArgs(argv: string[]): CliArgs {
   const parsed: CliArgs = { help: false, cwd: process.cwd() };
   for (let i = 0; i < argv.length; i += 1) {
@@ -46,48 +77,22 @@ function parseArgs(argv: string[]): CliArgs {
       parsed.help = true;
       continue;
     }
-
-    const readValue = (flagName: string, inline?: string): string => {
-      if (inline !== undefined) return inline;
-      const next = argv[i + 1];
-      if (next === undefined || next.startsWith('-')) {
-        fail(`missing value for ${flagName}.`);
-      }
-      i += 1;
-      return next;
-    };
-
-    if (arg === '--body-file' || arg === '-F') {
-      parsed.bodyFile = readValue(arg);
-    } else if (arg.startsWith('--body-file=')) {
-      parsed.bodyFile = readValue('--body-file', arg.slice('--body-file='.length));
-    } else if (arg.startsWith('-F') && arg.length > 2) {
-      parsed.bodyFile = arg.slice(2);
-    } else if (arg === '--repo' || arg === '-R') {
-      parsed.repo = readValue(arg);
-    } else if (arg.startsWith('--repo=')) {
-      parsed.repo = readValue('--repo', arg.slice('--repo='.length));
-    } else if (arg.startsWith('-R') && arg.length > 2) {
-      parsed.repo = arg.slice(2);
-    } else if (arg === '--base' || arg === '-B') {
-      parsed.base = readValue(arg);
-    } else if (arg.startsWith('--base=')) {
-      parsed.base = readValue('--base', arg.slice('--base='.length));
-    } else if (arg.startsWith('-B') && arg.length > 2) {
-      parsed.base = arg.slice(2);
-    } else if (arg === '--head' || arg === '-H') {
-      parsed.head = readValue(arg);
-    } else if (arg.startsWith('--head=')) {
-      parsed.head = readValue('--head', arg.slice('--head='.length));
-    } else if (arg.startsWith('-H') && arg.length > 2) {
-      parsed.head = arg.slice(2);
-    } else if (arg === '--cwd') {
-      parsed.cwd = readValue(arg);
-    } else if (arg.startsWith('--cwd=')) {
-      parsed.cwd = readValue('--cwd', arg.slice('--cwd='.length));
-    } else {
+    const matched = matchOption(arg);
+    if (matched === undefined) {
       fail(`unknown argument "${arg}". Run with --help for usage.`);
     }
+    const { spec, inline } = matched;
+    if (inline !== undefined) {
+      if (inline.trim() === '') fail(`missing value for ${spec.long}.`);
+      parsed[spec.key] = inline;
+      continue;
+    }
+    const next = argv[i + 1];
+    if (next === undefined || next.startsWith('-')) {
+      fail(`missing value for ${arg}.`);
+    }
+    i += 1;
+    parsed[spec.key] = next;
   }
   return parsed;
 }

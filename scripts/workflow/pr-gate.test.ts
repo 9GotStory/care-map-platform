@@ -14,7 +14,7 @@ function environment(
   ],
   options: {
     targetRepo?: string | undefined;
-    isTracked?: (cwd: string, path: string) => boolean | undefined;
+    isTracked?: (cwd: string, path: string, head: string) => boolean | undefined;
   } = {},
 ): GateEnvironment {
   const targetRepo = 'targetRepo' in options ? options.targetRepo : '9GotStory/care-map-platform';
@@ -304,6 +304,22 @@ describe('the PR gate', () => {
     expect(review('gh pr create -F body.md', env)?.reason).toMatch(/tracked|git status/i);
   });
 
+  it('passes the PR head ref to the screenshot tracking check', () => {
+    const heads: string[] = [];
+    const env = environment(
+      { '/repo/body.md': `${COMPLETE}\n${UI_CHECK}`, ...SHOTS },
+      ['src/client/app.tsx'],
+      {
+        isTracked: (_cwd, _path, head) => {
+          heads.push(head);
+          return false;
+        },
+      },
+    );
+    expect(review('gh pr create --head feat/ui -F body.md', env)).toBeUndefined();
+    expect(heads).toEqual(['feat/ui', 'feat/ui']);
+  });
+
   it('reads a tilde-fenced code block in a report as text', () => {
     const body = COMPLETE.replace('### Spec', '~~~sh\n# not a heading\n~~~\n### Spec');
     expect(
@@ -324,6 +340,9 @@ describe('the PR gate', () => {
     'gh pr create --repo 9GotStory/care-map -F body.md',
     'gh pr create --repo=https://github.com/9GotStory/care-map.git -F body.md',
     'GH_REPO=9GotStory/care-map gh pr create -F body.md',
+    'export GH_REPO=9GotStory/care-map && gh pr create -F body.md',
+    "GH_REPO=9GotStory/care-map bash -c 'gh pr create -F body.md'",
+    "export GH_REPO=9GotStory/care-map && bash -c 'gh pr create -F body.md'",
   ])('refuses a PR targeting another repository via flag or env: %s', (command) => {
     const env = environment({ '/repo/body.md': COMPLETE });
     expect(review(command, env)?.reason).toMatch(/9GotStory\/care-map-platform/);
