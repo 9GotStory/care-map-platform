@@ -1,4 +1,13 @@
-import type { DateOfBirth, RegisterPerson } from '@shared/schemas/person';
+import type {
+  DateOfBirth,
+  LocationState,
+  NoNationalIdReason,
+  RecordedAgeSource,
+  RegisterPerson,
+  RegistrationStatus,
+  Sex,
+  VitalStatus,
+} from '@shared/schemas/person';
 import type { OrganizationScope } from '../../../platform/authorization/authorization';
 
 /**
@@ -45,23 +54,30 @@ const CURRENT_FACTS = `
 export interface PersonRow {
   personId: string;
   fullName: string;
-  sex: string;
+  sex: Sex;
   birthDatePrecision: DateOfBirth['precision'];
   birthDate: string | null;
   recordedAgeYears: number | null;
   recordedAgeAsOf: string | null;
+  recordedAgeSource: RecordedAgeSource | null;
   serviceUnitId: string | null;
   serviceUnitName: string | null;
-  registrationStatus: string;
-  vitalStatus: string;
+  registrationStatus: RegistrationStatus;
+  vitalStatus: VitalStatus;
+  identityRecordedAt: string;
+  identityRecordedBy: string;
+  careRecordedAt: string;
+  careRecordedBy: string;
 }
 
 const PERSON_COLUMNS = `
   p.person_id AS personId, i.full_name AS fullName, i.sex,
   i.birth_date_precision AS birthDatePrecision, i.birth_date AS birthDate,
-  ra.age_years AS recordedAgeYears, ra.as_of AS recordedAgeAsOf,
+  ra.age_years AS recordedAgeYears, ra.as_of AS recordedAgeAsOf, ra.age_source AS recordedAgeSource,
   c.primary_service_unit_id AS serviceUnitId, u.name AS serviceUnitName,
-  r.status AS registrationStatus, v.status AS vitalStatus`;
+  r.status AS registrationStatus, v.status AS vitalStatus,
+  i.recorded_at AS identityRecordedAt, i.recorded_by AS identityRecordedBy,
+  c.recorded_at AS careRecordedAt, c.recorded_by AS careRecordedBy`;
 
 /** One Person as they stand now, only when in scope. */
 export async function findPerson(
@@ -79,18 +95,28 @@ export async function findPerson(
     .first<PersonRow>();
 }
 
+/** When a fact was recorded, and by whose User ID. */
+export interface RecordedRow {
+  recordedAt: string;
+  recordedBy: string;
+}
+
 /** What the person page shows beyond its header, for a Person already found in scope. */
 export interface PersonDetailsRows {
-  assessment: { totalScore: number; criteriaVersion: string } | null;
-  dwelling: {
-    houseNumber: string;
-    villageCode: string;
-    villageName: string;
-    subdistrictCode: string;
-    subdistrictName: string;
-    locationState: string;
-  } | null;
-  noNationalIdReason: string | null;
+  assessment:
+    ({ totalScore: number; criteriaVersion: string; carriedOutOn: string } & RecordedRow) | null;
+  dwelling:
+    | ({
+        houseNumber: string;
+        villageCode: string;
+        villageNumber: number;
+        villageName: string;
+        subdistrictCode: string;
+        subdistrictName: string;
+        locationState: LocationState;
+      } & RecordedRow)
+    | null;
+  nationalId: ({ noNumberReason: NoNationalIdReason } & RecordedRow) | null;
 }
 
 export async function personDetails(db: D1Database, personId: string): Promise<PersonDetailsRows> {
@@ -98,16 +124,19 @@ export async function personDetails(db: D1Database, personId: string): Promise<P
     // The Current Assessment: the one carried out last (GLOSSARY).
     db
       .prepare(
-        `SELECT total_score AS totalScore, criteria_version AS criteriaVersion
+        `SELECT total_score AS totalScore, criteria_version AS criteriaVersion,
+                carried_out_on AS carriedOutOn, recorded_at AS recordedAt, recorded_by AS recordedBy
            FROM registry_adl_assessment WHERE person_id = ?
           ORDER BY carried_out_on DESC, recorded_at DESC LIMIT 1`,
       )
       .bind(personId),
     db
       .prepare(
-        `SELECT a.house_number AS houseNumber, a.village_code AS villageCode, vv.name AS villageName,
+        `SELECT a.house_number AS houseNumber, a.village_code AS villageCode,
+                vi.village_number AS villageNumber, vv.name AS villageName,
                 vi.subdistrict_code AS subdistrictCode, sv.name AS subdistrictName,
-                a.location_state AS locationState
+                a.location_state AS locationState,
+                a.recorded_at AS recordedAt, a.recorded_by AS recordedBy
            FROM registry_residence_version res
            JOIN registry_dwelling_address_version a
              ON a.dwelling_id = res.dwelling_id
@@ -123,7 +152,9 @@ export async function personDetails(db: D1Database, personId: string): Promise<P
       .bind(personId),
     db
       .prepare(
-        `SELECT n.no_number_reason AS reason FROM registry_national_id_answer_version n
+        `SELECT n.no_number_reason AS noNumberReason,
+                n.recorded_at AS recordedAt, n.recorded_by AS recordedBy
+           FROM registry_national_id_answer_version n
           WHERE n.person_id = ? AND ${latest('registry_national_id_answer_version', 'n')}`,
       )
       .bind(personId),
@@ -133,7 +164,7 @@ export async function personDetails(db: D1Database, personId: string): Promise<P
   return {
     assessment: first(assessment),
     dwelling: first(dwelling),
-    noNationalIdReason: first<{ reason: string }>(nationalId)?.reason ?? null,
+    nationalId: first(nationalId),
   };
 }
 
@@ -145,7 +176,10 @@ export interface ListedPersonRow {
   birthDate: string | null;
   recordedAgeYears: number | null;
   recordedAgeAsOf: string | null;
+  serviceUnitId: string | null;
+  serviceUnitName: string | null;
   villageCode: string;
+  villageNumber: number;
   villageName: string;
 }
 
@@ -165,13 +199,16 @@ export async function listPeople(
       `SELECT p.person_id AS personId, i.full_name AS fullName,
               i.birth_date_precision AS birthDatePrecision, i.birth_date AS birthDate,
               ra.age_years AS recordedAgeYears, ra.as_of AS recordedAgeAsOf,
-              a.village_code AS villageCode, vv.name AS villageName
+              c.primary_service_unit_id AS serviceUnitId, u.name AS serviceUnitName,
+              a.village_code AS villageCode, vi.village_number AS villageNumber,
+              vv.name AS villageName
          FROM registry_person p ${CURRENT_FACTS}
          JOIN registry_residence_version res
            ON res.person_id = p.person_id AND ${latest('registry_residence_version', 'res')}
          JOIN registry_dwelling_address_version a
            ON a.dwelling_id = res.dwelling_id
           AND ${latest('registry_dwelling_address_version', 'a', 'dwelling_id')}
+         JOIN registry_village vi ON vi.code = a.village_code
          JOIN registry_village_version vv
            ON vv.code = a.village_code AND ${latest('registry_village_version', 'vv', 'code')}
         WHERE r.status = 'active' AND v.status <> 'deceased' AND ${condition.sql}

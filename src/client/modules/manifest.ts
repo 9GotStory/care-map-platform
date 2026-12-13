@@ -19,6 +19,8 @@ export interface FrontendModuleManifest {
   moduleId: string;
   navigation: readonly ({ to: string; label: string } & ForRoles)[];
   routes: readonly ({ path: string; element: ReactNode } & ForRoles)[];
+  /** The home a role starts on, when this Module provides it (information architecture §2). */
+  roleHomes?: readonly { role: Role; element: ReactNode }[];
   homeTiles: readonly ShellContribution[];
   /** Its section of the person page; rendered once the page exists (#20). */
   personPageSections: readonly ShellContribution[];

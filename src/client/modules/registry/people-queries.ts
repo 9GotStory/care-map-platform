@@ -1,0 +1,49 @@
+import { queryOptions } from '@tanstack/react-query';
+import type { InferResponseType } from 'hono/client';
+import type { RegisterPerson } from '@shared/schemas/person';
+import { okBody, peopleClient, registrationOptionsClient } from '@/lib/api';
+
+export type PeoplePage = InferResponseType<(typeof peopleClient)['index']['$get'], 200>;
+export type ListedPerson = PeoplePage['people'][number];
+export type PersonView = InferResponseType<(typeof peopleClient)[':handle']['$get'], 200>['person'];
+export type RegistrationOptions = InferResponseType<
+  (typeof registrationOptionsClient)['index']['$get'],
+  200
+>;
+
+/** The server's refusal or failure code, so the screen can say what happened. */
+export class PeopleRequestError extends Error {
+  constructor(readonly code: string | undefined) {
+    super(code ?? 'UNKNOWN');
+  }
+}
+
+const unwrap = <R extends { ok: boolean; json(): Promise<unknown> }>(response: R) =>
+  okBody(response, (code) => new PeopleRequestError(code));
+
+export const peoplePageQueryOptions = (page: number) =>
+  queryOptions({
+    queryKey: ['people', page] as const,
+    retry: false,
+    queryFn: async () => unwrap(await peopleClient.index.$get({ query: { page: String(page) } })),
+  });
+
+/** A person page, by its session-bound handle; held no longer than it is shown. */
+export const personQueryOptions = (handle: string) =>
+  queryOptions({
+    queryKey: ['person', handle] as const,
+    retry: false,
+    gcTime: 0,
+    queryFn: async () =>
+      (await unwrap(await peopleClient[':handle'].$get({ param: { handle } }))).person,
+  });
+
+export const registrationOptionsQueryOptions = queryOptions({
+  queryKey: ['registration-options'] as const,
+  retry: false,
+  queryFn: async () => unwrap(await registrationOptionsClient.index.$get()),
+});
+
+export async function registerPerson(input: RegisterPerson) {
+  return unwrap(await peopleClient.index.$post({ json: input }));
+}

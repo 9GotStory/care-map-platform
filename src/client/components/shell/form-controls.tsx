@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 
-const focusRing =
+/** The 2px Focus Blue outline every interactive element shows (DESIGN.md, Buttons: Focus). */
+export const focusRing =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flood';
 
 /** Field, select and textarea chrome from DESIGN.md: 42px, Control Hairline, 8px radius; body type, 16px on a phone. */
@@ -12,6 +13,12 @@ export const textareaClass = `min-h-[84px] rounded-lg border border-ctl bg-card 
 const buttonClass = `h-11 rounded-lg px-[14px] text-control font-semibold sm:h-[38px] disabled:cursor-not-allowed disabled:border disabled:border-rule disabled:bg-card disabled:text-faint ${focusRing}`;
 
 export const primaryButtonClass = `${buttonClass} bg-flood text-white enabled:hover:bg-flood-deep`;
+
+/**
+ * The registry's primary action takes its cover colour, Registry Booklet Green (Cover
+ * Colour Rule). DESIGN.md has no registry hover shade yet (#106), so hover underlines.
+ */
+export const registryPrimaryButtonClass = `${buttonClass} bg-registry text-white enabled:hover:underline enabled:hover:underline-offset-4`;
 
 export const secondaryButtonClass = `${buttonClass} border border-ctl bg-card text-ink enabled:hover:bg-soft`;
 

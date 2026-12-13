@@ -19,6 +19,23 @@ export const NO_NATIONAL_ID_REASONS = [
 ] as const;
 export type NoNationalIdReason = (typeof NO_NATIONAL_ID_REASONS)[number];
 
+/** Where a Person stands in the registry (GLOSSARY: Registration Status). */
+export const REGISTRATION_STATUSES = [
+  'active',
+  'inactive',
+  'moved_out',
+  'registered_in_error',
+] as const;
+export type RegistrationStatus = (typeof REGISTRATION_STATUSES)[number];
+
+/** Whether a Person is alive, kept apart from Registration Status (GLOSSARY: Vital Status). */
+export const VITAL_STATUSES = ['alive', 'deceased', 'unknown'] as const;
+export type VitalStatus = (typeof VITAL_STATUSES)[number];
+
+/** How a Dwelling's location is known (brief: verified, unverified, or none). */
+export const LOCATION_STATES = ['none', 'unverified', 'verified'] as const;
+export type LocationState = (typeof LOCATION_STATES)[number];
+
 /** Who stated a Recorded Age. */
 export const RECORDED_AGE_SOURCES = ['the_person', 'a_relative', 'a_document'] as const;
 export type RecordedAgeSource = (typeof RECORDED_AGE_SOURCES)[number];

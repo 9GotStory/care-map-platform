@@ -1,7 +1,8 @@
 /**
  * Assessment Criteria for the ADL total score (ADR-0005). No criteria are approved
  * yet (OI-24): this provisional version uses the common bands of the 0–20 total
- * and every level worked out under it is returned as provisional.
+ * and every level worked out under it is returned as provisional. Shared, so the
+ * registration form shows the same result the registry will record (#12).
  */
 export type DependencyLevel = 'bed_bound' | 'home_bound' | 'socially_active';
 

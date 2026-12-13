@@ -1,0 +1,515 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { App } from '@/App';
+
+/** The registry's people screens (#12), with the API faked at the fetch boundary. Synthetic Data only. */
+
+const SESSION = {
+  permissionSets: [],
+  syntheticDataLabel: true,
+  activatedModules: ['registry'],
+};
+const UNIT_STAFF_ME = {
+  ...SESSION,
+  user: { userId: 'u-unit', displayName: 'สมศรี ทดสอบ' },
+  roles: [{ role: 'service_unit_staff', serviceUnitId: 'SU-SYN-01' }],
+};
+const DISTRICT_STAFF_ME = {
+  ...SESSION,
+  user: { userId: 'u-district', displayName: 'สมชาย สาธารณสุขอำเภอ ทดสอบ' },
+  roles: [{ role: 'district_health_office_staff' }],
+};
+
+const OPTIONS = {
+  subdistricts: [
+    {
+      code: '990101',
+      name: 'ตำบลสมมติหนึ่ง',
+      villages: [
+        { code: '99010101', villageNumber: 1, name: 'บ้านทดสอบเหนือ' },
+        { code: '99010102', villageNumber: 2, name: 'บ้านทดสอบใต้' },
+      ],
+    },
+  ],
+  serviceUnits: [
+    { serviceUnitId: 'SU-SYN-01', name: 'รพ.สต.ทดสอบหนึ่ง', kind: 'health_promoting_hospital' },
+    { serviceUnitId: 'SU-SYN-02', name: 'สสช.ทดสอบสอง', kind: 'community_health_station' },
+  ],
+};
+
+const PAGE_ONE = {
+  people: [
+    {
+      handle: 'handle-one',
+      fullName: 'นางสมมติ ทดสอบ',
+      age: { years: 78, basis: 'year' },
+      responsibleUnit: { kind: 'unit', serviceUnitId: 'SU-SYN-01', name: 'รพ.สต.ทดสอบหนึ่ง' },
+      village: { code: '99010101', villageNumber: 1, name: 'บ้านทดสอบเหนือ' },
+    },
+    {
+      handle: 'handle-two',
+      fullName: 'นายตัวอย่าง ไม่ทราบอายุ',
+      age: null,
+      responsibleUnit: { kind: 'unassigned' },
+      village: { code: '99010102', villageNumber: 2, name: 'บ้านทดสอบใต้' },
+    },
+  ],
+  page: 1,
+  pageSize: 50,
+  hasMore: true,
+};
+
+const RECORDED = { at: '2026-12-13T03:00:00.000Z', by: 'สมศรี ทดสอบ' };
+
+const PERSON = {
+  fullName: 'นางสมมติ ทดสอบ',
+  sex: 'female',
+  age: { years: 78, basis: 'year' },
+  dateOfBirth: { precision: 'year', year: 1948 },
+  recordedAge: null,
+  responsibleUnit: { kind: 'unit', serviceUnitId: 'SU-SYN-01', name: 'รพ.สต.ทดสอบหนึ่ง' },
+  registrationStatus: 'active',
+  vitalStatus: 'alive',
+  dependencyLevel: {
+    level: 'bed_bound',
+    provisional: true,
+    criteriaVersion: 'adl-provisional-1',
+    totalScore: 3,
+    carriedOutOn: '2026-12-12',
+  },
+  dwelling: {
+    houseNumber: '12/1',
+    village: { code: '99010101', villageNumber: 1, name: 'บ้านทดสอบเหนือ' },
+    subdistrict: { code: '990101', name: 'ตำบลสมมติหนึ่ง' },
+    location: 'none',
+  },
+  nationalId: { answer: 'reason', reason: 'no_card' },
+  recorded: {
+    identity: RECORDED,
+    nationalId: RECORDED,
+    dwelling: RECORDED,
+    health: RECORDED,
+    responsibleUnit: RECORDED,
+  },
+  toComplete: ['national_id', 'dwelling_location', 'caregiver', 'medical_device_dependency'],
+};
+
+interface Call {
+  method: string;
+  path: string;
+  search: string;
+  body: unknown;
+}
+
+type Handler = (call: Call) => Response | undefined;
+
+/** Fakes the API; a handler may answer a registry call, otherwise the defaults above do. */
+function serve(me: unknown, handler: Handler = () => undefined) {
+  const calls: Call[] = [];
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const href = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    const url = new URL(href, 'https://caremap.test');
+    if (url.pathname === '/api/me') return Response.json(me);
+    const method = input instanceof Request ? input.method : (init?.method ?? 'GET');
+    const text = input instanceof Request ? await input.clone().text() : init?.body;
+    const body: unknown = text ? JSON.parse(String(text)) : undefined;
+    const call = { method, path: url.pathname, search: url.search, body };
+    calls.push(call);
+    const answered = handler(call);
+    if (answered) return answered;
+    if (url.pathname === '/api/modules/registry/registration-options') {
+      return Response.json(OPTIONS);
+    }
+    if (url.pathname === '/api/modules/registry/people') {
+      return method === 'POST'
+        ? Response.json({ handle: 'handle-new' }, { status: 201 })
+        : Response.json(PAGE_ONE);
+    }
+    if (url.pathname.startsWith('/api/modules/registry/people/')) {
+      return Response.json({ person: PERSON });
+    }
+    return Response.json({ error: { code: 'NOT_FOUND', message: 'x' } }, { status: 404 });
+  });
+  return calls;
+}
+
+function renderAt(path: string) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={[path]}>
+        <App />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("my unit's people (#12)", () => {
+  it('is where Service Unit Staff start, listing name, age and village', async () => {
+    serve(UNIT_STAFF_ME);
+    renderAt('/');
+
+    expect(await screen.findByRole('heading', { name: 'คนในความดูแล' })).toBeVisible();
+    const rows = within(await screen.findByRole('table')).getAllByRole('row');
+    expect(within(rows[1]!).getByRole('link', { name: 'นางสมมติ ทดสอบ' })).toHaveAttribute(
+      'href',
+      '/person#handle-one',
+    );
+    expect(within(rows[1]!).getByText('ประมาณ 78 ปี')).toBeVisible();
+    expect(within(rows[1]!).getByText('บ้านทดสอบเหนือ ม.1')).toBeVisible();
+    expect(within(rows[2]!).getByText('ไม่ทราบอายุ')).toBeVisible();
+  });
+
+  it('reads the next page when there is one', async () => {
+    const calls = serve(UNIT_STAFF_ME);
+    renderAt('/people');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'หน้าถัดไป' }));
+
+    await screen.findByText('หน้า 2');
+    expect(calls.some((call) => call.path.endsWith('/people') && call.search === '?page=2')).toBe(
+      true,
+    );
+  });
+
+  it('says plainly when the unit has nobody yet, and offers to register', async () => {
+    serve(UNIT_STAFF_ME, (call) =>
+      call.path.endsWith('/people') && call.method === 'GET'
+        ? Response.json({ people: [], page: 1, pageSize: 50, hasMore: false })
+        : undefined,
+    );
+    renderAt('/people');
+
+    expect(await screen.findByText('ยังไม่มีคนในความดูแล')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'ลงทะเบียนคนใหม่' })).toHaveAttribute(
+      'href',
+      '/people/new',
+    );
+  });
+
+  it('names the page in the browser tab', async () => {
+    serve(UNIT_STAFF_ME);
+    renderAt('/people');
+
+    await screen.findByRole('heading', { name: 'คนในความดูแล' });
+    expect(document.title).toBe('คนในความดูแล · Care Map');
+  });
+
+  it('shows District Health Office Staff who is responsible for each Person, Unassigned as unknown', async () => {
+    serve(DISTRICT_STAFF_ME);
+    renderAt('/people');
+
+    expect(await screen.findByRole('columnheader', { name: 'หน่วยบริการหลักที่รับผิดชอบ' })).toBeVisible();
+    const rows = screen.getAllByRole('row');
+    expect(within(rows[1]!).getByText('รพ.สต.ทดสอบหนึ่ง')).toBeVisible();
+    expect(within(rows[2]!).getByText('ยังไม่มีหน่วยรับผิดชอบ')).toBeVisible();
+  });
+
+  it('leaves the unit out for Service Unit Staff, whose people are all their own unit', async () => {
+    serve(UNIT_STAFF_ME);
+    renderAt('/people');
+
+    await screen.findByRole('columnheader', { name: 'ชื่อ-สกุล' });
+    expect(
+      screen.queryByRole('columnheader', { name: 'หน่วยบริการหลักที่รับผิดชอบ' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('is offered to District Health Office Staff, and not to a System Administrator', async () => {
+    serve(DISTRICT_STAFF_ME);
+    const { unmount } = renderAt('/');
+    expect(await screen.findByRole('link', { name: 'คนในความดูแล' })).toHaveAttribute(
+      'href',
+      '/people',
+    );
+    unmount();
+
+    serve({ ...UNIT_STAFF_ME, roles: [{ role: 'system_administrator' }] });
+    renderAt('/people');
+    await screen.findByText('สมศรี ทดสอบ');
+    expect(screen.queryByRole('link', { name: 'คนในความดูแล' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'คนในความดูแล' })).not.toBeInTheDocument();
+  });
+});
+
+/** Fills the minimum registration with a year of birth and an ADL total. */
+async function fillMinimum(score = '3') {
+  const user = userEvent.setup();
+  await user.type(await screen.findByLabelText('ชื่อ-สกุล'), 'นางสมมติ ลงทะเบียน');
+  await user.click(screen.getByRole('radio', { name: 'หญิง' }));
+  await user.click(screen.getByRole('radio', { name: 'ปีเกิดเท่านั้น' }));
+  await user.type(screen.getByLabelText('ปีเกิด (พ.ศ.)'), '2491');
+  await user.selectOptions(screen.getByLabelText('เหตุที่ยังไม่มีเลข'), 'ไม่มีบัตรประชาชน');
+  await user.type(screen.getByLabelText('บ้านเลขที่'), '12/1');
+  await user.selectOptions(screen.getByLabelText('ตำบล'), 'ตำบลสมมติหนึ่ง');
+  await user.selectOptions(screen.getByLabelText('หมู่บ้าน'), 'ม.2 บ้านทดสอบใต้');
+  await user.type(screen.getByLabelText('คะแนน ADL รวม'), score);
+  const assessed = screen.getByRole('group', { name: 'วันที่ประเมิน' });
+  await user.type(within(assessed).getByLabelText('วัน'), '12');
+  await user.selectOptions(within(assessed).getByLabelText('เดือน'), 'ธันวาคม');
+  await user.type(within(assessed).getByLabelText('ปี (พ.ศ.)'), '2569');
+  return user;
+}
+
+const MINIMUM_BODY = {
+  fullName: 'นางสมมติ ลงทะเบียน',
+  sex: 'female',
+  dateOfBirth: { precision: 'year', year: 1948 },
+  dwelling: { houseNumber: '12/1', villageCode: '99010102' },
+  nationalId: { answer: 'reason', reason: 'no_card' },
+  adl: { totalScore: 3, carriedOutOn: '2026-12-12' },
+};
+
+describe('registering a Person (#12)', () => {
+  it('registers the minimum for my own unit, in Buddhist Era dates, then opens the new person page', async () => {
+    const calls = serve(UNIT_STAFF_ME);
+    renderAt('/people/new');
+
+    expect(await screen.findByText('รพ.สต.ทดสอบหนึ่ง (หน่วยของคุณ)')).toBeVisible();
+    const user = await fillMinimum();
+    expect(screen.getByText('ติดเตียง')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'บันทึกการลงทะเบียน' }));
+
+    expect(await screen.findByText('ลงทะเบียนแล้ว')).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'นางสมมติ ทดสอบ' })).toBeVisible();
+    const post = calls.find((call) => call.method === 'POST');
+    expect(post?.body).toEqual(MINIMUM_BODY);
+    expect(calls.some((call) => call.path === '/api/modules/registry/people/handle-new')).toBe(
+      true,
+    );
+  });
+
+  it('keeps a full date of birth and a Recorded Age as entered', async () => {
+    const calls = serve(UNIT_STAFF_ME);
+    renderAt('/people/new');
+    const user = await fillMinimum();
+
+    await user.click(screen.getByRole('radio', { name: 'วันเดือนปี' }));
+    const born = screen.getByRole('group', { name: 'วันเกิด' });
+    await user.type(within(born).getByLabelText('วัน'), '5');
+    await user.selectOptions(within(born).getByLabelText('เดือน'), 'มีนาคม');
+    await user.type(within(born).getByLabelText('ปี (พ.ศ.)'), '2493');
+    await user.type(screen.getByLabelText('อายุที่บันทึก (ปี)'), '76');
+    const asOf = screen.getByRole('group', { name: 'อายุนี้ ณ วันที่' });
+    await user.type(within(asOf).getByLabelText('วัน'), '1');
+    await user.selectOptions(within(asOf).getByLabelText('เดือน'), 'มิถุนายน');
+    await user.type(within(asOf).getByLabelText('ปี (พ.ศ.)'), '2569');
+    await user.selectOptions(screen.getByLabelText('ผู้ให้ข้อมูลอายุ'), 'ญาติ');
+    await user.click(screen.getByRole('button', { name: 'บันทึกการลงทะเบียน' }));
+
+    await screen.findByText('ลงทะเบียนแล้ว');
+    expect(calls.find((call) => call.method === 'POST')?.body).toMatchObject({
+      dateOfBirth: { precision: 'date', date: '1950-03-05' },
+      recordedAge: { years: 76, asOf: '2026-06-01', source: 'a_relative' },
+    });
+  });
+
+  it('says a Socially Active result gives no reason to register, and does not send it', async () => {
+    const calls = serve(UNIT_STAFF_ME);
+    renderAt('/people/new');
+    const user = await fillMinimum('15');
+
+    expect(screen.getByText(/ติดสังคม: ยังไม่มีเหตุให้อยู่ในทะเบียน/)).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'บันทึกการลงทะเบียน' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'ลงทะเบียนไม่ได้: คะแนน ADL นี้อยู่ในระดับติดสังคม',
+    );
+    expect(screen.getByLabelText('คะแนน ADL รวม')).toHaveFocus();
+    expect(calls.some((call) => call.method === 'POST')).toBe(false);
+  });
+
+  it('names what is still missing instead of sending an incomplete registration', async () => {
+    const calls = serve(UNIT_STAFF_ME);
+    renderAt('/people/new');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'บันทึกการลงทะเบียน' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('ยังบันทึกไม่ได้');
+    expect(alert).toHaveFocus();
+    expect(within(alert).getByRole('link', { name: 'ชื่อ-สกุล: ยังไม่ได้กรอก' })).toBeVisible();
+    const name = screen.getByLabelText('ชื่อ-สกุล');
+    expect(name).toHaveAttribute('aria-invalid', 'true');
+    expect(name).toHaveAccessibleDescription('ยังไม่ได้กรอก');
+    expect(calls.some((call) => call.method === 'POST')).toBe(false);
+  });
+
+  it('tells a value that is not valid apart from one that is missing, beside the field', async () => {
+    const calls = serve(UNIT_STAFF_ME);
+    renderAt('/people/new');
+    const user = await fillMinimum('25');
+    const assessed = screen.getByRole('group', { name: 'วันที่ประเมิน' });
+    await user.clear(within(assessed).getByLabelText('วัน'));
+    await user.type(within(assessed).getByLabelText('วัน'), '31');
+    await user.selectOptions(within(assessed).getByLabelText('เดือน'), 'กุมภาพันธ์');
+
+    await user.click(screen.getByRole('button', { name: 'บันทึกการลงทะเบียน' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(
+      within(alert).getByRole('link', { name: 'คะแนน ADL รวม: ต้องเป็นตัวเลข 0–20' }),
+    ).toBeVisible();
+    expect(within(alert).getByRole('link', { name: 'วันที่ประเมิน: ไม่มีวันนี้ในปฏิทิน' })).toBeVisible();
+    expect(screen.getByLabelText('คะแนน ADL รวม')).toHaveAccessibleDescription('ต้องเป็นตัวเลข 0–20');
+    expect(within(assessed).getByText('ไม่มีวันนี้ในปฏิทิน')).toBeVisible();
+    expect(calls.some((call) => call.method === 'POST')).toBe(false);
+  });
+
+  it('lets District Health Office Staff choose a unit or Unassigned', async () => {
+    const calls = serve(DISTRICT_STAFF_ME);
+    renderAt('/people/new');
+    const user = await fillMinimum();
+
+    await user.selectOptions(screen.getByLabelText('หน่วยบริการหลักที่รับผิดชอบ'), 'ยังไม่มีหน่วยรับผิดชอบ');
+    await user.click(screen.getByRole('button', { name: 'บันทึกการลงทะเบียน' }));
+
+    await screen.findByText('ลงทะเบียนแล้ว');
+    expect(calls.find((call) => call.method === 'POST')?.body).toMatchObject({
+      responsibleUnit: { kind: 'unassigned' },
+    });
+  });
+
+  it('states a refused registration plainly and keeps what was entered', async () => {
+    serve(UNIT_STAFF_ME, (call) =>
+      call.method === 'POST'
+        ? Response.json({ error: { code: 'FUTURE_DATE', message: 'x' } }, { status: 422 })
+        : undefined,
+    );
+    renderAt('/people/new');
+    const user = await fillMinimum();
+
+    await user.click(screen.getByRole('button', { name: 'บันทึกการลงทะเบียน' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('วันที่ต้องไม่เลยวันนี้');
+    expect(screen.getByLabelText('ชื่อ-สกุล')).toHaveValue('นางสมมติ ลงทะเบียน');
+  });
+});
+
+describe('the person page (#12)', () => {
+  it('reads the Person by the handle in the fragment, never by a Person ID in the path', async () => {
+    const calls = serve(UNIT_STAFF_ME);
+    renderAt('/person#handle-one');
+
+    expect(await screen.findByRole('heading', { name: 'นางสมมติ ทดสอบ' })).toBeVisible();
+    expect(calls.map((call) => call.path)).toContain('/api/modules/registry/people/handle-one');
+  });
+
+  it('shows the header, both statuses apart, and what is still to complete', async () => {
+    serve(UNIT_STAFF_ME);
+    renderAt('/person#handle-one');
+
+    await screen.findByRole('heading', { name: 'นางสมมติ ทดสอบ' });
+    expect(screen.getByText('ประมาณ 78 ปี (จากปีเกิด) · หญิง')).toBeVisible();
+    expect(screen.getByText('สถานะการขึ้นทะเบียน: ใช้งาน')).toBeVisible();
+    expect(screen.getByText('สถานะการมีชีวิต: มีชีวิต')).toBeVisible();
+    const toComplete = screen.getByRole('region', { name: 'ยังต้องเพิ่ม' });
+    expect(
+      within(toComplete)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['เลขประจำตัวประชาชน', 'พิกัดที่อยู่', 'ผู้ดูแล', 'อุปกรณ์การแพทย์']);
+  });
+
+  it('shows each section with when and by whom it was recorded, and unknowns as unknown', async () => {
+    serve(UNIT_STAFF_ME);
+    renderAt('/person#handle-one');
+
+    const health = await screen.findByRole('region', { name: 'สุขภาพ' });
+    expect(within(health).getByText('ติดเตียง')).toBeVisible();
+    expect(
+      within(health).getByText('คะแนน ADL 3/20 · เกณฑ์ชั่วคราว · ประเมินเมื่อ 12 ธ.ค. 2569'),
+    ).toBeVisible();
+    expect(within(health).getByText('บันทึกเมื่อ 13 ธ.ค. 2569 โดย สมศรี ทดสอบ')).toBeVisible();
+    const dwelling = screen.getByRole('region', { name: 'ที่อยู่อาศัย' });
+    expect(within(dwelling).getByText('12/1 บ้านทดสอบเหนือ ม.1 ต.ตำบลสมมติหนึ่ง')).toBeVisible();
+    expect(within(dwelling).getByText('ไม่มีพิกัด')).toBeVisible();
+    expect(within(health).getByText('ระดับภาวะพึ่งพิง:')).toBeVisible();
+    const identity = screen.getByRole('region', { name: 'ตัวตน' });
+    expect(within(identity).getByText('ปีเกิด พ.ศ. 2491')).toBeVisible();
+    expect(within(identity).getByText('บันทึกเมื่อ 13 ธ.ค. 2569 โดย สมศรี ทดสอบ')).toBeVisible();
+    const nationalId = screen.getByRole('region', { name: 'เลขประจำตัวประชาชน' });
+    expect(within(nationalId).getByText('ไม่มีบัตรประชาชน')).toBeVisible();
+    const care = screen.getByRole('region', { name: 'เครือข่ายผู้ดูแล' });
+    expect(within(care).getByText('ผู้ดูแลยังไม่บันทึก')).toBeVisible();
+  });
+
+  it('shows a Recorded Age as stated, with its date and who stated it, beside an unknown Date of Birth', async () => {
+    serve(UNIT_STAFF_ME, (call) =>
+      call.path.startsWith('/api/modules/registry/people/')
+        ? Response.json({
+            person: {
+              ...PERSON,
+              age: { years: 70, basis: 'recorded', asOf: '2020-06-01' },
+              dateOfBirth: { precision: 'unknown' },
+              recordedAge: { years: 70, asOf: '2020-06-01', source: 'a_relative' },
+            },
+          })
+        : undefined,
+    );
+    renderAt('/person#handle-one');
+
+    expect(await screen.findByText('70 ปี เมื่อ 1 มิ.ย. 2563 (อายุที่บันทึก จากญาติ) · หญิง')).toBeVisible();
+    const identity = screen.getByRole('region', { name: 'ตัวตน' });
+    expect(within(identity).getByText('ไม่ทราบวันเกิด')).toBeVisible();
+  });
+
+  it('shows Unassigned and an unknown age in the data-quality language', async () => {
+    serve(DISTRICT_STAFF_ME, (call) =>
+      call.path.startsWith('/api/modules/registry/people/')
+        ? Response.json({
+            person: {
+              ...PERSON,
+              age: null,
+              dateOfBirth: { precision: 'unknown' },
+              vitalStatus: 'unknown',
+              responsibleUnit: { kind: 'unassigned' },
+              toComplete: ['date_of_birth', ...PERSON.toComplete, 'responsible_unit'],
+            },
+          })
+        : undefined,
+    );
+    renderAt('/person#handle-one');
+
+    expect(await screen.findByText('ไม่ทราบอายุ')).toBeVisible();
+    expect(screen.getByText('ไม่ทราบสถานะการมีชีวิต')).toBeVisible();
+    expect(screen.getAllByText('ยังไม่มีหน่วยรับผิดชอบ')[0]).toBeVisible();
+  });
+
+  it('shows a number not yet entered as something still to complete, not as a settled answer', async () => {
+    serve(UNIT_STAFF_ME, (call) =>
+      call.path.startsWith('/api/modules/registry/people/')
+        ? Response.json({
+            person: { ...PERSON, nationalId: { answer: 'reason', reason: 'number_pending_entry' } },
+          })
+        : undefined,
+    );
+    renderAt('/person#handle-one');
+
+    const nationalId = await screen.findByRole('region', { name: 'เลขประจำตัวประชาชน' });
+    expect(within(nationalId).getByText('มีเลขแล้ว รอบันทึกในระบบ')).toBeVisible();
+    expect(document.title).toBe('หน้าบุคคล · Care Map');
+  });
+
+  it('says the Person cannot be opened when the handle is not in reach', async () => {
+    serve(UNIT_STAFF_ME, (call) =>
+      call.path.startsWith('/api/modules/registry/people/')
+        ? Response.json({ error: { code: 'PERSON_NOT_FOUND', message: 'x' } }, { status: 404 })
+        : undefined,
+    );
+    renderAt('/person#handle-other');
+
+    expect(await screen.findByText('เปิดหน้าบุคคลนี้ไม่ได้')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'กลับไปที่คนในความดูแล' })).toHaveAttribute(
+      'href',
+      '/people',
+    );
+  });
+});

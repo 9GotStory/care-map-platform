@@ -1,12 +1,29 @@
 import { REGISTRY_MODULE } from '@shared/modules/registry';
+import type { Role } from '@shared/schemas/access';
 import type { FrontendModuleManifest } from '../manifest';
 import { MasterDataPage } from './master-data-page';
+import { PeopleListPage } from './people-list-page';
+import { PersonPage } from './person-page';
+import { RegisterPersonPage } from './register-person-page';
 
-/** The registry's frontend manifest: master data first (#9); its other screens arrive from #12. */
+/** Who works with Persons: Service Unit Staff and District Health Office Staff (ADR-0009). */
+const PEOPLE_ROLES: readonly Role[] = ['service_unit_staff', 'district_health_office_staff'];
+
+/** The registry's frontend manifest: master data (#9), then registering and finding Persons (#12). */
 export const registryFrontend: FrontendModuleManifest = {
   moduleId: REGISTRY_MODULE.moduleId,
-  navigation: [{ to: '/master-data', label: 'ข้อมูลหลัก', roles: ['system_administrator'] }],
-  routes: [{ path: '/master-data', element: <MasterDataPage />, roles: ['system_administrator'] }],
+  navigation: [
+    { to: '/people', label: 'คนในความดูแล', roles: PEOPLE_ROLES },
+    { to: '/master-data', label: 'ข้อมูลหลัก', roles: ['system_administrator'] },
+  ],
+  routes: [
+    { path: '/people', element: <PeopleListPage />, roles: PEOPLE_ROLES },
+    { path: '/people/new', element: <RegisterPersonPage />, roles: PEOPLE_ROLES },
+    { path: '/person', element: <PersonPage />, roles: PEOPLE_ROLES },
+    { path: '/master-data', element: <MasterDataPage />, roles: ['system_administrator'] },
+  ],
+  // Service Unit Staff start the day on their unit's people (information architecture §2).
+  roleHomes: [{ role: 'service_unit_staff', element: <PeopleListPage /> }],
   homeTiles: [],
   personPageSections: [],
   openEventEntries: [],

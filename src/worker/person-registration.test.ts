@@ -317,7 +317,8 @@ interface ListedPerson {
   handle: string;
   fullName: string;
   age: { years: number; basis: string } | null;
-  village: { code: string; name: string };
+  responsibleUnit: { kind: 'unassigned' } | { kind: 'unit'; serviceUnitId: string; name: string };
+  village: { code: string; villageNumber: number; name: string };
 }
 
 async function myPeople(headers: Record<string, string>) {
@@ -336,7 +337,7 @@ describe("my unit's people (#1 stories 12, 55, 63, 68)", () => {
 
     expect(listed).toMatchObject({
       age: { years: 78, basis: 'year' },
-      village: { code: VILLAGE, name: 'บ้านลงทะเบียน' },
+      village: { code: VILLAGE, villageNumber: 1, name: 'บ้านลงทะเบียน' },
     });
     expect(JSON.stringify(listed)).not.toContain(personId);
     expect((await personPage(String(listed?.handle), UNIT_A)).fullName).toBe('นางสมมติ ในรายการ');
@@ -444,6 +445,28 @@ describe('the Primary Responsible Unit at registration (#1 stories 86, 87; ADR-0
     );
   });
 
+  it('shows District Health Office Staff who is responsible for each listed Person, Unassigned included', async () => {
+    await register(DHO, {
+      ...minimum('นางสมมติ รายการสสอ.หน่วยบี'),
+      responsibleUnit: { kind: 'unit', serviceUnitId: UNIT_B_ID },
+    });
+    await register(DHO, {
+      ...minimum('นายสมมติ รายการสสอ.ไม่มีหน่วย'),
+      responsibleUnit: { kind: 'unassigned' },
+    });
+
+    const listed = await myPeople(DHO);
+    const unitOf = (fullName: string) =>
+      listed.find((person) => person.fullName === fullName)?.responsibleUnit;
+
+    expect(unitOf('นางสมมติ รายการสสอ.หน่วยบี')).toEqual({
+      kind: 'unit',
+      serviceUnitId: UNIT_B_ID,
+      name: 'สสช.ทดสอบบี',
+    });
+    expect(unitOf('นายสมมติ รายการสสอ.ไม่มีหน่วย')).toEqual({ kind: 'unassigned' });
+  });
+
   it('asks District Health Office Staff to choose: the office is never the unit by default', async () => {
     const response = await send('POST', `${REGISTRY}/people`, DHO, minimum('นายสมมติ ไม่เลือก'));
 
@@ -535,13 +558,38 @@ describe('age, from what was recorded (#1 story 76; GLOSSARY: Recorded Age)', ()
 
     expect((await personPage(handle, UNIT_A)).age).toEqual(age);
   });
+
+  it('shows the Date of Birth and the Recorded Age as they were recorded, with who stated the age', async () => {
+    const recordedAge = { years: 70, asOf: '2020-06-01', source: 'a_relative' };
+    const yearOnly = await register(UNIT_A, { ...minimum('นางสมมติ ที่มาอายุ'), recordedAge });
+    const fullDate = await register(UNIT_A, {
+      ...minimum('นายสมมติ วันเกิดครบ'),
+      dateOfBirth: { precision: 'date', date: '1950-03-05' },
+    });
+
+    expect(await personPage(yearOnly, UNIT_A)).toMatchObject({
+      dateOfBirth: { precision: 'year', year: 1948 },
+      recordedAge,
+    });
+    expect(await personPage(fullDate, UNIT_A)).toMatchObject({
+      dateOfBirth: { precision: 'date', date: '1950-03-05' },
+      recordedAge: null,
+    });
+  });
 });
 
 interface PersonDetails {
-  dependencyLevel: { level: string; provisional: boolean; criteriaVersion: string };
+  dependencyLevel: {
+    level: string;
+    provisional: boolean;
+    criteriaVersion: string;
+    totalScore: number;
+    carriedOutOn: string;
+  };
+  recorded: Record<string, { at: string; by: string | null }>;
   dwelling: {
     houseNumber: string;
-    village: { code: string; name: string };
+    village: { code: string; villageNumber: number; name: string };
     subdistrict: { code: string; name: string };
     location: string;
   };
@@ -571,7 +619,7 @@ describe('the new person page, with the sections still to complete (#1 stories 8
       },
       dwelling: {
         houseNumber: '12/1',
-        village: { code: VILLAGE, name: 'บ้านลงทะเบียน' },
+        village: { code: VILLAGE, villageNumber: 1, name: 'บ้านลงทะเบียน' },
         subdistrict: { code: SUBDISTRICT, name: 'ตำบลลงทะเบียน' },
         location: 'none',
       },
@@ -589,6 +637,28 @@ describe('the new person page, with the sections still to complete (#1 stories 8
     expect((await details(pending, UNIT_A)).nationalId).toEqual({
       answer: 'reason',
       reason: 'number_pending_entry',
+    });
+  });
+
+  it('shows each recorded section with when it was recorded and by whom, and the assessment behind the level', async () => {
+    const handle = await register(UNIT_A, minimum('นางสมมติ บันทึกโดย'));
+    const at = new Date(NOW).toISOString();
+    const by = 'เจ้าหน้าที่หน่วยเอ ลงทะเบียน';
+
+    const person = await details(handle, UNIT_A);
+
+    expect(person.dependencyLevel).toMatchObject({ totalScore: 3, carriedOutOn: '2026-12-12' });
+    expect(person.dwelling.village).toEqual({
+      code: VILLAGE,
+      villageNumber: 1,
+      name: 'บ้านลงทะเบียน',
+    });
+    expect(person.recorded).toEqual({
+      identity: { at, by },
+      nationalId: { at, by },
+      dwelling: { at, by },
+      health: { at, by },
+      responsibleUnit: { at, by },
     });
   });
 
