@@ -1,21 +1,17 @@
 /**
- * What to put back into context after a compaction: CLAUDE.md's Workflow
- * section, read afresh so it has one source of truth, and the call to load the
- * current step's skill again, since a compaction shortens loaded skills too.
+ * Read-on-demand reminder emitted after context compaction: points back to
+ * `AGENTS.md` and `docs/agent-workflow.md` without injecting the full workflow
+ * document into context, and warns loudly if `docs/agent-workflow.md` is missing.
  */
-import { section } from './markdown.ts';
-
-export function workflowReminder(claudeMd: string | undefined): string {
-  const workflow = claudeMd === undefined ? undefined : section(claudeMd, '## Workflow');
-  if (workflow === undefined) {
-    return 'Context was compacted, and CLAUDE.md has no `## Workflow` section to bring back. Tell the user.';
+export function workflowReminder(workflowDocExists: boolean): string {
+  if (!workflowDocExists) {
+    return [
+      'WARNING: Context was compacted, and `docs/agent-workflow.md` is missing from this repository.',
+      'Tell the user immediately before continuing; project rules live in `AGENTS.md` and the execution workflow must be restored at `docs/agent-workflow.md`.',
+    ].join('\n');
   }
   return [
-    'Context was compacted. The workflow below still binds. Announce the step you are in,',
-    'and load that step’s skill again with the Skill tool (tdd, impeccable, code-review or pr)',
-    'before continuing.',
-    '',
-    '## Workflow',
-    workflow.trim(),
+    'Context was compacted. Project rules in `AGENTS.md` and the execution workflow in `docs/agent-workflow.md` still bind (read on demand as needed).',
+    'Announce the step you are in, and reload that step’s skill (`tdd`, `impeccable`, `code-review`, or `pr`) before continuing.',
   ].join('\n');
 }
