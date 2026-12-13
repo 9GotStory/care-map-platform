@@ -80,3 +80,20 @@ export const registerPersonSchema = z
   })
   .strict();
 export type RegisterPerson = z.infer<typeof registerPersonSchema>;
+
+/** A page of a people list (#12): pages are numbered from 1. */
+export const peopleListQuerySchema = z
+  .object({ page: z.coerce.number().int().min(1).max(10_000).default(1) })
+  .strict();
+
+/** The sections a person page can ask to complete (Spec #1, Completeness), in its order. */
+export const PERSON_SECTIONS = [
+  'date_of_birth',
+  'national_id',
+  'dwelling_location',
+  'caregiver',
+  'adl',
+  'medical_device_dependency',
+  'responsible_unit',
+] as const;
+export type PersonSection = (typeof PERSON_SECTIONS)[number];

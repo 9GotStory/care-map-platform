@@ -384,6 +384,23 @@ describe('a Person outside my scope appears nowhere (#1 story 13; BEH-002, BEH-0
       'นายสมมติ ย้ายหน่วย',
     );
   });
+
+  it('records whose record a refused read was for, while answering only that there is none', async () => {
+    await moveToServiceUnit(env.DB, MOVING_STAFF_ID, UNIT_A_ID);
+    const { handle, personId } = await registeredPersonId('นางสมมติ นอกขอบเขต', MOVING);
+    await moveToServiceUnit(env.DB, MOVING_STAFF_ID, UNIT_B_ID);
+
+    const response = await read(`${REGISTRY}/people/${handle}`, MOVING);
+
+    expect(response.status).toBe(404);
+    expect(await response.text()).not.toContain(personId);
+    const refused = await auditEntries({
+      outcome: 'refused',
+      actorId: MOVING_STAFF_ID,
+      action: 'person.read',
+    });
+    expect(refused.map((entry) => entry.targetReference)).toContain(personId);
+  });
 });
 
 describe('the reason for being in the registry (ADR-0001, ADR-0005)', () => {
@@ -765,6 +782,19 @@ describe('registration and reads fail closed', () => {
     ];
 
     expect(responses.map((response) => response.status)).toEqual([403, 403]);
+  });
+
+  it('refuses a people list page that is not a page number, and records the refusal', async () => {
+    const response = await read(`${REGISTRY}/people?page=0`, UNIT_A);
+
+    expect(response.status).toBe(400);
+    expect(await errorCode(response)).toBe('VALIDATION_ERROR');
+    const refused = await auditEntries({
+      outcome: 'refused',
+      actorId: UNIT_A_STAFF_ID,
+      action: 'person.list',
+    });
+    expect(refused.map((entry) => entry.reason)).toContain('VALIDATION_ERROR');
   });
 
   // Characterization: checkedBody refuses and records a malformed body.

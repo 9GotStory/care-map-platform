@@ -34,7 +34,7 @@ export const registryModule: BackendModuleManifest = {
       'registry_service_area_village',
       'registry_person',
       'registry_person_identity_version',
-      'registry_recorded_age',
+      'registry_recorded_age_version',
       'registry_national_id_answer_version',
       'registry_dwelling',
       'registry_dwelling_address_version',

@@ -37,7 +37,7 @@ CREATE TABLE registry_person_identity_version (
 
 -- A Recorded Age: an age as stated, with the date it was true and its source. It is
 -- never turned into a Date of Birth (GLOSSARY).
-CREATE TABLE registry_recorded_age (
+CREATE TABLE registry_recorded_age_version (
   person_id TEXT NOT NULL REFERENCES registry_person (person_id),
   version INTEGER NOT NULL CHECK (version >= 1),
   age_years INTEGER NOT NULL CHECK (age_years BETWEEN 0 AND 130),
@@ -170,9 +170,9 @@ CREATE TRIGGER registry_person_identity_version_no_update BEFORE UPDATE ON regis
 BEGIN SELECT RAISE(ABORT, 'registry person data is append-only'); END;
 CREATE TRIGGER registry_person_identity_version_no_delete BEFORE DELETE ON registry_person_identity_version
 BEGIN SELECT RAISE(ABORT, 'registry person data is append-only'); END;
-CREATE TRIGGER registry_recorded_age_no_update BEFORE UPDATE ON registry_recorded_age
+CREATE TRIGGER registry_recorded_age_version_no_update BEFORE UPDATE ON registry_recorded_age_version
 BEGIN SELECT RAISE(ABORT, 'registry person data is append-only'); END;
-CREATE TRIGGER registry_recorded_age_no_delete BEFORE DELETE ON registry_recorded_age
+CREATE TRIGGER registry_recorded_age_version_no_delete BEFORE DELETE ON registry_recorded_age_version
 BEGIN SELECT RAISE(ABORT, 'registry person data is append-only'); END;
 CREATE TRIGGER registry_national_id_answer_version_no_update BEFORE UPDATE ON registry_national_id_answer_version
 BEGIN SELECT RAISE(ABORT, 'registry person data is append-only'); END;

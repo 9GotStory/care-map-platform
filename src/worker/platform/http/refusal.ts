@@ -51,3 +51,20 @@ export const checkedBody = (
     await next();
     return undefined;
   });
+
+/**
+ * Checks the query string before the typed validator does, so that a query that
+ * does not fit the schema is refused and recorded like any other refusal.
+ */
+export const checkedQuery = (schema: z.ZodType, action: AuditedAction) =>
+  createMiddleware<AppEnv>(async (c, next) => {
+    if (!schema.safeParse(c.req.query()).success) {
+      return refuse(c, action, {
+        code: 'VALIDATION_ERROR',
+        message: 'Invalid request',
+        status: 400,
+      });
+    }
+    await next();
+    return undefined;
+  });

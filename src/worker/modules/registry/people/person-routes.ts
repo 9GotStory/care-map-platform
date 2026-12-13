@@ -1,9 +1,10 @@
 import { zValidator } from '@hono/zod-validator';
-import { Hono, type Context } from 'hono';
-import { z } from 'zod';
+import { Hono } from 'hono';
 import { PERSON_REGISTERED, REGISTRY_MODULE } from '@shared/modules/registry';
 import {
+  peopleListQuerySchema,
   registerPersonSchema,
+  type PersonSection,
   type RegisterPerson,
   type ResponsibleUnit,
 } from '@shared/schemas/person';
@@ -11,7 +12,7 @@ import type { AuditedAction } from '../../../platform/audit/audit-log';
 import type { OrganizationScope } from '../../../platform/authorization/authorization';
 import { requirePermission } from '../../../platform/authorization/require-permission';
 import type { AppEnv } from '../../../platform/http/app-env';
-import { checkedBody, refuse, type Refusal } from '../../../platform/http/refusal';
+import { checkedBody, checkedQuery, refuse, type Refusal } from '../../../platform/http/refusal';
 import { commitChange } from '../../../platform/transactions';
 import { exists } from '../master-data/master-data-repository';
 import { PERSON_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
@@ -30,8 +31,6 @@ import {
 /** How many Persons one page of a people list holds. */
 export const PEOPLE_PAGE_SIZE = 50;
 
-const pageSchema = z.object({ page: z.coerce.number().int().min(1).max(10_000).default(1) });
-
 const action = (name: string): AuditedAction => ({
   moduleId: REGISTRY_MODULE.moduleId,
   action: name,
@@ -43,6 +42,12 @@ const ACTION = {
   read: action(PERSON_ACTIONS.read),
   list: action(PERSON_ACTIONS.list),
 } satisfies Record<string, AuditedAction>;
+
+/**
+ * What registration writes and the person page shows: identity, the Dwelling, the
+ * Primary Responsible Unit and the Dependency Level (Field-level Access, ADR-0009).
+ */
+const PERSON_PAGE_FIELDS = ['identity', 'residence', 'care', 'health'] as const;
 
 /** What a refused or unknown handle gets: nothing that says whether a Person exists. */
 const PERSON_NOT_FOUND = {
@@ -132,7 +137,7 @@ function datesAfter(today: string, person: RegisterPerson): boolean {
  * (Spec #1, Completeness). Caregiver and Medical Device Dependency are not
  * recorded until their tickets, and the national ID number not until #13.
  */
-function toComplete(row: PersonRow, more: PersonDetailsRows): string[] {
+function toComplete(row: PersonRow, more: PersonDetailsRows): PersonSection[] {
   return [
     row.birthDatePrecision === 'unknown' && 'date_of_birth',
     more.noNationalIdReason !== null && 'national_id',
@@ -141,7 +146,7 @@ function toComplete(row: PersonRow, more: PersonDetailsRows): string[] {
     more.assessment === null && 'adl',
     'medical_device_dependency',
     row.serviceUnitId === null && 'responsible_unit',
-  ].filter((section): section is string => section !== false);
+  ].filter((section): section is PersonSection => section !== false);
 }
 
 /** The person page below its header: health, Dwelling, the national ID answer, what is left. */
@@ -171,11 +176,6 @@ function detailsView(row: PersonRow, more: PersonDetailsRows) {
   };
 }
 
-/** The Person behind a handle, only when this session was given it. */
-async function personBehind(c: Context<AppEnv>, handle: string) {
-  return c.var.handles.resolve('person', handle);
-}
-
 /**
  * The registry's application service for Persons (ADR-0032; #12). Every request
  * is decided by the central authorization service; addresses and requests carry
@@ -184,7 +184,12 @@ async function personBehind(c: Context<AppEnv>, handle: string) {
 export const personRoutes = new Hono<AppEnv>()
   .post(
     '/',
-    requirePermission(REGISTRY_PERMISSIONS, PERSON_ACTIONS.register, ACTION.register),
+    requirePermission(
+      REGISTRY_PERMISSIONS,
+      PERSON_ACTIONS.register,
+      ACTION.register,
+      PERSON_PAGE_FIELDS,
+    ),
     checkedBody(registerPersonSchema, ACTION.register),
     zValidator('json', registerPersonSchema),
     async (c) => {
@@ -257,7 +262,8 @@ export const personRoutes = new Hono<AppEnv>()
       'identity',
       'residence',
     ]),
-    zValidator('query', pageSchema),
+    checkedQuery(peopleListQuerySchema, ACTION.list),
+    zValidator('query', peopleListQuerySchema),
     async (c) => {
       const { page } = c.req.valid('query');
       const { rows, hasMore } = await listPeople(c.env.DB, c.var.organizationScope, {
@@ -285,11 +291,12 @@ export const personRoutes = new Hono<AppEnv>()
   )
   .get(
     '/:handle',
-    requirePermission(REGISTRY_PERMISSIONS, PERSON_ACTIONS.read, ACTION.read, ['identity', 'care']),
+    requirePermission(REGISTRY_PERMISSIONS, PERSON_ACTIONS.read, ACTION.read, PERSON_PAGE_FIELDS),
     async (c) => {
-      const personId = await personBehind(c, c.req.param('handle'));
+      const personId = await c.var.handles.resolve('person', c.req.param('handle'));
       const row = personId ? await findPerson(c.env.DB, personId, c.var.organizationScope) : null;
-      if (!row) return refuse(c, ACTION.read, PERSON_NOT_FOUND);
+      // A Person outside the scope is answered as none, but the attempt names them (BEH-006).
+      if (!row) return refuse(c, ACTION.read, { ...PERSON_NOT_FOUND, target: personId });
       // A protected read is recorded before anything is returned (ADR-0029).
       await c.var.audit.record({
         ...ACTION.read,

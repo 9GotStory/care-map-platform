@@ -39,8 +39,8 @@ const CURRENT_FACTS = `
   LEFT JOIN registry_service_unit_version u
     ON u.service_unit_id = c.primary_service_unit_id
    AND ${latest('registry_service_unit_version', 'u', 'service_unit_id')}
-  LEFT JOIN registry_recorded_age ra
-    ON ra.person_id = p.person_id AND ${latest('registry_recorded_age', 'ra')}`;
+  LEFT JOIN registry_recorded_age_version ra
+    ON ra.person_id = p.person_id AND ${latest('registry_recorded_age_version', 'ra')}`;
 
 export interface PersonRow {
   personId: string;
@@ -235,7 +235,7 @@ export function registrationStatements(
       ? [
           db
             .prepare(
-              `INSERT INTO registry_recorded_age (person_id, version, age_years, as_of, age_source,
+              `INSERT INTO registry_recorded_age_version (person_id, version, age_years, as_of, age_source,
                  recorded_at, recorded_by) VALUES (?, 1, ?, ?, ?, ?, ?)`,
             )
             .bind(
@@ -295,7 +295,15 @@ export function registrationStatements(
            version, state, assessment_id, effective_from, recorded_at, recorded_by)
          VALUES (?, ?, 1, 'member', ?, ?, ?, ?)`,
       )
-      .bind(personId, registration.vulnerabilityGroup, assessmentId, at, at, by),
+      // The membership begins on the day its Current Assessment was carried out (Spec #1).
+      .bind(
+        personId,
+        registration.vulnerabilityGroup,
+        assessmentId,
+        registration.person.adl.carriedOutOn,
+        at,
+        by,
+      ),
     db
       .prepare(
         `INSERT INTO registry_care_responsibility_version (person_id, version,
