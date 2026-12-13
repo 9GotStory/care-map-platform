@@ -25,6 +25,9 @@
   // SYNTHETIC_DATA_LABEL stays "on" everywhere: only production may set "off", and
   // only with REAL_DATA_GATE naming the record of each approval (ADR-0039). The
   // Operator sets both at the production deployment; "off" and REAL_DATA_GATE are never set here.
+  // The Geographic Scope (ADR-0032) is stated per deployment and never defaulted:
+  // Phrae (54), Song district (5406) for Care Map's staging and production. Local
+  // runs and tests use a synthetic scope that is not Song (BEH-058).
   "vars": {
     "APP_ENV": "unconfigured",
     "SYNTHETIC_DATA_LABEL": "on",
@@ -45,6 +48,8 @@
       "vars": {
         "APP_ENV": "staging",
         "AUTH_MODE": "access",
+        "GEOGRAPHIC_SCOPE_PROVINCE": "54",
+        "GEOGRAPHIC_SCOPE_DISTRICT": "5406",
         "ACCESS_TEAM_DOMAIN": "REPLACE_WITH_ACCESS_TEAM_DOMAIN",
         "ACCESS_AUD": "REPLACE_WITH_STAGING_ACCESS_AUD",
         "SYNTHETIC_DATA_LABEL": "on",
@@ -65,6 +70,8 @@
       "vars": {
         "APP_ENV": "production",
         "AUTH_MODE": "access",
+        "GEOGRAPHIC_SCOPE_PROVINCE": "54",
+        "GEOGRAPHIC_SCOPE_DISTRICT": "5406",
         "ACCESS_TEAM_DOMAIN": "REPLACE_WITH_ACCESS_TEAM_DOMAIN",
         "ACCESS_AUD": "REPLACE_WITH_PRODUCTION_ACCESS_AUD",
         "SYNTHETIC_DATA_LABEL": "on",

@@ -6,3 +6,7 @@
 APP_ENV=local
 AUTH_MODE=test
 TEST_IDENTITY=test|local-developer
+# A synthetic Geographic Scope that is not Song district, matching the synthetic
+# master data in scripts/fixtures/synthetic/local-master-data.sql (ADR-0032, BEH-058).
+GEOGRAPHIC_SCOPE_PROVINCE=99
+GEOGRAPHIC_SCOPE_DISTRICT=9901
