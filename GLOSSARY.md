@@ -19,8 +19,16 @@ The one permanent identifier the registry gives a **Person**. It carries no mean
 _Avoid_: Patient ID, HN, national ID
 
 **Person Identity**:
-The details that establish who a **Person** is and tell them apart from everyone else, such as their name and **Date of Birth**, kept apart from their **Health Profile**.
+The details that establish who a **Person** is and tell them apart from everyone else, such as their **Person Name** and **Date of Birth**, kept apart from their **Health Profile**.
 _Avoid_: Demographics, patient info
+
+**Person Name** (ชื่อ-สกุล):
+What a **Person** is called, recorded as three separate parts: a **Name Title**, a given name (ชื่อ) and a family name (นามสกุล). Only the given name is always present; a missing part is left empty and never invented.
+_Avoid_: Full name as one field, display name
+
+**Name Title** (คำนำหน้าชื่อ):
+The form of address placed before a **Person**'s given name, chosen from a declared list of general titles (นาย, นาง, นางสาว, เด็กชาย, เด็กหญิง) that holds no rank. It is recorded apart from the name and from sex, and neither is ever worked out from the other.
+_Avoid_: Prefix, rank, salutation
 
 **Person Identifier** (เอกสารระบุตัวตน):
 A number from an identity document held by a **Person**, recorded with its type and who issued it, and kept apart from **Person Identity**. A Person may have several or none; the Thai national ID is one type, and one is never invented. At registration the Thai national ID is always answered, either with the number or with a reason from a declared list why there is none, such as no card or not yet known; a Person without one is shown as incomplete.
@@ -613,7 +621,7 @@ One running instance of the platform, serving exactly one district, with its own
 _Avoid_: Tenant, site, instance of a tenant
 
 **Geographic Scope** (ขอบเขตพื้นที่):
-The province and district a **Deployment** serves, stated once in its configuration and used by every **Module** alike. For Care Map it is Phrae (54), Song district (5406).
+The province and district a **Deployment** serves, stated once in its configuration, used by every **Module** alike, and never changed for the life of the Deployment's data. For Care Map it is Phrae (54), Song district (5406).
 _Avoid_: Hard-coded district, area filter, tenant
 
 **Provisional Architecture Sign-off**:

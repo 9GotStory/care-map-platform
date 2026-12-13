@@ -31,21 +31,21 @@ gh issue view <n> --repo 9GotStory/care-map --json blockedBy \
 
 A ticket's **wave** is 0 when it has no open blocker, and otherwise one more than its highest-wave blocker. Tickets in one wave do not block each other.
 
-## Snapshot (2026-12-13, recomputed live after `#12` closed)
+## Snapshot (2026-12-14, recomputed live after the triage of 2026-12-13)
 
-Live query against `9GotStory/care-map`: `92` open issues in total.
+Live query against `9GotStory/care-map`: `83` open issues in total.
 - `4` open Specs (`#1`–`#4`).
 - `51` V1 feature tickets under Specs `#1`–`#4`.
-- `8` `ready-for-agent` fix-up tickets.
-- `29` `needs-triage` follow-ups.
+- `28` `ready-for-agent` fix-up tickets.
+- No `needs-triage` issue remains.
 
-### Governance Track (`Spec #91`) — closed
+### Governance Track (`Spec #91`): closed
 
 `#92`–`#96` are closed, and `Spec #91` closed with Product Owner Final Acceptance. No governance ticket remains open; the V1 Feature Track is active.
 
-### V1 Feature Track (`Specs #1–#4`, 51 open tickets — active)
+### V1 Feature Track (`Specs #1–#4`, 51 open tickets, active)
 
-`#12` (the registry tracer bullet) closed with `9GotStory/care-map-platform#31` and `#32`. Two chains now tie as the critical path (`*`), each seven tickets long:
+The triage of 2026-12-13 changed no V1 blocking edge, so the waves and both critical paths (`*`, seven tickets each) are as they were after `#12`:
 - `#24 → #27 → #28 → #29 → #30 → #32 → #46`
 - `#26 → #53 → #55 → #60 → #61 → #62 → #63`
 
@@ -59,11 +59,11 @@ Live query against `9GotStory/care-map`: `92` open issues in total.
 | 5 | `#32*` `#36` `#51` `#62*` |
 | 6 | `#46*` `#63*` |
 
-- **Highest fan-out** (open V1 blockers):
-  - 5 each: `#20`, `#21` and `#28`.
-  - 4 each: `#17`, `#22`, `#24`, `#26`, `#29` and `#55`.
+- **Highest fan-out** (open blockers, fix-ups included):
+  - 5 each: `#20`, `#21`, `#24` and `#28`. `#24` gained the fix-up `#97`.
+  - 4 each: `#17`, `#22`, `#26`, `#29` and `#55`.
 - **Wave 0 fan-out:**
-  - `#24`: 4 (`#27`, `#34`, `#44`, `#61`)
+  - `#24`: 5 (`#27`, `#34`, `#44`, `#61`, `#97`)
   - `#26`: 4 (`#27`, `#42`, `#43`, `#53`)
   - `#17`: 4 (`#19`, `#20`, `#55`, `#63`)
   - `#15`: 3
@@ -76,17 +76,36 @@ Live query against `9GotStory/care-map`: `92` open issues in total.
   - `#41` (PM2.5): Wave 0.
   - `#53` (Work Queues): Wave 1, blocked by `#26`.
 - **Next recommended tickets:**
-  - **Primary worktree:** `#24` (Public Contract for Feature Modules). It continues the critical path that `#12` led, and with `#26` it unblocks the Flood tracer bullet `#27`.
+  - **Primary worktree:** `#24` (Public Contract for Feature Modules). It continues the critical path, unblocks the Flood tracer bullet `#27` with `#26`, and unblocks `#97`. When it lands, it adds the registry's recipients to its Processing Declaration (noted on `#24`).
   - **Optional second worktree:** `#26` (home by role and the open-event strip). It heads the other critical path and unblocks `#27`, `#42`, `#43` and `#53`.
   - **After those, off the critical path:** `#17` (fan-out 4), then `#41`. With `#26`, `#41` unblocks `#42` and `#43`.
 
-### Standalone Fix-Up & Triage Queue
+### Standalone Fix-Up Queue (`ready-for-agent`, rule 4; 28 open)
 
-- **Ready fix-up tickets** (`ready-for-agent`, rule 4; 8 open):
-  - `#77`: ADR-0041, one System Administrator.
+- **Safety and real-data gaps:** these may overtake the critical path (rule 4).
+  - `#105`: the registry's Processing Declaration lists the Person data it stores (`registry-draft-2`).
   - `#75` and `#76`: ADR-0040; before real data.
-  - `#69`, `#70`, `#71`, `#72` and `#74`.
-- **Untriaged follow-up issues** (`needs-triage`; 29 open), awaiting `/triage`:
-  - `#78`–`#90`.
-  - `#97`–`#100`, from the `#9` review.
-  - `#101`–`#112`, from the `#12` reviews and the impeccable critique.
+  - `#81`: Domain Event payloads are checked for health data and identifiers.
+  - `#78`: the event handler port is limited to its own Module's tables. Do it before the first real handler.
+- **Blocked:**
+  - `#90` (account screens, including `#87` and `#88`): blocked by `#77`.
+  - `#101` (BEH-004 and BEH-005 tests): blocked by `#77`.
+  - `#97` (Service Unit check): blocked by `#24`.
+- **Registry, from `#12`:**
+  - `#104`: the confirmed registration lists.
+  - `#110`: Person Name in three parts, Thai name order.
+  - `#108`: warn before leaving the form.
+  - `#109`: a shorter form on a phone.
+  - `#112`: the person page leads with the Dependency Level.
+  - `#111`: the registry shell and palette, including `#106`. It needs the PO Design Approval Gate.
+- **Platform:**
+  - `#77` (fan-out 2): ADR-0041, one System Administrator.
+  - Outbox: `#82`, `#83` and `#84`.
+  - The delivery review screen: `#86`, which needs the PO Design Approval Gate.
+  - Configuration: `#98` (office name, DEC-020) and `#100` (Geographic Scope is fixed).
+  - Master data history: `#99`, which needs the PO Design Approval Gate.
+  - `#79` (permission-set lookup table).
+  - Starter fix-ups: `#69`, `#70`, `#72`, `#74` and `#89`.
+- **Closed in triage on 2026-12-13:**
+  - as duplicates: `#71` (into `#89`), `#80` (into `#77`), `#87` and `#88` (into `#90`), `#102` (into `#15`), `#103` (into `#20`), `#106` (into `#111`) and `#107` (into `#19`);
+  - as already implemented: `#85`.
