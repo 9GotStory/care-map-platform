@@ -274,4 +274,6 @@ export function createApp(overrides: AppDependencies = {}) {
 }
 
 export type AppType = ReturnType<typeof createApp>;
+/** A Module's routes are mounted at run time, so the client types each Module's own routes. */
+export type { MasterDataRoutes } from './modules/registry/master-data/master-data-routes';
 export const app = createApp();

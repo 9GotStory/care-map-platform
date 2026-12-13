@@ -4,6 +4,9 @@ import { readConfiguration } from './configuration';
 /** A Real-Data Gate declaration that names both approvals ADR-0034 requires. */
 const GATE_PASSED = 'legal-and-privacy=ADR-0035; production-readiness=PRS-001';
 
+/** A synthetic Geographic Scope that is not Song district (BEH-058). */
+const SCOPE = { GEOGRAPHIC_SCOPE_PROVINCE: '99', GEOGRAPHIC_SCOPE_DISTRICT: '9901' };
+
 /** A remote deployment's settings, as wrangler.jsonc gives them, with the label setting to vary. */
 function remote(appEnv: string, vars: Record<string, string> = {}) {
   return {
@@ -11,13 +14,14 @@ function remote(appEnv: string, vars: Record<string, string> = {}) {
     AUTH_MODE: 'access',
     ACCESS_TEAM_DOMAIN: 'caremap-synthetic.cloudflareaccess.test',
     ACCESS_AUD: 'synthetic-audience',
+    ...SCOPE,
     ...vars,
   };
 }
 
 /** A local run's settings, with the test authentication adapter. */
 function local(vars: Record<string, string> = {}) {
-  return { APP_ENV: 'local', AUTH_MODE: 'test', ...vars };
+  return { APP_ENV: 'local', AUTH_MODE: 'test', ...SCOPE, ...vars };
 }
 
 /** Production setting the label off, with the given Real-Data Gate declaration. */

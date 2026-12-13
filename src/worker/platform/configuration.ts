@@ -5,9 +5,18 @@ export type AuthConfiguration =
   | { mode: 'test'; defaultIdentity?: VerifiedIdentity }
   | { mode: 'access'; teamDomain: string; audience: string };
 
+/** The province and district one Deployment serves (ADR-0032), as their administrative codes. */
+export interface GeographicScope {
+  /** Two digits. */
+  province: string;
+  /** Four digits, starting with the province's code. */
+  district: string;
+}
+
 export interface PlatformConfiguration {
   appEnv: string;
   auth: AuthConfiguration;
+  geographicScope: GeographicScope;
   /** On unless a production deployment past the Real-Data Gate turns it off (ADR-0039, BEH-071). */
   syntheticDataLabel: boolean;
 }
@@ -21,6 +30,9 @@ export function readConfiguration(
   const label = readSyntheticDataLabel(appEnv, env);
   if ('problem' in label) return label;
   const { syntheticDataLabel } = label;
+  const scope = readGeographicScope(env);
+  if ('problem' in scope) return scope;
+  const { geographicScope } = scope;
 
   if (env.AUTH_MODE === 'test') {
     // The test adapter exists for local runs and tests only (ADR-0020, BEH-027).
@@ -30,6 +42,7 @@ export function readConfiguration(
       configuration: {
         appEnv,
         syntheticDataLabel,
+        geographicScope,
         auth: { mode: 'test', defaultIdentity: parseIdentity(text(env.TEST_IDENTITY)) },
       },
     };
@@ -41,7 +54,12 @@ export function readConfiguration(
       return { problem: 'ACCESS_TEAM_DOMAIN and ACCESS_AUD must be set for Cloudflare Access' };
     }
     return {
-      configuration: { appEnv, syntheticDataLabel, auth: { mode: 'access', teamDomain, audience } },
+      configuration: {
+        appEnv,
+        syntheticDataLabel,
+        geographicScope,
+        auth: { mode: 'access', teamDomain, audience },
+      },
     };
   }
   return { problem: 'AUTH_MODE must be "access" or "test"' };
@@ -62,6 +80,29 @@ function readSyntheticDataLabel(
   const problem = gateProblem(env.REAL_DATA_GATE);
   if (problem) return { problem: `SYNTHETIC_DATA_LABEL=off is refused: ${problem}` };
   return { syntheticDataLabel: false };
+}
+
+/**
+ * The Geographic Scope is stated once, in the deployment configuration, and never
+ * defaulted (ADR-0032, BEH-058).
+ */
+function readGeographicScope(
+  env: Record<string, unknown>,
+): { geographicScope: GeographicScope } | { problem: string } {
+  const province = text(env.GEOGRAPHIC_SCOPE_PROVINCE);
+  const district = text(env.GEOGRAPHIC_SCOPE_DISTRICT);
+  if (!province || !district) {
+    return { problem: 'GEOGRAPHIC_SCOPE_PROVINCE and GEOGRAPHIC_SCOPE_DISTRICT must be set' };
+  }
+  if (!/^\d{2}$/.test(province)) {
+    return { problem: 'GEOGRAPHIC_SCOPE_PROVINCE must be a two-digit province code' };
+  }
+  if (!/^\d{4}$/.test(district) || !district.startsWith(province)) {
+    return {
+      problem: `GEOGRAPHIC_SCOPE_DISTRICT must be a four-digit district code in province ${province}`,
+    };
+  }
+  return { geographicScope: { province, district } };
 }
 
 /** The approvals ADR-0034 requires before real data, each named in REAL_DATA_GATE by its record. */

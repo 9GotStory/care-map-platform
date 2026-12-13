@@ -17,7 +17,7 @@ import { HOME_ORDER, type RoleAssignment } from '@shared/schemas/access';
 import { sessionQueryOptions, type Session } from '@/features/session/queries';
 import { SessionEndedError } from '@/lib/api';
 import { FRONTEND_MODULES } from '@/modules';
-import { activatedManifests, type FrontendModuleManifest } from '@/modules/manifest';
+import { activatedManifests, isForRoles, type FrontendModuleManifest } from '@/modules/manifest';
 
 /** Cloudflare Access ends the session at this address. */
 const SIGN_OUT_URL = '/cdn-cgi/access/logout';
@@ -153,7 +153,9 @@ function SignedInShell({
   const canReadAuditLog = permissionSets.includes('audit_viewer');
   const approvesModules = permissionSets.includes('module_activation_approver');
   const emptyHome = <p className="text-mute">ยังไม่มีงานในหน้านี้ เมนูของแต่ละงานจะเพิ่มเข้ามาภายหลัง</p>;
-  const moduleLinks = modules.flatMap((manifest) => manifest.navigation);
+  const moduleLinks = modules
+    .flatMap((manifest) => manifest.navigation)
+    .filter((link) => isForRoles(link, held));
   const homeTiles = modules.flatMap((manifest) => manifest.homeTiles);
   const roleHome =
     home === 'system_administrator' ? <AccountsPage /> : homeTiles.length === 0 && emptyHome;
@@ -194,9 +196,9 @@ function SignedInShell({
         {canReadAuditLog && <Route path="/audit" element={<AuditViewerPage />} />}
         {approvesModules && <Route path="/modules" element={<ModuleActivationPage />} />}
         {modules.flatMap((manifest) =>
-          manifest.routes.map((route) => (
-            <Route key={route.path} path={route.path} element={route.element} />
-          )),
+          manifest.routes
+            .filter((route) => isForRoles(route, held))
+            .map((route) => <Route key={route.path} path={route.path} element={route.element} />),
         )}
         <Route
           path="/"

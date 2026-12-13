@@ -1,0 +1,69 @@
+import { queryOptions } from '@tanstack/react-query';
+import type { InferResponseType } from 'hono/client';
+import type {
+  AddServiceUnit,
+  AddSubdistrict,
+  AddVillage,
+  CorrectServiceUnit,
+} from '@shared/schemas/master-data';
+import { masterDataClient, okBody } from '@/lib/api';
+
+export type MasterData = InferResponseType<(typeof masterDataClient)['index']['$get'], 200>;
+export type SubdistrictView = MasterData['subdistricts'][number];
+export type ServiceUnitView = MasterData['serviceUnits'][number];
+
+/** The server's refusal or failure code, so the screen can say what happened. */
+export class MasterDataRequestError extends Error {
+  constructor(readonly code: string | undefined) {
+    super(code ?? 'UNKNOWN');
+  }
+}
+
+const unwrap = <R extends { ok: boolean; json(): Promise<unknown> }>(response: R) =>
+  okBody(response, (code) => new MasterDataRequestError(code));
+
+export const masterDataQueryOptions = queryOptions({
+  queryKey: ['master-data'] as const,
+  retry: false,
+  queryFn: async () => unwrap(await masterDataClient.index.$get()),
+});
+
+export async function addSubdistrict(input: AddSubdistrict) {
+  return unwrap(await masterDataClient.subdistricts.$post({ json: input }));
+}
+
+export async function renameSubdistrict(code: string, name: string) {
+  return unwrap(
+    await masterDataClient.subdistricts[':code'].$put({ param: { code }, json: { name } }),
+  );
+}
+
+export async function addVillage(input: AddVillage) {
+  return unwrap(await masterDataClient.villages.$post({ json: input }));
+}
+
+export async function renameVillage(code: string, name: string) {
+  return unwrap(await masterDataClient.villages[':code'].$put({ param: { code }, json: { name } }));
+}
+
+export async function addServiceUnit(input: AddServiceUnit) {
+  return unwrap(await masterDataClient['service-units'].$post({ json: input }));
+}
+
+export async function correctServiceUnit(serviceUnitId: string, input: CorrectServiceUnit) {
+  return unwrap(
+    await masterDataClient['service-units'][':serviceUnitId'].$put({
+      param: { serviceUnitId },
+      json: input,
+    }),
+  );
+}
+
+export async function setServiceArea(serviceUnitId: string, villageCodes: string[]) {
+  return unwrap(
+    await masterDataClient['service-units'][':serviceUnitId']['service-area'].$put({
+      param: { serviceUnitId },
+      json: { villageCodes },
+    }),
+  );
+}

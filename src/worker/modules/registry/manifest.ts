@@ -1,16 +1,28 @@
+import { Hono } from 'hono';
 import { REGISTRY_MODULE } from '@shared/modules/registry';
+import type { AppEnv } from '../../platform/http/app-env';
 import type { BackendModuleManifest } from '../../platform/modules/manifest';
+import { masterDataRoutes } from './master-data/master-data-routes';
 
 /**
  * The Vulnerable Person Registry as the Core Module. It is subject to the same
  * activation as any other Module and starts Not Activated. Its tables, routes
- * and contracts arrive with its tickets (#12 onwards).
+ * and contracts arrive with its tickets: master data first (#9), then #12 onwards.
  */
 export const registryModule: BackendModuleManifest = {
   ...REGISTRY_MODULE,
   dependencies: [],
   publicContracts: [],
-  ownedTables: { prefix: 'registry_', tables: [] },
+  ownedTables: {
+    prefix: 'registry_',
+    tables: [
+      'registry_subdistrict',
+      'registry_village',
+      'registry_service_unit',
+      'registry_service_area_village',
+    ],
+  },
+  routes: new Hono<AppEnv>().route('/master-data', masterDataRoutes),
   permissions: { namespace: 'registry', actions: [] },
   eventSubscriptions: [],
   lifecycleHandlers: [],
