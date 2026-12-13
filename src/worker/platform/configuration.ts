@@ -17,9 +17,14 @@ export interface PlatformConfiguration {
   appEnv: string;
   auth: AuthConfiguration;
   geographicScope: GeographicScope;
+  /** The secret session-bound handles are sealed with (#12); a deployment secret, never a var. */
+  handleSecret: string;
   /** On unless a production deployment past the Real-Data Gate turns it off (ADR-0039, BEH-071). */
   syntheticDataLabel: boolean;
 }
+
+/** The shortest handle secret accepted: handles must not be forgeable (BEH-051). */
+const MIN_HANDLE_SECRET_LENGTH = 32;
 
 /** Reads deployment configuration. Anything missing or contradictory is a problem, never a default. */
 export function readConfiguration(
@@ -33,6 +38,12 @@ export function readConfiguration(
   const scope = readGeographicScope(env);
   if ('problem' in scope) return scope;
   const { geographicScope } = scope;
+  const handleSecret = text(env.HANDLE_SECRET);
+  if (!handleSecret || handleSecret.length < MIN_HANDLE_SECRET_LENGTH) {
+    return {
+      problem: `HANDLE_SECRET must be set, at least ${MIN_HANDLE_SECRET_LENGTH} characters`,
+    };
+  }
 
   if (env.AUTH_MODE === 'test') {
     // The test adapter exists for local runs and tests only (ADR-0020, BEH-027).
@@ -43,6 +54,7 @@ export function readConfiguration(
         appEnv,
         syntheticDataLabel,
         geographicScope,
+        handleSecret,
         auth: { mode: 'test', defaultIdentity: parseIdentity(text(env.TEST_IDENTITY)) },
       },
     };
@@ -58,6 +70,7 @@ export function readConfiguration(
         appEnv,
         syntheticDataLabel,
         geographicScope,
+        handleSecret,
         auth: { mode: 'access', teamDomain, audience },
       },
     };

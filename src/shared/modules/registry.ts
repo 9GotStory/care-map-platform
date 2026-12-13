@@ -15,3 +15,15 @@ export const REGISTRY_MASTER_DATA_PATH = '/master-data';
  * code, and the new version as the aggregate version. Nothing subscribes yet.
  */
 export const MASTER_DATA_CHANGED = { eventType: 'registry.master-data-changed', schemaVersion: 1 };
+
+/** Where the registry serves its Persons, under its Module path (#12). */
+export const REGISTRY_PEOPLE_PATH = '/people';
+
+/** Where the registry serves the master data registration chooses from (#12). */
+export const REGISTRY_REGISTRATION_OPTIONS_PATH = '/registration-options';
+
+/**
+ * The Domain Event written with every registration: the Person ID as the
+ * aggregate, version 1, and nothing else (BEH-063).
+ */
+export const PERSON_REGISTERED = { eventType: 'registry.person-registered', schemaVersion: 1 };
