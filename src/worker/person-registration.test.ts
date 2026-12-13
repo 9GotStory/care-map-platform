@@ -317,6 +317,7 @@ interface ListedPerson {
   handle: string;
   fullName: string;
   age: { years: number; basis: string } | null;
+  responsibleUnit: { kind: 'unassigned' } | { kind: 'unit'; serviceUnitId: string; name: string };
   village: { code: string; villageNumber: number; name: string };
 }
 
@@ -442,6 +443,28 @@ describe('the Primary Responsible Unit at registration (#1 stories 86, 87; ADR-0
     expect((await myPeople(UNIT_B)).map((person) => person.fullName)).toContain(
       'นางสมมติ สสอ.เลือกหน่วย',
     );
+  });
+
+  it('shows District Health Office Staff who is responsible for each listed Person, Unassigned included', async () => {
+    await register(DHO, {
+      ...minimum('นางสมมติ รายการสสอ.หน่วยบี'),
+      responsibleUnit: { kind: 'unit', serviceUnitId: UNIT_B_ID },
+    });
+    await register(DHO, {
+      ...minimum('นายสมมติ รายการสสอ.ไม่มีหน่วย'),
+      responsibleUnit: { kind: 'unassigned' },
+    });
+
+    const listed = await myPeople(DHO);
+    const unitOf = (fullName: string) =>
+      listed.find((person) => person.fullName === fullName)?.responsibleUnit;
+
+    expect(unitOf('นางสมมติ รายการสสอ.หน่วยบี')).toEqual({
+      kind: 'unit',
+      serviceUnitId: UNIT_B_ID,
+      name: 'สสช.ทดสอบบี',
+    });
+    expect(unitOf('นายสมมติ รายการสสอ.ไม่มีหน่วย')).toEqual({ kind: 'unassigned' });
   });
 
   it('asks District Health Office Staff to choose: the office is never the unit by default', async () => {

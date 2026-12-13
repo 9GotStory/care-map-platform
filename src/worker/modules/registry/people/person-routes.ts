@@ -69,6 +69,13 @@ const ageFrom = (row: PersonRow | ListedPersonRow, now: number) =>
   );
 
 /** The person page header (#1 story 92): who, how old, whose care, and both statuses apart. */
+/** The Primary Responsible Unit, or Unassigned: never blank, never a default (ADR-0007). */
+function responsibleUnitOf(row: { serviceUnitId: string | null; serviceUnitName: string | null }) {
+  return row.serviceUnitId === null
+    ? { kind: 'unassigned' as const }
+    : { kind: 'unit' as const, serviceUnitId: row.serviceUnitId, name: row.serviceUnitName ?? '' };
+}
+
 function personView(row: PersonRow, now: number) {
   return {
     fullName: row.fullName,
@@ -86,14 +93,7 @@ function personView(row: PersonRow, now: number) {
             asOf: row.recordedAgeAsOf,
             source: row.recordedAgeSource,
           },
-    responsibleUnit:
-      row.serviceUnitId === null
-        ? { kind: 'unassigned' as const }
-        : {
-            kind: 'unit' as const,
-            serviceUnitId: row.serviceUnitId,
-            name: row.serviceUnitName ?? '',
-          },
+    responsibleUnit: responsibleUnitOf(row),
     registrationStatus: row.registrationStatus,
     vitalStatus: row.vitalStatus,
   };
@@ -312,6 +312,7 @@ export const personRoutes = new Hono<AppEnv>()
           handle: await c.var.handles.issue('person', row.personId),
           fullName: row.fullName,
           age: ageFrom(row, now),
+          responsibleUnit: responsibleUnitOf(row),
           village: {
             code: row.villageCode,
             villageNumber: row.villageNumber,

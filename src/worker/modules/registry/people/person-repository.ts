@@ -176,6 +176,8 @@ export interface ListedPersonRow {
   birthDate: string | null;
   recordedAgeYears: number | null;
   recordedAgeAsOf: string | null;
+  serviceUnitId: string | null;
+  serviceUnitName: string | null;
   villageCode: string;
   villageNumber: number;
   villageName: string;
@@ -197,6 +199,7 @@ export async function listPeople(
       `SELECT p.person_id AS personId, i.full_name AS fullName,
               i.birth_date_precision AS birthDatePrecision, i.birth_date AS birthDate,
               ra.age_years AS recordedAgeYears, ra.as_of AS recordedAgeAsOf,
+              c.primary_service_unit_id AS serviceUnitId, u.name AS serviceUnitName,
               a.village_code AS villageCode, vi.village_number AS villageNumber,
               vv.name AS villageName
          FROM registry_person p ${CURRENT_FACTS}
