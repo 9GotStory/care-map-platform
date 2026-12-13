@@ -26,7 +26,7 @@ Load detailed Layer 3 playbooks and references only when the matching branch app
   - Use **`Synthetic Data` only** — zero real personal data, real identifiers, real endpoint URLs, or secrets in any file, test, fixture, commit, log, or UI screenshot.
   - Keep `.impeccable/` runtime artifacts and `playwright-cli` UI screenshots ignored and uncommitted (`DEC-023`).
   - This repository is disconnected from Cloudflare deployment: never run `wrangler deploy`, `--remote` D1 commands, or add deployment workflows.
-- **Runtime & zero-codegen boundaries:** Keep `src/client/`, `src/worker/`, and `src/shared/` strictly separated (`type { AppType }` import from `src/worker/app.ts` is allowed only inside `src/client/lib/api.ts`, enforced by `DEP-008`), React Router in Library mode, and Hono RPC (`hc<AppType>`) codegen-free.
+- **Runtime & zero-codegen boundaries:** Keep `src/client/`, `src/worker/`, and `src/shared/` strictly separated (no Worker runtime imports from `src/client/`, enforced by `DEP-008`; keep `type { AppType }` imports from `src/worker/app.ts` in `src/client/lib/api.ts` per `CODING_STANDARDS.md`), React Router in Library mode, and Hono RPC (`hc<AppType>`) codegen-free.
 - **Split Repository Contract (`ADR-0036`) & identical cross-agent PR / Ship contract:**
   - **Issues, Specs, Sub-Issues, Blocking Dependencies, Labels:** `9GotStory/care-map` only (always pass `--repo 9GotStory/care-map`; never file issues or create labels in `9GotStory/care-map-platform`, upstream starter templates, or `mattpocock/skills`; no `.scratch/` local issue fallback).
   - **Code, Branches, Pull Requests:** `9GotStory/care-map-platform` only; reference issues as `9GotStory/care-map#<n>`.
