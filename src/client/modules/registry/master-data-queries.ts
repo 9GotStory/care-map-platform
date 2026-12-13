@@ -4,7 +4,7 @@ import type {
   AddServiceUnit,
   AddSubdistrict,
   AddVillage,
-  CorrectServiceUnit,
+  ServiceUnitDetails,
 } from '@shared/schemas/master-data';
 import { masterDataClient, okBody } from '@/lib/api';
 
@@ -50,7 +50,7 @@ export async function addServiceUnit(input: AddServiceUnit) {
   return unwrap(await masterDataClient['service-units'].$post({ json: input }));
 }
 
-export async function correctServiceUnit(serviceUnitId: string, input: CorrectServiceUnit) {
+export async function correctServiceUnit(serviceUnitId: string, input: ServiceUnitDetails) {
   return unwrap(
     await masterDataClient['service-units'][':serviceUnitId'].$put({
       param: { serviceUnitId },

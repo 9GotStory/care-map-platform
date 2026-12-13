@@ -164,7 +164,7 @@ Distances are straight-line, computed by the author from coordinates the sources
 
   | Subdistrict | `tb_idn` |
   | --- | --- |
-  | บ้านหนุน (Ban Nun) | 540601 |
+  | บ้านหนุน (Ban Nun) | 980101 |
   | บ้านกลาง (Ban Klang) | 540602 |
   | ห้วยหม้าย (Huai Mai) | 540603 |
   | เตาปูน (Tao Pun) | 540604 |

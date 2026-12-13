@@ -7,7 +7,7 @@ Concise engineering standards enforced across this repository (used by contribut
 - **Strict TypeScript everywhere**: `strict: true`, `noUncheckedIndexedAccess: true`, `noUnusedLocals`, `noUnusedParameters`, `verbatimModuleSyntax: true`.
 - **No `any`**: prefer explicit types, `unknown` with Zod parsing, or inferred Hono RPC / D1 row types.
 - **Respect runtime boundaries** (enforced by ESLint + split `tsconfig.*.json`):
-  - `src/client/**` — browser/React only; may import `type { AppType }` from `src/worker/app.ts` only inside `src/client/lib/api.ts`.
+  - `src/client/**` — browser/React only; may import `type { AppType }`, and the route types a Module exports for its own Hono RPC client (such as `type { MasterDataRoutes }`), from `src/worker/app.ts` only inside `src/client/lib/api.ts`.
   - `src/worker/**` — Cloudflare Worker runtime only; never import React or browser DOM modules.
   - `src/shared/**` — runtime-agnostic Zod schemas and domain types only; never import `react`, `hono`, `client`, or `worker`.
 - **Keep `worker-configuration.d.ts` synced**: run `pnpm cf-typegen` after changing `wrangler.jsonc`.

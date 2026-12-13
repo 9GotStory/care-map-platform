@@ -1,7 +1,13 @@
+import { createExecutionContext, createScheduledController } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
+import { Hono } from 'hono';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { createApp, type AppDependencies } from './app';
+import { createApp, type AppDependencies, type AppEnv } from './app';
+import { MODULES } from './modules';
 import { registryModule } from './modules/registry/manifest';
+import type { BackendModuleManifest } from './platform/modules/manifest';
+import { createScheduledHandler } from './scheduled';
+import { exampleModule } from './test/example-module';
 import { seedAccount } from './test/accounts';
 import { activateModule } from './test/modules';
 
@@ -154,6 +160,27 @@ describe('the Geographic Scope in the deployment configuration (BEH-058)', () =>
   });
 });
 
+describe('master data while the registry is not Activated (BEH-008)', () => {
+  // Characterization: the registry's routes sit behind the Module activation gate.
+  it('is neither read nor changed', async () => {
+    const notActivated: AppDependencies = {
+      moduleStatuses: { read: async () => new Map([['registry', 'not_activated']]) },
+    };
+
+    const responses = await Promise.all([
+      createApp(notActivated).request(MASTER_DATA, { headers: ADMIN }, env),
+      send('POST', '/subdistricts', ADMIN, { code: '990150', name: 'ตำบลปิด' }, notActivated),
+    ]);
+
+    expect(responses.map((response) => response.status)).toEqual([403, 403]);
+    expect(await Promise.all(responses.map(errorCode))).toEqual([
+      'MODULE_NOT_ACTIVATED',
+      'MODULE_NOT_ACTIVATED',
+    ]);
+    expect(await subdistrict('990150')).toBeUndefined();
+  });
+});
+
 describe('subdistricts in the Geographic Scope', () => {
   it('lets a System Administrator add a subdistrict of the synthetic district', async () => {
     const added = await send('POST', '/subdistricts', ADMIN, {
@@ -206,6 +233,100 @@ describe('subdistricts in the Geographic Scope', () => {
 
     expect(response.status).toBe(404);
     expect(await errorCode(response)).toBe('SUBDISTRICT_NOT_FOUND');
+  });
+});
+
+describe('a malformed code in the address', () => {
+  it('is refused as invalid, recorded, and never written to the Audit Log as a target', async () => {
+    const responses = await Promise.all([
+      send('PUT', '/subdistricts/99-01', ADMIN, { name: 'ชื่อ' }),
+      send('PUT', '/villages/9901010X', ADMIN, { name: 'ชื่อ' }),
+      send('PUT', '/service-units/SU%20BAD', ADMIN, { name: 'ชื่อ', kind: 'hospital' }),
+      send('PUT', '/service-units/SU%20BAD/service-area', ADMIN, { villageCodes: [] }),
+      readHistory('village', '9901010X'),
+    ]);
+
+    expect(responses.map((response) => response.status)).toEqual([400, 400, 400, 400, 400]);
+    expect(await Promise.all(responses.map(errorCode))).toEqual(Array(5).fill('VALIDATION_ERROR'));
+    const targets = (await auditEntries({})).map((entry) => entry.targetReference);
+    expect(targets).not.toContain('99-01');
+    expect(targets).not.toContain('9901010X');
+    expect(targets).not.toContain('SU BAD');
+  });
+});
+
+interface Version {
+  version: number;
+  effectiveFrom: string;
+  recordedAt: string;
+  recordedBy: string;
+}
+
+function readHistory(entity: string, id: string) {
+  return createApp().request(`${MASTER_DATA}/history/${entity}/${id}`, { headers: ADMIN }, env);
+}
+
+async function history<T>(entity: string, id: string): Promise<(Version & T)[]> {
+  const response = await readHistory(entity, id);
+  expect(response.status).toBe(200);
+  return ((await response.json()) as { versions: (Version & T)[] }).versions;
+}
+
+describe('master data keeps its history: nothing is overwritten (#1, Owned data)', () => {
+  it('keeps each name a subdistrict has had, in order, with who recorded it and when', async () => {
+    await send('POST', '/subdistricts', ADMIN, { code: '990130', name: 'ชื่อแรก' });
+    await send('PUT', '/subdistricts/990130', ADMIN, { name: 'ชื่อที่สอง' });
+
+    const versions = await history<{ name: string }>('subdistrict', '990130');
+
+    expect(
+      versions.map(({ version, name, recordedBy }) => ({ version, name, recordedBy })),
+    ).toEqual([
+      { version: 1, name: 'ชื่อแรก', recordedBy: ADMIN_ID },
+      { version: 2, name: 'ชื่อที่สอง', recordedBy: ADMIN_ID },
+    ]);
+    expect(versions.every((found) => found.effectiveFrom === found.recordedAt)).toBe(true);
+    expect((await subdistrict('990130'))?.name).toBe('ชื่อที่สอง');
+  });
+
+  it('keeps each name and kind a Service Unit has had, and each Service Area it has covered', async () => {
+    await send('POST', '/subdistricts', ADMIN, { code: '990131', name: 'ตำบลประวัติ' });
+    await send('POST', '/villages', ADMIN, {
+      subdistrictCode: '990131',
+      villageNumber: 1,
+      name: 'บ้านประวัติ',
+    });
+    await send('POST', '/service-units', ADMIN, {
+      serviceUnitId: 'SU-SYN-31',
+      name: 'สสช.ประวัติ',
+      kind: 'community_health_station',
+    });
+    await send('PUT', '/service-units/SU-SYN-31', ADMIN, {
+      name: 'รพ.สต.ประวัติ',
+      kind: 'health_promoting_hospital',
+    });
+    await send('PUT', '/service-units/SU-SYN-31/service-area', ADMIN, {
+      villageCodes: ['99013101'],
+    });
+    await send('PUT', '/service-units/SU-SYN-31/service-area', ADMIN, { villageCodes: [] });
+
+    const unit = await history<{ name: string; kind: string }>('service-unit', 'SU-SYN-31');
+    expect(unit.map(({ version, name, kind }) => ({ version, name, kind }))).toEqual([
+      { version: 1, name: 'สสช.ประวัติ', kind: 'community_health_station' },
+      { version: 2, name: 'รพ.สต.ประวัติ', kind: 'health_promoting_hospital' },
+    ]);
+    const area = await history<{ villageCodes: string[] }>('service-area', 'SU-SYN-31');
+    expect(area.map(({ version, villageCodes }) => ({ version, villageCodes }))).toEqual([
+      { version: 1, villageCodes: ['99013101'] },
+      { version: 2, villageCodes: [] },
+    ]);
+  });
+
+  it('refuses the history of something not in master data', async () => {
+    const response = await readHistory('village', '99019999');
+
+    expect(response.status).toBe(404);
+    expect(await errorCode(response)).toBe('VILLAGE_NOT_FOUND');
   });
 });
 
@@ -438,16 +559,89 @@ describe('Service Areas', () => {
 describe('the Geographic Scope bounds master data (BEH-058)', () => {
   it('refuses a subdistrict outside the district the deployment serves, and records it', async () => {
     const response = await send('POST', '/subdistricts', ADMIN, {
-      code: '540601',
+      code: '980101',
       name: 'ตำบลนอกขอบเขต',
     });
 
     expect(response.status).toBe(422);
     expect(await errorCode(response)).toBe('OUTSIDE_GEOGRAPHIC_SCOPE');
-    const entries = await auditEntries({ targetReference: '540601' });
+    const entries = await auditEntries({ targetReference: '980101' });
     expect(entries.map((entry) => [entry.outcome, entry.reason])).toEqual([
       ['refused', 'OUTSIDE_GEOGRAPHIC_SCOPE'],
     ]);
+  });
+});
+
+/** A test-only Module that notes every master data change it hears of (OI-40). */
+const listener: BackendModuleManifest = {
+  ...exampleModule,
+  moduleId: 'listener',
+  ownedTables: { prefix: 'listener_', tables: ['listener_heard'] },
+  permissions: { namespace: 'listener', actions: [] },
+  routes: new Hono<AppEnv>().get('/heard', async (c) => {
+    const { results } = await c.env.DB.prepare(
+      'SELECT heard FROM listener_heard ORDER BY heard',
+    ).all<{ heard: string }>();
+    return c.json({ heard: results.map((row) => row.heard) });
+  }),
+  eventSubscriptions: [
+    {
+      eventType: 'registry.master-data-changed',
+      handle: async (event, { db }) => [
+        db
+          .prepare('INSERT INTO listener_heard (heard) VALUES (?)')
+          .bind(
+            `${String(event.payload.kind)} ${String(event.payload.id)} v${event.aggregateVersion}`,
+          ),
+      ],
+    },
+  ],
+};
+
+const withListener: AppDependencies = {
+  modules: [...MODULES, listener],
+  moduleStatuses: {
+    read: async () =>
+      new Map([
+        ['registry', 'activated'],
+        ['listener', 'activated'],
+      ]),
+  },
+};
+
+async function heard(): Promise<string[]> {
+  const response = await createApp(withListener).request(
+    `${BASE}/api/modules/listener/heard`,
+    { headers: ADMIN },
+    env,
+  );
+  return ((await response.json()) as { heard: string[] }).heard;
+}
+
+describe('a master data change is a Domain Event (ADR-0013)', () => {
+  beforeAll(async () => {
+    await env.DB.prepare('CREATE TABLE listener_heard (heard TEXT PRIMARY KEY)').run();
+  });
+
+  it('tells subscribing Modules which master data changed, and its new version', async () => {
+    await send(
+      'POST',
+      '/subdistricts',
+      ADMIN,
+      { code: '990140', name: 'ตำบลเหตุการณ์' },
+      withListener,
+    );
+    await send('PUT', '/subdistricts/990140', ADMIN, { name: 'ตำบลเหตุการณ์ใหม่' }, withListener);
+
+    await createScheduledHandler(withListener)(
+      createScheduledController(),
+      env,
+      createExecutionContext(),
+    );
+
+    expect(await heard()).toEqual(
+      expect.arrayContaining(['subdistrict 990140 v1', 'subdistrict 990140 v2']),
+    );
   });
 });
 

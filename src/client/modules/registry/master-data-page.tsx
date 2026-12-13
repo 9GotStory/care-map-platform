@@ -15,7 +15,11 @@ import {
   primaryButtonClass,
   secondaryButtonClass,
 } from '@/components/shell/form-controls';
-import { SERVICE_UNIT_KINDS, type ServiceUnitKind } from '@shared/schemas/master-data';
+import {
+  SERVICE_UNIT_KINDS,
+  serviceUnitKindSchema,
+  type ServiceUnitKind,
+} from '@shared/schemas/master-data';
 import { masterDataFailureText, SERVICE_UNIT_KIND_LABEL } from './master-data-labels';
 import {
   addServiceUnit,
@@ -227,7 +231,7 @@ function AddSubdistrictForm() {
       error={add.error}
       onSubmit={(form, element) =>
         add.mutate(
-          { code: String(form.get('code')).trim(), name: String(form.get('name')).trim() },
+          { code: textOf(form, 'code'), name: textOf(form, 'name') },
           { onSuccess: () => element.reset() },
         )
       }
@@ -274,7 +278,7 @@ function Renamable({
           setOpen(false);
         }}
         onSubmit={(form) =>
-          change.mutate(String(form.get('name')).trim(), { onSuccess: () => setOpen(false) })
+          change.mutate(textOf(form, 'name'), { onSuccess: () => setOpen(false) })
         }
       >
         <Field label="ชื่อใหม่" name="name" maxLength={100} defaultValue={current} />
@@ -310,7 +314,7 @@ function AddVillageForm({ subdistrict }: { subdistrict: SubdistrictView }) {
           {
             subdistrictCode: subdistrict.code,
             villageNumber: Number(form.get('villageNumber')),
-            name: String(form.get('name')).trim(),
+            name: textOf(form, 'name'),
           },
           { onSuccess: () => element.reset() },
         )
@@ -410,7 +414,11 @@ function KindField({ defaultValue }: { defaultValue?: ServiceUnitKind }) {
   );
 }
 
-const kindOf = (form: FormData) => String(form.get('kind')) as ServiceUnitKind;
+/** A field's text as typed, trimmed. */
+const textOf = (form: FormData, name: string) => String(form.get(name) ?? '').trim();
+
+/** The kind chosen; the select offers only the kinds, so anything else is a fault, not input. */
+const kindOf = (form: FormData): ServiceUnitKind => serviceUnitKindSchema.parse(form.get('kind'));
 
 function AddServiceUnitForm() {
   const add = useMasterDataChange(addServiceUnit);
@@ -423,8 +431,8 @@ function AddServiceUnitForm() {
       onSubmit={(form, element) =>
         add.mutate(
           {
-            serviceUnitId: String(form.get('serviceUnitId')).trim(),
-            name: String(form.get('name')).trim(),
+            serviceUnitId: textOf(form, 'serviceUnitId'),
+            name: textOf(form, 'name'),
             kind: kindOf(form),
           },
           { onSuccess: () => element.reset() },
@@ -459,10 +467,7 @@ function CorrectServiceUnitForm({ unit, onDone }: { unit: ServiceUnitView; onDon
       error={correct.error}
       onCancel={onDone}
       onSubmit={(form) =>
-        correct.mutate(
-          { name: String(form.get('name')).trim(), kind: kindOf(form) },
-          { onSuccess: onDone },
-        )
+        correct.mutate({ name: textOf(form, 'name'), kind: kindOf(form) }, { onSuccess: onDone })
       }
     >
       <Field label="ชื่อหน่วยบริการ" name="name" maxLength={100} defaultValue={unit.name} />
@@ -484,7 +489,7 @@ function ServiceAreaForm({
   subdistricts: MasterData['subdistricts'];
   onDone: () => void;
 }) {
-  const set = useMasterDataChange((villageCodes: string[]) =>
+  const saveArea = useMasterDataChange((villageCodes: string[]) =>
     setServiceArea(unit.serviceUnitId, villageCodes),
   );
   const covered = new Set(unit.serviceArea);
@@ -494,11 +499,11 @@ function ServiceAreaForm({
       submitLabel="บันทึกเขตรับผิดชอบ"
       titled
       takesFocus
-      pending={set.isPending}
-      error={set.error}
+      pending={saveArea.isPending}
+      error={saveArea.error}
       onCancel={onDone}
       onSubmit={(form) =>
-        set.mutate(form.getAll('villageCodes').map(String), { onSuccess: onDone })
+        saveArea.mutate(form.getAll('villageCodes').map(String), { onSuccess: onDone })
       }
     >
       <div className="w-full space-y-3">
@@ -515,7 +520,7 @@ function ServiceAreaForm({
                   defaultChecked={covered.has(village.code)}
                   className="size-5 accent-flood"
                 />
-                {`หมู่ ${village.villageNumber} ${village.name}`}
+                <span className="tabular-nums">{`หมู่ ${village.villageNumber}`}</span> {village.name}
               </label>
             ))}
           </fieldset>
@@ -572,7 +577,7 @@ function UnitsPanel({ data }: { data: MasterData }) {
                       {unit.serviceArea.length === 0 ? (
                         <span className="text-mute">ยังไม่กำหนด</span>
                       ) : (
-                        <span>{`${unit.serviceArea.length} หมู่บ้าน`}</span>
+                        <span className="tabular-nums">{`${unit.serviceArea.length} หมู่บ้าน`}</span>
                       )}
                       <button
                         type="button"

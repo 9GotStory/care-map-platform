@@ -176,7 +176,7 @@ describe('the master data screen', () => {
     renderAt('/master-data');
 
     const form = await screen.findByRole('form', { name: 'เพิ่มตำบล' });
-    await userEvent.type(within(form).getByLabelText('รหัสตำบล'), '540601');
+    await userEvent.type(within(form).getByLabelText('รหัสตำบล'), '980101');
     await userEvent.type(within(form).getByLabelText('ชื่อตำบล'), 'ตำบลนอกขอบเขต');
     await userEvent.click(within(form).getByRole('button', { name: 'เพิ่มตำบล' }));
 

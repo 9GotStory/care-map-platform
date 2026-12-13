@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { REGISTRY_MODULE } from '@shared/modules/registry';
+import { REGISTRY_MASTER_DATA_PATH, REGISTRY_MODULE } from '@shared/modules/registry';
 import type { AppEnv } from '../../platform/http/app-env';
 import type { BackendModuleManifest } from '../../platform/modules/manifest';
 import { masterDataRoutes } from './master-data/master-data-routes';
@@ -17,12 +17,16 @@ export const registryModule: BackendModuleManifest = {
     prefix: 'registry_',
     tables: [
       'registry_subdistrict',
+      'registry_subdistrict_version',
       'registry_village',
+      'registry_village_version',
       'registry_service_unit',
+      'registry_service_unit_version',
+      'registry_service_area_version',
       'registry_service_area_village',
     ],
   },
-  routes: new Hono<AppEnv>().route('/master-data', masterDataRoutes),
+  routes: new Hono<AppEnv>().route(REGISTRY_MASTER_DATA_PATH, masterDataRoutes),
   permissions: { namespace: 'registry', actions: [] },
   eventSubscriptions: [],
   lifecycleHandlers: [],

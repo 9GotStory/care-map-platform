@@ -17,6 +17,7 @@ const REFUSAL: Record<string, string> = {
   VILLAGE_NOT_FOUND: 'ไม่พบหมู่บ้านนี้ในข้อมูลหลัก',
   SERVICE_UNIT_EXISTS: 'มีหน่วยบริการรหัสนี้ในข้อมูลหลักแล้ว',
   SERVICE_UNIT_NOT_FOUND: 'ไม่พบหน่วยบริการนี้ในข้อมูลหลัก',
+  CHANGED_MEANWHILE: 'มีผู้แก้ไขรายการนี้ไปก่อนแล้ว ตรวจสอบข้อมูลล่าสุดแล้วลองใหม่',
   VALIDATION_ERROR: 'ข้อมูลไม่ครบหรือไม่ถูกต้อง',
   FORBIDDEN: 'บัญชีนี้ไม่มีสิทธิ์จัดการข้อมูลหลัก',
 };
