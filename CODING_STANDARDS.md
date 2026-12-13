@@ -22,7 +22,7 @@ Concise engineering standards enforced across this repository (used by contribut
 ## Cloudflare D1 & Migrations
 
 - **Parameterized Raw SQL only**: bind all dynamic values with `.bind(...)`; never interpolate user input into SQL strings.
-- **No ORM without an ADR**: do not add an ORM unless an accepted ADR supersedes `docs/adr/0002-raw-sql-wrangler-migrations.md`.
+- **No ORM without an ADR**: do not add an ORM unless an accepted ADR supersedes `docs/template/adr/0002-raw-sql-wrangler-migrations.md`.
 - **Expand-and-contract migrations**: keep `migrations/*.sql` additive and backward-compatible across deployments; never edit an already-applied migration.
 
 ## React Client, TanStack Query & shadcn/ui
@@ -31,6 +31,7 @@ Concise engineering standards enforced across this repository (used by contribut
 - **Server state in TanStack Query**: define reusable `queryOptions` and mutation hooks per feature under `src/client/features/<domain>/`.
 - **UI primitives**: place shadcn/ui primitives under `src/client/components/ui/` and add new ones via `pnpm dlx shadcn@latest add ...`.
 - **Accessible forms**: provide labels (`<label>` or `aria-label`), `role="alert"` for errors, and disable submit buttons while mutations are pending.
+- **Project design system**: honor the committed `DESIGN.md` (`ADR-0027`), `PRODUCT.md`, and `docs/design/` screen briefs (obtain explicit Product Owner approval before adding a new UI surface or deviating beyond approved tokens/briefs); keep `.impeccable/` runtime artifacts ignored across Git, ESLint, and Prettier (`DEC-023`); and keep all `playwright-cli` UI screenshot evidence `Synthetic Data`-only (`ADR-0018`) and uncommitted (`DEC-023`).
 
 ## Testing, Security & Git Hygiene
 
