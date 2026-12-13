@@ -39,6 +39,7 @@ import { checkDatabaseHealth } from './repositories/database-health';
 import { MODULES } from './modules';
 import { validateManifests, type BackendModuleManifest } from './platform/modules/manifest';
 import { requireActivated } from './platform/modules/activation-gate';
+import { ContractRefusal, provideContracts } from './platform/modules/public-contract';
 import { moduleActivationRoutes } from './platform/modules/module-activation-routes';
 import { currentStatuses, type ModuleStatusSource } from './platform/modules/module-status';
 import { d1ModuleStatusSource } from './platform/modules/module-status-repository';
@@ -190,6 +191,9 @@ export function createApp(overrides: AppDependencies = {}) {
         503,
       );
     }
+    if (err instanceof ContractRefusal) {
+      return c.json(errorBody(err.code, err.message), err.status);
+    }
     if (err instanceof ChangeRefusedError) {
       return c.json(errorBody(err.code, err.message), err.status);
     }
@@ -267,6 +271,7 @@ export function createApp(overrides: AppDependencies = {}) {
     if (!manifest.routes) continue;
     const gated = new Hono<AppEnv>()
       .use('*', requireActivated(manifest.moduleId, dependencies.moduleStatuses))
+      .use('*', provideContracts(manifest, dependencies.modules))
       .route('/', manifest.routes);
     apiRoutes.route(`/modules/${manifest.moduleId}`, gated);
   }

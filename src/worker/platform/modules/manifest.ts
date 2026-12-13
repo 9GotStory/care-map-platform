@@ -2,6 +2,7 @@ import type { Hono } from 'hono';
 import type { ModulePermissions } from '../authorization/authorization';
 import type { AppEnv } from '../http/app-env';
 import type { EventSubscription } from '../outbox/outbox';
+import type { PublicContractOffer } from './public-contract';
 
 /**
  * A Module's Processing Declaration (ADR-0010): why it uses personal data, on
@@ -37,8 +38,8 @@ export interface BackendModuleManifest {
   displayName: string;
   /** The Module IDs whose Public Contract this Module uses. */
   dependencies: readonly string[];
-  /** The Public Contracts this Module offers to the others. */
-  publicContracts: readonly string[];
+  /** The Public Contracts this Module offers to the others (ADR-0013). */
+  publicContracts: readonly PublicContractOffer[];
   /** Every table it owns starts with its prefix (ADR-0014). */
   ownedTables: { prefix: string; tables: readonly string[] };
   /** Served at `/api/modules/<moduleId>`, and only while the Module is Activated. */
@@ -58,10 +59,11 @@ export class ManifestError extends Error {}
 
 /** Checks the registered manifests together, before anything is served (ADR-0015, DEC-002). */
 export function validateManifests(manifests: readonly BackendModuleManifest[]): void {
-  const seen = new Set<string>();
-  for (const { moduleId } of manifests) {
+  const seen = new Map<string, BackendModuleManifest>();
+  for (const manifest of manifests) {
+    const { moduleId } = manifest;
     if (seen.has(moduleId)) throw new ManifestError(`Module ID ${moduleId} is registered twice`);
-    seen.add(moduleId);
+    seen.set(moduleId, manifest);
   }
   unique(manifests, 'table prefix', (manifest) => manifest.ownedTables.prefix);
   unique(manifests, 'permission namespace', (manifest) => manifest.permissions.namespace);
@@ -73,11 +75,19 @@ export function validateManifests(manifests: readonly BackendModuleManifest[]): 
         `${manifest.moduleId} declares the table ${stray} outside its prefix ${prefix}`,
       );
     }
-    const missing = manifest.dependencies.find((dependency) => !seen.has(dependency));
-    if (missing !== undefined) {
-      throw new ManifestError(
-        `${manifest.moduleId} depends on ${missing}, which is not registered`,
-      );
+    for (const dependency of manifest.dependencies) {
+      const offering = seen.get(dependency);
+      if (offering === undefined) {
+        throw new ManifestError(
+          `${manifest.moduleId} depends on ${dependency}, which is not registered`,
+        );
+      }
+      // A Module is used from outside only through its Public Contract (ADR-0013).
+      if (offering.publicContracts.length === 0) {
+        throw new ManifestError(
+          `${manifest.moduleId} depends on ${dependency}, which offers no Public Contract`,
+        );
+      }
     }
   }
 }

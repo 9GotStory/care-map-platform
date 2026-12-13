@@ -1,0 +1,153 @@
+import { createMiddleware } from 'hono/factory';
+import type { AuditLog } from '../audit/audit-log';
+import {
+  permissionsDeciding,
+  type AuthorizationContext,
+  type ModulePermissions,
+  type ProtectedField,
+} from '../authorization/authorization';
+import type { AppEnv } from '../http/app-env';
+import type { BackendModuleManifest } from './manifest';
+
+/**
+ * Public Contracts (ADR-0013): the synchronous queries and commands one Module
+ * offers the others, in-process and typed. The composition root hands a Module
+ * only the contracts of the Modules it names in its manifest's `dependencies`.
+ */
+
+/** What a contract is built from for one request of one calling Module. */
+export interface ContractRequest {
+  db: D1Database;
+  audit: AuditLog;
+  /** The calling Module: its refused calls are recorded under it. */
+  callerModuleId: string;
+  /** The permissions its manifest declares; a context decided on any others is refused. */
+  callerPermissions: ModulePermissions;
+  /** The context the central authorization service issued for this request, if any. */
+  currentContext(): AuthorizationContext | undefined;
+}
+
+/** A Public Contract a Module offers, built anew for each request. */
+export interface PublicContractOffer {
+  contractId: string;
+  provide(request: ContractRequest): unknown;
+}
+
+/** The Public Contracts one Module may use in this request. */
+export class PublicContracts {
+  constructor(
+    private readonly offers: ReadonlyMap<string, PublicContractOffer>,
+    private readonly request: ContractRequest,
+  ) {}
+
+  /** The contract, or an error: a Module may use only the contracts it declared a dependency on. */
+  get(contractId: string): unknown {
+    const offer = this.offers.get(contractId);
+    if (!offer) {
+      throw new Error(`${this.request.callerModuleId} has no dependency offering ${contractId}`);
+    }
+    return offer.provide(this.request);
+  }
+}
+
+/** Gives a Module's routes the contracts of the Modules it depends on. */
+export function provideContracts(
+  manifest: BackendModuleManifest,
+  manifests: readonly BackendModuleManifest[],
+) {
+  const offers = new Map<string, PublicContractOffer>();
+  for (const dependency of manifests.filter((m) => manifest.dependencies.includes(m.moduleId))) {
+    for (const offer of dependency.publicContracts) offers.set(offer.contractId, offer);
+  }
+  return createMiddleware<AppEnv>(async (c, next) => {
+    c.set(
+      'publicContracts',
+      new PublicContracts(offers, {
+        db: c.env.DB,
+        audit: c.var.audit,
+        callerModuleId: manifest.moduleId,
+        callerPermissions: manifest.permissions,
+        // Read when the call is made: the Module's own check sets it after this runs.
+        currentContext: () => c.get('authorization') as AuthorizationContext | undefined,
+      }),
+    );
+    await next();
+  });
+}
+
+/** A contract call the offering Module refused; it was recorded before this was thrown. */
+export class ContractRefusal extends Error {
+  constructor(
+    readonly code: 'FORBIDDEN' | 'INVALID_CONTRACT_QUERY',
+    message: string,
+    readonly status: 400 | 403,
+  ) {
+    super(message);
+  }
+}
+
+/** One call of a contract: what it is recorded as, and the protected fields it reads. */
+export interface ContractCall {
+  action: string;
+  fields: readonly ProtectedField[];
+}
+
+type ContextRefusal =
+  | 'NO_AUTHORIZATION_CONTEXT'
+  | 'CONTEXT_FOR_ANOTHER_MODULE'
+  | 'CONTEXT_FROM_ANOTHER_REQUEST'
+  | 'FIELDS_NOT_COVERED';
+
+/** Why a context does not authorize this call, or undefined when it does. */
+function refusalOf(
+  request: ContractRequest,
+  call: ContractCall,
+  context: AuthorizationContext | undefined,
+): ContextRefusal | undefined {
+  const permissions = permissionsDeciding(context);
+  // Only a context the central authorization service issued counts (BEH-062).
+  if (context === undefined || permissions === undefined) return 'NO_AUTHORIZATION_CONTEXT';
+  // Decided on the calling Module's declared permissions, not another's or made-up ones.
+  if (permissions !== request.callerPermissions) return 'CONTEXT_FOR_ANOTHER_MODULE';
+  // Issued for this request: a context kept from another user's request reaches nothing.
+  if (context !== request.currentContext()) return 'CONTEXT_FROM_ANOTHER_REQUEST';
+  // The whole call is refused, never trimmed to the fields that happen to be covered.
+  if (call.fields.some((field) => !context.fields.includes(field))) return 'FIELDS_NOT_COVERED';
+  return undefined;
+}
+
+async function recordRefusal(request: ContractRequest, call: ContractCall, reason: string) {
+  await request.audit.record({
+    moduleId: request.callerModuleId,
+    action: call.action,
+    outcome: 'refused',
+    reason,
+  });
+}
+
+/**
+ * The context a contract call carries, once checked: issued by the central
+ * authorization service for this request, on the calling Module's declared
+ * permissions, covering every field the call reads. A refusal is recorded in
+ * the Audit Log under the calling Module, then thrown.
+ */
+export async function checkedContext(
+  request: ContractRequest,
+  call: ContractCall,
+  context: AuthorizationContext | undefined,
+): Promise<AuthorizationContext> {
+  const reason = refusalOf(request, call, context);
+  if (context !== undefined && reason === undefined) return context;
+  await recordRefusal(request, call, reason ?? 'NO_AUTHORIZATION_CONTEXT');
+  throw new ContractRefusal('FORBIDDEN', 'This call is not authorized', 403);
+}
+
+/** Refuses, and records, a query outside the bounds the contract serves. */
+export async function refuseQuery(request: ContractRequest, call: ContractCall): Promise<never> {
+  await recordRefusal(request, call, 'INVALID_CONTRACT_QUERY');
+  throw new ContractRefusal(
+    'INVALID_CONTRACT_QUERY',
+    'This query is outside what the contract serves',
+    400,
+  );
+}

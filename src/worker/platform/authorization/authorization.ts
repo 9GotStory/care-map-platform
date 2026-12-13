@@ -31,8 +31,33 @@ export interface AuthorizationRequest {
   fields?: readonly ProtectedField[];
 }
 
+/**
+ * A decision of this service, carried by every Public Contract call (ADR-0009,
+ * ADR-0013): which Module's action was allowed, for which fields, over whose
+ * Persons. Only this service makes one.
+ */
+export interface AuthorizationContext {
+  readonly namespace: string;
+  readonly action: string;
+  readonly fields: readonly ProtectedField[];
+  readonly organizationScope: OrganizationScope;
+}
+
+/**
+ * The contexts this service made, each with the permissions it was decided on.
+ * A copy, or one made up elsewhere, is not among them.
+ */
+const ISSUED = new WeakMap<AuthorizationContext, ModulePermissions>();
+
+/** The permissions a context was decided on, if this service issued it (BEH-062). */
+export const permissionsDeciding = (value: unknown): ModulePermissions | undefined =>
+  typeof value === 'object' && value !== null
+    ? ISSUED.get(value as AuthorizationContext)
+    : undefined;
+
 export type AuthorizationDecision =
-  { allowed: true; organizationScope: OrganizationScope } | { allowed: false };
+  | { allowed: true; organizationScope: OrganizationScope; context: AuthorizationContext }
+  | { allowed: false };
 
 const DENIED: AuthorizationDecision = { allowed: false };
 
@@ -72,13 +97,27 @@ export function authorize(
     .map(personsReachedBy)
     .filter((scope) => scope !== undefined);
   if (scopes.length === 0) return DENIED;
-  if (scopes.some((scope) => scope.kind === 'geographic-scope')) {
-    return { allowed: true, organizationScope: { kind: 'geographic-scope' } };
-  }
-  const serviceUnitIds = [
-    ...new Set(
-      scopes.flatMap((scope) => (scope.kind === 'service-units' ? scope.serviceUnitIds : [])),
-    ),
-  ];
-  return { allowed: true, organizationScope: { kind: 'service-units', serviceUnitIds } };
+  // Frozen all the way down: a Module that holds the context cannot widen it.
+  const organizationScope: OrganizationScope = Object.freeze(
+    scopes.some((scope) => scope.kind === 'geographic-scope')
+      ? { kind: 'geographic-scope' }
+      : {
+          kind: 'service-units',
+          serviceUnitIds: Object.freeze([
+            ...new Set(
+              scopes.flatMap((scope) =>
+                scope.kind === 'service-units' ? scope.serviceUnitIds : [],
+              ),
+            ),
+          ]),
+        },
+  );
+  const context: AuthorizationContext = Object.freeze({
+    namespace: permissions.namespace,
+    action,
+    fields: Object.freeze([...fields]),
+    organizationScope,
+  });
+  ISSUED.set(context, permissions);
+  return { allowed: true, organizationScope, context };
 }
