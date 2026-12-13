@@ -8,8 +8,19 @@ import type {
   Sex,
   VitalStatus,
 } from '@shared/schemas/person';
+import type { VulnerabilityGroup } from '@shared/modules/adl-criteria';
 import type { OrganizationScope } from '../../../platform/authorization/authorization';
-import type { PageRequest, PersonIdPage, PersonState } from '../public-contract';
+import type {
+  CurrentMembership,
+  PageRequest,
+  PersonDwelling,
+  PersonIdPage,
+  PersonMemberships,
+  PersonResponsibleUnit,
+  PersonState,
+  PersonStatuses,
+  PrimaryResponsibleUnit,
+} from '../public-contract';
 
 /**
  * The registry's Persons (#12): registration writes, and reads with the
@@ -36,12 +47,16 @@ export function inScope(scope: OrganizationScope): { sql: string; binds: unknown
 const latest = (table: string, alias: string, key = 'person_id') =>
   `${alias}.version = (SELECT MAX(version) FROM ${table} WHERE ${key} = ${alias}.${key})`;
 
+/** The current Care Responsibility `c` of the Person `p`: the Organization Scope is applied on it. */
+const CURRENT_RESPONSIBILITY = `
+  JOIN registry_care_responsibility_version c
+    ON c.person_id = p.person_id AND ${latest('registry_care_responsibility_version', 'c')}`;
+
 /** The latest version of each fact a person page header shows, joined on the Person `p`. */
 const CURRENT_FACTS = `
   JOIN registry_person_identity_version i
     ON i.person_id = p.person_id AND ${latest('registry_person_identity_version', 'i')}
-  JOIN registry_care_responsibility_version c
-    ON c.person_id = p.person_id AND ${latest('registry_care_responsibility_version', 'c')}
+  ${CURRENT_RESPONSIBILITY}
   JOIN registry_registration_status_version r
     ON r.person_id = p.person_id AND ${latest('registry_registration_status_version', 'r')}
   JOIN registry_vital_status_version v
@@ -51,6 +66,20 @@ const CURRENT_FACTS = `
    AND ${latest('registry_service_unit_version', 'u', 'service_unit_id')}
   LEFT JOIN registry_recorded_age_version ra
     ON ra.person_id = p.person_id AND ${latest('registry_recorded_age_version', 'ra')}`;
+
+/**
+ * The Dwelling of the Person `p`'s Primary Residence `res`: its current address
+ * `a`, and the village `vi` named in it with its current name `vv`.
+ */
+const PRIMARY_DWELLING = `
+  JOIN registry_residence_version res
+    ON res.person_id = p.person_id AND ${latest('registry_residence_version', 'res')}
+  JOIN registry_dwelling_address_version a
+    ON a.dwelling_id = res.dwelling_id
+   AND ${latest('registry_dwelling_address_version', 'a', 'dwelling_id')}
+  JOIN registry_village vi ON vi.code = a.village_code
+  JOIN registry_village_version vv
+    ON vv.code = a.village_code AND ${latest('registry_village_version', 'vv', 'code')}`;
 
 export interface PersonRow {
   personId: string;
@@ -203,15 +232,7 @@ export async function listPeople(
               c.primary_service_unit_id AS serviceUnitId, u.name AS serviceUnitName,
               a.village_code AS villageCode, vi.village_number AS villageNumber,
               vv.name AS villageName
-         FROM registry_person p ${CURRENT_FACTS}
-         JOIN registry_residence_version res
-           ON res.person_id = p.person_id AND ${latest('registry_residence_version', 'res')}
-         JOIN registry_dwelling_address_version a
-           ON a.dwelling_id = res.dwelling_id
-          AND ${latest('registry_dwelling_address_version', 'a', 'dwelling_id')}
-         JOIN registry_village vi ON vi.code = a.village_code
-         JOIN registry_village_version vv
-           ON vv.code = a.village_code AND ${latest('registry_village_version', 'vv', 'code')}
+         FROM registry_person p ${CURRENT_FACTS} ${PRIMARY_DWELLING}
         WHERE r.status = 'active' AND v.status <> 'deceased' AND ${condition.sql}
         ORDER BY i.full_name, p.person_id
         LIMIT ? OFFSET ?`,
@@ -230,7 +251,7 @@ export interface Registration {
   /** The Primary Responsible Unit, or null for Unassigned. */
   serviceUnitId: string | null;
   criteriaVersion: string;
-  vulnerabilityGroup: 'bed_bound' | 'home_bound';
+  vulnerabilityGroup: VulnerabilityGroup;
   recorded: Recorded;
 }
 
@@ -379,12 +400,7 @@ export async function personIdsInVillages(
   const { results } = await db
     .prepare(
       `SELECT p.person_id AS personId
-         FROM registry_person p ${CURRENT_FACTS}
-         JOIN registry_residence_version res
-           ON res.person_id = p.person_id AND ${latest('registry_residence_version', 'res')}
-         JOIN registry_dwelling_address_version a
-           ON a.dwelling_id = res.dwelling_id
-          AND ${latest('registry_dwelling_address_version', 'a', 'dwelling_id')}
+         FROM registry_person p ${CURRENT_FACTS} ${PRIMARY_DWELLING}
         WHERE r.status = 'active' AND v.status <> 'deceased'
           AND a.village_code IN (SELECT value FROM json_each(?))
           AND ${condition.sql}
@@ -409,7 +425,7 @@ export async function personIdsInVillages(
  * in scope (Public Contract, Person exists and is in an allowed state), in one
  * query. A Person outside the scope is left out, as one who never existed is.
  */
-export async function personStatesIn(
+export async function personStatesOf(
   db: D1Database,
   scope: OrganizationScope,
   personIds: readonly string[],
@@ -425,4 +441,218 @@ export async function personStatesIn(
     .bind(JSON.stringify(personIds), ...condition.binds)
     .all<PersonState>();
   return results;
+}
+
+/**
+ * The Primary Responsible Unit, or Unassigned: a missing unit is never shown as a
+ * blank one or a default (ADR-0007).
+ */
+export function responsibleUnitOf(row: {
+  serviceUnitId: string | null;
+  serviceUnitName: string | null;
+}): PrimaryResponsibleUnit {
+  return row.serviceUnitId === null
+    ? { kind: 'unassigned' }
+    : { kind: 'unit', serviceUnitId: row.serviceUnitId, name: row.serviceUnitName ?? '' };
+}
+
+/** The SQL condition that keeps a batched query to these Persons, of those in scope. */
+function inBatch(scope: OrganizationScope, personIds: readonly string[]) {
+  const condition = inScope(scope);
+  return {
+    sql: `p.person_id IN (SELECT value FROM json_each(?)) AND ${condition.sql}`,
+    binds: [JSON.stringify(personIds), ...condition.binds],
+  };
+}
+
+/** What the Public Contract's Person summary is made from, for one Person. */
+export interface SummaryRow {
+  personId: string;
+  fullName: string;
+  birthDatePrecision: DateOfBirth['precision'];
+  birthDate: string | null;
+  recordedAgeYears: number | null;
+  recordedAgeAsOf: string | null;
+  villageCode: string;
+  villageNumber: number;
+  villageName: string;
+  totalScore: number | null;
+  criteriaVersion: string | null;
+  registrationStatus: RegistrationStatus;
+  vitalStatus: VitalStatus;
+}
+
+/**
+ * What the registry holds of each of these Persons in scope for a Person summary:
+ * identity, the village of the Primary Residence, the Current Assessment and both
+ * statuses, in one query.
+ */
+export async function summariesOf(
+  db: D1Database,
+  scope: OrganizationScope,
+  personIds: readonly string[],
+): Promise<SummaryRow[]> {
+  if (personIds.length === 0) return [];
+  const batch = inBatch(scope, personIds);
+  const { results } = await db
+    .prepare(
+      `SELECT p.person_id AS personId, i.full_name AS fullName,
+              i.birth_date_precision AS birthDatePrecision, i.birth_date AS birthDate,
+              ra.age_years AS recordedAgeYears, ra.as_of AS recordedAgeAsOf,
+              a.village_code AS villageCode, vi.village_number AS villageNumber,
+              vv.name AS villageName,
+              ca.total_score AS totalScore, ca.criteria_version AS criteriaVersion,
+              r.status AS registrationStatus, v.status AS vitalStatus
+         FROM registry_person p ${CURRENT_FACTS} ${PRIMARY_DWELLING}
+         -- The Current Assessment: the one carried out last (GLOSSARY).
+         LEFT JOIN registry_adl_assessment ca
+           ON ca.assessment_id = (SELECT assessment_id FROM registry_adl_assessment
+                                   WHERE person_id = p.person_id
+                                   ORDER BY carried_out_on DESC, recorded_at DESC LIMIT 1)
+        WHERE ${batch.sql}`,
+    )
+    .bind(...batch.binds)
+    .all<SummaryRow>();
+  return results;
+}
+
+/**
+ * The Dwelling of each of these Persons' Primary Residence, of those in scope
+ * (Public Contract, Dwelling and location), in one query.
+ */
+export async function dwellingsOf(
+  db: D1Database,
+  scope: OrganizationScope,
+  personIds: readonly string[],
+): Promise<PersonDwelling[]> {
+  if (personIds.length === 0) return [];
+  const batch = inBatch(scope, personIds);
+  const { results } = await db
+    .prepare(
+      `SELECT p.person_id AS personId, a.dwelling_id AS dwellingId,
+              a.house_number AS houseNumber, a.village_code AS villageCode,
+              vi.village_number AS villageNumber, vv.name AS villageName,
+              vi.subdistrict_code AS subdistrictCode, sv.name AS subdistrictName,
+              a.location_state AS locationState
+         FROM registry_person p ${CURRENT_RESPONSIBILITY} ${PRIMARY_DWELLING}
+         JOIN registry_subdistrict_version sv
+           ON sv.code = vi.subdistrict_code
+          AND ${latest('registry_subdistrict_version', 'sv', 'code')}
+        WHERE ${batch.sql}`,
+    )
+    .bind(...batch.binds)
+    .all<PersonDwelling>();
+  return results;
+}
+
+/**
+ * The Primary Responsible Unit of each of these Persons in scope, or Unassigned
+ * (Public Contract, Primary Responsible Unit), in one query.
+ */
+export async function responsibleUnitsOf(
+  db: D1Database,
+  scope: OrganizationScope,
+  personIds: readonly string[],
+): Promise<PersonResponsibleUnit[]> {
+  if (personIds.length === 0) return [];
+  const batch = inBatch(scope, personIds);
+  const { results } = await db
+    .prepare(
+      `SELECT p.person_id AS personId,
+              c.primary_service_unit_id AS serviceUnitId, u.name AS serviceUnitName
+         FROM registry_person p ${CURRENT_FACTS}
+        WHERE ${batch.sql}`,
+    )
+    .bind(...batch.binds)
+    .all<Pick<PersonRow, 'personId' | 'serviceUnitId' | 'serviceUnitName'>>();
+  return results.map((row) => ({
+    personId: row.personId,
+    responsibleUnit: responsibleUnitOf(row),
+  }));
+}
+
+/**
+ * The Vulnerability Memberships each of these Persons in scope holds now
+ * (Public Contract, memberships), in one query. A Person in scope who holds
+ * none is answered with none, not left out.
+ */
+export async function membershipsOf(
+  db: D1Database,
+  scope: OrganizationScope,
+  personIds: readonly string[],
+): Promise<PersonMemberships[]> {
+  if (personIds.length === 0) return [];
+  const batch = inBatch(scope, personIds);
+  const { results } = await db
+    .prepare(
+      `SELECT p.person_id AS personId, m.vulnerability_group AS vulnerabilityGroup,
+              -- When it began: the first version since it last ended, not the latest change.
+              (SELECT MIN(b.effective_from) FROM registry_vulnerability_membership_version b
+                WHERE b.person_id = m.person_id AND b.vulnerability_group = m.vulnerability_group
+                  AND b.version > COALESCE(
+                    (SELECT MAX(e.version) FROM registry_vulnerability_membership_version e
+                      WHERE e.person_id = m.person_id
+                        AND e.vulnerability_group = m.vulnerability_group
+                        AND e.state = 'ended'), 0)) AS since
+         FROM registry_person p ${CURRENT_RESPONSIBILITY}
+         LEFT JOIN registry_vulnerability_membership_version m
+           ON m.person_id = p.person_id AND m.state = 'member'
+          AND m.version = (SELECT MAX(version) FROM registry_vulnerability_membership_version
+                            WHERE person_id = m.person_id
+                              AND vulnerability_group = m.vulnerability_group)
+        WHERE ${batch.sql}
+        ORDER BY p.person_id, m.vulnerability_group`,
+    )
+    .bind(...batch.binds)
+    .all<{ personId: string } & { [K in keyof CurrentMembership]: CurrentMembership[K] | null }>();
+  const byPerson = new Map<string, CurrentMembership[]>();
+  for (const { personId, vulnerabilityGroup, since } of results) {
+    const memberships = byPerson.get(personId) ?? [];
+    if (vulnerabilityGroup !== null && since !== null) {
+      memberships.push({ vulnerabilityGroup, since });
+    }
+    byPerson.set(personId, memberships);
+  }
+  return [...byPerson].map(([personId, memberships]) => ({ personId, memberships }));
+}
+
+/**
+ * The latest Registration Status and Vital Status of each of these Persons in
+ * scope, with when each took effect (Public Contract, latest Vital Status and
+ * Registration Status), in one query.
+ */
+export async function latestStatusesOf(
+  db: D1Database,
+  scope: OrganizationScope,
+  personIds: readonly string[],
+): Promise<PersonStatuses[]> {
+  if (personIds.length === 0) return [];
+  const batch = inBatch(scope, personIds);
+  const { results } = await db
+    .prepare(
+      `SELECT p.person_id AS personId,
+              r.status AS registrationStatus, r.reason AS registrationReason,
+              r.effective_from AS registrationFrom,
+              v.status AS vitalStatus, v.effective_from AS vitalFrom
+         FROM registry_person p ${CURRENT_FACTS}
+        WHERE ${batch.sql}`,
+    )
+    .bind(...batch.binds)
+    .all<{
+      personId: string;
+      registrationStatus: RegistrationStatus;
+      registrationReason: string | null;
+      registrationFrom: string;
+      vitalStatus: VitalStatus;
+      vitalFrom: string;
+    }>();
+  return results.map((row) => ({
+    personId: row.personId,
+    registrationStatus: {
+      status: row.registrationStatus,
+      reason: row.registrationReason,
+      effectiveFrom: row.registrationFrom,
+    },
+    vitalStatus: { status: row.vitalStatus, effectiveFrom: row.vitalFrom },
+  }));
 }

@@ -4,10 +4,15 @@ import { requirePermission } from '../platform/authorization/require-permission'
 import type {
   AuthorizationContext,
   ModulePermissions,
+  ProtectedField,
 } from '../platform/authorization/authorization';
-import type { AppEnv } from '../platform/http/app-env';
+import { errorBody, type AppEnv } from '../platform/http/app-env';
 import type { BackendModuleManifest } from '../platform/modules/manifest';
-import { registryContractOf } from '../modules/registry/public-contract';
+import {
+  registryContractOf,
+  type PersonBatch,
+  type RegistryContract,
+} from '../modules/registry/public-contract';
 
 /** Its own actions, in its own namespace: registry access grants none of them (#1 story 17). */
 const EXAMPLE_PERMISSIONS: ModulePermissions = {
@@ -19,13 +24,12 @@ const EXAMPLE_PERMISSIONS: ModulePermissions = {
   },
 };
 
+const ALL_FIELDS: readonly ProtectedField[] = ['identity', 'residence', 'care', 'health'];
+
+const LOOKUP_ACTION = { moduleId: 'example', action: 'person.lookup' };
+
 /** The example Module's own check, before any registry call, for the fields its calls read. */
-const lookup = requirePermission(
-  EXAMPLE_PERMISSIONS,
-  'person.lookup',
-  { moduleId: 'example', action: 'person.lookup' },
-  ['identity', 'residence'],
-);
+const lookup = requirePermission(EXAMPLE_PERMISSIONS, 'person.lookup', LOOKUP_ACTION, ALL_FIELDS);
 
 const NOTHING = { villageCodes: [], page: { number: 1, size: 1 } };
 
@@ -39,7 +43,41 @@ const UNDECLARED_PERMISSIONS: ModulePermissions = {
   roleGrants: { service_unit_staff: ['person.lookup'] },
 };
 
-const LOOKUP_ACTION = { moduleId: 'example', action: 'person.lookup' };
+/** A batched query of the contract, answering with rows that each name their Person. */
+type BatchedQuery = (
+  context: AuthorizationContext,
+  query: PersonBatch,
+) => Promise<{ personId: string }[]>;
+
+/**
+ * Each call of the contract the example Module makes, by the name its routes take:
+ * a protected field the call reads, and for a batched query, the query.
+ */
+const CALLS: Record<
+  string,
+  { field: ProtectedField; batched?: (contract: RegistryContract) => BatchedQuery }
+> = {
+  area: { field: 'residence' },
+  states: { field: 'identity', batched: (contract) => contract.personStates },
+  summaries: { field: 'health', batched: (contract) => contract.personSummaries },
+  dwellings: { field: 'residence', batched: (contract) => contract.dwellings },
+  'responsible-units': { field: 'care', batched: (contract) => contract.responsibleUnits },
+  memberships: { field: 'health', batched: (contract) => contract.memberships },
+  statuses: { field: 'identity', batched: (contract) => contract.latestStatuses },
+};
+
+/** For each call, a check that issues a context with every field but one that call reads. */
+const UNCOVERED_FIELD_CHECKS = Object.fromEntries(
+  Object.entries(CALLS).map(([call, { field }]) => [
+    call,
+    requirePermission(
+      EXAMPLE_PERMISSIONS,
+      'person.lookup',
+      LOOKUP_ACTION,
+      ALL_FIELDS.filter((covered) => covered !== field),
+    ),
+  ]),
+);
 
 /** The check each refused case passes before its call, so that only the contract can refuse it. */
 const REFUSED_CASE_CHECKS = {
@@ -62,25 +100,14 @@ const REFUSED_CASE_CHECKS = {
     LOOKUP_ACTION,
     ['identity', 'residence'],
   ),
-  // Each call is given a context without the one field it reads.
-  'uncovered-fields-area': requirePermission(EXAMPLE_PERMISSIONS, 'person.lookup', LOOKUP_ACTION, [
-    'identity',
-  ]),
-  'uncovered-fields-states': requirePermission(
-    EXAMPLE_PERMISSIONS,
-    'person.lookup',
-    LOOKUP_ACTION,
-    ['residence'],
-  ),
 } as const;
 
 const refusedCaseCheck = createMiddleware<AppEnv>(async (c, next) => {
-  const key =
+  const check =
     c.req.param('case') === 'uncovered-fields'
-      ? `uncovered-fields-${c.req.query('call')}`
-      : c.req.param('case');
-  const check = REFUSED_CASE_CHECKS[key as keyof typeof REFUSED_CASE_CHECKS];
-  if (!check) return c.json({ error: 'no such case' }, 404);
+      ? UNCOVERED_FIELD_CHECKS[c.req.query('call') ?? '']
+      : REFUSED_CASE_CHECKS[c.req.param('case') as keyof typeof REFUSED_CASE_CHECKS];
+  if (!check) return c.json(errorBody('NOT_FOUND', 'No such refused case'), 404);
   return check(c, next);
 });
 
@@ -98,11 +125,14 @@ function contextFor(c: Context<AppEnv>): AuthorizationContext {
   }
 }
 
-/** Makes the call the request names, `area` or `states`, with this context. */
+/** Makes the call the request names, `area` or a batched query, with this context. */
 async function callWith(c: Context<AppEnv>, context: AuthorizationContext) {
   const contract = registryContractOf(c);
-  if (c.req.query('call') === 'states') return contract.personStates(context, { personIds: [] });
-  return contract.personsByArea(context, NOTHING);
+  const call = c.req.query('call') ?? '';
+  if (call === 'area') return contract.personsByArea(context, NOTHING);
+  const query = CALLS[call]?.batched;
+  if (!query) throw new Error(`The example Module makes no ${call} call`);
+  return query(contract)(context, { personIds: [] });
 }
 
 /**
@@ -144,26 +174,21 @@ export const exampleModule: BackendModuleManifest = {
       }),
       (c) => c.json({ people: [] }),
     )
-    .get('/people/states', lookup, async (c) => {
+    .get('/people/batch/:query', lookup, async (c) => {
+      const query = CALLS[c.req.param('query')]?.batched;
+      if (!query) return c.json(errorBody('NOT_FOUND', 'No such batched query'), 404);
       const handles = (c.req.query('handles') ?? '').split(',').filter(Boolean);
       const personIds = await Promise.all(
         handles.map((handle) => c.var.handles.resolve('person', handle)),
       );
-      const states = await registryContractOf(c).personStates(c.var.authorization, {
+      const rows = await query(registryContractOf(c))(c.var.authorization, {
         personIds: personIds.filter((id): id is string => id !== null),
       });
-      const byId = new Map(states.map((state) => [state.personId, state]));
+      const byId = new Map(rows.map(({ personId, ...row }) => [personId, row]));
       return c.json({
-        states: handles.map((handle, index) => {
-          const state = byId.get(personIds[index] ?? '');
-          return state
-            ? {
-                handle,
-                found: true,
-                registrationStatus: state.registrationStatus,
-                vitalStatus: state.vitalStatus,
-              }
-            : { handle, found: false };
+        results: handles.flatMap((handle, index) => {
+          const row = byId.get(personIds[index] ?? '');
+          return row ? [{ handle, ...row }] : [];
         }),
       });
     })

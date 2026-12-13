@@ -25,6 +25,8 @@ export interface ContractRequest {
   callerPermissions: ModulePermissions;
   /** The context the central authorization service issued for this request, if any. */
   currentContext(): AuthorizationContext | undefined;
+  /** The request's clock, for what is worked out as of today, such as an age. */
+  now(): number;
 }
 
 /** A Public Contract a Module offers, built anew for each request. */
@@ -69,6 +71,7 @@ export function provideContracts(
         callerPermissions: manifest.permissions,
         // Read when the call is made: the Module's own check sets it after this runs.
         currentContext: () => c.get('authorization') as AuthorizationContext | undefined,
+        now: () => c.var.now(),
       }),
     );
     await next();
