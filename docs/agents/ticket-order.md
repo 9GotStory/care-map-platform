@@ -31,35 +31,34 @@ gh issue view <n> --repo 9GotStory/care-map --json blockedBy \
 
 A ticket's **wave** is 0 when it has no open blocker, and otherwise one more than its highest-wave blocker. Tickets in one wave do not block each other.
 
-## Snapshot (2026-12-13, recomputed live after `#96` and `Spec #91` closed)
+## Snapshot (2026-12-13, recomputed live after `#9` closed)
 
-Live query against `9GotStory/care-map` (`78` open issues total: `4` open Specs `#1`–`#4`; `53` V1 feature tickets under `Specs #1–#4`; `8` `ready-for-agent` fix-up tickets; `13` `needs-triage` follow-ups).
+Live query against `9GotStory/care-map` (`81` open issues total: `4` open Specs `#1`–`#4`; `52` V1 feature tickets under `Specs #1–#4`; `8` `ready-for-agent` fix-up tickets; `17` `needs-triage` follow-ups).
 
 ### Governance Track (`Spec #91`) — closed
 
 `#92`–`#96` are closed, and `Spec #91` closed with Product Owner Final Acceptance. No governance ticket remains open; the V1 Feature Track is active.
 
-### V1 Feature Track (`Specs #1–#4`, 53 open tickets — active)
+### V1 Feature Track (`Specs #1–#4`, 52 open tickets — active)
 
-The critical path (`*`) runs `#9 → #12 → #24 → #27 → #28 → #29 → #30 → #32 → #46`.
+`#9` (registry master data) closed with `9GotStory/care-map-platform#29`. The critical path (`*`) now runs `#12 → #24 → #27 → #28 → #29 → #30 → #32 → #46`.
 
 | Wave | Tickets |
 | --- | --- |
-| 0 | `#9*` `#26` `#41` |
-| 1 | `#12*` `#42` `#43` |
-| 2 | `#13` `#14` `#15` `#16` `#17` `#24*` `#49` `#53` |
-| 3 | `#18` `#19` `#20` `#27*` `#55` |
-| 4 | `#21` `#23` `#28*` `#44` `#54` `#56` `#57` `#60` |
-| 5 | `#22` `#25` `#29*` `#31` `#33` `#34` `#39` `#45` `#50` `#61` |
-| 6 | `#30*` `#35` `#37` `#38` `#40` `#47` `#48` `#52` `#58` `#59` `#62` |
-| 7 | `#32*` `#36` `#51` `#63` |
-| 8 | `#46*` |
+| 0 | `#12*` `#26` `#41` |
+| 1 | `#13` `#14` `#15` `#16` `#17` `#24*` `#42` `#43` `#53` |
+| 2 | `#18` `#19` `#20` `#27*` `#49` `#55` |
+| 3 | `#21` `#23` `#28*` `#44` `#54` `#56` `#57` `#60` |
+| 4 | `#22` `#25` `#29*` `#31` `#33` `#34` `#39` `#45` `#50` `#61` |
+| 5 | `#30*` `#35` `#37` `#38` `#40` `#47` `#48` `#52` `#58` `#59` `#62` |
+| 6 | `#32*` `#36` `#51` `#63` |
+| 7 | `#46*` |
 
 - Highest fan-out (open V1 blockers): `#12` (7), then `#20`, `#21`, and `#28` (5 each), then `#17`, `#22`, `#24`, `#26`, `#29`, and `#55` (4 each).
-- Tracer bullets: `#12` (registry), `#27` (Flood), `#41` (PM2.5 — Wave 0), `#53` (Work Queues).
-- Next recommended tickets: `#9` on the primary worktree (critical path `#9 → #12 → #24 → #27 → #28`). The optional second worktree takes `#26` (fan-out 4: `#27`, `#42`, `#43`, `#53`) and `#41` (Wave 0 off-path tracer bullet; together with `#26` it unblocks `#42` and `#43`), then `#17`, `#15`, and `#16`, which together unblock `#20`.
+- Tracer bullets: `#12` (registry — Wave 0), `#27` (Flood), `#41` (PM2.5 — Wave 0), `#53` (Work Queues).
+- Next recommended tickets: `#12` on the primary worktree (critical path and highest fan-out; registry tracer bullet). The optional second worktree takes `#26` (fan-out 4: `#27`, `#42`, `#43`, `#53`) and `#41` (Wave 0 off-path tracer bullet; together with `#26` it unblocks `#42` and `#43`), then `#17`, `#15`, and `#16`, which together unblock `#20`.
 
 ### Standalone Fix-Up & Triage Queue
 
 - Ready fix-up tickets (`ready-for-agent`, rule 4 — 8 open): `#77` (ADR-0041, one System Administrator), `#75` and `#76` (ADR-0040; before real data), `#69`, `#70`, `#71`, `#72`, `#74`.
-- Untriaged follow-up issues (`needs-triage` — 13 open): `#78`–`#90` (awaiting `/triage`).
+- Untriaged follow-up issues (`needs-triage` — 17 open): `#78`–`#90` and `#97`–`#100` (`#97`–`#100` from the `#9` review; awaiting `/triage`).
