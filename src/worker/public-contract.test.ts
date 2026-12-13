@@ -5,6 +5,7 @@ import { registryModule } from './modules/registry/manifest';
 import { exampleModule } from './test/example-module';
 import { moveToServiceUnit, seedAccount } from './test/accounts';
 import { activateModule } from './test/modules';
+import { recordMembership } from './test/registry';
 import { MODULES } from './modules';
 
 /**
@@ -24,6 +25,7 @@ const UNIT_B_STAFF_ID = '0b9f6a2e-0000-4000-8000-0000000024a3';
 const DHO_STAFF_ID = '0b9f6a2e-0000-4000-8000-0000000024a4';
 const AUDITOR_ID = '0b9f6a2e-0000-4000-8000-0000000024a5';
 const MOVING_STAFF_ID = '0b9f6a2e-0000-4000-8000-0000000024a6';
+const LEAVING_STAFF_ID = '0b9f6a2e-0000-4000-8000-0000000024a7';
 
 const as = (subject: string) => ({ 'X-Test-Identity': `test|${subject}`, 'X-Test-Session': 's1' });
 const ADMIN = as('contract-admin');
@@ -32,6 +34,7 @@ const UNIT_B = as('contract-unit-b');
 const DHO = as('contract-dho');
 const AUDITOR = as('contract-auditor');
 const MOVING = as('contract-moving');
+const LEAVING = as('contract-leaving');
 
 const UNIT_A_ID = 'SU-T24-A';
 const UNIT_B_ID = 'SU-T24-B';
@@ -120,6 +123,7 @@ beforeAll(async () => {
     [UNIT_A_STAFF_ID, 'contract-unit-a', UNIT_A_ID],
     [UNIT_B_STAFF_ID, 'contract-unit-b', UNIT_B_ID],
     [MOVING_STAFF_ID, 'contract-moving', UNIT_A_ID],
+    [LEAVING_STAFF_ID, 'contract-leaving', UNIT_A_ID],
   ] as const) {
     await seedAccount(env.DB, {
       userId,
@@ -174,6 +178,16 @@ describe('Persons by area through the Public Contract (#24)', () => {
   });
 });
 
+/** What one batched query of the Public Contract answers, keyed by handle, for the Persons found. */
+async function batch(query: string, headers: Record<string, string>, handles: string[]) {
+  const response = await read(
+    `${EXAMPLE}/people/batch/${query}?handles=${handles.join(',')}`,
+    headers,
+  );
+  expect(response.status).toBe(200);
+  return ((await response.json()) as { results: Record<string, unknown>[] }).results;
+}
+
 interface PersonState {
   handle: string;
   found: boolean;
@@ -183,9 +197,20 @@ interface PersonState {
 
 /** Whether each Person exists for the caller, and in what state, through the Public Contract. */
 async function personStates(headers: Record<string, string>, handles: string[]) {
-  const response = await read(`${EXAMPLE}/people/states?handles=${handles.join(',')}`, headers);
-  expect(response.status).toBe(200);
-  return ((await response.json()) as { states: PersonState[] }).states;
+  const found = new Map(
+    (await batch('states', headers, handles)).map((state) => [state.handle, state]),
+  );
+  return handles.map((handle): PersonState => {
+    const state = found.get(handle);
+    return state
+      ? {
+          handle,
+          found: true,
+          registrationStatus: state.registrationStatus as string,
+          vitalStatus: state.vitalStatus as string,
+        }
+      : { handle, found: false };
+  });
 }
 
 describe('Person exists and is in an allowed state, through the Public Contract (#24)', () => {
@@ -204,6 +229,149 @@ describe('Person exists and is in an allowed state, through the Public Contract 
     await moveToServiceUnit(env.DB, MOVING_STAFF_ID, UNIT_B_ID);
 
     expect(await personStates(MOVING, [kept])).toEqual([{ handle: kept, found: false }]);
+  });
+});
+
+describe('what a Feature Module reads of a Person through the Public Contract (#24)', () => {
+  // Product Owner, 2026-12-14: what the registry already holds; devices and contacts join with #16.
+  it('gives a Person summary: the name, age, village, Dependency Level and both statuses', async () => {
+    const handle = await register(UNIT_A, 'นางสมมติ สรุปหนึ่ง');
+
+    expect(await batch('summaries', UNIT_A, [handle])).toEqual([
+      {
+        handle,
+        fullName: 'นางสมมติ สรุปหนึ่ง',
+        // Born in 1950, as of 2026-12-14: a year of birth gives an approximate age.
+        age: { years: 76, basis: 'year' },
+        village: { code: VILLAGE, villageNumber: 1, name: 'บ้านสัญญา' },
+        // ADL total score 3 under the provisional criteria, never shown as settled (OI-24).
+        dependencyLevel: { level: 'bed_bound', provisional: true },
+        registrationStatus: 'active',
+        vitalStatus: 'alive',
+      },
+    ]);
+  });
+
+  it('gives the Dwelling of the Primary Residence: its address, village, and location state', async () => {
+    const handle = await register(UNIT_A, 'นางสมมติ หลังคาเรือน');
+
+    expect(await batch('dwellings', UNIT_A, [handle])).toEqual([
+      {
+        handle,
+        dwellingId: expect.any(String),
+        houseNumber: '24/1',
+        villageCode: VILLAGE,
+        villageNumber: 1,
+        villageName: 'บ้านสัญญา',
+        subdistrictCode: SUBDISTRICT,
+        subdistrictName: 'ตำบลสัญญา',
+        locationState: 'none',
+      },
+    ]);
+  });
+
+  it('gives the Primary Responsible Unit, or Unassigned, never a default unit', async () => {
+    const assigned = await register(DHO, 'นางสมมติ มีหน่วยหลัก', {
+      kind: 'unit',
+      serviceUnitId: UNIT_A_ID,
+    });
+    const unassigned = await register(DHO, 'นายสมมติ รอหน่วยหลัก', { kind: 'unassigned' });
+
+    expect(await batch('responsible-units', DHO, [assigned, unassigned])).toEqual([
+      {
+        handle: assigned,
+        responsibleUnit: { kind: 'unit', serviceUnitId: UNIT_A_ID, name: 'รพ.สต.สัญญาเอ' },
+      },
+      { handle: unassigned, responsibleUnit: { kind: 'unassigned' } },
+    ]);
+  });
+
+  it('gives the Vulnerability Memberships each Person holds, and since when', async () => {
+    const handle = await register(UNIT_A, 'นางสมมติ ติดเตียง');
+
+    expect(await batch('memberships', UNIT_A, [handle])).toEqual([
+      { handle, memberships: [{ vulnerabilityGroup: 'bed_bound', since: '2026-12-13' }] },
+    ]);
+  });
+
+  it('keeps the day a membership began when a later assessment keeps the Person in it', async () => {
+    const handle = await register(UNIT_A, 'นางสมมติ ประเมินซ้ำ');
+    await recordMembership(env.DB, 'นางสมมติ ประเมินซ้ำ', {
+      group: 'bed_bound',
+      state: 'member',
+      effectiveFrom: '2026-12-14',
+    });
+
+    expect(await batch('memberships', UNIT_A, [handle])).toEqual([
+      { handle, memberships: [{ vulnerabilityGroup: 'bed_bound', since: '2026-12-13' }] },
+    ]);
+  });
+
+  it('answers a Person whose membership ended with none, still in the answer', async () => {
+    const handle = await register(UNIT_A, 'นายสมมติ พ้นกลุ่ม');
+    await recordMembership(env.DB, 'นายสมมติ พ้นกลุ่ม', {
+      group: 'bed_bound',
+      state: 'ended',
+      effectiveFrom: '2026-12-14',
+    });
+
+    expect(await batch('memberships', UNIT_A, [handle])).toEqual([{ handle, memberships: [] }]);
+  });
+
+  it('dates a membership taken up again from when it was taken up again', async () => {
+    const handle = await register(UNIT_A, 'นางสมมติ กลับเข้ากลุ่ม');
+    for (const [state, effectiveFrom] of [
+      ['ended', '2026-12-13'],
+      ['member', '2026-12-14'],
+    ] as const) {
+      await recordMembership(env.DB, 'นางสมมติ กลับเข้ากลุ่ม', {
+        group: 'bed_bound',
+        state,
+        effectiveFrom,
+      });
+    }
+
+    expect(await batch('memberships', UNIT_A, [handle])).toEqual([
+      { handle, memberships: [{ vulnerabilityGroup: 'bed_bound', since: '2026-12-14' }] },
+    ]);
+  });
+
+  it('gives the latest Registration Status and Vital Status apart, each with when it took effect', async () => {
+    const handle = await register(UNIT_A, 'นายสมมติ สถานะล่าสุด');
+
+    expect(await batch('statuses', UNIT_A, [handle])).toEqual([
+      {
+        handle,
+        registrationStatus: {
+          status: 'active',
+          reason: null,
+          effectiveFrom: '2026-12-14T03:00:00.000Z',
+        },
+        vitalStatus: { status: 'alive', effectiveFrom: '2026-12-14T03:00:00.000Z' },
+      },
+    ]);
+  });
+});
+
+/** The batched queries of the contract, by the name the example Module's route takes. */
+const BATCHED = [
+  'states',
+  'summaries',
+  'dwellings',
+  'responsible-units',
+  'memberships',
+  'statuses',
+] as const;
+
+describe('every batched query leaves out a Person outside the scope (BEH-002, #24 Q3)', () => {
+  let outOfScope: string;
+  beforeAll(async () => {
+    outOfScope = await register(LEAVING, 'นางสมมติ ออกจากหน่วย');
+    await moveToServiceUnit(env.DB, LEAVING_STAFF_ID, UNIT_B_ID);
+  });
+
+  it.each(BATCHED)('the %s query answers nothing of them', async (query) => {
+    expect(await batch(query, LEAVING, [outOfScope])).toEqual([]);
   });
 });
 
@@ -250,6 +418,11 @@ async function auditEntries(filters: Record<string, string>): Promise<Entry[]> {
 const CALLS = {
   area: 'contract.registry.persons-by-area',
   states: 'contract.registry.person-states',
+  summaries: 'contract.registry.person-summaries',
+  dwellings: 'contract.registry.dwellings',
+  'responsible-units': 'contract.registry.responsible-units',
+  memberships: 'contract.registry.memberships',
+  statuses: 'contract.registry.latest-statuses',
 } as const;
 
 /**
@@ -267,7 +440,7 @@ describe('every contract call is refused, and recorded, unless its context fits 
     expect((await read(`${EXAMPLE}/keep-context`, DHO)).status).toBe(200);
   });
 
-  describe.each(['area', 'states'] as const)('the %s call', (call) => {
+  describe.each(Object.keys(CALLS) as (keyof typeof CALLS)[])('the %s call', (call) => {
     it.each([
       ['without a context', 'without-context', 'NO_AUTHORIZATION_CONTEXT'],
       ['with a context the Module made up', 'made-up-context', 'NO_AUTHORIZATION_CONTEXT'],
@@ -327,18 +500,21 @@ describe('a contract query stays within its bounds (#24 Q4)', () => {
     expect(await refusals(call, 'INVALID_CONTRACT_QUERY')).toBe(before + 1);
   });
 
-  it('refuses a batch of more Persons than the contract answers at once', async () => {
-    const handle = await register(UNIT_A, 'นางสมมติ ชุดใหญ่');
-    const before = await refusals('states', 'INVALID_CONTRACT_QUERY');
+  it.each(BATCHED)(
+    'refuses a %s batch of more Persons than the contract answers at once',
+    async (query) => {
+      const handle = await register(UNIT_A, `นางสมมติ ชุดใหญ่ ${query}`);
+      const before = await refusals(query, 'INVALID_CONTRACT_QUERY');
 
-    const response = await read(
-      `${EXAMPLE}/people/states?handles=${Array<string>(101).fill(handle).join(',')}`,
-      UNIT_A,
-    );
+      const response = await read(
+        `${EXAMPLE}/people/batch/${query}?handles=${Array<string>(101).fill(handle).join(',')}`,
+        UNIT_A,
+      );
 
-    expect(response.status).toBe(400);
-    expect(await refusals('states', 'INVALID_CONTRACT_QUERY')).toBe(before + 1);
-  });
+      expect(response.status).toBe(400);
+      expect(await refusals(query, 'INVALID_CONTRACT_QUERY')).toBe(before + 1);
+    },
+  );
 });
 
 describe('Persons by area comes a page at a time (#24 Q4)', () => {

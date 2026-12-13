@@ -6,6 +6,9 @@
  */
 export type DependencyLevel = 'bed_bound' | 'home_bound' | 'socially_active';
 
+/** The Vulnerability Groups the registry keeps (OI-27): the Dependency Levels that place a Person in one. */
+export type VulnerabilityGroup = Exclude<DependencyLevel, 'socially_active'>;
+
 export interface AssessmentCriteria {
   version: string;
   provisional: boolean;

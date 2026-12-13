@@ -24,6 +24,7 @@ import {
   listPeople,
   personDetails,
   registrationStatements,
+  responsibleUnitOf,
   type ListedPersonRow,
   type PersonDetailsRows,
   type PersonRow,
@@ -69,13 +70,6 @@ const ageFrom = (row: PersonRow | ListedPersonRow, now: number) =>
   );
 
 /** The person page header (#1 story 92): who, how old, whose care, and both statuses apart. */
-/** The Primary Responsible Unit, or Unassigned: never blank, never a default (ADR-0007). */
-function responsibleUnitOf(row: { serviceUnitId: string | null; serviceUnitName: string | null }) {
-  return row.serviceUnitId === null
-    ? { kind: 'unassigned' as const }
-    : { kind: 'unit' as const, serviceUnitId: row.serviceUnitId, name: row.serviceUnitName ?? '' };
-}
-
 function personView(row: PersonRow, now: number) {
   return {
     fullName: row.fullName,
