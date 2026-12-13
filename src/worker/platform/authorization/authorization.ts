@@ -1,0 +1,84 @@
+import type { Role, RoleAssignment } from '@shared/schemas/access';
+import type { SignedInAccount } from '../accounts/account-repository';
+
+/**
+ * The central authorization service (ADR-0009, #1): deny by default, deciding
+ * every request on its action, Organization Scope, Module Scope and Field-level
+ * Access. A Module declares its actions and which roles may take them; the
+ * Platform decides whose Persons each role reaches. Anything it cannot decide
+ * is denied.
+ */
+
+/** Whose Persons a request may reach; applied inside each query, never afterwards. */
+export type OrganizationScope =
+  { kind: 'geographic-scope' } | { kind: 'service-units'; serviceUnitIds: readonly string[] };
+
+/** The parts of a record whose access is decided field by field. */
+export type ProtectedField = 'identity' | 'residence' | 'care' | 'health';
+
+/** A Module's permissions (ADR-0015): its actions, in its own namespace, and who holds each. */
+export interface ModulePermissions {
+  namespace: string;
+  actions: readonly string[];
+  /** The actions each role holds in this Module; a role not named here holds none. */
+  roleGrants?: Partial<Record<Role, readonly string[]>>;
+}
+
+export interface AuthorizationRequest {
+  /** The Module the request is for: its permissions decide, and no other Module's. */
+  permissions: ModulePermissions;
+  action: string;
+  fields?: readonly ProtectedField[];
+}
+
+export type AuthorizationDecision =
+  { allowed: true; organizationScope: OrganizationScope } | { allowed: false };
+
+const DENIED: AuthorizationDecision = { allowed: false };
+
+/**
+ * The Persons a role reaches (Spec #1 role table, the working baseline for OI-52).
+ * A System Administrator reaches none (BEH-004).
+ */
+function personsReachedBy(assignment: RoleAssignment): OrganizationScope | undefined {
+  switch (assignment.role) {
+    case 'service_unit_staff':
+      return { kind: 'service-units', serviceUnitIds: [assignment.serviceUnitId] };
+    case 'district_health_office_staff':
+      return { kind: 'geographic-scope' };
+    case 'system_administrator':
+      return undefined;
+  }
+}
+
+/** The fields each role may see of a Person it reaches. The full identifier waits for #13. */
+const FIELDS_BY_ROLE: Record<Role, readonly ProtectedField[]> = {
+  service_unit_staff: ['identity', 'residence', 'care', 'health'],
+  district_health_office_staff: ['identity', 'residence', 'care', 'health'],
+  system_administrator: [],
+};
+
+export function authorize(
+  account: Pick<SignedInAccount, 'roles'>,
+  request: AuthorizationRequest,
+): AuthorizationDecision {
+  const { permissions, action, fields = [] } = request;
+  if (!permissions.actions.includes(action)) return DENIED;
+  const scopes = account.roles
+    .filter((assignment) => permissions.roleGrants?.[assignment.role]?.includes(action))
+    .filter((assignment) =>
+      fields.every((field) => FIELDS_BY_ROLE[assignment.role].includes(field)),
+    )
+    .map(personsReachedBy)
+    .filter((scope) => scope !== undefined);
+  if (scopes.length === 0) return DENIED;
+  if (scopes.some((scope) => scope.kind === 'geographic-scope')) {
+    return { allowed: true, organizationScope: { kind: 'geographic-scope' } };
+  }
+  const serviceUnitIds = [
+    ...new Set(
+      scopes.flatMap((scope) => (scope.kind === 'service-units' ? scope.serviceUnitIds : [])),
+    ),
+  ];
+  return { allowed: true, organizationScope: { kind: 'service-units', serviceUnitIds } };
+}

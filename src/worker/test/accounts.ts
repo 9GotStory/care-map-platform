@@ -44,3 +44,18 @@ export async function setAccountStatus(
     .bind(status, userId)
     .run();
 }
+
+/** Moves a Service Unit Staff member's role to another unit, as account management would. */
+export async function moveToServiceUnit(
+  db: D1Database,
+  userId: string,
+  serviceUnitId: string,
+): Promise<void> {
+  await db
+    .prepare(
+      `UPDATE platform_role_assignment SET service_unit_id = ?
+        WHERE user_id = ? AND role = 'service_unit_staff'`,
+    )
+    .bind(serviceUnitId, userId)
+    .run();
+}

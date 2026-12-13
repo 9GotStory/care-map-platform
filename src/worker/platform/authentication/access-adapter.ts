@@ -78,7 +78,10 @@ export function accessAuthenticationAdapter(options: AccessAdapterOptions): Auth
             ...(typeof claims.email === 'string' && claims.email !== ''
               ? { email: claims.email }
               : {}),
-            ...(typeof claims.iat === 'number' ? { signedInAt: claims.iat * 1000 } : {}),
+            // A sign-in keeps its issue time for as long as it lasts: that is its session.
+            ...(typeof claims.iat === 'number'
+              ? { signedInAt: claims.iat * 1000, sessionId: `iat:${claims.iat}` }
+              : {}),
           },
         };
       } catch {

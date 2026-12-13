@@ -33,6 +33,7 @@ import { ChangeNotSavedError, ChangeRefusedError } from './platform/transactions
 import { readConfiguration, type PlatformConfiguration } from './platform/configuration';
 import { writeOperationalLog } from './platform/operational-log';
 import { Outbox } from './platform/outbox/outbox';
+import { Handles } from './platform/handles/handles';
 import { deliveryReviewRoutes } from './platform/outbox/delivery-review-routes';
 import { checkDatabaseHealth } from './repositories/database-health';
 import { MODULES } from './modules';
@@ -146,6 +147,14 @@ const signedIn = (dependencies: Required<AppDependencies>) =>
       }),
     );
     c.set('outbox', new Outbox({ db: c.env.DB, now: dependencies.now, newId: dependencies.newId }));
+    const session = [
+      account.userId,
+      identity.issuer,
+      identity.subject,
+      // Without a session from the provider, nothing outlives the request.
+      identity.sessionId ?? dependencies.newId(),
+    ].join('\n');
+    c.set('handles', new Handles(configuration.handleSecret, session));
     await next();
   });
 

@@ -23,6 +23,8 @@ export default defineConfig({
           // tests prove nothing is tied to one district (ADR-0032, BEH-058).
           GEOGRAPHIC_SCOPE_PROVINCE: '99',
           GEOGRAPHIC_SCOPE_DISTRICT: '9901',
+          // A synthetic secret for sealing session-bound handles in tests (#12); never deployed.
+          HANDLE_SECRET: 'synthetic-test-handle-secret-not-for-deployment',
         },
       },
     }),

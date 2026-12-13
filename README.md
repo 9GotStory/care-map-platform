@@ -17,7 +17,7 @@ The new Care Map for สำนักงานสาธารณสุขอำ�
 ```bash
 pnpm install
 pnpm cf-typegen
-cp .dev.vars.example .dev.vars   # local only: test sign-in and a synthetic Geographic Scope (never committed)
+cp .dev.vars.example .dev.vars   # local only: test sign-in, a synthetic Geographic Scope and handle secret (never committed)
 pnpm db:migrate:local && pnpm db:seed:local   # synthetic local accounts and master data
 pnpm dev        # local Worker + SPA
 pnpm verify     # the single gate: types, lint, format, tests, architecture rules, build

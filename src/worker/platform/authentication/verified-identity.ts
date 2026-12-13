@@ -6,6 +6,11 @@ export interface VerifiedIdentity {
   email?: string;
   /** When the provider signed the person in, in milliseconds since the epoch. */
   signedInAt?: number;
+  /**
+   * The sign-in session this request belongs to. Session-bound handles resolve
+   * only within it, so a new sign-in leaves every earlier handle unusable.
+   */
+  sessionId?: string;
 }
 
 export type AuthenticationResult =

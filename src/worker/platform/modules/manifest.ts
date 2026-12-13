@@ -1,4 +1,5 @@
 import type { Hono } from 'hono';
+import type { ModulePermissions } from '../authorization/authorization';
 import type { AppEnv } from '../http/app-env';
 import type { EventSubscription } from '../outbox/outbox';
 
@@ -43,7 +44,7 @@ export interface BackendModuleManifest {
   /** Served at `/api/modules/<moduleId>`, and only while the Module is Activated. */
   routes?: Hono<AppEnv>;
   /** Its permissions, in a namespace of its own, decided by the central service. */
-  permissions: { namespace: string; actions: readonly string[] };
+  permissions: ModulePermissions;
   /** The Domain Event types it listens to, each with its handler; delivered by the outbox. */
   eventSubscriptions: readonly EventSubscription[];
   /** The Lifecycle Commands it handles; delivered by the Lifecycle Coordinator (#21). */

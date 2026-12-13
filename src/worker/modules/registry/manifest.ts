@@ -1,8 +1,16 @@
 import { Hono } from 'hono';
-import { REGISTRY_MASTER_DATA_PATH, REGISTRY_MODULE } from '@shared/modules/registry';
+import {
+  REGISTRY_MASTER_DATA_PATH,
+  REGISTRY_MODULE,
+  REGISTRY_PEOPLE_PATH,
+  REGISTRY_REGISTRATION_OPTIONS_PATH,
+} from '@shared/modules/registry';
 import type { AppEnv } from '../../platform/http/app-env';
 import type { BackendModuleManifest } from '../../platform/modules/manifest';
 import { masterDataRoutes } from './master-data/master-data-routes';
+import { personRoutes } from './people/person-routes';
+import { registrationOptionsRoutes } from './people/registration-options-routes';
+import { REGISTRY_PERMISSIONS } from './permissions';
 
 /**
  * The Vulnerable Person Registry as the Core Module. It is subject to the same
@@ -24,10 +32,25 @@ export const registryModule: BackendModuleManifest = {
       'registry_service_unit_version',
       'registry_service_area_version',
       'registry_service_area_village',
+      'registry_person',
+      'registry_person_identity_version',
+      'registry_recorded_age_version',
+      'registry_national_id_answer_version',
+      'registry_dwelling',
+      'registry_dwelling_address_version',
+      'registry_residence_version',
+      'registry_adl_assessment',
+      'registry_vulnerability_membership_version',
+      'registry_care_responsibility_version',
+      'registry_registration_status_version',
+      'registry_vital_status_version',
     ],
   },
-  routes: new Hono<AppEnv>().route(REGISTRY_MASTER_DATA_PATH, masterDataRoutes),
-  permissions: { namespace: 'registry', actions: [] },
+  routes: new Hono<AppEnv>()
+    .route(REGISTRY_MASTER_DATA_PATH, masterDataRoutes)
+    .route(REGISTRY_PEOPLE_PATH, personRoutes)
+    .route(REGISTRY_REGISTRATION_OPTIONS_PATH, registrationOptionsRoutes),
+  permissions: REGISTRY_PERMISSIONS,
   eventSubscriptions: [],
   lifecycleHandlers: [],
   scheduledJobs: [],

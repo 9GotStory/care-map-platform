@@ -1,0 +1,105 @@
+import { z } from 'zod';
+import { serviceUnitIdSchema, villageCodeSchema } from './master-data';
+
+/**
+ * Declared lists for registration. Provisional until the Product Owner supplies
+ * them (Spec #1, Further Notes): stored by these stable codes, so the wording can
+ * change without touching recorded facts.
+ */
+export const SEXES = ['male', 'female', 'unknown'] as const;
+export type Sex = (typeof SEXES)[number];
+
+/** Why the Thai national ID has no number yet. The number itself arrives with #13. */
+export const NO_NATIONAL_ID_REASONS = [
+  'no_card',
+  'not_yet_known',
+  'not_thai_national',
+  // Interim until the number itself can be entered (#13): it exists and is known.
+  'number_pending_entry',
+] as const;
+export type NoNationalIdReason = (typeof NO_NATIONAL_ID_REASONS)[number];
+
+/** Who stated a Recorded Age. */
+export const RECORDED_AGE_SOURCES = ['the_person', 'a_relative', 'a_document'] as const;
+export type RecordedAgeSource = (typeof RECORDED_AGE_SOURCES)[number];
+
+/** A calendar date as YYYY-MM-DD (Gregorian), and a real one. */
+export const calendarDateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine((value) => {
+    const date = new Date(`${value}T00:00:00.000Z`);
+    return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
+  }, 'Not a calendar date');
+
+/** A Date of Birth: a full date, a year only, or unknown. Never invented (ADR-0006). */
+export const dateOfBirthSchema = z.discriminatedUnion('precision', [
+  z.object({ precision: z.literal('date'), date: calendarDateSchema }).strict(),
+  z.object({ precision: z.literal('year'), year: z.number().int().min(1880).max(2200) }).strict(),
+  z.object({ precision: z.literal('unknown') }).strict(),
+]);
+export type DateOfBirth = z.infer<typeof dateOfBirthSchema>;
+
+/** An age as someone stated it, with the date it was true and who stated it. */
+export const recordedAgeSchema = z
+  .object({
+    years: z.number().int().min(0).max(130),
+    asOf: calendarDateSchema,
+    source: z.enum(RECORDED_AGE_SOURCES),
+  })
+  .strict();
+
+/** The Primary Responsible Unit, or Unassigned (ADR-0007). */
+export const responsibleUnitSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('unit'), serviceUnitId: serviceUnitIdSchema }).strict(),
+  z.object({ kind: z.literal('unassigned') }).strict(),
+]);
+export type ResponsibleUnit = z.infer<typeof responsibleUnitSchema>;
+
+/**
+ * The minimum a Person is registered with (#1 story 75, brief decision 4). Service
+ * Unit Staff leave the unit out: theirs is the Primary Responsible Unit. District
+ * Health Office Staff choose a unit or Unassigned.
+ */
+export const registerPersonSchema = z
+  .object({
+    fullName: z.string().trim().min(1).max(200),
+    sex: z.enum(SEXES),
+    dateOfBirth: dateOfBirthSchema,
+    recordedAge: recordedAgeSchema.optional(),
+    dwelling: z
+      .object({
+        houseNumber: z.string().trim().min(1).max(30),
+        villageCode: villageCodeSchema,
+      })
+      .strict(),
+    nationalId: z
+      .object({ answer: z.literal('reason'), reason: z.enum(NO_NATIONAL_ID_REASONS) })
+      .strict(),
+    adl: z
+      .object({
+        totalScore: z.number().int().min(0).max(20),
+        carriedOutOn: calendarDateSchema,
+      })
+      .strict(),
+    responsibleUnit: responsibleUnitSchema.optional(),
+  })
+  .strict();
+export type RegisterPerson = z.infer<typeof registerPersonSchema>;
+
+/** A page of a people list (#12): pages are numbered from 1. */
+export const peopleListQuerySchema = z
+  .object({ page: z.coerce.number().int().min(1).max(10_000).default(1) })
+  .strict();
+
+/** The sections a person page can ask to complete (Spec #1, Completeness), in its order. */
+export const PERSON_SECTIONS = [
+  'date_of_birth',
+  'national_id',
+  'dwelling_location',
+  'caregiver',
+  'adl',
+  'medical_device_dependency',
+  'responsible_unit',
+] as const;
+export type PersonSection = (typeof PERSON_SECTIONS)[number];

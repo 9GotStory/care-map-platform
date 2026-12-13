@@ -1,0 +1,327 @@
+import type { DateOfBirth, RegisterPerson } from '@shared/schemas/person';
+import type { OrganizationScope } from '../../../platform/authorization/authorization';
+
+/**
+ * The registry's Persons (#12): registration writes, and reads with the
+ * Organization Scope applied inside the query (ADR-0009), never afterwards.
+ */
+
+/** Who recorded a fact, when, and from what source. Registration facts take effect then. */
+export interface Recorded {
+  at: string;
+  by: string;
+  source: string;
+}
+
+/** The SQL condition that keeps a query to the Persons in scope, on the responsibility row `c`. */
+export function inScope(scope: OrganizationScope): { sql: string; binds: unknown[] } {
+  if (scope.kind === 'geographic-scope') return { sql: '1 = 1', binds: [] };
+  return {
+    sql: 'c.primary_service_unit_id IN (SELECT value FROM json_each(?))',
+    binds: [JSON.stringify(scope.serviceUnitIds)],
+  };
+}
+
+/** A version row is the latest one of its thing: for a table aliased `alias`, keyed by `key`. */
+const latest = (table: string, alias: string, key = 'person_id') =>
+  `${alias}.version = (SELECT MAX(version) FROM ${table} WHERE ${key} = ${alias}.${key})`;
+
+/** The latest version of each fact a person page header shows, joined on the Person `p`. */
+const CURRENT_FACTS = `
+  JOIN registry_person_identity_version i
+    ON i.person_id = p.person_id AND ${latest('registry_person_identity_version', 'i')}
+  JOIN registry_care_responsibility_version c
+    ON c.person_id = p.person_id AND ${latest('registry_care_responsibility_version', 'c')}
+  JOIN registry_registration_status_version r
+    ON r.person_id = p.person_id AND ${latest('registry_registration_status_version', 'r')}
+  JOIN registry_vital_status_version v
+    ON v.person_id = p.person_id AND ${latest('registry_vital_status_version', 'v')}
+  LEFT JOIN registry_service_unit_version u
+    ON u.service_unit_id = c.primary_service_unit_id
+   AND ${latest('registry_service_unit_version', 'u', 'service_unit_id')}
+  LEFT JOIN registry_recorded_age_version ra
+    ON ra.person_id = p.person_id AND ${latest('registry_recorded_age_version', 'ra')}`;
+
+export interface PersonRow {
+  personId: string;
+  fullName: string;
+  sex: string;
+  birthDatePrecision: DateOfBirth['precision'];
+  birthDate: string | null;
+  recordedAgeYears: number | null;
+  recordedAgeAsOf: string | null;
+  serviceUnitId: string | null;
+  serviceUnitName: string | null;
+  registrationStatus: string;
+  vitalStatus: string;
+}
+
+const PERSON_COLUMNS = `
+  p.person_id AS personId, i.full_name AS fullName, i.sex,
+  i.birth_date_precision AS birthDatePrecision, i.birth_date AS birthDate,
+  ra.age_years AS recordedAgeYears, ra.as_of AS recordedAgeAsOf,
+  c.primary_service_unit_id AS serviceUnitId, u.name AS serviceUnitName,
+  r.status AS registrationStatus, v.status AS vitalStatus`;
+
+/** One Person as they stand now, only when in scope. */
+export async function findPerson(
+  db: D1Database,
+  personId: string,
+  scope: OrganizationScope,
+): Promise<PersonRow | null> {
+  const condition = inScope(scope);
+  return db
+    .prepare(
+      `SELECT ${PERSON_COLUMNS} FROM registry_person p ${CURRENT_FACTS}
+        WHERE p.person_id = ? AND ${condition.sql}`,
+    )
+    .bind(personId, ...condition.binds)
+    .first<PersonRow>();
+}
+
+/** What the person page shows beyond its header, for a Person already found in scope. */
+export interface PersonDetailsRows {
+  assessment: { totalScore: number; criteriaVersion: string } | null;
+  dwelling: {
+    houseNumber: string;
+    villageCode: string;
+    villageName: string;
+    subdistrictCode: string;
+    subdistrictName: string;
+    locationState: string;
+  } | null;
+  noNationalIdReason: string | null;
+}
+
+export async function personDetails(db: D1Database, personId: string): Promise<PersonDetailsRows> {
+  const [assessment, dwelling, nationalId] = await db.batch<Record<string, unknown>>([
+    // The Current Assessment: the one carried out last (GLOSSARY).
+    db
+      .prepare(
+        `SELECT total_score AS totalScore, criteria_version AS criteriaVersion
+           FROM registry_adl_assessment WHERE person_id = ?
+          ORDER BY carried_out_on DESC, recorded_at DESC LIMIT 1`,
+      )
+      .bind(personId),
+    db
+      .prepare(
+        `SELECT a.house_number AS houseNumber, a.village_code AS villageCode, vv.name AS villageName,
+                vi.subdistrict_code AS subdistrictCode, sv.name AS subdistrictName,
+                a.location_state AS locationState
+           FROM registry_residence_version res
+           JOIN registry_dwelling_address_version a
+             ON a.dwelling_id = res.dwelling_id
+            AND ${latest('registry_dwelling_address_version', 'a', 'dwelling_id')}
+           JOIN registry_village vi ON vi.code = a.village_code
+           JOIN registry_village_version vv
+             ON vv.code = a.village_code AND ${latest('registry_village_version', 'vv', 'code')}
+           JOIN registry_subdistrict_version sv
+             ON sv.code = vi.subdistrict_code
+            AND ${latest('registry_subdistrict_version', 'sv', 'code')}
+          WHERE res.person_id = ? AND ${latest('registry_residence_version', 'res')}`,
+      )
+      .bind(personId),
+    db
+      .prepare(
+        `SELECT n.no_number_reason AS reason FROM registry_national_id_answer_version n
+          WHERE n.person_id = ? AND ${latest('registry_national_id_answer_version', 'n')}`,
+      )
+      .bind(personId),
+  ]);
+  const first = <T>(result: D1Result<Record<string, unknown>> | undefined) =>
+    (result?.results[0] as T | undefined) ?? null;
+  return {
+    assessment: first(assessment),
+    dwelling: first(dwelling),
+    noNationalIdReason: first<{ reason: string }>(nationalId)?.reason ?? null,
+  };
+}
+
+/** A row of a people list: who, born when, and the village of their Primary Residence. */
+export interface ListedPersonRow {
+  personId: string;
+  fullName: string;
+  birthDatePrecision: DateOfBirth['precision'];
+  birthDate: string | null;
+  recordedAgeYears: number | null;
+  recordedAgeAsOf: string | null;
+  villageCode: string;
+  villageName: string;
+}
+
+/**
+ * One page of the Active, not Deceased Persons in scope (Spec #1, People list),
+ * in one query with the scope inside it, by name. One more row than the page is
+ * read to tell whether another page follows.
+ */
+export async function listPeople(
+  db: D1Database,
+  scope: OrganizationScope,
+  page: { number: number; size: number },
+): Promise<{ rows: ListedPersonRow[]; hasMore: boolean }> {
+  const condition = inScope(scope);
+  const { results } = await db
+    .prepare(
+      `SELECT p.person_id AS personId, i.full_name AS fullName,
+              i.birth_date_precision AS birthDatePrecision, i.birth_date AS birthDate,
+              ra.age_years AS recordedAgeYears, ra.as_of AS recordedAgeAsOf,
+              a.village_code AS villageCode, vv.name AS villageName
+         FROM registry_person p ${CURRENT_FACTS}
+         JOIN registry_residence_version res
+           ON res.person_id = p.person_id AND ${latest('registry_residence_version', 'res')}
+         JOIN registry_dwelling_address_version a
+           ON a.dwelling_id = res.dwelling_id
+          AND ${latest('registry_dwelling_address_version', 'a', 'dwelling_id')}
+         JOIN registry_village_version vv
+           ON vv.code = a.village_code AND ${latest('registry_village_version', 'vv', 'code')}
+        WHERE r.status = 'active' AND v.status <> 'deceased' AND ${condition.sql}
+        ORDER BY i.full_name, p.person_id
+        LIMIT ? OFFSET ?`,
+    )
+    .bind(...condition.binds, page.size + 1, (page.number - 1) * page.size)
+    .all<ListedPersonRow>();
+  return { rows: results.slice(0, page.size), hasMore: results.length > page.size };
+}
+
+/** What registration records, with the IDs and derived facts the route has settled. */
+export interface Registration {
+  personId: string;
+  dwellingId: string;
+  assessmentId: string;
+  person: RegisterPerson;
+  /** The Primary Responsible Unit, or null for Unassigned. */
+  serviceUnitId: string | null;
+  criteriaVersion: string;
+  vulnerabilityGroup: 'bed_bound' | 'home_bound';
+  recorded: Recorded;
+}
+
+const birthDateOf = (dateOfBirth: DateOfBirth): string | null =>
+  dateOfBirth.precision === 'date'
+    ? dateOfBirth.date
+    : dateOfBirth.precision === 'year'
+      ? String(dateOfBirth.year)
+      : null;
+
+/** Every row a registration writes, in one batch with its audit entry and event (BEH-048). */
+export function registrationStatements(
+  db: D1Database,
+  registration: Registration,
+): D1PreparedStatement[] {
+  const { personId, dwellingId, assessmentId, person, recorded } = registration;
+  const { at, by, source } = recorded;
+  const stamp = [at, at, by, source] as const;
+  return [
+    db
+      .prepare(
+        'INSERT INTO registry_person (person_id, registered_at, registered_by) VALUES (?, ?, ?)',
+      )
+      .bind(personId, at, by),
+    db
+      .prepare(
+        `INSERT INTO registry_person_identity_version (person_id, version, full_name, sex,
+           birth_date_precision, birth_date, effective_from, recorded_at, recorded_by, source)
+         VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind(
+        personId,
+        person.fullName,
+        person.sex,
+        person.dateOfBirth.precision,
+        birthDateOf(person.dateOfBirth),
+        ...stamp,
+      ),
+    ...(person.recordedAge
+      ? [
+          db
+            .prepare(
+              `INSERT INTO registry_recorded_age_version (person_id, version, age_years, as_of, age_source,
+                 recorded_at, recorded_by) VALUES (?, 1, ?, ?, ?, ?, ?)`,
+            )
+            .bind(
+              personId,
+              person.recordedAge.years,
+              person.recordedAge.asOf,
+              person.recordedAge.source,
+              at,
+              by,
+            ),
+        ]
+      : []),
+    db
+      .prepare(
+        `INSERT INTO registry_national_id_answer_version (person_id, version, no_number_reason,
+           effective_from, recorded_at, recorded_by, source) VALUES (?, 1, ?, ?, ?, ?, ?)`,
+      )
+      .bind(personId, person.nationalId.reason, ...stamp),
+    db
+      .prepare(
+        'INSERT INTO registry_dwelling (dwelling_id, created_at, created_by) VALUES (?, ?, ?)',
+      )
+      .bind(dwellingId, at, by),
+    db
+      .prepare(
+        `INSERT INTO registry_dwelling_address_version (dwelling_id, version, house_number,
+           village_code, location_state, effective_from, recorded_at, recorded_by, source)
+         VALUES (?, 1, ?, ?, 'none', ?, ?, ?, ?)`,
+      )
+      .bind(dwellingId, person.dwelling.houseNumber, person.dwelling.villageCode, ...stamp),
+    db
+      .prepare(
+        `INSERT INTO registry_residence_version (person_id, version, dwelling_id,
+           effective_from, recorded_at, recorded_by, source) VALUES (?, 1, ?, ?, ?, ?, ?)`,
+      )
+      .bind(personId, dwellingId, ...stamp),
+    db
+      .prepare(
+        `INSERT INTO registry_adl_assessment (assessment_id, person_id, carried_out_on, assessor,
+           data_source, criteria_version, total_score, recorded_at, recorded_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind(
+        assessmentId,
+        personId,
+        person.adl.carriedOutOn,
+        by,
+        source,
+        registration.criteriaVersion,
+        person.adl.totalScore,
+        at,
+        by,
+      ),
+    db
+      .prepare(
+        `INSERT INTO registry_vulnerability_membership_version (person_id, vulnerability_group,
+           version, state, assessment_id, effective_from, recorded_at, recorded_by)
+         VALUES (?, ?, 1, 'member', ?, ?, ?, ?)`,
+      )
+      // The membership begins on the day its Current Assessment was carried out (Spec #1).
+      .bind(
+        personId,
+        registration.vulnerabilityGroup,
+        assessmentId,
+        registration.person.adl.carriedOutOn,
+        at,
+        by,
+      ),
+    db
+      .prepare(
+        `INSERT INTO registry_care_responsibility_version (person_id, version,
+           primary_service_unit_id, effective_from, recorded_at, recorded_by, source)
+         VALUES (?, 1, ?, ?, ?, ?, ?)`,
+      )
+      .bind(personId, registration.serviceUnitId, ...stamp),
+    db
+      .prepare(
+        `INSERT INTO registry_vital_status_version (person_id, version, status,
+           effective_from, recorded_at, recorded_by, source) VALUES (?, 1, 'alive', ?, ?, ?, ?)`,
+      )
+      .bind(personId, ...stamp),
+    db
+      .prepare(
+        `INSERT INTO registry_registration_status_version (person_id, version, status, reason,
+           effective_from, recorded_at, recorded_by, source) VALUES (?, 1, 'active', NULL, ?, ?, ?, ?)`,
+      )
+      .bind(personId, ...stamp),
+  ];
+}

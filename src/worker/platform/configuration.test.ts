@@ -5,7 +5,11 @@ import { readConfiguration } from './configuration';
 const GATE_PASSED = 'legal-and-privacy=ADR-0035; production-readiness=PRS-001';
 
 /** A synthetic Geographic Scope that is not Song district (BEH-058). */
-const SCOPE = { GEOGRAPHIC_SCOPE_PROVINCE: '99', GEOGRAPHIC_SCOPE_DISTRICT: '9901' };
+const SCOPE = {
+  GEOGRAPHIC_SCOPE_PROVINCE: '99',
+  GEOGRAPHIC_SCOPE_DISTRICT: '9901',
+  HANDLE_SECRET: 'synthetic-test-handle-secret-not-for-deployment',
+};
 
 /** A remote deployment's settings, as wrangler.jsonc gives them, with the label setting to vary. */
 function remote(appEnv: string, vars: Record<string, string> = {}) {
