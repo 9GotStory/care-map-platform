@@ -42,20 +42,25 @@ export type OpenEvents = ReturnType<typeof useOpenEvents>;
 export function useOpenEvents({ enabled }: { enabled: boolean }) {
   const query = useQuery({ ...openEventsQueryOptions, enabled });
   const entries = query.data?.entries ?? [];
+  // Trying again before any read has succeeded puts the query back to pending, so the
+  // failure is kept until a read succeeds: a retry must not pass for "nothing is open".
+  const lastReadFailed = query.isError || query.errorUpdatedAt > query.dataUpdatedAt;
   // A failed read after an empty list cannot say that nothing is open.
   const knowledge: OpenEventKnowledge =
-    query.isError && entries.length === 0
+    lastReadFailed && entries.length === 0
       ? 'nothing'
-      : query.isError || query.data?.incomplete
+      : lastReadFailed || query.data?.incomplete
         ? 'part'
         : 'all';
   return {
     entries,
     knowledge,
     /** Whether reading the list has settled, read or failed: until then nothing is known. */
-    settled: query.data !== undefined || query.isError,
+    settled: query.data !== undefined || lastReadFailed,
     /** When the list was read: how long each event has been open is counted to then. */
     readAt: query.dataUpdatedAt,
     retry: () => void query.refetch(),
+    /** Whether the list is being read again, so that a retry is already under way. */
+    retrying: query.isFetching,
   };
 }

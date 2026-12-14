@@ -8,6 +8,7 @@ import { useEffect, type ReactNode } from 'react';
 import { NavLink, Route, Routes } from 'react-router';
 import { DistrictOverview } from '@/components/shell/district-overview';
 import { EventHome } from '@/components/shell/event-home';
+import { NotFoundPage } from '@/components/shell/not-found-page';
 import { OpenEventAnnouncer, OpenEventStrip } from '@/components/shell/open-event-strip';
 import { SyntheticDataLabel } from '@/components/shell/synthetic-data-label';
 import { AccountPage } from '@/features/accounts/account-page';
@@ -88,15 +89,7 @@ export function App({
           </div>
         </div>
       </header>
-      {hasStrip && (
-        <OpenEventStrip
-          entries={openEvents.entries}
-          readAt={openEvents.readAt}
-          knowledge={openEvents.knowledge}
-          onRetry={openEvents.retry}
-          syntheticDataLabel={showLabel}
-        />
-      )}
+      {hasStrip && <OpenEventStrip openEvents={openEvents} syntheticDataLabel={showLabel} />}
       {signedIn && (
         <OpenEventAnnouncer entries={openEvents.entries} knowledge={openEvents.knowledge} />
       )}
@@ -188,16 +181,17 @@ function SignedInShell({
   const homeOfRole = {
     district_health_office_staff: <DistrictOverview openEvents={openEvents} tiles={homeTiles} />,
     system_administrator: <AccountsPage />,
-    service_unit_staff: moduleHome ?? emptyHome,
+    // Only a unit's home gives way to an open event's list; the server marks no event for the others.
+    service_unit_staff: (
+      <EventHome
+        openEvents={openEvents}
+        modules={modules}
+        unitList={moduleHome}
+        otherwise={emptyHome}
+      />
+    ),
   };
-  // An open event's list, while the server says it holds the unit's people, before the role's own home.
-  const roleHome = (
-    <EventHome
-      entries={openEvents.entries}
-      modules={modules}
-      otherwise={home ? homeOfRole[home] : emptyHome}
-    />
-  );
+  const roleHome = home ? homeOfRole[home] : emptyHome;
   return (
     <div className="space-y-6">
       {(moduleLinks.length > 0 || managesAccounts || canReadAuditLog || approvesModules) && (
@@ -240,7 +234,7 @@ function SignedInShell({
             .map((route) => <Route key={route.path} path={route.path} element={route.element} />),
         )}
         <Route path="/" element={roleHome} />
-        <Route path="*" element={emptyHome} />
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </div>
   );
