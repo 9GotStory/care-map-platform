@@ -266,6 +266,46 @@ describe('what a Feature Module reads of a Person through the Public Contract (#
         subdistrictCode: SUBDISTRICT,
         subdistrictName: 'ตำบลสัญญา',
         locationState: 'none',
+        position: null,
+      },
+    ]);
+  });
+
+  it('gives a located Dwelling its position, and a verified one the accuracy the device reported (#17)', async () => {
+    const located = async (fullName: string, location: unknown) => {
+      const response = await send('POST', `${REGISTRY}/people`, UNIT_A, {
+        fullName,
+        sex: 'female',
+        dateOfBirth: { precision: 'year', year: 1950 },
+        dwelling: { houseNumber: '24/2', villageCode: VILLAGE, location },
+        nationalId: { answer: 'reason', reason: 'no_card' },
+        adl: { totalScore: 3, carriedOutOn: '2026-12-13' },
+      });
+      expect(response.status).toBe(201);
+      return ((await response.json()) as { handle: string }).handle;
+    };
+    const verified = await located('นางสมมติ พิกัดยืนยัน', {
+      state: 'verified',
+      latitude: 0.05,
+      longitude: 0.05,
+      accuracyMeters: 9,
+    });
+    const unverified = await located('นางสมมติ พิกัดหมุด', {
+      state: 'unverified',
+      latitude: 0.06,
+      longitude: 0.04,
+    });
+
+    const dwellings = await batch('dwellings', UNIT_A, [verified, unverified]);
+
+    expect(dwellings.map(({ locationState, position }) => ({ locationState, position }))).toEqual([
+      {
+        locationState: 'verified',
+        position: { latitude: 0.05, longitude: 0.05, accuracyMeters: 9 },
+      },
+      {
+        locationState: 'unverified',
+        position: { latitude: 0.06, longitude: 0.04, accuracyMeters: null },
       },
     ]);
   });

@@ -621,7 +621,7 @@ describe('the new person page, with the sections still to complete (#1 stories 8
         houseNumber: '12/1',
         village: { code: VILLAGE, villageNumber: 1, name: 'บ้านลงทะเบียน' },
         subdistrict: { code: SUBDISTRICT, name: 'ตำบลลงทะเบียน' },
-        location: 'none',
+        location: { state: 'none', accuracyMeters: null },
       },
       nationalId: { answer: 'reason', reason: 'no_card' },
     });

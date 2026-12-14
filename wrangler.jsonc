@@ -28,6 +28,10 @@
   // The Geographic Scope (ADR-0032) is stated per deployment and never defaulted:
   // Phrae (54), Song district (5406) for Care Map's staging and production. Local
   // runs and tests use a synthetic scope that is not Song (BEH-058).
+  // SUBDISTRICT_BOUNDARIES (#17) holds each subdistrict's boundary as GeoJSON
+  // MultiPolygon coordinates, keyed by its six-digit code; a Dwelling's village is
+  // checked against it (ADR-0031: self-hosted). Without it every request answers
+  // CONFIGURATION_ERROR, so staging and production keep a placeholder until set.
   // HANDLE_SECRET seals session-bound handles (#12, BEH-051). It is a secret, never a
   // var: each deployment sets its own (at least 32 characters) as a Worker secret.
   // Without it every request answers CONFIGURATION_ERROR.
@@ -53,6 +57,7 @@
         "AUTH_MODE": "access",
         "GEOGRAPHIC_SCOPE_PROVINCE": "54",
         "GEOGRAPHIC_SCOPE_DISTRICT": "5406",
+        "SUBDISTRICT_BOUNDARIES": "REPLACE_WITH_SUBDISTRICT_BOUNDARIES",
         "ACCESS_TEAM_DOMAIN": "REPLACE_WITH_ACCESS_TEAM_DOMAIN",
         "ACCESS_AUD": "REPLACE_WITH_STAGING_ACCESS_AUD",
         "SYNTHETIC_DATA_LABEL": "on",
@@ -75,6 +80,7 @@
         "AUTH_MODE": "access",
         "GEOGRAPHIC_SCOPE_PROVINCE": "54",
         "GEOGRAPHIC_SCOPE_DISTRICT": "5406",
+        "SUBDISTRICT_BOUNDARIES": "REPLACE_WITH_SUBDISTRICT_BOUNDARIES",
         "ACCESS_TEAM_DOMAIN": "REPLACE_WITH_ACCESS_TEAM_DOMAIN",
         "ACCESS_AUD": "REPLACE_WITH_PRODUCTION_ACCESS_AUD",
         "SYNTHETIC_DATA_LABEL": "on",

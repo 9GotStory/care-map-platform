@@ -36,6 +36,28 @@ export type VitalStatus = (typeof VITAL_STATUSES)[number];
 export const LOCATION_STATES = ['none', 'unverified', 'verified'] as const;
 export type LocationState = (typeof LOCATION_STATES)[number];
 
+const latitude = z.number().min(-90).max(90);
+const longitude = z.number().min(-180).max(180);
+
+/**
+ * A Dwelling's location and how far to trust it (#1 story 83): taken from the
+ * device at the house (verified, with the accuracy the device reported), a pin
+ * placed on a map (unverified), or none. It goes only to Care Map's server (ADR-0031).
+ */
+export const dwellingLocationSchema = z.discriminatedUnion('state', [
+  z
+    .object({
+      state: z.literal('verified'),
+      latitude,
+      longitude,
+      accuracyMeters: z.number().positive().max(100_000),
+    })
+    .strict(),
+  z.object({ state: z.literal('unverified'), latitude, longitude }).strict(),
+  z.object({ state: z.literal('none') }).strict(),
+]);
+export type DwellingLocation = z.infer<typeof dwellingLocationSchema>;
+
 /** Who stated a Recorded Age. */
 export const RECORDED_AGE_SOURCES = ['the_person', 'a_relative', 'a_document'] as const;
 export type RecordedAgeSource = (typeof RECORDED_AGE_SOURCES)[number];
@@ -88,6 +110,8 @@ export const registerPersonSchema = z
       .object({
         houseNumber: z.string().trim().min(1).max(30),
         villageCode: villageCodeSchema,
+        /** Left out, there is no location yet: it may come later (brief decision 4). */
+        location: dwellingLocationSchema.optional(),
       })
       .strict(),
     nationalId: z

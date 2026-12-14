@@ -46,6 +46,7 @@ export const registryModule: BackendModuleManifest = {
       'registry_care_responsibility_version',
       'registry_registration_status_version',
       'registry_vital_status_version',
+      'registry_data_quality_review_item',
     ],
   },
   routes: new Hono<AppEnv>()

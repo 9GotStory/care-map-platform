@@ -19,7 +19,9 @@ import { exists } from '../master-data/master-data-repository';
 import { PERSON_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
 import { ADL_CRITERIA_BY_VERSION, CURRENT_ADL_CRITERIA } from '@shared/modules/adl-criteria';
 import { ageOf, dateOfBirthFrom, todayInThailand } from './person-age';
+import { checkVillage, villageMismatchItem } from './village-check';
 import {
+  dataQualityItemStatement,
   findPerson,
   listPeople,
   personDetails,
@@ -182,7 +184,9 @@ function detailsView(row: PersonRow, more: PersonDetailsRows, names: Map<string,
         name: dwelling.villageName,
       },
       subdistrict: { code: dwelling.subdistrictCode, name: dwelling.subdistrictName },
-      location: dwelling.locationState,
+      // How far to trust the location: its state, and a verified one's accuracy (#17).
+      location: { state: dwelling.locationState, accuracyMeters: dwelling.accuracyMeters },
+      dataQualityReviews: more.dwellingReviews,
     },
     nationalId: more.nationalId && {
       answer: 'reason' as const,
@@ -251,21 +255,42 @@ export const personRoutes = new Hono<AppEnv>()
         });
       }
       const personId = c.var.newId();
+      const dwellingId = c.var.newId();
+      const recorded = {
+        at: new Date(c.var.now()).toISOString(),
+        by: c.var.account.userId,
+        source: 'registration',
+      };
+      const villageCheck = checkVillage(
+        c.var.configuration.subdistrictBoundaries,
+        person.dwelling.villageCode,
+        person.dwelling.location,
+      );
       await commitChange(c.env.DB, {
-        changes: registrationStatements(c.env.DB, {
-          personId,
-          dwellingId: c.var.newId(),
-          assessmentId: c.var.newId(),
-          person,
-          serviceUnitId,
-          criteriaVersion: CURRENT_ADL_CRITERIA.version,
-          vulnerabilityGroup: level,
-          recorded: {
-            at: new Date(c.var.now()).toISOString(),
-            by: c.var.account.userId,
-            source: 'registration',
-          },
-        }),
+        changes: [
+          ...registrationStatements(c.env.DB, {
+            personId,
+            dwellingId,
+            assessmentId: c.var.newId(),
+            person,
+            serviceUnitId,
+            criteriaVersion: CURRENT_ADL_CRITERIA.version,
+            vulnerabilityGroup: level,
+            recorded,
+          }),
+          ...(villageCheck.result === 'mismatch'
+            ? [
+                dataQualityItemStatement(
+                  c.env.DB,
+                  villageMismatchItem(
+                    villageCheck,
+                    { id: dwellingId, addressVersion: 1, villageCode: person.dwelling.villageCode },
+                    { itemId: c.var.newId(), at: recorded.at, by: recorded.by },
+                  ),
+                ),
+              ]
+            : []),
+        ],
         events: [
           c.var.outbox.event({
             ...PERSON_REGISTERED,
@@ -277,7 +302,13 @@ export const personRoutes = new Hono<AppEnv>()
         audit: c.var.audit,
         entry: { ...ACTION.register, outcome: 'granted', targetReference: personId },
       });
-      return c.json({ handle: await c.var.handles.issue('person', personId) }, 201);
+      return c.json(
+        {
+          handle: await c.var.handles.issue('person', personId),
+          villageCheck: villageCheck.result,
+        },
+        201,
+      );
     },
   )
   .get(
@@ -312,6 +343,8 @@ export const personRoutes = new Hono<AppEnv>()
             villageNumber: row.villageNumber,
             name: row.villageName,
           },
+          // A Dwelling with no location stays in the list, marked (#1 story 70).
+          location: row.locationState,
         })),
       );
       c.header('Cache-Control', 'no-store');

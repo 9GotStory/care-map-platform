@@ -1,5 +1,6 @@
 import type {
   DateOfBirth,
+  DwellingLocation,
   LocationState,
   NoNationalIdReason,
   RecordedAgeSource,
@@ -144,13 +145,16 @@ export interface PersonDetailsRows {
         subdistrictCode: string;
         subdistrictName: string;
         locationState: LocationState;
+        accuracyMeters: number | null;
       } & RecordedRow)
     | null;
   nationalId: ({ noNumberReason: NoNationalIdReason } & RecordedRow) | null;
+  /** The open Data Quality Review items about the Dwelling, by type (deciding them is #55). */
+  dwellingReviews: DataQualityItemType[];
 }
 
 export async function personDetails(db: D1Database, personId: string): Promise<PersonDetailsRows> {
-  const [assessment, dwelling, nationalId] = await db.batch<Record<string, unknown>>([
+  const [assessment, dwelling, nationalId, reviews] = await db.batch<Record<string, unknown>>([
     // The Current Assessment: the one carried out last (GLOSSARY).
     db
       .prepare(
@@ -165,7 +169,7 @@ export async function personDetails(db: D1Database, personId: string): Promise<P
         `SELECT a.house_number AS houseNumber, a.village_code AS villageCode,
                 vi.village_number AS villageNumber, vv.name AS villageName,
                 vi.subdistrict_code AS subdistrictCode, sv.name AS subdistrictName,
-                a.location_state AS locationState,
+                a.location_state AS locationState, a.accuracy_m AS accuracyMeters,
                 a.recorded_at AS recordedAt, a.recorded_by AS recordedBy
            FROM registry_residence_version res
            JOIN registry_dwelling_address_version a
@@ -188,6 +192,16 @@ export async function personDetails(db: D1Database, personId: string): Promise<P
           WHERE n.person_id = ? AND ${latest('registry_national_id_answer_version', 'n')}`,
       )
       .bind(personId),
+    db
+      .prepare(
+        `SELECT DISTINCT q.item_type AS itemType
+           FROM registry_residence_version res
+           JOIN registry_data_quality_review_item q
+             ON q.subject_kind = 'dwelling' AND q.subject_id = res.dwelling_id
+          WHERE res.person_id = ? AND ${latest('registry_residence_version', 'res')}
+          ORDER BY q.item_type`,
+      )
+      .bind(personId),
   ]);
   const first = <T>(result: D1Result<Record<string, unknown>> | undefined) =>
     (result?.results[0] as T | undefined) ?? null;
@@ -195,6 +209,9 @@ export async function personDetails(db: D1Database, personId: string): Promise<P
     assessment: first(assessment),
     dwelling: first(dwelling),
     nationalId: first(nationalId),
+    dwellingReviews: (reviews?.results ?? []).map(
+      (row) => (row as { itemType: DataQualityItemType }).itemType,
+    ),
   };
 }
 
@@ -211,6 +228,7 @@ export interface ListedPersonRow {
   villageCode: string;
   villageNumber: number;
   villageName: string;
+  locationState: LocationState;
 }
 
 /**
@@ -231,7 +249,7 @@ export async function listPeople(
               ra.age_years AS recordedAgeYears, ra.as_of AS recordedAgeAsOf,
               c.primary_service_unit_id AS serviceUnitId, u.name AS serviceUnitName,
               a.village_code AS villageCode, vi.village_number AS villageNumber,
-              vv.name AS villageName
+              vv.name AS villageName, a.location_state AS locationState
          FROM registry_person p ${CURRENT_FACTS} ${PRIMARY_DWELLING}
         WHERE r.status = 'active' AND v.status <> 'deceased' AND ${condition.sql}
         ORDER BY i.full_name, p.person_id
@@ -253,6 +271,49 @@ export interface Registration {
   criteriaVersion: string;
   vulnerabilityGroup: VulnerabilityGroup;
   recorded: Recorded;
+}
+
+/** A Data Quality Review item the registry raises (#17), with what it was raised on. */
+export interface DataQualityReviewItem {
+  itemId: string;
+  itemType: DataQualityItemType;
+  subject: { kind: 'dwelling'; id: string };
+  evidence: Record<string, string | number | null>;
+  opened: { at: string; by: string };
+}
+
+/** The item types the registry raises, each with the version of its definition. */
+export const DATA_QUALITY_ITEM_TYPES = { village_location_mismatch: 1 } as const;
+export type DataQualityItemType = keyof typeof DATA_QUALITY_ITEM_TYPES;
+
+/** Raising a Data Quality Review item: it decides nothing and changes no value (GLOSSARY). */
+export function dataQualityItemStatement(
+  db: D1Database,
+  item: DataQualityReviewItem,
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `INSERT INTO registry_data_quality_review_item (item_id, item_type, item_type_version,
+         subject_kind, subject_id, evidence, origin, opened_at, opened_by)
+       VALUES (?, ?, ?, ?, ?, ?, 'registry', ?, ?)`,
+    )
+    .bind(
+      item.itemId,
+      item.itemType,
+      DATA_QUALITY_ITEM_TYPES[item.itemType],
+      item.subject.kind,
+      item.subject.id,
+      JSON.stringify(item.evidence),
+      item.opened.at,
+      item.opened.by,
+    );
+}
+
+/** A location as its address-version columns: state, latitude, longitude, accuracy. */
+function locationColumns(location: DwellingLocation | undefined) {
+  if (location === undefined || location.state === 'none') return ['none', null, null, null];
+  const accuracy = location.state === 'verified' ? location.accuracyMeters : null;
+  return [location.state, location.latitude, location.longitude, accuracy];
 }
 
 const birthDateOf = (dateOfBirth: DateOfBirth): string | null =>
@@ -321,10 +382,17 @@ export function registrationStatements(
     db
       .prepare(
         `INSERT INTO registry_dwelling_address_version (dwelling_id, version, house_number,
-           village_code, location_state, effective_from, recorded_at, recorded_by, source)
-         VALUES (?, 1, ?, ?, 'none', ?, ?, ?, ?)`,
+           village_code, location_state, latitude, longitude, accuracy_m,
+           effective_from, recorded_at, recorded_by, source)
+         VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
-      .bind(dwellingId, person.dwelling.houseNumber, person.dwelling.villageCode, ...stamp),
+      .bind(
+        dwellingId,
+        person.dwelling.houseNumber,
+        person.dwelling.villageCode,
+        ...locationColumns(person.dwelling.location),
+        ...stamp,
+      ),
     db
       .prepare(
         `INSERT INTO registry_residence_version (person_id, version, dwelling_id,
@@ -533,7 +601,8 @@ export async function dwellingsOf(
               a.house_number AS houseNumber, a.village_code AS villageCode,
               vi.village_number AS villageNumber, vv.name AS villageName,
               vi.subdistrict_code AS subdistrictCode, sv.name AS subdistrictName,
-              a.location_state AS locationState
+              a.location_state AS locationState, a.latitude, a.longitude,
+              a.accuracy_m AS accuracyMeters
          FROM registry_person p ${CURRENT_RESPONSIBILITY} ${PRIMARY_DWELLING}
          JOIN registry_subdistrict_version sv
            ON sv.code = vi.subdistrict_code
@@ -541,8 +610,18 @@ export async function dwellingsOf(
         WHERE ${batch.sql}`,
     )
     .bind(...batch.binds)
-    .all<PersonDwelling>();
-  return results;
+    .all<
+      Omit<PersonDwelling, 'position'> & {
+        latitude: number | null;
+        longitude: number | null;
+        accuracyMeters: number | null;
+      }
+    >();
+  return results.map(({ latitude, longitude, accuracyMeters, ...dwelling }) => ({
+    ...dwelling,
+    position:
+      latitude === null || longitude === null ? null : { latitude, longitude, accuracyMeters },
+  }));
 }
 
 /**

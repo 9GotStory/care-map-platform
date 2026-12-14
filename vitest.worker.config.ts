@@ -7,6 +7,19 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const migrationsPath = path.join(__dirname, 'migrations');
 const migrations = await readD1Migrations(migrationsPath);
 
+/** A synthetic 0.1° square subdistrict boundary from this longitude, on the equator. */
+const syntheticSquare = (west: number) => [
+  [
+    [
+      [west, 0],
+      [west + 0.1, 0],
+      [west + 0.1, 0.1],
+      [west, 0.1],
+      [west, 0],
+    ],
+  ],
+];
+
 export default defineConfig({
   plugins: [
     cloudflareTest({
@@ -25,6 +38,12 @@ export default defineConfig({
           GEOGRAPHIC_SCOPE_DISTRICT: '9901',
           // A synthetic secret for sealing session-bound handles in tests (#12); never deployed.
           HANDLE_SECRET: 'synthetic-test-handle-secret-not-for-deployment',
+          // Synthetic subdistrict boundaries (#17): squares in open sea off 0°N 0°E, far
+          // from any real place, for the subdistricts the location tests seed.
+          SUBDISTRICT_BOUNDARIES: JSON.stringify({
+            '990170': syntheticSquare(0),
+            '990171': syntheticSquare(0.1),
+          }),
         },
       },
     }),
