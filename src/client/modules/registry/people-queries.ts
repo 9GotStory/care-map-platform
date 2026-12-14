@@ -1,5 +1,6 @@
 import { queryOptions } from '@tanstack/react-query';
 import type { InferResponseType } from 'hono/client';
+import type { MarkAdlInError, RecordAdlAssessment } from '@shared/schemas/adl';
 import type { DwellingCorrection, RegisterPerson, Relocation } from '@shared/schemas/person';
 import { dwellingsClient, okBody, peopleClient, registrationOptionsClient } from '@/lib/api';
 
@@ -94,5 +95,25 @@ export async function relocatePerson(handle: string, relocation: Relocation) {
 export async function correctDwelling(handle: string, correction: DwellingCorrection) {
   return unwrap(
     await dwellingsClient[':handle'].correction.$post({ param: { handle }, json: correction }),
+  );
+}
+
+/** Records a new ADL Assessment (#15): the level and memberships follow it on the server. */
+export async function recordAdlAssessment(handle: string, assessment: RecordAdlAssessment) {
+  return unwrap(
+    await peopleClient[':handle']['adl-assessments'].$post({
+      param: { handle },
+      json: assessment,
+    }),
+  );
+}
+
+/** Marks one ADL Assessment recorded in error, with why (#15): it stops counting. */
+export async function markAdlInError(handle: string, assessment: string, mark: MarkAdlInError) {
+  return unwrap(
+    await peopleClient[':handle']['adl-assessments'][':assessment'].error.$post({
+      param: { handle, assessment },
+      json: mark,
+    }),
   );
 }

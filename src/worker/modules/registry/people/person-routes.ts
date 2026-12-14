@@ -1,6 +1,11 @@
 import { zValidator } from '@hono/zod-validator';
 import { Hono } from 'hono';
-import { PERSON_REGISTERED, PERSON_RELOCATED, REGISTRY_MODULE } from '@shared/modules/registry';
+import {
+  MEMBERSHIP_STARTED,
+  PERSON_REGISTERED,
+  PERSON_RELOCATED,
+  REGISTRY_MODULE,
+} from '@shared/modules/registry';
 import {
   peopleListQuerySchema,
   registerPersonSchema,
@@ -18,7 +23,10 @@ import { checkedBody, checkedQuery, refuse, type Refusal } from '../../../platfo
 import { commitChange } from '../../../platform/transactions';
 import { exists } from '../master-data/master-data-repository';
 import { PERSON_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
-import { ADL_CRITERIA_BY_VERSION, CURRENT_ADL_CRITERIA } from '@shared/modules/adl-criteria';
+import { CURRENT_ADL_CRITERIA } from '@shared/modules/adl-criteria';
+import { adlStateOf, mayMarkInError, membershipHistoryOf, type MembershipVersion } from './adl';
+import { assessmentHistory, membershipVersions, type HistoryRow } from './adl-repository';
+import { adlRoutes } from './adl-routes';
 import { ageOf, dateOfBirthFrom, effectiveTimeOn, thaiDateOf, todayInThailand } from './person-age';
 import { createdDwellingStatements, settleDwelling } from './dwelling-choice';
 import { addressView } from './address-view';
@@ -169,22 +177,52 @@ function detailsView(
   more: PersonDetailsRows,
   names: Map<string, string>,
   dwellingHandle: string | null,
+  adl: {
+    history: readonly (HistoryRow & { handle: string; canMarkInError: boolean })[];
+    memberships: readonly MembershipVersion[];
+  },
 ) {
   const stamp = (recorded: RecordedRow | null) =>
     recorded && { at: recorded.recordedAt, by: names.get(recorded.recordedBy) ?? null };
-  const criteria = more.assessment && ADL_CRITERIA_BY_VERSION[more.assessment.criteriaVersion];
   const { dwelling } = more;
   return {
-    dependencyLevel:
-      more.assessment && criteria
-        ? {
-            level: criteria.levelOf(more.assessment.totalScore),
-            totalScore: more.assessment.totalScore,
-            carriedOutOn: more.assessment.carriedOutOn,
-            provisional: criteria.provisional,
-            criteriaVersion: criteria.version,
-          }
-        : null,
+    // Not Assessed, Assessment Unknown or a confirmed result: never one passed off as another.
+    adl: adlStateOf(more.assessment),
+    // Bed-bound and Home-bound, as the Current Assessment began and ended them.
+    memberships: membershipHistoryOf(adl.memberships),
+    // Every ADL Assessment, the one carried out last first: none is ever edited or removed.
+    adlHistory: adl.history.map((entry) => {
+      const result = adlStateOf(entry);
+      return {
+        // The assessment's own session-bound handle, to mark it recorded in error.
+        handle: entry.handle,
+        carriedOutOn: entry.carriedOutOn,
+        totalScore: entry.totalScore,
+        level: result.state === 'assessed' ? result.level : null,
+        provisional: result.state === 'assessed' && result.provisional,
+        current: entry.isCurrent === 1,
+        assessor:
+          entry.assessorKind === 'account'
+            ? { kind: 'account' as const, name: names.get(entry.assessor) ?? null }
+            : { kind: 'named' as const, name: entry.assessor },
+        dataSource: entry.dataSource,
+        recorded: stamp(entry),
+        // Whether the reader may mark it recorded in error now, so the page offers it to them only.
+        canMarkInError: entry.canMarkInError,
+        inError:
+          entry.errorReason === null ||
+          entry.errorRecordedAt === null ||
+          entry.errorRecordedBy === null
+            ? null
+            : {
+                reason: entry.errorReason,
+                recorded: stamp({
+                  recordedAt: entry.errorRecordedAt,
+                  recordedBy: entry.errorRecordedBy,
+                }),
+              },
+      };
+    }),
     dwelling:
       dwelling && dwellingHandle
         ? {
@@ -291,6 +329,13 @@ export const personRoutes = new Hono<AppEnv>()
             aggregateVersion: 1,
             payload: {},
           }),
+          // The registration's ADL Assessment begins its first membership (Spec #1, Domain Events).
+          c.var.outbox.event({
+            ...MEMBERSHIP_STARTED,
+            aggregateId: personId,
+            aggregateVersion: 1,
+            payload: { vulnerabilityGroup: level },
+          }),
         ],
         audit: c.var.audit,
         entry: { ...ACTION.register, outcome: 'granted', targetReference: personId },
@@ -353,6 +398,17 @@ export const personRoutes = new Hono<AppEnv>()
         targetReference: row.personId,
       });
       const more = await personDetails(c.env.DB, row.personId);
+      const adl = {
+        history: await Promise.all(
+          (await assessmentHistory(c.env.DB, row.personId)).map(async (entry) => ({
+            ...entry,
+            handle: await c.var.handles.issue('adl-assessment', entry.assessmentId),
+            canMarkInError:
+              entry.errorReason === null && mayMarkInError(entry, c.var.account, c.var.now()),
+          })),
+        ),
+        memberships: await membershipVersions(c.env.DB, row.personId),
+      };
       const names = await displayNamesOf(
         c.env.DB,
         [
@@ -362,7 +418,12 @@ export const personRoutes = new Hono<AppEnv>()
           more.dwelling?.recordedBy,
           more.assessment?.recordedBy,
           ...more.careHistory.map((entry) => entry.recordedBy),
-        ].filter((userId) => userId !== undefined),
+          ...adl.history.flatMap((entry) =>
+            entry.assessorKind === 'account'
+              ? [entry.recordedBy, entry.assessor, entry.errorRecordedBy]
+              : [entry.recordedBy, entry.errorRecordedBy],
+          ),
+        ].filter((userId): userId is string => typeof userId === 'string'),
       );
       const dwellingHandle =
         more.dwelling && (await c.var.handles.issue('dwelling', more.dwelling.dwellingId));
@@ -370,7 +431,7 @@ export const personRoutes = new Hono<AppEnv>()
       return c.json({
         person: {
           ...personView(row, c.var.now()),
-          ...detailsView(row, more, names, dwellingHandle),
+          ...detailsView(row, more, names, dwellingHandle, adl),
         },
       });
     },
@@ -442,7 +503,8 @@ export const personRoutes = new Hono<AppEnv>()
       });
       return c.json({ relocated: true as const });
     },
-  );
+  )
+  .route('/:handle/adl-assessments', adlRoutes);
 
 /** The routes' type, for the client's Hono RPC client (codegen-free). */
 export type PersonRoutes = typeof personRoutes;

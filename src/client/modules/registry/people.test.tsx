@@ -75,13 +75,16 @@ const PERSON = {
   responsibleUnit: { kind: 'unit', serviceUnitId: 'SU-SYN-01', name: 'รพ.สต.ทดสอบหนึ่ง' },
   registrationStatus: 'active',
   vitalStatus: 'alive',
-  dependencyLevel: {
+  adl: {
+    state: 'assessed',
     level: 'bed_bound',
     provisional: true,
     criteriaVersion: 'adl-provisional-1',
     totalScore: 3,
     carriedOutOn: '2026-12-12',
   },
+  memberships: { current: [{ vulnerabilityGroup: 'bed_bound', since: '2026-12-12' }], earlier: [] },
+  adlHistory: [],
   dwelling: {
     handle: 'dwelling-one',
     houseNumber: '12/1',

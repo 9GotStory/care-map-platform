@@ -1,0 +1,229 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useId, useState, type FormEvent } from 'react';
+import { Link } from 'react-router';
+import { ADL_ERROR_REASON_MAX_LENGTH } from '@shared/schemas/adl';
+import { DataQualityTag } from '@/components/shell/data-quality-tag';
+import { secondaryButtonClass, textareaClass } from '@/components/shell/form-controls';
+import { SaveButton } from '@/components/shell/save-button';
+import { SaveFailure } from '@/components/shell/save-failure';
+import { SavedNotice } from '@/components/shell/saved-notice';
+import { thaiDate, thaiDateOfInstant } from '@/lib/thai-date';
+import { Field, invalidControl } from './form-fields';
+import { smallLinkClass } from './page-style';
+import { ADL_DATA_SOURCE_LABEL, ADL_MARK_REFUSAL, DEPENDENCY_LEVEL_LABEL } from './people-labels';
+import { markAdlInError, PEOPLE_KEY, personQueryOptions, type PersonView } from './people-queries';
+import { NOT_ENTERED } from './registration-draft';
+import { Section } from './person-section';
+
+/**
+ * The Person's Vulnerability Memberships (#15; brief §3): Bed-bound or Home-bound,
+ * begun and ended from the Current Assessment, so each says when it began and why.
+ */
+export function MembershipsSection({ memberships }: { memberships: PersonView['memberships'] }) {
+  return (
+    <Section title="กลุ่มเปราะบาง">
+      {memberships.current.length === 0 ? (
+        // A settled fact, not a gap in the data: plain text, never violet (Third Language Rule).
+        <p className="text-mute">ไม่มีกลุ่มเปราะบางที่มีผลอยู่</p>
+      ) : (
+        <ul>
+          {memberships.current.map((membership) => (
+            <li key={membership.vulnerabilityGroup} className="tabular-nums">
+              <strong className="font-bold">
+                {DEPENDENCY_LEVEL_LABEL[membership.vulnerabilityGroup]}
+              </strong>{' '}
+              ตั้งแต่ {thaiDate(membership.since)} · จากการประเมิน ADL
+            </li>
+          ))}
+        </ul>
+      )}
+      {memberships.earlier.length > 0 && (
+        <ul className="text-sm text-mute tabular-nums">
+          {memberships.earlier.map((membership) => (
+            <li key={`${membership.vulnerabilityGroup}-${membership.from}-${membership.to}`}>
+              ก่อนหน้านี้: {DEPENDENCY_LEVEL_LABEL[membership.vulnerabilityGroup]}{' '}
+              {thaiDate(membership.from)} – {thaiDate(membership.to)}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Section>
+  );
+}
+
+type HistoryEntry = PersonView['adlHistory'][number];
+
+/**
+ * Every ADL Assessment of the Person (#1 stories 97, 100), the one carried out
+ * last first: an assessment carried out before the current one joins the history
+ * without replacing it. None is ever edited.
+ */
+export function AdlHistory({
+  handle,
+  history,
+}: {
+  handle: string;
+  history: PersonView['adlHistory'];
+}) {
+  // One mark at a time, so nothing typed into another is lost.
+  const [marking, setMarking] = useState<string | null>(null);
+  const [marked, setMarked] = useState(false);
+  if (history.length === 0) return null;
+  return (
+    <div className="space-y-1 pt-2">
+      {marked && (
+        <SavedNotice>
+          <strong>บันทึกว่าการประเมินผิดพลาดแล้ว</strong>
+          <span className="text-sm">การประเมินนั้นไม่นับแล้ว</span>
+          <Link to={`/person/adl-assessment#${handle}`} className={smallLinkClass}>
+            บันทึกการประเมิน ADL ใหม่
+          </Link>
+        </SavedNotice>
+      )}
+      <h3 id="adl-history-title" className="text-label font-semibold text-mute">
+        ประวัติการประเมิน ADL
+      </h3>
+      <ol aria-labelledby="adl-history-title" className="divide-y divide-rule">
+        {history.map((entry) => (
+          <li key={entry.handle} className="space-y-2 py-2 tabular-nums">
+            <HistoryLine entry={entry} />
+            {entry.canMarkInError &&
+              (marking === entry.handle ? (
+                <MarkInErrorForm
+                  handle={handle}
+                  assessment={entry.handle}
+                  onDone={(saved) => {
+                    setMarking(null);
+                    setMarked(saved);
+                  }}
+                />
+              ) : (
+                <button
+                  type="button"
+                  disabled={marking !== null}
+                  onClick={() => {
+                    setMarked(false);
+                    setMarking(entry.handle);
+                  }}
+                  className={secondaryButtonClass}
+                >
+                  บันทึกว่าผิดพลาด…
+                </button>
+              ))}
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+function HistoryLine({ entry }: { entry: HistoryEntry }) {
+  const { inError } = entry;
+  if (inError === null) return <AssessmentText entry={entry} />;
+  // Kept as it was recorded, struck through: it no longer counts, and nothing of it was edited.
+  return (
+    <>
+      <s className="block text-mute">
+        <AssessmentText entry={entry} />
+      </s>{' '}
+      <span className="block text-sm text-pretty">
+        <strong className="font-semibold">บันทึกผิดพลาด:</strong> {inError.reason}
+        {inError.recorded &&
+          ` · ${thaiDateOfInstant(inError.recorded.at)}${inError.recorded.by ? ` โดย ${inError.recorded.by}` : ''}`}
+      </span>
+    </>
+  );
+}
+
+function AssessmentText({ entry }: { entry: HistoryEntry }) {
+  return (
+    <>
+      <span className="block">
+        {thaiDate(entry.carriedOutOn)} · คะแนน {entry.totalScore}/20{' '}
+        {entry.level ? (
+          <>
+            {DEPENDENCY_LEVEL_LABEL[entry.level]}
+            {/* Never taken for an endorsed result (#1 story 102). */}
+            {entry.provisional && ' (เกณฑ์ชั่วคราว)'}
+          </>
+        ) : (
+          <DataQualityTag>ไม่ทราบผลประเมิน ADL</DataQualityTag>
+        )}
+        {entry.current && <strong className="font-semibold"> · ครั้งปัจจุบัน</strong>}
+      </span>{' '}
+      <span className="block text-sm text-mute">
+        {ADL_DATA_SOURCE_LABEL[entry.dataSource]} · ประเมินโดย {entry.assessor.name ?? 'ไม่ทราบชื่อ'}
+        {/* The Dated Stamp Rule: an account assessor is its recorder; a named one is not. */}
+        {entry.assessor.kind === 'named' && ` · บันทึกโดย ${entry.recorded?.by ?? 'ไม่ทราบชื่อ'}`}
+      </span>
+    </>
+  );
+}
+
+/**
+ * Why the assessment was recorded in error (#1 story 99), confirmed before it is
+ * saved. Nothing of the assessment is edited: it stops counting, and a new one is
+ * recorded.
+ */
+function MarkInErrorForm({
+  handle,
+  assessment,
+  onDone,
+}: {
+  handle: string;
+  assessment: string;
+  onDone: (saved: boolean) => void;
+}) {
+  const queryClient = useQueryClient();
+  const [reason, setReason] = useState('');
+  const [tried, setTried] = useState(false);
+  const id = useId();
+  const mark = useMutation({
+    mutationFn: () => markAdlInError(handle, assessment, { reason: reason.trim() }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: personQueryOptions(handle).queryKey });
+      await queryClient.invalidateQueries({ queryKey: PEOPLE_KEY });
+      onDone(true);
+    },
+  });
+  const missing = tried && reason.trim() === '';
+  const onSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    mark.reset();
+    setTried(true);
+    if (reason.trim() !== '') mark.mutate();
+  };
+  return (
+    <form noValidate onSubmit={onSubmit} className="space-y-3 border-l-2 border-line pl-3">
+      <Field id={`${id}-reason`} label="เหตุผลที่บันทึกผิดพลาด" error={missing ? NOT_ENTERED : undefined}>
+        {(control) => (
+          <textarea
+            {...control}
+            maxLength={ADL_ERROR_REASON_MAX_LENGTH}
+            className={`${textareaClass} ${invalidControl}`}
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+          />
+        )}
+      </Field>
+      <p className="text-sm text-pretty text-mute">
+        การประเมินนี้จะไม่นับอีก ระดับภาวะพึ่งพิงและกลุ่มเปราะบางจะตามการประเมินครั้งก่อน
+      </p>
+      {mark.isError && <SaveFailure failure={mark.error} reasons={ADL_MARK_REFUSAL} />}
+      <div className="flex flex-wrap items-center gap-4 max-sm:flex-col max-sm:items-stretch">
+        <SaveButton
+          label="ยืนยันว่าผิดพลาด"
+          saving={mark.isPending}
+          className={`${secondaryButtonClass} max-sm:w-full`}
+        />
+        <button
+          type="button"
+          onClick={() => onDone(false)}
+          className={`${smallLinkClass} justify-center`}
+        >
+          ยกเลิก
+        </button>
+      </div>
+    </form>
+  );
+}

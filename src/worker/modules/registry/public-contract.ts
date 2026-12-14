@@ -48,8 +48,14 @@ export interface PersonSummary {
   age: Age | null;
   /** The village of the Primary Residence. */
   village: { code: string; villageNumber: number; name: string };
-  /** From the Current Assessment; provisional while its criteria are (OI-24). */
-  dependencyLevel: { level: DependencyLevel; provisional: boolean } | null;
+  /**
+   * From the Current Assessment: Not Assessed, Assessment Unknown, or the Dependency
+   * Level, provisional while its criteria are (OI-24). Never one passed off as another.
+   */
+  adl:
+    | { state: 'not_assessed' }
+    | { state: 'unknown' }
+    | { state: 'assessed'; level: DependencyLevel; provisional: boolean };
   registrationStatus: RegistrationStatus;
   vitalStatus: VitalStatus;
 }

@@ -58,3 +58,32 @@ export const CARE_RESPONSIBILITY_CHANGED = {
   eventType: 'registry.care-responsibility-changed',
   schemaVersion: 1,
 };
+
+/**
+ * The Domain Event written with every ADL Assessment recorded after registration
+ * (#15): the Person ID as the aggregate, how many assessments the Person now has
+ * as the version, and nothing else (BEH-063). No score and no level travel in it.
+ */
+export const ADL_ASSESSMENT_RECORDED = {
+  eventType: 'registry.adl-assessment-recorded',
+  schemaVersion: 1,
+};
+
+/**
+ * The Domain Events written when a Vulnerability Membership begins or ends from
+ * the Current Assessment (Spec #1, Events): the Person ID as the aggregate, the
+ * membership version it writes as the version, and the group as its only payload.
+ * Ending a membership ends no Module Enrollment by itself (ADR-0002, ADR-0005).
+ */
+export const MEMBERSHIP_STARTED = { eventType: 'registry.membership-started', schemaVersion: 1 };
+export const MEMBERSHIP_ENDED = { eventType: 'registry.membership-ended', schemaVersion: 1 };
+
+/**
+ * The Domain Event written when an ADL Assessment is marked recorded in error
+ * (#15): the Person ID as the aggregate, how many of their assessments are now in
+ * error as the version, and nothing else (BEH-063).
+ */
+export const ADL_ASSESSMENT_MARKED_IN_ERROR = {
+  eventType: 'registry.adl-assessment-marked-in-error',
+  schemaVersion: 1,
+};

@@ -13,6 +13,7 @@ import {
   type VitalStatus,
 } from '@shared/schemas/person';
 import type { VulnerabilityGroup } from '@shared/modules/adl-criteria';
+import { currentAssessmentIdOf } from './adl-repository';
 import type { OrganizationScope } from '../../../platform/authorization/authorization';
 import type {
   CurrentMembership,
@@ -195,13 +196,11 @@ export interface CareHistoryRow {
 export async function personDetails(db: D1Database, personId: string): Promise<PersonDetailsRows> {
   const [assessment, dwelling, nationalId, reviews, care] = await db.batch<Record<string, unknown>>(
     [
-      // The Current Assessment: the one carried out last (GLOSSARY).
       db
         .prepare(
           `SELECT total_score AS totalScore, criteria_version AS criteriaVersion,
                 carried_out_on AS carriedOutOn, recorded_at AS recordedAt, recorded_by AS recordedBy
-           FROM registry_adl_assessment WHERE person_id = ?
-          ORDER BY carried_out_on DESC, recorded_at DESC LIMIT 1`,
+           FROM registry_adl_assessment WHERE assessment_id = ${currentAssessmentIdOf('?')}`,
         )
         .bind(personId),
       db
@@ -629,6 +628,7 @@ export interface SummaryRow {
   villageName: string;
   totalScore: number | null;
   criteriaVersion: string | null;
+  carriedOutOn: string | null;
   registrationStatus: RegistrationStatus;
   vitalStatus: VitalStatus;
 }
@@ -653,13 +653,11 @@ export async function summariesOf(
               a.village_code AS villageCode, vi.village_number AS villageNumber,
               vv.name AS villageName,
               ca.total_score AS totalScore, ca.criteria_version AS criteriaVersion,
+              ca.carried_out_on AS carriedOutOn,
               r.status AS registrationStatus, v.status AS vitalStatus
          FROM registry_person p ${CURRENT_FACTS} ${PRIMARY_DWELLING}
-         -- The Current Assessment: the one carried out last (GLOSSARY).
          LEFT JOIN registry_adl_assessment ca
-           ON ca.assessment_id = (SELECT assessment_id FROM registry_adl_assessment
-                                   WHERE person_id = p.person_id
-                                   ORDER BY carried_out_on DESC, recorded_at DESC LIMIT 1)
+           ON ca.assessment_id = ${currentAssessmentIdOf('p.person_id')}
         WHERE ${batch.sql}`,
     )
     .bind(...batch.binds)

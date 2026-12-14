@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { CannotOpen } from './cannot-open';
 import { pageTitleClass, smallLinkClass } from './page-style';
@@ -7,7 +7,7 @@ import { SavedNotice } from '@/components/shell/saved-notice';
 import { PageReadState } from '@/components/shell/page-read-state';
 import { failureCode } from '@/lib/failure-code';
 import { usePageRead } from '@/lib/use-page-read';
-import { DataQualityTag, NotRecorded } from '@/components/shell/data-quality-tag';
+import { DataQualityTag } from '@/components/shell/data-quality-tag';
 import { beYearOf, thaiDate, thaiDateOfInstant } from '@/lib/thai-date';
 import { useDocumentTitle } from '@/lib/use-document-title';
 import type { PersonSection } from '@shared/schemas/person';
@@ -24,6 +24,8 @@ import {
   VITAL_STATUS_LABEL,
 } from './people-labels';
 import { LocationText } from './location-text';
+import { AdlHistory, MembershipsSection } from './adl-sections';
+import { Missing, Section } from './person-section';
 import { personQueryOptions, type PersonView } from './people-queries';
 
 /**
@@ -63,16 +65,21 @@ export function PersonPage() {
 
 /** What was just saved, as the page that saved it says through navigation state. */
 type Saved =
-  { kind: 'registered' } | { kind: 'relocated' } | { kind: 'corrected'; residents: number };
+  | { kind: 'registered' }
+  | { kind: 'relocated' }
+  | { kind: 'corrected'; residents: number }
+  | { kind: 'assessed' };
 
 function savedOf(state: unknown): Saved | null {
   const said = state as {
     registered?: boolean;
     relocated?: boolean;
     correctedFor?: number;
+    assessed?: boolean;
   } | null;
   if (said?.registered === true) return { kind: 'registered' };
   if (said?.relocated === true) return { kind: 'relocated' };
+  if (said?.assessed === true) return { kind: 'assessed' };
   if (typeof said?.correctedFor === 'number') {
     return { kind: 'corrected', residents: said.correctedFor };
   }
@@ -106,6 +113,15 @@ function PersonHub({
               <>
                 <strong>ลงทะเบียนแล้ว</strong>
                 <span className="text-sm">เพิ่มข้อมูลส่วนที่เหลือได้จากหน้านี้</span>
+              </>
+            ) : saved.kind === 'assessed' ? (
+              <>
+                <strong>บันทึกการประเมิน ADL แล้ว</strong>
+                <span className="text-sm tabular-nums">
+                  {person.adl.state === 'assessed'
+                    ? `ระดับภาวะพึ่งพิงตอนนี้: ${DEPENDENCY_LEVEL_LABEL[person.adl.level]}${person.adl.provisional ? ' (เกณฑ์ชั่วคราว)' : ''} ตามการประเมินวันที่ ${thaiDate(person.adl.carriedOutOn)}`
+                    : 'ยังไม่มีผลการประเมินที่ใช้ได้'}
+                </span>
               </>
             ) : saved.kind === 'corrected' ? (
               <>
@@ -217,30 +233,40 @@ function PersonHub({
         <Section title="เครือข่ายผู้ดูแล">
           <Missing>ผู้ดูแลยังไม่บันทึก</Missing>
         </Section>
-        <Section title="สุขภาพ" recorded={person.recorded.health}>
-          {person.dependencyLevel ? (
+        <Section
+          title="สุขภาพ"
+          recorded={person.recorded.health}
+          action={
+            <Link to={`/person/adl-assessment#${handle}`} className={smallLinkClass}>
+              บันทึกการประเมิน ADL ใหม่
+            </Link>
+          }
+        >
+          {person.adl.state === 'assessed' ? (
             <>
               <p>
                 <span className="text-mute">ระดับภาวะพึ่งพิง: </span>
-                <strong className="font-bold">
-                  {DEPENDENCY_LEVEL_LABEL[person.dependencyLevel.level]}
-                </strong>
+                <strong className="font-bold">{DEPENDENCY_LEVEL_LABEL[person.adl.level]}</strong>
               </p>
               <p className="text-sm text-mute tabular-nums">
                 {[
-                  `คะแนน ADL ${person.dependencyLevel.totalScore}/20`,
-                  person.dependencyLevel.provisional ? 'เกณฑ์ชั่วคราว' : undefined,
-                  `ประเมินเมื่อ ${thaiDate(person.dependencyLevel.carriedOutOn)}`,
+                  `คะแนน ADL ${person.adl.totalScore}/20`,
+                  person.adl.provisional ? 'เกณฑ์ชั่วคราว' : undefined,
+                  `ประเมินเมื่อ ${thaiDate(person.adl.carriedOutOn)}`,
                 ]
                   .filter(Boolean)
                   .join(' · ')}
               </p>
             </>
+          ) : person.adl.state === 'unknown' ? (
+            <DataQualityTag>ไม่ทราบผลประเมิน ADL</DataQualityTag>
           ) : (
             <DataQualityTag>ยังไม่ได้ประเมิน ADL</DataQualityTag>
           )}
+          <AdlHistory handle={handle} history={person.adlHistory} />
           <Missing>อุปกรณ์การแพทย์ยังไม่บันทึก</Missing>
         </Section>
+        <MembershipsSection memberships={person.memberships} />
         <Section title="หน่วยบริการหลักที่รับผิดชอบ" recorded={person.recorded.responsibleUnit}>
           <p>{unit}</p>
           <CareHistory history={person.careHistory} />
@@ -311,48 +337,6 @@ function ToComplete({ sections }: { sections: readonly string[] }) {
         ))}
       </ul>
     </section>
-  );
-}
-
-/** A registry section of the page, with when and by whom it was last recorded. */
-function Section({
-  title,
-  recorded,
-  action,
-  children,
-}: {
-  title: string;
-  recorded?: { at: string; by: string | null } | null;
-  /** What can be done to this section, beside its title. */
-  action?: ReactNode;
-  children: ReactNode;
-}) {
-  const id = useId();
-  return (
-    <section aria-labelledby={id} className="space-y-1.5 rounded-xl border border-line bg-card p-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-        <h2 id={id} className="text-title font-bold">
-          {title}
-        </h2>
-        {action}
-      </div>
-      {children}
-      {recorded && (
-        <p className="text-label font-medium text-mute tabular-nums">
-          บันทึกเมื่อ {thaiDateOfInstant(recorded.at)}
-          {recorded.by ? ` โดย ${recorded.by}` : ''}
-        </p>
-      )}
-    </section>
-  );
-}
-
-/** Something not yet recorded, as its own line: never blank. */
-function Missing({ children }: { children: ReactNode }) {
-  return (
-    <p>
-      <NotRecorded>{children}</NotRecorded>
-    </p>
   );
 }
 
