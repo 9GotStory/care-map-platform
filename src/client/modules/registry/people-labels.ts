@@ -107,3 +107,13 @@ export const DWELLING_CORRECTION_REFUSAL: RefusalReasons = {
 export const DWELLING_REVIEW_LABEL: Record<DataQualityItemType, string> = {
   village_location_mismatch: 'หมู่บ้านไม่ตรงกับพิกัด รอ สสอ. ทบทวน',
 };
+
+/** Why an assignment of a unit was not saved, by the server's refusal code (Spec #4 story 17). */
+export const ASSIGNMENT_REFUSAL: RefusalReasons = {
+  NOT_UNASSIGNED: 'คนนี้มีหน่วยบริการหลักที่รับผิดชอบแล้ว อาจมีผู้อื่นมอบหมายไปก่อน',
+  SERVICE_UNIT_NOT_FOUND: 'ไม่พบหน่วยบริการนี้ในข้อมูลหลัก',
+  REASON_REQUIRED: 'ต้องระบุเหตุผลของการมอบหมาย',
+  PERSON_NOT_FOUND: 'เปิดรายการของคนนี้ไม่ได้แล้ว โหลดหน้านี้ใหม่',
+  FORBIDDEN: 'บัญชีนี้มอบหมายหน่วยไม่ได้',
+  VALIDATION_ERROR: 'ข้อมูลบางช่องไม่ถูกต้อง',
+};

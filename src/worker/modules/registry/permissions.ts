@@ -22,11 +22,23 @@ export const DWELLING_ACTIONS = {
 
 const PERSON_WORK = [...Object.values(PERSON_ACTIONS), ...Object.values(DWELLING_ACTIONS)];
 
+/**
+ * District Health Office queue work (Spec #4, Permissions; decision 4): seeing the
+ * งานของ สสอ. queues and deciding their items. District Health Office Staff only;
+ * Service Unit Staff and a System Administrator hold none of it.
+ */
+export const QUEUE_ACTIONS = {
+  read: 'queue.read',
+  assignUnit: 'queue.assign-unit',
+} as const;
+
+const QUEUE_WORK = Object.values(QUEUE_ACTIONS);
+
 export const REGISTRY_PERMISSIONS: ModulePermissions = {
   namespace: 'registry',
-  actions: PERSON_WORK,
+  actions: [...PERSON_WORK, ...QUEUE_WORK],
   roleGrants: {
     service_unit_staff: PERSON_WORK,
-    district_health_office_staff: PERSON_WORK,
+    district_health_office_staff: [...PERSON_WORK, ...QUEUE_WORK],
   },
 };

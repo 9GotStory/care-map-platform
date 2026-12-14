@@ -209,6 +209,13 @@ function detailsView(
       responsibleUnit: stamp({ recordedAt: row.careRecordedAt, recordedBy: row.careRecordedBy }),
     },
     toComplete: toComplete(row, more),
+    // Who was responsible from when, newest first: an assignment is kept, never overwritten.
+    careHistory: more.careHistory.map((entry) => ({
+      responsibleUnit: responsibleUnitOf(entry),
+      from: entry.effectiveFrom,
+      recordedBy: names.get(entry.recordedBy) ?? null,
+      reason: entry.reason,
+    })),
   };
 }
 
@@ -354,6 +361,7 @@ export const personRoutes = new Hono<AppEnv>()
           more.nationalId?.recordedBy,
           more.dwelling?.recordedBy,
           more.assessment?.recordedBy,
+          ...more.careHistory.map((entry) => entry.recordedBy),
         ].filter((userId) => userId !== undefined),
       );
       const dwellingHandle =

@@ -5,6 +5,7 @@ import {
   REGISTRY_MODULE,
   REGISTRY_PEOPLE_PATH,
   REGISTRY_REGISTRATION_OPTIONS_PATH,
+  REGISTRY_WORK_QUEUES_PATH,
 } from '@shared/modules/registry';
 import type { AppEnv } from '../../platform/http/app-env';
 import type { BackendModuleManifest } from '../../platform/modules/manifest';
@@ -15,6 +16,7 @@ import { personRoutes } from './people/person-routes';
 import { registrationOptionsRoutes } from './people/registration-options-routes';
 import { REGISTRY_PERMISSIONS } from './permissions';
 import { REGISTRY_CONTRACT } from './public-contract';
+import { workQueueRoutes } from './work-queues/work-queue-routes';
 
 /**
  * The Vulnerable Person Registry as the Core Module. It is subject to the same
@@ -55,7 +57,8 @@ export const registryModule: BackendModuleManifest = {
     .route(REGISTRY_MASTER_DATA_PATH, masterDataRoutes)
     .route(REGISTRY_PEOPLE_PATH, personRoutes)
     .route(REGISTRY_REGISTRATION_OPTIONS_PATH, registrationOptionsRoutes)
-    .route(REGISTRY_DWELLINGS_PATH, dwellingRoutes),
+    .route(REGISTRY_DWELLINGS_PATH, dwellingRoutes)
+    .route(REGISTRY_WORK_QUEUES_PATH, workQueueRoutes),
   permissions: REGISTRY_PERMISSIONS,
   eventSubscriptions: [],
   lifecycleHandlers: [],

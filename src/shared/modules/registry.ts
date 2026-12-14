@@ -45,3 +45,16 @@ export const PERSON_RELOCATED = { eventType: 'registry.person-relocated', schema
  * may prompt a review of what was assessed at the Dwelling (ADR-0023).
  */
 export const DWELLING_CORRECTED = { eventType: 'registry.dwelling-corrected', schemaVersion: 1 };
+
+/** Where the registry serves the District Health Office's work queues (Spec #4; #53). */
+export const REGISTRY_WORK_QUEUES_PATH = '/work-queues';
+
+/**
+ * The Domain Event written with every change of Primary Responsible Unit (Spec #4,
+ * Events): the Person ID as the aggregate, the Care Responsibility version it
+ * writes as the version, and nothing else (BEH-063).
+ */
+export const CARE_RESPONSIBILITY_CHANGED = {
+  eventType: 'registry.care-responsibility-changed',
+  schemaVersion: 1,
+};
