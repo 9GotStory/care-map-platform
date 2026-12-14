@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import type { OpenEvents } from '@/features/open-events/queries';
 import type { HomeTile } from '@/modules/manifest';
 import { DataQualityTag } from './data-quality-tag';
+import { FigurePlaceholder } from './loading-placeholder';
 import { OpenEventKnowledgeNote, OpenEventLine } from './open-event-strip';
 
 const figureFormat = new Intl.NumberFormat('th-TH');
@@ -37,9 +38,7 @@ function FigureTile({ tile }: { tile: HomeTile }) {
         )}
         {/* An unknown figure is never drawn as nought (Unknown Is Counted Rule). */}
         {figure.status === 'unknown' && <DataQualityTag>ไม่ทราบ</DataQualityTag>}
-        {figure.status === 'loading' && (
-          <span className="text-(length:--text-secondary) text-mute">กำลังอ่าน…</span>
-        )}
+        {figure.status === 'loading' && <FigurePlaceholder />}
       </span>
     </Link>
   );
@@ -58,7 +57,7 @@ export function DistrictOverview({
   tiles: readonly HomeTile[];
 }) {
   const title = useId();
-  const { entries, knowledge, settled, readAt, retry } = openEvents;
+  const { entries, knowledge, settled, readAt } = openEvents;
   return (
     <section aria-labelledby={title} className="space-y-6">
       <h1 id={title} className="text-xl leading-snug font-bold tracking-[-0.01em] sm:text-2xl">
@@ -78,7 +77,7 @@ export function DistrictOverview({
             ))}
           </ul>
         )}
-        <OpenEventKnowledgeNote knowledge={knowledge} onRetry={retry} />
+        <OpenEventKnowledgeNote openEvents={openEvents} />
       </div>
       <div className="space-y-2">
         <h2 className="text-title font-bold">งานที่รอ</h2>
