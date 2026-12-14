@@ -1,3 +1,4 @@
+import { homeRoleOf } from '@shared/schemas/access';
 import type { SignedInAccount } from '../accounts/account-repository';
 import { authorize } from '../authorization/authorization';
 import type { BackendModuleManifest } from './manifest';
@@ -20,15 +21,26 @@ type EventSummary = {
 export type OpenEvent = EventSummary & {
   /** Its work page in the shell, and the Module action a user needs to open it. */
   opens: { action: string; path: string };
+  /** Whether it holds people of the viewer's unit, so that its list becomes their home (information architecture §2). */
+  becomesHome?: boolean;
 };
+
+/** Who is reading the strip: a Module decides from their units whether an event is theirs. */
+export type OpenEventViewer = Pick<SignedInAccount, 'roles'>;
 
 /** What a Module reads its open events from. */
 export interface OpenEventSource {
   db: D1Database;
+  viewer: OpenEventViewer;
 }
 
 /** An entry of the strip as one user sees it: without a link when they may not open it. */
-export type OpenEventEntry = EventSummary & { moduleId: string; link: string | null };
+export type OpenEventEntry = EventSummary & {
+  moduleId: string;
+  link: string | null;
+  /** Whether the event's list becomes this user's home. */
+  becomesHome: boolean;
+};
 
 export interface OpenEventList {
   entries: OpenEventEntry[];
@@ -40,30 +52,38 @@ export interface OpenEventList {
 export async function collectOpenEvents(
   modules: readonly BackendModuleManifest[],
   account: Pick<SignedInAccount, 'roles' | 'permissionSets'>,
-  source: OpenEventSource,
+  source: Omit<OpenEventSource, 'viewer'>,
 ): Promise<OpenEventList> {
   // An event nobody has confirmed is shown only to an Event Coordinator, so units are not alarmed.
   const seesProposed = account.permissionSets.includes('event_coordinator');
+  // Only a unit's people list gives way to an event; other homes stay as they are.
+  const homeGivesWay = homeRoleOf(account.roles) === 'service_unit_staff';
   const entries: OpenEventEntry[] = [];
   let incomplete = false;
   for (const manifest of modules) {
     if (!manifest.openEvents) continue;
     let events: readonly OpenEvent[];
     try {
-      events = await manifest.openEvents(source);
+      events = await manifest.openEvents({ ...source, viewer: { roles: account.roles } });
     } catch {
       // One Module failing must not hide the others' events, nor pass for "nothing is open".
       incomplete = true;
       continue;
     }
-    for (const { opens, ...event } of events) {
+    for (const { opens, becomesHome = false, ...event } of events) {
       if (event.state === 'proposed' && !seesProposed) continue;
       // The central service decides, on the Module's own permissions, as it will for the page itself.
       const mayOpen = authorize(account, {
         permissions: manifest.permissions,
         action: opens.action,
       }).allowed;
-      entries.push({ moduleId: manifest.moduleId, ...event, link: mayOpen ? opens.path : null });
+      entries.push({
+        moduleId: manifest.moduleId,
+        ...event,
+        link: mayOpen ? opens.path : null,
+        // A proposed event, which nobody has confirmed, never becomes anyone's home.
+        becomesHome: homeGivesWay && event.state === 'open' && becomesHome,
+      });
     }
   }
   return { entries, incomplete };

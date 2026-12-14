@@ -8,7 +8,7 @@ import type {
 } from '../platform/authorization/authorization';
 import { errorBody, type AppEnv } from '../platform/http/app-env';
 import type { BackendModuleManifest } from '../platform/modules/manifest';
-import type { OpenEvent } from '../platform/modules/open-events';
+import type { OpenEvent, OpenEventViewer } from '../platform/modules/open-events';
 import {
   registryContractOf,
   type PersonBatch,
@@ -34,11 +34,12 @@ const lookup = requirePermission(EXAMPLE_PERMISSIONS, 'person.lookup', LOOKUP_AC
 
 const NOTHING = { villageCodes: [], page: { number: 1, size: 1 } };
 
-/** The events the example Module reports as open, as a test arranges them (#26). */
-let openEvents: readonly OpenEvent[] = [];
+/** The events the example Module reports as open, as a test arranges them for each viewer (#26). */
+type ExampleOpenEvents = (viewer: OpenEventViewer) => readonly OpenEvent[];
+let openEvents: ExampleOpenEvents = () => [];
 
-export function setExampleOpenEvents(events: readonly OpenEvent[]) {
-  openEvents = events;
+export function setExampleOpenEvents(events: readonly OpenEvent[] | ExampleOpenEvents) {
+  openEvents = typeof events === 'function' ? events : () => events;
 }
 
 /** A context one request kept, to be carried into a later one (#24 Q3). */
@@ -235,7 +236,7 @@ export const exampleModule: BackendModuleManifest = {
   eventSubscriptions: [],
   lifecycleHandlers: [],
   scheduledJobs: [],
-  openEvents: async () => openEvents,
+  openEvents: async ({ viewer }) => openEvents(viewer),
   processingDeclaration: {
     version: 'example-1',
     purpose: 'ทดสอบการเพิ่มโมดูล (ข้อมูลสมมติ)',

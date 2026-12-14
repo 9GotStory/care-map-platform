@@ -35,6 +35,9 @@ export const openEventsQueryOptions = queryOptions({
  */
 export type OpenEventKnowledge = 'all' | 'part' | 'nothing';
 
+/** The open events as last read, and how much of the list that is. */
+export type OpenEvents = ReturnType<typeof useOpenEvents>;
+
 /** The strip's open events as last read, and how much of the list that is. */
 export function useOpenEvents({ enabled }: { enabled: boolean }) {
   const query = useQuery({ ...openEventsQueryOptions, enabled });
@@ -49,6 +52,8 @@ export function useOpenEvents({ enabled }: { enabled: boolean }) {
   return {
     entries,
     knowledge,
+    /** Whether reading the list has settled, read or failed: until then nothing is known. */
+    settled: query.data !== undefined || query.isError,
     /** When the list was read: how long each event has been open is counted to then. */
     readAt: query.dataUpdatedAt,
     retry: () => void query.refetch(),
