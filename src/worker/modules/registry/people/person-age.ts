@@ -13,6 +13,15 @@ export function todayInThailand(now: number): string {
   return new Date(now + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
 
+/**
+ * When something happened on a calendar date in Thailand, as an Effective Time:
+ * now when the date is today, else the start of that day (UTC+7).
+ */
+export function effectiveTimeOn(date: string, now: number): string {
+  if (date === todayInThailand(now)) return new Date(now).toISOString();
+  return new Date(`${date}T00:00:00.000+07:00`).toISOString();
+}
+
 export function ageOf(
   dateOfBirth: DateOfBirth,
   recordedAge: { years: number; asOf: string } | null,

@@ -1,9 +1,10 @@
 import { zValidator } from '@hono/zod-validator';
 import { Hono } from 'hono';
-import { PERSON_REGISTERED, REGISTRY_MODULE } from '@shared/modules/registry';
+import { PERSON_REGISTERED, PERSON_RELOCATED, REGISTRY_MODULE } from '@shared/modules/registry';
 import {
   peopleListQuerySchema,
   registerPersonSchema,
+  relocationSchema,
   type PersonSection,
   type RegisterPerson,
   type ResponsibleUnit,
@@ -18,14 +19,15 @@ import { commitChange } from '../../../platform/transactions';
 import { exists } from '../master-data/master-data-repository';
 import { PERSON_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
 import { ADL_CRITERIA_BY_VERSION, CURRENT_ADL_CRITERIA } from '@shared/modules/adl-criteria';
-import { ageOf, dateOfBirthFrom, todayInThailand } from './person-age';
-import { villageCheckStatements } from './village-check';
+import { ageOf, dateOfBirthFrom, effectiveTimeOn, todayInThailand } from './person-age';
+import { createdDwellingStatements, settleDwelling } from './dwelling-choice';
 import {
-  FIRST_ADDRESS_VERSION,
+  currentResidence,
   findPerson,
   listPeople,
   personDetails,
   registrationStatements,
+  residenceStatement,
   responsibleUnitOf,
   type ListedPersonRow,
   type PersonDetailsRows,
@@ -46,6 +48,7 @@ const ACTION = {
   register: action(PERSON_ACTIONS.register),
   read: action(PERSON_ACTIONS.read),
   list: action(PERSON_ACTIONS.list),
+  relocate: action(PERSON_ACTIONS.relocate),
 } satisfies Record<string, AuditedAction>;
 
 /**
@@ -184,6 +187,8 @@ function detailsView(row: PersonRow, more: PersonDetailsRows, names: Map<string,
         name: dwelling.villageName,
       },
       subdistrict: { code: dwelling.subdistrictCode, name: dwelling.subdistrictName },
+      // The day the Person began living here, in Thailand.
+      residenceFrom: todayInThailand(Date.parse(dwelling.residenceFrom)),
       // How far to trust the location: its state, and a verified one's accuracy (#17).
       location: { state: dwelling.locationState, accuracyMeters: dwelling.accuracyMeters },
       dataQualityReviews: more.dwellingReviews,
@@ -232,13 +237,6 @@ export const personRoutes = new Hono<AppEnv>()
       const unit = responsibleUnitFor(c.var.organizationScope, person.responsibleUnit);
       if ('refusal' in unit) return refuse(c, ACTION.register, unit.refusal);
       const { serviceUnitId } = unit;
-      if (!(await exists(c.env.DB, 'village', person.dwelling.villageCode))) {
-        return refuse(c, ACTION.register, {
-          code: 'VILLAGE_NOT_FOUND',
-          message: 'The village is not in master data',
-          status: 422,
-        });
-      }
       if (serviceUnitId !== null && !(await exists(c.env.DB, 'service-unit', serviceUnitId))) {
         return refuse(c, ACTION.register, {
           code: 'SERVICE_UNIT_NOT_FOUND',
@@ -254,8 +252,9 @@ export const personRoutes = new Hono<AppEnv>()
           status: 422,
         });
       }
+      const dwelling = await settleDwelling(c, person.dwelling);
+      if ('refusal' in dwelling) return refuse(c, ACTION.register, dwelling.refusal);
       const personId = c.var.newId();
-      const dwellingId = c.var.newId();
       const recorded = {
         at: new Date(c.var.now()).toISOString(),
         by: c.var.account.userId,
@@ -263,9 +262,10 @@ export const personRoutes = new Hono<AppEnv>()
       };
       await commitChange(c.env.DB, {
         changes: [
+          ...createdDwellingStatements(c, dwelling, recorded),
           ...registrationStatements(c.env.DB, {
             personId,
-            dwellingId,
+            dwellingId: dwelling.dwellingId,
             assessmentId: c.var.newId(),
             person,
             serviceUnitId,
@@ -273,17 +273,6 @@ export const personRoutes = new Hono<AppEnv>()
             vulnerabilityGroup: level,
             recorded,
           }),
-          ...villageCheckStatements(
-            c.env.DB,
-            c.var.configuration.subdistrictBoundaries,
-            {
-              id: dwellingId,
-              addressVersion: FIRST_ADDRESS_VERSION,
-              villageCode: person.dwelling.villageCode,
-              location: person.dwelling.location,
-            },
-            { itemId: c.var.newId(), at: recorded.at, by: recorded.by },
-          ),
         ],
         events: [
           c.var.outbox.event({
@@ -368,6 +357,74 @@ export const personRoutes = new Hono<AppEnv>()
       return c.json({
         person: { ...personView(row, c.var.now()), ...detailsView(row, more, names) },
       });
+    },
+  )
+  .post(
+    '/:handle/relocation',
+    requirePermission(REGISTRY_PERMISSIONS, PERSON_ACTIONS.relocate, ACTION.relocate, [
+      'residence',
+    ]),
+    checkedBody(relocationSchema, ACTION.relocate),
+    zValidator('json', relocationSchema),
+    async (c) => {
+      const personId = await c.var.handles.resolve('person', c.req.param('handle'));
+      const row = personId ? await findPerson(c.env.DB, personId, c.var.organizationScope) : null;
+      if (!row) return refuse(c, ACTION.relocate, { ...PERSON_NOT_FOUND, target: personId });
+      const residence = await currentResidence(c.env.DB, row.personId);
+      if (!residence) return refuse(c, ACTION.relocate, { ...PERSON_NOT_FOUND, target: personId });
+      const relocation = c.req.valid('json');
+      const now = c.var.now();
+      if (relocation.effectiveDate > todayInThailand(now)) {
+        return refuse(c, ACTION.relocate, {
+          code: 'FUTURE_DATE',
+          message: 'Nothing is recorded as happening after today',
+          status: 422,
+        });
+      }
+      // A Residence cannot end before it began.
+      if (relocation.effectiveDate < todayInThailand(Date.parse(residence.effectiveFrom))) {
+        return refuse(c, ACTION.relocate, {
+          code: 'BEFORE_CURRENT_RESIDENCE',
+          message: 'A Relocation is dated on or after the current Residence began',
+          status: 422,
+        });
+      }
+      const dwelling = await settleDwelling(c, relocation.dwelling);
+      if ('refusal' in dwelling) return refuse(c, ACTION.relocate, dwelling.refusal);
+      if (dwelling.dwellingId === residence.dwellingId) {
+        return refuse(c, ACTION.relocate, {
+          code: 'ALREADY_LIVES_THERE',
+          message: 'The Person already lives at this Dwelling',
+          status: 422,
+        });
+      }
+      const version = residence.version + 1;
+      const recorded = {
+        at: new Date(now).toISOString(),
+        by: c.var.account.userId,
+        source: 'relocation',
+      };
+      await commitChange(c.env.DB, {
+        changes: [
+          ...createdDwellingStatements(c, dwelling, recorded),
+          // The next Residence ends the one before it; the Dwellings themselves do not change.
+          residenceStatement(c.env.DB, row.personId, version, dwelling.dwellingId, {
+            ...recorded,
+            effectiveFrom: effectiveTimeOn(relocation.effectiveDate, now),
+          }),
+        ],
+        events: [
+          c.var.outbox.event({
+            ...PERSON_RELOCATED,
+            aggregateId: row.personId,
+            aggregateVersion: version,
+            payload: {},
+          }),
+        ],
+        audit: c.var.audit,
+        entry: { ...ACTION.relocate, outcome: 'granted', targetReference: row.personId },
+      });
+      return c.json({ relocated: true as const });
     },
   );
 
