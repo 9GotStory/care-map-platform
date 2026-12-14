@@ -21,11 +21,35 @@ export interface FrontendModuleManifest {
   routes: readonly ({ path: string; element: ReactNode } & ForRoles)[];
   /** The home a role starts on, when this Module provides it (information architecture §2). */
   roleHomes?: readonly { role: Role; element: ReactNode }[];
-  homeTiles: readonly ShellContribution[];
+  /** Its figures on the district overview, the home of District Health Office Staff. */
+  homeTiles: readonly HomeTile[];
+  /**
+   * An open event's list, which becomes a unit's home while the server says the event
+   * holds the unit's people (information architecture §2).
+   */
+  eventHome?: (event: { key: string }) => ReactNode;
   /** Its section of the person page; rendered once the page exists (#20). */
   personPageSections: readonly ShellContribution[];
   // Its open events reach the strip from its backend manifest, where the server decides who sees them (#26).
 }
+
+/**
+ * A figure a Module contributes to the district overview (information architecture §2):
+ * the shell draws it, and the whole figure opens the list behind it.
+ */
+export interface HomeTile {
+  key: string;
+  label: string;
+  /** The unit beside the figure (คน, หลัง), if it has one. */
+  unit?: string;
+  /** The list behind the figure. */
+  to: string;
+  /** Reads the figure; an unknown figure is never drawn as nought. */
+  useFigure: () => FigureReading;
+}
+
+export type FigureReading =
+  { status: 'loading' } | { status: 'known'; value: number } | { status: 'unknown' };
 
 /** One piece a Module adds to the shell, shown only while the Module is Activated. */
 export interface ShellContribution {

@@ -6,6 +6,8 @@ import {
 } from '@tanstack/react-query';
 import { useEffect, type ReactNode } from 'react';
 import { NavLink, Route, Routes } from 'react-router';
+import { DistrictOverview } from '@/components/shell/district-overview';
+import { EventHome } from '@/components/shell/event-home';
 import { OpenEventAnnouncer, OpenEventStrip } from '@/components/shell/open-event-strip';
 import { SyntheticDataLabel } from '@/components/shell/synthetic-data-label';
 import { AccountPage } from '@/features/accounts/account-page';
@@ -14,8 +16,8 @@ import { NewAccountPage } from '@/features/accounts/new-account-page';
 import { AuditViewerPage } from '@/features/audit/audit-viewer-page';
 import { ModuleActivationPage } from '@/features/modules/module-activation-page';
 import { linkClass, primaryButtonClass } from '@/components/shell/form-controls';
-import { HOME_ORDER, type RoleAssignment } from '@shared/schemas/access';
-import { useOpenEvents } from '@/features/open-events/queries';
+import { homeRoleOf, type RoleAssignment } from '@shared/schemas/access';
+import { useOpenEvents, type OpenEvents } from '@/features/open-events/queries';
 import { sessionQueryOptions, type Session } from '@/features/session/queries';
 import { SessionEndedError } from '@/lib/api';
 import { FRONTEND_MODULES } from '@/modules';
@@ -106,7 +108,7 @@ export function App({
             ลองโหลดหน้านี้ใหม่ หากยังไม่ได้ ให้ติดต่อสำนักงานสาธารณสุขอำเภอสอง
           </Notice>
         )}
-        {data && <SessionView session={data} modules={modules} />}
+        {data && <SessionView session={data} modules={modules} openEvents={openEvents} />}
       </main>
     </div>
   );
@@ -115,9 +117,11 @@ export function App({
 function SessionView({
   session,
   modules,
+  openEvents,
 }: {
   session: Session;
   modules: readonly FrontendModuleManifest[];
+  openEvents: OpenEvents;
 }) {
   switch (session.kind) {
     case 'signed-in':
@@ -126,6 +130,7 @@ function SessionView({
           roles={session.roles}
           permissionSets={session.permissionSets}
           modules={activatedManifests(modules, session.activatedModules)}
+          openEvents={openEvents}
         />
       );
     case 'not-approved':
@@ -159,14 +164,16 @@ function SignedInShell({
   roles,
   permissionSets,
   modules,
+  openEvents,
 }: {
   roles: readonly RoleAssignment[];
   permissionSets: readonly string[];
   /** Activated Modules only. */
   modules: readonly FrontendModuleManifest[];
+  openEvents: OpenEvents;
 }) {
   const held = roles.map((assignment) => assignment.role);
-  const home = HOME_ORDER.find((role) => held.includes(role));
+  const home = homeRoleOf(roles);
   const managesAccounts = held.includes('system_administrator');
   const canReadAuditLog = permissionSets.includes('audit_viewer');
   const approvesModules = permissionSets.includes('module_activation_approver');
@@ -178,12 +185,19 @@ function SignedInShell({
   const moduleHome = modules
     .flatMap((manifest) => manifest.roleHomes ?? [])
     .find((entry) => entry.role === home)?.element;
-  const roleHome =
-    home === 'system_administrator' ? (
-      <AccountsPage />
-    ) : (
-      (moduleHome ?? (homeTiles.length === 0 && emptyHome))
-    );
+  const homeOfRole = {
+    district_health_office_staff: <DistrictOverview openEvents={openEvents} tiles={homeTiles} />,
+    system_administrator: <AccountsPage />,
+    service_unit_staff: moduleHome ?? emptyHome,
+  };
+  // An open event's list, while the server says it holds the unit's people, before the role's own home.
+  const roleHome = (
+    <EventHome
+      entries={openEvents.entries}
+      modules={modules}
+      otherwise={home ? homeOfRole[home] : emptyHome}
+    />
+  );
   return (
     <div className="space-y-6">
       {(moduleLinks.length > 0 || managesAccounts || canReadAuditLog || approvesModules) && (
@@ -225,21 +239,7 @@ function SignedInShell({
             .filter((route) => isForRoles(route, held))
             .map((route) => <Route key={route.path} path={route.path} element={route.element} />),
         )}
-        <Route
-          path="/"
-          element={
-            <>
-              {homeTiles.length > 0 && (
-                <div className="grid gap-4 sm:grid-cols-2">
-                  {homeTiles.map((tile) => (
-                    <div key={tile.key}>{tile.element}</div>
-                  ))}
-                </div>
-              )}
-              {roleHome}
-            </>
-          }
-        />
+        <Route path="/" element={roleHome} />
         <Route path="*" element={emptyHome} />
       </Routes>
     </div>

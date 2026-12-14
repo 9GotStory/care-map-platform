@@ -37,7 +37,8 @@ function EntryLink({ link, children }: { link: string | null; children: ReactNod
   );
 }
 
-function Entry({ entry, now }: { entry: OpenEventEntry; now: number }) {
+/** One open event as the strip and the district overview show it. */
+export function OpenEventLine({ entry, now }: { entry: OpenEventEntry; now: number }) {
   // River Blue says "this opens"; an entry the user may not open keeps its words in ink.
   const name = entry.link === null ? 'text-ink' : 'text-flood group-hover:underline';
   if (entry.state === 'proposed') {
@@ -97,23 +98,9 @@ export function OpenEventStrip({
     >
       <div className="mx-auto flex min-h-[46px] max-w-5xl flex-wrap items-center gap-x-3.5 gap-y-2 px-4 py-2 text-label sm:py-1.5 sm:text-(length:--text-secondary)">
         {entries.map((entry) => (
-          <Entry key={`${entry.moduleId}:${entry.key}`} entry={entry} now={readAt} />
+          <OpenEventLine key={`${entry.moduleId}:${entry.key}`} entry={entry} now={readAt} />
         ))}
-        {knowledge !== 'all' && (
-          // The tag and its retry wrap as one, so the action stays beside what it answers.
-          <span className="inline-flex flex-wrap items-center gap-x-3">
-            {/* Not knowing is a data-quality state: violet and outlined, never red (Third Language Rule). */}
-            <DataQualityTag>{knowledge === 'nothing' ? UNKNOWN : INCOMPLETE}</DataQualityTag>
-            {/* A text action, so the strip stays a strip; still 44px to tap on a phone. */}
-            <button
-              type="button"
-              onClick={onRetry}
-              className={`inline-flex min-h-11 min-w-11 items-center justify-center sm:min-h-0 sm:min-w-0 ${linkClass}`}
-            >
-              ลองใหม่
-            </button>
-          </span>
-        )}
+        <OpenEventKnowledgeNote knowledge={knowledge} onRetry={onRetry} />
         {syntheticDataLabel && (
           <span className="ml-auto">
             <SyntheticDataLabel />
@@ -126,6 +113,32 @@ export function OpenEventStrip({
 
 const UNKNOWN = 'ไม่ทราบว่ามีเหตุการณ์เปิดอยู่หรือไม่';
 const INCOMPLETE = 'รายการอาจไม่ครบ';
+
+/** What is missing from the list, if anything, with a retry beside it. */
+export function OpenEventKnowledgeNote({
+  knowledge,
+  onRetry,
+}: {
+  knowledge: OpenEventKnowledge;
+  onRetry: () => void;
+}) {
+  if (knowledge === 'all') return null;
+  return (
+    // The tag and its retry wrap as one, so the action stays beside what it answers.
+    <span className="inline-flex flex-wrap items-center gap-x-3">
+      {/* Not knowing is a data-quality state: violet and outlined, never red (Third Language Rule). */}
+      <DataQualityTag>{knowledge === 'nothing' ? UNKNOWN : INCOMPLETE}</DataQualityTag>
+      {/* A text action; still 44px to tap on a phone. */}
+      <button
+        type="button"
+        onClick={onRetry}
+        className={`inline-flex min-h-11 min-w-11 items-center justify-center sm:min-h-0 sm:min-w-0 ${linkClass}`}
+      >
+        ลองใหม่
+      </button>
+    </span>
+  );
+}
 
 /**
  * Reads out a change to the strip. It is on the page from sign-in, empty while

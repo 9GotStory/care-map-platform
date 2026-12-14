@@ -50,6 +50,11 @@ export const roleAssignmentSchema = z.discriminatedUnion('role', [
 ]);
 export type RoleAssignment = z.infer<typeof roleAssignmentSchema>;
 
+/** The role whose home an account starts on, by HOME_ORDER (information architecture §2). */
+export function homeRoleOf(roles: readonly Pick<RoleAssignment, 'role'>[]): Role | undefined {
+  return HOME_ORDER.find((role) => roles.some((held) => held.role === role));
+}
+
 /** The roles and permission sets a User Account holds. */
 export const accessSchema = z.object({
   roles: z.array(roleAssignmentSchema).min(1).max(ROLES.length),

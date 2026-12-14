@@ -11,13 +11,21 @@ const exampleFrontend: FrontendModuleManifest = {
   moduleId: 'example',
   navigation: [{ to: '/example', label: 'โมดูลตัวอย่าง' }],
   routes: [{ path: '/example', element: <h1>หน้าของโมดูลตัวอย่าง</h1> }],
-  homeTiles: [{ key: 'example', element: <p>ไทล์ของโมดูลตัวอย่าง</p> }],
+  homeTiles: [
+    {
+      key: 'example',
+      label: 'ไทล์ของโมดูลตัวอย่าง',
+      to: '/example',
+      useFigure: () => ({ status: 'known', value: 3 }),
+    },
+  ],
   personPageSections: [],
 };
 
 const me = (activatedModules: string[]) => ({
   user: { userId: 'u1', displayName: 'เจ้าหน้าที่ ทดสอบ' },
-  roles: [{ role: 'service_unit_staff', serviceUnitId: 'SU-SYN-01' }],
+  // Tiles are drawn on the district overview, the home of District Health Office Staff.
+  roles: [{ role: 'district_health_office_staff' }],
   permissionSets: [],
   syntheticDataLabel: true,
   activatedModules,

@@ -65,6 +65,11 @@
   --text-body-phone: 16px;
   --text-control: 15px;
   --text-title: 17px;
+  /* DESIGN.md's Figure: counts in Count Groups, tabular (26px, 19px on a phone). */
+  --text-figure: 26px;
+  --text-figure--line-height: 1.25;
+  --text-figure-phone: 19px;
+  --text-figure-phone--line-height: 1.2;
   --text-wordmark: 20px;
   --text-wordmark-phone: 18px;
 }
