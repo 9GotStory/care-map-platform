@@ -8,6 +8,8 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
+import { PageReadState } from '@/components/shell/page-read-state';
+import { usePageRead } from '@/lib/use-page-read';
 import {
   controlClass,
   FailureAlert,
@@ -48,8 +50,7 @@ const TABS: readonly { tab: Tab; label: string }[] = [
 export function MasterDataPage() {
   const masterData = useQuery(masterDataQueryOptions);
   const [tab, setTab] = useState<Tab>('areas');
-  const code =
-    masterData.error instanceof MasterDataRequestError ? masterData.error.code : undefined;
+  const read = usePageRead(masterData);
   /** The tabs follow the WAI-ARIA pattern: arrow keys, Home and End move between them. */
   const onTabKey = (event: KeyboardEvent<HTMLButtonElement>) => {
     const index = TABS.findIndex((entry) => entry.tab === tab);
@@ -70,15 +71,11 @@ export function MasterDataPage() {
     <section className="space-y-6">
       <h1 className="text-2xl leading-snug font-bold tracking-[-0.01em]">ข้อมูลหลัก</h1>
 
-      {masterData.isPending && <p className="text-mute">กำลังโหลด…</p>}
-      {masterData.isError &&
-        (code === 'FORBIDDEN' ? (
-          <p className="max-w-xl rounded-xl border border-line bg-card p-6">
-            บัญชีนี้ไม่มีสิทธิ์จัดการข้อมูลหลัก
-          </p>
-        ) : (
-          <FailureAlert>โหลดข้อมูลหลักไม่สำเร็จ ลองใหม่อีกครั้ง</FailureAlert>
-        ))}
+      <PageReadState
+        read={read}
+        title="โหลดข้อมูลหลักไม่สำเร็จ"
+        refusals={{ FORBIDDEN: 'บัญชีนี้ไม่มีสิทธิ์จัดการข้อมูลหลัก' }}
+      />
       {masterData.data && (
         <>
           <div role="tablist" aria-label="ข้อมูลหลัก" className="flex gap-2 border-b border-line">

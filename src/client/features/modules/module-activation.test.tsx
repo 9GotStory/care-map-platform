@@ -306,7 +306,7 @@ describe('the Modules administration screen', () => {
 
   it.each([
     ['FORBIDDEN', 403, 'บัญชีนี้ไม่มีสิทธิ์อนุมัติการเปิดใช้โมดูล'],
-    ['AUDIT_UNAVAILABLE', 503, 'ระบบบันทึกการตรวจสอบไม่พร้อม จึงไม่ได้แสดงข้อมูลใด ๆ ลองใหม่อีกครั้ง'],
+    ['AUDIT_UNAVAILABLE', 503, 'ระบบบันทึกการตรวจสอบไม่พร้อม จึงไม่ได้แสดงข้อมูลใด ๆ'],
   ])('says why the list could not be shown: %s', async (code, status, message) => {
     serve(APPROVER_ME, () => Response.json({ error: { code, message: 'x' } }, { status }));
     renderAt('/modules');

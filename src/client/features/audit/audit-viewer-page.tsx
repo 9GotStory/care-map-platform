@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
+import { PageReadState } from '@/components/shell/page-read-state';
+import { failureCode, usePageRead } from '@/lib/use-page-read';
 import {
   controlClass,
-  FailureAlert,
   primaryButtonClass,
   secondaryButtonClass,
 } from '@/components/shell/form-controls';
@@ -13,7 +14,7 @@ import {
   listReadDetailsSchema,
   type AuditFilters,
 } from '@shared/schemas/audit-search';
-import { auditSearchOptions, AuditSearchError } from './queries';
+import { auditSearchOptions } from './queries';
 
 const OUTCOME_LABEL = { granted: 'อนุญาต', refused: 'ปฏิเสธ', failed: 'ล้มเหลว' } as const;
 
@@ -81,7 +82,8 @@ export function AuditViewerPage() {
     setPage(1);
   };
 
-  const failure = search.error instanceof AuditSearchError ? search.error.code : undefined;
+  const read = usePageRead(search);
+  const failure = read.status === 'failed' ? failureCode(read.failure) : undefined;
   const pageCount = search.data
     ? Math.max(1, Math.ceil(search.data.total / search.data.pageSize))
     : 1;
@@ -122,15 +124,8 @@ export function AuditViewerPage() {
             </div>
           </form>
 
-          {search.isPending && <p className="text-mute">กำลังค้นหา…</p>}
-          {search.isError && (
-            <FailureAlert>
-              {failure === 'AUDIT_UNAVAILABLE'
-                ? 'ระบบบันทึกการตรวจสอบไม่พร้อม จึงไม่ได้แสดงข้อมูลใด ๆ ลองใหม่อีกครั้ง'
-                : 'ค้นหาไม่สำเร็จ จึงไม่ได้แสดงข้อมูลใด ๆ ลองใหม่อีกครั้ง'}
-            </FailureAlert>
-          )}
-          {search.data && !search.isError && (
+          <PageReadState read={read} title="โหลดบันทึกการตรวจสอบไม่สำเร็จ" />
+          {read.status === 'ready' && search.data && (
             <>
               {search.data.entries.length === 0 ? (
                 <p className="text-mute">ไม่พบรายการ</p>

@@ -1,16 +1,17 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router';
 import { DataQualityTag } from '@/components/shell/data-quality-tag';
+import { PageReadState } from '@/components/shell/page-read-state';
 import {
-  FailureAlert,
   focusRing,
   registryPrimaryButtonClass,
   secondaryButtonClass,
 } from '@/components/shell/form-controls';
 import { sessionQueryOptions } from '@/features/session/queries';
 import { useDocumentTitle } from '@/lib/use-document-title';
+import { usePageRead } from '@/lib/use-page-read';
 import { AgeText } from './person-age';
-import { PeopleRequestError, peoplePageQueryOptions } from './people-queries';
+import { peoplePageQueryOptions } from './people-queries';
 
 /**
  * My unit's people (#12; information architecture §4): the Persons the unit is
@@ -29,7 +30,7 @@ export function PeopleListPage() {
   const page = Math.max(1, Number.parseInt(search.get('page') ?? '1', 10) || 1);
   const setPage = (next: number) => setSearch(next === 1 ? {} : { page: String(next) });
   const people = useQuery({ ...peoplePageQueryOptions(page), placeholderData: keepPreviousData });
-  const code = people.error instanceof PeopleRequestError ? people.error.code : undefined;
+  const read = usePageRead(people);
 
   return (
     <section className="space-y-4">
@@ -56,22 +57,18 @@ export function PeopleListPage() {
         </Link>
       </div>
 
-      {people.isPending && <p className="text-mute">กำลังโหลด…</p>}
-      {people.isError &&
-        (code === 'FORBIDDEN' ? (
-          <p className="max-w-xl rounded-xl border border-line bg-card p-6">
-            บัญชีนี้ไม่มีสิทธิ์ดูรายชื่อคนในความดูแล
-          </p>
-        ) : (
-          <FailureAlert>โหลดรายชื่อไม่สำเร็จ ลองใหม่อีกครั้ง</FailureAlert>
-        ))}
-      {people.data && people.data.people.length === 0 && page === 1 && (
+      <PageReadState
+        read={read}
+        title="โหลดรายชื่อไม่สำเร็จ"
+        refusals={{ FORBIDDEN: 'บัญชีนี้ไม่มีสิทธิ์ดูรายชื่อคนในความดูแล' }}
+      />
+      {read.status === 'ready' && people.data && people.data.people.length === 0 && page === 1 && (
         <div className="max-w-xl rounded-xl border border-line bg-card p-6">
           <p className="font-semibold">ยังไม่มีคนในความดูแล</p>
           <p className="mt-1 text-sm text-mute">คนที่หน่วยลงทะเบียนจะปรากฏที่นี่ เรียงตามชื่อ</p>
         </div>
       )}
-      {people.data && people.data.people.length > 0 && (
+      {read.status === 'ready' && people.data && people.data.people.length > 0 && (
         <>
           <table className="w-full border-collapse tabular-nums max-sm:block sm:overflow-hidden sm:rounded-xl sm:border sm:border-line sm:bg-card">
             <thead className="bg-soft max-sm:sr-only">

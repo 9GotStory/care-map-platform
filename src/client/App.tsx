@@ -8,6 +8,7 @@ import { useEffect, type ReactNode } from 'react';
 import { NavLink, Route, Routes } from 'react-router';
 import { DistrictOverview } from '@/components/shell/district-overview';
 import { EventHome } from '@/components/shell/event-home';
+import { LoadingPlaceholder } from '@/components/shell/loading-placeholder';
 import { NotFoundPage } from '@/components/shell/not-found-page';
 import { OpenEventAnnouncer, OpenEventStrip } from '@/components/shell/open-event-strip';
 import { SyntheticDataLabel } from '@/components/shell/synthetic-data-label';
@@ -95,7 +96,7 @@ export function App({
       )}
 
       <main className="mx-auto max-w-5xl px-4 py-8">
-        {session.isPending && <p className="text-mute">กำลังตรวจสอบบัญชี…</p>}
+        {session.isPending && <LoadingPlaceholder />}
         {session.isError && (
           <Notice role="alert" title="เปิด Care Map ไม่สำเร็จ">
             ลองโหลดหน้านี้ใหม่ หากยังไม่ได้ ให้ติดต่อสำนักงานสาธารณสุขอำเภอสอง

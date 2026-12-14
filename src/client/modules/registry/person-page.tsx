@@ -1,8 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
+import { PageReadState } from '@/components/shell/page-read-state';
+import { failureCode, usePageRead } from '@/lib/use-page-read';
 import { DataQualityTag, NotRecorded } from '@/components/shell/data-quality-tag';
-import { FailureAlert, linkClass } from '@/components/shell/form-controls';
+import { linkClass } from '@/components/shell/form-controls';
 import { beYearOf, thaiDate, thaiDateOfInstant } from '@/lib/thai-date';
 import { useDocumentTitle } from '@/lib/use-document-title';
 import type { LocationState, PersonSection } from '@shared/schemas/person';
@@ -17,7 +19,7 @@ import {
   SEX_LABEL,
   VITAL_STATUS_LABEL,
 } from './people-labels';
-import { PeopleRequestError, personQueryOptions, type PersonView } from './people-queries';
+import { personQueryOptions, type PersonView } from './people-queries';
 
 const LOCATION_LABEL: Record<LocationState, ReactNode> = {
   none: <DataQualityTag>ไม่มีพิกัด</DataQualityTag>,
@@ -45,7 +47,8 @@ export function PersonPage() {
     if (justRegistered) void navigate({ hash: location.hash }, { replace: true, state: null });
   }, [justRegistered, navigate, location.hash]);
   const person = useQuery({ ...personQueryOptions(handle), enabled: handle !== '' });
-  const code = person.error instanceof PeopleRequestError ? person.error.code : undefined;
+  const read = usePageRead(person);
+  const code = failureCode(read.failure);
 
   if (handle === '' || code === 'PERSON_NOT_FOUND' || code === 'FORBIDDEN') {
     return (
@@ -58,8 +61,9 @@ export function PersonPage() {
       </section>
     );
   }
-  if (person.isPending) return <p className="text-mute">กำลังโหลด…</p>;
-  if (person.isError) return <FailureAlert>โหลดหน้าบุคคลไม่สำเร็จ ลองใหม่อีกครั้ง</FailureAlert>;
+  if (read.status !== 'ready' || person.data === undefined) {
+    return <PageReadState read={read} title="โหลดหน้าบุคคลไม่สำเร็จ" />;
+  }
   return <PersonHub person={person.data} justRegistered={justRegistered} />;
 }
 
