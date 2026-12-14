@@ -1,0 +1,242 @@
+import { useQuery } from '@tanstack/react-query';
+import { DataQualityTag } from '@/components/shell/data-quality-tag';
+import { controlClass } from '@/components/shell/form-controls';
+import { PageReadState } from '@/components/shell/page-read-state';
+import { usePageRead } from '@/lib/use-page-read';
+import { DeviceLocation } from './device-location';
+import {
+  DWELLING_FIELD_LABEL,
+  type DwellingDraft,
+  type DwellingField,
+  type DwellingKind,
+} from './dwelling-draft';
+import { Choice, Field, invalidControl } from './form-fields';
+import {
+  villageDwellingsQueryOptions,
+  type RegistrationOptions,
+  type VillageDwelling,
+} from './people-queries';
+
+const KINDS: readonly { value: DwellingKind; label: string }[] = [
+  { value: 'new', label: 'บ้านหลังใหม่' },
+  { value: 'existing', label: 'บ้านที่มีคนลงทะเบียนแล้ว' },
+];
+
+/**
+ * Where a Person lives (#17; GLOSSARY: Dwelling): the village from master data,
+ * then a new house with its number and any location taken there, or a house of
+ * that village someone in scope already lives at, known by who lives there. One
+ * house is one place, so a second resident is never a second Dwelling.
+ */
+export function DwellingPicker({
+  idPrefix,
+  draft,
+  options,
+  onChange,
+  errorOf,
+}: {
+  idPrefix: string;
+  draft: DwellingDraft;
+  options: RegistrationOptions;
+  onChange: (change: Partial<DwellingDraft>) => void;
+  errorOf: (field: DwellingField) => string | undefined;
+}) {
+  const idOf = (field: string) => `${idPrefix}-${field}`;
+  const villages =
+    options.subdistricts.find((subdistrict) => subdistrict.code === draft.subdistrictCode)
+      ?.villages ?? [];
+  const village = villages.find((candidate) => candidate.code === draft.villageCode);
+  // A house belongs to its village: one chosen in another village is not this one.
+  const chooseVillage = (villageCode: string) => onChange({ villageCode, dwellingHandle: '' });
+  return (
+    <>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field id={idOf('subdistrict')} label="ตำบล" narrow>
+          {(control) => (
+            <select
+              {...control}
+              className={controlClass}
+              value={draft.subdistrictCode}
+              onChange={(event) =>
+                onChange({
+                  subdistrictCode: event.target.value,
+                  villageCode: '',
+                  dwellingHandle: '',
+                })
+              }
+            >
+              <option value="">เลือกตำบล</option>
+              {options.subdistricts.map((subdistrict) => (
+                <option key={subdistrict.code} value={subdistrict.code}>
+                  {subdistrict.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+        <Field
+          id={idOf('villageCode')}
+          label={DWELLING_FIELD_LABEL.villageCode}
+          error={errorOf('villageCode')}
+          narrow
+        >
+          {(control) => (
+            <select
+              {...control}
+              className={`${controlClass} ${invalidControl}`}
+              disabled={villages.length === 0}
+              value={draft.villageCode}
+              onChange={(event) => chooseVillage(event.target.value)}
+            >
+              <option value="">{draft.subdistrictCode ? 'เลือกหมู่บ้าน' : 'เลือกตำบลก่อน'}</option>
+              {villages.map((candidate) => (
+                <option key={candidate.code} value={candidate.code}>
+                  ม.{candidate.villageNumber} {candidate.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+      </div>
+      <Choice
+        id={idOf('dwellingKind')}
+        legend="บ้าน"
+        name={idOf('dwelling-kind')}
+        value={draft.dwellingKind}
+        options={KINDS}
+        onChange={(dwellingKind) => onChange({ dwellingKind })}
+      />
+      {draft.dwellingKind === 'new' ? (
+        <>
+          <Field
+            id={idOf('houseNumber')}
+            label={DWELLING_FIELD_LABEL.houseNumber}
+            error={errorOf('houseNumber')}
+            narrow
+          >
+            {(control) => (
+              <input
+                {...control}
+                className={`${controlClass} ${invalidControl} w-32 tabular-nums`}
+                value={draft.houseNumber}
+                onChange={(event) => onChange({ houseNumber: event.target.value })}
+              />
+            )}
+          </Field>
+          <DeviceLocation
+            value={draft.deviceLocation}
+            onChange={(deviceLocation) => onChange({ deviceLocation })}
+          />
+        </>
+      ) : village ? (
+        <ExistingDwellings
+          id={idOf('dwellingHandle')}
+          legend={`บ้านในม.${village.villageNumber} ${village.name}`}
+          villageCode={village.code}
+          value={draft.dwellingHandle}
+          error={errorOf('dwellingHandle')}
+          onChange={(dwellingHandle) => onChange({ dwellingHandle })}
+        />
+      ) : (
+        <p className="text-sm text-pretty text-mute">
+          เลือกหมู่บ้านก่อน แล้วจะเห็นบ้านที่มีคนในความรับผิดชอบของคุณอยู่
+        </p>
+      )}
+    </>
+  );
+}
+
+/** The houses of a village where someone in scope lives now, each known by its number and residents. */
+function ExistingDwellings({
+  id,
+  legend,
+  villageCode,
+  value,
+  error,
+  onChange,
+}: {
+  id: string;
+  legend: string;
+  villageCode: string;
+  value: string;
+  error?: string;
+  onChange: (handle: string) => void;
+}) {
+  const dwellings = useQuery(villageDwellingsQueryOptions(villageCode));
+  const read = usePageRead(dwellings);
+  if (read.status !== 'ready' || dwellings.data === undefined) {
+    return <PageReadState read={read} title="โหลดรายชื่อบ้านในหมู่บ้านนี้ไม่สำเร็จ" />;
+  }
+  if (dwellings.data.length === 0) {
+    return (
+      <p className="text-sm text-pretty text-mute">
+        หมู่บ้านนี้ยังไม่มีบ้านที่มีคนในความรับผิดชอบของคุณอยู่ เลือก “บ้านหลังใหม่” แทน
+      </p>
+    );
+  }
+  const errorId = `${id}-error`;
+  return (
+    <fieldset id={id} aria-describedby={error ? errorId : undefined} className="space-y-1">
+      <legend className="mb-1 text-sm text-mute">{legend}</legend>
+      <div className="grid gap-2">
+        {dwellings.data.map((dwelling) => (
+          <DwellingOption
+            key={dwelling.handle}
+            dwelling={dwelling}
+            name={id}
+            checked={value === dwelling.handle}
+            invalid={error !== undefined}
+            onChange={() => onChange(dwelling.handle)}
+          />
+        ))}
+      </div>
+      {error && (
+        <p id={errorId} className="text-sm font-semibold text-crit-ink">
+          {error}
+        </p>
+      )}
+    </fieldset>
+  );
+}
+
+function DwellingOption({
+  dwelling,
+  name,
+  checked,
+  invalid,
+  onChange,
+}: {
+  dwelling: VillageDwelling;
+  name: string;
+  checked: boolean;
+  invalid: boolean;
+  onChange: () => void;
+}) {
+  return (
+    <label
+      className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-lg bg-card px-3 py-2 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-flood ${
+        checked
+          ? 'border-[1.5px] border-registry'
+          : invalid
+            ? 'border-[1.5px] border-crit'
+            : 'border border-ctl hover:border-mute'
+      }`}
+    >
+      <input
+        type="radio"
+        name={name}
+        value={dwelling.handle}
+        checked={checked}
+        onChange={onChange}
+        className="mt-1 size-4 shrink-0 accent-registry"
+      />
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <strong className="font-semibold tabular-nums">บ้านเลขที่ {dwelling.houseNumber}</strong>
+          {dwelling.location === 'none' && <DataQualityTag>ไม่มีพิกัด</DataQualityTag>}
+        </span>
+        <span className="text-sm text-pretty text-mute">{dwelling.residents.join(', ')}</span>
+      </span>
+    </label>
+  );
+}

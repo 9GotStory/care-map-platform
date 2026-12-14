@@ -1,7 +1,7 @@
 import { queryOptions } from '@tanstack/react-query';
 import type { InferResponseType } from 'hono/client';
-import type { RegisterPerson } from '@shared/schemas/person';
-import { okBody, peopleClient, registrationOptionsClient } from '@/lib/api';
+import type { RegisterPerson, Relocation } from '@shared/schemas/person';
+import { dwellingsClient, okBody, peopleClient, registrationOptionsClient } from '@/lib/api';
 
 export type PeoplePage = InferResponseType<(typeof peopleClient)['index']['$get'], 200>;
 export type ListedPerson = PeoplePage['people'][number];
@@ -38,6 +38,21 @@ export const personQueryOptions = (handle: string) =>
       (await unwrap(await peopleClient[':handle'].$get({ param: { handle } }))).person,
   });
 
+export type VillageDwelling = InferResponseType<
+  (typeof dwellingsClient)['index']['$get'],
+  200
+>['dwellings'][number];
+
+/** The Dwellings of a village where someone in scope lives, to choose from (#17). */
+export const villageDwellingsQueryOptions = (village: string) =>
+  queryOptions({
+    queryKey: ['dwellings', village] as const,
+    retry: false,
+    gcTime: 0,
+    queryFn: async () =>
+      (await unwrap(await dwellingsClient.index.$get({ query: { village } }))).dwellings,
+  });
+
 export const registrationOptionsQueryOptions = queryOptions({
   queryKey: ['registration-options'] as const,
   retry: false,
@@ -46,4 +61,11 @@ export const registrationOptionsQueryOptions = queryOptions({
 
 export async function registerPerson(input: RegisterPerson) {
   return unwrap(await peopleClient.index.$post({ json: input }));
+}
+
+/** Records a Relocation (#17): the next Residence begins; the Primary Responsible Unit stays. */
+export async function relocatePerson(handle: string, relocation: Relocation) {
+  return unwrap(
+    await peopleClient[':handle'].relocation.$post({ param: { handle }, json: relocation }),
+  );
 }

@@ -49,12 +49,10 @@ export function PersonPage() {
   const navigate = useNavigate();
   const handle = location.hash.slice(1);
   // Said once: the saved message is not kept in history, so a reload never repeats it.
-  const [justRegistered] = useState(
-    () => (location.state as { registered?: boolean } | null)?.registered === true,
-  );
+  const [saved] = useState<Saved | null>(() => savedOf(location.state));
   useEffect(() => {
-    if (justRegistered) void navigate({ hash: location.hash }, { replace: true, state: null });
-  }, [justRegistered, navigate, location.hash]);
+    if (saved) void navigate({ hash: location.hash }, { replace: true, state: null });
+  }, [saved, navigate, location.hash]);
   const person = useQuery({ ...personQueryOptions(handle), enabled: handle !== '' });
   const read = usePageRead(person);
   const code = failureCode(read.failure);
@@ -73,10 +71,28 @@ export function PersonPage() {
   if (read.status !== 'ready' || person.data === undefined) {
     return <PageReadState read={read} title="โหลดหน้าบุคคลไม่สำเร็จ" />;
   }
-  return <PersonHub person={person.data} justRegistered={justRegistered} />;
+  return <PersonHub handle={handle} person={person.data} saved={saved} />;
 }
 
-function PersonHub({ person, justRegistered }: { person: PersonView; justRegistered: boolean }) {
+/** What was just saved, as the page that saved it says through navigation state. */
+type Saved = 'registered' | 'relocated';
+
+function savedOf(state: unknown): Saved | null {
+  const said = state as { registered?: boolean; relocated?: boolean } | null;
+  if (said?.registered === true) return 'registered';
+  if (said?.relocated === true) return 'relocated';
+  return null;
+}
+
+function PersonHub({
+  handle,
+  person,
+  saved,
+}: {
+  handle: string;
+  person: PersonView;
+  saved: Saved | null;
+}) {
   const unit =
     person.responsibleUnit.kind === 'unit' ? (
       person.responsibleUnit.name
@@ -92,26 +108,24 @@ function PersonHub({ person, justRegistered }: { person: PersonView; justRegiste
         >
           ‹ คนในความดูแล
         </Link>
-        {justRegistered && (
-          <p
-            role="status"
-            className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border-[1.5px] border-ok bg-ok-tint px-3 py-2 text-ok-ink"
-          >
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 16 16"
-              className="size-4"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="m3.5 8.5 3 3 6-7" />
-            </svg>
-            <strong>ลงทะเบียนแล้ว</strong>
-            <span className="text-sm">เพิ่มข้อมูลส่วนที่เหลือได้จากหน้านี้</span>
-          </p>
+        {saved && (
+          <SavedNotice>
+            {saved === 'registered' ? (
+              <>
+                <strong>ลงทะเบียนแล้ว</strong>
+                <span className="text-sm">เพิ่มข้อมูลส่วนที่เหลือได้จากหน้านี้</span>
+              </>
+            ) : (
+              <>
+                <strong>ย้ายที่พักอาศัยแล้ว</strong>
+                <span className="text-sm">
+                  {person.responsibleUnit.kind === 'unit'
+                    ? `หน่วยบริการหลักที่รับผิดชอบยังเป็น ${person.responsibleUnit.name} ถ้าหน่วยอื่นควรดูแลต่อ ให้แจ้ง สสอ. เพื่อโอนความรับผิดชอบ`
+                    : 'ยังไม่มีหน่วยบริการหลักที่รับผิดชอบ สสอ. เป็นผู้กำหนดหน่วย'}
+                </span>
+              </>
+            )}
+          </SavedNotice>
         )}
         <h1 className="text-xl leading-snug font-bold tracking-[-0.01em] text-balance sm:text-2xl">
           {person.fullName}
@@ -182,6 +196,14 @@ function PersonHub({ person, justRegistered }: { person: PersonView; justRegiste
           ) : (
             <Missing>ที่อยู่ยังไม่บันทึก</Missing>
           )}
+          {person.dwelling && (
+            <Link
+              to={`/person/relocation#${handle}`}
+              className={`${linkClass} inline-flex min-h-11 items-center sm:min-h-0`}
+            >
+              ย้ายที่พักอาศัย
+            </Link>
+          )}
         </Section>
         <Section title="เครือข่ายผู้ดูแล">
           <Missing>ผู้ดูแลยังไม่บันทึก</Missing>
@@ -215,6 +237,30 @@ function PersonHub({ person, justRegistered }: { person: PersonView; justRegiste
         </Section>
       </div>
     </div>
+  );
+}
+
+/** A saved change, said once in the success colours with a tick (DESIGN.md: OK). */
+function SavedNotice({ children }: { children: ReactNode }) {
+  return (
+    <p
+      role="status"
+      className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border-[1.5px] border-ok bg-ok-tint px-3 py-2 text-ok-ink"
+    >
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 16 16"
+        className="size-4"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="m3.5 8.5 3 3 6-7" />
+      </svg>
+      {children}
+    </p>
   );
 }
 

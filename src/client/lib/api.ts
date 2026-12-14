@@ -5,6 +5,7 @@ import {
   type NotApprovedDetails,
 } from '@shared/schemas/api-error';
 import {
+  REGISTRY_DWELLINGS_PATH,
   REGISTRY_MASTER_DATA_PATH,
   REGISTRY_MODULE,
   REGISTRY_PEOPLE_PATH,
@@ -14,6 +15,7 @@ import { hc } from 'hono/client';
 import type { SuccessStatusCode } from 'hono/utils/http-status';
 import type {
   AppType,
+  DwellingRoutes,
   MasterDataRoutes,
   PersonRoutes,
   RegistrationOptionsRoutes,
@@ -33,6 +35,12 @@ export const masterDataClient = hc<MasterDataRoutes>(
 /** The registry's Persons (#12), reached only by session-bound handles. */
 export const peopleClient = hc<PersonRoutes>(
   `/api/modules/${REGISTRY_MODULE.moduleId}${REGISTRY_PEOPLE_PATH}`,
+  { headers: REQUEST_HEADERS },
+);
+
+/** The Dwellings a registration or Relocation chooses from (#17), by session-bound handles. */
+export const dwellingsClient = hc<DwellingRoutes>(
+  `/api/modules/${REGISTRY_MODULE.moduleId}${REGISTRY_DWELLINGS_PATH}`,
   { headers: REQUEST_HEADERS },
 );
 

@@ -1,6 +1,11 @@
 import { calendarDateOf, ceYearOf } from '@/lib/thai-date';
+import {
+  DWELLING_FIELD_LABEL,
+  dwellingChoiceOf,
+  EMPTY_DWELLING,
+  type DwellingDraft,
+} from './dwelling-draft';
 import type {
-  DeviceFix,
   NoNationalIdReason,
   RecordedAgeSource,
   RegisterPerson,
@@ -22,7 +27,7 @@ export type BirthPrecision = 'date' | 'year' | 'unknown';
 export const UNASSIGNED = 'unassigned';
 
 /** The registration form as typed, before it is a registration. */
-export interface Draft {
+export interface Draft extends DwellingDraft {
   fullName: string;
   sex: Sex | '';
   birthPrecision: BirthPrecision | '';
@@ -32,17 +37,13 @@ export interface Draft {
   recordedAgeAsOf: DateDraft;
   recordedAgeSource: RecordedAgeSource | '';
   noNumberReason: NoNationalIdReason | '';
-  houseNumber: string;
-  /** The position taken from this device at the house, if one was (#17). */
-  deviceLocation: DeviceFix | null;
-  subdistrictCode: string;
-  villageCode: string;
   adlScore: string;
   adlDate: DateDraft;
   responsibleUnit: string;
 }
 
 export const EMPTY_DRAFT: Draft = {
+  ...EMPTY_DWELLING,
   fullName: '',
   sex: '',
   birthPrecision: '',
@@ -52,10 +53,6 @@ export const EMPTY_DRAFT: Draft = {
   recordedAgeAsOf: NO_DATE,
   recordedAgeSource: '',
   noNumberReason: '',
-  houseNumber: '',
-  deviceLocation: null,
-  subdistrictCode: '',
-  villageCode: '',
   adlScore: '',
   adlDate: NO_DATE,
   responsibleUnit: '',
@@ -72,8 +69,7 @@ export const FIELD_LABEL = {
   recordedAgeAsOf: 'อายุนี้ ณ วันที่',
   recordedAgeSource: 'ผู้ให้ข้อมูลอายุ',
   noNumberReason: 'เหตุที่ยังไม่มีเลข',
-  houseNumber: 'บ้านเลขที่',
-  villageCode: 'หมู่บ้าน',
+  ...DWELLING_FIELD_LABEL,
   adlScore: 'คะแนน ADL รวม',
   adlDate: 'วันที่ประเมิน',
   responsibleUnit: 'หน่วยบริการหลักที่รับผิดชอบ',
@@ -93,7 +89,7 @@ const NOT_CHOSEN = 'ยังไม่ได้เลือก';
 const isBlank = (draft: DateDraft) => !draft.day && !draft.month && !draft.year;
 
 /** A date typed as day, month and Buddhist Era year: the calendar date, or what is wrong with it. */
-function dateOf(draft: DateDraft): { date: string } | { problem: string } {
+export function dateOf(draft: DateDraft): { date: string } | { problem: string } {
   if (isBlank(draft)) return { problem: NOT_ENTERED };
   if (!draft.day || !draft.month || !draft.year) return { problem: 'ยังกรอกไม่ครบทั้งวัน เดือน ปี' };
   const date = calendarDateOf(Number(draft.day), Number(draft.month), Number(draft.year));
@@ -157,8 +153,7 @@ export function registrationOf(
     if (years !== undefined && asOf && source) recordedAge = { years, asOf, source };
   }
   const noNumberReason = draft.noNumberReason || problem('noNumberReason', NOT_CHOSEN);
-  const houseNumber = draft.houseNumber.trim() || problem('houseNumber', NOT_ENTERED);
-  const villageCode = draft.villageCode || problem('villageCode', NOT_CHOSEN);
+  const dwelling = dwellingChoiceOf(draft, problem);
   const adlScore =
     adlScoreOf(draft.adlScore) ??
     problem('adlScore', draft.adlScore.trim() === '' ? NOT_ENTERED : 'ต้องเป็นตัวเลข 0–20');
@@ -170,8 +165,7 @@ export function registrationOf(
     !fullName ||
     !sex ||
     !noNumberReason ||
-    !houseNumber ||
-    !villageCode ||
+    !dwelling ||
     adlScore === undefined ||
     !carriedOutOn
   ) {
@@ -188,13 +182,7 @@ export function registrationOf(
             ? { precision: 'year', year: ceYearOf(birthYear) }
             : { precision: 'unknown' },
       ...(recordedAge ? { recordedAge } : {}),
-      dwelling: {
-        houseNumber,
-        villageCode,
-        ...(draft.deviceLocation && {
-          location: { state: 'verified' as const, ...draft.deviceLocation },
-        }),
-      },
+      dwelling,
       nationalId: { answer: 'reason', reason: noNumberReason },
       adl: { totalScore: adlScore, carriedOutOn },
       ...(choosesUnit

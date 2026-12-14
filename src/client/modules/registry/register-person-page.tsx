@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type FormEvent, type MouseEvent, type Ref } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { PageReadState } from '@/components/shell/page-read-state';
 import { SaveButton } from '@/components/shell/save-button';
@@ -20,8 +20,9 @@ import {
   type NoNationalIdReason,
   type RecordedAgeSource,
 } from '@shared/schemas/person';
-import { DeviceLocation } from './device-location';
-import { Choice, DateFields, Field, invalidControl, Part } from './form-fields';
+import { DwellingPicker } from './dwelling-picker';
+import { Choice, DateFields, ErrorSummary, Field, invalidControl, Part } from './form-fields';
+import { focusField } from './focus-field';
 import {
   DEPENDENCY_LEVEL_LABEL,
   NO_NATIONAL_ID_REASON_LABEL,
@@ -29,11 +30,7 @@ import {
   REGISTRATION_REFUSAL,
   SEX_LABEL,
 } from './people-labels';
-import {
-  registerPerson,
-  registrationOptionsQueryOptions,
-  type RegistrationOptions,
-} from './people-queries';
+import { registerPerson, registrationOptionsQueryOptions } from './people-queries';
 import {
   adlScoreOf,
   EMPTY_DRAFT,
@@ -54,14 +51,6 @@ const BIRTH_PRECISIONS: readonly { value: BirthPrecision; label: string }[] = [
 
 /** The id of a field's control (or group), which the error summary links to. */
 const fieldId = (field: DraftField) => `register-${field}`;
-
-/** Moves focus to a field: its control, or the first control of its group. */
-function focusField(field: DraftField) {
-  const element = document.getElementById(fieldId(field));
-  const target =
-    element instanceof HTMLFieldSetElement ? element.querySelector('input, select') : element;
-  if (target instanceof HTMLElement) target.focus();
-}
 
 const backLinkClass = `${linkClass} inline-flex min-h-11 items-center text-sm sm:min-h-0`;
 
@@ -119,7 +108,7 @@ export function RegisterPersonPage() {
     }
     if (level === 'socially_active') {
       setAttempts((count) => count + 1);
-      focusField('adlScore');
+      focusField(fieldId('adlScore'));
       return;
     }
     register.mutate(checked.registration);
@@ -295,10 +284,12 @@ export function RegisterPersonPage() {
           </Part>
 
           <Part title="ที่อยู่อาศัย">
-            <AddressFields draft={draft} options={options.data} set={set} errorOf={errorOf} />
-            <DeviceLocation
-              value={draft.deviceLocation}
-              onChange={(fix) => set('deviceLocation', fix)}
+            <DwellingPicker
+              idPrefix="register"
+              draft={draft}
+              options={options.data}
+              onChange={(change) => setDraft((current) => ({ ...current, ...change }))}
+              errorOf={errorOf}
             />
           </Part>
 
@@ -364,7 +355,9 @@ export function RegisterPersonPage() {
             )}
           </Part>
 
-          {problems.length > 0 && <ErrorSummary ref={summary} problems={problems} />}
+          {problems.length > 0 && (
+            <ErrorSummary ref={summary} problems={problems} labels={FIELD_LABEL} idOf={fieldId} />
+          )}
           {refusedLevel && (
             // The keyboard is already on the score to correct; the message is still announced.
             <SaveFailure
@@ -389,125 +382,6 @@ export function RegisterPersonPage() {
         </form>
       )}
     </section>
-  );
-}
-
-/**
- * What stops the form from being saved, each a link to its field. It takes focus
- * on every try, so a long form on a phone never leaves its errors out of sight.
- */
-function ErrorSummary({
-  ref,
-  problems,
-}: {
-  ref: Ref<HTMLDivElement>;
-  problems: readonly Problem[];
-}) {
-  const go = (field: DraftField) => (event: MouseEvent) => {
-    event.preventDefault();
-    focusField(field);
-  };
-  return (
-    <div
-      ref={ref}
-      role="alert"
-      tabIndex={-1}
-      className="max-w-xl space-y-2 rounded-lg border-[1.5px] border-crit bg-crit-tint p-4 text-crit-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flood"
-    >
-      <p className="font-semibold">ยังบันทึกไม่ได้ แก้ {problems.length} รายการนี้ก่อน</p>
-      <ul className="space-y-1">
-        {problems.map((problem) => (
-          <li key={problem.field}>
-            <a
-              href={`#${fieldId(problem.field)}`}
-              onClick={go(problem.field)}
-              className="rounded-[4px] underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flood"
-            >
-              {FIELD_LABEL[problem.field]}: {problem.message}
-            </a>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-/** The subdistrict, then the villages of that subdistrict, from master data. */
-function AddressFields({
-  draft,
-  options,
-  set,
-  errorOf,
-}: {
-  draft: Draft;
-  options: RegistrationOptions;
-  set: <K extends keyof Draft>(key: K, value: Draft[K]) => void;
-  errorOf: (field: DraftField) => string | undefined;
-}) {
-  const villages =
-    options.subdistricts.find((subdistrict) => subdistrict.code === draft.subdistrictCode)
-      ?.villages ?? [];
-  return (
-    <div className="grid gap-3 sm:grid-cols-[8rem_1fr_1fr]">
-      <Field
-        id={fieldId('houseNumber')}
-        label={FIELD_LABEL.houseNumber}
-        error={errorOf('houseNumber')}
-        narrow
-      >
-        {(control) => (
-          <input
-            {...control}
-            className={`${controlClass} ${invalidControl} tabular-nums`}
-            value={draft.houseNumber}
-            onChange={(event) => set('houseNumber', event.target.value)}
-          />
-        )}
-      </Field>
-      <Field id="register-subdistrict" label="ตำบล" narrow>
-        {(control) => (
-          <select
-            {...control}
-            className={controlClass}
-            value={draft.subdistrictCode}
-            onChange={(event) => {
-              set('subdistrictCode', event.target.value);
-              set('villageCode', '');
-            }}
-          >
-            <option value="">เลือกตำบล</option>
-            {options.subdistricts.map((subdistrict) => (
-              <option key={subdistrict.code} value={subdistrict.code}>
-                {subdistrict.name}
-              </option>
-            ))}
-          </select>
-        )}
-      </Field>
-      <Field
-        id={fieldId('villageCode')}
-        label={FIELD_LABEL.villageCode}
-        error={errorOf('villageCode')}
-        narrow
-      >
-        {(control) => (
-          <select
-            {...control}
-            className={`${controlClass} ${invalidControl}`}
-            disabled={villages.length === 0}
-            value={draft.villageCode}
-            onChange={(event) => set('villageCode', event.target.value)}
-          >
-            <option value="">{draft.subdistrictCode ? 'เลือกหมู่บ้าน' : 'เลือกตำบลก่อน'}</option>
-            {villages.map((village) => (
-              <option key={village.code} value={village.code}>
-                ม.{village.villageNumber} {village.name}
-              </option>
-            ))}
-          </select>
-        )}
-      </Field>
-    </div>
   );
 }
 
