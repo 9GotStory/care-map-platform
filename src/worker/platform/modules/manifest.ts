@@ -2,6 +2,7 @@ import type { Hono } from 'hono';
 import type { ModulePermissions } from '../authorization/authorization';
 import type { AppEnv } from '../http/app-env';
 import type { EventSubscription } from '../outbox/outbox';
+import type { OpenEvent, OpenEventSource } from './open-events';
 import type { PublicContractOffer } from './public-contract';
 
 /**
@@ -51,6 +52,8 @@ export interface BackendModuleManifest {
   /** The Lifecycle Commands it handles; delivered by the Lifecycle Coordinator (#21). */
   lifecycleHandlers: readonly LifecycleCommandType[];
   scheduledJobs: readonly { jobId: string; cron: string }[];
+  /** The events it has open, for the open-event strip; asked only while it is Activated. */
+  openEvents?: (source: OpenEventSource) => Promise<readonly OpenEvent[]>;
   processingDeclaration: ProcessingDeclaration;
 }
 

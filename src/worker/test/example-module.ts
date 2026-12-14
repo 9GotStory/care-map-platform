@@ -8,6 +8,7 @@ import type {
 } from '../platform/authorization/authorization';
 import { errorBody, type AppEnv } from '../platform/http/app-env';
 import type { BackendModuleManifest } from '../platform/modules/manifest';
+import type { OpenEvent } from '../platform/modules/open-events';
 import {
   registryContractOf,
   type PersonBatch,
@@ -32,6 +33,13 @@ const LOOKUP_ACTION = { moduleId: 'example', action: 'person.lookup' };
 const lookup = requirePermission(EXAMPLE_PERMISSIONS, 'person.lookup', LOOKUP_ACTION, ALL_FIELDS);
 
 const NOTHING = { villageCodes: [], page: { number: 1, size: 1 } };
+
+/** The events the example Module reports as open, as a test arranges them (#26). */
+let openEvents: readonly OpenEvent[] = [];
+
+export function setExampleOpenEvents(events: readonly OpenEvent[]) {
+  openEvents = events;
+}
 
 /** A context one request kept, to be carried into a later one (#24 Q3). */
 let kept: AuthorizationContext | undefined;
@@ -227,6 +235,7 @@ export const exampleModule: BackendModuleManifest = {
   eventSubscriptions: [],
   lifecycleHandlers: [],
   scheduledJobs: [],
+  openEvents: async () => openEvents,
   processingDeclaration: {
     version: 'example-1',
     purpose: 'ทดสอบการเพิ่มโมดูล (ข้อมูลสมมติ)',

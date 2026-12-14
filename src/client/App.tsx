@@ -6,6 +6,7 @@ import {
 } from '@tanstack/react-query';
 import { useEffect, type ReactNode } from 'react';
 import { NavLink, Route, Routes } from 'react-router';
+import { OpenEventAnnouncer, OpenEventStrip } from '@/components/shell/open-event-strip';
 import { SyntheticDataLabel } from '@/components/shell/synthetic-data-label';
 import { AccountPage } from '@/features/accounts/account-page';
 import { AccountsPage } from '@/features/accounts/accounts-page';
@@ -14,6 +15,7 @@ import { AuditViewerPage } from '@/features/audit/audit-viewer-page';
 import { ModuleActivationPage } from '@/features/modules/module-activation-page';
 import { linkClass, primaryButtonClass } from '@/components/shell/form-controls';
 import { HOME_ORDER, type RoleAssignment } from '@shared/schemas/access';
+import { useOpenEvents } from '@/features/open-events/queries';
 import { sessionQueryOptions, type Session } from '@/features/session/queries';
 import { SessionEndedError } from '@/lib/api';
 import { FRONTEND_MODULES } from '@/modules';
@@ -55,6 +57,10 @@ export function App({
   const data = session.data;
   // The label is shown unless the deployment has explicitly turned it off.
   const showLabel = !(data && data.kind !== 'session-expired' && data.syntheticDataLabel === false);
+  // Only a signed-in user is told of open events.
+  const signedIn = data?.kind === 'signed-in';
+  const openEvents = useOpenEvents({ enabled: signedIn });
+  const hasStrip = openEvents.entries.length > 0 || openEvents.knowledge !== 'all';
 
   return (
     <div className="min-h-screen bg-paper text-ink">
@@ -76,10 +82,22 @@ export function App({
             >
               ออกจากระบบ
             </a>
-            {showLabel && <SyntheticDataLabel />}
+            {showLabel && !hasStrip && <SyntheticDataLabel />}
           </div>
         </div>
       </header>
+      {hasStrip && (
+        <OpenEventStrip
+          entries={openEvents.entries}
+          readAt={openEvents.readAt}
+          knowledge={openEvents.knowledge}
+          onRetry={openEvents.retry}
+          syntheticDataLabel={showLabel}
+        />
+      )}
+      {signedIn && (
+        <OpenEventAnnouncer entries={openEvents.entries} knowledge={openEvents.knowledge} />
+      )}
 
       <main className="mx-auto max-w-5xl px-4 py-8">
         {session.isPending && <p className="text-mute">กำลังตรวจสอบบัญชี…</p>}
