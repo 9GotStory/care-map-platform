@@ -248,7 +248,11 @@ function CorrectionForm({
             setDraft((current) => ({ ...current, deviceLocation, removeLocation: false }))
           }
           legend="พิกัดใหม่ (ไม่บังคับ)"
-          without={dwelling.location.state === 'none' ? 'ไม่มีพิกัดก็บันทึกได้' : 'ไม่กดก็ใช้พิกัดที่บันทึกไว้'}
+          without={
+            dwelling.location.state === 'none' || draft.removeLocation
+              ? 'ไม่มีพิกัดก็บันทึกได้'
+              : 'ไม่กดก็ใช้พิกัดที่บันทึกไว้'
+          }
         />
       </Part>
 
