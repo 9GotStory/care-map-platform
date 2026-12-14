@@ -1,6 +1,13 @@
 import type { LocationState } from '@shared/schemas/person';
 import type { OrganizationScope } from '../../../platform/authorization/authorization';
-import { CURRENT_FACTS, inScope, LIVES_THERE_NOW, PRIMARY_DWELLING } from './person-repository';
+import {
+  ADDRESS_COLUMNS,
+  ADDRESS_NAMES,
+  CURRENT_FACTS,
+  inScope,
+  LIVES_THERE_NOW,
+  PRIMARY_DWELLING,
+} from './person-repository';
 
 /**
  * The registry's Dwellings as a registration or Relocation chooses them (#17). A
@@ -67,4 +74,58 @@ export async function dwellingInReach(
     .bind(dwellingId, ...condition.binds)
     .first<{ found: number }>();
   return row !== null;
+}
+
+/** A Dwelling's latest address, with the names it is shown with and where it stands. */
+export interface DwellingAddressRow {
+  version: number;
+  houseNumber: string;
+  villageCode: string;
+  villageNumber: number;
+  villageName: string;
+  subdistrictCode: string;
+  subdistrictName: string;
+  locationState: LocationState;
+  latitude: number | null;
+  longitude: number | null;
+  accuracyMeters: number | null;
+}
+
+/**
+ * Everything a Dwelling Correction shows before it is confirmed (#1 story 105):
+ * the latest address, the names of the residents in scope, and how many others
+ * live there now, counted but never named.
+ */
+export async function dwellingDetails(
+  db: D1Database,
+  scope: OrganizationScope,
+  dwellingId: string,
+): Promise<{ address: DwellingAddressRow; residents: string[]; othersCount: number } | null> {
+  const condition = inScope(scope);
+  const [address, residents] = await db.batch<Record<string, unknown>>([
+    db
+      .prepare(
+        `SELECT a.version, ${ADDRESS_COLUMNS}, a.latitude, a.longitude
+           FROM registry_dwelling_address_version a ${ADDRESS_NAMES}
+          WHERE a.dwelling_id = ?
+          ORDER BY a.version DESC LIMIT 1`,
+      )
+      .bind(dwellingId),
+    db
+      .prepare(
+        `SELECT i.full_name AS fullName, CASE WHEN ${condition.sql} THEN 1 ELSE 0 END AS inScope
+           FROM registry_person p ${CURRENT_FACTS} ${PRIMARY_DWELLING}
+          WHERE a.dwelling_id = ? AND ${LIVES_THERE_NOW}
+          ORDER BY i.full_name, p.person_id`,
+      )
+      .bind(...condition.binds, dwellingId),
+  ]);
+  const row = address?.results[0] as DwellingAddressRow | undefined;
+  if (!row) return null;
+  const living = (residents?.results ?? []) as { fullName: string; inScope: number }[];
+  return {
+    address: row,
+    residents: living.filter((resident) => resident.inScope === 1).map((r) => r.fullName),
+    othersCount: living.filter((resident) => resident.inScope !== 1).length,
+  };
 }

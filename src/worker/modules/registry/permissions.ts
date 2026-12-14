@@ -13,9 +13,11 @@ export const PERSON_ACTIONS = {
   relocate: 'person.relocate',
 } as const;
 
-/** Dwelling work (#17): choosing a Dwelling someone in scope already lives at. */
+/** Dwelling work (#17): choosing a Dwelling someone in scope lives at, and correcting it. */
 export const DWELLING_ACTIONS = {
   list: 'dwelling.list',
+  read: 'dwelling.read',
+  correct: 'dwelling.correct',
 } as const;
 
 const PERSON_WORK = [...Object.values(PERSON_ACTIONS), ...Object.values(DWELLING_ACTIONS)];

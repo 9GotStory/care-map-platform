@@ -163,7 +163,12 @@ function toComplete(row: PersonRow, more: PersonDetailsRows): PersonSection[] {
 }
 
 /** The person page below its header: health, Dwelling, the national ID answer, what is left. */
-function detailsView(row: PersonRow, more: PersonDetailsRows, names: Map<string, string>) {
+function detailsView(
+  row: PersonRow,
+  more: PersonDetailsRows,
+  names: Map<string, string>,
+  dwellingHandle: string | null,
+) {
   const stamp = (recorded: RecordedRow | null) =>
     recorded && { at: recorded.recordedAt, by: names.get(recorded.recordedBy) ?? null };
   const criteria = more.assessment && ADL_CRITERIA_BY_VERSION[more.assessment.criteriaVersion];
@@ -180,6 +185,8 @@ function detailsView(row: PersonRow, more: PersonDetailsRows, names: Map<string,
           }
         : null,
     dwelling: dwelling && {
+      // The Dwelling's own session-bound handle, for its correction (#17).
+      handle: dwellingHandle ?? '',
       houseNumber: dwelling.houseNumber,
       village: {
         code: dwelling.villageCode,
@@ -353,9 +360,15 @@ export const personRoutes = new Hono<AppEnv>()
           more.assessment?.recordedBy,
         ].filter((userId) => userId !== undefined),
       );
+      const dwellingHandle = more.dwelling
+        ? await c.var.handles.issue('dwelling', more.dwelling.dwellingId)
+        : null;
       c.header('Cache-Control', 'no-store');
       return c.json({
-        person: { ...personView(row, c.var.now()), ...detailsView(row, more, names) },
+        person: {
+          ...personView(row, c.var.now()),
+          ...detailsView(row, more, names, dwellingHandle),
+        },
       });
     },
   )

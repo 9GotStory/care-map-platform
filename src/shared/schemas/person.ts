@@ -95,6 +95,16 @@ export const dwellingChoiceSchema = z.union([
 ]);
 export type DwellingChoice = z.infer<typeof dwellingChoiceSchema>;
 
+/**
+ * A Dwelling Correction (#1 story 105): the address as it should have been
+ * recorded, and how many people the corrector was shown living there, so nobody
+ * is moved by surprise. A location left out stays as it was; stated, it replaces it.
+ */
+export const dwellingCorrectionSchema = newDwellingSchema
+  .extend({ residentCount: z.number().int().min(0).max(1000) })
+  .strict();
+export type DwellingCorrection = z.infer<typeof dwellingCorrectionSchema>;
+
 /** Who stated a Recorded Age. */
 export const RECORDED_AGE_SOURCES = ['the_person', 'a_relative', 'a_document'] as const;
 export type RecordedAgeSource = (typeof RECORDED_AGE_SOURCES)[number];

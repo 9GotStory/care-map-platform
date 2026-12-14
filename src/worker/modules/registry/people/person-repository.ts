@@ -88,6 +88,20 @@ export const PRIMARY_DWELLING = `
   JOIN registry_village_version vv
     ON vv.code = a.village_code AND ${latest('registry_village_version', 'vv', 'code')}`;
 
+/** The names a Dwelling's latest address `a` is shown with: its village and subdistrict. */
+export const ADDRESS_NAMES = `
+  JOIN registry_village vi ON vi.code = a.village_code
+  JOIN registry_village_version vv
+    ON vv.code = a.village_code AND ${latest('registry_village_version', 'vv', 'code')}
+  JOIN registry_subdistrict_version sv
+    ON sv.code = vi.subdistrict_code AND ${latest('registry_subdistrict_version', 'sv', 'code')}`;
+
+/** An address as a page shows it, over `a` and ADDRESS_NAMES. */
+export const ADDRESS_COLUMNS = `a.house_number AS houseNumber, a.village_code AS villageCode,
+  vi.village_number AS villageNumber, vv.name AS villageName,
+  vi.subdistrict_code AS subdistrictCode, sv.name AS subdistrictName,
+  a.location_state AS locationState, a.accuracy_m AS accuracyMeters`;
+
 export interface PersonRow {
   personId: string;
   fullName: string;
@@ -144,6 +158,7 @@ export interface PersonDetailsRows {
     ({ totalScore: number; criteriaVersion: string; carriedOutOn: string } & RecordedRow) | null;
   dwelling:
     | ({
+        dwellingId: string;
         houseNumber: string;
         villageCode: string;
         villageNumber: number;
@@ -174,22 +189,14 @@ export async function personDetails(db: D1Database, personId: string): Promise<P
       .bind(personId),
     db
       .prepare(
-        `SELECT a.house_number AS houseNumber, a.village_code AS villageCode,
-                vi.village_number AS villageNumber, vv.name AS villageName,
-                vi.subdistrict_code AS subdistrictCode, sv.name AS subdistrictName,
-                a.location_state AS locationState, a.accuracy_m AS accuracyMeters,
+        `SELECT a.dwelling_id AS dwellingId, ${ADDRESS_COLUMNS},
                 res.effective_from AS residenceFrom,
                 a.recorded_at AS recordedAt, a.recorded_by AS recordedBy
            FROM registry_residence_version res
            JOIN registry_dwelling_address_version a
              ON a.dwelling_id = res.dwelling_id
             AND ${latest('registry_dwelling_address_version', 'a', 'dwelling_id')}
-           JOIN registry_village vi ON vi.code = a.village_code
-           JOIN registry_village_version vv
-             ON vv.code = a.village_code AND ${latest('registry_village_version', 'vv', 'code')}
-           JOIN registry_subdistrict_version sv
-             ON sv.code = vi.subdistrict_code
-            AND ${latest('registry_subdistrict_version', 'sv', 'code')}
+           ${ADDRESS_NAMES}
           WHERE res.person_id = ? AND ${latest('registry_residence_version', 'res')}`,
       )
       .bind(personId),
@@ -322,32 +329,43 @@ export function newDwellingStatements(
   dwelling: NewDwelling,
   recorded: Recorded,
 ): D1PreparedStatement[] {
-  const { at, by, source } = recorded;
   return [
     db
       .prepare(
         'INSERT INTO registry_dwelling (dwelling_id, created_at, created_by) VALUES (?, ?, ?)',
       )
-      .bind(dwellingId, at, by),
-    db
-      .prepare(
-        `INSERT INTO registry_dwelling_address_version (dwelling_id, version, house_number,
-           village_code, location_state, latitude, longitude, accuracy_m,
-           effective_from, recorded_at, recorded_by, source)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      )
-      .bind(
-        dwellingId,
-        FIRST_ADDRESS_VERSION,
-        dwelling.houseNumber,
-        dwelling.villageCode,
-        ...locationColumns(dwelling.location),
-        at,
-        at,
-        by,
-        source,
-      ),
+      .bind(dwellingId, recorded.at, recorded.by),
+    addressVersionStatement(db, dwellingId, FIRST_ADDRESS_VERSION, dwelling, recorded),
   ];
+}
+
+/** An address version of a Dwelling: its first, or the next one a Dwelling Correction writes. */
+export function addressVersionStatement(
+  db: D1Database,
+  dwellingId: string,
+  version: number,
+  address: NewDwelling,
+  recorded: Recorded,
+): D1PreparedStatement {
+  const { at, by, source } = recorded;
+  return db
+    .prepare(
+      `INSERT INTO registry_dwelling_address_version (dwelling_id, version, house_number,
+         village_code, location_state, latitude, longitude, accuracy_m,
+         effective_from, recorded_at, recorded_by, source)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .bind(
+      dwellingId,
+      version,
+      address.houseNumber,
+      address.villageCode,
+      ...locationColumns(address.location),
+      at,
+      at,
+      by,
+      source,
+    );
 }
 
 /** A Residence version: the Person's Primary Residence is this Dwelling from its effective time. */
