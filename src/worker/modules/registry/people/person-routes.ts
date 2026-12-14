@@ -19,9 +19,9 @@ import { exists } from '../master-data/master-data-repository';
 import { PERSON_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
 import { ADL_CRITERIA_BY_VERSION, CURRENT_ADL_CRITERIA } from '@shared/modules/adl-criteria';
 import { ageOf, dateOfBirthFrom, todayInThailand } from './person-age';
-import { checkVillage, villageMismatchItem } from './village-check';
+import { villageCheckStatements } from './village-check';
 import {
-  dataQualityItemStatement,
+  FIRST_ADDRESS_VERSION,
   findPerson,
   listPeople,
   personDetails,
@@ -261,11 +261,6 @@ export const personRoutes = new Hono<AppEnv>()
         by: c.var.account.userId,
         source: 'registration',
       };
-      const villageCheck = checkVillage(
-        c.var.configuration.subdistrictBoundaries,
-        person.dwelling.villageCode,
-        person.dwelling.location,
-      );
       await commitChange(c.env.DB, {
         changes: [
           ...registrationStatements(c.env.DB, {
@@ -278,18 +273,17 @@ export const personRoutes = new Hono<AppEnv>()
             vulnerabilityGroup: level,
             recorded,
           }),
-          ...(villageCheck.result === 'mismatch'
-            ? [
-                dataQualityItemStatement(
-                  c.env.DB,
-                  villageMismatchItem(
-                    villageCheck,
-                    { id: dwellingId, addressVersion: 1, villageCode: person.dwelling.villageCode },
-                    { itemId: c.var.newId(), at: recorded.at, by: recorded.by },
-                  ),
-                ),
-              ]
-            : []),
+          ...villageCheckStatements(
+            c.env.DB,
+            c.var.configuration.subdistrictBoundaries,
+            {
+              id: dwellingId,
+              addressVersion: FIRST_ADDRESS_VERSION,
+              villageCode: person.dwelling.villageCode,
+              location: person.dwelling.location,
+            },
+            { itemId: c.var.newId(), at: recorded.at, by: recorded.by },
+          ),
         ],
         events: [
           c.var.outbox.event({
@@ -302,13 +296,7 @@ export const personRoutes = new Hono<AppEnv>()
         audit: c.var.audit,
         entry: { ...ACTION.register, outcome: 'granted', targetReference: personId },
       });
-      return c.json(
-        {
-          handle: await c.var.handles.issue('person', personId),
-          villageCheck: villageCheck.result,
-        },
-        201,
-      );
+      return c.json({ handle: await c.var.handles.issue('person', personId) }, 201);
     },
   )
   .get(

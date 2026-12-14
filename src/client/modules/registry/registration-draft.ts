@@ -1,6 +1,6 @@
 import { calendarDateOf, ceYearOf } from '@/lib/thai-date';
-import type { DeviceFix } from './device-location';
 import type {
+  DeviceFix,
   NoNationalIdReason,
   RecordedAgeSource,
   RegisterPerson,

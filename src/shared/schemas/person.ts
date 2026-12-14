@@ -58,6 +58,16 @@ export const dwellingLocationSchema = z.discriminatedUnion('state', [
 ]);
 export type DwellingLocation = z.infer<typeof dwellingLocationSchema>;
 
+/** A location the device reported at the house: the verified kind, before it is stated as one. */
+export type DeviceFix = Omit<Extract<DwellingLocation, { state: 'verified' }>, 'state'>;
+
+/** Where a location puts the Dwelling, or nothing when it has none (left out, or stated as none). */
+export function positionOf(
+  location: DwellingLocation | undefined,
+): { latitude: number; longitude: number } | undefined {
+  return location === undefined || location.state === 'none' ? undefined : location;
+}
+
 /** Who stated a Recorded Age. */
 export const RECORDED_AGE_SOURCES = ['the_person', 'a_relative', 'a_document'] as const;
 export type RecordedAgeSource = (typeof RECORDED_AGE_SOURCES)[number];

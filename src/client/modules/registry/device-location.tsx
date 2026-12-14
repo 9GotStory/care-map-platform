@@ -1,12 +1,6 @@
 import { useState } from 'react';
 import { secondaryButtonClass } from '@/components/shell/form-controls';
-
-/** A position the device reported at the house, with its accuracy in metres. */
-export interface DeviceFix {
-  latitude: number;
-  longitude: number;
-  accuracyMeters: number;
-}
+import type { DeviceFix } from '@shared/schemas/person';
 
 type Attempt = 'idle' | 'locating' | 'denied' | 'unavailable';
 
@@ -29,6 +23,8 @@ export function DeviceLocation({
   const [attempt, setAttempt] = useState<Attempt>('idle');
 
   const locate = () => {
+    // Already asked: a second press asks nothing more.
+    if (attempt === 'locating') return;
     if (!('geolocation' in navigator)) {
       setAttempt('unavailable');
       return;
@@ -43,8 +39,8 @@ export function DeviceLocation({
           accuracyMeters: coords.accuracy,
         });
       },
-      // 1 is PERMISSION_DENIED; 2 (no position) and 3 (timed out) both mean no fix came.
-      (error) => setAttempt(error.code === 1 ? 'denied' : 'unavailable'),
+      // No position and a timeout both mean no fix came.
+      (error) => setAttempt(error.code === error.PERMISSION_DENIED ? 'denied' : 'unavailable'),
       { enableHighAccuracy: true, timeout: FIX_TIMEOUT_MS, maximumAge: 0 },
     );
   };
@@ -65,8 +61,9 @@ export function DeviceLocation({
     <div className="space-y-2">
       <button
         type="button"
-        className={`${secondaryButtonClass} max-sm:w-full`}
-        disabled={attempt === 'locating'}
+        // aria-disabled, not disabled: the button just pressed keeps the keyboard (CODING_STANDARDS.md).
+        aria-disabled={attempt === 'locating'}
+        className={`${secondaryButtonClass} max-sm:w-full aria-disabled:cursor-not-allowed aria-disabled:border-rule aria-disabled:text-faint aria-disabled:hover:bg-card`}
         onClick={locate}
       >
         {attempt === 'locating' ? 'กำลังหาตำแหน่ง…' : 'ใช้ตำแหน่งจากเครื่องนี้'}

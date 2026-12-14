@@ -1,13 +1,15 @@
-import type {
-  DateOfBirth,
-  DwellingLocation,
-  LocationState,
-  NoNationalIdReason,
-  RecordedAgeSource,
-  RegisterPerson,
-  RegistrationStatus,
-  Sex,
-  VitalStatus,
+import type { DataQualityItemType } from '@shared/schemas/data-quality';
+import {
+  positionOf,
+  type DateOfBirth,
+  type DwellingLocation,
+  type LocationState,
+  type NoNationalIdReason,
+  type RecordedAgeSource,
+  type RegisterPerson,
+  type RegistrationStatus,
+  type Sex,
+  type VitalStatus,
 } from '@shared/schemas/person';
 import type { VulnerabilityGroup } from '@shared/modules/adl-criteria';
 import type { OrganizationScope } from '../../../platform/authorization/authorization';
@@ -273,48 +275,16 @@ export interface Registration {
   recorded: Recorded;
 }
 
-/** A Data Quality Review item the registry raises (#17), with what it was raised on. */
-export interface DataQualityReviewItem {
-  itemId: string;
-  itemType: DataQualityItemType;
-  subject: { kind: 'dwelling'; id: string };
-  evidence: Record<string, string | number | null>;
-  opened: { at: string; by: string };
-}
-
-/** The item types the registry raises, each with the version of its definition. */
-export const DATA_QUALITY_ITEM_TYPES = { village_location_mismatch: 1 } as const;
-export type DataQualityItemType = keyof typeof DATA_QUALITY_ITEM_TYPES;
-
-/** Raising a Data Quality Review item: it decides nothing and changes no value (GLOSSARY). */
-export function dataQualityItemStatement(
-  db: D1Database,
-  item: DataQualityReviewItem,
-): D1PreparedStatement {
-  return db
-    .prepare(
-      `INSERT INTO registry_data_quality_review_item (item_id, item_type, item_type_version,
-         subject_kind, subject_id, evidence, origin, opened_at, opened_by)
-       VALUES (?, ?, ?, ?, ?, ?, 'registry', ?, ?)`,
-    )
-    .bind(
-      item.itemId,
-      item.itemType,
-      DATA_QUALITY_ITEM_TYPES[item.itemType],
-      item.subject.kind,
-      item.subject.id,
-      JSON.stringify(item.evidence),
-      item.opened.at,
-      item.opened.by,
-    );
-}
-
 /** A location as its address-version columns: state, latitude, longitude, accuracy. */
 function locationColumns(location: DwellingLocation | undefined) {
-  if (location === undefined || location.state === 'none') return ['none', null, null, null];
+  const position = positionOf(location);
+  if (location === undefined || position === undefined) return ['none', null, null, null];
   const accuracy = location.state === 'verified' ? location.accuracyMeters : null;
-  return [location.state, location.latitude, location.longitude, accuracy];
+  return [location.state, position.latitude, position.longitude, accuracy];
 }
+
+/** The address version a new Dwelling starts with. */
+export const FIRST_ADDRESS_VERSION = 1;
 
 const birthDateOf = (dateOfBirth: DateOfBirth): string | null =>
   dateOfBirth.precision === 'date'
@@ -384,10 +354,11 @@ export function registrationStatements(
         `INSERT INTO registry_dwelling_address_version (dwelling_id, version, house_number,
            village_code, location_state, latitude, longitude, accuracy_m,
            effective_from, recorded_at, recorded_by, source)
-         VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         dwellingId,
+        FIRST_ADDRESS_VERSION,
         person.dwelling.houseNumber,
         person.dwelling.villageCode,
         ...locationColumns(person.dwelling.location),
@@ -601,8 +572,7 @@ export async function dwellingsOf(
               a.house_number AS houseNumber, a.village_code AS villageCode,
               vi.village_number AS villageNumber, vv.name AS villageName,
               vi.subdistrict_code AS subdistrictCode, sv.name AS subdistrictName,
-              a.location_state AS locationState, a.latitude, a.longitude,
-              a.accuracy_m AS accuracyMeters
+              a.location_state AS locationState
          FROM registry_person p ${CURRENT_RESPONSIBILITY} ${PRIMARY_DWELLING}
          JOIN registry_subdistrict_version sv
            ON sv.code = vi.subdistrict_code
@@ -610,18 +580,8 @@ export async function dwellingsOf(
         WHERE ${batch.sql}`,
     )
     .bind(...batch.binds)
-    .all<
-      Omit<PersonDwelling, 'position'> & {
-        latitude: number | null;
-        longitude: number | null;
-        accuracyMeters: number | null;
-      }
-    >();
-  return results.map(({ latitude, longitude, accuracyMeters, ...dwelling }) => ({
-    ...dwelling,
-    position:
-      latitude === null || longitude === null ? null : { latitude, longitude, accuracyMeters },
-  }));
+    .all<PersonDwelling>();
+  return results;
 }
 
 /**

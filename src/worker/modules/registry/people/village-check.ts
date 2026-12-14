@@ -1,48 +1,44 @@
-import type { DwellingLocation } from '@shared/schemas/person';
+import { subdistrictCodeOf } from '@shared/schemas/master-data';
+import { positionOf, type DwellingLocation } from '@shared/schemas/person';
 import {
   subdistrictAt,
   type SubdistrictBoundaries,
 } from '../../../platform/geography/subdistrict-boundaries';
-import type { DataQualityReviewItem } from './person-repository';
-
-/** What checking a Dwelling's village against its location found (#1 story 82). */
-export type VillageCheck = 'matched' | 'mismatch' | 'not_checked';
+import { dataQualityItemStatement } from '../data-quality/data-quality-repository';
 
 /**
  * Checks the village named in a Dwelling's address against its location and the
- * configured subdistrict boundaries. The location never decides the village: a
- * position outside the village's subdistrict, or outside every boundary, is a
- * mismatch for Data Quality Review. No location is nothing to check.
+ * configured subdistrict boundaries (#1 story 82), and gives the statement that
+ * raises a Data Quality Review item when they do not match. The location never
+ * decides the village: a position outside the village's subdistrict, or outside
+ * every boundary, is a mismatch. No location is nothing to check.
  */
-export function checkVillage(
+export function villageCheckStatements(
+  db: D1Database,
   boundaries: SubdistrictBoundaries,
-  villageCode: string,
-  location: DwellingLocation | undefined,
-): { result: VillageCheck; locatedIn: string | null } {
-  if (location === undefined || location.state === 'none') {
-    return { result: 'not_checked', locatedIn: null };
-  }
-  const locatedIn = subdistrictAt(boundaries, [location.longitude, location.latitude]) ?? null;
-  // A village's code starts with its subdistrict's (master data, #9).
-  const matched = locatedIn === villageCode.slice(0, 6);
-  return { result: matched ? 'matched' : 'mismatch', locatedIn };
-}
-
-/** The Data Quality Review item a mismatch raises on this address version of a Dwelling. */
-export function villageMismatchItem(
-  check: { locatedIn: string | null },
-  dwelling: { id: string; addressVersion: number; villageCode: string },
-  item: { itemId: string; at: string; by: string },
-): DataQualityReviewItem {
-  return {
-    itemId: item.itemId,
-    itemType: 'village_location_mismatch',
-    subject: { kind: 'dwelling', id: dwelling.id },
-    evidence: {
-      addressVersion: dwelling.addressVersion,
-      villageCode: dwelling.villageCode,
-      locatedSubdistrictCode: check.locatedIn,
-    },
-    opened: { at: item.at, by: item.by },
-  };
+  dwelling: {
+    id: string;
+    addressVersion: number;
+    villageCode: string;
+    location: DwellingLocation | undefined;
+  },
+  raised: { itemId: string; at: string; by: string },
+): D1PreparedStatement[] {
+  const position = positionOf(dwelling.location);
+  if (position === undefined) return [];
+  const locatedIn = subdistrictAt(boundaries, [position.longitude, position.latitude]) ?? null;
+  if (locatedIn === subdistrictCodeOf(dwelling.villageCode)) return [];
+  return [
+    dataQualityItemStatement(db, {
+      itemId: raised.itemId,
+      itemType: 'village_location_mismatch',
+      subject: { kind: 'dwelling', id: dwelling.id },
+      evidence: {
+        addressVersion: dwelling.addressVersion,
+        villageCode: dwelling.villageCode,
+        locatedSubdistrictCode: locatedIn,
+      },
+      opened: { at: raised.at, by: raised.by },
+    }),
+  ];
 }

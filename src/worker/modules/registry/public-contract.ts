@@ -65,11 +65,6 @@ export interface PersonDwelling {
   subdistrictCode: string;
   subdistrictName: string;
   locationState: LocationState;
-  /**
-   * Where the Dwelling is (WGS 84 degrees), or null when it has no location; a
-   * verified location carries the accuracy the device reported, in metres (#17).
-   */
-  position: { latitude: number; longitude: number; accuracyMeters: number | null } | null;
 }
 
 /** The Primary Responsible Unit, or Unassigned (ADR-0007). */

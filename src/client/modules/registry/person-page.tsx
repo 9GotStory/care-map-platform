@@ -12,6 +12,7 @@ import type { PersonSection } from '@shared/schemas/person';
 import { AgeText } from './person-age';
 import {
   DEPENDENCY_LEVEL_LABEL,
+  DWELLING_REVIEW_LABEL,
   NO_NATIONAL_ID_REASON_LABEL,
   NUMBER_STILL_TO_COMPLETE,
   PERSON_SECTION_LABEL,
@@ -23,15 +24,7 @@ import {
 import { personQueryOptions, type PersonView } from './people-queries';
 
 /** How far to trust a Dwelling's location (#17): a verified one with the accuracy the device reported. */
-function LocationText({
-  location,
-}: {
-  location: PersonView['dwelling'] extends infer D
-    ? D extends { location: infer L }
-      ? L
-      : never
-    : never;
-}) {
+function LocationText({ location }: { location: NonNullable<PersonView['dwelling']>['location'] }) {
   if (location.state === 'none') return <DataQualityTag>ไม่มีพิกัด</DataQualityTag>;
   if (location.state === 'unverified') return <DataQualityTag>พิกัดยังไม่ยืนยัน</DataQualityTag>;
   return (
@@ -42,11 +35,6 @@ function LocationText({
     </span>
   );
 }
-
-/** What each open Data Quality Review item about a Dwelling says; the office decides it (#55). */
-const DWELLING_REVIEW_LABEL: Record<string, string> = {
-  village_location_mismatch: 'หมู่บ้านไม่ตรงกับพิกัด รอ สสอ. ทบทวน',
-};
 
 /**
  * The person page (#12; information architecture §5): the hub that summarises
@@ -188,9 +176,7 @@ function PersonHub({ person, justRegistered }: { person: PersonView; justRegiste
               </span>
               <LocationText location={person.dwelling.location} />
               {person.dwelling.dataQualityReviews.map((review) => (
-                <DataQualityTag key={review}>
-                  {DWELLING_REVIEW_LABEL[review] ?? review}
-                </DataQualityTag>
+                <DataQualityTag key={review}>{DWELLING_REVIEW_LABEL[review]}</DataQualityTag>
               ))}
             </p>
           ) : (

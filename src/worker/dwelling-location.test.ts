@@ -80,7 +80,7 @@ const registration = (fullName: string, villageCode: string, location?: unknown)
 async function register(body: unknown) {
   const response = await send('POST', `${REGISTRY}/people`, UNIT, body);
   expect(response.status).toBe(201);
-  return (await response.json()) as { handle: string; villageCheck: string };
+  return (await response.json()) as { handle: string };
 }
 
 interface Dwelling {
@@ -197,8 +197,6 @@ describe('the village is checked against the location, never decided by it (#1 s
         accuracyMeters: 8,
       }),
     );
-
-    expect(saved.villageCheck).toBe('mismatch');
     const dwelling = await dwellingOf(saved.handle);
     expect(dwelling.village.code).toBe(WEST_VILLAGE);
     expect(dwelling.dataQualityReviews).toEqual(['village_location_mismatch']);
@@ -210,8 +208,6 @@ describe('characterization: the village check', () => {
     const saved = await register(
       registration('นายสมมติ ตรงตำบล', WEST_VILLAGE, { state: 'unverified', ...IN_WEST }),
     );
-
-    expect(saved.villageCheck).toBe('matched');
     expect((await dwellingOf(saved.handle)).dataQualityReviews).toEqual([]);
   });
 
@@ -223,8 +219,6 @@ describe('characterization: the village check', () => {
         accuracyMeters: 30,
       }),
     );
-
-    expect(saved.villageCheck).toBe('mismatch');
     expect((await dwellingOf(saved.handle)).dataQualityReviews).toEqual([
       'village_location_mismatch',
     ]);
@@ -232,8 +226,6 @@ describe('characterization: the village check', () => {
 
   it('checks nothing when there is no location', async () => {
     const saved = await register(registration('นายสมมติ ยังไม่มีพิกัด', WEST_VILLAGE));
-
-    expect(saved.villageCheck).toBe('not_checked');
     expect((await dwellingOf(saved.handle)).dataQualityReviews).toEqual([]);
   });
 });

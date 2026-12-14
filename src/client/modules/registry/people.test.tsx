@@ -530,7 +530,7 @@ function fakeGeolocation(
   const getCurrentPosition = vi.fn(
     (success: PositionCallback, failure?: PositionErrorCallback | null) => {
       if ('coords' in answer) success(answer as unknown as GeolocationPosition);
-      else failure?.({ ...answer, message: '' } as GeolocationPositionError);
+      else failure?.({ ...answer, message: '', PERMISSION_DENIED: 1 } as GeolocationPositionError);
     },
   );
   Object.defineProperty(navigator, 'geolocation', {
@@ -603,6 +603,25 @@ describe('a Dwelling location (#17)', () => {
         (url) => url.origin === 'https://caremap.test' && url.pathname.startsWith('/api/'),
       ),
     ).toBe(true);
+  });
+
+  it('keeps the focus on the button while it looks for the position, and asks only once', async () => {
+    serve(UNIT_STAFF_ME);
+    // A position that never comes.
+    const asked = vi.fn();
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: { getCurrentPosition: asked },
+    });
+    renderAt('/people/new');
+    const user = await fillMinimum();
+
+    await user.click(screen.getByRole('button', { name: 'ใช้ตำแหน่งจากเครื่องนี้' }));
+    const locating = screen.getByRole('button', { name: 'กำลังหาตำแหน่ง…' });
+    expect(locating).toHaveFocus();
+    expect(locating).toHaveAttribute('aria-disabled', 'true');
+    await user.click(locating);
+    expect(asked).toHaveBeenCalledTimes(1);
   });
 
   it('lets a location taken in the wrong place be dropped before saving', async () => {
