@@ -1,6 +1,8 @@
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode, Ref } from 'react';
 import { controlClass } from '@/components/shell/form-controls';
 import { THAI_MONTHS } from '@/lib/thai-date';
+import { choiceOutline } from './choice-style';
+import { focusField } from './focus-field';
 import type { DateDraft } from './registration-draft';
 
 /** A control's wiring: its id, and when invalid, the message that describes it. */
@@ -98,13 +100,10 @@ export function Choice<T extends string>({
         {options.map((option) => (
           <label
             key={option.value}
-            className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-lg bg-card px-3 text-control font-semibold text-ink has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-flood sm:min-h-[38px] ${
-              value === option.value
-                ? 'border-[1.5px] border-registry'
-                : error
-                  ? 'border-[1.5px] border-crit'
-                  : 'border border-ctl hover:border-mute'
-            }`}
+            className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-lg bg-card px-3 text-control font-semibold text-ink has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-flood sm:min-h-[38px] ${choiceOutline(
+              value === option.value,
+              error !== undefined,
+            )}`}
           >
             <input
               type="radio"
@@ -193,5 +192,49 @@ export function DateFields({
       </div>
       {message}
     </fieldset>
+  );
+}
+
+/**
+ * What stops a form from being saved, each a link to its field. It takes focus
+ * on every try, so a long form on a phone never leaves its errors out of sight.
+ */
+export function ErrorSummary<F extends string>({
+  ref,
+  problems,
+  labels,
+  idOf,
+}: {
+  ref: Ref<HTMLDivElement>;
+  problems: readonly { field: F; message: string }[];
+  labels: Readonly<Record<F, string>>;
+  idOf: (field: F) => string;
+}) {
+  const go = (field: F) => (event: MouseEvent) => {
+    event.preventDefault();
+    focusField(idOf(field));
+  };
+  return (
+    <div
+      ref={ref}
+      role="alert"
+      tabIndex={-1}
+      className="max-w-xl space-y-2 rounded-lg border-[1.5px] border-crit bg-crit-tint p-4 text-crit-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flood"
+    >
+      <p className="font-semibold">ยังบันทึกไม่ได้ แก้ {problems.length} รายการนี้ก่อน</p>
+      <ul className="space-y-1">
+        {problems.map((problem) => (
+          <li key={problem.field}>
+            <a
+              href={`#${idOf(problem.field)}`}
+              onClick={go(problem.field)}
+              className="rounded-[4px] underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flood"
+            >
+              {labels[problem.field]}: {problem.message}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

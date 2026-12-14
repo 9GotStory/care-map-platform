@@ -74,6 +74,27 @@ export function positionOf(
   return location === undefined || location.state === 'none' ? undefined : location;
 }
 
+/** A new Dwelling: its structured address, and its location if one was taken (brief decision 4). */
+export const newDwellingSchema = z
+  .object({
+    houseNumber: z.string().trim().min(1).max(30),
+    villageCode: villageCodeSchema,
+    /** Left out, there is no location yet: it may come later. */
+    location: dwellingLocationSchema.optional(),
+  })
+  .strict();
+export type NewDwelling = z.infer<typeof newDwellingSchema>;
+
+/**
+ * Where a Person lives (#1 story 81): a new Dwelling, or one someone in scope
+ * already lives at, chosen by its session-bound handle. One house is one place.
+ */
+export const dwellingChoiceSchema = z.union([
+  newDwellingSchema,
+  z.object({ handle: z.string().min(1).max(512) }).strict(),
+]);
+export type DwellingChoice = z.infer<typeof dwellingChoiceSchema>;
+
 /** Who stated a Recorded Age. */
 export const RECORDED_AGE_SOURCES = ['the_person', 'a_relative', 'a_document'] as const;
 export type RecordedAgeSource = (typeof RECORDED_AGE_SOURCES)[number];
@@ -86,6 +107,15 @@ export const calendarDateSchema = z
     const date = new Date(`${value}T00:00:00.000Z`);
     return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
   }, 'Not a calendar date');
+
+/**
+ * A Relocation (#1 stories 103, 104): the Dwelling the Person now lives at, and the day
+ * they moved, the calendar date of its Effective Time. It never performs a Transfer.
+ */
+export const relocationSchema = z
+  .object({ dwelling: dwellingChoiceSchema, effectiveDate: calendarDateSchema })
+  .strict();
+export type Relocation = z.infer<typeof relocationSchema>;
 
 /** A Date of Birth: a full date, a year only, or unknown. Never invented (ADR-0006). */
 export const dateOfBirthSchema = z.discriminatedUnion('precision', [
@@ -122,14 +152,7 @@ export const registerPersonSchema = z
     sex: z.enum(SEXES),
     dateOfBirth: dateOfBirthSchema,
     recordedAge: recordedAgeSchema.optional(),
-    dwelling: z
-      .object({
-        houseNumber: z.string().trim().min(1).max(30),
-        villageCode: villageCodeSchema,
-        /** Left out, there is no location yet: it may come later (brief decision 4). */
-        location: dwellingLocationSchema.optional(),
-      })
-      .strict(),
+    dwelling: dwellingChoiceSchema,
     nationalId: z
       .object({ answer: z.literal('reason'), reason: z.enum(NO_NATIONAL_ID_REASONS) })
       .strict(),
@@ -143,6 +166,9 @@ export const registerPersonSchema = z
   })
   .strict();
 export type RegisterPerson = z.infer<typeof registerPersonSchema>;
+
+/** The Dwellings of one village, to choose from (#17): a list filter, so it may sit in the query string. */
+export const dwellingsQuerySchema = z.object({ village: villageCodeSchema }).strict();
 
 /** A page of a people list (#12): pages are numbered from 1. */
 export const peopleListQuerySchema = z

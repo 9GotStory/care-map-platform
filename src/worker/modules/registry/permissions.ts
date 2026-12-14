@@ -10,9 +10,15 @@ export const PERSON_ACTIONS = {
   register: 'person.register',
   list: 'person.list',
   read: 'person.read',
+  relocate: 'person.relocate',
 } as const;
 
-const PERSON_WORK = Object.values(PERSON_ACTIONS);
+/** Dwelling work (#17): choosing a Dwelling someone in scope already lives at. */
+export const DWELLING_ACTIONS = {
+  list: 'dwelling.list',
+} as const;
+
+const PERSON_WORK = [...Object.values(PERSON_ACTIONS), ...Object.values(DWELLING_ACTIONS)];
 
 export const REGISTRY_PERMISSIONS: ModulePermissions = {
   namespace: 'registry',

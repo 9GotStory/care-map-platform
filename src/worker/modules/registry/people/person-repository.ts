@@ -4,6 +4,7 @@ import {
   type DateOfBirth,
   type DwellingLocation,
   type LocationState,
+  type NewDwelling,
   type NoNationalIdReason,
   type RecordedAgeSource,
   type RegisterPerson,
@@ -55,8 +56,11 @@ const CURRENT_RESPONSIBILITY = `
   JOIN registry_care_responsibility_version c
     ON c.person_id = p.person_id AND ${latest('registry_care_responsibility_version', 'c')}`;
 
+/** A Person who lives where their Residence says now: Active and not Deceased (over CURRENT_FACTS). */
+export const LIVES_THERE_NOW = `r.status = 'active' AND v.status <> 'deceased'`;
+
 /** The latest version of each fact a person page header shows, joined on the Person `p`. */
-const CURRENT_FACTS = `
+export const CURRENT_FACTS = `
   JOIN registry_person_identity_version i
     ON i.person_id = p.person_id AND ${latest('registry_person_identity_version', 'i')}
   ${CURRENT_RESPONSIBILITY}
@@ -74,7 +78,7 @@ const CURRENT_FACTS = `
  * The Dwelling of the Person `p`'s Primary Residence `res`: its current address
  * `a`, and the village `vi` named in it with its current name `vv`.
  */
-const PRIMARY_DWELLING = `
+export const PRIMARY_DWELLING = `
   JOIN registry_residence_version res
     ON res.person_id = p.person_id AND ${latest('registry_residence_version', 'res')}
   JOIN registry_dwelling_address_version a
@@ -148,6 +152,8 @@ export interface PersonDetailsRows {
         subdistrictName: string;
         locationState: LocationState;
         accuracyMeters: number | null;
+        /** When the current Residence began, its Effective Time. */
+        residenceFrom: string;
       } & RecordedRow)
     | null;
   nationalId: ({ noNumberReason: NoNationalIdReason } & RecordedRow) | null;
@@ -172,6 +178,7 @@ export async function personDetails(db: D1Database, personId: string): Promise<P
                 vi.village_number AS villageNumber, vv.name AS villageName,
                 vi.subdistrict_code AS subdistrictCode, sv.name AS subdistrictName,
                 a.location_state AS locationState, a.accuracy_m AS accuracyMeters,
+                res.effective_from AS residenceFrom,
                 a.recorded_at AS recordedAt, a.recorded_by AS recordedBy
            FROM registry_residence_version res
            JOIN registry_dwelling_address_version a
@@ -217,6 +224,27 @@ export async function personDetails(db: D1Database, personId: string): Promise<P
   };
 }
 
+/** A Person's current Residence: which version, at which Dwelling, since when. */
+export interface CurrentResidence {
+  version: number;
+  dwellingId: string;
+  effectiveFrom: string;
+}
+
+export async function currentResidence(
+  db: D1Database,
+  personId: string,
+): Promise<CurrentResidence | null> {
+  return db
+    .prepare(
+      `SELECT res.version, res.dwelling_id AS dwellingId, res.effective_from AS effectiveFrom
+         FROM registry_residence_version res
+        WHERE res.person_id = ? AND ${latest('registry_residence_version', 'res')}`,
+    )
+    .bind(personId)
+    .first<CurrentResidence>();
+}
+
 /** A row of a people list: who, born when, and the village of their Primary Residence. */
 export interface ListedPersonRow {
   personId: string;
@@ -253,7 +281,7 @@ export async function listPeople(
               a.village_code AS villageCode, vi.village_number AS villageNumber,
               vv.name AS villageName, a.location_state AS locationState
          FROM registry_person p ${CURRENT_FACTS} ${PRIMARY_DWELLING}
-        WHERE r.status = 'active' AND v.status <> 'deceased' AND ${condition.sql}
+        WHERE ${LIVES_THERE_NOW} AND ${condition.sql}
         ORDER BY i.full_name, p.person_id
         LIMIT ? OFFSET ?`,
     )
@@ -265,6 +293,7 @@ export async function listPeople(
 /** What registration records, with the IDs and derived facts the route has settled. */
 export interface Registration {
   personId: string;
+  /** The Dwelling the Person lives at: one that exists, or one created in the same batch first. */
   dwellingId: string;
   assessmentId: string;
   person: RegisterPerson;
@@ -285,6 +314,65 @@ function locationColumns(location: DwellingLocation | undefined) {
 
 /** The address version a new Dwelling starts with. */
 export const FIRST_ADDRESS_VERSION = 1;
+
+/** Every row a new Dwelling is created with: the Dwelling, and its first address version. */
+export function newDwellingStatements(
+  db: D1Database,
+  dwellingId: string,
+  dwelling: NewDwelling,
+  recorded: Recorded,
+): D1PreparedStatement[] {
+  const { at, by, source } = recorded;
+  return [
+    db
+      .prepare(
+        'INSERT INTO registry_dwelling (dwelling_id, created_at, created_by) VALUES (?, ?, ?)',
+      )
+      .bind(dwellingId, at, by),
+    db
+      .prepare(
+        `INSERT INTO registry_dwelling_address_version (dwelling_id, version, house_number,
+           village_code, location_state, latitude, longitude, accuracy_m,
+           effective_from, recorded_at, recorded_by, source)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind(
+        dwellingId,
+        FIRST_ADDRESS_VERSION,
+        dwelling.houseNumber,
+        dwelling.villageCode,
+        ...locationColumns(dwelling.location),
+        at,
+        at,
+        by,
+        source,
+      ),
+  ];
+}
+
+/** A Residence version: the Person's Primary Residence is this Dwelling from its effective time. */
+export function residenceStatement(
+  db: D1Database,
+  personId: string,
+  version: number,
+  dwellingId: string,
+  recorded: Recorded & { effectiveFrom: string },
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `INSERT INTO registry_residence_version (person_id, version, dwelling_id,
+         effective_from, recorded_at, recorded_by, source) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .bind(
+      personId,
+      version,
+      dwellingId,
+      recorded.effectiveFrom,
+      recorded.at,
+      recorded.by,
+      recorded.source,
+    );
+}
 
 const birthDateOf = (dateOfBirth: DateOfBirth): string | null =>
   dateOfBirth.precision === 'date'
@@ -344,32 +432,7 @@ export function registrationStatements(
            effective_from, recorded_at, recorded_by, source) VALUES (?, 1, ?, ?, ?, ?, ?)`,
       )
       .bind(personId, person.nationalId.reason, ...stamp),
-    db
-      .prepare(
-        'INSERT INTO registry_dwelling (dwelling_id, created_at, created_by) VALUES (?, ?, ?)',
-      )
-      .bind(dwellingId, at, by),
-    db
-      .prepare(
-        `INSERT INTO registry_dwelling_address_version (dwelling_id, version, house_number,
-           village_code, location_state, latitude, longitude, accuracy_m,
-           effective_from, recorded_at, recorded_by, source)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      )
-      .bind(
-        dwellingId,
-        FIRST_ADDRESS_VERSION,
-        person.dwelling.houseNumber,
-        person.dwelling.villageCode,
-        ...locationColumns(person.dwelling.location),
-        ...stamp,
-      ),
-    db
-      .prepare(
-        `INSERT INTO registry_residence_version (person_id, version, dwelling_id,
-           effective_from, recorded_at, recorded_by, source) VALUES (?, 1, ?, ?, ?, ?, ?)`,
-      )
-      .bind(personId, dwellingId, ...stamp),
+    residenceStatement(db, personId, 1, dwellingId, { ...recorded, effectiveFrom: at }),
     db
       .prepare(
         `INSERT INTO registry_adl_assessment (assessment_id, person_id, carried_out_on, assessor,
@@ -440,7 +503,7 @@ export async function personIdsInVillages(
     .prepare(
       `SELECT p.person_id AS personId
          FROM registry_person p ${CURRENT_FACTS} ${PRIMARY_DWELLING}
-        WHERE r.status = 'active' AND v.status <> 'deceased'
+        WHERE ${LIVES_THERE_NOW}
           AND a.village_code IN (SELECT value FROM json_each(?))
           AND ${condition.sql}
         ORDER BY p.person_id

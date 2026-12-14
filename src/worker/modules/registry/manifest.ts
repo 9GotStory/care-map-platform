@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import {
+  REGISTRY_DWELLINGS_PATH,
   REGISTRY_MASTER_DATA_PATH,
   REGISTRY_MODULE,
   REGISTRY_PEOPLE_PATH,
@@ -9,6 +10,7 @@ import type { AppEnv } from '../../platform/http/app-env';
 import type { BackendModuleManifest } from '../../platform/modules/manifest';
 import { registryContract } from './contract/registry-contract';
 import { masterDataRoutes } from './master-data/master-data-routes';
+import { dwellingRoutes } from './people/dwelling-routes';
 import { personRoutes } from './people/person-routes';
 import { registrationOptionsRoutes } from './people/registration-options-routes';
 import { REGISTRY_PERMISSIONS } from './permissions';
@@ -52,7 +54,8 @@ export const registryModule: BackendModuleManifest = {
   routes: new Hono<AppEnv>()
     .route(REGISTRY_MASTER_DATA_PATH, masterDataRoutes)
     .route(REGISTRY_PEOPLE_PATH, personRoutes)
-    .route(REGISTRY_REGISTRATION_OPTIONS_PATH, registrationOptionsRoutes),
+    .route(REGISTRY_REGISTRATION_OPTIONS_PATH, registrationOptionsRoutes)
+    .route(REGISTRY_DWELLINGS_PATH, dwellingRoutes),
   permissions: REGISTRY_PERMISSIONS,
   eventSubscriptions: [],
   lifecycleHandlers: [],

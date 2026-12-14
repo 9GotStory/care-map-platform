@@ -76,7 +76,20 @@ export const REGISTRATION_REFUSAL: RefusalReasons = {
   SERVICE_UNIT_NOT_FOUND: 'ไม่พบหน่วยบริการนี้ในข้อมูลหลัก',
   RESPONSIBLE_UNIT_REQUIRED: 'เลือกหน่วยบริการหลักที่รับผิดชอบ หรือ “ยังไม่มีหน่วยรับผิดชอบ”',
   NOT_YOUR_UNIT: 'บัญชีนี้ลงทะเบียนให้หน่วยนี้ไม่ได้',
+  DWELLING_NOT_FOUND: 'ไม่พบบ้านที่เลือกแล้ว เลือกบ้านอีกครั้ง',
   FORBIDDEN: 'บัญชีนี้ลงทะเบียนให้หน่วยนี้ไม่ได้',
+  VALIDATION_ERROR: 'ข้อมูลบางช่องไม่ถูกต้อง',
+};
+
+/** Why a Relocation was refused, as the one save-failure message says it. */
+export const RELOCATION_REFUSAL: RefusalReasons = {
+  FUTURE_DATE: 'วันที่ย้ายต้องไม่เลยวันนี้',
+  BEFORE_CURRENT_RESIDENCE: 'วันที่ย้ายต้องไม่ก่อนวันที่เริ่มอยู่บ้านปัจจุบัน',
+  ALREADY_LIVES_THERE: 'คนนี้อยู่บ้านหลังนี้อยู่แล้ว',
+  DWELLING_NOT_FOUND: 'ไม่พบบ้านที่เลือกแล้ว เลือกบ้านอีกครั้ง',
+  VILLAGE_NOT_FOUND: 'ไม่พบหมู่บ้านนี้ในข้อมูลหลัก',
+  PERSON_NOT_FOUND: 'เปิดหน้าบุคคลนี้ไม่ได้แล้ว',
+  FORBIDDEN: 'บัญชีนี้บันทึกการย้ายให้คนนี้ไม่ได้',
   VALIDATION_ERROR: 'ข้อมูลบางช่องไม่ถูกต้อง',
 };
 

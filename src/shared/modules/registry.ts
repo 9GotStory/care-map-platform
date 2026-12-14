@@ -27,3 +27,14 @@ export const REGISTRY_REGISTRATION_OPTIONS_PATH = '/registration-options';
  * aggregate, version 1, and nothing else (BEH-063).
  */
 export const PERSON_REGISTERED = { eventType: 'registry.person-registered', schemaVersion: 1 };
+
+/** Where the registry serves the Dwellings a registration or Relocation chooses from (#17). */
+export const REGISTRY_DWELLINGS_PATH = '/dwellings';
+
+/**
+ * The Domain Event written with every Relocation: the Person ID as the aggregate,
+ * and as its version the Residence version that begins (registration's version 1
+ * is the first Residence), and nothing else. It may prompt a review; it never
+ * causes a Transfer (ADR-0007).
+ */
+export const PERSON_RELOCATED = { eventType: 'registry.person-relocated', schemaVersion: 1 };

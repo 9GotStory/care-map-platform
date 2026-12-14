@@ -86,6 +86,7 @@ const PERSON = {
     houseNumber: '12/1',
     village: { code: '99010101', villageNumber: 1, name: 'บ้านทดสอบเหนือ' },
     subdistrict: { code: '990101', name: 'ตำบลสมมติหนึ่ง' },
+    residenceFrom: '2026-12-13',
     location: { state: 'none', accuracyMeters: null },
     dataQualityReviews: [],
   },
@@ -695,6 +696,221 @@ describe('a Dwelling location (#17)', () => {
 
       await screen.findByText('ลงทะเบียนแล้ว');
       expect(calls.find((call) => call.method === 'POST')?.body).toEqual(MINIMUM_BODY);
+    },
+  );
+});
+
+const VILLAGE_DWELLINGS = {
+  dwellings: [
+    {
+      handle: 'dwelling-seven',
+      houseNumber: '7',
+      residents: ['นางสมมติ ภรรยา', 'นายสมมติ เจ้าบ้าน'],
+      location: 'none',
+    },
+    {
+      handle: 'dwelling-nine',
+      houseNumber: '9',
+      residents: ['นายตัวอย่าง ลำพัง'],
+      location: 'verified',
+    },
+  ],
+};
+
+/** Answers the Dwellings of village 99010102 (ม.2) with VILLAGE_DWELLINGS, and any other village with none. */
+const villageDwellings: Handler = (call) =>
+  call.path === '/api/modules/registry/dwellings'
+    ? Response.json(call.search === '?village=99010102' ? VILLAGE_DWELLINGS : { dwellings: [] })
+    : undefined;
+
+describe('choosing a Dwelling someone already lives at (#17)', () => {
+  it('registers the Person at a house chosen from the village, by who lives there', async () => {
+    const calls = serve(UNIT_STAFF_ME, villageDwellings);
+    renderAt('/people/new');
+    const user = await fillMinimum();
+
+    await user.click(screen.getByRole('radio', { name: 'บ้านที่มีคนในความดูแลอยู่แล้ว' }));
+    const houses = await screen.findByRole('group', { name: 'บ้านใน ม.2 บ้านทดสอบใต้' });
+    expect(within(houses).getByText('นางสมมติ ภรรยา, นายสมมติ เจ้าบ้าน')).toBeVisible();
+    expect(within(houses).getByText('ไม่มีพิกัด')).toBeVisible();
+    expect(screen.queryByLabelText('บ้านเลขที่')).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'พิกัดบ้าน (ไม่บังคับ)' })).not.toBeInTheDocument();
+    await user.click(within(houses).getByRole('radio', { name: /บ้านเลขที่ 7/ }));
+    await user.click(screen.getByRole('button', { name: 'บันทึกการลงทะเบียน' }));
+
+    await screen.findByText('ลงทะเบียนแล้ว');
+    expect(calls.find((call) => call.method === 'POST')?.body).toEqual({
+      ...MINIMUM_BODY,
+      dwelling: { handle: 'dwelling-seven' },
+    });
+  });
+});
+
+const RELOCATION_PATH = '/api/modules/registry/people/handle-one/relocation';
+
+describe('a Relocation (#17)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('moves the Person to a new house from the day they moved, and says the responsible unit stays as it was', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-14T03:00:00.000Z'));
+    const calls = serve(UNIT_STAFF_ME, (call) =>
+      call.method === 'POST' && call.path === RELOCATION_PATH
+        ? Response.json({ relocated: true })
+        : villageDwellings(call),
+    );
+    renderAt('/person#handle-one');
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('link', { name: 'ย้ายที่พักอาศัย' }));
+    expect(await screen.findByRole('heading', { name: 'ย้ายที่พักอาศัย' })).toBeVisible();
+    expect(screen.getByText('12/1 บ้านทดสอบเหนือ ม.1 ต.ตำบลสมมติหนึ่ง')).toBeVisible();
+    await user.selectOptions(screen.getByLabelText('ตำบล'), 'ตำบลสมมติหนึ่ง');
+    await user.selectOptions(screen.getByLabelText('หมู่บ้าน'), 'ม.2 บ้านทดสอบใต้');
+    await user.type(screen.getByLabelText('บ้านเลขที่'), '3');
+    // The day they moved starts as today (GLOSSARY: Effective Time).
+    const moved = screen.getByRole('group', { name: 'วันที่ย้าย' });
+    expect(within(moved).getByLabelText('วัน')).toHaveValue('14');
+    expect(within(moved).getByLabelText('ปี (พ.ศ.)')).toHaveValue('2569');
+    // Said before saving too: the move leaves the responsible unit as it is.
+    expect(screen.getByText('หลังย้าย หน่วยบริการหลักที่รับผิดชอบยังเป็น รพ.สต.ทดสอบหนึ่ง')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'บันทึกการย้าย' }));
+
+    const notice = (await screen.findByText('ย้ายที่พักอาศัยแล้ว')).closest('[role="status"]');
+    expect(notice).toBeInstanceOf(HTMLElement);
+    expect(
+      within(notice as HTMLElement).getByText(
+        'หน่วยบริการหลักที่รับผิดชอบยังเป็น รพ.สต.ทดสอบหนึ่ง ถ้าหน่วยอื่นควรดูแลต่อ ให้ขอโอนความรับผิดชอบผ่าน สสอ.',
+      ),
+    ).toBeVisible();
+    // The keyboard and the view go to what was saved, wherever the form was scrolled to.
+    expect(notice).toHaveFocus();
+    // The matcher's text is compared with the page's text after its no-break spaces collapse.
+    expect(screen.getByText('อยู่ที่นี่ตั้งแต่ 13 ธ.ค. 2569')).toBeVisible();
+    expect(calls.find((call) => call.method === 'POST')).toMatchObject({
+      path: RELOCATION_PATH,
+      body: {
+        dwelling: { houseNumber: '3', villageCode: '99010102' },
+        effectiveDate: '2026-12-14',
+      },
+    });
+  });
+});
+
+// Characterization: the picker and the shared form parts were built with the slices above.
+describe('choosing a Dwelling, when it cannot go on (#17)', () => {
+  it('names the house still to choose, and sends nothing', async () => {
+    const calls = serve(UNIT_STAFF_ME, villageDwellings);
+    renderAt('/people/new');
+    const user = await fillMinimum();
+
+    await user.click(screen.getByRole('radio', { name: 'บ้านที่มีคนในความดูแลอยู่แล้ว' }));
+    await screen.findByRole('group', { name: 'บ้านใน ม.2 บ้านทดสอบใต้' });
+    await user.click(screen.getByRole('button', { name: 'บันทึกการลงทะเบียน' }));
+
+    expect(
+      within(await screen.findByRole('alert')).getByRole('link', {
+        name: 'บ้านที่มีคนในความดูแลอยู่แล้ว: ยังไม่ได้เลือกบ้าน',
+      }),
+    ).toBeVisible();
+    expect(calls.some((call) => call.method === 'POST')).toBe(false);
+  });
+
+  it('says when no house of the village has someone in my scope, and points to a new house', async () => {
+    serve(UNIT_STAFF_ME, villageDwellings);
+    renderAt('/people/new');
+    const user = userEvent.setup();
+    await user.selectOptions(await screen.findByLabelText('ตำบล'), 'ตำบลสมมติหนึ่ง');
+    await user.selectOptions(screen.getByLabelText('หมู่บ้าน'), 'ม.1 บ้านทดสอบเหนือ');
+
+    await user.click(screen.getByRole('radio', { name: 'บ้านที่มีคนในความดูแลอยู่แล้ว' }));
+
+    expect(
+      await screen.findByText('หมู่บ้านนี้ยังไม่มีบ้านที่มีคนในความดูแลของคุณอยู่ เลือก “บ้านที่ยังไม่มีในระบบ” แทน'),
+    ).toBeVisible();
+  });
+
+  it('moves the Person into a house someone already lives at, and says why a refused move saved nothing', async () => {
+    const calls = serve(UNIT_STAFF_ME, (call) =>
+      call.method === 'POST' && call.path === RELOCATION_PATH
+        ? Response.json(
+            { error: { code: 'BEFORE_CURRENT_RESIDENCE', message: 'x' } },
+            { status: 422 },
+          )
+        : villageDwellings(call),
+    );
+    renderAt('/person/relocation#handle-one');
+    const user = userEvent.setup();
+
+    await user.selectOptions(await screen.findByLabelText('ตำบล'), 'ตำบลสมมติหนึ่ง');
+    await user.selectOptions(screen.getByLabelText('หมู่บ้าน'), 'ม.2 บ้านทดสอบใต้');
+    await user.click(screen.getByRole('radio', { name: 'บ้านที่มีคนในความดูแลอยู่แล้ว' }));
+    await user.click(await screen.findByRole('radio', { name: /บ้านเลขที่ 9/ }));
+    await user.click(screen.getByRole('button', { name: 'บันทึกการย้าย' }));
+
+    const message = await screen.findByRole('group', { name: /ยังไม่ได้บันทึก/ });
+    expect(
+      within(message).getByText('วันที่ย้ายต้องไม่ก่อนวันที่เริ่มอยู่บ้านปัจจุบัน', { exact: false }),
+    ).toBeInTheDocument();
+    expect(message).toHaveFocus();
+    expect(calls.find((call) => call.method === 'POST')?.body).toMatchObject({
+      dwelling: { handle: 'dwelling-nine' },
+    });
+  });
+});
+
+describe('choosing a house, kept from going wrong (#17, design critique)', () => {
+  it('warns that a typed house number is a house someone in my care lives at, and offers to choose it', async () => {
+    const calls = serve(UNIT_STAFF_ME, villageDwellings);
+    renderAt('/people/new');
+    const user = await fillMinimum();
+    expect(screen.getByRole('radio', { name: 'บ้านที่ยังไม่มีในระบบ' })).toBeChecked();
+
+    await user.clear(screen.getByLabelText('บ้านเลขที่'));
+    await user.type(screen.getByLabelText('บ้านเลขที่'), '7');
+    expect(
+      await screen.findByText('บ้านเลขที่ 7 ในหมู่บ้านนี้มีคนในความดูแลอยู่แล้ว: นางสมมติ ภรรยา, นายสมมติ เจ้าบ้าน'),
+    ).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'เลือกบ้านหลังนี้' }));
+
+    const houses = screen.getByRole('group', { name: 'บ้านใน ม.2 บ้านทดสอบใต้' });
+    expect(within(houses).getByRole('radio', { name: /บ้านเลขที่ 7/ })).toBeChecked();
+    expect(within(houses).getByRole('radio', { name: /บ้านเลขที่ 7/ })).toHaveFocus();
+    expect(screen.getByText('บ้านที่มีแต่คนของหน่วยอื่นจะไม่แสดงในรายการนี้')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'บันทึกการลงทะเบียน' }));
+    await screen.findByText('ลงทะเบียนแล้ว');
+    expect(calls.find((call) => call.method === 'POST')?.body).toMatchObject({
+      dwelling: { handle: 'dwelling-seven' },
+    });
+  });
+
+  it.each([
+    ['1', 'ต้องไม่ก่อนวันที่เริ่มอยู่บ้านปัจจุบัน (13\u00a0ธ.ค.\u00a02569)'],
+    ['15', 'ต้องไม่เลยวันนี้'],
+  ])(
+    'says before sending that a move on day %s of December 2569 cannot be recorded',
+    async (day, why) => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-12-14T03:00:00.000Z'));
+      const calls = serve(UNIT_STAFF_ME, villageDwellings);
+      renderAt('/person/relocation#handle-one');
+      const user = userEvent.setup();
+      await user.selectOptions(await screen.findByLabelText('ตำบล'), 'ตำบลสมมติหนึ่ง');
+      await user.selectOptions(screen.getByLabelText('หมู่บ้าน'), 'ม.2 บ้านทดสอบใต้');
+      await user.type(screen.getByLabelText('บ้านเลขที่'), '3');
+      const moved = screen.getByRole('group', { name: 'วันที่ย้าย' });
+      await user.clear(within(moved).getByLabelText('วัน'));
+      await user.type(within(moved).getByLabelText('วัน'), day);
+
+      await user.click(screen.getByRole('button', { name: 'บันทึกการย้าย' }));
+
+      expect(
+        within(await screen.findByRole('alert')).getByRole('link', { name: `วันที่ย้าย: ${why}` }),
+      ).toBeVisible();
+      expect(calls.some((call) => call.method === 'POST')).toBe(false);
+      vi.useRealTimers();
     },
   );
 });

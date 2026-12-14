@@ -5,6 +5,7 @@ import { MasterDataPage } from './master-data-page';
 import { PeopleListPage } from './people-list-page';
 import { PersonPage } from './person-page';
 import { RegisterPersonPage } from './register-person-page';
+import { RelocatePersonPage } from './relocate-person-page';
 
 /** Who works with Persons: Service Unit Staff and District Health Office Staff (ADR-0009). */
 const PEOPLE_ROLES: readonly Role[] = ['service_unit_staff', 'district_health_office_staff'];
@@ -20,6 +21,7 @@ export const registryFrontend: FrontendModuleManifest = {
     { path: '/people', element: <PeopleListPage />, roles: PEOPLE_ROLES },
     { path: '/people/new', element: <RegisterPersonPage />, roles: PEOPLE_ROLES },
     { path: '/person', element: <PersonPage />, roles: PEOPLE_ROLES },
+    { path: '/person/relocation', element: <RelocatePersonPage />, roles: PEOPLE_ROLES },
     { path: '/master-data', element: <MasterDataPage />, roles: ['system_administrator'] },
   ],
   // Service Unit Staff start the day on their unit's people (information architecture §2).
