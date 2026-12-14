@@ -2,20 +2,26 @@ import { REGISTRY_MODULE } from '@shared/modules/registry';
 import type { Role } from '@shared/schemas/access';
 import type { FrontendModuleManifest } from '../manifest';
 import { CorrectDwellingPage } from './correct-dwelling-page';
+import { DistrictWorkPage } from './district-work-page';
 import { MasterDataPage } from './master-data-page';
 import { PeopleListPage } from './people-list-page';
 import { PersonPage } from './person-page';
 import { RegisterPersonPage } from './register-person-page';
 import { RelocatePersonPage } from './relocate-person-page';
+import { useUnassignedFigure } from './work-queue-queries';
 
 /** Who works with Persons: Service Unit Staff and District Health Office Staff (ADR-0009). */
 const PEOPLE_ROLES: readonly Role[] = ['service_unit_staff', 'district_health_office_staff'];
+
+/** Who works the งานของ สสอ. queues: District Health Office Staff only (Spec #4 story 4). */
+const QUEUE_ROLES: readonly Role[] = ['district_health_office_staff'];
 
 /** The registry's frontend manifest: master data (#9), then registering and finding Persons (#12). */
 export const registryFrontend: FrontendModuleManifest = {
   moduleId: REGISTRY_MODULE.moduleId,
   navigation: [
     { to: '/people', label: 'คนในความดูแล', roles: PEOPLE_ROLES },
+    { to: '/district-work', label: 'งานของ สสอ.', roles: QUEUE_ROLES },
     { to: '/master-data', label: 'ข้อมูลหลัก', roles: ['system_administrator'] },
   ],
   routes: [
@@ -24,10 +30,20 @@ export const registryFrontend: FrontendModuleManifest = {
     { path: '/person', element: <PersonPage />, roles: PEOPLE_ROLES },
     { path: '/person/relocation', element: <RelocatePersonPage />, roles: PEOPLE_ROLES },
     { path: '/person/dwelling-correction', element: <CorrectDwellingPage />, roles: PEOPLE_ROLES },
+    { path: '/district-work', element: <DistrictWorkPage />, roles: QUEUE_ROLES },
     { path: '/master-data', element: <MasterDataPage />, roles: ['system_administrator'] },
   ],
   // Service Unit Staff start the day on their unit's people (information architecture §2).
   roleHomes: [{ role: 'service_unit_staff', element: <PeopleListPage /> }],
-  homeTiles: [],
+  // The size of each built queue on the district overview, opening its tab (Spec #4 story 3).
+  homeTiles: [
+    {
+      key: 'unassigned',
+      label: 'ยังไม่มีหน่วยรับผิดชอบ',
+      unit: 'คน',
+      to: '/district-work?tab=unassigned',
+      useFigure: useUnassignedFigure,
+    },
+  ],
   personPageSections: [],
 };

@@ -100,6 +100,14 @@ const PERSON = {
     responsibleUnit: RECORDED,
   },
   toComplete: ['national_id', 'dwelling_location', 'caregiver', 'medical_device_dependency'],
+  careHistory: [
+    {
+      responsibleUnit: { kind: 'unit', serviceUnitId: 'SU-SYN-01', name: 'รพ.สต.ทดสอบหนึ่ง' },
+      from: '2026-12-13T03:00:00.000Z',
+      recordedBy: 'สมศรี ทดสอบ',
+      reason: null,
+    },
+  ],
 };
 
 interface Call {
@@ -541,6 +549,57 @@ function fakeGeolocation(
   });
   return getCurrentPosition;
 }
+
+describe('the history of the Primary Responsible Unit (Spec #4 story 99)', () => {
+  it('shows the unit assigned by the District Health Office with who assigned it, when and why, and who was responsible before', async () => {
+    serve(UNIT_STAFF_ME, (call) =>
+      call.path === '/api/modules/registry/people/handle-one'
+        ? Response.json({
+            person: {
+              ...PERSON,
+              careHistory: [
+                {
+                  responsibleUnit: PERSON.responsibleUnit,
+                  from: '2026-12-14T03:00:00.000Z',
+                  recordedBy: 'สมชาย สาธารณสุขอำเภอ ทดสอบ',
+                  reason: 'โทรสอบถาม รพ.สต. แล้ว ยืนยันว่าดูแลอยู่',
+                },
+                {
+                  responsibleUnit: { kind: 'unassigned' },
+                  from: '2026-12-13T03:00:00.000Z',
+                  recordedBy: 'สมศรี ทดสอบ',
+                  reason: null,
+                },
+              ],
+            },
+          })
+        : undefined,
+    );
+    renderAt('/person#handle-one');
+
+    const care = await screen.findByRole('region', { name: 'หน่วยบริการหลักที่รับผิดชอบ' });
+    expect(
+      within(care).getByText(
+        'มอบหมายเมื่อ 14 ธ.ค. 2569 โดย สมชาย สาธารณสุขอำเภอ ทดสอบ · เหตุผล: โทรสอบถาม รพ.สต. แล้ว ยืนยันว่าดูแลอยู่',
+      ),
+    ).toBeVisible();
+    expect(
+      within(care).getByText('ก่อนหน้านี้: ยังไม่มีหน่วยบริการหลักที่รับผิดชอบ ตั้งแต่ 13 ธ.ค. 2569'),
+    ).toBeVisible();
+  });
+});
+
+describe('the Primary Responsible Unit with no assignment behind it', () => {
+  // Characterization: a registration states no reason, so no assignment line is drawn.
+  it('shows only the unit for a Person registered to it, with no assignment or earlier period', async () => {
+    serve(UNIT_STAFF_ME);
+    renderAt('/person#handle-one');
+
+    const care = await screen.findByRole('region', { name: 'หน่วยบริการหลักที่รับผิดชอบ' });
+    expect(within(care).getByText('รพ.สต.ทดสอบหนึ่ง')).toBeVisible();
+    expect(within(care).queryByText(/มอบหมายเมื่อ|ก่อนหน้านี้/)).not.toBeInTheDocument();
+  });
+});
 
 describe('a Dwelling location (#17)', () => {
   it('keeps a row whose Dwelling has no location in the list, marked as having none', async () => {

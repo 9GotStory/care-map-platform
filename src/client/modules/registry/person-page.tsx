@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { CannotOpen } from './cannot-open';
 import { pageTitleClass, smallLinkClass } from './page-style';
+import { SavedNotice } from '@/components/shell/saved-notice';
 import { PageReadState } from '@/components/shell/page-read-state';
 import { failureCode } from '@/lib/failure-code';
 import { usePageRead } from '@/lib/use-page-read';
@@ -242,38 +243,40 @@ function PersonHub({
         </Section>
         <Section title="หน่วยบริการหลักที่รับผิดชอบ" recorded={person.recorded.responsibleUnit}>
           <p>{unit}</p>
+          <CareHistory history={person.careHistory} />
         </Section>
       </div>
     </div>
   );
 }
 
-/** A saved change, said once in the success colours with a tick (DESIGN.md: OK). */
-function SavedNotice({ children }: { children: ReactNode }) {
-  const notice = useRef<HTMLParagraphElement>(null);
-  // The page opens wherever the form was scrolled to: the keyboard and the view go to what was saved.
-  useEffect(() => notice.current?.focus(), []);
+const unitText = (unit: PersonView['responsibleUnit']) =>
+  unit.kind === 'unit' ? unit.name : 'ยังไม่มีหน่วยบริการหลักที่รับผิดชอบ';
+
+/**
+ * Who was responsible before, and why the current unit was assigned (Spec #4 story 99):
+ * an assignment is kept in history and never overwrites what came before.
+ */
+function CareHistory({ history }: { history: PersonView['careHistory'] }) {
+  const [current, ...earlier] = history;
   return (
-    <p
-      ref={notice}
-      tabIndex={-1}
-      role="status"
-      className="flex scroll-mt-4 flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border-[1.5px] border-ok bg-ok-tint px-3 py-2 text-ok-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flood"
-    >
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 16 16"
-        className="size-4"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d="m3.5 8.5 3 3 6-7" />
-      </svg>
-      {children}
-    </p>
+    <>
+      {current?.reason && (
+        <p className="text-sm text-pretty tabular-nums">
+          มอบหมายเมื่อ {thaiDateOfInstant(current.from)}
+          {current.recordedBy ? ` โดย ${current.recordedBy}` : ''} · เหตุผล: {current.reason}
+        </p>
+      )}
+      {earlier.length > 0 && (
+        <ul className="text-sm text-mute tabular-nums">
+          {earlier.map((entry) => (
+            <li key={`${entry.from}-${unitText(entry.responsibleUnit)}`}>
+              ก่อนหน้านี้: {unitText(entry.responsibleUnit)} ตั้งแต่ {thaiDateOfInstant(entry.from)}
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   );
 }
 

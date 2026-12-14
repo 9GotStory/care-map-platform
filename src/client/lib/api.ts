@@ -10,6 +10,7 @@ import {
   REGISTRY_MODULE,
   REGISTRY_PEOPLE_PATH,
   REGISTRY_REGISTRATION_OPTIONS_PATH,
+  REGISTRY_WORK_QUEUES_PATH,
 } from '@shared/modules/registry';
 import { hc } from 'hono/client';
 import type { SuccessStatusCode } from 'hono/utils/http-status';
@@ -19,6 +20,7 @@ import type {
   MasterDataRoutes,
   PersonRoutes,
   RegistrationOptionsRoutes,
+  WorkQueueRoutes,
 } from '../../worker/app';
 
 /** Every request carries the Care Map request header, which the Worker requires for CSRF protection. */
@@ -47,6 +49,12 @@ export const dwellingsClient = hc<DwellingRoutes>(
 /** The master data registration chooses from (#12). */
 export const registrationOptionsClient = hc<RegistrationOptionsRoutes>(
   `/api/modules/${REGISTRY_MODULE.moduleId}${REGISTRY_REGISTRATION_OPTIONS_PATH}`,
+  { headers: REQUEST_HEADERS },
+);
+
+/** The District Health Office's work queues (Spec #4), reached only by session-bound handles. */
+export const workQueuesClient = hc<WorkQueueRoutes>(
+  `/api/modules/${REGISTRY_MODULE.moduleId}${REGISTRY_WORK_QUEUES_PATH}`,
   { headers: REQUEST_HEADERS },
 );
 
