@@ -31,44 +31,44 @@ gh issue view <n> --repo 9GotStory/care-map --json blockedBy \
 
 A ticket's **wave** is 0 when it has no open blocker, and otherwise one more than its highest-wave blocker. Tickets in one wave do not block each other.
 
-## Snapshot (2026-12-14, recomputed live after `#17` closed)
+## Snapshot (2026-12-14, recomputed live after `#53` closed)
 
-Live query against `9GotStory/care-map`: `116` open issues in total.
+Live query against `9GotStory/care-map`: `130` open issues in total.
 - `4` open Specs (`#1`–`#4`).
-- `51` V1 feature tickets under Specs `#1`–`#4`. `#17` closed.
+- `50` V1 feature tickets under Specs `#1`–`#4`. `#53` closed.
 - `28` `ready-for-agent` fix-up tickets.
-- `33` `needs-triage` issues:
+- `48` `needs-triage` issues:
   - `#116`, a follow-up from `#24` that waits for the Product Owner;
   - `#117`–`#137` (19 open), follow-ups from the delivery of `#26`;
-  - `#138`–`#150`, follow-ups from the delivery of `#17`.
+  - `#138`–`#150`, follow-ups from the delivery of `#17`;
+  - `#151`–`#165`, follow-ups from the delivery of `#53`.
 
 ### Governance Track (`Spec #91`): closed
 
 `#92`–`#96` are closed, and `Spec #91` closed with Product Owner Final Acceptance. No governance ticket remains open; the V1 Feature Track is active.
 
-### V1 Feature Track (`Specs #1–#4`, 51 open tickets, active)
+### V1 Feature Track (`Specs #1–#4`, 50 open tickets, active)
 
-`#17` closed (9GotStory/care-map-platform#44–#46). Five critical paths (`*`) now tie at six tickets each:
+`#53` closed (9GotStory/care-map-platform#48). Its chain `#53 → #55 → #60 → #61 → #62 → #63` is now five tickets long, from `#55`. Four critical paths (`*`) tie at six tickets each:
 - `#15 → #20 → #44 → #45 → #47 → #51`
 - `#16 → #20 → #44 → #45 → #47 → #51`
 - `#41 → #43 → #44 → #45 → #47 → #51`
 - `#27 → #28 → #29 → #30 → #32 → #46`
-- `#53 → #55 → #60 → #61 → #62 → #63`
 
 | Wave | Tickets |
 | --- | --- |
-| 0 | `#13` `#14` `#15*` `#16*` `#27*` `#41*` `#53*` `#113` `#114` `#115` |
-| 1 | `#18` `#19` `#20*` `#28*` `#42` `#43*` `#54` `#55*` |
-| 2 | `#21` `#23` `#29*` `#31` `#33` `#34` `#39` `#44*` `#49` `#56` `#57` `#60*` |
-| 3 | `#22` `#25` `#30*` `#35` `#37` `#40` `#45*` `#50` `#61*` |
-| 4 | `#32*` `#36` `#38` `#47*` `#48` `#52` `#58` `#59` `#62*` |
-| 5 | `#46*` `#51*` `#63*` |
+| 0 | `#13` `#14` `#15*` `#16*` `#27*` `#41*` `#55` `#113` `#114` `#115` |
+| 1 | `#18` `#19` `#20*` `#28*` `#42` `#43*` `#54` `#56` `#57` `#60` |
+| 2 | `#21` `#23` `#29*` `#31` `#33` `#34` `#39` `#44*` `#49` `#61` |
+| 3 | `#22` `#25` `#30*` `#35` `#37` `#40` `#45*` `#50` `#62` |
+| 4 | `#32*` `#36` `#38` `#47*` `#48` `#52` `#58` `#59` `#63` |
+| 5 | `#46*` `#51*` |
 
 - **Highest fan-out** (open blockers, fix-ups included):
   - 5 each: `#20`, `#21` and `#28`.
   - 4 each: `#22`, `#29` and `#55`.
 - **Wave 0 fan-out:**
-  - `#53`: 3 (`#54`, `#55`, `#59`)
+  - `#55`: 4 (`#56`, `#57`, `#58`, `#60`)
   - `#15`: 3 (`#19`, `#20`, `#58`)
   - `#41`: 2 (`#42`, `#43`)
   - `#27`: 2 (`#28`, `#54`)
@@ -80,14 +80,14 @@ Live query against `9GotStory/care-map`: `116` open issues in total.
   - `#115`: 1 (`#35`)
 - **Tracer bullets:**
   - `#27` (Flood): Wave 0.
-  - `#41` (PM2.5): Wave 0, now on a critical path through `#43`.
-  - `#53` (Work Queues): Wave 0.
+  - `#41` (PM2.5): Wave 0, on a critical path through `#43`.
+  - `#53` (Work Queues): closed, so the Work Queues track is open.
 - **Next recommended tickets:**
-  - **Primary worktree:** `#53` (the Work Queues tracer bullet). It heads a critical path alone, ties for the highest Wave 0 fan-out (3), and opens the Work Queues track. `#138` (Data Quality Review items after a Dwelling Correction) waits in triage for `#55`, which `#53` unblocks.
-  - **Optional second worktree:** `#15` (ADL history, Dependency Level and memberships). It heads a critical path and has fan-out 3. With `#16` it unblocks `#20`, the person page as hub.
+  - **Primary worktree:** `#15` (ADL history, Dependency Level and memberships). It heads a critical path and has the highest fan-out among the critical-path heads (3). With `#16` it unblocks `#20`, the person page as hub.
+  - **Optional second worktree:** `#55` (Work Items and Data Quality Review, core). It has the highest Wave 0 fan-out (4) and continues the Work Queues track that `#53` opened. `#138` (Data Quality Review items after a Dwelling Correction) and `#159` (villages no Service Area covers) wait in triage on its design.
   - **Then:** `#16`, so that `#20` and `#19` can start; and `#27` (the Flood tracer bullet), which heads its own critical path once the Product Owner answers `#116`.
   - **After those:** `#41` (the PM2.5 tracer bullet), then `#113`, `#114` and `#115`, each before the ticket it blocks (`#61`, `#34` and `#35`).
-  - **Triage:** `#117`–`#150` wait in `needs-triage`. Several are Product Owner questions (`#119`, `#123`, `#129`, `#131`, `#136`), and `#140` (subdistrict boundary data size) must be settled before real boundary data is loaded.
+  - **Triage:** `#117`–`#165` wait in `needs-triage`. Several are Product Owner questions (`#119`, `#123`, `#129`, `#131`, `#136`, `#158`, `#159`), and `#140` (subdistrict boundary data size) must be settled before real boundary data is loaded.
 
 ### Standalone Fix-Up Queue (`ready-for-agent`, rule 4; 28 open)
 
