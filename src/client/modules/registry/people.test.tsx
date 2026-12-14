@@ -579,7 +579,7 @@ describe('a Dwelling location (#17)', () => {
     const user = await fillMinimum();
 
     await user.click(screen.getByRole('button', { name: 'ใช้ตำแหน่งจากเครื่องนี้' }));
-    expect(await screen.findByText('ได้ตำแหน่งจากเครื่องนี้แล้ว คลาดเคลื่อนประมาณ ±12 ม.')).toBeVisible();
+    expect(await screen.findByText('พิกัดยืนยันจากเครื่องนี้ คลาดเคลื่อนประมาณ ±12 ม.')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'บันทึกการลงทะเบียน' }));
 
     await screen.findByText('ลงทะเบียนแล้ว');
@@ -619,9 +619,48 @@ describe('a Dwelling location (#17)', () => {
     await user.click(screen.getByRole('button', { name: 'ใช้ตำแหน่งจากเครื่องนี้' }));
     const locating = screen.getByRole('button', { name: 'กำลังหาตำแหน่ง…' });
     expect(locating).toHaveFocus();
+    expect(screen.getByText('กำลังหาตำแหน่ง อาจใช้เวลาถึง 20 วินาที')).toBeVisible();
     expect(locating).toHaveAttribute('aria-disabled', 'true');
     await user.click(locating);
     expect(asked).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers the control as the house's optional location, described by what it does", async () => {
+    serve(UNIT_STAFF_ME);
+    renderAt('/people/new');
+
+    const group = await screen.findByRole('group', { name: 'พิกัดบ้าน (ไม่บังคับ)' });
+    expect(
+      within(group).getByRole('button', { name: 'ใช้ตำแหน่งจากเครื่องนี้' }),
+    ).toHaveAccessibleDescription('กดเมื่ออยู่ที่บ้านหลังนี้ ตำแหน่งส่งไปที่ Care Map เท่านั้น ไม่มีพิกัดก็บันทึกได้');
+  });
+
+  it('keeps the keyboard on the next control after a fix comes and after it is dropped', async () => {
+    serve(UNIT_STAFF_ME);
+    fakeGeolocation({ coords: { latitude: 0.05, longitude: 0.04, accuracy: 9 } });
+    renderAt('/people/new');
+    const user = await fillMinimum();
+
+    await user.click(screen.getByRole('button', { name: 'ใช้ตำแหน่งจากเครื่องนี้' }));
+    expect(await screen.findByRole('button', { name: 'ไม่ใช้ตำแหน่งนี้' })).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: 'ไม่ใช้ตำแหน่งนี้' }));
+    expect(screen.getByRole('button', { name: 'ใช้ตำแหน่งจากเครื่องนี้' })).toHaveFocus();
+  });
+
+  it('does not take a fix coarser than 100 metres, and says so', async () => {
+    const calls = serve(UNIT_STAFF_ME);
+    fakeGeolocation({ coords: { latitude: 0.05, longitude: 0.04, accuracy: 1500 } });
+    renderAt('/people/new');
+    const user = await fillMinimum();
+
+    await user.click(screen.getByRole('button', { name: 'ใช้ตำแหน่งจากเครื่องนี้' }));
+    expect(
+      await screen.findByText('ตำแหน่งหยาบเกินไป คลาดเคลื่อน ±1,500 ม. ลองอีกครั้งกลางแจ้ง ไม่มีพิกัดก็บันทึกได้'),
+    ).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'บันทึกการลงทะเบียน' }));
+
+    await screen.findByText('ลงทะเบียนแล้ว');
+    expect(calls.find((call) => call.method === 'POST')?.body).toEqual(MINIMUM_BODY);
   });
 
   it('lets a location taken in the wrong place be dropped before saving', async () => {
@@ -639,9 +678,9 @@ describe('a Dwelling location (#17)', () => {
   });
 
   it.each([
-    [1, 'เครื่องนี้ไม่อนุญาตให้ใช้ตำแหน่ง บันทึกได้โดยยังไม่มีพิกัด'],
-    [2, 'หาตำแหน่งไม่ได้ในตอนนี้ บันทึกได้โดยยังไม่มีพิกัด'],
-    [3, 'หาตำแหน่งไม่ได้ในตอนนี้ บันทึกได้โดยยังไม่มีพิกัด'],
+    [1, 'เครื่องนี้ไม่อนุญาตให้ใช้ตำแหน่ง เปิดสิทธิ์ตำแหน่งให้เว็บนี้ในการตั้งค่าเบราว์เซอร์ แล้วกดอีกครั้ง ไม่มีพิกัดก็บันทึกได้'],
+    [2, 'หาตำแหน่งไม่ได้ในตอนนี้ ลองอีกครั้งกลางแจ้ง ไม่มีพิกัดก็บันทึกได้'],
+    [3, 'หาตำแหน่งไม่ได้ในตอนนี้ ลองอีกครั้งกลางแจ้ง ไม่มีพิกัดก็บันทึกได้'],
   ] as const)(
     'states plainly why no position came (code %i), and still saves',
     async (code, said) => {

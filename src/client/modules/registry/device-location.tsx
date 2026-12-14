@@ -1,17 +1,45 @@
-import { useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { secondaryButtonClass } from '@/components/shell/form-controls';
-import type { DeviceFix } from '@shared/schemas/person';
+import { MAX_VERIFIED_ACCURACY_METERS, type DeviceFix } from '@shared/schemas/person';
 
-type Attempt = 'idle' | 'locating' | 'denied' | 'unavailable';
+type Attempt =
+  | { kind: 'idle' }
+  | { kind: 'locating' }
+  | { kind: 'denied' }
+  | { kind: 'unavailable' }
+  | { kind: 'coarse'; accuracyMeters: number };
 
 /** How long to wait for a fix before saying none came. */
 const FIX_TIMEOUT_MS = 20_000;
+
+/** Metres as staff read them: whole, with thousands separated. */
+const metres = (value: number) => Math.round(value).toLocaleString('th-TH');
+
+const SAVES_WITHOUT = 'ไม่มีพิกัดก็บันทึกได้';
+
+/** What the one status line says in each state; it stays mounted so a change is announced. */
+function statusOf(attempt: Attempt, value: DeviceFix | null): string {
+  if (value) return `พิกัดยืนยันจากเครื่องนี้ คลาดเคลื่อนประมาณ ±${metres(value.accuracyMeters)} ม.`;
+  switch (attempt.kind) {
+    case 'locating':
+      return `กำลังหาตำแหน่ง อาจใช้เวลาถึง ${FIX_TIMEOUT_MS / 1000} วินาที`;
+    case 'denied':
+      return `เครื่องนี้ไม่อนุญาตให้ใช้ตำแหน่ง เปิดสิทธิ์ตำแหน่งให้เว็บนี้ในการตั้งค่าเบราว์เซอร์ แล้วกดอีกครั้ง ${SAVES_WITHOUT}`;
+    case 'unavailable':
+      return `หาตำแหน่งไม่ได้ในตอนนี้ ลองอีกครั้งกลางแจ้ง ${SAVES_WITHOUT}`;
+    case 'coarse':
+      return `ตำแหน่งหยาบเกินไป คลาดเคลื่อน ±${metres(attempt.accuracyMeters)} ม. ลองอีกครั้งกลางแจ้ง ${SAVES_WITHOUT}`;
+    case 'idle':
+      return `กดเมื่ออยู่ที่บ้านหลังนี้ ตำแหน่งส่งไปที่ Care Map เท่านั้น ${SAVES_WITHOUT}`;
+  }
+}
 
 /**
  * Taking a Dwelling's location from this device at the house (#1 stories 83, 84).
  * The browser's own geolocation, never an outside service; the position stays in
  * the form and goes only to Care Map's server with the save (ADR-0031). A refused
- * permission or no fix is said plainly, and saving goes on without a location.
+ * permission, no fix or a fix coarser than the verified limit is said plainly, and
+ * saving goes on without a location.
  */
 export function DeviceLocation({
   value,
@@ -20,61 +48,85 @@ export function DeviceLocation({
   value: DeviceFix | null;
   onChange: (fix: DeviceFix | null) => void;
 }) {
-  const [attempt, setAttempt] = useState<Attempt>('idle');
+  const [attempt, setAttempt] = useState<Attempt>({ kind: 'idle' });
+  const statusId = useId();
+  const button = useRef<HTMLButtonElement>(null);
+  /** Set when the user's own action swaps the button, so the keyboard follows to the new one. */
+  const followFocus = useRef(false);
+
+  useEffect(() => {
+    if (!followFocus.current) return;
+    followFocus.current = false;
+    button.current?.focus();
+  }, [value]);
+
+  const take = (fix: DeviceFix | null) => {
+    followFocus.current = true;
+    onChange(fix);
+  };
 
   const locate = () => {
     // Already asked: a second press asks nothing more.
-    if (attempt === 'locating') return;
+    if (attempt.kind === 'locating') return;
     if (!('geolocation' in navigator)) {
-      setAttempt('unavailable');
+      setAttempt({ kind: 'unavailable' });
       return;
     }
-    setAttempt('locating');
+    setAttempt({ kind: 'locating' });
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
-        setAttempt('idle');
-        onChange({
+        if (coords.accuracy > MAX_VERIFIED_ACCURACY_METERS) {
+          setAttempt({ kind: 'coarse', accuracyMeters: coords.accuracy });
+          return;
+        }
+        setAttempt({ kind: 'idle' });
+        take({
           latitude: coords.latitude,
           longitude: coords.longitude,
           accuracyMeters: coords.accuracy,
         });
       },
       // No position and a timeout both mean no fix came.
-      (error) => setAttempt(error.code === error.PERMISSION_DENIED ? 'denied' : 'unavailable'),
+      (error) =>
+        setAttempt({ kind: error.code === error.PERMISSION_DENIED ? 'denied' : 'unavailable' }),
       { enableHighAccuracy: true, timeout: FIX_TIMEOUT_MS, maximumAge: 0 },
     );
   };
 
-  if (value) {
-    return (
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2" role="status">
-        <p className="tabular-nums">
-          ได้ตำแหน่งจากเครื่องนี้แล้ว คลาดเคลื่อนประมาณ ±{Math.round(value.accuracyMeters)} ม.
-        </p>
-        <button type="button" className={secondaryButtonClass} onClick={() => onChange(null)}>
+  const locating = attempt.kind === 'locating';
+  return (
+    <fieldset className="space-y-2">
+      <legend className="mb-1 text-sm text-mute">พิกัดบ้าน (ไม่บังคับ)</legend>
+      {value ? (
+        <button
+          ref={button}
+          type="button"
+          className={`${secondaryButtonClass} max-sm:w-full`}
+          aria-describedby={statusId}
+          onClick={() => take(null)}
+        >
           ไม่ใช้ตำแหน่งนี้
         </button>
-      </div>
-    );
-  }
-  return (
-    <div className="space-y-2">
-      <button
-        type="button"
-        // aria-disabled, not disabled: the button just pressed keeps the keyboard (CODING_STANDARDS.md).
-        aria-disabled={attempt === 'locating'}
-        className={`${secondaryButtonClass} max-sm:w-full aria-disabled:cursor-not-allowed aria-disabled:border-rule aria-disabled:text-faint aria-disabled:hover:bg-card`}
-        onClick={locate}
-      >
-        {attempt === 'locating' ? 'กำลังหาตำแหน่ง…' : 'ใช้ตำแหน่งจากเครื่องนี้'}
-      </button>
-      <p className="text-sm text-pretty text-mute" role="status">
-        {attempt === 'denied'
-          ? 'เครื่องนี้ไม่อนุญาตให้ใช้ตำแหน่ง บันทึกได้โดยยังไม่มีพิกัด'
-          : attempt === 'unavailable'
-            ? 'หาตำแหน่งไม่ได้ในตอนนี้ บันทึกได้โดยยังไม่มีพิกัด'
-            : 'กดเมื่ออยู่ที่บ้านหลังนี้ ตำแหน่งส่งไปที่ Care Map เท่านั้น ไม่มีพิกัดก็บันทึกได้'}
+      ) : (
+        <button
+          ref={button}
+          type="button"
+          // aria-disabled, not disabled: the button just pressed keeps the keyboard (CODING_STANDARDS.md).
+          aria-disabled={locating}
+          aria-describedby={statusId}
+          className={`${secondaryButtonClass} max-sm:w-full aria-disabled:cursor-not-allowed aria-disabled:border-rule aria-disabled:text-faint aria-disabled:hover:bg-card`}
+          onClick={locate}
+        >
+          {locating
+            ? 'กำลังหาตำแหน่ง…'
+            : attempt.kind === 'idle'
+              ? 'ใช้ตำแหน่งจากเครื่องนี้'
+              : 'ลองหาตำแหน่งอีกครั้ง'}
+        </button>
+      )}
+      <p id={statusId} role="status" className="text-sm text-pretty text-mute tabular-nums">
+        {statusOf(attempt, value)}
       </p>
-    </div>
+    </fieldset>
   );
 }

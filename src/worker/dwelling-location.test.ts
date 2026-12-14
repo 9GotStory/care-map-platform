@@ -147,6 +147,18 @@ describe('a Dwelling location and how far to trust it (#1 story 83)', () => {
 });
 
 describe('characterization', () => {
+  it('accepts a verified location exactly 100 metres accurate', async () => {
+    const { handle } = await register(
+      registration('นายสมมติ พิกัดร้อยเมตร', WEST_VILLAGE, {
+        state: 'verified',
+        ...IN_WEST,
+        accuracyMeters: 100,
+      }),
+    );
+
+    expect((await dwellingOf(handle)).location).toEqual({ state: 'verified', accuracyMeters: 100 });
+  });
+
   it('records a pin placed on a map as unverified, with no accuracy', async () => {
     const { handle } = await register(
       registration('นายสมมติ พิกัดสอง', WEST_VILLAGE, { state: 'unverified', ...IN_WEST }),
@@ -176,6 +188,10 @@ describe('characterization', () => {
     ['no location with a position', { state: 'none', ...IN_WEST }],
     ['a latitude past the pole', { state: 'unverified', latitude: 91, longitude: 0.05 }],
     ['a state it does not know', { state: 'guessed', ...IN_WEST }],
+    [
+      'a verified location coarser than 100 metres',
+      { state: 'verified', ...IN_WEST, accuracyMeters: 100.5 },
+    ],
   ])('refuses %s', async (_, location) => {
     const response = await send(
       'POST',

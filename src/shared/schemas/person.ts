@@ -36,6 +36,12 @@ export type VitalStatus = (typeof VITAL_STATUSES)[number];
 export const LOCATION_STATES = ['none', 'unverified', 'verified'] as const;
 export type LocationState = (typeof LOCATION_STATES)[number];
 
+/**
+ * The coarsest fix recorded as verified, in metres (Product Owner, 2026-12-14):
+ * provisional until a health officer sets it. A coarser fix is not taken.
+ */
+export const MAX_VERIFIED_ACCURACY_METERS = 100;
+
 const latitude = z.number().min(-90).max(90);
 const longitude = z.number().min(-180).max(180);
 
@@ -50,7 +56,7 @@ export const dwellingLocationSchema = z.discriminatedUnion('state', [
       state: z.literal('verified'),
       latitude,
       longitude,
-      accuracyMeters: z.number().positive().max(100_000),
+      accuracyMeters: z.number().positive().max(MAX_VERIFIED_ACCURACY_METERS),
     })
     .strict(),
   z.object({ state: z.literal('unverified'), latitude, longitude }).strict(),
