@@ -187,7 +187,9 @@ describe('account management screens', () => {
     await userEvent.type(screen.getByLabelText('เหตุผล'), 'ทดสอบ');
     await userEvent.click(screen.getByRole('button', { name: 'เพิ่มบัญชี' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('เลือกบทบาทอย่างน้อยหนึ่งบทบาท');
+    expect(await screen.findByRole('group', { name: 'ยังไม่ได้บันทึก' })).toHaveTextContent(
+      'เลือกบทบาทอย่างน้อยหนึ่งบทบาท',
+    );
     expect(calls.some((call) => call.key === 'POST /api/accounts')).toBe(false);
   });
 
@@ -205,8 +207,8 @@ describe('account management screens', () => {
     await userEvent.type(screen.getByLabelText('เหตุผล'), 'ทดสอบ');
     await userEvent.click(screen.getByRole('button', { name: 'เพิ่มบัญชี' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'อีเมลไม่ตรงกับการเข้าสู่ระบบของรหัสอ้างอิงนี้ ไม่ได้เพิ่มบัญชี',
+    expect(await screen.findByRole('group', { name: 'ยังไม่ได้บันทึก' })).toHaveTextContent(
+      'อีเมลไม่ตรงกับการเข้าสู่ระบบของรหัสอ้างอิงนี้',
     );
   });
 
@@ -224,7 +226,7 @@ describe('account management screens', () => {
     await userEvent.type(screen.getByLabelText('เหตุผล'), 'ทดสอบ');
     await userEvent.click(screen.getByRole('button', { name: 'เพิ่มบัญชี' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
+    expect(await screen.findByRole('group', { name: 'ยังไม่ได้บันทึก' })).toHaveTextContent(
       'ไม่พบการเข้าสู่ระบบที่มีรหัสอ้างอิงนี้ในช่วง 7 วัน',
     );
   });
@@ -243,8 +245,8 @@ describe('account management screens', () => {
     await userEvent.type(screen.getByLabelText('เหตุผล'), 'ทดสอบ');
     await userEvent.click(screen.getByRole('button', { name: 'เพิ่มบัญชี' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'ให้สร้างบัญชีก่อน แล้วจึงขอบทบาทผู้ดูแลระบบหรือสิทธิ์ดูบันทึกการตรวจสอบ ซึ่งต้องให้ผู้ดูแลระบบอีกคนอนุมัติ ไม่ได้เพิ่มบัญชี',
+    expect(await screen.findByRole('group', { name: 'ยังไม่ได้บันทึก' })).toHaveTextContent(
+      'ให้สร้างบัญชีก่อน แล้วจึงขอบทบาทผู้ดูแลระบบหรือสิทธิ์ดูบันทึกการตรวจสอบ ซึ่งต้องให้ผู้ดูแลระบบอีกคนอนุมัติ',
     );
   });
 
@@ -263,8 +265,8 @@ describe('account management screens', () => {
     await userEvent.type(within(section).getByLabelText('เหตุผล'), 'ปรับสิทธิ์');
     await userEvent.click(within(section).getByRole('button', { name: 'บันทึกบทบาทและชุดสิทธิ์' }));
 
-    expect(await within(section).findByRole('alert')).toHaveTextContent(
-      'บัญชีนี้มีคำขอที่รออนุมัติอยู่ ให้ตัดสินคำขอนั้นก่อน ไม่ได้บันทึกการเปลี่ยนแปลงนี้',
+    expect(await within(section).findByRole('group', { name: 'ยังไม่ได้บันทึก' })).toHaveTextContent(
+      'บัญชีนี้มีคำขอที่รออนุมัติอยู่ ให้ตัดสินคำขอนั้นก่อน',
     );
   });
 
@@ -498,7 +500,7 @@ describe('account management screens', () => {
     await userEvent.type(within(section).getByLabelText('เหตุผล'), 'อนุมัติ');
     await userEvent.click(within(section).getByRole('button', { name: 'อนุมัติ' }));
 
-    expect(await within(section).findByRole('alert')).toHaveTextContent(
+    expect(await within(section).findByRole('group', { name: 'ยังไม่ได้บันทึก' })).toHaveTextContent(
       'บัญชีหรือผู้ขอเปลี่ยนไปหลังจากยื่นคำขอนี้ ให้ไม่อนุมัติแล้วยื่นคำขอใหม่',
     );
   });
@@ -540,7 +542,9 @@ describe('account management screens', () => {
     await userEvent.type(within(section).getByLabelText('เหตุผล'), 'ลาออก');
     await userEvent.click(within(section).getByRole('button', { name: 'ระงับบัญชี' }));
 
-    expect(await within(section).findByRole('alert')).toHaveTextContent('ไม่ได้บันทึกการเปลี่ยนแปลงนี้');
+    expect(await within(section).findByRole('group', { name: 'ยังไม่ได้บันทึก' })).toHaveTextContent(
+      'ยังไม่ได้บันทึก',
+    );
   });
 
   it('turns into the not-approved page, with the sign-in reference, when the account stops being approved', async () => {

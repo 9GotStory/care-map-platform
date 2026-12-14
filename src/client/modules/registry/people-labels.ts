@@ -7,6 +7,7 @@ import type {
   Sex,
   VitalStatus,
 } from '@shared/schemas/person';
+import type { RefusalReasons } from '@/lib/failure-code';
 
 /** Thai labels for the registry's declared lists (#12); provisional until the PO confirms them (#104). */
 export const SEX_LABEL: Record<Sex, string> = {
@@ -66,25 +67,14 @@ export const VITAL_STATUS_LABEL: Record<Exclude<VitalStatus, 'unknown'>, string>
   deceased: 'เสียชีวิต',
 };
 
-/** What a refused or failed registration says, by the server's code. */
-export function registrationFailureText(code: string | undefined): string {
-  switch (code) {
-    case 'FUTURE_DATE':
-      return 'บันทึกไม่สำเร็จ: วันที่ต้องไม่เลยวันนี้';
-    case 'NO_REGISTRY_REASON':
-      return 'บันทึกไม่สำเร็จ: ผลการประเมินนี้ยังไม่มีเหตุให้อยู่ในทะเบียน';
-    case 'VILLAGE_NOT_FOUND':
-      return 'บันทึกไม่สำเร็จ: ไม่พบหมู่บ้านนี้ในข้อมูลหลัก';
-    case 'SERVICE_UNIT_NOT_FOUND':
-      return 'บันทึกไม่สำเร็จ: ไม่พบหน่วยบริการนี้ในข้อมูลหลัก';
-    case 'RESPONSIBLE_UNIT_REQUIRED':
-      return 'บันทึกไม่สำเร็จ: เลือกหน่วยบริการหลักที่รับผิดชอบ หรือ “ยังไม่มีหน่วยรับผิดชอบ”';
-    case 'NOT_YOUR_UNIT':
-    case 'FORBIDDEN':
-      return 'บันทึกไม่สำเร็จ: บัญชีนี้ลงทะเบียนให้หน่วยนี้ไม่ได้';
-    case 'VALIDATION_ERROR':
-      return 'บันทึกไม่สำเร็จ: ข้อมูลบางช่องไม่ถูกต้อง ตรวจแล้วลองอีกครั้ง';
-    default:
-      return 'บันทึกไม่สำเร็จ ยังไม่มีการลงทะเบียน ลองอีกครั้ง';
-  }
-}
+/** Why the server refused a registration, by its code. */
+export const REGISTRATION_REFUSAL: RefusalReasons = {
+  FUTURE_DATE: 'วันที่ต้องไม่เลยวันนี้',
+  NO_REGISTRY_REASON: 'ผลการประเมินนี้ยังไม่มีเหตุให้อยู่ในทะเบียน',
+  VILLAGE_NOT_FOUND: 'ไม่พบหมู่บ้านนี้ในข้อมูลหลัก',
+  SERVICE_UNIT_NOT_FOUND: 'ไม่พบหน่วยบริการนี้ในข้อมูลหลัก',
+  RESPONSIBLE_UNIT_REQUIRED: 'เลือกหน่วยบริการหลักที่รับผิดชอบ หรือ “ยังไม่มีหน่วยรับผิดชอบ”',
+  NOT_YOUR_UNIT: 'บัญชีนี้ลงทะเบียนให้หน่วยนี้ไม่ได้',
+  FORBIDDEN: 'บัญชีนี้ลงทะเบียนให้หน่วยนี้ไม่ได้',
+  VALIDATION_ERROR: 'ข้อมูลบางช่องไม่ถูกต้อง',
+};

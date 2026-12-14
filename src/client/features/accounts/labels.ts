@@ -5,6 +5,7 @@ import type {
   RoleAssignment,
 } from '@shared/schemas/access';
 import { PENDING_SIGN_IN_DAYS } from '@shared/schemas/accounts';
+import type { RefusalReasons } from '@/lib/failure-code';
 
 export const ROLE_LABEL: Record<Role, string> = {
   service_unit_staff: 'เจ้าหน้าที่หน่วยบริการ',
@@ -54,7 +55,8 @@ export function lastSignInText(value: string | null): string {
   return value === null ? 'ยังไม่เคยเข้าสู่ระบบ' : timeText(value);
 }
 
-const REFUSAL: Record<string, string> = {
+/** Why the server refused an account change, by its code. */
+export const ACCOUNT_REFUSAL: RefusalReasons = {
   REFERENCE_NOT_FOUND: `ไม่พบการเข้าสู่ระบบที่มีรหัสอ้างอิงนี้ในช่วง ${PENDING_SIGN_IN_DAYS} วัน ให้เจ้าของบัญชีเข้าสู่ระบบอีกครั้งแล้วแจ้งรหัสที่เห็น`,
   REFERENCE_AMBIGUOUS: 'รหัสอ้างอิงนี้ตรงกับการเข้าสู่ระบบมากกว่าหนึ่งรายการ ให้เจ้าของบัญชีเข้าสู่ระบบอีกครั้ง',
   IDENTITY_ALREADY_BOUND: 'การเข้าสู่ระบบนี้ผูกกับบัญชีอื่นอยู่แล้ว',
@@ -72,8 +74,8 @@ const REFUSAL: Record<string, string> = {
   NOT_FOUND: 'ไม่พบบัญชีนี้',
 };
 
-/** Says why, then that nothing happened. Unknown failures, the Audit Log included, only say the latter. */
+/** An account read that was refused: says why, then what was not shown. Saves use SaveFailure. */
 export function failureText(code: string | undefined, outcome: string): string {
-  const reason = code ? REFUSAL[code] : undefined;
+  const reason = code ? ACCOUNT_REFUSAL[code] : undefined;
   return reason ? `${reason} ${outcome}` : `${outcome} ลองใหม่อีกครั้ง`;
 }

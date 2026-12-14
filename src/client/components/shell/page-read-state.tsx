@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { failureCode, type PageRead } from '@/lib/use-page-read';
+import { failureCode } from '@/lib/failure-code';
+import type { PageRead } from '@/lib/use-page-read';
 import { secondaryButtonClass } from './form-controls';
 import { LOADING, LoadingPlaceholder } from './loading-placeholder';
 

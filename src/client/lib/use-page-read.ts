@@ -31,10 +31,3 @@ export function usePageRead(query: UseQueryResult<unknown, Error>): PageRead {
     retry: () => void query.refetch(),
   };
 }
-
-/** The server's failure code, when the request error carries one. */
-export function failureCode(failure: Error | null): string | undefined {
-  return failure !== null && 'code' in failure && typeof failure.code === 'string'
-    ? failure.code
-    : undefined;
-}

@@ -271,9 +271,34 @@ describe('the Modules administration screen', () => {
     await userEvent.type(within(registry).getByLabelText('เหตุผล'), 'ผ่านการทบทวน');
     await userEvent.click(within(registry).getByRole('button', { name: 'เปิดใช้โมดูลนี้' }));
 
-    expect(await within(registry).findByRole('alert')).toHaveTextContent(
-      `${why} ไม่ได้บันทึกการเปลี่ยนแปลงนี้`,
+    // The one save-failure message (#26): nothing was saved, why, and the entries are kept.
+    const message = await within(registry).findByRole('group', { name: 'ยังไม่ได้บันทึก' });
+    expect(within(message).getByText('ยังไม่ได้บันทึก')).toBeInTheDocument();
+    expect(within(message).getByText(why)).toBeInTheDocument();
+    expect(message).toHaveFocus();
+  });
+
+  // Found by the Spec review: the earlier failure stayed beside the evidence's own problem.
+  it('lets go of an earlier failure once the evidence is refused before sending', async () => {
+    serve(APPROVER_ME, ({ method }) =>
+      method === 'POST'
+        ? Response.json({ error: { code: 'STATUS_CHANGED', message: 'x' } }, { status: 409 })
+        : Response.json({ modules: [REGISTRY] }),
     );
+    renderAt('/modules');
+    const registry = await screen.findByRole('region', { name: 'ทะเบียนกลุ่มเปราะบาง' });
+    const references = within(registry).getByLabelText('หลักฐานการอนุมัติ (หนึ่งรายการต่อบรรทัด)');
+    await userEvent.type(references, 'REVIEW-SYN-001');
+    await userEvent.type(within(registry).getByLabelText('เหตุผล'), 'ผ่านการทบทวน');
+    await userEvent.click(within(registry).getByRole('button', { name: 'เปิดใช้โมดูลนี้' }));
+    await within(registry).findByRole('group', { name: 'ยังไม่ได้บันทึก' });
+
+    await userEvent.clear(references);
+    await userEvent.type(references, '   ');
+    await userEvent.click(within(registry).getByRole('button', { name: 'เปิดใช้โมดูลนี้' }));
+
+    expect(references).toHaveFocus();
+    expect(within(registry).queryByRole('group', { name: 'ยังไม่ได้บันทึก' })).not.toBeInTheDocument();
   });
 
   it('says it is saving while the change is on its way', async () => {
@@ -292,7 +317,10 @@ describe('the Modules administration screen', () => {
     await userEvent.type(within(registry).getByLabelText('เหตุผล'), 'ผ่านการทบทวน');
     await userEvent.click(within(registry).getByRole('button', { name: 'เปิดใช้โมดูลนี้' }));
 
-    expect(await within(registry).findByRole('button', { name: 'กำลังบันทึก…' })).toBeDisabled();
+    expect(await within(registry).findByRole('button', { name: 'กำลังบันทึก…' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 
   it('says when no Module is registered', async () => {

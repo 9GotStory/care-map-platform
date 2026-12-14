@@ -18,7 +18,7 @@ export class PeopleRequestError extends Error {
   }
 }
 
-const unwrap = <R extends { ok: boolean; json(): Promise<unknown> }>(response: R) =>
+const unwrap = <R extends { ok: boolean; status: number; json(): Promise<unknown> }>(response: R) =>
   okBody(response, (code) => new PeopleRequestError(code));
 
 export const peoplePageQueryOptions = (page: number) =>

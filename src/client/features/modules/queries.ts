@@ -15,7 +15,7 @@ export class ModuleRequestError extends Error {
   }
 }
 
-const unwrap = <R extends { ok: boolean; json(): Promise<unknown> }>(response: R) =>
+const unwrap = <R extends { ok: boolean; status: number; json(): Promise<unknown> }>(response: R) =>
   okBody(response, (code) => new ModuleRequestError(code));
 
 export const modulesQueryOptions = queryOptions({

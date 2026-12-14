@@ -2,10 +2,11 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent, type Ref } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { PageReadState } from '@/components/shell/page-read-state';
+import { SaveButton } from '@/components/shell/save-button';
+import { SaveFailure } from '@/components/shell/save-failure';
 import { usePageRead } from '@/lib/use-page-read';
 import {
   controlClass,
-  FailureAlert,
   linkClass,
   registryPrimaryButtonClass,
 } from '@/components/shell/form-controls';
@@ -24,11 +25,10 @@ import {
   DEPENDENCY_LEVEL_LABEL,
   NO_NATIONAL_ID_REASON_LABEL,
   RECORDED_AGE_SOURCE_LABEL,
-  registrationFailureText,
+  REGISTRATION_REFUSAL,
   SEX_LABEL,
 } from './people-labels';
 import {
-  PeopleRequestError,
   registerPerson,
   registrationOptionsQueryOptions,
   type RegistrationOptions,
@@ -110,6 +110,8 @@ export function RegisterPersonPage() {
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
+    // A failure from an earlier save is not left beside this attempt's own message.
+    register.reset();
     if ('problems' in checked) {
       setAttempts((count) => count + 1);
       return;
@@ -121,9 +123,6 @@ export function RegisterPersonPage() {
     }
     register.mutate(checked.registration);
   };
-  /** The server's code for a refused or failed save; any other failure says only that it failed. */
-  const failureCode =
-    register.error instanceof PeopleRequestError ? register.error.code : undefined;
 
   return (
     <section className="max-w-2xl space-y-5">
@@ -363,19 +362,22 @@ export function RegisterPersonPage() {
 
           {problems.length > 0 && <ErrorSummary ref={summary} problems={problems} />}
           {refusedLevel && (
-            <FailureAlert>
-              ลงทะเบียนไม่ได้: คะแนน ADL นี้อยู่ในระดับติดสังคม จึงยังไม่มีเหตุให้อยู่ในทะเบียน ตรวจคะแนนอีกครั้ง
-            </FailureAlert>
+            // The keyboard is already on the score to correct; the message is still announced.
+            <SaveFailure
+              key={attempts}
+              reason="คะแนน ADL นี้อยู่ในระดับติดสังคม จึงยังไม่มีเหตุให้อยู่ในทะเบียน ตรวจคะแนนอีกครั้ง"
+              takesFocus={false}
+            />
           )}
-          {register.isError && <FailureAlert>{registrationFailureText(failureCode)}</FailureAlert>}
+          {register.isError && (
+            <SaveFailure failure={register.error} reasons={REGISTRATION_REFUSAL} />
+          )}
           <div className="flex flex-wrap items-center gap-4 max-sm:flex-col max-sm:items-stretch">
-            <button
-              type="submit"
-              disabled={register.isPending}
+            <SaveButton
+              label="บันทึกการลงทะเบียน"
+              saving={register.isPending}
               className={`${registryPrimaryButtonClass} max-sm:w-full`}
-            >
-              {register.isPending ? 'กำลังบันทึก…' : 'บันทึกการลงทะเบียน'}
-            </button>
+            />
             <Link to="/people" className={`${backLinkClass} justify-center`}>
               ยกเลิก
             </Link>

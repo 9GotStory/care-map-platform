@@ -8,21 +8,17 @@ import {
 } from '@shared/schemas/modules';
 import { DataQualityTag } from '@/components/shell/data-quality-tag';
 import { PageReadState } from '@/components/shell/page-read-state';
+import { SaveButton } from '@/components/shell/save-button';
+import { SaveFailure } from '@/components/shell/save-failure';
 import { usePageRead } from '@/lib/use-page-read';
 import {
-  FailureAlert,
   primaryButtonClass,
   secondaryButtonClass,
   textareaClass,
 } from '@/components/shell/form-controls';
 import { timeText } from '@/features/accounts/labels';
-import { MODULE_STATUS_LABEL, moduleFailureText } from './labels';
-import {
-  changeModuleStatus,
-  ModuleRequestError,
-  modulesQueryOptions,
-  type ModuleView,
-} from './queries';
+import { MODULE_REFUSAL, MODULE_STATUS_LABEL } from './labels';
+import { changeModuleStatus, modulesQueryOptions, type ModuleView } from './queries';
 
 /** How the form names the change from each status; which change is allowed is shared with the server. */
 const CHANGE_COPY: Partial<
@@ -254,6 +250,8 @@ function StatusChangeForm({
       className="space-y-4 border-t border-rule pt-4"
       onSubmit={(event) => {
         event.preventDefault();
+        // A failure from an earlier save is not left beside this attempt's own problem.
+        change.reset();
         const form = new FormData(event.currentTarget);
         const read = readReferences(String(form.get('references')));
         if ('problem' in read) {
@@ -308,21 +306,13 @@ function StatusChangeForm({
         <label htmlFor={reasonId}>เหตุผล</label>
         <textarea id={reasonId} name="reason" required maxLength={500} className={textareaClass} />
       </div>
-      {change.isError && (
-        <FailureAlert>
-          {moduleFailureText(
-            change.error instanceof ModuleRequestError ? change.error.code : undefined,
-          )}
-        </FailureAlert>
-      )}
-      <button
-        type="submit"
-        disabled={change.isPending}
+      {change.isError && <SaveFailure failure={change.error} reasons={MODULE_REFUSAL} />}
+      <SaveButton
+        label={next.action}
+        saving={change.isPending}
         // Suspending looks like suspending an account: outlined, not the primary action.
         className={next.status === 'suspended' ? secondaryButtonClass : primaryButtonClass}
-      >
-        {change.isPending ? 'กำลังบันทึก…' : next.action}
-      </button>
+      />
     </form>
   );
 }

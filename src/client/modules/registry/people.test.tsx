@@ -319,9 +319,12 @@ describe('registering a Person (#12)', () => {
     expect(screen.getByText(/ติดสังคม: ยังไม่มีเหตุให้อยู่ในทะเบียน/)).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'บันทึกการลงทะเบียน' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'ลงทะเบียนไม่ได้: คะแนน ADL นี้อยู่ในระดับติดสังคม',
-    );
+    // The one save-failure message (#26); the keyboard goes to the score to correct it.
+    const message = await screen.findByRole('alert');
+    expect(within(message).getByText('ยังไม่ได้บันทึก')).toBeInTheDocument();
+    expect(
+      within(message).getByText('คะแนน ADL นี้อยู่ในระดับติดสังคม จึงยังไม่มีเหตุให้อยู่ในทะเบียน ตรวจคะแนนอีกครั้ง'),
+    ).toBeInTheDocument();
     expect(screen.getByLabelText('คะแนน ADL รวม')).toHaveFocus();
     expect(calls.some((call) => call.method === 'POST')).toBe(false);
   });
@@ -388,7 +391,9 @@ describe('registering a Person (#12)', () => {
 
     await user.click(screen.getByRole('button', { name: 'บันทึกการลงทะเบียน' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('วันที่ต้องไม่เลยวันนี้');
+    expect(await screen.findByRole('group', { name: 'ยังไม่ได้บันทึก' })).toHaveTextContent(
+      'วันที่ต้องไม่เลยวันนี้',
+    );
     expect(screen.getByLabelText('ชื่อ-สกุล')).toHaveValue('นางสมมติ ลงทะเบียน');
   });
 });

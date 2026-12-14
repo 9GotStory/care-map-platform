@@ -3,21 +3,24 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import {
   controlClass,
-  FailureAlert,
   linkClass,
   primaryButtonClass,
   textareaClass,
 } from '@/components/shell/form-controls';
+import { SaveButton } from '@/components/shell/save-button';
+import { SaveFailure } from '@/components/shell/save-failure';
 import { accessFrom, EMPTY_DRAFT } from './access-draft';
 import { AccessFields } from './access-fields';
-import { failureText } from './labels';
-import { AccountRequestError, createAccount } from './queries';
+import { ACCOUNT_REFUSAL } from './labels';
+import { createAccount } from './queries';
 
 export function NewAccountPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState(EMPTY_DRAFT);
   const [noRole, setNoRole] = useState(false);
+  // Counted so a repeated mistake is told again (a new message each time).
+  const [attempt, setAttempt] = useState(0);
   const create = useMutation({
     mutationFn: createAccount,
     onSuccess: async ({ userId }) => {
@@ -28,6 +31,7 @@ export function NewAccountPage() {
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    setAttempt((count) => count + 1);
     if (draft.roles.length === 0) {
       setNoRole(true);
       return;
@@ -81,18 +85,13 @@ export function NewAccountPage() {
           เหตุผล
           <textarea name="reason" required maxLength={500} className={textareaClass} />
         </label>
-        {noRole && <FailureAlert>เลือกบทบาทอย่างน้อยหนึ่งบทบาท ยังไม่ได้เพิ่มบัญชี</FailureAlert>}
-        {create.isError && !noRole && (
-          <FailureAlert>
-            {failureText(
-              create.error instanceof AccountRequestError ? create.error.code : undefined,
-              'ไม่ได้เพิ่มบัญชี',
-            )}
-          </FailureAlert>
+        {noRole && draft.roles.length === 0 && (
+          <SaveFailure key={attempt} reason="เลือกบทบาทอย่างน้อยหนึ่งบทบาท" />
         )}
-        <button type="submit" disabled={create.isPending} className={primaryButtonClass}>
-          เพิ่มบัญชี
-        </button>
+        {create.isError && !noRole && (
+          <SaveFailure failure={create.error} reasons={ACCOUNT_REFUSAL} />
+        )}
+        <SaveButton label="เพิ่มบัญชี" saving={create.isPending} className={primaryButtonClass} />
       </form>
     </section>
   );

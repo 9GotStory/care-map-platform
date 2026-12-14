@@ -2,10 +2,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import { PageReadState } from '@/components/shell/page-read-state';
+import { SaveButton } from '@/components/shell/save-button';
+import { SaveFailure } from '@/components/shell/save-failure';
 import { usePageRead } from '@/lib/use-page-read';
 import {
   controlClass,
-  FailureAlert,
   linkClass,
   primaryButtonClass,
   secondaryButtonClass,
@@ -18,13 +19,13 @@ import {
   failureText,
   lastSignInText,
   PERMISSION_SET_LABEL,
+  ACCOUNT_REFUSAL,
   roleText,
   STATUS_LABEL,
   timeText,
 } from './labels';
 import {
   accountQueryOptions,
-  AccountRequestError,
   approveGrantRequest,
   rejectGrantRequest,
   changeAccess,
@@ -33,7 +34,6 @@ import {
   type AccountDetail,
 } from './queries';
 
-const NOT_SAVED = 'ไม่ได้บันทึกการเปลี่ยนแปลงนี้';
 const SAVED = 'บันทึกแล้ว มีผลตั้งแต่คำขอถัดไปของผู้ใช้';
 const REQUESTED = 'ส่งคำขอแล้ว ยังไม่มีผลจนกว่าผู้ดูแลระบบอีกคนจะอนุมัติ';
 
@@ -43,10 +43,6 @@ type ChangeResult = { ok: true } | { pending: true };
 function doneText(result: ChangeResult | undefined, saved = SAVED): string | undefined {
   if (result === undefined) return undefined;
   return 'pending' in result ? REQUESTED : saved;
-}
-
-function codeOf(error: unknown) {
-  return error instanceof AccountRequestError ? error.code : undefined;
 }
 
 export function AccountPage() {
@@ -170,7 +166,7 @@ function ChangeSection({
       <h2 className="text-title font-bold">{title}</h2>
       <form onSubmit={onSubmit} className="space-y-4">
         {children}
-        {error !== null && <FailureAlert>{failureText(codeOf(error), NOT_SAVED)}</FailureAlert>}
+        {error !== null && <SaveFailure failure={error} reasons={ACCOUNT_REFUSAL} />}
         {done && (
           <p role="status" className="text-registry">
             {done}
@@ -279,23 +275,21 @@ function GrantRequestSection({
       {askedByViewer && <p className="text-sm text-mute">คุณเป็นผู้ขอ จึงต้องให้ผู้ดูแลระบบคนอื่นอนุมัติ</p>}
       <div className="flex flex-wrap gap-3">
         {!askedByViewer && (
-          <button
-            type="submit"
+          <SaveButton
             value="approve"
-            disabled={decide.isPending}
+            label="อนุมัติ"
+            saving={decide.isPending && decide.variables.decision === 'approve'}
+            blocked={decide.isPending}
             className={primaryButtonClass}
-          >
-            อนุมัติ
-          </button>
+          />
         )}
-        <button
-          type="submit"
+        <SaveButton
           value="reject"
-          disabled={decide.isPending}
+          label="ไม่อนุมัติ"
+          saving={decide.isPending && decide.variables.decision === 'reject'}
+          blocked={decide.isPending}
           className={secondaryButtonClass}
-        >
-          ไม่อนุมัติ
-        </button>
+        />
       </div>
     </ChangeSection>
   );
@@ -318,9 +312,11 @@ function AccessSection({ account }: { account: AccountDetail }) {
     >
       <AccessFields value={draft} onChange={setDraft} />
       <ReasonField />
-      <button type="submit" disabled={save.isPending} className={primaryButtonClass}>
-        บันทึกบทบาทและชุดสิทธิ์
-      </button>
+      <SaveButton
+        label="บันทึกบทบาทและชุดสิทธิ์"
+        saving={save.isPending}
+        className={primaryButtonClass}
+      />
     </ChangeSection>
   );
 }
@@ -347,9 +343,11 @@ function StatusSection({ account }: { account: AccountDetail }) {
         ตอนนี้: <span className="font-semibold">{STATUS_LABEL[account.status]}</span>
       </p>
       <ReasonField />
-      <button type="submit" disabled={save.isPending} className={secondaryButtonClass}>
-        {suspending ? 'ระงับบัญชี' : 'เปิดใช้บัญชีอีกครั้ง'}
-      </button>
+      <SaveButton
+        label={suspending ? 'ระงับบัญชี' : 'เปิดใช้บัญชีอีกครั้ง'}
+        saving={save.isPending}
+        className={secondaryButtonClass}
+      />
     </ChangeSection>
   );
 }
@@ -390,9 +388,7 @@ function LinkIdentitySection({ account }: { account: AccountDetail }) {
         </label>
       </div>
       <ReasonField />
-      <button type="submit" disabled={save.isPending} className={secondaryButtonClass}>
-        ผูกการเข้าสู่ระบบ
-      </button>
+      <SaveButton label="ผูกการเข้าสู่ระบบ" saving={save.isPending} className={secondaryButtonClass} />
     </ChangeSection>
   );
 }

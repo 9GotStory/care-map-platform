@@ -9,10 +9,11 @@ import {
   type ReactNode,
 } from 'react';
 import { PageReadState } from '@/components/shell/page-read-state';
+import { SaveButton } from '@/components/shell/save-button';
+import { SaveFailure } from '@/components/shell/save-failure';
 import { usePageRead } from '@/lib/use-page-read';
 import {
   controlClass,
-  FailureAlert,
   linkClass,
   primaryButtonClass,
   secondaryButtonClass,
@@ -22,13 +23,12 @@ import {
   serviceUnitKindSchema,
   type ServiceUnitKind,
 } from '@shared/schemas/master-data';
-import { masterDataFailureText, SERVICE_UNIT_KIND_LABEL } from './master-data-labels';
+import { MASTER_DATA_REFUSAL, SERVICE_UNIT_KIND_LABEL } from './master-data-labels';
 import {
   addServiceUnit,
   addSubdistrict,
   addVillage,
   correctServiceUnit,
-  MasterDataRequestError,
   masterDataQueryOptions,
   renameSubdistrict,
   renameVillage,
@@ -117,11 +117,6 @@ export function MasterDataPage() {
   );
 }
 
-/** The code a refused or failed change came back with. */
-function failureOf(error: Error | null): string {
-  return masterDataFailureText(error instanceof MasterDataRequestError ? error.code : undefined);
-}
-
 /** A small form for one master data change, named so a screen reader can find it. */
 function ChangeForm({
   name,
@@ -173,16 +168,14 @@ function ChangeForm({
       )}
       <div className="flex flex-wrap items-end gap-3">
         {children}
-        <button type="submit" disabled={pending} className={primaryButtonClass}>
-          {submitLabel}
-        </button>
+        <SaveButton label={submitLabel} saving={pending} className={primaryButtonClass} />
         {onCancel && (
           <button type="button" onClick={onCancel} className={secondaryButtonClass}>
             ยกเลิก
           </button>
         )}
       </div>
-      {error && <FailureAlert>{failureOf(error)}</FailureAlert>}
+      {error && <SaveFailure failure={error} reasons={MASTER_DATA_REFUSAL} />}
     </form>
   );
 }
