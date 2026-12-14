@@ -15,22 +15,23 @@ const FIX_TIMEOUT_MS = 20_000;
 /** Metres as staff read them: whole, with thousands separated. */
 const metres = (value: number) => Math.round(value).toLocaleString('th-TH');
 
+/** What happens without a location, as registration says it. */
 const SAVES_WITHOUT = 'ไม่มีพิกัดก็บันทึกได้';
 
 /** What the one status line says in each state; it stays mounted so a change is announced. */
-function statusOf(attempt: Attempt, value: DeviceFix | null): string {
+function statusOf(attempt: Attempt, value: DeviceFix | null, without: string): string {
   if (value) return `พิกัดยืนยันจากเครื่องนี้ คลาดเคลื่อนประมาณ ±${metres(value.accuracyMeters)} ม.`;
   switch (attempt.kind) {
     case 'locating':
       return `กำลังหาตำแหน่ง อาจใช้เวลาถึง ${FIX_TIMEOUT_MS / 1000} วินาที`;
     case 'denied':
-      return `เครื่องนี้ไม่อนุญาตให้ใช้ตำแหน่ง เปิดสิทธิ์ตำแหน่งให้เว็บนี้ในการตั้งค่าเบราว์เซอร์ แล้วกดอีกครั้ง ${SAVES_WITHOUT}`;
+      return `เครื่องนี้ไม่อนุญาตให้ใช้ตำแหน่ง เปิดสิทธิ์ตำแหน่งให้เว็บนี้ในการตั้งค่าเบราว์เซอร์ แล้วกดอีกครั้ง ${without}`;
     case 'unavailable':
-      return `หาตำแหน่งไม่ได้ในตอนนี้ ลองอีกครั้งกลางแจ้ง ${SAVES_WITHOUT}`;
+      return `หาตำแหน่งไม่ได้ในตอนนี้ ลองอีกครั้งกลางแจ้ง ${without}`;
     case 'coarse':
-      return `ตำแหน่งหยาบเกินไป คลาดเคลื่อน ±${metres(attempt.accuracyMeters)} ม. ลองอีกครั้งกลางแจ้ง ${SAVES_WITHOUT}`;
+      return `ตำแหน่งหยาบเกินไป คลาดเคลื่อน ±${metres(attempt.accuracyMeters)} ม. ลองอีกครั้งกลางแจ้ง ${without}`;
     case 'idle':
-      return `กดเมื่ออยู่ที่บ้านหลังนี้ ตำแหน่งส่งไปที่ Care Map เท่านั้น ${SAVES_WITHOUT}`;
+      return `กดเมื่ออยู่ที่บ้านหลังนี้ ตำแหน่งส่งไปที่ Care Map เท่านั้น ${without}`;
   }
 }
 
@@ -44,9 +45,15 @@ function statusOf(attempt: Attempt, value: DeviceFix | null): string {
 export function DeviceLocation({
   value,
   onChange,
+  legend = 'พิกัดบ้าน (ไม่บังคับ)',
+  without = SAVES_WITHOUT,
 }: {
   value: DeviceFix | null;
   onChange: (fix: DeviceFix | null) => void;
+  /** The group's name; a correction names a new location, not the first. */
+  legend?: string;
+  /** What happens when no location is taken. */
+  without?: string;
 }) {
   const [attempt, setAttempt] = useState<Attempt>({ kind: 'idle' });
   const statusId = useId();
@@ -96,7 +103,7 @@ export function DeviceLocation({
   const locating = attempt.kind === 'locating';
   return (
     <fieldset className="space-y-2">
-      <legend className="mb-1 text-sm text-mute">พิกัดบ้าน (ไม่บังคับ)</legend>
+      <legend className="mb-1 text-sm text-mute">{legend}</legend>
       {value ? (
         <button
           ref={button}
@@ -125,7 +132,7 @@ export function DeviceLocation({
         </button>
       )}
       <p id={statusId} role="status" className="text-sm text-pretty text-mute tabular-nums">
-        {statusOf(attempt, value)}
+        {statusOf(attempt, value, without)}
       </p>
     </fieldset>
   );

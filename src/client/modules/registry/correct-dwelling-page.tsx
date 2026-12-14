@@ -12,11 +12,13 @@ import { useDocumentTitle } from '@/lib/use-document-title';
 import { usePageRead } from '@/lib/use-page-read';
 import type { DwellingCorrection } from '@shared/schemas/person';
 import {
+  changesOf,
   CORRECTION_FIELD_LABEL,
   correctionOf,
   type CorrectionDraft,
   type CorrectionField,
 } from './correction-draft';
+import { addressLine } from './address-line';
 import { DeviceLocation } from './device-location';
 import { VillageFields } from './dwelling-picker';
 import { ErrorSummary, Field, invalidControl, Part } from './form-fields';
@@ -123,7 +125,11 @@ function CorrectionForm({
     removeLocation: false,
   });
   const [attempts, setAttempts] = useState(0);
+  /** Bumped when a save is pressed with nothing to change, so the summary of changes takes the focus. */
+  const [unchangedSaves, setUnchangedSaves] = useState(0);
   const summary = useRef<HTMLDivElement>(null);
+  const changesRef = useRef<HTMLElement>(null);
+  const changes = changesOf(draft, dwelling, options);
   const affected = dwelling.residents.length + dwelling.othersCount;
   const correct = useMutation({
     mutationFn: (correction: DwellingCorrection) => correctDwelling(dwellingHandle, correction),
@@ -148,11 +154,20 @@ function CorrectionForm({
     if (attempts > 0) summary.current?.focus();
   }, [attempts]);
 
+  useEffect(() => {
+    if (unchangedSaves > 0) changesRef.current?.focus();
+  }, [unchangedSaves]);
+
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     correct.reset();
     if ('problems' in checked) {
       setAttempts((count) => count + 1);
+      return;
+    }
+    // Nothing to put right: said beside the save, and nothing is sent.
+    if (changes.length === 0) {
+      setUnchangedSaves((count) => count + 1);
       return;
     }
     correct.mutate(checked.correction);
@@ -164,8 +179,8 @@ function CorrectionForm({
         aria-labelledby="correct-living"
         className="space-y-1.5 rounded-xl border border-line bg-card p-4"
       >
-        <h2 id="correct-living" className="text-title font-bold">
-          คนที่อยู่บ้านหลังนี้
+        <h2 id="correct-living" className="text-title font-bold tabular-nums">
+          คนที่อยู่บ้านหลังนี้ {affected} คน
         </h2>
         <ul className="space-y-0.5">
           {dwelling.residents.map((name, index) => (
@@ -178,9 +193,12 @@ function CorrectionForm({
             และอีก {dwelling.othersCount} คนในความรับผิดชอบของหน่วยอื่น
           </p>
         )}
+        <p className="border-t border-line pt-2 text-sm text-pretty">
+          ที่บันทึกไว้ตอนนี้: {addressLine(dwelling)}
+        </p>
       </section>
 
-      <Part title="ข้อมูลที่ถูกต้อง">
+      <Part title="แก้เป็น">
         <VillageFields
           idPrefix="correct"
           subdistrictCode={draft.subdistrictCode}
@@ -225,10 +243,36 @@ function CorrectionForm({
         )}
         <DeviceLocation
           value={draft.deviceLocation}
-          onChange={(deviceLocation) => setDraft((current) => ({ ...current, deviceLocation }))}
+          // A new location replaces the recorded one, so it is no longer removed.
+          onChange={(deviceLocation) =>
+            setDraft((current) => ({ ...current, deviceLocation, removeLocation: false }))
+          }
+          legend="พิกัดใหม่ (ไม่บังคับ)"
+          without={dwelling.location.state === 'none' ? 'ไม่มีพิกัดก็บันทึกได้' : 'ไม่กดก็ใช้พิกัดที่บันทึกไว้'}
         />
       </Part>
 
+      <section
+        ref={changesRef}
+        tabIndex={-1}
+        aria-labelledby="correct-changes"
+        className="space-y-1 rounded-xl border border-line bg-card p-4 scroll-mt-4 focus:outline-2 focus:outline-offset-2 focus:outline-flood"
+      >
+        <h2 id="correct-changes" className="text-title font-bold">
+          สิ่งที่จะเปลี่ยน
+        </h2>
+        {changes.length > 0 ? (
+          <ul className="space-y-0.5 tabular-nums">
+            {changes.map((change) => (
+              <li key={change}>{change}</li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-pretty text-mute">
+            ยังไม่ได้แก้อะไร ข้อมูลยังเหมือนที่บันทึกไว้ แก้ช่องที่ผิดก่อนบันทึก
+          </p>
+        )}
+      </section>
       {problems.length > 0 && (
         <ErrorSummary
           ref={summary}

@@ -1,5 +1,6 @@
 import type { DeviceFix, DwellingCorrection } from '@shared/schemas/person';
 import { DWELLING_FIELD_LABEL } from './dwelling-draft';
+import type { DwellingView, RegistrationOptions } from './people-queries';
 
 /** A Dwelling Correction as typed: the address as it should be, and any location taken now. */
 export interface CorrectionDraft {
@@ -48,4 +49,43 @@ function locationOf(draft: CorrectionDraft): Pick<DwellingCorrection, 'location'
   if (draft.deviceLocation) return { location: { state: 'verified', ...draft.deviceLocation } };
   if (draft.removeLocation) return { location: { state: 'none' } };
   return {};
+}
+
+const villageName = (options: RegistrationOptions, code: string) => {
+  const village = options.subdistricts
+    .flatMap((subdistrict) => subdistrict.villages)
+    .find((candidate) => candidate.code === code);
+  return village ? `ม.${village.villageNumber} ${village.name}` : '';
+};
+
+/**
+ * What saving the draft changes, one line each, as the corrector checks it before
+ * confirming: the house number and village from what is recorded to what it becomes,
+ * and what happens to the location. None when the draft is the record as it stands.
+ */
+export function changesOf(
+  draft: CorrectionDraft,
+  recorded: DwellingView,
+  options: RegistrationOptions,
+): string[] {
+  const changes: string[] = [];
+  const houseNumber = draft.houseNumber.trim();
+  if (houseNumber && houseNumber !== recorded.houseNumber) {
+    changes.push(`บ้านเลขที่ ${recorded.houseNumber} → ${houseNumber}`);
+  }
+  if (draft.villageCode && draft.villageCode !== recorded.village.code) {
+    changes.push(
+      `หมู่บ้าน ${villageName(options, recorded.village.code)} → ${villageName(options, draft.villageCode)}`,
+    );
+  }
+  if (draft.deviceLocation) {
+    changes.push(
+      recorded.location.state === 'none'
+        ? 'พิกัด: เพิ่มพิกัดจากเครื่องนี้'
+        : 'พิกัด: ใช้พิกัดใหม่จากเครื่องนี้แทนพิกัดที่บันทึกไว้',
+    );
+  } else if (draft.removeLocation) {
+    changes.push('พิกัด: ลบพิกัดที่บันทึกไว้ หลังบันทึกบ้านหลังนี้จะไม่มีพิกัด');
+  }
+  return changes;
 }

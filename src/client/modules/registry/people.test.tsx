@@ -947,7 +947,7 @@ describe('a Dwelling Correction (#17; #1 story 105)', () => {
 
     await user.click(await screen.findByRole('link', { name: 'แก้ไขข้อมูลหลังคาเรือน' }));
     expect(await screen.findByRole('heading', { name: 'แก้ไขข้อมูลหลังคาเรือน' })).toBeVisible();
-    const living = screen.getByRole('region', { name: 'คนที่อยู่บ้านหลังนี้' });
+    const living = screen.getByRole('region', { name: 'คนที่อยู่บ้านหลังนี้ 3 คน' });
     expect(within(living).getByText('นางสมมติ ทดสอบ')).toBeVisible();
     expect(within(living).getByText('นายสมมติ สามี')).toBeVisible();
     expect(within(living).getByText('และอีก 1 คนในความรับผิดชอบของหน่วยอื่น')).toBeVisible();
@@ -1001,6 +1001,12 @@ describe('a Dwelling Correction (#17; #1 story 105)', () => {
 
     expect(await screen.findByText('ยืนยันพิกัดแล้ว ±8 ม.')).toBeVisible();
     await user.click(screen.getByRole('checkbox', { name: 'พิกัดที่บันทึกไว้ผิด ลบออก' }));
+    // Characterization (design critique F2): the removal is named before it is saved.
+    expect(
+      within(screen.getByRole('region', { name: 'สิ่งที่จะเปลี่ยน' })).getByText(
+        'พิกัด: ลบพิกัดที่บันทึกไว้ หลังบันทึกบ้านหลังนี้จะไม่มีพิกัด',
+      ),
+    ).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'บันทึกการแก้ไขสำหรับ 3 คน' }));
 
     await screen.findByText('แก้ไขข้อมูลหลังคาเรือนแล้ว');
@@ -1010,5 +1016,35 @@ describe('a Dwelling Correction (#17; #1 story 105)', () => {
       location: { state: 'none' },
       residentsSeen: 'seen-three',
     });
+  });
+
+  it('shows what is recorded beside what it becomes, so the correction is checked before it is saved', async () => {
+    serve(UNIT_STAFF_ME, correcting());
+    renderAt('/person/dwelling-correction#handle-one');
+    const user = userEvent.setup();
+
+    const living = await screen.findByRole('region', { name: 'คนที่อยู่บ้านหลังนี้ 3 คน' });
+    expect(
+      within(living).getByText('ที่บันทึกไว้ตอนนี้: 12/1 บ้านทดสอบเหนือ ม.1 ต.ตำบลสมมติหนึ่ง'),
+    ).toBeVisible();
+    expect(screen.getByRole('group', { name: 'แก้เป็น' })).toBeVisible();
+    await user.clear(screen.getByLabelText('บ้านเลขที่'));
+    await user.type(screen.getByLabelText('บ้านเลขที่'), '12/2');
+
+    const summary = screen.getByRole('region', { name: 'สิ่งที่จะเปลี่ยน' });
+    expect(within(summary).getByText('บ้านเลขที่ 12/1 → 12/2')).toBeVisible();
+  });
+
+  // Characterization (design critique F4): written with the fix.
+  it('says nothing was changed and sends nothing when the record is saved as it stands', async () => {
+    const calls = serve(UNIT_STAFF_ME, correcting());
+    renderAt('/person/dwelling-correction#handle-one');
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: 'บันทึกการแก้ไขสำหรับ 3 คน' }));
+
+    expect(screen.getByRole('region', { name: 'สิ่งที่จะเปลี่ยน' })).toHaveFocus();
+    expect(screen.getByText(/ยังไม่ได้แก้อะไร/)).toBeVisible();
+    expect(calls.filter((call) => call.method === 'POST')).toEqual([]);
   });
 });
