@@ -730,7 +730,7 @@ describe('choosing a Dwelling someone already lives at (#17)', () => {
     const user = await fillMinimum();
 
     await user.click(screen.getByRole('radio', { name: 'บ้านที่มีคนลงทะเบียนแล้ว' }));
-    const houses = await screen.findByRole('group', { name: 'บ้านในม.2 บ้านทดสอบใต้' });
+    const houses = await screen.findByRole('group', { name: 'บ้านใน ม.2 บ้านทดสอบใต้' });
     expect(within(houses).getByText('นางสมมติ ภรรยา, นายสมมติ เจ้าบ้าน')).toBeVisible();
     expect(within(houses).getByText('ไม่มีพิกัด')).toBeVisible();
     expect(screen.queryByLabelText('บ้านเลขที่')).not.toBeInTheDocument();
@@ -801,7 +801,7 @@ describe('choosing a Dwelling, when it cannot go on (#17)', () => {
     const user = await fillMinimum();
 
     await user.click(screen.getByRole('radio', { name: 'บ้านที่มีคนลงทะเบียนแล้ว' }));
-    await screen.findByRole('group', { name: 'บ้านในม.2 บ้านทดสอบใต้' });
+    await screen.findByRole('group', { name: 'บ้านใน ม.2 บ้านทดสอบใต้' });
     await user.click(screen.getByRole('button', { name: 'บันทึกการลงทะเบียน' }));
 
     expect(

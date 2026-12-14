@@ -131,7 +131,7 @@ export function DwellingPicker({
       ) : village ? (
         <ExistingDwellings
           id={idOf('dwellingHandle')}
-          legend={`บ้านในม.${village.villageNumber} ${village.name}`}
+          legend={`บ้านใน ม.${village.villageNumber} ${village.name}`}
           villageCode={village.code}
           value={draft.dwellingHandle}
           error={errorOf('dwellingHandle')}
