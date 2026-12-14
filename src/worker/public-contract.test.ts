@@ -245,10 +245,28 @@ describe('what a Feature Module reads of a Person through the Public Contract (#
         age: { years: 76, basis: 'year' },
         village: { code: VILLAGE, villageNumber: 1, name: 'บ้านสัญญา' },
         // ADL total score 3 under the provisional criteria, never shown as settled (OI-24).
-        dependencyLevel: { level: 'bed_bound', provisional: true },
+        adl: { state: 'assessed', level: 'bed_bound', provisional: true },
         registrationStatus: 'active',
         vitalStatus: 'alive',
       },
+    ]);
+  });
+
+  it('says Not Assessed, never a level, once the only assessment that counted is recorded in error (#15)', async () => {
+    const handle = await register(UNIT_A, 'นางสมมติ สรุปไม่ได้ประเมิน');
+    const page = await read(`${REGISTRY}/people/${handle}`, UNIT_A);
+    const { adlHistory } = ((await page.json()) as { person: { adlHistory: { handle: string }[] } })
+      .person;
+    const marked = await send(
+      'POST',
+      `${REGISTRY}/people/${handle}/adl-assessments/${adlHistory[0]!.handle}/error`,
+      UNIT_A,
+      { reason: 'บันทึกผิดคน' },
+    );
+    expect(marked.status).toBe(200);
+
+    expect(await batch('summaries', UNIT_A, [handle])).toEqual([
+      expect.objectContaining({ handle, adl: { state: 'not_assessed' } }),
     ]);
   });
 

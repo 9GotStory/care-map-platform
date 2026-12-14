@@ -20,7 +20,20 @@ export const DWELLING_ACTIONS = {
   correct: 'dwelling.correct',
 } as const;
 
-const PERSON_WORK = [...Object.values(PERSON_ACTIONS), ...Object.values(DWELLING_ACTIONS)];
+/**
+ * ADL work (#15): recording a new ADL Assessment, and marking one recorded in
+ * error. Who may mark which assessment is decided with the assessment (story 99).
+ */
+export const ADL_ACTIONS = {
+  record: 'adl.record',
+  markInError: 'adl.mark-in-error',
+} as const;
+
+const PERSON_WORK = [
+  ...Object.values(PERSON_ACTIONS),
+  ...Object.values(DWELLING_ACTIONS),
+  ...Object.values(ADL_ACTIONS),
+];
 
 /**
  * District Health Office queue work (Spec #4, Permissions; decision 4): seeing the

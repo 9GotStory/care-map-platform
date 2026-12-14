@@ -1,4 +1,3 @@
-import { ADL_CRITERIA_BY_VERSION } from '@shared/modules/adl-criteria';
 import type {
   AuthorizationContext,
   OrganizationScope,
@@ -9,6 +8,7 @@ import {
   type ContractCall,
   type ContractRequest,
 } from '../../../platform/modules/public-contract';
+import { adlStateOf } from '../people/adl';
 import { ageOf, dateOfBirthFrom } from '../people/person-age';
 import {
   dwellingsOf,
@@ -67,8 +67,15 @@ async function batched<T>(
 
 /** A Person summary from what the registry holds, with the age as of now. */
 function summaryOf(row: SummaryRow, now: number): PersonSummary {
-  const criteria =
-    row.criteriaVersion === null ? undefined : ADL_CRITERIA_BY_VERSION[row.criteriaVersion];
+  const adl = adlStateOf(
+    row.totalScore === null || row.criteriaVersion === null || row.carriedOutOn === null
+      ? null
+      : {
+          totalScore: row.totalScore,
+          criteriaVersion: row.criteriaVersion,
+          carriedOutOn: row.carriedOutOn,
+        },
+  );
   return {
     personId: row.personId,
     fullName: row.fullName,
@@ -80,10 +87,10 @@ function summaryOf(row: SummaryRow, now: number): PersonSummary {
       now,
     ),
     village: { code: row.villageCode, villageNumber: row.villageNumber, name: row.villageName },
-    dependencyLevel:
-      criteria && row.totalScore !== null
-        ? { level: criteria.levelOf(row.totalScore), provisional: criteria.provisional }
-        : null,
+    adl:
+      adl.state === 'assessed'
+        ? { state: 'assessed', level: adl.level, provisional: adl.provisional }
+        : adl,
     registrationStatus: row.registrationStatus,
     vitalStatus: row.vitalStatus,
   };

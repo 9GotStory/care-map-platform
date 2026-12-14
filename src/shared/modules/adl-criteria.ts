@@ -9,6 +9,9 @@ export type DependencyLevel = 'bed_bound' | 'home_bound' | 'socially_active';
 /** The Vulnerability Groups the registry keeps (OI-27): the Dependency Levels that place a Person in one. */
 export type VulnerabilityGroup = Exclude<DependencyLevel, 'socially_active'>;
 
+/** Every Vulnerability Group an ADL Assessment can place a Person in, or take them out of. */
+export const VULNERABILITY_GROUPS: readonly VulnerabilityGroup[] = ['bed_bound', 'home_bound'];
+
 export interface AssessmentCriteria {
   version: string;
   provisional: boolean;

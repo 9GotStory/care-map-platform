@@ -83,7 +83,7 @@ export interface Problem {
   message: string;
 }
 
-const NOT_ENTERED = 'ยังไม่ได้กรอก';
+export const NOT_ENTERED = 'ยังไม่ได้กรอก';
 const NOT_CHOSEN = 'ยังไม่ได้เลือก';
 
 const isBlank = (draft: DateDraft) => !draft.day && !draft.month && !draft.year;

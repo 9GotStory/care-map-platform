@@ -579,7 +579,8 @@ describe('age, from what was recorded (#1 story 76; GLOSSARY: Recorded Age)', ()
 });
 
 interface PersonDetails {
-  dependencyLevel: {
+  adl: {
+    state: string;
     level: string;
     provisional: boolean;
     criteriaVersion: string;
@@ -612,7 +613,8 @@ describe('the new person page, with the sections still to complete (#1 stories 8
     });
 
     expect(await details(bedBound, UNIT_A)).toMatchObject({
-      dependencyLevel: {
+      adl: {
+        state: 'assessed',
         level: 'bed_bound',
         provisional: true,
         criteriaVersion: 'adl-provisional-1',
@@ -625,7 +627,7 @@ describe('the new person page, with the sections still to complete (#1 stories 8
       },
       nationalId: { answer: 'reason', reason: 'no_card' },
     });
-    expect((await details(homeBound, UNIT_A)).dependencyLevel.level).toBe('home_bound');
+    expect((await details(homeBound, UNIT_A)).adl.level).toBe('home_bound');
   });
 
   it('keeps a number that exists but is not yet entered apart from a number that is not known', async () => {
@@ -647,7 +649,7 @@ describe('the new person page, with the sections still to complete (#1 stories 8
 
     const person = await details(handle, UNIT_A);
 
-    expect(person.dependencyLevel).toMatchObject({ totalScore: 3, carriedOutOn: '2026-12-12' });
+    expect(person.adl).toMatchObject({ totalScore: 3, carriedOutOn: '2026-12-12' });
     expect(person.dwelling.village).toEqual({
       code: VILLAGE,
       villageNumber: 1,
