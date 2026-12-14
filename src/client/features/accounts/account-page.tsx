@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
+import { PageReadState } from '@/components/shell/page-read-state';
+import { usePageRead } from '@/lib/use-page-read';
 import {
   controlClass,
   FailureAlert,
@@ -50,22 +52,23 @@ function codeOf(error: unknown) {
 export function AccountPage() {
   const { userId = '' } = useParams();
   const account = useQuery(accountQueryOptions(userId));
+  const read = usePageRead(account);
   const session = useQuery(sessionQueryOptions);
   const viewerId = session.data?.kind === 'signed-in' ? session.data.userId : undefined;
 
   return (
     <section className="max-w-3xl space-y-6">
-      <Link to="/accounts" className={`${linkClass} text-sm`}>
+      <Link to="/accounts" className={`inline-flex ${linkClass} text-sm`}>
         ← บัญชีผู้ใช้
       </Link>
-      {account.isPending && <p className="text-mute">กำลังโหลด…</p>}
-      {account.isError && (
-        <FailureAlert>
-          {codeOf(account.error) === 'AUDIT_UNAVAILABLE'
-            ? 'ระบบบันทึกการตรวจสอบไม่พร้อม จึงไม่ได้แสดงข้อมูลใด ๆ ลองใหม่อีกครั้ง'
-            : failureText(codeOf(account.error), 'ไม่ได้แสดงข้อมูลบัญชี')}
-        </FailureAlert>
-      )}
+      <PageReadState
+        read={read}
+        title="โหลดข้อมูลบัญชีไม่สำเร็จ"
+        refusals={{
+          NOT_FOUND: failureText('NOT_FOUND', 'ไม่ได้แสดงข้อมูลบัญชี'),
+          FORBIDDEN: failureText('FORBIDDEN', 'ไม่ได้แสดงข้อมูลบัญชี'),
+        }}
+      />
       {account.data && <AccountView account={account.data.account} viewerId={viewerId} />}
     </section>
   );

@@ -29,8 +29,8 @@ function useShownAfterDelay() {
 const barClass = 'rounded-[3px] bg-line';
 
 /**
- * A list still being read: blank ruled rows, still, with no shimmer, like a page of
- * the booklet not yet written. Screen readers hear "กำลังโหลด…" from a live region
+ * What a page shows while its content is read (a list, a form, or the account check):
+ * blank ruled rows, still, with no shimmer, like a page of the booklet not yet written. Screen readers hear "กำลังโหลด…" from a live region
  * that is on the page from the start.
  */
 export function LoadingPlaceholder() {

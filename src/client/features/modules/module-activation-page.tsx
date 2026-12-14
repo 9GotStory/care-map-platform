@@ -7,6 +7,8 @@ import {
   type ModuleActivationStatus,
 } from '@shared/schemas/modules';
 import { DataQualityTag } from '@/components/shell/data-quality-tag';
+import { PageReadState } from '@/components/shell/page-read-state';
+import { usePageRead } from '@/lib/use-page-read';
 import {
   FailureAlert,
   primaryButtonClass,
@@ -43,23 +45,15 @@ const CHANGE_COPY: Partial<
 /** Administration: each Module's activation status, changed only by the approver (ADR-0015). */
 export function ModuleActivationPage() {
   const modules = useQuery(modulesQueryOptions);
-  const code = modules.error instanceof ModuleRequestError ? modules.error.code : undefined;
+  const read = usePageRead(modules);
   return (
     <section className="max-w-3xl space-y-6">
       <h1 className="text-2xl leading-snug font-bold tracking-[-0.01em]">การเปิดใช้โมดูล</h1>
-      {modules.isPending && <p className="text-mute">กำลังโหลด…</p>}
-      {modules.isError &&
-        (code === 'FORBIDDEN' ? (
-          <p className="max-w-xl rounded-xl border border-line bg-card p-6">
-            บัญชีนี้ไม่มีสิทธิ์อนุมัติการเปิดใช้โมดูล
-          </p>
-        ) : (
-          <FailureAlert>
-            {code === 'AUDIT_UNAVAILABLE'
-              ? 'ระบบบันทึกการตรวจสอบไม่พร้อม จึงไม่ได้แสดงข้อมูลใด ๆ ลองใหม่อีกครั้ง'
-              : 'โหลดรายการโมดูลไม่สำเร็จ ลองใหม่อีกครั้ง'}
-          </FailureAlert>
-        ))}
+      <PageReadState
+        read={read}
+        title="โหลดรายการโมดูลไม่สำเร็จ"
+        refusals={{ FORBIDDEN: 'บัญชีนี้ไม่มีสิทธิ์อนุมัติการเปิดใช้โมดูล' }}
+      />
       {modules.data?.modules.length === 0 && <p className="text-mute">ยังไม่มีโมดูลที่ลงทะเบียน</p>}
       {modules.data?.modules.map((module) => (
         <ModuleSection key={module.moduleId} module={module} />

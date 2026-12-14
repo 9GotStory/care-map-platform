@@ -1,13 +1,15 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
-import { FailureAlert, linkClass, primaryButtonClass } from '@/components/shell/form-controls';
+import { linkClass, primaryButtonClass } from '@/components/shell/form-controls';
+import { PageReadState } from '@/components/shell/page-read-state';
+import { usePageRead } from '@/lib/use-page-read';
 import { lastSignInText, PERMISSION_SET_LABEL, roleText, STATUS_LABEL } from './labels';
-import { AccountRequestError, accountsQueryOptions } from './queries';
+import { accountsQueryOptions } from './queries';
 
 /** Account management: staff accounts only; nothing here leads to a Person. */
 export function AccountsPage() {
   const accounts = useQuery(accountsQueryOptions);
-  const code = accounts.error instanceof AccountRequestError ? accounts.error.code : undefined;
+  const read = usePageRead(accounts);
 
   return (
     <section className="space-y-6">
@@ -18,19 +20,11 @@ export function AccountsPage() {
         </Link>
       </div>
 
-      {accounts.isPending && <p className="text-mute">กำลังโหลด…</p>}
-      {accounts.isError &&
-        (code === 'FORBIDDEN' ? (
-          <p className="max-w-xl rounded-xl border border-line bg-card p-6">
-            บัญชีนี้ไม่มีสิทธิ์จัดการบัญชีผู้ใช้
-          </p>
-        ) : (
-          <FailureAlert>
-            {code === 'AUDIT_UNAVAILABLE'
-              ? 'ระบบบันทึกการตรวจสอบไม่พร้อม จึงไม่ได้แสดงข้อมูลใด ๆ ลองใหม่อีกครั้ง'
-              : 'โหลดรายการบัญชีไม่สำเร็จ ลองใหม่อีกครั้ง'}
-          </FailureAlert>
-        ))}
+      <PageReadState
+        read={read}
+        title="โหลดรายการบัญชีไม่สำเร็จ"
+        refusals={{ FORBIDDEN: 'บัญชีนี้ไม่มีสิทธิ์จัดการบัญชีผู้ใช้' }}
+      />
       {accounts.data &&
         (accounts.data.accounts.length === 0 ? (
           <p className="text-mute">ยังไม่มีบัญชี</p>

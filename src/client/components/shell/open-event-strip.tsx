@@ -7,7 +7,7 @@ import type {
 } from '@/features/open-events/queries';
 import { DataQualityTag } from './data-quality-tag';
 import { focusRing, linkClass } from './form-controls';
-import { LOADING } from './loading-placeholder';
+import { RetryLabel } from './page-read-state';
 import { SyntheticDataLabel } from './synthetic-data-label';
 
 const declaredFormat = new Intl.DateTimeFormat('th-TH', {
@@ -138,18 +138,7 @@ export function OpenEventKnowledgeNote({ openEvents }: { openEvents: OpenEvents 
         aria-busy={retrying}
         className={`inline-flex min-h-11 min-w-11 items-center justify-center sm:min-h-0 sm:min-w-0 ${linkClass} aria-disabled:cursor-not-allowed aria-disabled:text-mute aria-disabled:no-underline`}
       >
-        {/* Both words share one cell, so the action keeps the width of the wider and the strip never reflows. */}
-        <span className="grid">
-          <span aria-hidden={retrying} className={`[grid-area:1/1] ${retrying ? 'invisible' : ''}`}>
-            ลองใหม่
-          </span>
-          <span
-            aria-hidden={!retrying}
-            className={`[grid-area:1/1] ${retrying ? '' : 'invisible'}`}
-          >
-            {LOADING}
-          </span>
-        </span>
+        <RetryLabel retrying={retrying} />
       </button>
     </span>
   );

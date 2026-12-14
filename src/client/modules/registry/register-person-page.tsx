@@ -1,6 +1,8 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent, type Ref } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { PageReadState } from '@/components/shell/page-read-state';
+import { usePageRead } from '@/lib/use-page-read';
 import {
   controlClass,
   FailureAlert,
@@ -71,6 +73,7 @@ export function RegisterPersonPage() {
   useDocumentTitle('ลงทะเบียนคนใหม่');
   const session = useQuery(sessionQueryOptions);
   const options = useQuery(registrationOptionsQueryOptions);
+  const optionsRead = usePageRead(options);
   const navigate = useNavigate();
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   /** How many times saving was tried: problems show once it has been, and the summary takes focus each time. */
@@ -136,8 +139,11 @@ export function RegisterPersonPage() {
         </p>
       </div>
 
-      {options.isPending && <p className="text-mute">กำลังโหลด…</p>}
-      {options.isError && <FailureAlert>โหลดข้อมูลหลักสำหรับลงทะเบียนไม่สำเร็จ ลองใหม่อีกครั้ง</FailureAlert>}
+      <PageReadState
+        read={optionsRead}
+        title="โหลดแบบฟอร์มลงทะเบียนไม่สำเร็จ"
+        refusals={{ FORBIDDEN: 'บัญชีนี้ไม่มีสิทธิ์ลงทะเบียนคนในความดูแล' }}
+      />
       {options.data && (
         <form noValidate onSubmit={onSubmit} className="space-y-5">
           <Part title="ตัวตน">

@@ -1,0 +1,86 @@
+import type { ReactNode } from 'react';
+import { failureCode, type PageRead } from '@/lib/use-page-read';
+import { secondaryButtonClass } from './form-controls';
+import { LOADING, LoadingPlaceholder } from './loading-placeholder';
+
+/**
+ * "ลองใหม่", or the loading word while a retry runs (#120). Both words share one cell,
+ * so the action keeps the width of the wider and nothing around it reflows.
+ */
+export function RetryLabel({ retrying }: { retrying: boolean }) {
+  return (
+    <span className="grid">
+      <span aria-hidden={retrying} className={`[grid-area:1/1] ${retrying ? 'invisible' : ''}`}>
+        ลองใหม่
+      </span>
+      <span aria-hidden={!retrying} className={`[grid-area:1/1] ${retrying ? '' : 'invisible'}`}>
+        {LOADING}
+      </span>
+    </span>
+  );
+}
+
+const NOT_SHOWN = 'ข้อมูลบนหน้านี้ยังไม่ได้แสดง';
+const AUDIT_UNAVAILABLE = 'ระบบบันทึกการตรวจสอบไม่พร้อม จึงไม่ได้แสดงข้อมูลใด ๆ';
+
+/**
+ * A read that failed: a message (DESIGN.md's 8px control corner) with an ink outline on
+ * white, never red, which DESIGN.md keeps for a save that did not happen. The retry keeps the focus of the user who pressed it.
+ */
+function LoadFailure({ title, reason, read }: { title: string; reason: string; read: PageRead }) {
+  return (
+    <div
+      role="alert"
+      className="flex max-w-xl flex-wrap items-center gap-x-4 gap-y-3 rounded-[8px] border-[1.5px] border-ink bg-card p-4 text-ink"
+    >
+      <div className="min-w-0 flex-1 basis-60">
+        <p className="text-title font-bold">{title}</p>
+        <p>{reason}</p>
+      </div>
+      <button
+        type="button"
+        onClick={read.retrying ? undefined : read.retry}
+        aria-disabled={read.retrying}
+        aria-busy={read.retrying}
+        className={`${secondaryButtonClass} inline-flex items-center justify-center max-sm:w-full aria-disabled:cursor-not-allowed aria-disabled:text-mute aria-disabled:hover:bg-card`}
+      >
+        <RetryLabel retrying={read.retrying} />
+      </button>
+    </div>
+  );
+}
+
+/** A plain notice for a read the server refused for good, where trying again cannot help. */
+function Refusal({ children }: { children: ReactNode }) {
+  return <p className="max-w-xl rounded-xl border border-line bg-card p-6">{children}</p>;
+}
+
+/**
+ * What a page shows in place of its content until that content is read: the still
+ * placeholder, then, if the read fails, a banner that says what could not be read and
+ * offers to try again. Nothing once the content is ready.
+ */
+export function PageReadState({
+  read,
+  title,
+  refusals = {},
+}: {
+  read: PageRead;
+  /** What could not be read, as the banner's first line ("โหลด…ไม่สำเร็จ"). */
+  title: string;
+  /** Failures that trying again cannot mend, each with its own notice. */
+  refusals?: Partial<Record<string, ReactNode>>;
+}) {
+  if (read.status === 'loading') return <LoadingPlaceholder />;
+  if (read.status === 'ready') return null;
+  const code = failureCode(read.failure);
+  const refusal = code === undefined ? undefined : refusals[code];
+  if (refusal !== undefined) return <Refusal>{refusal}</Refusal>;
+  return (
+    <LoadFailure
+      title={title}
+      reason={code === 'AUDIT_UNAVAILABLE' ? AUDIT_UNAVAILABLE : NOT_SHOWN}
+      read={read}
+    />
+  );
+}
