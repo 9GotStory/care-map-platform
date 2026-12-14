@@ -83,6 +83,7 @@ const PERSON = {
     carriedOutOn: '2026-12-12',
   },
   dwelling: {
+    handle: 'dwelling-one',
     houseNumber: '12/1',
     village: { code: '99010101', villageNumber: 1, name: 'บ้านทดสอบเหนือ' },
     subdistrict: { code: '990101', name: 'ตำบลสมมติหนึ่ง' },
@@ -913,4 +914,73 @@ describe('choosing a house, kept from going wrong (#17, design critique)', () =>
       vi.useRealTimers();
     },
   );
+});
+
+const DWELLING = {
+  houseNumber: '12/1',
+  village: { code: '99010101', villageNumber: 1, name: 'บ้านทดสอบเหนือ' },
+  subdistrict: { code: '990101', name: 'ตำบลสมมติหนึ่ง' },
+  location: { state: 'none', accuracyMeters: null },
+  residents: ['นางสมมติ ทดสอบ', 'นายสมมติ สามี'],
+  othersCount: 1,
+};
+const DWELLING_PATH = '/api/modules/registry/dwellings/dwelling-one';
+
+/** Answers the Dwelling being corrected, its correction with `answer`, and the village's houses. */
+const correcting =
+  (answer: () => Response = () => Response.json({ corrected: true })): Handler =>
+  (call) => {
+    if (call.path === DWELLING_PATH) return Response.json({ dwelling: DWELLING });
+    if (call.method === 'POST' && call.path === `${DWELLING_PATH}/correction`) return answer();
+    return villageDwellings(call);
+  };
+
+describe('a Dwelling Correction (#17; #1 story 105)', () => {
+  it('shows everyone living there before the correction, and says how many it is saved for', async () => {
+    const calls = serve(UNIT_STAFF_ME, correcting());
+    renderAt('/person#handle-one');
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('link', { name: 'แก้ไขข้อมูลหลังคาเรือน' }));
+    expect(await screen.findByRole('heading', { name: 'แก้ไขข้อมูลหลังคาเรือน' })).toBeVisible();
+    const living = screen.getByRole('region', { name: 'คนที่อยู่บ้านหลังนี้' });
+    expect(within(living).getByText('นางสมมติ ทดสอบ')).toBeVisible();
+    expect(within(living).getByText('นายสมมติ สามี')).toBeVisible();
+    expect(within(living).getByText('และอีก 1 คนในความรับผิดชอบของหน่วยอื่น')).toBeVisible();
+    // The record as it stands, to put right.
+    expect(screen.getByLabelText('บ้านเลขที่')).toHaveValue('12/1');
+    expect(screen.getByLabelText('หมู่บ้าน')).toHaveValue('99010101');
+    await user.clear(screen.getByLabelText('บ้านเลขที่'));
+    await user.type(screen.getByLabelText('บ้านเลขที่'), '12/2');
+    await user.click(screen.getByRole('button', { name: 'บันทึกการแก้ไขสำหรับ 3 คน' }));
+
+    const notice = (await screen.findByText('แก้ไขข้อมูลหลังคาเรือนแล้ว')).closest('[role="status"]');
+    expect(within(notice as HTMLElement).getByText('มีผลกับทุกคนที่อยู่บ้านหลังนี้ 3 คน')).toBeVisible();
+    expect(calls.find((call) => call.method === 'POST')).toMatchObject({
+      path: `${DWELLING_PATH}/correction`,
+      body: { houseNumber: '12/2', villageCode: '99010101', residentCount: 3 },
+    });
+  });
+
+  // Characterization: written after the page, which already says why.
+  it('says why a correction was refused when who lives there changed, and keeps the form', async () => {
+    serve(
+      UNIT_STAFF_ME,
+      correcting(() =>
+        Response.json(
+          { error: { code: 'RESIDENTS_CHANGED', message: 'changed' } },
+          { status: 409 },
+        ),
+      ),
+    );
+    renderAt('/person/dwelling-correction#handle-one');
+    const user = userEvent.setup();
+
+    await user.clear(await screen.findByLabelText('บ้านเลขที่'));
+    await user.type(screen.getByLabelText('บ้านเลขที่'), '12/2');
+    await user.click(screen.getByRole('button', { name: 'บันทึกการแก้ไขสำหรับ 3 คน' }));
+
+    expect(await screen.findByText(/มีคนย้ายเข้าหรือออกจากบ้านหลังนี้หลังจากเปิดหน้านี้/)).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'แก้ไขข้อมูลหลังคาเรือน' })).toBeVisible();
+  });
 });

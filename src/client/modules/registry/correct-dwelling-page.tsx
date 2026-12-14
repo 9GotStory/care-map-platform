@@ -1,0 +1,246 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router';
+import {
+  controlClass,
+  linkClass,
+  registryPrimaryButtonClass,
+} from '@/components/shell/form-controls';
+import { PageReadState } from '@/components/shell/page-read-state';
+import { SaveButton } from '@/components/shell/save-button';
+import { SaveFailure } from '@/components/shell/save-failure';
+import { failureCode } from '@/lib/failure-code';
+import { useDocumentTitle } from '@/lib/use-document-title';
+import { usePageRead } from '@/lib/use-page-read';
+import type { DwellingCorrection } from '@shared/schemas/person';
+import {
+  CORRECTION_FIELD_LABEL,
+  correctionOf,
+  type CorrectionDraft,
+  type CorrectionField,
+} from './correction-draft';
+import { DeviceLocation } from './device-location';
+import { VillageFields } from './dwelling-picker';
+import { ErrorSummary, Field, invalidControl, Part } from './form-fields';
+import { LocationText } from './location-text';
+import { DWELLING_CORRECTION_REFUSAL } from './people-labels';
+import {
+  correctDwelling,
+  dwellingQueryOptions,
+  DWELLINGS_KEY,
+  PEOPLE_KEY,
+  PERSON_KEY,
+  personQueryOptions,
+  registrationOptionsQueryOptions,
+  type DwellingView,
+  type RegistrationOptions,
+} from './people-queries';
+
+const fieldId = (field: CorrectionField) => `correct-${field}`;
+
+const backLinkClass = `${linkClass} inline-flex min-h-11 items-center text-sm sm:min-h-0`;
+
+/**
+ * A Dwelling Correction (#17; #1 story 105; ADR-0004): the record of one house was
+ * wrong, so it is put right for everyone living there. Everyone it affects is
+ * shown first, and the save says how many. A move is a Relocation, never this.
+ * The person page's handle travels in the fragment; the Dwelling is reached
+ * through the Person.
+ */
+export function CorrectDwellingPage() {
+  useDocumentTitle('แก้ไขข้อมูลหลังคาเรือน');
+  const location = useLocation();
+  const handle = location.hash.slice(1);
+  const person = useQuery({ ...personQueryOptions(handle), enabled: handle !== '' });
+  const dwellingHandle = person.data?.dwelling?.handle ?? '';
+  const dwelling = useQuery({
+    ...dwellingQueryOptions(dwellingHandle),
+    enabled: dwellingHandle !== '',
+  });
+  const options = useQuery(registrationOptionsQueryOptions);
+  const personRead = usePageRead(person);
+  const dwellingRead = usePageRead(dwelling);
+  const optionsRead = usePageRead(options);
+  const code = failureCode(personRead.failure ?? dwellingRead.failure);
+
+  if (
+    handle === '' ||
+    (person.data && !person.data.dwelling) ||
+    code === 'PERSON_NOT_FOUND' ||
+    code === 'DWELLING_NOT_FOUND' ||
+    code === 'FORBIDDEN'
+  ) {
+    return (
+      <section className="max-w-xl space-y-2 rounded-xl border border-line bg-card p-6">
+        <h1 className="text-title font-bold">เปิดหน้านี้ไม่ได้</h1>
+        <p className="text-mute">การแก้ไขข้อมูลหลังคาเรือนเริ่มได้จากหน้าบุคคลของคนที่อยู่บ้านหลังนั้นเท่านั้น</p>
+        <Link to="/people" className={linkClass}>
+          กลับไปที่คนในความดูแล
+        </Link>
+      </section>
+    );
+  }
+  return (
+    <section className="max-w-2xl space-y-5">
+      <div className="space-y-1">
+        <Link to={`/person#${handle}`} className={backLinkClass}>
+          ‹ หน้าบุคคล
+        </Link>
+        <h1 className="text-xl leading-snug font-bold tracking-[-0.01em] text-balance sm:text-2xl">
+          แก้ไขข้อมูลหลังคาเรือน
+        </h1>
+        <p className="text-sm text-pretty text-mute">
+          ใช้เมื่อข้อมูลบ้านหลังนี้บันทึกผิด การแก้มีผลกับทุกคนที่อยู่บ้านหลังนี้ ถ้าคนย้ายไปอยู่บ้านอื่น ให้ใช้ “ย้ายที่พักอาศัย” แทน
+        </p>
+      </div>
+      {personRead.status !== 'ready' || person.data === undefined ? (
+        <PageReadState read={personRead} title="โหลดหน้าบุคคลไม่สำเร็จ" />
+      ) : dwellingRead.status !== 'ready' || dwelling.data === undefined ? (
+        <PageReadState read={dwellingRead} title="โหลดข้อมูลบ้านหลังนี้ไม่สำเร็จ" />
+      ) : optionsRead.status !== 'ready' || options.data === undefined ? (
+        <PageReadState read={optionsRead} title="โหลดแบบฟอร์มแก้ไขไม่สำเร็จ" />
+      ) : (
+        <CorrectionForm
+          personHandle={handle}
+          dwellingHandle={dwellingHandle}
+          dwelling={dwelling.data}
+          options={options.data}
+        />
+      )}
+    </section>
+  );
+}
+
+function CorrectionForm({
+  personHandle,
+  dwellingHandle,
+  dwelling,
+  options,
+}: {
+  personHandle: string;
+  dwellingHandle: string;
+  dwelling: DwellingView;
+  options: RegistrationOptions;
+}) {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [draft, setDraft] = useState<CorrectionDraft>({
+    subdistrictCode: dwelling.subdistrict.code,
+    villageCode: dwelling.village.code,
+    houseNumber: dwelling.houseNumber,
+    deviceLocation: null,
+  });
+  const [attempts, setAttempts] = useState(0);
+  const summary = useRef<HTMLDivElement>(null);
+  const affected = dwelling.residents.length + dwelling.othersCount;
+  const correct = useMutation({
+    mutationFn: (correction: DwellingCorrection) => correctDwelling(dwellingHandle, correction),
+    onSuccess: async () => {
+      // What was read before the correction no longer says where these people live.
+      await queryClient.invalidateQueries({ queryKey: PERSON_KEY });
+      await queryClient.invalidateQueries({ queryKey: PEOPLE_KEY });
+      await queryClient.invalidateQueries({ queryKey: DWELLINGS_KEY });
+      // Replace the form in history, so going back never offers the same correction again.
+      void navigate(`/person#${personHandle}`, { replace: true, state: { corrected: affected } });
+    },
+  });
+  const checked = correctionOf(draft, affected);
+  const problems = attempts > 0 && 'problems' in checked ? checked.problems : [];
+  const errorOf = (field: CorrectionField) =>
+    problems.find((item) => item.field === field)?.message;
+
+  useEffect(() => {
+    if (attempts > 0) summary.current?.focus();
+  }, [attempts]);
+
+  const onSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    correct.reset();
+    if ('problems' in checked) {
+      setAttempts((count) => count + 1);
+      return;
+    }
+    correct.mutate(checked.correction);
+  };
+
+  return (
+    <form noValidate onSubmit={onSubmit} className="space-y-5">
+      <section
+        aria-labelledby="correct-living"
+        className="space-y-1.5 rounded-xl border border-line bg-card p-4"
+      >
+        <h2 id="correct-living" className="text-title font-bold">
+          คนที่อยู่บ้านหลังนี้
+        </h2>
+        <ul className="space-y-0.5">
+          {dwelling.residents.map((name) => (
+            <li key={name}>{name}</li>
+          ))}
+        </ul>
+        {dwelling.othersCount > 0 && (
+          <p className="text-sm text-mute tabular-nums">
+            และอีก {dwelling.othersCount} คนในความรับผิดชอบของหน่วยอื่น
+          </p>
+        )}
+      </section>
+
+      <Part title="ข้อมูลที่ถูกต้อง">
+        <VillageFields
+          idPrefix="correct"
+          subdistrictCode={draft.subdistrictCode}
+          villageCode={draft.villageCode}
+          options={options}
+          error={errorOf('villageCode')}
+          onChange={(place) => setDraft((current) => ({ ...current, ...place }))}
+        />
+        <Field
+          id={fieldId('houseNumber')}
+          label={CORRECTION_FIELD_LABEL.houseNumber}
+          error={errorOf('houseNumber')}
+          narrow
+        >
+          {(control) => (
+            <input
+              {...control}
+              className={`${controlClass} ${invalidControl} w-32 tabular-nums`}
+              value={draft.houseNumber}
+              onChange={(event) =>
+                setDraft((current) => ({ ...current, houseNumber: event.target.value }))
+              }
+            />
+          )}
+        </Field>
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+          <span className="text-mute">พิกัดที่บันทึกไว้:</span>
+          <LocationText location={dwelling.location} />
+        </p>
+        <DeviceLocation
+          value={draft.deviceLocation}
+          onChange={(deviceLocation) => setDraft((current) => ({ ...current, deviceLocation }))}
+        />
+      </Part>
+
+      {problems.length > 0 && (
+        <ErrorSummary
+          ref={summary}
+          problems={problems}
+          labels={CORRECTION_FIELD_LABEL}
+          idOf={fieldId}
+        />
+      )}
+      {correct.isError && (
+        <SaveFailure failure={correct.error} reasons={DWELLING_CORRECTION_REFUSAL} />
+      )}
+      <div className="flex flex-wrap items-center gap-4 max-sm:flex-col max-sm:items-stretch">
+        <SaveButton
+          label={`บันทึกการแก้ไขสำหรับ ${affected} คน`}
+          saving={correct.isPending}
+          className={`${registryPrimaryButtonClass} max-sm:w-full`}
+        />
+        <Link to={`/person#${personHandle}`} className={`${backLinkClass} justify-center`}>
+          ยกเลิก
+        </Link>
+      </div>
+    </form>
+  );
+}

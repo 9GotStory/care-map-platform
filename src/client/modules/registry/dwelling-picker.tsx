@@ -50,58 +50,17 @@ export function DwellingPicker({
     options.subdistricts.find((subdistrict) => subdistrict.code === draft.subdistrictCode)
       ?.villages ?? [];
   const village = villages.find((candidate) => candidate.code === draft.villageCode);
-  // A house belongs to its village: one chosen in another village is not this one.
-  const chooseVillage = (villageCode: string) => onChange({ villageCode, dwellingHandle: '' });
   return (
     <>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field id={idOf('subdistrict')} label="ตำบล" narrow>
-          {(control) => (
-            <select
-              {...control}
-              className={controlClass}
-              value={draft.subdistrictCode}
-              onChange={(event) =>
-                onChange({
-                  subdistrictCode: event.target.value,
-                  villageCode: '',
-                  dwellingHandle: '',
-                })
-              }
-            >
-              <option value="">เลือกตำบล</option>
-              {options.subdistricts.map((subdistrict) => (
-                <option key={subdistrict.code} value={subdistrict.code}>
-                  {subdistrict.name}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
-        <Field
-          id={idOf('villageCode')}
-          label={DWELLING_FIELD_LABEL.villageCode}
-          error={errorOf('villageCode')}
-          narrow
-        >
-          {(control) => (
-            <select
-              {...control}
-              className={`${controlClass} ${invalidControl}`}
-              disabled={villages.length === 0}
-              value={draft.villageCode}
-              onChange={(event) => chooseVillage(event.target.value)}
-            >
-              <option value="">{draft.subdistrictCode ? 'เลือกหมู่บ้าน' : 'เลือกตำบลก่อน'}</option>
-              {villages.map((candidate) => (
-                <option key={candidate.code} value={candidate.code}>
-                  ม.{candidate.villageNumber} {candidate.name}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
-      </div>
+      <VillageFields
+        idPrefix={idPrefix}
+        subdistrictCode={draft.subdistrictCode}
+        villageCode={draft.villageCode}
+        options={options}
+        error={errorOf('villageCode')}
+        // A house belongs to its village: one chosen in another village is not this one.
+        onChange={(place) => onChange({ ...place, dwellingHandle: '' })}
+      />
       <Choice
         id={idOf('dwellingKind')}
         legend="บ้าน"
@@ -191,6 +150,71 @@ function SameHouseWarning({
       >
         เลือกบ้านหลังนี้
       </button>
+    </div>
+  );
+}
+
+/** The subdistrict, then the villages of that subdistrict, from master data (story 82). */
+export function VillageFields({
+  idPrefix,
+  subdistrictCode,
+  villageCode,
+  options,
+  error,
+  onChange,
+}: {
+  idPrefix: string;
+  subdistrictCode: string;
+  villageCode: string;
+  options: RegistrationOptions;
+  error?: string;
+  onChange: (place: { subdistrictCode?: string; villageCode: string }) => void;
+}) {
+  const villages =
+    options.subdistricts.find((subdistrict) => subdistrict.code === subdistrictCode)?.villages ??
+    [];
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <Field id={`${idPrefix}-subdistrict`} label="ตำบล" narrow>
+        {(control) => (
+          <select
+            {...control}
+            className={controlClass}
+            value={subdistrictCode}
+            onChange={(event) => onChange({ subdistrictCode: event.target.value, villageCode: '' })}
+          >
+            <option value="">เลือกตำบล</option>
+            {options.subdistricts.map((subdistrict) => (
+              <option key={subdistrict.code} value={subdistrict.code}>
+                {subdistrict.name}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+      <Field
+        id={`${idPrefix}-villageCode`}
+        label={DWELLING_FIELD_LABEL.villageCode}
+        error={error}
+        narrow
+      >
+        {(control) => (
+          <select
+            {...control}
+            className={`${controlClass} ${invalidControl}`}
+            disabled={villages.length === 0}
+            value={villageCode}
+            onChange={(event) => onChange({ villageCode: event.target.value })}
+          >
+            <option value="">{subdistrictCode ? 'เลือกหมู่บ้าน' : 'เลือกตำบลก่อน'}</option>
+            {villages.map((candidate) => (
+              <option key={candidate.code} value={candidate.code}>
+                ม.{candidate.villageNumber} {candidate.name}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
     </div>
   );
 }
