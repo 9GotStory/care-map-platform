@@ -1,9 +1,10 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useId, useState, type FormEvent } from 'react';
-import { useSearchParams } from 'react-router';
+import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { Link, useSearchParams } from 'react-router';
 import { DataQualityTag } from '@/components/shell/data-quality-tag';
 import {
   controlClass,
+  focusRing,
   registryPrimaryButtonClass,
   secondaryButtonClass,
   textareaClass,
@@ -14,6 +15,7 @@ import { SaveFailure } from '@/components/shell/save-failure';
 import { SavedNotice } from '@/components/shell/saved-notice';
 import { usePageRead } from '@/lib/use-page-read';
 import { REASON_MAX_LENGTH, type UnitAssignment } from '@shared/schemas/work-queues';
+import { focusField } from './focus-field';
 import { Choice, Field, invalidControl } from './form-fields';
 import { ASSIGNMENT_REFUSAL } from './people-labels';
 import { PEOPLE_KEY, PERSON_KEY, registrationOptionsQueryOptions } from './people-queries';
@@ -43,8 +45,12 @@ function WhereText({ person }: { person: UnassignedPerson }) {
 function SuggestionText({ suggestion }: { suggestion: UnassignedPerson['suggestion'] }) {
   if (suggestion.kind === 'none') return <span className="text-mute">ไม่มีหน่วยที่แนะนำ</span>;
   return (
+    // The unit is what decides the row, so it reads in ink; the words around it stay quiet.
     <span className="text-mute">
-      หน่วยที่แนะนำจากพื้นที่บริการ: {suggestion.units.map((unit) => unit.name).join(', ')}
+      หน่วยที่แนะนำจากพื้นที่บริการ:{' '}
+      <span className="font-semibold text-ink">
+        {suggestion.units.map((unit) => unit.name).join(', ')}
+      </span>
     </span>
   );
 }
@@ -75,6 +81,12 @@ export function UnassignedQueue() {
   const read = usePageRead(people);
   // Which Person is being assigned stays on this screen, never in the address (story 19).
   const [open, setOpen] = useState<string | null>(null);
+  // Each row's button, so the keyboard returns to the row a closed form came from.
+  const rowButtons = useRef(new Map<string, HTMLButtonElement>());
+  const close = (handle: string) => {
+    setOpen(null);
+    rowButtons.current.get(handle)?.focus();
+  };
   const [assigned, setAssigned] = useState<{ key: number; fullName: string; unit: string } | null>(
     null,
   );
@@ -116,37 +128,48 @@ export function UnassignedQueue() {
             key={person.handle}
             className="grid gap-x-4 gap-y-0.5 px-4 py-[9px] hover:bg-row-hover max-sm:rounded-xl max-sm:border max-sm:border-line max-sm:bg-card max-sm:px-3.5 max-sm:py-3 sm:grid-cols-[minmax(10rem,1.2fr)_minmax(10rem,1.2fr)_minmax(12rem,1.6fr)_auto] sm:items-center"
           >
-            <span className="font-semibold max-sm:text-title max-sm:font-bold">
+            {/* The handle is this session's own, as on the list of people: never an identifier (story 19). */}
+            <Link
+              to={`/person#${person.handle}`}
+              className={`justify-self-start rounded-[4px] font-semibold text-ink hover:underline max-sm:text-title max-sm:font-bold ${focusRing}`}
+            >
               {person.fullName}
-            </span>
+            </Link>
             <span className="text-body max-sm:text-sm">
               <WhereText person={person} />
             </span>
             <span className="text-body max-sm:text-sm">
               <SuggestionText suggestion={person.suggestion} />
             </span>
-            {open === person.handle ? (
+            <button
+              type="button"
+              ref={(element) => {
+                if (element) rowButtons.current.set(person.handle, element);
+                else rowButtons.current.delete(person.handle);
+              }}
+              // The visible words first, then whose row it is (WCAG 2.5.3, label in name).
+              aria-label={`มอบหมายหน่วยให้ ${person.fullName}`}
+              aria-expanded={open === person.handle}
+              // One assignment at a time: another row would throw away what was typed.
+              disabled={open !== null && open !== person.handle}
+              onClick={() => {
+                setAssigned(null);
+                if (open === person.handle) close(person.handle);
+                else setOpen(person.handle);
+              }}
+              className={`${secondaryButtonClass} max-sm:mt-2 max-sm:w-full sm:justify-self-end`}
+            >
+              มอบหมายหน่วย
+            </button>
+            {open === person.handle && (
               <AssignmentForm
                 person={person}
-                onCancel={() => setOpen(null)}
+                onCancel={() => close(person.handle)}
                 onAssigned={(unit) => {
                   setOpen(null);
                   setAssigned({ key: Date.now(), fullName: person.fullName, unit });
                 }}
               />
-            ) : (
-              <button
-                type="button"
-                // The visible words first, then whose row it is (WCAG 2.5.3, label in name).
-                aria-label={`มอบหมายหน่วยให้ ${person.fullName}`}
-                onClick={() => {
-                  setAssigned(null);
-                  setOpen(person.handle);
-                }}
-                className={`${secondaryButtonClass} max-sm:mt-2 max-sm:w-full sm:justify-self-end`}
-              >
-                มอบหมายหน่วย
-              </button>
             )}
           </li>
         ))}
@@ -199,12 +222,15 @@ function AssignmentForm({
   const [serviceUnitId, setServiceUnitId] = useState('');
   const [reason, setReason] = useState('');
   const [checked, setChecked] = useState(false);
-  const title = `มอบหมายหน่วยให้ ${person.fullName}`;
   const suggested = person.suggestion.kind === 'units' ? person.suggestion.units : [];
-  const units = options.data?.serviceUnits ?? [];
+  // The suggested units are offered once, as radios; the list holds every other unit.
+  const otherUnits = (options.data?.serviceUnits ?? []).filter(
+    (unit) => !suggested.some((s) => s.serviceUnitId === unit.serviceUnitId),
+  );
   // A suggested unit is chosen among the radios; any other, in the list.
   const choseSuggested = suggested.some((unit) => unit.serviceUnitId === serviceUnitId);
-  const unitName = units.find((unit) => unit.serviceUnitId === serviceUnitId)?.name ?? '';
+  const unitName =
+    [...suggested, ...otherUnits].find((unit) => unit.serviceUnitId === serviceUnitId)?.name ?? '';
   const assign = useMutation({
     mutationFn: (assignment: UnitAssignment) => assignUnit(person.handle, assignment),
     onSuccess: async () => {
@@ -220,13 +246,23 @@ function AssignmentForm({
     ...(reason.trim() === '' && { reason: 'ระบุเหตุผลของการมอบหมาย' }),
   };
   const errorOf = (field: AssignmentField) => (checked ? problems[field] : undefined);
+  // With a suggestion, a missing unit is said at the suggestion, the first place to choose one.
+  const unitFieldId = suggested.length > 0 ? `${id}-suggested` : `${id}-unit`;
+  const fieldIdOf: Record<AssignmentField, string> = { unit: unitFieldId, reason: `${id}-reason` };
+  const heading = useRef<HTMLHeadingElement>(null);
+  // A form opened in place of its button takes the keyboard (as master-data-page.tsx's do).
+  useEffect(() => heading.current?.focus(), []);
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     if (assign.isPending) return;
     assign.reset();
     setChecked(true);
-    if (Object.keys(problems).length > 0) return;
+    const first = (['unit', 'reason'] as const).find((field) => problems[field] !== undefined);
+    if (first !== undefined) {
+      focusField(fieldIdOf[first]);
+      return;
+    }
     assign.mutate({ serviceUnitId, reason: reason.trim() });
   };
 
@@ -235,10 +271,19 @@ function AssignmentForm({
       noValidate
       onSubmit={onSubmit}
       aria-labelledby={`${id}-title`}
+      onKeyDown={(event: KeyboardEvent) => {
+        if (event.key === 'Escape') onCancel();
+      }}
       className="mt-2 space-y-3 rounded-xl border border-line bg-paper p-4 sm:col-span-full"
     >
-      <h2 id={`${id}-title`} className="text-title font-bold">
-        {title}
+      <h2
+        id={`${id}-title`}
+        ref={heading}
+        tabIndex={-1}
+        className={`rounded-[4px] text-title font-bold ${focusRing}`}
+      >
+        {/* The name is in the row above; a screen reader hears whose form it is. */}
+        มอบหมายหน่วย<span className="sr-only">ให้ {person.fullName}</span>
       </h2>
       {optionsRead.status !== 'ready' ? (
         <PageReadState read={optionsRead} title="โหลดรายชื่อหน่วยบริการไม่สำเร็จ" />
@@ -251,13 +296,14 @@ function AssignmentForm({
               name={`${id}-suggested`}
               value={choseSuggested ? serviceUnitId : ''}
               options={suggested.map((unit) => ({ value: unit.serviceUnitId, label: unit.name }))}
+              error={errorOf('unit')}
               onChange={setServiceUnitId}
             />
           )}
           <Field
             id={`${id}-unit`}
             label={suggested.length > 0 ? 'หรือเลือกหน่วยอื่น' : 'หน่วยบริการหลักที่รับผิดชอบ'}
-            error={errorOf('unit')}
+            error={suggested.length > 0 ? undefined : errorOf('unit')}
           >
             {(control) => (
               <select
@@ -267,7 +313,7 @@ function AssignmentForm({
                 className={`${controlClass} ${invalidControl}`}
               >
                 <option value="">เลือกหน่วย</option>
-                {units.map((unit) => (
+                {otherUnits.map((unit) => (
                   <option key={unit.serviceUnitId} value={unit.serviceUnitId}>
                     {unit.name}
                   </option>

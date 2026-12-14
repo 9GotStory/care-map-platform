@@ -1,11 +1,11 @@
-import { useQuery } from '@tanstack/react-query';
 import { useId, useRef, type KeyboardEvent } from 'react';
 import { useSearchParams } from 'react-router';
+import { DataQualityTag } from '@/components/shell/data-quality-tag';
 import { focusRing } from '@/components/shell/form-controls';
 import { useDocumentTitle } from '@/lib/use-document-title';
 import { pageTitleClass } from './page-style';
 import { UnassignedQueue } from './unassigned-queue';
-import { queueCountsQueryOptions } from './work-queue-queries';
+import { useUnassignedFigure } from './work-queue-queries';
 
 /** The five queues, in the order the information architecture names them (§8; Spec #4 story 1). */
 const QUEUES = [
@@ -33,19 +33,24 @@ export function DistrictWorkPage() {
   const [search, setSearch] = useSearchParams();
   const requested = search.get('tab');
   const selected: QueueKey = isQueue(requested) ? requested : 'unassigned';
-  const counts = useQuery(queueCountsQueryOptions);
+  const unassigned = useUnassignedFigure();
   const id = useId();
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const select = (key: QueueKey) =>
     setSearch(key === 'unassigned' ? {} : { tab: key }, { replace: true });
 
-  // The arrow keys move between tabs, as a tab list does (WAI-ARIA Authoring Practices).
+  // The arrow keys, Home and End move between tabs, as a tab list does (WAI-ARIA Authoring Practices).
   const onKeyDown = (event: KeyboardEvent, index: number) => {
-    const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
-    if (step === undefined) return;
+    const last = QUEUES.length - 1;
+    const next = {
+      ArrowRight: (index + 1) % QUEUES.length,
+      ArrowLeft: (index + last) % QUEUES.length,
+      Home: 0,
+      End: last,
+    }[event.key];
+    if (next === undefined) return;
     event.preventDefault();
-    const next = (index + step + QUEUES.length) % QUEUES.length;
     select(QUEUES[next]!.key);
     tabs.current[next]?.focus();
   };
@@ -60,7 +65,7 @@ export function DistrictWorkPage() {
       >
         {QUEUES.map((queue, index) => {
           const isSelected = queue.key === selected;
-          const open = queue.key === 'unassigned' ? counts.data?.unassigned.open : undefined;
+          const figure = queue.key === 'unassigned' ? unassigned : undefined;
           return (
             <button
               key={queue.key}
@@ -76,18 +81,21 @@ export function DistrictWorkPage() {
               onClick={() => select(queue.key)}
               onKeyDown={(event) => onKeyDown(event, index)}
               className={`-mb-px inline-flex min-h-11 shrink-0 items-center gap-2 rounded-t-lg border border-b-0 px-3 text-control font-semibold whitespace-nowrap ${
+                // The open queue reads without colour alone: a registry bar, a control-strength edge, bolder words.
                 isSelected
-                  ? 'border-line bg-paper text-ink'
+                  ? 'border-ctl border-t-[3px] border-t-registry bg-paper font-bold text-ink'
                   : 'border-transparent text-mute hover:text-ink hover:underline'
               } ${focusRing}`}
             >
               {queue.label}
-              {open !== undefined && (
+              {figure?.status === 'known' && (
                 <span className="rounded-full bg-soft px-2 text-label font-bold text-ink tabular-nums">
                   <span className="sr-only"> เปิดอยู่ </span>
-                  {figureFormat.format(open)}
+                  {figureFormat.format(figure.value)}
                 </span>
               )}
+              {/* A count that could not be read is said so, never left blank (Unknown Is Counted). */}
+              {figure?.status === 'unknown' && <DataQualityTag>ไม่ทราบ</DataQualityTag>}
             </button>
           );
         })}
@@ -98,7 +106,8 @@ export function DistrictWorkPage() {
           role="tabpanel"
           id={`${id}-${queue.key}-panel`}
           aria-labelledby={`${id}-${queue.key}-tab`}
-          tabIndex={0}
+          // A panel with nothing to focus is itself a stop; the queue's rows have their own.
+          tabIndex={queue.key === 'unassigned' ? undefined : 0}
           className={`rounded-[4px] ${focusRing}`}
         >
           {queue.key === 'unassigned' ? <UnassignedQueue /> : <NotOpenYet />}

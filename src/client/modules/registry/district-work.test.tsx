@@ -181,7 +181,9 @@ describe('the Unassigned queue (Spec #4 stories 88–90)', () => {
     const row = await rowOf('นางบัวเรียน สมมุติ');
 
     expect(row.getByText('บ้านทดสอบเหนือ ม.1 · ต.ตำบลสมมติหนึ่ง')).toBeInTheDocument();
-    expect(row.getByText('หน่วยที่แนะนำจากพื้นที่บริการ: รพ.สต.ทดสอบหนึ่ง')).toBeInTheDocument();
+    expect(row.getByText(/^หน่วยที่แนะนำจากพื้นที่บริการ:/)).toHaveTextContent(
+      'หน่วยที่แนะนำจากพื้นที่บริการ: รพ.สต.ทดสอบหนึ่ง',
+    );
   });
 
   it('says plainly when no unit is suggested, and when no village is recorded, never leaving a blank', async () => {
@@ -225,6 +227,23 @@ describe('a long Unassigned queue (Spec #4 story 88)', () => {
 
     expect(await screen.findByText('นายหน้าสอง สมมุติ')).toBeInTheDocument();
     expect(screen.queryByText('นางบัวเรียน สมมุติ')).not.toBeInTheDocument();
+  });
+});
+
+describe('the tabs from the keyboard (WAI-ARIA tabs pattern)', () => {
+  it('go to the last queue on End and back to the first on Home', async () => {
+    serve(DHO_ME);
+    renderAt('/district-work');
+
+    const first = await screen.findByRole('tab', { name: /ยังไม่มีหน่วยรับผิดชอบ/ });
+    first.focus();
+    await userEvent.keyboard('{End}');
+
+    const last = screen.getByRole('tab', { name: 'คำขอโอน' });
+    expect(last).toHaveFocus();
+    expect(last).toHaveAttribute('aria-selected', 'true');
+    await userEvent.keyboard('{Home}');
+    expect(screen.getByRole('tab', { name: /ยังไม่มีหน่วยรับผิดชอบ/ })).toHaveFocus();
   });
 });
 
@@ -322,6 +341,108 @@ describe('assigning a unit (Spec #4 stories 91, 95)', () => {
   });
 });
 
+describe('the keyboard through an assignment (WCAG 2.4.3)', () => {
+  it('goes to the form when it opens, and back to the row when it is cancelled', async () => {
+    serve(DHO_ME);
+    renderAt('/district-work');
+
+    const form = await openAssignment('นายทดสอบ สมมุติ');
+    expect(form.getByRole('heading', { name: 'มอบหมายหน่วยให้ นายทดสอบ สมมุติ' })).toHaveFocus();
+    await userEvent.click(form.getByRole('button', { name: 'ยกเลิก' }));
+
+    const row = await rowOf('นายทดสอบ สมมุติ');
+    expect(screen.queryByRole('form')).not.toBeInTheDocument();
+    expect(row.getByRole('button', { name: 'มอบหมายหน่วยให้ นายทดสอบ สมมุติ' })).toHaveFocus();
+  });
+
+  it('closes the form on Escape, back to the row', async () => {
+    serve(DHO_ME);
+    renderAt('/district-work');
+
+    await openAssignment('นายทดสอบ สมมุติ');
+    await userEvent.keyboard('{Escape}');
+
+    const row = await rowOf('นายทดสอบ สมมุติ');
+    expect(screen.queryByRole('form')).not.toBeInTheDocument();
+    expect(row.getByRole('button', { name: 'มอบหมายหน่วยให้ นายทดสอบ สมมุติ' })).toHaveFocus();
+  });
+
+  it('goes to the first thing to fix when saving is refused', async () => {
+    serve(DHO_ME);
+    renderAt('/district-work');
+
+    const form = await openAssignment('นายทดสอบ สมมุติ');
+    await userEvent.click(await form.findByRole('button', { name: 'บันทึกการมอบหมาย' }));
+
+    expect(form.getByRole('combobox', { name: 'หน่วยบริการหลักที่รับผิดชอบ' })).toHaveFocus();
+  });
+
+  it('when a unit is suggested, says what is missing at the suggestion and goes to it', async () => {
+    serve(DHO_ME);
+    renderAt('/district-work');
+
+    const form = await openAssignment('นางบัวเรียน สมมุติ');
+    await userEvent.click(await form.findByRole('button', { name: 'บันทึกการมอบหมาย' }));
+
+    const suggestion = form.getByRole('group', { name: 'หน่วยที่แนะนำจากพื้นที่บริการ' });
+    expect(suggestion).toHaveAccessibleDescription('เลือกหน่วยบริการหลักที่รับผิดชอบ');
+    expect(within(suggestion).getByRole('radio', { name: /รพ.สต.ทดสอบหนึ่ง/ })).toHaveFocus();
+  });
+});
+
+describe('choosing a unit (#53 critique)', () => {
+  it('lists only the units not already suggested under "or another unit", so one unit is offered once', async () => {
+    serve(DHO_ME);
+    renderAt('/district-work');
+
+    const form = await openAssignment('นางบัวเรียน สมมุติ');
+    const others = await form.findByRole('combobox', { name: 'หรือเลือกหน่วยอื่น' });
+
+    expect(
+      within(others)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['เลือกหน่วย', 'สสช.ทดสอบสอง']);
+  });
+
+  it('keeps the other rows shut while one assignment is open, so nothing typed is lost', async () => {
+    serve(DHO_ME);
+    renderAt('/district-work');
+
+    await openAssignment('นางบัวเรียน สมมุติ');
+
+    const other = await rowOf('นายทดสอบ สมมุติ');
+    expect(other.getByRole('button', { name: 'มอบหมายหน่วยให้ นายทดสอบ สมมุติ' })).toBeDisabled();
+  });
+
+  it('opens the Person from their name, by the handle of this session, never their identifier', async () => {
+    serve(DHO_ME);
+    renderAt('/district-work');
+
+    const row = await rowOf('นางบัวเรียน สมมุติ');
+
+    expect(row.getByRole('link', { name: 'นางบัวเรียน สมมุติ' })).toHaveAttribute(
+      'href',
+      '/person#handle-bualian',
+    );
+  });
+});
+
+describe('a count that could not be read (Unknown Is Counted)', () => {
+  it('says the Unassigned count is not known, never leaving the tab like the queues not yet built', async () => {
+    serve(DHO_ME, (call) =>
+      call.path === `${QUEUES}/counts`
+        ? Response.json({ error: { code: 'INTERNAL', message: 'x' } }, { status: 500 })
+        : undefined,
+    );
+    renderAt('/district-work');
+
+    const tab = await screen.findByRole('tab', { name: /ยังไม่มีหน่วยรับผิดชอบ/ });
+
+    expect(await within(tab).findByText('ไม่ทราบ')).toBeInTheDocument();
+  });
+});
+
 describe('an assignment that was not saved (Spec #4 story 17)', () => {
   // Characterization: the shared SaveFailure keeps the form as it was (#26).
   it.each([
@@ -350,7 +471,7 @@ describe('an assignment that was not saved (Spec #4 story 17)', () => {
       const failure = await screen.findByRole('group', { name: 'ยังไม่ได้บันทึก' });
       expect(within(failure).getByText(why)).toBeInTheDocument();
       expect(form.getByRole('textbox', { name: 'เหตุผล' })).toHaveValue(REASON);
-      expect(screen.getByText('นางบัวเรียน สมมุติ', { selector: 'li > span' })).toBeInTheDocument();
+      expect(screen.getByText('นางบัวเรียน สมมุติ', { selector: 'li > a' })).toBeInTheDocument();
       expect(screen.queryByText(/^มอบหมาย .* แล้ว$/)).not.toBeInTheDocument();
     },
   );
