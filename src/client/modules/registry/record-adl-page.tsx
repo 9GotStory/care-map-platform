@@ -123,6 +123,7 @@ function AdlForm({ handle, person }: { handle: string; person: PersonView }) {
               <input
                 {...control}
                 inputMode="numeric"
+                autoComplete="off"
                 maxLength={2}
                 className={`${controlClass} ${invalidControl} w-20 tabular-nums`}
                 value={draft.score}
@@ -159,6 +160,7 @@ function AdlForm({ handle, person }: { handle: string; person: PersonView }) {
             {(control) => (
               <input
                 {...control}
+                autoComplete="off"
                 className={`${controlClass} ${invalidControl}`}
                 value={draft.assessorName}
                 onChange={(event) => set('assessorName', event.target.value)}

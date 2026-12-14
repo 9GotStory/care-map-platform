@@ -126,7 +126,7 @@ function HistoryLine({ entry }: { entry: HistoryEntry }) {
       <s className="block text-mute">
         <AssessmentText entry={entry} />
       </s>{' '}
-      <span className="block text-sm text-pretty">
+      <span className="block text-sm text-pretty break-words">
         <strong className="font-semibold">บันทึกผิดพลาด:</strong> {inError.reason}
         {inError.recorded &&
           ` · ${thaiDateOfInstant(inError.recorded.at)}${inError.recorded.by ? ` โดย ${inError.recorded.by}` : ''}`}
