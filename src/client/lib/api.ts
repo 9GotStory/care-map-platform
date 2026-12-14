@@ -91,11 +91,19 @@ export class SessionEndedError extends Error {
 }
 
 /**
+ * The code given to an answer below 500 that is not Care Map's error envelope: something in
+ * front of the Worker (an edge limit, say) refused the request, so it certainly did nothing.
+ * A failure with no code at all is then one that got no answer, or a 5xx without the envelope,
+ * either of which may have been carried out.
+ */
+export const REFUSED_BEFORE_CARE_MAP = 'REFUSED_BEFORE_CARE_MAP';
+
+/**
  * The body of a successful response, typed from the route; otherwise the error the
  * caller builds from the server's error code. TypeScript cannot narrow a generic
  * response by `ok`, so the one cast lives here instead of at every call.
  */
-export async function okBody<R extends { ok: boolean; json(): Promise<unknown> }>(
+export async function okBody<R extends { ok: boolean; status: number; json(): Promise<unknown> }>(
   response: R,
   toError: (code: string | undefined) => Error,
 ): Promise<OkBody<R>> {
@@ -103,5 +111,5 @@ export async function okBody<R extends { ok: boolean; json(): Promise<unknown> }
   const error = await apiError(response);
   const end = sessionEndOf(error);
   if (end) throw new SessionEndedError(end);
-  throw toError(error?.code);
+  throw toError(error?.code ?? (response.status < 500 ? REFUSED_BEFORE_CARE_MAP : undefined));
 }

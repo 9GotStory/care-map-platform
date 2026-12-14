@@ -25,8 +25,9 @@ export class AccountRequestError extends Error {
   }
 }
 
-const unwrapAccountResponse = <R extends { ok: boolean; json(): Promise<unknown> }>(response: R) =>
-  okBody(response, (code) => new AccountRequestError(code));
+const unwrapAccountResponse = <R extends { ok: boolean; status: number; json(): Promise<unknown> }>(
+  response: R,
+) => okBody(response, (code) => new AccountRequestError(code));
 
 // Every read is audited on the server, so reads are not repeated behind the user's back.
 export const accountsQueryOptions = queryOptions({

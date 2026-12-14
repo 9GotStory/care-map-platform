@@ -1,4 +1,5 @@
 import type { ModuleActivationStatus } from '@shared/schemas/modules';
+import type { RefusalReasons } from '@/lib/failure-code';
 
 /** Module Activation Status in words; never told by colour alone. */
 export const MODULE_STATUS_LABEL: Record<ModuleActivationStatus, string> = {
@@ -8,9 +9,8 @@ export const MODULE_STATUS_LABEL: Record<ModuleActivationStatus, string> = {
   retired: 'ปลดระวาง',
 };
 
-const NOT_SAVED = 'ไม่ได้บันทึกการเปลี่ยนแปลงนี้';
-
-const REFUSAL: Record<string, string> = {
+/** Why the server refused a change of a Module's status, by its code. */
+export const MODULE_REFUSAL: RefusalReasons = {
   STATUS_CHANGED: 'สถานะของโมดูลนี้เปลี่ยนไประหว่างนี้ โหลดหน้าใหม่เพื่อดูสถานะล่าสุด',
   DECLARATION_VERSION_MISMATCH:
     'คำประกาศการประมวลผลของโมดูลนี้เปลี่ยนฉบับแล้ว โหลดหน้าใหม่แล้วอนุมัติตามฉบับล่าสุด',
@@ -20,9 +20,3 @@ const REFUSAL: Record<string, string> = {
   FORBIDDEN: 'บัญชีนี้ไม่มีสิทธิ์อนุมัติการเปิดใช้โมดูล',
   MODULE_NOT_FOUND: 'ไม่พบโมดูลนี้',
 };
-
-/** Says why, then that nothing was saved. Unknown failures, the Audit Log included, only say the latter. */
-export function moduleFailureText(code: string | undefined): string {
-  const reason = code ? REFUSAL[code] : undefined;
-  return reason ? `${reason} ${NOT_SAVED}` : `${NOT_SAVED} ลองใหม่อีกครั้ง`;
-}

@@ -47,7 +47,7 @@ interface Call {
   body: unknown;
 }
 
-type Handler = (call: Call) => Response;
+type Handler = (call: Call) => Response | Promise<Response>;
 
 /** The API faked at the fetch boundary; every master data call is kept for the test to read. */
 function serve(me: unknown, onMasterData: Handler = () => Response.json(MASTER_DATA)) {
@@ -164,10 +164,10 @@ describe('the master data screen', () => {
   });
 
   it.each([
-    ['OUTSIDE_GEOGRAPHIC_SCOPE', 422, 'ตำบลนี้อยู่นอกขอบเขตพื้นที่ของระบบ ไม่ได้บันทึกการเปลี่ยนแปลงนี้'],
-    ['SUBDISTRICT_EXISTS', 409, 'มีตำบลรหัสนี้ในข้อมูลหลักแล้ว ไม่ได้บันทึกการเปลี่ยนแปลงนี้'],
-    ['AUDIT_UNAVAILABLE', 503, 'ไม่ได้บันทึกการเปลี่ยนแปลงนี้ ลองใหม่อีกครั้ง'],
-  ])('says plainly that nothing was saved when refused with %s', async (code, status, text) => {
+    ['OUTSIDE_GEOGRAPHIC_SCOPE', 422, 'ตำบลนี้อยู่นอกขอบเขตพื้นที่ของระบบ'],
+    ['SUBDISTRICT_EXISTS', 409, 'มีตำบลรหัสนี้ในข้อมูลหลักแล้ว'],
+    ['AUDIT_UNAVAILABLE', 503, 'ระบบบันทึกการตรวจสอบไม่พร้อม'],
+  ])('says plainly that nothing was saved when refused with %s', async (code, status, why) => {
     serve(ADMIN_ME, (call) =>
       call.method === 'POST'
         ? Response.json({ error: { code, message: 'x' } }, { status })
@@ -180,7 +180,30 @@ describe('the master data screen', () => {
     await userEvent.type(within(form).getByLabelText('ชื่อตำบล'), 'ตำบลนอกขอบเขต');
     await userEvent.click(within(form).getByRole('button', { name: 'เพิ่มตำบล' }));
 
-    expect(await within(form).findByRole('alert')).toHaveTextContent(text);
+    // The one save-failure message (#26): nothing was saved, why, and the entries are kept.
+    const message = await within(form).findByRole('group', { name: 'ยังไม่ได้บันทึก' });
+    expect(within(message).getByText('ยังไม่ได้บันทึก')).toBeInTheDocument();
+    expect(within(message).getByText(why)).toBeInTheDocument();
+    expect(message).toHaveFocus();
+    expect(within(form).getByLabelText('ชื่อตำบล')).toHaveValue('ตำบลนอกขอบเขต');
+  });
+
+  // Characterization, written after the button (#26); mutation-checked against the plain label.
+  it('reads "กำลังบันทึก…" on the button while the change is saved', async () => {
+    serve(ADMIN_ME, (call) =>
+      call.method === 'POST' ? new Promise<Response>(() => {}) : Response.json(MASTER_DATA),
+    );
+    renderAt('/master-data');
+
+    const form = await screen.findByRole('form', { name: 'เพิ่มตำบล' });
+    await userEvent.type(within(form).getByLabelText('รหัสตำบล'), '990103');
+    await userEvent.type(within(form).getByLabelText('ชื่อตำบล'), 'ตำบลสมมติสาม');
+    await userEvent.click(within(form).getByRole('button', { name: 'เพิ่มตำบล' }));
+
+    expect(await within(form).findByRole('button', { name: 'กำลังบันทึก…' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 
   it('adds a village to its subdistrict by its number there', async () => {

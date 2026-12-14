@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { PageReadState } from '@/components/shell/page-read-state';
-import { failureCode, usePageRead } from '@/lib/use-page-read';
+import { failureCode } from '@/lib/failure-code';
+import { usePageRead } from '@/lib/use-page-read';
 import {
   controlClass,
   primaryButtonClass,

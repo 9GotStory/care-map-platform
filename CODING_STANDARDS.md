@@ -30,7 +30,7 @@ Concise engineering standards enforced across this repository (used by contribut
 - **Zero-codegen boundaries**: keep React Router in Library mode and API calls on Hono RPC (`hc<AppType>`).
 - **Server state in TanStack Query**: define reusable `queryOptions` and mutation hooks per feature under `src/client/features/<domain>/`, or for a Module's screens under `src/client/modules/<moduleId>/` (`ADR-0015`).
 - **UI primitives**: place shadcn/ui primitives under `src/client/components/ui/` and add new ones via `pnpm dlx shadcn@latest add ...`.
-- **Accessible forms**: provide labels (`<label>` or `aria-label`), `role="alert"` for errors, and disable submit buttons while mutations are pending.
+- **Accessible forms**: provide labels (`<label>` or `aria-label`); a save failure is the shared `SaveFailure`, which takes the focus as a `role="group"` named by its first line (an error that leaves the focus where it is uses `role="alert"`); and a save button is the shared `SaveButton`, which refuses presses with `aria-disabled` while its mutation is pending, so the keyboard focus is not dropped (9GotStory/care-map#26).
 - **Project design system**: honor the committed `DESIGN.md` (`ADR-0027`), `PRODUCT.md`, and `docs/design/` screen briefs (obtain explicit Product Owner approval before adding a new UI surface or deviating beyond approved tokens/briefs); keep `.impeccable/` runtime artifacts ignored across Git, ESLint, and Prettier (`DEC-023`); and keep all `playwright-cli` UI screenshot evidence `Synthetic Data`-only (`ADR-0018`) and uncommitted (`DEC-023`).
 
 ## Testing, Security & Git Hygiene

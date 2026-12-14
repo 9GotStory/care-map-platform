@@ -1,4 +1,5 @@
 import type { ServiceUnitKind } from '@shared/schemas/master-data';
+import type { RefusalReasons } from '@/lib/failure-code';
 
 /** How each kind of Service Unit is written (GLOSSARY). */
 export const SERVICE_UNIT_KIND_LABEL: Record<ServiceUnitKind, string> = {
@@ -7,9 +8,8 @@ export const SERVICE_UNIT_KIND_LABEL: Record<ServiceUnitKind, string> = {
   community_health_station: 'สสช.',
 };
 
-const NOT_SAVED = 'ไม่ได้บันทึกการเปลี่ยนแปลงนี้';
-
-const REFUSAL: Record<string, string> = {
+/** Why the server refused a master data change, by its code. */
+export const MASTER_DATA_REFUSAL: RefusalReasons = {
   OUTSIDE_GEOGRAPHIC_SCOPE: 'ตำบลนี้อยู่นอกขอบเขตพื้นที่ของระบบ',
   SUBDISTRICT_EXISTS: 'มีตำบลรหัสนี้ในข้อมูลหลักแล้ว',
   SUBDISTRICT_NOT_FOUND: 'ไม่พบตำบลนี้ในข้อมูลหลัก',
@@ -21,9 +21,3 @@ const REFUSAL: Record<string, string> = {
   VALIDATION_ERROR: 'ข้อมูลไม่ครบหรือไม่ถูกต้อง',
   FORBIDDEN: 'บัญชีนี้ไม่มีสิทธิ์จัดการข้อมูลหลัก',
 };
-
-/** Says why, then that nothing was saved. Unknown failures, the Audit Log included, only say the latter. */
-export function masterDataFailureText(code: string | undefined): string {
-  const reason = code ? REFUSAL[code] : undefined;
-  return reason ? `${reason} ${NOT_SAVED}` : `${NOT_SAVED} ลองใหม่อีกครั้ง`;
-}
