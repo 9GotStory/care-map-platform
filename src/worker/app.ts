@@ -39,6 +39,7 @@ import { checkDatabaseHealth } from './repositories/database-health';
 import { MODULES } from './modules';
 import { validateManifests, type BackendModuleManifest } from './platform/modules/manifest';
 import { requireActivated } from './platform/modules/activation-gate';
+import { collectOpenEvents } from './platform/modules/open-events';
 import { ContractRefusal, provideContracts } from './platform/modules/public-contract';
 import { moduleActivationRoutes } from './platform/modules/module-activation-routes';
 import { currentStatuses, type ModuleStatusSource } from './platform/modules/module-status';
@@ -212,6 +213,16 @@ export function createApp(overrides: AppDependencies = {}) {
     return c.json(errorBody('INTERNAL_SERVER_ERROR', 'An unexpected error occurred'), 500);
   });
 
+  /** Only an Activated Module contributes to the shell; an unknown status counts as not. */
+  async function activatedModuleIds(db: D1Database): Promise<string[]> {
+    const statuses = await currentStatuses(
+      dependencies.moduleStatuses,
+      db,
+      dependencies.modules.map((manifest) => manifest.moduleId),
+    );
+    return [...statuses].filter(([, status]) => status === 'activated').map(([id]) => id);
+  }
+
   const apiRoutes = new Hono<AppEnv>()
     .get('/health', async (c) => {
       const databaseOk = await checkDatabaseHealth(c.env.DB);
@@ -225,15 +236,7 @@ export function createApp(overrides: AppDependencies = {}) {
       });
     })
     .get('/me', async (c) => {
-      // Only an Activated Module contributes to the shell; an unknown status counts as not.
-      const statuses = await currentStatuses(
-        dependencies.moduleStatuses,
-        c.env.DB,
-        dependencies.modules.map((manifest) => manifest.moduleId),
-      );
-      const activatedModules = [...statuses]
-        .filter(([, status]) => status === 'activated')
-        .map(([moduleId]) => moduleId);
+      const activatedModules = await activatedModuleIds(c.env.DB);
       return c.json({
         user: { userId: c.var.account.userId, displayName: c.var.account.displayName },
         roles: c.var.account.roles,
@@ -241,6 +244,16 @@ export function createApp(overrides: AppDependencies = {}) {
         syntheticDataLabel: c.var.configuration.syntheticDataLabel,
         activatedModules,
       });
+    })
+    .get('/open-events', async (c) => {
+      const activated = await activatedModuleIds(c.env.DB);
+      return c.json(
+        await collectOpenEvents(
+          dependencies.modules.filter((manifest) => activated.includes(manifest.moduleId)),
+          c.var.account,
+          { db: c.env.DB },
+        ),
+      );
     })
     .post(
       '/audit/search',

@@ -523,7 +523,8 @@ describe('account management screens', () => {
     expect(
       await screen.findByText('บัญชีของตนเองแก้ไขไม่ได้ ต้องให้ผู้ดูแลระบบคนอื่นแก้ไข'),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    // The page itself; the shell's open-event strip is not part of the account.
+    expect(within(screen.getByRole('main')).queryByRole('button')).not.toBeInTheDocument();
   });
 
   it('states plainly that nothing was saved when the change could not be recorded', async () => {

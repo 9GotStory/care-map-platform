@@ -24,8 +24,7 @@ export interface FrontendModuleManifest {
   homeTiles: readonly ShellContribution[];
   /** Its section of the person page; rendered once the page exists (#20). */
   personPageSections: readonly ShellContribution[];
-  /** Its entries in the open-event strip; rendered once the strip exists (#26). */
-  openEventEntries: readonly ShellContribution[];
+  // Its open events reach the strip from its backend manifest, where the server decides who sees them (#26).
 }
 
 /** One piece a Module adds to the shell, shown only while the Module is Activated. */

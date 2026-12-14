@@ -26,5 +26,4 @@ export const registryFrontend: FrontendModuleManifest = {
   roleHomes: [{ role: 'service_unit_staff', element: <PeopleListPage /> }],
   homeTiles: [],
   personPageSections: [],
-  openEventEntries: [],
 };
