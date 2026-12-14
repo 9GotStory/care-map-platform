@@ -28,7 +28,7 @@ export const EMPTY_DWELLING: DwellingDraft = {
 export const DWELLING_FIELD_LABEL = {
   villageCode: 'หมู่บ้าน',
   houseNumber: 'บ้านเลขที่',
-  dwellingHandle: 'บ้านที่มีคนลงทะเบียนแล้ว',
+  dwellingHandle: 'บ้านที่มีคนในความดูแลอยู่แล้ว',
 } as const;
 
 export type DwellingField = keyof typeof DWELLING_FIELD_LABEL;

@@ -6,7 +6,7 @@ import { PageReadState } from '@/components/shell/page-read-state';
 import { SaveButton } from '@/components/shell/save-button';
 import { SaveFailure } from '@/components/shell/save-failure';
 import { failureCode } from '@/lib/failure-code';
-import { thaiDate } from '@/lib/thai-date';
+import { thaiCalendarDateAt, thaiDate } from '@/lib/thai-date';
 import { useDocumentTitle } from '@/lib/use-document-title';
 import { usePageRead } from '@/lib/use-page-read';
 import type { Relocation } from '@shared/schemas/person';
@@ -14,6 +14,8 @@ import { DwellingPicker } from './dwelling-picker';
 import { DateFields, ErrorSummary, Part } from './form-fields';
 import { RELOCATION_REFUSAL } from './people-labels';
 import {
+  DWELLINGS_KEY,
+  PEOPLE_KEY,
   personQueryOptions,
   registrationOptionsQueryOptions,
   relocatePerson,
@@ -96,20 +98,25 @@ function RelocationForm({
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState<RelocationDraft>(() => emptyRelocation(Date.now()));
+  // Today as the form opened: a move is never dated after it.
+  const [today] = useState(() => thaiCalendarDateAt(Date.now()));
   const [attempts, setAttempts] = useState(0);
   const summary = useRef<HTMLDivElement>(null);
   const relocate = useMutation({
     mutationFn: (relocation: Relocation) => relocatePerson(handle, relocation),
     onSuccess: async () => {
       // What was read before the move no longer says where the Person lives.
-      await queryClient.invalidateQueries({ queryKey: ['person', handle] });
-      await queryClient.invalidateQueries({ queryKey: ['people'] });
-      await queryClient.invalidateQueries({ queryKey: ['dwellings'] });
+      await queryClient.invalidateQueries({ queryKey: personQueryOptions(handle).queryKey });
+      await queryClient.invalidateQueries({ queryKey: PEOPLE_KEY });
+      await queryClient.invalidateQueries({ queryKey: DWELLINGS_KEY });
       // Replace the form in history, so going back never offers the same move again.
       void navigate(`/person#${handle}`, { replace: true, state: { relocated: true } });
     },
   });
-  const checked = relocationOf(draft);
+  const checked = relocationOf(draft, {
+    today,
+    residenceFrom: person.dwelling?.residenceFrom,
+  });
   const problems = attempts > 0 && 'problems' in checked ? checked.problems : [];
   const errorOf = (field: RelocationField) =>
     problems.find((item) => item.field === field)?.message;
@@ -171,7 +178,11 @@ function RelocationForm({
         />
       </Part>
 
-      <p className="text-sm text-pretty text-mute">การย้ายไม่เปลี่ยนหน่วยบริการหลักที่รับผิดชอบ</p>
+      <p className="font-semibold text-pretty">
+        {person.responsibleUnit.kind === 'unit'
+          ? `หลังย้าย หน่วยบริการหลักที่รับผิดชอบยังเป็น ${person.responsibleUnit.name}`
+          : 'หลังย้าย ยังไม่มีหน่วยบริการหลักที่รับผิดชอบเช่นเดิม'}
+      </p>
       {problems.length > 0 && (
         <ErrorSummary
           ref={summary}

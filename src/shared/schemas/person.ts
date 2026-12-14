@@ -109,7 +109,7 @@ export const calendarDateSchema = z
   }, 'Not a calendar date');
 
 /**
- * A Relocation (#1 story 82): the Dwelling the Person now lives at, and the day
+ * A Relocation (#1 stories 103, 104): the Dwelling the Person now lives at, and the day
  * they moved, the calendar date of its Effective Time. It never performs a Transfer.
  */
 export const relocationSchema = z

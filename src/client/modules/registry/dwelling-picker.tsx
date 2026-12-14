@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { DataQualityTag } from '@/components/shell/data-quality-tag';
-import { controlClass } from '@/components/shell/form-controls';
+import { controlClass, secondaryButtonClass } from '@/components/shell/form-controls';
 import { PageReadState } from '@/components/shell/page-read-state';
 import { usePageRead } from '@/lib/use-page-read';
 import { DeviceLocation } from './device-location';
@@ -10,6 +11,7 @@ import {
   type DwellingField,
   type DwellingKind,
 } from './dwelling-draft';
+import { choiceOutline } from './choice-style';
 import { Choice, Field, invalidControl } from './form-fields';
 import {
   villageDwellingsQueryOptions,
@@ -18,8 +20,8 @@ import {
 } from './people-queries';
 
 const KINDS: readonly { value: DwellingKind; label: string }[] = [
-  { value: 'new', label: 'บ้านหลังใหม่' },
-  { value: 'existing', label: 'บ้านที่มีคนลงทะเบียนแล้ว' },
+  { value: 'new', label: 'บ้านที่ยังไม่มีในระบบ' },
+  { value: 'existing', label: DWELLING_FIELD_LABEL.dwellingHandle },
 ];
 
 /**
@@ -42,6 +44,8 @@ export function DwellingPicker({
   errorOf: (field: DwellingField) => string | undefined;
 }) {
   const idOf = (field: string) => `${idPrefix}-${field}`;
+  /** Set when a house is chosen from the typed-number warning, so the keyboard lands on it. */
+  const [focusChosen, setFocusChosen] = useState(false);
   const villages =
     options.subdistricts.find((subdistrict) => subdistrict.code === draft.subdistrictCode)
       ?.villages ?? [];
@@ -123,6 +127,16 @@ export function DwellingPicker({
               />
             )}
           </Field>
+          {draft.villageCode && (
+            <SameHouseWarning
+              villageCode={draft.villageCode}
+              houseNumber={draft.houseNumber}
+              onChoose={(dwellingHandle) => {
+                setFocusChosen(true);
+                onChange({ dwellingKind: 'existing', dwellingHandle });
+              }}
+            />
+          )}
           <DeviceLocation
             value={draft.deviceLocation}
             onChange={(deviceLocation) => onChange({ deviceLocation })}
@@ -134,6 +148,7 @@ export function DwellingPicker({
           legend={`บ้านใน ม.${village.villageNumber} ${village.name}`}
           villageCode={village.code}
           value={draft.dwellingHandle}
+          focusChosen={focusChosen}
           error={errorOf('dwellingHandle')}
           onChange={(dwellingHandle) => onChange({ dwellingHandle })}
         />
@@ -146,12 +161,47 @@ export function DwellingPicker({
   );
 }
 
+/**
+ * A typed house number that is already a house of the village someone in scope
+ * lives at: said beside the field, with the house to choose instead, so one house
+ * does not become two Dwellings (ADR-0004). Said only once the houses are read.
+ */
+function SameHouseWarning({
+  villageCode,
+  houseNumber,
+  onChoose,
+}: {
+  villageCode: string;
+  houseNumber: string;
+  onChoose: (handle: string) => void;
+}) {
+  const dwellings = useQuery(villageDwellingsQueryOptions(villageCode));
+  const typed = houseNumber.trim();
+  const same = typed && dwellings.data?.find((dwelling) => dwelling.houseNumber === typed);
+  if (!same) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border-[1.5px] border-ink bg-card p-3">
+      <p role="status" className="text-pretty">
+        บ้านเลขที่ {same.houseNumber} ในหมู่บ้านนี้มีคนในความดูแลอยู่แล้ว: {same.residents.join(', ')}
+      </p>
+      <button
+        type="button"
+        className={`${secondaryButtonClass} max-sm:w-full`}
+        onClick={() => onChoose(same.handle)}
+      >
+        เลือกบ้านหลังนี้
+      </button>
+    </div>
+  );
+}
+
 /** The houses of a village where someone in scope lives now, each known by its number and residents. */
 function ExistingDwellings({
   id,
   legend,
   villageCode,
   value,
+  focusChosen,
   error,
   onChange,
 }: {
@@ -159,6 +209,7 @@ function ExistingDwellings({
   legend: string;
   villageCode: string;
   value: string;
+  focusChosen: boolean;
   error?: string;
   onChange: (handle: string) => void;
 }) {
@@ -170,7 +221,7 @@ function ExistingDwellings({
   if (dwellings.data.length === 0) {
     return (
       <p className="text-sm text-pretty text-mute">
-        หมู่บ้านนี้ยังไม่มีบ้านที่มีคนในความรับผิดชอบของคุณอยู่ เลือก “บ้านหลังใหม่” แทน
+        หมู่บ้านนี้ยังไม่มีบ้านที่มีคนในความดูแลของคุณอยู่ เลือก “บ้านที่ยังไม่มีในระบบ” แทน
       </p>
     );
   }
@@ -185,6 +236,7 @@ function ExistingDwellings({
             dwelling={dwelling}
             name={id}
             checked={value === dwelling.handle}
+            takesFocus={focusChosen && value === dwelling.handle}
             invalid={error !== undefined}
             onChange={() => onChange(dwelling.handle)}
           />
@@ -195,6 +247,7 @@ function ExistingDwellings({
           {error}
         </p>
       )}
+      <p className="text-sm text-pretty text-mute">บ้านที่มีแต่คนของหน่วยอื่นจะไม่แสดงในรายการนี้</p>
     </fieldset>
   );
 }
@@ -203,30 +256,31 @@ function DwellingOption({
   dwelling,
   name,
   checked,
+  takesFocus,
   invalid,
   onChange,
 }: {
   dwelling: VillageDwelling;
   name: string;
   checked: boolean;
+  takesFocus: boolean;
   invalid: boolean;
   onChange: () => void;
 }) {
   return (
     <label
-      className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-lg bg-card px-3 py-2 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-flood ${
-        checked
-          ? 'border-[1.5px] border-registry'
-          : invalid
-            ? 'border-[1.5px] border-crit'
-            : 'border border-ctl hover:border-mute'
-      }`}
+      className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-lg bg-card px-3 py-2 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-flood ${choiceOutline(
+        checked,
+        invalid,
+      )}`}
     >
       <input
         type="radio"
         name={name}
         value={dwelling.handle}
         checked={checked}
+        // Chosen from the typed-number warning: the keyboard follows to the house it named.
+        autoFocus={takesFocus}
         onChange={onChange}
         className="mt-1 size-4 shrink-0 accent-registry"
       />

@@ -48,13 +48,16 @@ export function inScope(scope: OrganizationScope): { sql: string; binds: unknown
 }
 
 /** A version row is the latest one of its thing: for a table aliased `alias`, keyed by `key`. */
-export const latest = (table: string, alias: string, key = 'person_id') =>
+const latest = (table: string, alias: string, key = 'person_id') =>
   `${alias}.version = (SELECT MAX(version) FROM ${table} WHERE ${key} = ${alias}.${key})`;
 
 /** The current Care Responsibility `c` of the Person `p`: the Organization Scope is applied on it. */
 const CURRENT_RESPONSIBILITY = `
   JOIN registry_care_responsibility_version c
     ON c.person_id = p.person_id AND ${latest('registry_care_responsibility_version', 'c')}`;
+
+/** A Person who lives where their Residence says now: Active and not Deceased (over CURRENT_FACTS). */
+export const LIVES_THERE_NOW = `r.status = 'active' AND v.status <> 'deceased'`;
 
 /** The latest version of each fact a person page header shows, joined on the Person `p`. */
 export const CURRENT_FACTS = `
@@ -278,7 +281,7 @@ export async function listPeople(
               a.village_code AS villageCode, vi.village_number AS villageNumber,
               vv.name AS villageName, a.location_state AS locationState
          FROM registry_person p ${CURRENT_FACTS} ${PRIMARY_DWELLING}
-        WHERE r.status = 'active' AND v.status <> 'deceased' AND ${condition.sql}
+        WHERE ${LIVES_THERE_NOW} AND ${condition.sql}
         ORDER BY i.full_name, p.person_id
         LIMIT ? OFFSET ?`,
     )
@@ -500,7 +503,7 @@ export async function personIdsInVillages(
     .prepare(
       `SELECT p.person_id AS personId
          FROM registry_person p ${CURRENT_FACTS} ${PRIMARY_DWELLING}
-        WHERE r.status = 'active' AND v.status <> 'deceased'
+        WHERE ${LIVES_THERE_NOW}
           AND a.village_code IN (SELECT value FROM json_each(?))
           AND ${condition.sql}
         ORDER BY p.person_id

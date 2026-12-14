@@ -13,13 +13,22 @@ export function todayInThailand(now: number): string {
   return new Date(now + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
 
+/** The calendar date in Thailand of a moment recorded as an ISO timestamp. */
+export function thaiDateOf(instant: string): string {
+  return todayInThailand(Date.parse(instant));
+}
+
 /**
  * When something happened on a calendar date in Thailand, as an Effective Time:
- * now when the date is today, else the start of that day (UTC+7).
+ * now when the date is today, else the start of that day (UTC+7), but never
+ * before `notBefore`, so a fact that follows another never starts ahead of it.
  */
-export function effectiveTimeOn(date: string, now: number): string {
-  if (date === todayInThailand(now)) return new Date(now).toISOString();
-  return new Date(`${date}T00:00:00.000+07:00`).toISOString();
+export function effectiveTimeOn(date: string, now: number, notBefore?: string): string {
+  const time =
+    date === todayInThailand(now)
+      ? new Date(now).toISOString()
+      : new Date(`${date}T00:00:00.000+07:00`).toISOString();
+  return notBefore !== undefined && time < notBefore ? notBefore : time;
 }
 
 export function ageOf(

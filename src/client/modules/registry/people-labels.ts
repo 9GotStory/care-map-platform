@@ -76,6 +76,7 @@ export const REGISTRATION_REFUSAL: RefusalReasons = {
   SERVICE_UNIT_NOT_FOUND: 'ไม่พบหน่วยบริการนี้ในข้อมูลหลัก',
   RESPONSIBLE_UNIT_REQUIRED: 'เลือกหน่วยบริการหลักที่รับผิดชอบ หรือ “ยังไม่มีหน่วยรับผิดชอบ”',
   NOT_YOUR_UNIT: 'บัญชีนี้ลงทะเบียนให้หน่วยนี้ไม่ได้',
+  DWELLING_NOT_FOUND: 'ไม่พบบ้านที่เลือกแล้ว เลือกบ้านอีกครั้ง',
   FORBIDDEN: 'บัญชีนี้ลงทะเบียนให้หน่วยนี้ไม่ได้',
   VALIDATION_ERROR: 'ข้อมูลบางช่องไม่ถูกต้อง',
 };

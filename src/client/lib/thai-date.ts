@@ -69,7 +69,12 @@ export function thaiDate(calendarDate: string): string {
   );
 }
 
+/** The calendar date (YYYY-MM-DD) in Thailand at a moment in milliseconds, such as now. */
+export function thaiCalendarDateAt(moment: number): string {
+  return new Date(moment + THAILAND_OFFSET_MS).toISOString().slice(0, 10);
+}
+
 /** The date in Thailand of a moment recorded as an ISO timestamp, as "13 ธ.ค. 2569". */
 export function thaiDateOfInstant(instant: string): string {
-  return thaiDate(new Date(Date.parse(instant) + THAILAND_OFFSET_MS).toISOString().slice(0, 10));
+  return thaiDate(thaiCalendarDateAt(Date.parse(instant)));
 }

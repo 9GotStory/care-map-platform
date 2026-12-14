@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { PageReadState } from '@/components/shell/page-read-state';
 import { failureCode } from '@/lib/failure-code';
@@ -120,7 +120,7 @@ function PersonHub({
                 <strong>ย้ายที่พักอาศัยแล้ว</strong>
                 <span className="text-sm">
                   {person.responsibleUnit.kind === 'unit'
-                    ? `หน่วยบริการหลักที่รับผิดชอบยังเป็น ${person.responsibleUnit.name} ถ้าหน่วยอื่นควรดูแลต่อ ให้แจ้ง สสอ. เพื่อโอนความรับผิดชอบ`
+                    ? `หน่วยบริการหลักที่รับผิดชอบยังเป็น ${person.responsibleUnit.name} ถ้าหน่วยอื่นควรดูแลต่อ ให้ขอโอนความรับผิดชอบผ่าน สสอ.`
                     : 'ยังไม่มีหน่วยบริการหลักที่รับผิดชอบ สสอ. เป็นผู้กำหนดหน่วย'}
                 </span>
               </>
@@ -181,7 +181,20 @@ function PersonHub({
             <Missing>เลขประจำตัวประชาชนยังไม่บันทึก</Missing>
           )}
         </Section>
-        <Section title="ที่อยู่อาศัย" recorded={person.recorded.dwelling}>
+        <Section
+          title="ที่อยู่อาศัย"
+          recorded={person.recorded.dwelling}
+          action={
+            person.dwelling && (
+              <Link
+                to={`/person/relocation#${handle}`}
+                className={`${linkClass} inline-flex min-h-11 items-center text-sm sm:min-h-0`}
+              >
+                ย้ายที่พักอาศัย
+              </Link>
+            )
+          }
+        >
           {person.dwelling ? (
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <span>
@@ -197,12 +210,9 @@ function PersonHub({
             <Missing>ที่อยู่ยังไม่บันทึก</Missing>
           )}
           {person.dwelling && (
-            <Link
-              to={`/person/relocation#${handle}`}
-              className={`${linkClass} inline-flex min-h-11 items-center sm:min-h-0`}
-            >
-              ย้ายที่พักอาศัย
-            </Link>
+            <p className="text-sm text-mute tabular-nums">
+              อยู่ที่นี่ตั้งแต่ {thaiDate(person.dwelling.residenceFrom)}
+            </p>
           )}
         </Section>
         <Section title="เครือข่ายผู้ดูแล">
@@ -242,10 +252,15 @@ function PersonHub({
 
 /** A saved change, said once in the success colours with a tick (DESIGN.md: OK). */
 function SavedNotice({ children }: { children: ReactNode }) {
+  const notice = useRef<HTMLParagraphElement>(null);
+  // The page opens wherever the form was scrolled to: the keyboard and the view go to what was saved.
+  useEffect(() => notice.current?.focus(), []);
   return (
     <p
+      ref={notice}
+      tabIndex={-1}
       role="status"
-      className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border-[1.5px] border-ok bg-ok-tint px-3 py-2 text-ok-ink"
+      className="flex scroll-mt-4 flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border-[1.5px] border-ok bg-ok-tint px-3 py-2 text-ok-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flood"
     >
       <svg
         aria-hidden="true"
@@ -302,18 +317,24 @@ function ToComplete({ sections }: { sections: readonly string[] }) {
 function Section({
   title,
   recorded,
+  action,
   children,
 }: {
   title: string;
   recorded?: { at: string; by: string | null } | null;
+  /** What can be done to this section, beside its title. */
+  action?: ReactNode;
   children: ReactNode;
 }) {
   const id = useId();
   return (
     <section aria-labelledby={id} className="space-y-1.5 rounded-xl border border-line bg-card p-4">
-      <h2 id={id} className="text-title font-bold">
-        {title}
-      </h2>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+        <h2 id={id} className="text-title font-bold">
+          {title}
+        </h2>
+        {action}
+      </div>
       {children}
       {recorded && (
         <p className="text-label font-medium text-mute tabular-nums">

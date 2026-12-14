@@ -28,7 +28,7 @@ export const DWELLING_NOT_FOUND = {
 export async function settleDwelling(
   c: Context<AppEnv>,
   choice: DwellingChoice,
-): Promise<SettledDwelling | { refusal: Refusal & { target?: string } }> {
+): Promise<SettledDwelling | { refusal: Refusal }> {
   if ('handle' in choice) {
     const dwellingId = await c.var.handles.resolve('dwelling', choice.handle);
     if (!dwellingId || !(await dwellingInReach(c.env.DB, c.var.organizationScope, dwellingId))) {

@@ -19,7 +19,7 @@ import { commitChange } from '../../../platform/transactions';
 import { exists } from '../master-data/master-data-repository';
 import { PERSON_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
 import { ADL_CRITERIA_BY_VERSION, CURRENT_ADL_CRITERIA } from '@shared/modules/adl-criteria';
-import { ageOf, dateOfBirthFrom, effectiveTimeOn, todayInThailand } from './person-age';
+import { ageOf, dateOfBirthFrom, effectiveTimeOn, thaiDateOf, todayInThailand } from './person-age';
 import { createdDwellingStatements, settleDwelling } from './dwelling-choice';
 import {
   currentResidence,
@@ -188,7 +188,7 @@ function detailsView(row: PersonRow, more: PersonDetailsRows, names: Map<string,
       },
       subdistrict: { code: dwelling.subdistrictCode, name: dwelling.subdistrictName },
       // The day the Person began living here, in Thailand.
-      residenceFrom: todayInThailand(Date.parse(dwelling.residenceFrom)),
+      residenceFrom: thaiDateOf(dwelling.residenceFrom),
       // How far to trust the location: its state, and a verified one's accuracy (#17).
       location: { state: dwelling.locationState, accuracyMeters: dwelling.accuracyMeters },
       dataQualityReviews: more.dwellingReviews,
@@ -382,7 +382,7 @@ export const personRoutes = new Hono<AppEnv>()
         });
       }
       // A Residence cannot end before it began.
-      if (relocation.effectiveDate < todayInThailand(Date.parse(residence.effectiveFrom))) {
+      if (relocation.effectiveDate < thaiDateOf(residence.effectiveFrom)) {
         return refuse(c, ACTION.relocate, {
           code: 'BEFORE_CURRENT_RESIDENCE',
           message: 'A Relocation is dated on or after the current Residence began',
@@ -410,7 +410,7 @@ export const personRoutes = new Hono<AppEnv>()
           // The next Residence ends the one before it; the Dwellings themselves do not change.
           residenceStatement(c.env.DB, row.personId, version, dwelling.dwellingId, {
             ...recorded,
-            effectiveFrom: effectiveTimeOn(relocation.effectiveDate, now),
+            effectiveFrom: effectiveTimeOn(relocation.effectiveDate, now, residence.effectiveFrom),
           }),
         ],
         events: [

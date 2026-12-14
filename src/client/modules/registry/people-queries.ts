@@ -21,9 +21,14 @@ export class PeopleRequestError extends Error {
 const unwrap = <R extends { ok: boolean; status: number; json(): Promise<unknown> }>(response: R) =>
   okBody(response, (code) => new PeopleRequestError(code));
 
+/** The roots of the registry's query keys, so a save can invalidate what it changed. */
+export const PEOPLE_KEY = ['people'] as const;
+export const PERSON_KEY = ['person'] as const;
+export const DWELLINGS_KEY = ['dwellings'] as const;
+
 export const peoplePageQueryOptions = (page: number) =>
   queryOptions({
-    queryKey: ['people', page] as const,
+    queryKey: [...PEOPLE_KEY, page] as const,
     retry: false,
     queryFn: async () => unwrap(await peopleClient.index.$get({ query: { page: String(page) } })),
   });
@@ -31,7 +36,7 @@ export const peoplePageQueryOptions = (page: number) =>
 /** A person page, by its session-bound handle; held no longer than it is shown. */
 export const personQueryOptions = (handle: string) =>
   queryOptions({
-    queryKey: ['person', handle] as const,
+    queryKey: [...PERSON_KEY, handle] as const,
     retry: false,
     gcTime: 0,
     queryFn: async () =>
@@ -46,7 +51,7 @@ export type VillageDwelling = InferResponseType<
 /** The Dwellings of a village where someone in scope lives, to choose from (#17). */
 export const villageDwellingsQueryOptions = (village: string) =>
   queryOptions({
-    queryKey: ['dwellings', village] as const,
+    queryKey: [...DWELLINGS_KEY, village] as const,
     retry: false,
     gcTime: 0,
     queryFn: async () =>

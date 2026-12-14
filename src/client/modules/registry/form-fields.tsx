@@ -1,6 +1,7 @@
 import type { MouseEvent, ReactNode, Ref } from 'react';
 import { controlClass } from '@/components/shell/form-controls';
 import { THAI_MONTHS } from '@/lib/thai-date';
+import { choiceOutline } from './choice-style';
 import { focusField } from './focus-field';
 import type { DateDraft } from './registration-draft';
 
@@ -99,13 +100,10 @@ export function Choice<T extends string>({
         {options.map((option) => (
           <label
             key={option.value}
-            className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-lg bg-card px-3 text-control font-semibold text-ink has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-flood sm:min-h-[38px] ${
-              value === option.value
-                ? 'border-[1.5px] border-registry'
-                : error
-                  ? 'border-[1.5px] border-crit'
-                  : 'border border-ctl hover:border-mute'
-            }`}
+            className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-lg bg-card px-3 text-control font-semibold text-ink has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-flood sm:min-h-[38px] ${choiceOutline(
+              value === option.value,
+              error !== undefined,
+            )}`}
           >
             <input
               type="radio"

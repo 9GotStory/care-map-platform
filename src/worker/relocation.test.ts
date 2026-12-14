@@ -234,7 +234,7 @@ function relocate(handle: string, headers: Record<string, string>, body: unknown
   return send('POST', `${REGISTRY}/people/${handle}/relocation`, headers, body);
 }
 
-describe('a Relocation (#1 stories 82, 103)', () => {
+describe('a Relocation (#1 stories 103, 104)', () => {
   it('ends one Residence and begins the next from the Effective Date, leaving the Primary Responsible Unit as it was', async () => {
     const mover = await register(UNIT_A, 'นางสมมติ ย้ายออก', newHouse('20'));
     await register(UNIT_A, 'นายสมมติ อยู่ต่อ', { handle: await dwellingHandle('20', UNIT_A) });
@@ -392,5 +392,21 @@ describe('a Relocation is recorded and announced (ADR-0013, ADR-0029)', () => {
     const houses = (await dwellingsIn(WEST_VILLAGE, UNIT_A)).map((d) => d.houseNumber);
     expect(houses).toContain('51');
     expect(houses).not.toContain('50');
+  });
+});
+
+describe('the houses of a village, in order', () => {
+  it('sorts house numbers as staff count them, so 4 comes before 10', async () => {
+    await register(UNIT_A, 'นายสมมติ บ้านสิบเอ็ด', newHouse('11', OTHER_WEST_VILLAGE));
+    await register(UNIT_A, 'นายสมมติ บ้านสี่', newHouse('4', OTHER_WEST_VILLAGE));
+    await register(UNIT_A, 'นายสมมติ บ้านสี่ทับหนึ่ง', newHouse('4/1', OTHER_WEST_VILLAGE));
+
+    const houses = (await dwellingsIn(OTHER_WEST_VILLAGE, UNIT_A)).map((d) => d.houseNumber);
+
+    expect(houses.filter((house) => ['4', '4/1', '11'].includes(house))).toEqual([
+      '4',
+      '4/1',
+      '11',
+    ]);
   });
 });
