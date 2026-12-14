@@ -1,5 +1,6 @@
 import { calendarDateOf, ceYearOf } from '@/lib/thai-date';
 import type {
+  DeviceFix,
   NoNationalIdReason,
   RecordedAgeSource,
   RegisterPerson,
@@ -32,6 +33,8 @@ export interface Draft {
   recordedAgeSource: RecordedAgeSource | '';
   noNumberReason: NoNationalIdReason | '';
   houseNumber: string;
+  /** The position taken from this device at the house, if one was (#17). */
+  deviceLocation: DeviceFix | null;
   subdistrictCode: string;
   villageCode: string;
   adlScore: string;
@@ -50,6 +53,7 @@ export const EMPTY_DRAFT: Draft = {
   recordedAgeSource: '',
   noNumberReason: '',
   houseNumber: '',
+  deviceLocation: null,
   subdistrictCode: '',
   villageCode: '',
   adlScore: '',
@@ -184,7 +188,13 @@ export function registrationOf(
             ? { precision: 'year', year: ceYearOf(birthYear) }
             : { precision: 'unknown' },
       ...(recordedAge ? { recordedAge } : {}),
-      dwelling: { houseNumber, villageCode },
+      dwelling: {
+        houseNumber,
+        villageCode,
+        ...(draft.deviceLocation && {
+          location: { state: 'verified' as const, ...draft.deviceLocation },
+        }),
+      },
       nationalId: { answer: 'reason', reason: noNumberReason },
       adl: { totalScore: adlScore, carriedOutOn },
       ...(choosesUnit

@@ -19,7 +19,9 @@ import { exists } from '../master-data/master-data-repository';
 import { PERSON_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
 import { ADL_CRITERIA_BY_VERSION, CURRENT_ADL_CRITERIA } from '@shared/modules/adl-criteria';
 import { ageOf, dateOfBirthFrom, todayInThailand } from './person-age';
+import { villageCheckStatements } from './village-check';
 import {
+  FIRST_ADDRESS_VERSION,
   findPerson,
   listPeople,
   personDetails,
@@ -182,7 +184,9 @@ function detailsView(row: PersonRow, more: PersonDetailsRows, names: Map<string,
         name: dwelling.villageName,
       },
       subdistrict: { code: dwelling.subdistrictCode, name: dwelling.subdistrictName },
-      location: dwelling.locationState,
+      // How far to trust the location: its state, and a verified one's accuracy (#17).
+      location: { state: dwelling.locationState, accuracyMeters: dwelling.accuracyMeters },
+      dataQualityReviews: more.dwellingReviews,
     },
     nationalId: more.nationalId && {
       answer: 'reason' as const,
@@ -251,21 +255,36 @@ export const personRoutes = new Hono<AppEnv>()
         });
       }
       const personId = c.var.newId();
+      const dwellingId = c.var.newId();
+      const recorded = {
+        at: new Date(c.var.now()).toISOString(),
+        by: c.var.account.userId,
+        source: 'registration',
+      };
       await commitChange(c.env.DB, {
-        changes: registrationStatements(c.env.DB, {
-          personId,
-          dwellingId: c.var.newId(),
-          assessmentId: c.var.newId(),
-          person,
-          serviceUnitId,
-          criteriaVersion: CURRENT_ADL_CRITERIA.version,
-          vulnerabilityGroup: level,
-          recorded: {
-            at: new Date(c.var.now()).toISOString(),
-            by: c.var.account.userId,
-            source: 'registration',
-          },
-        }),
+        changes: [
+          ...registrationStatements(c.env.DB, {
+            personId,
+            dwellingId,
+            assessmentId: c.var.newId(),
+            person,
+            serviceUnitId,
+            criteriaVersion: CURRENT_ADL_CRITERIA.version,
+            vulnerabilityGroup: level,
+            recorded,
+          }),
+          ...villageCheckStatements(
+            c.env.DB,
+            c.var.configuration.subdistrictBoundaries,
+            {
+              id: dwellingId,
+              addressVersion: FIRST_ADDRESS_VERSION,
+              villageCode: person.dwelling.villageCode,
+              location: person.dwelling.location,
+            },
+            { itemId: c.var.newId(), at: recorded.at, by: recorded.by },
+          ),
+        ],
         events: [
           c.var.outbox.event({
             ...PERSON_REGISTERED,
@@ -312,6 +331,8 @@ export const personRoutes = new Hono<AppEnv>()
             villageNumber: row.villageNumber,
             name: row.villageName,
           },
+          // A Dwelling with no location stays in the list, marked (#1 story 70).
+          location: row.locationState,
         })),
       );
       c.header('Cache-Control', 'no-store');

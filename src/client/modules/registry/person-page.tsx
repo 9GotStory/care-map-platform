@@ -8,10 +8,11 @@ import { DataQualityTag, NotRecorded } from '@/components/shell/data-quality-tag
 import { linkClass } from '@/components/shell/form-controls';
 import { beYearOf, thaiDate, thaiDateOfInstant } from '@/lib/thai-date';
 import { useDocumentTitle } from '@/lib/use-document-title';
-import type { LocationState, PersonSection } from '@shared/schemas/person';
+import type { PersonSection } from '@shared/schemas/person';
 import { AgeText } from './person-age';
 import {
   DEPENDENCY_LEVEL_LABEL,
+  DWELLING_REVIEW_LABEL,
   NO_NATIONAL_ID_REASON_LABEL,
   NUMBER_STILL_TO_COMPLETE,
   PERSON_SECTION_LABEL,
@@ -22,11 +23,18 @@ import {
 } from './people-labels';
 import { personQueryOptions, type PersonView } from './people-queries';
 
-const LOCATION_LABEL: Record<LocationState, ReactNode> = {
-  none: <DataQualityTag>ไม่มีพิกัด</DataQualityTag>,
-  unverified: <DataQualityTag>พิกัดยังไม่ยืนยัน</DataQualityTag>,
-  verified: <span className="text-sm text-mute">ยืนยันพิกัดแล้ว</span>,
-};
+/** How far to trust a Dwelling's location (#17): a verified one with the accuracy the device reported. */
+function LocationText({ location }: { location: NonNullable<PersonView['dwelling']>['location'] }) {
+  if (location.state === 'none') return <DataQualityTag>ไม่มีพิกัด</DataQualityTag>;
+  if (location.state === 'unverified') return <DataQualityTag>พิกัดยังไม่ยืนยัน</DataQualityTag>;
+  return (
+    <span className="text-sm text-mute tabular-nums">
+      {location.accuracyMeters === null
+        ? 'ยืนยันพิกัดแล้ว'
+        : `ยืนยันพิกัดแล้ว ±${Math.round(location.accuracyMeters)} ม.`}
+    </span>
+  );
+}
 
 /**
  * The person page (#12; information architecture §5): the hub that summarises
@@ -166,7 +174,10 @@ function PersonHub({ person, justRegistered }: { person: PersonView; justRegiste
                 {person.dwelling.houseNumber} {person.dwelling.village.name} ม.
                 {person.dwelling.village.villageNumber} ต.{person.dwelling.subdistrict.name}
               </span>
-              {LOCATION_LABEL[person.dwelling.location]}
+              <LocationText location={person.dwelling.location} />
+              {person.dwelling.dataQualityReviews.map((review) => (
+                <DataQualityTag key={review}>{DWELLING_REVIEW_LABEL[review]}</DataQualityTag>
+              ))}
             </p>
           ) : (
             <Missing>ที่อยู่ยังไม่บันทึก</Missing>

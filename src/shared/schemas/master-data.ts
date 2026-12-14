@@ -18,6 +18,9 @@ export const renameSchema = z.object({ name: nameSchema }).strict();
 /** A village's eight-digit code: its subdistrict's code and its two-digit number. */
 export const villageCodeSchema = z.string().regex(/^\d{8}$/);
 
+/** The subdistrict a village is in: its code starts with the subdistrict's (#9, migration 0007). */
+export const subdistrictCodeOf = (villageCode: string): string => villageCode.slice(0, 6);
+
 /** Adding a village (หมู่บ้าน) to a subdistrict, by its number (หมู่ที่) there. */
 export const addVillageSchema = z
   .object({

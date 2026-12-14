@@ -4,11 +4,28 @@ import { readConfiguration } from './configuration';
 /** A Real-Data Gate declaration that names both approvals ADR-0034 requires. */
 const GATE_PASSED = 'legal-and-privacy=ADR-0035; production-readiness=PRS-001';
 
+/** A synthetic square subdistrict in open sea off 0°N 0°E, far from any real place. */
+const square = (west: number) => [
+  [
+    [
+      [west, 0],
+      [west + 0.1, 0],
+      [west + 0.1, 0.1],
+      [west, 0.1],
+      [west, 0],
+    ],
+  ],
+];
+
+/** Synthetic boundaries for two subdistricts of the synthetic district 9901. */
+const BOUNDARIES = JSON.stringify({ '990101': square(0), '990102': square(0.1) });
+
 /** A synthetic Geographic Scope that is not Song district (BEH-058). */
 const SCOPE = {
   GEOGRAPHIC_SCOPE_PROVINCE: '99',
   GEOGRAPHIC_SCOPE_DISTRICT: '9901',
   HANDLE_SECRET: 'synthetic-test-handle-secret-not-for-deployment',
+  SUBDISTRICT_BOUNDARIES: BOUNDARIES,
 };
 
 /** A remote deployment's settings, as wrangler.jsonc gives them, with the label setting to vary. */
@@ -24,7 +41,7 @@ function remote(appEnv: string, vars: Record<string, string> = {}) {
 }
 
 /** A local run's settings, with the test authentication adapter. */
-function local(vars: Record<string, string> = {}) {
+function local(vars: Record<string, string | undefined> = {}) {
   return { APP_ENV: 'local', AUTH_MODE: 'test', ...SCOPE, ...vars };
 }
 
@@ -99,5 +116,55 @@ describe('the Synthetic Data label (BEH-071)', () => {
       );
       expect(read).toMatchObject({ configuration: { syntheticDataLabel: true } });
     });
+  });
+});
+
+describe('the subdistrict boundaries a village is checked against (#17)', () => {
+  it('reads the subdistrict boundaries of the Geographic Scope', () => {
+    const read = readConfiguration(local());
+    expect(read).toMatchObject({
+      configuration: { subdistrictBoundaries: { '990101': square(0), '990102': square(0.1) } },
+    });
+  });
+
+  it.each([
+    ['missing', undefined],
+    ['still a placeholder', 'REPLACE_WITH_SUBDISTRICT_BOUNDARIES'],
+    ['not JSON', '{"990101": '],
+    ['empty', '{}'],
+    ['for a subdistrict outside the district', JSON.stringify({ '990201': square(0) })],
+    [
+      'with a ring that does not close',
+      JSON.stringify({
+        '990101': [
+          [
+            [
+              [0, 0],
+              [0.1, 0],
+              [0.1, 0.1],
+              [0, 0.1],
+            ],
+          ],
+        ],
+      }),
+    ],
+    [
+      'with a latitude past the pole',
+      JSON.stringify({
+        '990101': [
+          [
+            [
+              [0, 0],
+              [0.1, 0],
+              [0.1, 91],
+              [0, 0],
+            ],
+          ],
+        ],
+      }),
+    ],
+  ])('refuses SUBDISTRICT_BOUNDARIES %s', (_, value) => {
+    const read = readConfiguration(local({ SUBDISTRICT_BOUNDARIES: value }));
+    expect(read).toEqual({ problem: expect.stringContaining('SUBDISTRICT_BOUNDARIES') });
   });
 });

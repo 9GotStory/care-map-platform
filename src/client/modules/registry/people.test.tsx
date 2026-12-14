@@ -48,6 +48,7 @@ const PAGE_ONE = {
       age: { years: 78, basis: 'year' },
       responsibleUnit: { kind: 'unit', serviceUnitId: 'SU-SYN-01', name: 'รพ.สต.ทดสอบหนึ่ง' },
       village: { code: '99010101', villageNumber: 1, name: 'บ้านทดสอบเหนือ' },
+      location: 'verified',
     },
     {
       handle: 'handle-two',
@@ -55,6 +56,7 @@ const PAGE_ONE = {
       age: null,
       responsibleUnit: { kind: 'unassigned' },
       village: { code: '99010102', villageNumber: 2, name: 'บ้านทดสอบใต้' },
+      location: 'none',
     },
   ],
   page: 1,
@@ -84,7 +86,8 @@ const PERSON = {
     houseNumber: '12/1',
     village: { code: '99010101', villageNumber: 1, name: 'บ้านทดสอบเหนือ' },
     subdistrict: { code: '990101', name: 'ตำบลสมมติหนึ่ง' },
-    location: 'none',
+    location: { state: 'none', accuracyMeters: null },
+    dataQualityReviews: [],
   },
   nationalId: { answer: 'reason', reason: 'no_card' },
   recorded: {
@@ -517,4 +520,181 @@ describe('the person page (#12)', () => {
       '/people',
     );
   });
+});
+
+/** Fakes the browser's geolocation: one answer to every request for the position. */
+function fakeGeolocation(
+  answer:
+    { coords: { latitude: number; longitude: number; accuracy: number } } | { code: 1 | 2 | 3 },
+) {
+  const getCurrentPosition = vi.fn(
+    (success: PositionCallback, failure?: PositionErrorCallback | null) => {
+      if ('coords' in answer) success(answer as unknown as GeolocationPosition);
+      else failure?.({ ...answer, message: '', PERMISSION_DENIED: 1 } as GeolocationPositionError);
+    },
+  );
+  Object.defineProperty(navigator, 'geolocation', {
+    configurable: true,
+    value: { getCurrentPosition },
+  });
+  return getCurrentPosition;
+}
+
+describe('a Dwelling location (#17)', () => {
+  it('keeps a row whose Dwelling has no location in the list, marked as having none', async () => {
+    serve(UNIT_STAFF_ME);
+    renderAt('/people');
+
+    const rows = within(await screen.findByRole('table')).getAllByRole('row');
+    expect(within(rows[2]!).getByText('ไม่มีพิกัด')).toBeVisible();
+    expect(within(rows[1]!).queryByText('ไม่มีพิกัด')).toBeNull();
+  });
+
+  it('shows how far to trust a verified location, and a village sent to Data Quality Review', async () => {
+    serve(UNIT_STAFF_ME, (call) =>
+      call.path.endsWith('/handle-one')
+        ? Response.json({
+            person: {
+              ...PERSON,
+              dwelling: {
+                ...PERSON.dwelling,
+                location: { state: 'verified', accuracyMeters: 12.4 },
+                dataQualityReviews: ['village_location_mismatch'],
+              },
+            },
+          })
+        : undefined,
+    );
+    renderAt('/person#handle-one');
+
+    const dwelling = await screen.findByRole('region', { name: 'ที่อยู่อาศัย' });
+    expect(within(dwelling).getByText('ยืนยันพิกัดแล้ว ±12 ม.')).toBeVisible();
+    expect(within(dwelling).getByText('หมู่บ้านไม่ตรงกับพิกัด รอ สสอ. ทบทวน')).toBeVisible();
+  });
+
+  it('records the location taken from this device as verified, sent only to Care Map', async () => {
+    const calls = serve(UNIT_STAFF_ME);
+    fakeGeolocation({ coords: { latitude: 0.05, longitude: 0.04, accuracy: 12.4 } });
+    renderAt('/people/new');
+    const user = await fillMinimum();
+
+    await user.click(screen.getByRole('button', { name: 'ใช้ตำแหน่งจากเครื่องนี้' }));
+    expect(await screen.findByText('พิกัดยืนยันจากเครื่องนี้ คลาดเคลื่อนประมาณ ±12 ม.')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'บันทึกการลงทะเบียน' }));
+
+    await screen.findByText('ลงทะเบียนแล้ว');
+    const post = calls.find((call) => call.method === 'POST');
+    expect(post?.body).toEqual({
+      ...MINIMUM_BODY,
+      dwelling: {
+        ...MINIMUM_BODY.dwelling,
+        location: { state: 'verified', latitude: 0.05, longitude: 0.04, accuracyMeters: 12.4 },
+      },
+    });
+    // The position goes to Care Map's own API and nowhere else (ADR-0031).
+    const sentTo = vi
+      .mocked(fetch)
+      .mock.calls.map(
+        ([input]) =>
+          new URL(String(input instanceof Request ? input.url : input), 'https://caremap.test'),
+      );
+    expect(
+      sentTo.every(
+        (url) => url.origin === 'https://caremap.test' && url.pathname.startsWith('/api/'),
+      ),
+    ).toBe(true);
+  });
+
+  it('keeps the focus on the button while it looks for the position, and asks only once', async () => {
+    serve(UNIT_STAFF_ME);
+    // A position that never comes.
+    const asked = vi.fn();
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: { getCurrentPosition: asked },
+    });
+    renderAt('/people/new');
+    const user = await fillMinimum();
+
+    await user.click(screen.getByRole('button', { name: 'ใช้ตำแหน่งจากเครื่องนี้' }));
+    const locating = screen.getByRole('button', { name: 'กำลังหาตำแหน่ง…' });
+    expect(locating).toHaveFocus();
+    expect(screen.getByText('กำลังหาตำแหน่ง อาจใช้เวลาถึง 20 วินาที')).toBeVisible();
+    expect(locating).toHaveAttribute('aria-disabled', 'true');
+    await user.click(locating);
+    expect(asked).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers the control as the house's optional location, described by what it does", async () => {
+    serve(UNIT_STAFF_ME);
+    renderAt('/people/new');
+
+    const group = await screen.findByRole('group', { name: 'พิกัดบ้าน (ไม่บังคับ)' });
+    expect(
+      within(group).getByRole('button', { name: 'ใช้ตำแหน่งจากเครื่องนี้' }),
+    ).toHaveAccessibleDescription('กดเมื่ออยู่ที่บ้านหลังนี้ ตำแหน่งส่งไปที่ Care Map เท่านั้น ไม่มีพิกัดก็บันทึกได้');
+  });
+
+  it('keeps the keyboard on the next control after a fix comes and after it is dropped', async () => {
+    serve(UNIT_STAFF_ME);
+    fakeGeolocation({ coords: { latitude: 0.05, longitude: 0.04, accuracy: 9 } });
+    renderAt('/people/new');
+    const user = await fillMinimum();
+
+    await user.click(screen.getByRole('button', { name: 'ใช้ตำแหน่งจากเครื่องนี้' }));
+    expect(await screen.findByRole('button', { name: 'ไม่ใช้ตำแหน่งนี้' })).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: 'ไม่ใช้ตำแหน่งนี้' }));
+    expect(screen.getByRole('button', { name: 'ใช้ตำแหน่งจากเครื่องนี้' })).toHaveFocus();
+  });
+
+  it('does not take a fix coarser than 100 metres, and says so', async () => {
+    const calls = serve(UNIT_STAFF_ME);
+    fakeGeolocation({ coords: { latitude: 0.05, longitude: 0.04, accuracy: 1500 } });
+    renderAt('/people/new');
+    const user = await fillMinimum();
+
+    await user.click(screen.getByRole('button', { name: 'ใช้ตำแหน่งจากเครื่องนี้' }));
+    expect(
+      await screen.findByText('ตำแหน่งหยาบเกินไป คลาดเคลื่อน ±1,500 ม. ลองอีกครั้งกลางแจ้ง ไม่มีพิกัดก็บันทึกได้'),
+    ).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'บันทึกการลงทะเบียน' }));
+
+    await screen.findByText('ลงทะเบียนแล้ว');
+    expect(calls.find((call) => call.method === 'POST')?.body).toEqual(MINIMUM_BODY);
+  });
+
+  it('lets a location taken in the wrong place be dropped before saving', async () => {
+    const calls = serve(UNIT_STAFF_ME);
+    fakeGeolocation({ coords: { latitude: 0.05, longitude: 0.04, accuracy: 30 } });
+    renderAt('/people/new');
+    const user = await fillMinimum();
+
+    await user.click(screen.getByRole('button', { name: 'ใช้ตำแหน่งจากเครื่องนี้' }));
+    await user.click(await screen.findByRole('button', { name: 'ไม่ใช้ตำแหน่งนี้' }));
+    await user.click(screen.getByRole('button', { name: 'บันทึกการลงทะเบียน' }));
+
+    await screen.findByText('ลงทะเบียนแล้ว');
+    expect(calls.find((call) => call.method === 'POST')?.body).toEqual(MINIMUM_BODY);
+  });
+
+  it.each([
+    [1, 'เครื่องนี้ไม่อนุญาตให้ใช้ตำแหน่ง เปิดสิทธิ์ตำแหน่งให้เว็บนี้ในการตั้งค่าเบราว์เซอร์ แล้วกดอีกครั้ง ไม่มีพิกัดก็บันทึกได้'],
+    [2, 'หาตำแหน่งไม่ได้ในตอนนี้ ลองอีกครั้งกลางแจ้ง ไม่มีพิกัดก็บันทึกได้'],
+    [3, 'หาตำแหน่งไม่ได้ในตอนนี้ ลองอีกครั้งกลางแจ้ง ไม่มีพิกัดก็บันทึกได้'],
+  ] as const)(
+    'states plainly why no position came (code %i), and still saves',
+    async (code, said) => {
+      const calls = serve(UNIT_STAFF_ME);
+      fakeGeolocation({ code });
+      renderAt('/people/new');
+      const user = await fillMinimum();
+
+      await user.click(screen.getByRole('button', { name: 'ใช้ตำแหน่งจากเครื่องนี้' }));
+      expect(await screen.findByText(said)).toBeVisible();
+      await user.click(screen.getByRole('button', { name: 'บันทึกการลงทะเบียน' }));
+
+      await screen.findByText('ลงทะเบียนแล้ว');
+      expect(calls.find((call) => call.method === 'POST')?.body).toEqual(MINIMUM_BODY);
+    },
+  );
 });

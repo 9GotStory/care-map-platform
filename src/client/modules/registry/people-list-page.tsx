@@ -110,7 +110,16 @@ export function PeopleListPage() {
                     <span aria-hidden="true" className="sm:hidden">
                       {' · '}
                     </span>
-                    {person.village.name} ม.{person.village.villageNumber}
+                    <span>
+                      {person.village.name} ม.{person.village.villageNumber}
+                    </span>
+                    {/* The list works without the map: no location is marked, never dropped (#17). */}
+                    {person.location === 'none' && (
+                      <>
+                        {' '}
+                        <DataQualityTag>ไม่มีพิกัด</DataQualityTag>
+                      </>
+                    )}
                   </td>
                   {showsUnit && (
                     <td className="px-4 py-[9px] text-body max-sm:mt-1 max-sm:block max-sm:p-0 max-sm:text-sm">

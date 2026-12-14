@@ -36,6 +36,44 @@ export type VitalStatus = (typeof VITAL_STATUSES)[number];
 export const LOCATION_STATES = ['none', 'unverified', 'verified'] as const;
 export type LocationState = (typeof LOCATION_STATES)[number];
 
+/**
+ * The coarsest fix recorded as verified, in metres (Product Owner, 2026-12-14):
+ * provisional until a health officer sets it. A coarser fix is not taken.
+ */
+export const MAX_VERIFIED_ACCURACY_METERS = 100;
+
+const latitude = z.number().min(-90).max(90);
+const longitude = z.number().min(-180).max(180);
+
+/**
+ * A Dwelling's location and how far to trust it (#1 story 83): taken from the
+ * device at the house (verified, with the accuracy the device reported), a pin
+ * placed on a map (unverified), or none. It goes only to Care Map's server (ADR-0031).
+ */
+export const dwellingLocationSchema = z.discriminatedUnion('state', [
+  z
+    .object({
+      state: z.literal('verified'),
+      latitude,
+      longitude,
+      accuracyMeters: z.number().positive().max(MAX_VERIFIED_ACCURACY_METERS),
+    })
+    .strict(),
+  z.object({ state: z.literal('unverified'), latitude, longitude }).strict(),
+  z.object({ state: z.literal('none') }).strict(),
+]);
+export type DwellingLocation = z.infer<typeof dwellingLocationSchema>;
+
+/** A location the device reported at the house: the verified kind, before it is stated as one. */
+export type DeviceFix = Omit<Extract<DwellingLocation, { state: 'verified' }>, 'state'>;
+
+/** Where a location puts the Dwelling, or nothing when it has none (left out, or stated as none). */
+export function positionOf(
+  location: DwellingLocation | undefined,
+): { latitude: number; longitude: number } | undefined {
+  return location === undefined || location.state === 'none' ? undefined : location;
+}
+
 /** Who stated a Recorded Age. */
 export const RECORDED_AGE_SOURCES = ['the_person', 'a_relative', 'a_document'] as const;
 export type RecordedAgeSource = (typeof RECORDED_AGE_SOURCES)[number];
@@ -88,6 +126,8 @@ export const registerPersonSchema = z
       .object({
         houseNumber: z.string().trim().min(1).max(30),
         villageCode: villageCodeSchema,
+        /** Left out, there is no location yet: it may come later (brief decision 4). */
+        location: dwellingLocationSchema.optional(),
       })
       .strict(),
     nationalId: z

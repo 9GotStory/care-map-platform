@@ -7,6 +7,7 @@ import type {
   Sex,
   VitalStatus,
 } from '@shared/schemas/person';
+import type { DataQualityItemType } from '@shared/schemas/data-quality';
 import type { RefusalReasons } from '@/lib/failure-code';
 
 /** Thai labels for the registry's declared lists (#12); provisional until the PO confirms them (#104). */
@@ -77,4 +78,9 @@ export const REGISTRATION_REFUSAL: RefusalReasons = {
   NOT_YOUR_UNIT: 'บัญชีนี้ลงทะเบียนให้หน่วยนี้ไม่ได้',
   FORBIDDEN: 'บัญชีนี้ลงทะเบียนให้หน่วยนี้ไม่ได้',
   VALIDATION_ERROR: 'ข้อมูลบางช่องไม่ถูกต้อง',
+};
+
+/** What each open Data Quality Review item about a Dwelling says; the office decides it (#55). */
+export const DWELLING_REVIEW_LABEL: Record<DataQualityItemType, string> = {
+  village_location_mismatch: 'หมู่บ้านไม่ตรงกับพิกัด รอ สสอ. ทบทวน',
 };

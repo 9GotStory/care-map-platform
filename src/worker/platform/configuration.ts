@@ -1,5 +1,9 @@
 import { parseIdentity } from './authentication/test-adapter';
 import type { VerifiedIdentity } from './authentication/verified-identity';
+import {
+  readSubdistrictBoundaries,
+  type SubdistrictBoundaries,
+} from './geography/subdistrict-boundaries';
 
 export type AuthConfiguration =
   | { mode: 'test'; defaultIdentity?: VerifiedIdentity }
@@ -17,6 +21,8 @@ export interface PlatformConfiguration {
   appEnv: string;
   auth: AuthConfiguration;
   geographicScope: GeographicScope;
+  /** The boundary of each subdistrict of the Geographic Scope, a village is checked against (#17). */
+  subdistrictBoundaries: SubdistrictBoundaries;
   /** The secret session-bound handles are sealed with (#12); a deployment secret, never a var. */
   handleSecret: string;
   /** On unless a production deployment past the Real-Data Gate turns it off (ADR-0039, BEH-071). */
@@ -38,6 +44,12 @@ export function readConfiguration(
   const scope = readGeographicScope(env);
   if ('problem' in scope) return scope;
   const { geographicScope } = scope;
+  const boundaries = readSubdistrictBoundaries(
+    env.SUBDISTRICT_BOUNDARIES,
+    geographicScope.district,
+  );
+  if ('problem' in boundaries) return boundaries;
+  const { subdistrictBoundaries } = boundaries;
   const handleSecret = text(env.HANDLE_SECRET);
   if (!handleSecret || handleSecret.length < MIN_HANDLE_SECRET_LENGTH) {
     return {
@@ -54,6 +66,7 @@ export function readConfiguration(
         appEnv,
         syntheticDataLabel,
         geographicScope,
+        subdistrictBoundaries,
         handleSecret,
         auth: { mode: 'test', defaultIdentity: parseIdentity(text(env.TEST_IDENTITY)) },
       },
@@ -70,6 +83,7 @@ export function readConfiguration(
         appEnv,
         syntheticDataLabel,
         geographicScope,
+        subdistrictBoundaries,
         handleSecret,
         auth: { mode: 'access', teamDomain, audience },
       },

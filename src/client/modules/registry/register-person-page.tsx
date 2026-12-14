@@ -20,6 +20,7 @@ import {
   type NoNationalIdReason,
   type RecordedAgeSource,
 } from '@shared/schemas/person';
+import { DeviceLocation } from './device-location';
 import { Choice, DateFields, Field, invalidControl, Part } from './form-fields';
 import {
   DEPENDENCY_LEVEL_LABEL,
@@ -295,7 +296,10 @@ export function RegisterPersonPage() {
 
           <Part title="ที่อยู่อาศัย">
             <AddressFields draft={draft} options={options.data} set={set} errorOf={errorOf} />
-            <p className="text-sm text-mute">พิกัดของบ้านเพิ่มได้ภายหลังจากหน้าบุคคล</p>
+            <DeviceLocation
+              value={draft.deviceLocation}
+              onChange={(fix) => set('deviceLocation', fix)}
+            />
           </Part>
 
           <Part title="การประเมิน ADL">
