@@ -38,3 +38,10 @@ export const REGISTRY_DWELLINGS_PATH = '/dwellings';
  * causes a Transfer (ADR-0007).
  */
 export const PERSON_RELOCATED = { eventType: 'registry.person-relocated', schemaVersion: 1 };
+
+/**
+ * The Domain Event written with every Dwelling Correction: the Dwelling ID as the
+ * aggregate, the address version it writes as the version, and nothing else. It
+ * may prompt a review of what was assessed at the Dwelling (ADR-0023).
+ */
+export const DWELLING_CORRECTED = { eventType: 'registry.dwelling-corrected', schemaVersion: 1 };

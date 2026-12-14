@@ -181,6 +181,7 @@ describe('choosing an existing Dwelling (#1 story 81)', () => {
 });
 
 interface PersonDwelling {
+  handle: string;
   houseNumber: string;
   village: { code: string };
 }
@@ -211,7 +212,14 @@ describe('one house is one place (#1 story 81)', () => {
 
     const second = await register(UNIT_A, 'นางสมมติ ร่วมบ้าน', { handle: shared });
 
-    expect(await dwellingOf(second, UNIT_A)).toEqual(await dwellingOf(first, UNIT_A));
+    // Each read gives the Dwelling a new session-bound handle; the house itself is the same.
+    const withoutHandle = ({ handle, ...house }: PersonDwelling) => {
+      expect(handle).not.toBe('');
+      return house;
+    };
+    expect(withoutHandle(await dwellingOf(second, UNIT_A))).toEqual(
+      withoutHandle(await dwellingOf(first, UNIT_A)),
+    );
     const house = (await dwellingsIn(WEST_VILLAGE, UNIT_A)).filter((d) => d.houseNumber === '10');
     expect(house.map((dwelling) => dwelling.residents)).toEqual([
       ['นางสมมติ ร่วมบ้าน', 'นายสมมติ เจ้าบ้าน'],

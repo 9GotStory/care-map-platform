@@ -1,6 +1,7 @@
 import { REGISTRY_MODULE } from '@shared/modules/registry';
 import type { Role } from '@shared/schemas/access';
 import type { FrontendModuleManifest } from '../manifest';
+import { CorrectDwellingPage } from './correct-dwelling-page';
 import { MasterDataPage } from './master-data-page';
 import { PeopleListPage } from './people-list-page';
 import { PersonPage } from './person-page';
@@ -22,6 +23,7 @@ export const registryFrontend: FrontendModuleManifest = {
     { path: '/people/new', element: <RegisterPersonPage />, roles: PEOPLE_ROLES },
     { path: '/person', element: <PersonPage />, roles: PEOPLE_ROLES },
     { path: '/person/relocation', element: <RelocatePersonPage />, roles: PEOPLE_ROLES },
+    { path: '/person/dwelling-correction', element: <CorrectDwellingPage />, roles: PEOPLE_ROLES },
     { path: '/master-data', element: <MasterDataPage />, roles: ['system_administrator'] },
   ],
   // Service Unit Staff start the day on their unit's people (information architecture §2).

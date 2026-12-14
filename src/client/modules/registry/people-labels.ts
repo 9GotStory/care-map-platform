@@ -93,6 +93,16 @@ export const RELOCATION_REFUSAL: RefusalReasons = {
   VALIDATION_ERROR: 'ข้อมูลบางช่องไม่ถูกต้อง',
 };
 
+/** Why a Dwelling Correction was refused, as the one save-failure message says it. */
+export const DWELLING_CORRECTION_REFUSAL: RefusalReasons = {
+  RESIDENTS_CHANGED: 'มีคนย้ายเข้าหรือออกจากบ้านหลังนี้หลังจากเปิดหน้านี้ เปิดหน้านี้ใหม่เพื่อดูรายชื่อล่าสุดก่อนแก้ไข',
+  NOTHING_CHANGED: 'ข้อมูลที่กรอกยังเหมือนที่บันทึกไว้ทุกอย่าง',
+  VILLAGE_NOT_FOUND: 'ไม่พบหมู่บ้านนี้ในข้อมูลหลัก',
+  DWELLING_NOT_FOUND: 'เปิดบ้านหลังนี้ไม่ได้แล้ว',
+  FORBIDDEN: 'บัญชีนี้แก้ไขข้อมูลบ้านหลังนี้ไม่ได้',
+  VALIDATION_ERROR: 'ข้อมูลบางช่องไม่ถูกต้อง',
+};
+
 /** What each open Data Quality Review item about a Dwelling says; the office decides it (#55). */
 export const DWELLING_REVIEW_LABEL: Record<DataQualityItemType, string> = {
   village_location_mismatch: 'หมู่บ้านไม่ตรงกับพิกัด รอ สสอ. ทบทวน',

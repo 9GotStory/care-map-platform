@@ -95,6 +95,17 @@ export const dwellingChoiceSchema = z.union([
 ]);
 export type DwellingChoice = z.infer<typeof dwellingChoiceSchema>;
 
+/**
+ * A Dwelling Correction (#1 story 105): the address as it should have been
+ * recorded, and the residents it was confirmed for, as the opaque `residentsSeen`
+ * the Dwelling was read with, so nobody is moved by surprise. A location left out
+ * stays as it was; stated, it replaces it, and `none` removes a wrong one.
+ */
+export const dwellingCorrectionSchema = newDwellingSchema
+  .extend({ residentsSeen: z.string().min(1).max(100) })
+  .strict();
+export type DwellingCorrection = z.infer<typeof dwellingCorrectionSchema>;
+
 /** Who stated a Recorded Age. */
 export const RECORDED_AGE_SOURCES = ['the_person', 'a_relative', 'a_document'] as const;
 export type RecordedAgeSource = (typeof RECORDED_AGE_SOURCES)[number];

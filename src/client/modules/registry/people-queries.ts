@@ -1,6 +1,6 @@
 import { queryOptions } from '@tanstack/react-query';
 import type { InferResponseType } from 'hono/client';
-import type { RegisterPerson, Relocation } from '@shared/schemas/person';
+import type { DwellingCorrection, RegisterPerson, Relocation } from '@shared/schemas/person';
 import { dwellingsClient, okBody, peopleClient, registrationOptionsClient } from '@/lib/api';
 
 export type PeoplePage = InferResponseType<(typeof peopleClient)['index']['$get'], 200>;
@@ -58,6 +58,21 @@ export const villageDwellingsQueryOptions = (village: string) =>
       (await unwrap(await dwellingsClient.index.$get({ query: { village } }))).dwellings,
   });
 
+export type DwellingView = InferResponseType<
+  (typeof dwellingsClient)[':handle']['$get'],
+  200
+>['dwelling'];
+
+/** A Dwelling as its correction shows it: the address and who lives there (#17). */
+export const dwellingQueryOptions = (handle: string) =>
+  queryOptions({
+    queryKey: [...DWELLINGS_KEY, 'one', handle] as const,
+    retry: false,
+    gcTime: 0,
+    queryFn: async () =>
+      (await unwrap(await dwellingsClient[':handle'].$get({ param: { handle } }))).dwelling,
+  });
+
 export const registrationOptionsQueryOptions = queryOptions({
   queryKey: ['registration-options'] as const,
   retry: false,
@@ -72,5 +87,12 @@ export async function registerPerson(input: RegisterPerson) {
 export async function relocatePerson(handle: string, relocation: Relocation) {
   return unwrap(
     await peopleClient[':handle'].relocation.$post({ param: { handle }, json: relocation }),
+  );
+}
+
+/** Records a Dwelling Correction for the residents it was shown with (#17). */
+export async function correctDwelling(handle: string, correction: DwellingCorrection) {
+  return unwrap(
+    await dwellingsClient[':handle'].correction.$post({ param: { handle }, json: correction }),
   );
 }
