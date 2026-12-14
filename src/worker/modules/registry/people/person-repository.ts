@@ -96,6 +96,18 @@ export const ADDRESS_NAMES = `
   JOIN registry_subdistrict_version sv
     ON sv.code = vi.subdistrict_code AND ${latest('registry_subdistrict_version', 'sv', 'code')}`;
 
+/** An address as ADDRESS_COLUMNS reads it. */
+export interface AddressRow {
+  houseNumber: string;
+  villageCode: string;
+  villageNumber: number;
+  villageName: string;
+  subdistrictCode: string;
+  subdistrictName: string;
+  locationState: LocationState;
+  accuracyMeters: number | null;
+}
+
 /** An address as a page shows it, over `a` and ADDRESS_NAMES. */
 export const ADDRESS_COLUMNS = `a.house_number AS houseNumber, a.village_code AS villageCode,
   vi.village_number AS villageNumber, vv.name AS villageName,
@@ -159,17 +171,10 @@ export interface PersonDetailsRows {
   dwelling:
     | ({
         dwellingId: string;
-        houseNumber: string;
-        villageCode: string;
-        villageNumber: number;
-        villageName: string;
-        subdistrictCode: string;
-        subdistrictName: string;
-        locationState: LocationState;
-        accuracyMeters: number | null;
         /** When the current Residence began, its Effective Time. */
         residenceFrom: string;
-      } & RecordedRow)
+      } & AddressRow &
+        RecordedRow)
     | null;
   nationalId: ({ noNumberReason: NoNationalIdReason } & RecordedRow) | null;
   /** The open Data Quality Review items about the Dwelling, by type (deciding them is #55). */

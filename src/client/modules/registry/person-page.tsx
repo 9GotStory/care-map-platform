@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
+import { CannotOpen } from './cannot-open';
+import { pageTitleClass, smallLinkClass } from './page-style';
 import { PageReadState } from '@/components/shell/page-read-state';
 import { failureCode } from '@/lib/failure-code';
 import { usePageRead } from '@/lib/use-page-read';
 import { DataQualityTag, NotRecorded } from '@/components/shell/data-quality-tag';
-import { linkClass } from '@/components/shell/form-controls';
 import { beYearOf, thaiDate, thaiDateOfInstant } from '@/lib/thai-date';
 import { useDocumentTitle } from '@/lib/use-document-title';
 import type { PersonSection } from '@shared/schemas/person';
@@ -47,13 +48,10 @@ export function PersonPage() {
 
   if (handle === '' || code === 'PERSON_NOT_FOUND' || code === 'FORBIDDEN') {
     return (
-      <section className="max-w-xl space-y-2 rounded-xl border border-line bg-card p-6">
-        <h1 className="text-title font-bold">เปิดหน้าบุคคลนี้ไม่ได้</h1>
-        <p className="text-mute">หน้าบุคคลเปิดได้จากรายชื่อเท่านั้น และเปิดได้เฉพาะคนที่อยู่ในความรับผิดชอบของคุณ</p>
-        <Link to="/people" className={linkClass}>
-          กลับไปที่คนในความดูแล
-        </Link>
-      </section>
+      <CannotOpen
+        title="เปิดหน้าบุคคลนี้ไม่ได้"
+        reason="หน้าบุคคลเปิดได้จากรายชื่อเท่านั้น และเปิดได้เฉพาะคนที่อยู่ในความรับผิดชอบของคุณ"
+      />
     );
   }
   if (read.status !== 'ready' || person.data === undefined) {
@@ -67,10 +65,16 @@ type Saved =
   { kind: 'registered' } | { kind: 'relocated' } | { kind: 'corrected'; residents: number };
 
 function savedOf(state: unknown): Saved | null {
-  const said = state as { registered?: boolean; relocated?: boolean; corrected?: number } | null;
+  const said = state as {
+    registered?: boolean;
+    relocated?: boolean;
+    correctedFor?: number;
+  } | null;
   if (said?.registered === true) return { kind: 'registered' };
   if (said?.relocated === true) return { kind: 'relocated' };
-  if (typeof said?.corrected === 'number') return { kind: 'corrected', residents: said.corrected };
+  if (typeof said?.correctedFor === 'number') {
+    return { kind: 'corrected', residents: said.correctedFor };
+  }
   return null;
 }
 
@@ -92,10 +96,7 @@ function PersonHub({
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_288px] lg:items-start">
       <header className="space-y-2">
-        <Link
-          to="/people"
-          className={`${linkClass} inline-flex min-h-11 items-center text-sm sm:min-h-0`}
-        >
+        <Link to="/people" className={smallLinkClass}>
           ‹ คนในความดูแล
         </Link>
         {saved && (
@@ -124,9 +125,7 @@ function PersonHub({
             )}
           </SavedNotice>
         )}
-        <h1 className="text-xl leading-snug font-bold tracking-[-0.01em] text-balance sm:text-2xl">
-          {person.fullName}
-        </h1>
+        <h1 className={pageTitleClass}>{person.fullName}</h1>
         <p className="tabular-nums">
           <AgeText age={person.age} source={person.recordedAge?.source} explained /> ·{' '}
           {person.sex === 'unknown' ? (
@@ -184,16 +183,10 @@ function PersonHub({
           action={
             person.dwelling && (
               <span className="flex flex-wrap gap-x-4">
-                <Link
-                  to={`/person/relocation#${handle}`}
-                  className={`${linkClass} inline-flex min-h-11 items-center text-sm sm:min-h-0`}
-                >
+                <Link to={`/person/relocation#${handle}`} className={smallLinkClass}>
                   ย้ายที่พักอาศัย
                 </Link>
-                <Link
-                  to={`/person/dwelling-correction#${handle}`}
-                  className={`${linkClass} inline-flex min-h-11 items-center text-sm sm:min-h-0`}
-                >
+                <Link to={`/person/dwelling-correction#${handle}`} className={smallLinkClass}>
                   แก้ไขข้อมูลหลังคาเรือน
                 </Link>
               </span>

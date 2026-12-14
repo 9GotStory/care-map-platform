@@ -169,6 +169,7 @@ interface DwellingView {
   location: { state: string; accuracyMeters: number | null };
   residents: string[];
   othersCount: number;
+  residentsSeen: string;
 }
 
 interface PersonPage {
@@ -195,8 +196,19 @@ async function dwellingOf(person: string, headers: Record<string, string>) {
   return { handle, ...((await response.json()) as { dwelling: DwellingView }).dwelling };
 }
 
-function correct(handle: string, headers: Record<string, string>, body: unknown) {
-  return send('POST', `${REGISTRY}/dwellings/${handle}/correction`, headers, body);
+/** A Dwelling Correction as the page sends it: confirmed for the residents it read just before. */
+async function correct(handle: string, headers: Record<string, string>, body: object) {
+  const seen =
+    'residentsSeen' in body
+      ? {}
+      : {
+          residentsSeen: (
+            (await (await read(`${REGISTRY}/dwellings/${handle}`, headers)).json()) as {
+              dwelling: DwellingView;
+            }
+          ).dwelling.residentsSeen,
+        };
+  return send('POST', `${REGISTRY}/dwellings/${handle}/correction`, headers, { ...body, ...seen });
 }
 
 describe('a Dwelling Correction shows everyone it affects first (#1 story 105)', () => {
@@ -233,7 +245,6 @@ describe('a Dwelling Correction puts the record right for everyone living there 
     const response = await correct(house, UNIT_A, {
       houseNumber: '70/1',
       villageCode: OTHER_WEST_VILLAGE,
-      residentCount: 2,
     });
 
     expect(response.status).toBe(200);
@@ -260,7 +271,6 @@ describe('what a Dwelling Correction does with the location', () => {
       houseNumber: '80',
       villageCode: WEST_VILLAGE,
       location: { state: 'verified', latitude: 0.05, longitude: 0.05, accuracyMeters: 9 },
-      residentCount: 1,
     });
 
     expect(response.status).toBe(200);
@@ -280,12 +290,31 @@ describe('what a Dwelling Correction does with the location', () => {
     await correct(house, UNIT_A, {
       houseNumber: '81/2',
       villageCode: WEST_VILLAGE,
-      residentCount: 1,
     });
 
     expect((await personPage(owner, UNIT_A)).dwelling).toMatchObject({
       houseNumber: '81/2',
       location: { state: 'verified', accuracyMeters: 12 },
+    });
+  });
+
+  it('removes a wrong location when the correction states none', async () => {
+    const owner = await register(UNIT_A, 'นางสมมติ พิกัดผิด', {
+      ...newHouse('88'),
+      location: { state: 'unverified', latitude: 0.05, longitude: 0.05 },
+    });
+    const house = (await personPage(owner, UNIT_A)).dwelling.handle;
+
+    const response = await correct(house, UNIT_A, {
+      houseNumber: '88',
+      villageCode: WEST_VILLAGE,
+      location: { state: 'none' },
+    });
+
+    expect(response.status).toBe(200);
+    expect((await personPage(owner, UNIT_A)).dwelling.location).toEqual({
+      state: 'none',
+      accuracyMeters: null,
     });
   });
 
@@ -297,7 +326,6 @@ describe('what a Dwelling Correction does with the location', () => {
       houseNumber: '82',
       villageCode: WEST_VILLAGE,
       location: { state: 'verified', ...IN_EAST, accuracyMeters: 10 },
-      residentCount: 1,
     });
 
     expect((await personPage(owner, UNIT_A)).dwelling).toMatchObject({
@@ -319,7 +347,6 @@ describe('a Dwelling Correction that is not recorded', () => {
     const response = await correct(house, UNIT_A, {
       houseNumber: '83',
       villageCode: WEST_VILLAGE,
-      residentCount: 1,
     });
 
     expect(await refusalOf(response)).toMatchObject({
@@ -337,7 +364,7 @@ describe('a Dwelling Correction that is not recorded', () => {
     const response = await correct(house, UNIT_A, {
       houseNumber: '84/9',
       villageCode: WEST_VILLAGE,
-      residentCount: shown.residents.length + shown.othersCount,
+      residentsSeen: shown.residentsSeen,
     });
 
     expect(await refusalOf(response)).toMatchObject({
@@ -345,6 +372,32 @@ describe('a Dwelling Correction that is not recorded', () => {
       error: { code: 'RESIDENTS_CHANGED' },
     });
     expect((await personPage(owner, UNIT_A)).dwelling.houseNumber).toBe('84');
+  });
+});
+
+describe('a Dwelling Correction confirmed for the people shown', () => {
+  it('is refused when one resident moved out and another moved in, though the count is the same', async () => {
+    const owner = await register(UNIT_A, 'นายสมมติ อยู่ต่อ', newHouse('86'));
+    const house = (await personPage(owner, UNIT_A)).dwelling.handle;
+    const leaving = await register(UNIT_A, 'นางสมมติ ย้ายออก', { handle: house });
+    const shown = await dwellingOf(owner, UNIT_A);
+    const moved = await send('POST', `${REGISTRY}/people/${leaving}/relocation`, UNIT_A, {
+      dwelling: newHouse('87'),
+      effectiveDate: '2026-12-14',
+    });
+    expect(moved.status).toBe(200);
+    await register(UNIT_A, 'นางสมมติ ย้ายเข้า', { handle: house });
+
+    const response = await correct(house, UNIT_A, {
+      houseNumber: '86/1',
+      villageCode: WEST_VILLAGE,
+      residentsSeen: shown.residentsSeen,
+    });
+
+    expect(await refusalOf(response)).toMatchObject({
+      status: 409,
+      error: { code: 'RESIDENTS_CHANGED' },
+    });
   });
 });
 
@@ -414,7 +467,6 @@ describe('a Dwelling Correction is recorded and announced (ADR-0013, ADR-0029)',
     await correct(house, UNIT_A, {
       houseNumber: '85/1',
       villageCode: WEST_VILLAGE,
-      residentCount: 1,
     });
     await createScheduledHandler(withListener)(
       createScheduledController(),

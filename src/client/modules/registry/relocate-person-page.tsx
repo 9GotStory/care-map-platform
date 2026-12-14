@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { linkClass, registryPrimaryButtonClass } from '@/components/shell/form-controls';
+import { CannotOpen } from './cannot-open';
+import { pageTitleClass, smallLinkClass } from './page-style';
+import { registryPrimaryButtonClass } from '@/components/shell/form-controls';
 import { PageReadState } from '@/components/shell/page-read-state';
 import { SaveButton } from '@/components/shell/save-button';
 import { SaveFailure } from '@/components/shell/save-failure';
@@ -32,8 +34,6 @@ import {
 
 const fieldId = (field: RelocationField) => `relocate-${field}`;
 
-const backLinkClass = `${linkClass} inline-flex min-h-11 items-center text-sm sm:min-h-0`;
-
 /**
  * A Relocation (#17; GLOSSARY): the Person moved to another Dwelling, which ends
  * one Residence and begins the next from the day they moved. The Dwellings do not
@@ -53,24 +53,19 @@ export function RelocatePersonPage() {
 
   if (handle === '' || code === 'PERSON_NOT_FOUND' || code === 'FORBIDDEN') {
     return (
-      <section className="max-w-xl space-y-2 rounded-xl border border-line bg-card p-6">
-        <h1 className="text-title font-bold">เปิดหน้านี้ไม่ได้</h1>
-        <p className="text-mute">การย้ายที่พักอาศัยเริ่มได้จากหน้าบุคคลของคนในความรับผิดชอบของคุณเท่านั้น</p>
-        <Link to="/people" className={linkClass}>
-          กลับไปที่คนในความดูแล
-        </Link>
-      </section>
+      <CannotOpen
+        title="เปิดหน้านี้ไม่ได้"
+        reason="การย้ายที่พักอาศัยเริ่มได้จากหน้าบุคคลของคนในความรับผิดชอบของคุณเท่านั้น"
+      />
     );
   }
   return (
     <section className="max-w-2xl space-y-5">
       <div className="space-y-1">
-        <Link to={`/person#${handle}`} className={backLinkClass}>
+        <Link to={`/person#${handle}`} className={smallLinkClass}>
           ‹ หน้าบุคคล
         </Link>
-        <h1 className="text-xl leading-snug font-bold tracking-[-0.01em] text-balance sm:text-2xl">
-          ย้ายที่พักอาศัย
-        </h1>
+        <h1 className={pageTitleClass}>ย้ายที่พักอาศัย</h1>
         <p className="text-sm text-pretty text-mute">
           ใช้เมื่อคนนี้ย้ายไปอยู่บ้านหลังอื่นจริง ไม่ใช่เมื่อที่อยู่เดิมบันทึกผิด
         </p>
@@ -198,7 +193,7 @@ function RelocationForm({
           saving={relocate.isPending}
           className={`${registryPrimaryButtonClass} max-sm:w-full`}
         />
-        <Link to={`/person#${handle}`} className={`${backLinkClass} justify-center`}>
+        <Link to={`/person#${handle}`} className={`${smallLinkClass} justify-center`}>
           ยกเลิก
         </Link>
       </div>

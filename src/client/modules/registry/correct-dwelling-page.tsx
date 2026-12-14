@@ -1,11 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import {
-  controlClass,
-  linkClass,
-  registryPrimaryButtonClass,
-} from '@/components/shell/form-controls';
+import { CannotOpen } from './cannot-open';
+import { pageTitleClass, smallLinkClass } from './page-style';
+import { controlClass, registryPrimaryButtonClass } from '@/components/shell/form-controls';
 import { PageReadState } from '@/components/shell/page-read-state';
 import { SaveButton } from '@/components/shell/save-button';
 import { SaveFailure } from '@/components/shell/save-failure';
@@ -38,8 +36,6 @@ import {
 
 const fieldId = (field: CorrectionField) => `correct-${field}`;
 
-const backLinkClass = `${linkClass} inline-flex min-h-11 items-center text-sm sm:min-h-0`;
-
 /**
  * A Dwelling Correction (#17; #1 story 105; ADR-0004): the record of one house was
  * wrong, so it is put right for everyone living there. Everyone it affects is
@@ -71,24 +67,19 @@ export function CorrectDwellingPage() {
     code === 'FORBIDDEN'
   ) {
     return (
-      <section className="max-w-xl space-y-2 rounded-xl border border-line bg-card p-6">
-        <h1 className="text-title font-bold">เปิดหน้านี้ไม่ได้</h1>
-        <p className="text-mute">การแก้ไขข้อมูลหลังคาเรือนเริ่มได้จากหน้าบุคคลของคนที่อยู่บ้านหลังนั้นเท่านั้น</p>
-        <Link to="/people" className={linkClass}>
-          กลับไปที่คนในความดูแล
-        </Link>
-      </section>
+      <CannotOpen
+        title="เปิดหน้านี้ไม่ได้"
+        reason="การแก้ไขข้อมูลหลังคาเรือนเริ่มได้จากหน้าบุคคลของคนที่อยู่บ้านหลังนั้นเท่านั้น"
+      />
     );
   }
   return (
     <section className="max-w-2xl space-y-5">
       <div className="space-y-1">
-        <Link to={`/person#${handle}`} className={backLinkClass}>
+        <Link to={`/person#${handle}`} className={smallLinkClass}>
           ‹ หน้าบุคคล
         </Link>
-        <h1 className="text-xl leading-snug font-bold tracking-[-0.01em] text-balance sm:text-2xl">
-          แก้ไขข้อมูลหลังคาเรือน
-        </h1>
+        <h1 className={pageTitleClass}>แก้ไขข้อมูลหลังคาเรือน</h1>
         <p className="text-sm text-pretty text-mute">
           ใช้เมื่อข้อมูลบ้านหลังนี้บันทึกผิด การแก้มีผลกับทุกคนที่อยู่บ้านหลังนี้ ถ้าคนย้ายไปอยู่บ้านอื่น ให้ใช้ “ย้ายที่พักอาศัย” แทน
         </p>
@@ -129,6 +120,7 @@ function CorrectionForm({
     villageCode: dwelling.village.code,
     houseNumber: dwelling.houseNumber,
     deviceLocation: null,
+    removeLocation: false,
   });
   const [attempts, setAttempts] = useState(0);
   const summary = useRef<HTMLDivElement>(null);
@@ -141,10 +133,13 @@ function CorrectionForm({
       await queryClient.invalidateQueries({ queryKey: PEOPLE_KEY });
       await queryClient.invalidateQueries({ queryKey: DWELLINGS_KEY });
       // Replace the form in history, so going back never offers the same correction again.
-      void navigate(`/person#${personHandle}`, { replace: true, state: { corrected: affected } });
+      void navigate(`/person#${personHandle}`, {
+        replace: true,
+        state: { correctedFor: affected },
+      });
     },
   });
-  const checked = correctionOf(draft, affected);
+  const checked = correctionOf(draft, dwelling.residentsSeen);
   const problems = attempts > 0 && 'problems' in checked ? checked.problems : [];
   const errorOf = (field: CorrectionField) =>
     problems.find((item) => item.field === field)?.message;
@@ -173,8 +168,9 @@ function CorrectionForm({
           คนที่อยู่บ้านหลังนี้
         </h2>
         <ul className="space-y-0.5">
-          {dwelling.residents.map((name) => (
-            <li key={name}>{name}</li>
+          {dwelling.residents.map((name, index) => (
+            // Two residents may share a name; the order is the server's, stable for the page.
+            <li key={index}>{name}</li>
           ))}
         </ul>
         {dwelling.othersCount > 0 && (
@@ -214,6 +210,19 @@ function CorrectionForm({
           <span className="text-mute">พิกัดที่บันทึกไว้:</span>
           <LocationText location={dwelling.location} />
         </p>
+        {dwelling.location.state !== 'none' && draft.deviceLocation === null && (
+          <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm sm:min-h-0">
+            <input
+              type="checkbox"
+              checked={draft.removeLocation}
+              onChange={(event) =>
+                setDraft((current) => ({ ...current, removeLocation: event.target.checked }))
+              }
+              className="size-4 shrink-0 accent-registry"
+            />
+            พิกัดที่บันทึกไว้ผิด ลบออก
+          </label>
+        )}
         <DeviceLocation
           value={draft.deviceLocation}
           onChange={(deviceLocation) => setDraft((current) => ({ ...current, deviceLocation }))}
@@ -237,7 +246,7 @@ function CorrectionForm({
           saving={correct.isPending}
           className={`${registryPrimaryButtonClass} max-sm:w-full`}
         />
-        <Link to={`/person#${personHandle}`} className={`${backLinkClass} justify-center`}>
+        <Link to={`/person#${personHandle}`} className={`${smallLinkClass} justify-center`}>
           ยกเลิก
         </Link>
       </div>

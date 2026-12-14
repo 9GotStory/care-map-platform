@@ -920,17 +920,21 @@ const DWELLING = {
   houseNumber: '12/1',
   village: { code: '99010101', villageNumber: 1, name: 'บ้านทดสอบเหนือ' },
   subdistrict: { code: '990101', name: 'ตำบลสมมติหนึ่ง' },
-  location: { state: 'none', accuracyMeters: null },
+  location: { state: 'none', accuracyMeters: null as number | null },
   residents: ['นางสมมติ ทดสอบ', 'นายสมมติ สามี'],
   othersCount: 1,
+  residentsSeen: 'seen-three',
 };
 const DWELLING_PATH = '/api/modules/registry/dwellings/dwelling-one';
 
 /** Answers the Dwelling being corrected, its correction with `answer`, and the village's houses. */
 const correcting =
-  (answer: () => Response = () => Response.json({ corrected: true })): Handler =>
+  (
+    answer: () => Response = () => Response.json({ corrected: true }),
+    dwelling = DWELLING,
+  ): Handler =>
   (call) => {
-    if (call.path === DWELLING_PATH) return Response.json({ dwelling: DWELLING });
+    if (call.path === DWELLING_PATH) return Response.json({ dwelling });
     if (call.method === 'POST' && call.path === `${DWELLING_PATH}/correction`) return answer();
     return villageDwellings(call);
   };
@@ -958,7 +962,7 @@ describe('a Dwelling Correction (#17; #1 story 105)', () => {
     expect(within(notice as HTMLElement).getByText('มีผลกับทุกคนที่อยู่บ้านหลังนี้ 3 คน')).toBeVisible();
     expect(calls.find((call) => call.method === 'POST')).toMatchObject({
       path: `${DWELLING_PATH}/correction`,
-      body: { houseNumber: '12/2', villageCode: '99010101', residentCount: 3 },
+      body: { houseNumber: '12/2', villageCode: '99010101', residentsSeen: 'seen-three' },
     });
   });
 
@@ -982,5 +986,29 @@ describe('a Dwelling Correction (#17; #1 story 105)', () => {
 
     expect(await screen.findByText(/มีคนย้ายเข้าหรือออกจากบ้านหลังนี้หลังจากเปิดหน้านี้/)).toBeVisible();
     expect(screen.getByRole('heading', { name: 'แก้ไขข้อมูลหลังคาเรือน' })).toBeVisible();
+  });
+
+  it('removes a wrong location recorded for the house, without taking a new one', async () => {
+    const calls = serve(
+      UNIT_STAFF_ME,
+      correcting(undefined, {
+        ...DWELLING,
+        location: { state: 'verified', accuracyMeters: 8 },
+      }),
+    );
+    renderAt('/person/dwelling-correction#handle-one');
+    const user = userEvent.setup();
+
+    expect(await screen.findByText('ยืนยันพิกัดแล้ว ±8 ม.')).toBeVisible();
+    await user.click(screen.getByRole('checkbox', { name: 'พิกัดที่บันทึกไว้ผิด ลบออก' }));
+    await user.click(screen.getByRole('button', { name: 'บันทึกการแก้ไขสำหรับ 3 คน' }));
+
+    await screen.findByText('แก้ไขข้อมูลหลังคาเรือนแล้ว');
+    expect(calls.find((call) => call.method === 'POST')?.body).toEqual({
+      houseNumber: '12/1',
+      villageCode: '99010101',
+      location: { state: 'none' },
+      residentsSeen: 'seen-three',
+    });
   });
 });

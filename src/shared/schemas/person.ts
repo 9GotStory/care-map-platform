@@ -97,11 +97,12 @@ export type DwellingChoice = z.infer<typeof dwellingChoiceSchema>;
 
 /**
  * A Dwelling Correction (#1 story 105): the address as it should have been
- * recorded, and how many people the corrector was shown living there, so nobody
- * is moved by surprise. A location left out stays as it was; stated, it replaces it.
+ * recorded, and the residents it was confirmed for, as the opaque `residentsSeen`
+ * the Dwelling was read with, so nobody is moved by surprise. A location left out
+ * stays as it was; stated, it replaces it, and `none` removes a wrong one.
  */
 export const dwellingCorrectionSchema = newDwellingSchema
-  .extend({ residentCount: z.number().int().min(0).max(1000) })
+  .extend({ residentsSeen: z.string().min(1).max(100) })
   .strict();
 export type DwellingCorrection = z.infer<typeof dwellingCorrectionSchema>;
 

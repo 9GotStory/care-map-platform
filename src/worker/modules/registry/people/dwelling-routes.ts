@@ -1,9 +1,10 @@
 import { zValidator } from '@hono/zod-validator';
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { DWELLING_CORRECTED, REGISTRY_MODULE } from '@shared/modules/registry';
 import {
   dwellingCorrectionSchema,
   dwellingsQuerySchema,
+  positionOf,
   type DwellingLocation,
 } from '@shared/schemas/person';
 import type { AuditedAction } from '../../../platform/audit/audit-log';
@@ -13,6 +14,7 @@ import { checkedBody, checkedQuery, refuse } from '../../../platform/http/refusa
 import { commitChange } from '../../../platform/transactions';
 import { exists } from '../master-data/master-data-repository';
 import { DWELLING_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
+import { addressView } from './address-view';
 import { DWELLING_NOT_FOUND } from './dwelling-choice';
 import {
   dwellingDetails,
@@ -27,20 +29,61 @@ const action = (name: string): AuditedAction => ({
   moduleId: REGISTRY_MODULE.moduleId,
   action: name,
 });
-const LIST = action(DWELLING_ACTIONS.list);
-const READ = action(DWELLING_ACTIONS.read);
-const CORRECT = action(DWELLING_ACTIONS.correct);
+
+/** The actions Dwelling work records in the Audit Log. */
+const ACTION = {
+  list: action(DWELLING_ACTIONS.list),
+  read: action(DWELLING_ACTIONS.read),
+  correct: action(DWELLING_ACTIONS.correct),
+} satisfies Record<string, AuditedAction>;
 
 /** The location an address version holds, as the shared schema states it. */
 function locationOf(address: DwellingAddressRow): DwellingLocation {
   const { locationState, latitude, longitude, accuracyMeters } = address;
   if (locationState === 'none' || latitude === null || longitude === null) return { state: 'none' };
-  if (locationState === 'unverified') return { state: 'unverified', latitude, longitude };
-  return { state: 'verified', latitude, longitude, accuracyMeters: accuracyMeters ?? 0 };
+  // A verified location always has its accuracy (migration 0009); without one it is not verified.
+  if (locationState === 'verified' && accuracyMeters !== null) {
+    return { state: 'verified', latitude, longitude, accuracyMeters };
+  }
+  return { state: 'unverified', latitude, longitude };
 }
 
-const sameLocation = (a: DwellingLocation, b: DwellingLocation) =>
-  JSON.stringify(a) === JSON.stringify(b);
+function sameLocation(a: DwellingLocation, b: DwellingLocation): boolean {
+  const [one, other] = [positionOf(a), positionOf(b)];
+  return (
+    a.state === b.state &&
+    one?.latitude === other?.latitude &&
+    one?.longitude === other?.longitude &&
+    (a.state === 'verified' ? a.accuracyMeters : null) ===
+      (b.state === 'verified' ? b.accuracyMeters : null)
+  );
+}
+
+/**
+ * Who lives at the Dwelling now, as an opaque token: a digest of their Person IDs,
+ * so a correction confirmed for one set of residents is never saved for another,
+ * even of the same size, and no Person ID reaches the browser.
+ */
+async function residentsSeenOf(livingIds: string[]): Promise<string> {
+  const digest = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode([...livingIds].sort().join('\n')),
+  );
+  return btoa(String.fromCharCode(...new Uint8Array(digest)))
+    .replaceAll('+', '-')
+    .replaceAll('/', '_')
+    .replace(/=+$/, '');
+}
+
+/** The Dwelling a handle names, when it is in reach of the caller's Organization Scope. */
+async function dwellingInView(c: Context<AppEnv>) {
+  const dwellingId = await c.var.handles.resolve('dwelling', c.req.param('handle') ?? '');
+  const details =
+    dwellingId && (await dwellingInReach(c.env.DB, c.var.organizationScope, dwellingId))
+      ? await dwellingDetails(c.env.DB, c.var.organizationScope, dwellingId)
+      : null;
+  return { dwellingId, details };
+}
 
 /**
  * The Dwellings a registration or Relocation chooses from (#1 story 81): one house
@@ -50,15 +93,18 @@ const sameLocation = (a: DwellingLocation, b: DwellingLocation) =>
 export const dwellingRoutes = new Hono<AppEnv>()
   .get(
     '/',
-    requirePermission(REGISTRY_PERMISSIONS, DWELLING_ACTIONS.list, LIST, ['identity', 'residence']),
-    checkedQuery(dwellingsQuerySchema, LIST),
+    requirePermission(REGISTRY_PERMISSIONS, DWELLING_ACTIONS.list, ACTION.list, [
+      'identity',
+      'residence',
+    ]),
+    checkedQuery(dwellingsQuerySchema, ACTION.list),
     zValidator('query', dwellingsQuerySchema),
     async (c) => {
       const { village } = c.req.valid('query');
       const rows = await dwellingsInVillage(c.env.DB, c.var.organizationScope, village);
       // A list read records the list, its filters and the count, before anything is returned.
       await c.var.audit.record({
-        ...LIST,
+        ...ACTION.list,
         outcome: 'granted',
         details: { list: 'dwellings', filters: { village }, resultCount: rows.length },
       });
@@ -76,53 +122,45 @@ export const dwellingRoutes = new Hono<AppEnv>()
   )
   .get(
     '/:handle',
-    requirePermission(REGISTRY_PERMISSIONS, DWELLING_ACTIONS.read, READ, ['identity', 'residence']),
+    requirePermission(REGISTRY_PERMISSIONS, DWELLING_ACTIONS.read, ACTION.read, [
+      'identity',
+      'residence',
+    ]),
     async (c) => {
-      const dwellingId = await c.var.handles.resolve('dwelling', c.req.param('handle'));
-      const details =
-        dwellingId && (await dwellingInReach(c.env.DB, c.var.organizationScope, dwellingId))
-          ? await dwellingDetails(c.env.DB, c.var.organizationScope, dwellingId)
-          : null;
+      const { dwellingId, details } = await dwellingInView(c);
       if (!dwellingId || !details) {
-        return refuse(c, READ, { ...DWELLING_NOT_FOUND, target: dwellingId });
+        return refuse(c, ACTION.read, { ...DWELLING_NOT_FOUND, target: dwellingId });
       }
-      await c.var.audit.record({ ...READ, outcome: 'granted', targetReference: dwellingId });
-      const { address } = details;
+      await c.var.audit.record({ ...ACTION.read, outcome: 'granted', targetReference: dwellingId });
       c.header('Cache-Control', 'no-store');
       return c.json({
         dwelling: {
-          houseNumber: address.houseNumber,
-          village: {
-            code: address.villageCode,
-            villageNumber: address.villageNumber,
-            name: address.villageName,
-          },
-          subdistrict: { code: address.subdistrictCode, name: address.subdistrictName },
-          location: { state: address.locationState, accuracyMeters: address.accuracyMeters },
+          ...addressView(details.address),
           residents: details.residents,
           othersCount: details.othersCount,
+          residentsSeen: await residentsSeenOf(details.livingIds),
         },
       });
     },
   )
   .post(
     '/:handle/correction',
-    requirePermission(REGISTRY_PERMISSIONS, DWELLING_ACTIONS.correct, CORRECT, ['residence']),
-    checkedBody(dwellingCorrectionSchema, CORRECT),
+    // Correcting the house takes seeing who lives there: the same fields as reading it.
+    requirePermission(REGISTRY_PERMISSIONS, DWELLING_ACTIONS.correct, ACTION.correct, [
+      'identity',
+      'residence',
+    ]),
+    checkedBody(dwellingCorrectionSchema, ACTION.correct),
     zValidator('json', dwellingCorrectionSchema),
     async (c) => {
-      const dwellingId = await c.var.handles.resolve('dwelling', c.req.param('handle'));
-      const details =
-        dwellingId && (await dwellingInReach(c.env.DB, c.var.organizationScope, dwellingId))
-          ? await dwellingDetails(c.env.DB, c.var.organizationScope, dwellingId)
-          : null;
+      const { dwellingId, details } = await dwellingInView(c);
       if (!dwellingId || !details) {
-        return refuse(c, CORRECT, { ...DWELLING_NOT_FOUND, target: dwellingId });
+        return refuse(c, ACTION.correct, { ...DWELLING_NOT_FOUND, target: dwellingId });
       }
       const correction = c.req.valid('json');
       // Shown one set of residents and confirmed for them: a change since then is said, not passed over.
-      if (correction.residentCount !== details.residents.length + details.othersCount) {
-        return refuse(c, CORRECT, {
+      if (correction.residentsSeen !== (await residentsSeenOf(details.livingIds))) {
+        return refuse(c, ACTION.correct, {
           code: 'RESIDENTS_CHANGED',
           message: 'Who lives at the Dwelling changed since it was shown',
           status: 409,
@@ -130,7 +168,7 @@ export const dwellingRoutes = new Hono<AppEnv>()
         });
       }
       if (!(await exists(c.env.DB, 'village', correction.villageCode))) {
-        return refuse(c, CORRECT, {
+        return refuse(c, ACTION.correct, {
           code: 'VILLAGE_NOT_FOUND',
           message: 'The village is not in master data',
           status: 422,
@@ -143,7 +181,7 @@ export const dwellingRoutes = new Hono<AppEnv>()
         correction.villageCode === address.villageCode &&
         sameLocation(location, locationOf(address))
       ) {
-        return refuse(c, CORRECT, {
+        return refuse(c, ACTION.correct, {
           code: 'NOTHING_CHANGED',
           message: 'The correction changes nothing',
           status: 422,
@@ -181,7 +219,7 @@ export const dwellingRoutes = new Hono<AppEnv>()
           }),
         ],
         audit: c.var.audit,
-        entry: { ...CORRECT, outcome: 'granted', targetReference: dwellingId },
+        entry: { ...ACTION.correct, outcome: 'granted', targetReference: dwellingId },
       });
       return c.json({ corrected: true as const });
     },

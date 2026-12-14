@@ -21,6 +21,7 @@ import { PERSON_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
 import { ADL_CRITERIA_BY_VERSION, CURRENT_ADL_CRITERIA } from '@shared/modules/adl-criteria';
 import { ageOf, dateOfBirthFrom, effectiveTimeOn, thaiDateOf, todayInThailand } from './person-age';
 import { createdDwellingStatements, settleDwelling } from './dwelling-choice';
+import { addressView } from './address-view';
 import {
   currentResidence,
   findPerson,
@@ -184,22 +185,17 @@ function detailsView(
             criteriaVersion: criteria.version,
           }
         : null,
-    dwelling: dwelling && {
-      // The Dwelling's own session-bound handle, for its correction (#17).
-      handle: dwellingHandle ?? '',
-      houseNumber: dwelling.houseNumber,
-      village: {
-        code: dwelling.villageCode,
-        villageNumber: dwelling.villageNumber,
-        name: dwelling.villageName,
-      },
-      subdistrict: { code: dwelling.subdistrictCode, name: dwelling.subdistrictName },
-      // The day the Person began living here, in Thailand.
-      residenceFrom: thaiDateOf(dwelling.residenceFrom),
-      // How far to trust the location: its state, and a verified one's accuracy (#17).
-      location: { state: dwelling.locationState, accuracyMeters: dwelling.accuracyMeters },
-      dataQualityReviews: more.dwellingReviews,
-    },
+    dwelling:
+      dwelling && dwellingHandle
+        ? {
+            // The Dwelling's own session-bound handle, for its correction (#17).
+            handle: dwellingHandle,
+            ...addressView(dwelling),
+            // The day the Person began living here, in Thailand.
+            residenceFrom: thaiDateOf(dwelling.residenceFrom),
+            dataQualityReviews: more.dwellingReviews,
+          }
+        : null,
     nationalId: more.nationalId && {
       answer: 'reason' as const,
       reason: more.nationalId.noNumberReason,
@@ -360,9 +356,8 @@ export const personRoutes = new Hono<AppEnv>()
           more.assessment?.recordedBy,
         ].filter((userId) => userId !== undefined),
       );
-      const dwellingHandle = more.dwelling
-        ? await c.var.handles.issue('dwelling', more.dwelling.dwellingId)
-        : null;
+      const dwellingHandle =
+        more.dwelling && (await c.var.handles.issue('dwelling', more.dwelling.dwellingId));
       c.header('Cache-Control', 'no-store');
       return c.json({
         person: {

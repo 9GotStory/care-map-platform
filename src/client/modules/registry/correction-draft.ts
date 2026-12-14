@@ -8,6 +8,8 @@ export interface CorrectionDraft {
   houseNumber: string;
   /** A location taken at the house now; none keeps the one recorded. */
   deviceLocation: DeviceFix | null;
+  /** The recorded location is wrong and no new one is taken: it is removed. */
+  removeLocation: boolean;
 }
 
 export const CORRECTION_FIELD_LABEL = {
@@ -23,7 +25,7 @@ export type CorrectionField = keyof typeof CORRECTION_FIELD_LABEL;
  */
 export function correctionOf(
   draft: CorrectionDraft,
-  residentCount: number,
+  residentsSeen: string,
 ):
   { correction: DwellingCorrection } | { problems: { field: CorrectionField; message: string }[] } {
   const problems: { field: CorrectionField; message: string }[] = [];
@@ -35,10 +37,15 @@ export function correctionOf(
     correction: {
       houseNumber,
       villageCode: draft.villageCode,
-      ...(draft.deviceLocation && {
-        location: { state: 'verified' as const, ...draft.deviceLocation },
-      }),
-      residentCount,
+      ...locationOf(draft),
+      residentsSeen,
     },
   };
+}
+
+/** The location a correction states: a new one taken at the house, none for a wrong one, or left out to keep it. */
+function locationOf(draft: CorrectionDraft): Pick<DwellingCorrection, 'location'> {
+  if (draft.deviceLocation) return { location: { state: 'verified', ...draft.deviceLocation } };
+  if (draft.removeLocation) return { location: { state: 'none' } };
+  return {};
 }
