@@ -28,7 +28,7 @@ import { AdlHistory, MembershipsSection } from './adl-sections';
 import { CareNetworkSection } from './care-network-sections';
 import { ContactNumbers } from './contact-numbers';
 import { DeviceDependency } from './device-dependency';
-import { Missing, Section } from './person-section';
+import { FactStamp, Missing, Section } from './person-section';
 import { personQueryOptions, type PersonView } from './people-queries';
 
 /**
@@ -176,7 +176,7 @@ function PersonHub({
       <ToComplete sections={person.toComplete} />
 
       <div className="space-y-3 lg:col-start-1">
-        <Section title="ตัวตน" recorded={person.recorded.identity}>
+        <Section title="ตัวตน" state={person.sections.identity}>
           <p className="tabular-nums">
             <BirthText dateOfBirth={person.dateOfBirth} />
           </p>
@@ -186,11 +186,10 @@ function PersonHub({
               {RECORDED_AGE_SOURCE_LABEL[person.recordedAge.source]}
             </p>
           )}
-          <ContactNumbers handle={handle} person={person} />
-        </Section>
-        <Section title="เลขประจำตัวประชาชน" recorded={person.recorded.nationalId}>
+          <FactStamp recorded={person.recorded.identity} />
           {person.nationalId ? (
-            <p>
+            <p className="pt-1.5">
+              <span className="text-mute">เลขประจำตัวประชาชน: </span>
               {NUMBER_STILL_TO_COMPLETE.has(person.nationalId.reason) ? (
                 <DataQualityTag>
                   {NO_NATIONAL_ID_REASON_LABEL[person.nationalId.reason]}
@@ -202,10 +201,12 @@ function PersonHub({
           ) : (
             <Missing>เลขประจำตัวประชาชนยังไม่บันทึก</Missing>
           )}
+          <FactStamp recorded={person.recorded.nationalId} />
+          <ContactNumbers handle={handle} person={person} />
         </Section>
         <Section
           title="ที่อยู่อาศัย"
-          recorded={person.recorded.dwelling}
+          state={person.sections.residence}
           action={
             person.dwelling && (
               <span className="flex flex-wrap gap-x-4">
@@ -238,11 +239,12 @@ function PersonHub({
               อยู่ที่นี่ตั้งแต่ {thaiDate(person.dwelling.residenceFrom)}
             </p>
           )}
+          <FactStamp recorded={person.recorded.dwelling} />
         </Section>
         <CareNetworkSection handle={handle} person={person} />
         <Section
           title="สุขภาพ"
-          recorded={person.recorded.health}
+          state={person.sections.health}
           action={
             <Link to={`/person/adl-assessment#${handle}`} className={smallLinkClass}>
               บันทึกการประเมิน ADL ใหม่
@@ -270,12 +272,16 @@ function PersonHub({
           ) : (
             <DataQualityTag>ยังไม่ได้ประเมิน ADL</DataQualityTag>
           )}
+          <FactStamp recorded={person.recorded.health} />
           <AdlHistory handle={handle} history={person.adlHistory} />
           <DeviceDependency handle={handle} person={person} />
         </Section>
-        <MembershipsSection memberships={person.memberships} />
-        <Section title="หน่วยบริการหลักที่รับผิดชอบ" recorded={person.recorded.responsibleUnit}>
-          <p>{unit}</p>
+        <MembershipsSection person={person} />
+        <Section title="หน่วยรับผิดชอบ" state={person.sections.responsible_units}>
+          <p>
+            <span className="text-mute">หน่วยบริการหลักที่รับผิดชอบ: </span>
+            {unit}
+          </p>
           <CareHistory history={person.careHistory} />
         </Section>
       </div>

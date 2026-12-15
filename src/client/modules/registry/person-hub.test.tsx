@@ -1,0 +1,193 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { App } from '@/App';
+import { HUB } from '@/test/person-hub';
+
+/** The person page as the hub (#20), with the API faked at the fetch boundary. Synthetic Data only. */
+
+const ME = {
+  user: { userId: 'u-unit', displayName: 'สมศรี ทดสอบ' },
+  roles: [{ role: 'service_unit_staff', serviceUnitId: 'SU-SYN-01' }],
+  permissionSets: [],
+  syntheticDataLabel: true,
+  activatedModules: ['registry'],
+};
+const RECORDED = { at: '2026-12-13T03:00:00.000Z', by: 'สมศรี ทดสอบ' };
+const LATER = { at: '2026-12-15T03:00:00.000Z', by: 'สมชาย ทดสอบ' };
+const UNIT_ONE = { serviceUnitId: 'SU-SYN-01', name: 'รพ.สต.ทดสอบหนึ่ง' };
+const UNIT_TWO = { serviceUnitId: 'SU-SYN-02', name: 'สสช.ทดสอบสอง' };
+
+const ADDRESS = {
+  houseNumber: '12/1',
+  village: { code: '99010101', villageNumber: 1, name: 'บ้านทดสอบเหนือ' },
+  subdistrict: { code: '990101', name: 'ตำบลสมมติหนึ่ง' },
+  location: { state: 'none', accuracyMeters: null },
+};
+
+const PERSON = {
+  ...HUB,
+  fullName: 'นางสมมติ หน้ากลาง',
+  sex: 'female',
+  age: { years: 78, basis: 'year' },
+  dateOfBirth: { precision: 'year', year: 1948 },
+  recordedAge: null,
+  responsibleUnit: { kind: 'unit', ...UNIT_ONE },
+  registrationStatus: 'active',
+  vitalStatus: 'alive',
+  adl: {
+    state: 'assessed',
+    level: 'bed_bound',
+    provisional: true,
+    criteriaVersion: 'adl-provisional-1',
+    totalScore: 3,
+    carriedOutOn: '2026-12-12',
+  },
+  memberships: {
+    current: [{ vulnerabilityGroup: 'bed_bound', since: '2026-12-12', recorded: RECORDED }],
+    earlier: [],
+  },
+  adlHistory: [],
+  dwelling: {
+    ...ADDRESS,
+    handle: 'dwelling-one',
+    residenceFrom: '2026-12-13',
+    dataQualityReviews: [],
+  },
+  nationalId: { answer: 'reason', reason: 'no_card' },
+  recorded: {
+    identity: RECORDED,
+    nationalId: RECORDED,
+    dwelling: RECORDED,
+    health: RECORDED,
+    responsibleUnit: RECORDED,
+  },
+  coResidents: [],
+  contactNumbers: [],
+  caregiver: { state: 'not_recorded' },
+  caregivers: [],
+  healthVolunteers: [],
+  careNetworkHistory: [],
+  devices: { state: 'not_recorded' },
+  deviceHistory: [],
+  toComplete: [],
+  careHistory: [
+    {
+      responsibleUnit: { kind: 'unit', ...UNIT_ONE },
+      from: RECORDED.at,
+      to: null,
+      recordedBy: RECORDED.by,
+      reason: null,
+    },
+  ],
+};
+
+interface Call {
+  method: string;
+  path: string;
+  body: unknown;
+}
+const PERSON_PATH = '/api/modules/registry/people/handle-one';
+
+/** Fakes the API: the person page, and whatever `handler` answers first. */
+function serve(
+  person: unknown = PERSON,
+  handler: (call: Call) => Response | undefined = () => undefined,
+) {
+  const calls: Call[] = [];
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const href = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    const url = new URL(href, 'https://caremap.test');
+    if (url.pathname === '/api/me') return Response.json(ME);
+    const method = input instanceof Request ? input.method : (init?.method ?? 'GET');
+    const text = input instanceof Request ? await input.clone().text() : init?.body;
+    const call = { method, path: url.pathname, body: text ? JSON.parse(String(text)) : undefined };
+    calls.push(call);
+    const answered = handler(call);
+    if (answered) return answered;
+    if (url.pathname === PERSON_PATH) return Response.json({ person });
+    return Response.json({ error: { code: 'NOT_FOUND', message: 'x' } }, { status: 404 });
+  });
+  return calls;
+}
+
+function renderPage(state?: object) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={[{ pathname: '/person', hash: '#handle-one', state }]}>
+        <App />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+const sectionTitled = (name: string) => screen.findByRole('region', { name });
+/** What an element says, its spaces (no-break ones too) read as one. */
+const textOf = (element: HTMLElement) => element.textContent?.replace(/\s+/g, ' ').trim();
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe('each registry section says its state and when it was last confirmed (#1 story 93)', () => {
+  it('shows the six registry sections, the national ID inside identity', async () => {
+    serve();
+    renderPage();
+
+    const identity = await sectionTitled('ตัวตน');
+    expect(textOf(identity)).toContain('เลขประจำตัวประชาชน: ไม่มีบัตรประชาชน');
+    const titles = screen.getAllByRole('heading', { level: 2 }).map((title) => title.textContent);
+    expect(titles).toEqual([
+      'ตัวตน',
+      'ที่อยู่อาศัย',
+      'เครือข่ายผู้ดูแล',
+      'สุขภาพ',
+      'กลุ่มเปราะบาง',
+      'หน่วยรับผิดชอบ',
+    ]);
+  });
+
+  it('says recorded with its stamp, and names what is not recorded and what is unknown apart from it', async () => {
+    serve({
+      ...PERSON,
+      sections: {
+        ...HUB.sections,
+        identity: {
+          parts: [
+            { part: 'name', state: 'recorded' },
+            { part: 'sex', state: 'unknown' },
+            { part: 'date_of_birth', state: 'unknown' },
+            { part: 'national_id', state: 'recorded' },
+            { part: 'contact_numbers', state: 'not_recorded' },
+          ],
+          confirmed: LATER,
+        },
+        care_network: {
+          parts: [{ part: 'caregiver', state: 'not_recorded' }],
+          confirmed: null,
+        },
+      },
+    });
+    renderPage();
+
+    const identity = await sectionTitled('ตัวตน');
+    // One line says what is recorded and dates it; the gaps are lines of their own (#180).
+    expect(
+      within(identity).getByText(/^บันทึกแล้วบางส่วน · ล่าสุด 15 ธ\.ค\. 2569 โดย สมชาย ทดสอบ$/),
+    ).toBeVisible();
+    expect(within(identity).getByText('ไม่ทราบ: เพศ, วันเกิด')).toBeVisible();
+    expect(within(identity).getByText('ยังไม่บันทึก: เบอร์ติดต่อ')).toBeVisible();
+    expect(
+      within(await sectionTitled('ที่อยู่อาศัย')).getByText(
+        /^บันทึกแล้ว · ล่าสุด 13 ธ\.ค\. 2569 โดย สมศรี ทดสอบ$/,
+      ),
+    ).toBeVisible();
+    // Nothing recorded: no stamp that could be read as dating the gap.
+    const care = await sectionTitled('เครือข่ายผู้ดูแล');
+    expect(within(care).getByText('ยังไม่บันทึก: ผู้ดูแล')).toBeVisible();
+    expect(textOf(care)).not.toMatch(/บันทึกแล้ว|ล่าสุด/);
+  });
+});

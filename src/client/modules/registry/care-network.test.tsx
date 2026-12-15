@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/App';
+import { HUB } from '@/test/person-hub';
 
 /**
  * The Care Network, Medical Device Dependency and contact numbers (#16), with the
@@ -21,6 +22,7 @@ const UNIT_STAFF_ME = {
 const RECORDED = { at: '2026-12-15T03:00:00.000Z', by: 'สมศรี ทดสอบ' };
 
 const PERSON = {
+  ...HUB,
   fullName: 'นางสมมติ เครือข่ายดู',
   sex: 'female',
   age: { years: 82, basis: 'year' },

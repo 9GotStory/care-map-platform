@@ -19,9 +19,10 @@ import { Section } from './person-section';
  * The Person's Vulnerability Memberships (#15; brief §3): Bed-bound or Home-bound,
  * begun and ended from the Current Assessment, so each says when it began and why.
  */
-export function MembershipsSection({ memberships }: { memberships: PersonView['memberships'] }) {
+export function MembershipsSection({ person }: { person: PersonView }) {
+  const { memberships } = person;
   return (
-    <Section title="กลุ่มเปราะบาง">
+    <Section title="กลุ่มเปราะบาง" state={person.sections.memberships}>
       {memberships.current.length === 0 ? (
         // A settled fact, not a gap in the data: plain text, never violet (Third Language Rule).
         <p className="text-mute">ไม่มีกลุ่มเปราะบางที่มีผลอยู่</p>

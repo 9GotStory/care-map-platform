@@ -5,7 +5,7 @@ import { DatedAction } from './dated-action';
 import { Choice } from './form-fields';
 import { DEVICE_REFUSAL, MEDICAL_DEVICE_LABEL } from './people-labels';
 import { NOT_CHOSEN } from './registration-draft';
-import { Missing } from './person-section';
+import { FactStamp, Missing } from './person-section';
 import { addDevice, endDevice, recordNoDevice, type PersonView } from './people-queries';
 
 /**
@@ -29,6 +29,7 @@ export function DeviceDependency({ handle, person }: { handle: string; person: P
           <span className="text-sm text-mute">ตั้งแต่ {thaiDate(devices.since)}</span>
         </p>
       )}
+      {devices.state === 'none' && <FactStamp recorded={devices.recorded} />}
       {devices.state === 'recorded' && (
         <ul aria-labelledby={titleId} className="divide-y divide-rule">
           {devices.entries.map((entry) => (
@@ -40,6 +41,7 @@ export function DeviceDependency({ handle, person }: { handle: string; person: P
                 <span className="font-semibold">{MEDICAL_DEVICE_LABEL[entry.device]}</span>{' '}
                 <span className="text-sm text-mute">ตั้งแต่ {thaiDate(entry.from)}</span>
               </p>
+              <FactStamp recorded={entry.recorded} />
               <DatedAction
                 handle={handle}
                 label="เลิกใช้…"

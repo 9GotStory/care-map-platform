@@ -16,7 +16,7 @@ import {
   setPrimaryCaregiver,
   type PersonView,
 } from './people-queries';
-import { Missing, Section } from './person-section';
+import { FactStamp, Missing, Section } from './person-section';
 import { NOT_ENTERED } from './registration-draft';
 
 type Caregiver = PersonView['caregivers'][number];
@@ -39,10 +39,7 @@ export function CareNetworkSection({ handle, person }: { handle: string; person:
   const historyId = useId();
   const primary = person.caregivers.find((member) => member.primary);
   return (
-    <Section
-      title="เครือข่ายผู้ดูแล"
-      recorded={caregiver.state === 'no_caregiver' ? caregiver.recorded : undefined}
-    >
+    <Section title="เครือข่ายผู้ดูแล" state={person.sections.care_network}>
       <div className="space-y-1">
         <h3 id={caregiversId} className={subheadingClass}>
           ผู้ดูแล
@@ -55,6 +52,7 @@ export function CareNetworkSection({ handle, person }: { handle: string; person:
             <span className="text-sm text-mute">ตั้งแต่ {thaiDate(caregiver.since)}</span>
           </p>
         )}
+        {caregiver.state === 'no_caregiver' && <FactStamp recorded={caregiver.recorded} />}
         {person.caregivers.length > 0 && (
           <ul aria-labelledby={caregiversId} className="divide-y divide-rule">
             {person.caregivers.map((member) => (

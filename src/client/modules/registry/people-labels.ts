@@ -5,6 +5,7 @@ import type {
   PersonSection,
   RecordedAgeSource,
   RegistrationStatus,
+  SectionPart,
   Sex,
   VitalStatus,
 } from '@shared/schemas/person';
@@ -67,6 +68,16 @@ export const PERSON_SECTION_LABEL: Record<PersonSection, string> = {
   adl: 'การประเมิน ADL',
   medical_device_dependency: 'อุปกรณ์การแพทย์',
   responsible_unit: 'หน่วยบริการหลักที่รับผิดชอบ',
+};
+
+/** What each part of a registry section is called when the section says whether it is recorded (#20). */
+export const SECTION_PART_LABEL: Record<SectionPart, string> = {
+  ...PERSON_SECTION_LABEL,
+  name: 'ชื่อ',
+  sex: 'เพศ',
+  contact_numbers: 'เบอร์ติดต่อ',
+  address: 'ที่อยู่',
+  memberships: 'กลุ่มเปราะบาง',
 };
 
 /** GLOSSARY's Thai for Registration Status (สถานะการขึ้นทะเบียน); Active and Inactive have none yet. */

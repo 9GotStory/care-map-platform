@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/App';
+import { HUB } from '@/test/person-hub';
 
 /** The registry's people screens (#12), with the API faked at the fetch boundary. Synthetic Data only. */
 
@@ -67,6 +68,7 @@ const PAGE_ONE = {
 const RECORDED = { at: '2026-12-13T03:00:00.000Z', by: 'สมศรี ทดสอบ' };
 
 const PERSON = {
+  ...HUB,
   fullName: 'นางสมมติ ทดสอบ',
   sex: 'female',
   age: { years: 78, basis: 'year' },
@@ -456,16 +458,16 @@ describe('the person page (#12)', () => {
     expect(
       within(health).getByText('คะแนน ADL 3/20 · เกณฑ์ชั่วคราว · ประเมินเมื่อ 12 ธ.ค. 2569'),
     ).toBeVisible();
-    expect(within(health).getByText('บันทึกเมื่อ 13 ธ.ค. 2569 โดย สมศรี ทดสอบ')).toBeVisible();
+    expect(within(health).getByText('บันทึก 13 ธ.ค. 2569 โดย สมศรี ทดสอบ')).toBeVisible();
     const dwelling = screen.getByRole('region', { name: 'ที่อยู่อาศัย' });
     expect(within(dwelling).getByText('12/1 บ้านทดสอบเหนือ ม.1 ต.ตำบลสมมติหนึ่ง')).toBeVisible();
     expect(within(dwelling).getByText('ไม่มีพิกัด')).toBeVisible();
     expect(within(health).getByText('ระดับภาวะพึ่งพิง:')).toBeVisible();
     const identity = screen.getByRole('region', { name: 'ตัวตน' });
     expect(within(identity).getByText('ปีเกิด พ.ศ. 2491')).toBeVisible();
-    expect(within(identity).getByText('บันทึกเมื่อ 13 ธ.ค. 2569 โดย สมศรี ทดสอบ')).toBeVisible();
-    const nationalId = screen.getByRole('region', { name: 'เลขประจำตัวประชาชน' });
-    expect(within(nationalId).getByText('ไม่มีบัตรประชาชน')).toBeVisible();
+    // Each fact with its own stamp: who they are, and the national ID.
+    expect(within(identity).getAllByText('บันทึก 13 ธ.ค. 2569 โดย สมศรี ทดสอบ')).toHaveLength(2);
+    expect(within(identity).getByText(/ไม่มีบัตรประชาชน/)).toBeVisible();
     const care = screen.getByRole('region', { name: 'เครือข่ายผู้ดูแล' });
     expect(within(care).getByText('ผู้ดูแลยังไม่บันทึก')).toBeVisible();
   });
@@ -522,8 +524,8 @@ describe('the person page (#12)', () => {
     );
     renderAt('/person#handle-one');
 
-    const nationalId = await screen.findByRole('region', { name: 'เลขประจำตัวประชาชน' });
-    expect(within(nationalId).getByText('มีเลขแล้ว รอบันทึกในระบบ')).toBeVisible();
+    const identity = await screen.findByRole('region', { name: 'ตัวตน' });
+    expect(within(identity).getByText('มีเลขแล้ว รอบันทึกในระบบ')).toBeVisible();
     expect(document.title).toBe('หน้าบุคคล · Care Map');
   });
 
@@ -588,7 +590,7 @@ describe('the history of the Primary Responsible Unit (Spec #4 story 99)', () =>
     );
     renderAt('/person#handle-one');
 
-    const care = await screen.findByRole('region', { name: 'หน่วยบริการหลักที่รับผิดชอบ' });
+    const care = await screen.findByRole('region', { name: 'หน่วยรับผิดชอบ' });
     expect(
       within(care).getByText(
         'มอบหมายเมื่อ 14 ธ.ค. 2569 โดย สมชาย สาธารณสุขอำเภอ ทดสอบ · เหตุผล: โทรสอบถาม รพ.สต. แล้ว ยืนยันว่าดูแลอยู่',
@@ -606,7 +608,7 @@ describe('the Primary Responsible Unit with no assignment behind it', () => {
     serve(UNIT_STAFF_ME);
     renderAt('/person#handle-one');
 
-    const care = await screen.findByRole('region', { name: 'หน่วยบริการหลักที่รับผิดชอบ' });
+    const care = await screen.findByRole('region', { name: 'หน่วยรับผิดชอบ' });
     expect(within(care).getByText('รพ.สต.ทดสอบหนึ่ง')).toBeVisible();
     expect(within(care).queryByText(/มอบหมายเมื่อ|ก่อนหน้านี้/)).not.toBeInTheDocument();
   });

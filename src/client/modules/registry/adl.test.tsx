@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/App';
+import { HUB } from '@/test/person-hub';
 
 /** ADL history, Dependency Level and memberships (#15), with the API faked at the fetch boundary. Synthetic Data only. */
 
@@ -27,6 +28,7 @@ const ASSESSED = {
 };
 
 const PERSON = {
+  ...HUB,
   fullName: 'นางสมมติ ประเมินดู',
   sex: 'female',
   age: { years: 80, basis: 'year' },
