@@ -1,6 +1,6 @@
 import type { SignedInAccount } from '../../platform/accounts/account-repository';
 import type { ModulePermissions } from '../../platform/authorization/authorization';
-import { coordinates } from '../../platform/authorization/event-coordinator';
+import { isEventCoordinatorFor } from '../../platform/authorization/event-coordinator';
 
 /**
  * The Flood Module's permissions (ADR-0009, ADR-0015). Service Unit Staff and District
@@ -28,4 +28,4 @@ export const FLOOD_PERMISSIONS: ModulePermissions = {
 
 /** Whether this account is an Event Coordinator here. */
 export const mayCoordinate = (account: SignedInAccount): boolean =>
-  coordinates(account, FLOOD_PERMISSIONS, FLOOD_ACTIONS.declareEvent);
+  isEventCoordinatorFor(account, FLOOD_PERMISSIONS, FLOOD_ACTIONS.declareEvent);

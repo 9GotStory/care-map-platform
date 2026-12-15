@@ -7,23 +7,24 @@ import { SYNTHETIC_EPISODE_RULES_1 } from './synthetic-episode-rules';
  * Criteria as static, versioned declarations (ADR-0024, #43): changed by declaring another
  * version, never on a screen, and never by changing the registry's schema.
  */
-export interface CriteriaVersion {
+export type CriteriaVersion = {
   version: string;
-  status: 'draft' | 'approved' | 'withdrawn';
-  /** Whose approval it needs: the health officer's, for every kind (OI-26). */
-  approverRole: 'health_officer';
-  /** The day it was approved, or null while it is not. */
-  approvedOn: string | null;
+  /** Who approves it: the health officer, or the Product Owner for a synthetic version only (OI-26). */
+  approverRole: 'health_officer' | 'product_owner';
   /** Made up, for use with Synthetic Data only; never in force in production. */
   synthetic: boolean;
-}
+} & (
+  | { status: 'approved'; /** The day it was approved. */ approvedOn: string }
+  | { status: 'draft'; approvedOn: null }
+  | { status: 'withdrawn'; approvedOn: string }
+);
 
 /**
  * When an episode starts and ends. What the rules turn on (level, duration, averaging
  * period) is the health officer's to say (OI-26, OI-21), so a version states it in words
  * for staff and works it out in its own way.
  */
-export interface EpisodeRules extends CriteriaVersion {
+export type EpisodeRules = CriteriaVersion & {
   start: {
     statement: string;
     /** How far back the readings it judges go. */
@@ -38,7 +39,7 @@ export interface EpisodeRules extends CriteriaVersion {
   end: { statement: string };
   /** How long after a dismissal the system proposes nothing. */
   hoursBeforeProposingAgain: number;
-}
+};
 
 /** Every version of each kind. A kind whose content nothing reads yet declares only its versions. */
 export type DeclaredCriteria = {

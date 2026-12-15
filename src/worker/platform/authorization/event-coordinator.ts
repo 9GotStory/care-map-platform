@@ -6,7 +6,7 @@ import { authorize, type ModulePermissions } from './authorization';
 export const COORDINATOR_SET = 'event_coordinator' satisfies HeldPermissionSet;
 
 /** Whether this account is an Event Coordinator for a Module's action: the role's action and the permission set, both. */
-export const coordinates = (
+export const isEventCoordinatorFor = (
   account: SignedInAccount,
   permissions: ModulePermissions,
   action: string,

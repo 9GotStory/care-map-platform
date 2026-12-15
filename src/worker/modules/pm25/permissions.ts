@@ -1,6 +1,6 @@
 import type { SignedInAccount } from '../../platform/accounts/account-repository';
 import { authorize, type ModulePermissions } from '../../platform/authorization/authorization';
-import { coordinates } from '../../platform/authorization/event-coordinator';
+import { isEventCoordinatorFor } from '../../platform/authorization/event-coordinator';
 import type { EpisodeStatus } from './episodes/episode-repository';
 
 /**
@@ -33,7 +33,7 @@ export const PM25_PERMISSIONS: ModulePermissions = {
 
 /** Whether this account is an Event Coordinator here. */
 export const mayCoordinate = (account: SignedInAccount): boolean =>
-  coordinates(account, PM25_PERMISSIONS, EPISODE_ACTIONS.decide);
+  isEventCoordinatorFor(account, PM25_PERMISSIONS, EPISODE_ACTIONS.decide);
 
 /** Whether this account may see an episode in this state (Spec #3 stories 15, 16 and 82). */
 export function maySee(account: SignedInAccount, status: EpisodeStatus): boolean {

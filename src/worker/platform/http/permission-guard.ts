@@ -1,6 +1,7 @@
 import { createMiddleware } from 'hono/factory';
 import type { HeldPermissionSet } from '@shared/schemas/access';
 import type { AuditedAction } from '../audit/audit-log';
+import { COORDINATOR_SET } from '../authorization/event-coordinator';
 import type { AppEnv } from './app-env';
 import { refuse } from './refusal';
 
@@ -20,3 +21,7 @@ export const requirePermissionSet = (
     await next();
     return undefined;
   });
+
+/** Refused, and recorded, to anyone whose account does not hold the Event Coordinator permission set. */
+export const requireEventCoordinator = (action: AuditedAction) =>
+  requirePermissionSet(COORDINATOR_SET, action, 'The Event Coordinator permission is required');

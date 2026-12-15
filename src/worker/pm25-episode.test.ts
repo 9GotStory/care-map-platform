@@ -2,6 +2,7 @@ import { createExecutionContext, createScheduledController } from 'cloudflare:te
 import { env } from 'cloudflare:workers';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, type AppDependencies } from './app';
+import { MODULES } from './modules';
 import { mockAirQualityProvider } from './modules/pm25/air-quality/mock-provider';
 import type { AirQualityProvider } from './modules/pm25/air-quality/provider';
 import { DECLARED_CRITERIA, type DeclaredCriteria } from './modules/pm25/criteria/criteria';
@@ -414,6 +415,20 @@ describe("an episode's page", () => {
     expect(await codeOf(response)).toBe(code);
   });
 
+  it('records which proposal was asked for by someone who may not see it, and answers as if there were none', async () => {
+    const { episode, audited, episodeId } = await proposed();
+
+    const [hidden, unknown] = [
+      await episode(UNIT, episodeId),
+      await episode(UNIT, 'no-such-episode'),
+    ];
+
+    expect(await hidden.json()).toEqual(await unknown.json());
+    expect(await audited('episode.view', episodeId)).toMatchObject([
+      { outcome: 'refused', reason: 'EPISODE_NOT_FOUND' },
+    ]);
+  });
+
   it('is not found for an episode that never was', async () => {
     const response = await at(7).episode(COORDINATOR, 'no-such-episode');
     expect(response.status).toBe(404);
@@ -664,12 +679,26 @@ describe('the watch view', () => {
     expect(without.approvedCriteria).toEqual(NONE);
     expect(without.episodeRules).toBeNull();
 
-    const under = await at(7).watch(UNIT);
+    const under = await at(7).watch(COORDINATOR);
     expect(under.approvedCriteria).toEqual({ ...NONE, episode_rules: 'episode-rules-synthetic-1' });
     expect(under.episodeRules).toEqual({
       version: 'episode-rules-synthetic-1',
       synthetic: true,
       startStatement: 'ค่าเฉลี่ย 1 ชั่วโมงล่าสุดถึง 33.3 มคก./ลบ.ม.',
+    });
+  });
+
+  it('keeps the start rule in words from whoever could work out a proposal from it, until one stands', async () => {
+    const { confirm, watch, episodeId } = await proposed();
+    const told = { version: 'episode-rules-synthetic-1', synthetic: true };
+
+    for (const reader of [DHO, UNIT]) {
+      expect((await watch(reader)).episodeRules).toEqual({ ...told, startStatement: null });
+    }
+
+    await confirm(COORDINATOR, episodeId, NAMED);
+    expect((await watch(UNIT)).episodeRules).toMatchObject({
+      startStatement: expect.stringContaining('33.3') as string,
     });
   });
 
@@ -702,6 +731,38 @@ describe('the watch view', () => {
       expect((await later.watch(reader)).episode).toMatchObject({ episodeId, status: 'confirmed' });
       expect(await later.strip(reader)).toMatchObject([{ key: episodeId, state: 'open' }]);
     }
+  });
+});
+
+describe('beside an open Flood Event', () => {
+  // Characterization: the strip has listed every Module's open events since #26.
+  it('stands in the strip by its own name and area', async () => {
+    const { confirm, episodeId } = await proposed();
+    await confirm(COORDINATOR, episodeId, NAMED);
+    await env.DB.batch([
+      env.DB.prepare(
+        `INSERT INTO flood_event (event_id, name, started_at, declared_at, declared_by)
+         VALUES ('flood-t43', 'น้ำท่วมสมมติ', '2026-12-10T00:00:00.000Z', '2026-12-10T00:00:00.000Z', 'test')`,
+      ),
+      env.DB.prepare(
+        `INSERT INTO flood_event_area_version (event_id, version, description, preview_counts, changed_at, changed_by)
+         VALUES ('flood-t43', 1, 'ต.ทดสอบลม ทั้งตำบล', '{}', '2026-12-10T00:00:00.000Z', 'test')`,
+      ),
+    ]);
+
+    const both = at(8, {
+      extra: {
+        modules: MODULES,
+        moduleStatuses: {
+          read: async () => new Map(['registry', 'flood', 'pm25'].map((id) => [id, 'activated'])),
+        },
+      },
+    });
+
+    expect(await both.strip(UNIT)).toMatchObject([
+      { moduleId: 'flood', name: 'น้ำท่วมสมมติ', area: 'ต.ทดสอบลม ทั้งตำบล' },
+      { moduleId: 'pm25', name: NAMED.name, area: 'ต.ทดสอบลม, ต.ทดสอบฟ้า' },
+    ]);
   });
 });
 

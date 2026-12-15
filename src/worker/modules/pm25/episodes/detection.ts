@@ -24,7 +24,7 @@ const PROPOSED_MEANWHILE: ExpectedRefusal = {
  * The readings that meet the start rule now, in the order of their subdistricts' codes. The
  * latest of a subdistrict's must be Current: Stale air says nothing of now, whatever the rules.
  */
-export async function triggeringReadings(
+export async function readingsMeetingStartRule(
   db: D1Database,
   { start }: EpisodeRules,
   { sourceId, updateIntervalMinutes }: AirQualityProvider,
@@ -62,7 +62,7 @@ export async function proposeEpisode(
   const holdUntil =
     dismissedAt === null ? 0 : Date.parse(dismissedAt) + rules.hoursBeforeProposingAgain * HOUR_MS;
   if (at < holdUntil) return;
-  const triggers = await triggeringReadings(db, rules, provider, at);
+  const triggers = await readingsMeetingStartRule(db, rules, provider, at);
   if (triggers.length === 0) return;
   const episodeId = newId();
   try {

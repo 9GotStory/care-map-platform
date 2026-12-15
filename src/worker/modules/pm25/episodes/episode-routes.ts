@@ -4,18 +4,17 @@ import { confirmEpisodeSchema, dismissEpisodeSchema } from '@shared/schemas/pm25
 import { Hono, type Context } from 'hono';
 import { displayNamesOf } from '../../../platform/accounts/account-repository';
 import type { AuditedAction } from '../../../platform/audit/audit-log';
-import { COORDINATOR_SET } from '../../../platform/authorization/event-coordinator';
 import { requirePermission } from '../../../platform/authorization/require-permission';
 import { subdistrictsOf } from '../../../platform/configuration';
 import type { AppEnv } from '../../../platform/http/app-env';
-import { requirePermissionSet } from '../../../platform/http/permission-guard';
+import { requireEventCoordinator } from '../../../platform/http/permission-guard';
 import { checkedBody, refuse, type Refusal } from '../../../platform/http/refusal';
 import { commitChange, type ExpectedRefusal } from '../../../platform/transactions';
 import { registryContractOf } from '../../registry/public-contract';
 import type { ProviderSource } from '../air-quality/provider';
 import type { DeclaredCriteria } from '../criteria/criteria';
 import { EPISODE_ACTIONS, mayCoordinate, maySee, PM25_PERMISSIONS } from '../permissions';
-import { describeArea } from './area';
+import { describeArea, namingOf } from './area';
 import {
   confirmationStatements,
   DECIDED_VERSION,
@@ -62,13 +61,21 @@ const DECIDED_MEANWHILE: ExpectedRefusal = {
 const coordinatorOnly = (decision: AuditedAction) =>
   [
     requirePermission(PM25_PERMISSIONS, EPISODE_ACTIONS.decide, decision),
-    requirePermissionSet(COORDINATOR_SET, decision, 'The Event Coordinator permission is required'),
+    requireEventCoordinator(decision),
   ] as const;
 
-/** The episode of the path, if this account may see it as it stands. */
-async function visibleEpisode(c: Context<AppEnv>, episodeId: string): Promise<EpisodeRow | null> {
+/**
+ * The episode of the path, if this account may see it as it stands; or its refusal, which
+ * reads alike for both and names to the Audit Log alone the episode that was kept back.
+ */
+async function visibleEpisode(
+  c: Context<AppEnv>,
+  episodeId: string,
+): Promise<{ episode: EpisodeRow } | { refusal: Refusal }> {
   const episode = await findEpisode(c.env.DB, episodeId);
-  return episode && maySee(c.var.account, episode.status) ? episode : null;
+  return episode && maySee(c.var.account, episode.status)
+    ? { episode }
+    : { refusal: { ...EPISODE_NOT_FOUND, target: episode?.episodeId } };
 }
 
 const EVENT_OF = { confirmed: PM25_EPISODE_CONFIRMED, dismissed: PM25_EPISODE_DISMISSED };
@@ -109,8 +116,9 @@ export const episodeRoutes = (providerFor: ProviderSource, criteria: DeclaredCri
       '/:episodeId',
       requirePermission(PM25_PERMISSIONS, EPISODE_ACTIONS.view, VIEW),
       async (c) => {
-        const episode = await visibleEpisode(c, c.req.param('episodeId'));
-        if (!episode) return refuse(c, VIEW, EPISODE_NOT_FOUND);
+        const found = await visibleEpisode(c, c.req.param('episodeId'));
+        if ('refusal' in found) return refuse(c, VIEW, found.refusal);
+        const { episode } = found;
         const { configuration, now } = c.var;
         const provider = providerFor({ configuration, now });
         const [names, triggers, people] = await Promise.all([
@@ -118,10 +126,8 @@ export const episodeRoutes = (providerFor: ProviderSource, criteria: DeclaredCri
           triggersOf(c.env.DB, episode.episodeId),
           displayNamesOf(c.env.DB, episode.decidedBy === null ? [] : [episode.decidedBy]),
         ]);
-        const subdistrict = (code: string) => ({
-          code,
-          name: names.find((named) => named.code === code)?.name ?? null,
-        });
+        const nameOf = namingOf(names);
+        const subdistrict = (code: string) => ({ code, name: nameOf(code) });
         const rules = criteria.episode_rules.find(
           ({ version }) => version === episode.rulesVersion,
         );
@@ -159,9 +165,9 @@ export const episodeRoutes = (providerFor: ProviderSource, criteria: DeclaredCri
       zValidator('json', confirmEpisodeSchema),
       async (c) => {
         const { name, subdistrictCodes: chosen } = c.req.valid('json');
-        const episode = await visibleEpisode(c, c.req.param('episodeId'));
-        if (!episode) return refuse(c, CONFIRM, EPISODE_NOT_FOUND);
-        const { episodeId } = episode;
+        const found = await visibleEpisode(c, c.req.param('episodeId'));
+        if ('refusal' in found) return refuse(c, CONFIRM, found.refusal);
+        const { episodeId } = found.episode;
         const inScope = subdistrictsOf(c.var.configuration);
         if (chosen.some((code) => !inScope.includes(code))) {
           return refuse(c, CONFIRM, { ...SUBDISTRICT_OUT_OF_SCOPE, target: episodeId });
@@ -190,9 +196,9 @@ export const episodeRoutes = (providerFor: ProviderSource, criteria: DeclaredCri
       zValidator('json', dismissEpisodeSchema),
       async (c) => {
         const { reason } = c.req.valid('json');
-        const episode = await visibleEpisode(c, c.req.param('episodeId'));
-        if (!episode) return refuse(c, DISMISS, EPISODE_NOT_FOUND);
-        const { episodeId, subdistrictCodes } = episode;
+        const found = await visibleEpisode(c, c.req.param('episodeId'));
+        if ('refusal' in found) return refuse(c, DISMISS, found.refusal);
+        const { episodeId, subdistrictCodes } = found.episode;
         await commitDecision(c, DISMISS, {
           episodeId,
           status: 'dismissed',

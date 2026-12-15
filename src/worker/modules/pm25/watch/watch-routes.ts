@@ -5,14 +5,14 @@ import { subdistrictsOf } from '../../../platform/configuration';
 import type { AppEnv } from '../../../platform/http/app-env';
 import { registryContractOf } from '../../registry/public-contract';
 import { inForce, versionsInForce, type DeclaredCriteria } from '../criteria/criteria';
-import { describeArea } from '../episodes/area';
-import { triggeringReadings } from '../episodes/detection';
+import { describeArea, namingOf } from '../episodes/area';
+import { readingsMeetingStartRule } from '../episodes/detection';
 import { currentEpisode } from '../episodes/episode-repository';
 import { mayCoordinate, maySee, PM25_PERMISSIONS, READING_ACTIONS } from '../permissions';
-import type { ProviderSource } from './provider';
-import { latestReadings } from './reading-repository';
-import { lastRetrieval } from './retrieval-repository';
-import { freshnessOf } from './reading-state';
+import type { ProviderSource } from '../air-quality/provider';
+import { latestReadings } from '../air-quality/reading-repository';
+import { lastRetrieval } from '../air-quality/retrieval-repository';
+import { freshnessOf } from '../air-quality/reading-state';
 
 const viewReadings = requirePermission(PM25_PERMISSIONS, READING_ACTIONS.view, {
   moduleId: PM25_MODULE.moduleId,
@@ -34,14 +34,14 @@ export const watchRoutes = (providerFor: ProviderSource, criteria: DeclaredCrite
       latestReadings(c.env.DB, provider.sourceId),
       lastRetrieval(c.env.DB, provider.sourceId),
       currentEpisode(c.env.DB),
-      rules ? triggeringReadings(c.env.DB, rules, provider, now()) : [],
+      rules ? readingsMeetingStartRule(c.env.DB, rules, provider, now()) : [],
     ]);
     const episode = current && maySee(c.var.account, current.status) ? current : null;
     // Said to everyone only while an episode stands: before that it would give a proposal away
     // to staff who may not see one (story 16).
     const startRuleTold =
       rules !== undefined && (episode?.status === 'confirmed' || mayCoordinate(c.var.account));
-    const nameOf = new Map(names.map(({ code, name }) => [code, name]));
+    const nameOf = namingOf(names);
     return c.json({
       // No level bands are approved (OI-26), so no reading is given a level.
       criteria: 'not_approved' as const,
@@ -51,7 +51,8 @@ export const watchRoutes = (providerFor: ProviderSource, criteria: DeclaredCrite
         ? {
             version: rules.version,
             synthetic: rules.synthetic,
-            startStatement: rules.start.statement,
+            // With the readings beside it, the rule in words says what meets it.
+            startStatement: startRuleTold ? rules.start.statement : null,
           }
         : null,
       episode: episode && {
@@ -64,7 +65,7 @@ export const watchRoutes = (providerFor: ProviderSource, criteria: DeclaredCrite
       lastRetrieval: retrieved,
       subdistricts: codes.map((code) => ({
         code,
-        name: nameOf.get(code) ?? null,
+        name: nameOf(code),
         // Null when there is nothing to say of it to this reader.
         meetsStartRule: startRuleTold
           ? triggers.some(({ subdistrictCode }) => subdistrictCode === code)

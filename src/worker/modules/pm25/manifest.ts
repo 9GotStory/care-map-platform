@@ -6,7 +6,7 @@ import type { BackendModuleManifest } from '../../platform/modules/manifest';
 import { mockAirQualityProvider } from './air-quality/mock-provider';
 import type { ProviderSource } from './air-quality/provider';
 import { retrieveReadings } from './air-quality/retrieval';
-import { watchRoutes } from './air-quality/watch-routes';
+import { watchRoutes } from './watch/watch-routes';
 import { DECLARED_CRITERIA, type DeclaredCriteria } from './criteria/criteria';
 import { proposeEpisode } from './episodes/detection';
 import { episodeRoutes } from './episodes/episode-routes';
@@ -57,8 +57,9 @@ export const createPm25Module = (
   openEvents: openPm25Episodes,
   processingDeclaration: {
     // A draft until the Purpose and Legal Basis Review (OI-18); Synthetic Data only.
-    version: 'pm25-draft-1',
-    purpose: 'เฝ้าระวังคุณภาพอากาศรายตำบล โดยยังไม่ใช้ข้อมูลส่วนบุคคล',
+    version: 'pm25-draft-2',
+    purpose:
+      'เฝ้าระวังคุณภาพอากาศรายตำบล เสนอช่วงสถานการณ์ฝุ่นให้ผู้ประสานเหตุการณ์ตัดสิน โดยยังไม่ใช้ข้อมูลส่วนบุคคลของประชาชน',
     legalBasis: { pending: 'OI-18' },
     requiredData: [],
     recipients: [],

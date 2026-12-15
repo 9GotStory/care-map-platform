@@ -6,9 +6,8 @@ const SYNTHETIC_LEVEL = 33.3;
 /** Episode rules to build and test with, until the health officer approves real ones (OI-26). */
 export const SYNTHETIC_EPISODE_RULES_1: EpisodeRules = {
   version: 'episode-rules-synthetic-1',
-  // Approved for use with Synthetic Data only, by the Product Owner in the health officer's place.
   status: 'approved',
-  approverRole: 'health_officer',
+  approverRole: 'product_owner',
   approvedOn: '2026-12-16',
   synthetic: true,
   start: {

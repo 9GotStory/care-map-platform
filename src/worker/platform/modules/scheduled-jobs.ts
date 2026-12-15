@@ -5,24 +5,24 @@ import { Outbox } from '../outbox/outbox';
 import type { BackendModuleManifest } from './manifest';
 import { currentStatuses, type ModuleStatusSource } from './module-status';
 
-/** What a scheduled job runs with: no request, and so no user and no AuthorizationContext. */
-export interface ScheduledJobContext {
+/** What every tick of the scheduler runs on. */
+interface SchedulerEnvironment {
   db: D1Database;
   configuration: PlatformConfiguration;
   now: () => number;
   newId: () => string;
-  /** Records what the job changes as the system's own doing, under no one's authority. */
-  audit: AuditLog;
-  outbox: Outbox;
 }
 
 /** What one tick of the scheduler brings to every job. */
-export interface SchedulerTick {
-  db: D1Database;
-  configuration: PlatformConfiguration;
-  now: () => number;
-  newId: () => string;
+export interface SchedulerTick extends SchedulerEnvironment {
   auditSink: AuditSink;
+}
+
+/** What a scheduled job runs with: no request, and so no user and no AuthorizationContext. */
+export interface ScheduledJobContext extends SchedulerEnvironment {
+  /** Records what the job changes as the system's own doing, under no one's authority. */
+  audit: AuditLog;
+  outbox: Outbox;
 }
 
 /**

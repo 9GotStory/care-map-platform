@@ -9,10 +9,9 @@ import {
 import { Hono, type Context } from 'hono';
 import { displayNamesOf } from '../../../platform/accounts/account-repository';
 import type { AuditedAction } from '../../../platform/audit/audit-log';
-import { COORDINATOR_SET } from '../../../platform/authorization/event-coordinator';
 import { requirePermission } from '../../../platform/authorization/require-permission';
 import { errorBody, type AppEnv } from '../../../platform/http/app-env';
-import { requirePermissionSet } from '../../../platform/http/permission-guard';
+import { requireEventCoordinator } from '../../../platform/http/permission-guard';
 import { checkedBody, refuse, type Refusal } from '../../../platform/http/refusal';
 import {
   ChangeRefusedError,
@@ -66,12 +65,7 @@ async function settleArea(c: Context<AppEnv>, chosen: FloodArea): Promise<Settle
     : expanded;
 }
 
-/** Refused, and recorded, to anyone whose account does not hold the Event Coordinator permission set. */
-const requireCoordinator = requirePermissionSet(
-  COORDINATOR_SET,
-  DECLARE,
-  'The Event Coordinator permission is required',
-);
+const requireCoordinator = requireEventCoordinator(DECLARE);
 
 /** Flood Events (Spec #2 stories 1–7 and 11): listed for staff, declared by an Event Coordinator. */
 export const eventRoutes = new Hono<AppEnv>()
