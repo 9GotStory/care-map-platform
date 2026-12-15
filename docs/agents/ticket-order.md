@@ -31,48 +31,48 @@ gh issue view <n> --repo 9GotStory/care-map --json blockedBy \
 
 A ticket's **wave** is 0 when it has no open blocker, and otherwise one more than its highest-wave blocker. Tickets in one wave do not block each other.
 
-## Snapshot (2026-12-15, recomputed live after `#28` closed)
+## Snapshot (2026-12-16, recomputed live after `#55` closed)
 
-Live query against `9GotStory/care-map`: `156` open issues in total.
+Live query against `9GotStory/care-map`: `158` open issues in total.
 - `4` open Specs (`#1`–`#4`).
-- `44` V1 feature tickets under Specs `#1`–`#4`. `#28` closed.
+- `43` V1 feature tickets under Specs `#1`–`#4`. `#55` closed.
 - `28` `ready-for-agent` fix-up tickets.
-- `80` `needs-triage` issues (`#199` closed with `#28`):
+- `83` `needs-triage` issues (`#138` closed with `#55`):
   - `#117`–`#137` (19 open), follow-ups from the delivery of `#26`;
-  - `#138`–`#150`, follow-ups from the delivery of `#17`;
+  - `#139`–`#150`, follow-ups from the delivery of `#17`; `#138` was delivered with `#55`;
   - `#151`–`#165` (14 open), follow-ups from the delivery of `#53`; `#161` was delivered with `#20`;
   - `#166`–`#175`, follow-ups from the delivery of `#15`;
   - `#176`–`#185` (7 open), follow-ups from the delivery of `#16`; `#184` was folded into `#105`, and `#180` and `#182` were delivered with `#20`;
   - `#186`–`#189`, follow-ups from the delivery of `#41`;
   - `#190`–`#194`, follow-ups from the delivery of `#20`;
   - `#195`–`#200` (5 open), follow-ups from the delivery of `#27`; `#199` was delivered with `#28`;
-  - `#201`–`#203`, follow-ups from the delivery of `#28`.
+  - `#201`–`#203`, follow-ups from the delivery of `#28`;
+  - `#204`–`#207`, follow-ups from the delivery of `#55`.
 
 ### Governance Track (`Spec #91`): closed
 
 `#92`–`#96` are closed, and `Spec #91` closed with Product Owner Final Acceptance. No governance ticket remains open; the V1 Feature Track is active.
 
-### V1 Feature Track (`Specs #1–#4`, 44 open tickets, active)
+### V1 Feature Track (`Specs #1–#4`, 43 open tickets, active)
 
-`#28` closed (9GotStory/care-map-platform#63 and 9GotStory/care-map-platform#64), so `#29`, `#31`, `#33` and `#39` are startable. Two critical paths (`*`) are now equally long, five tickets each:
+`#55` closed (9GotStory/care-map-platform#66 and 9GotStory/care-map-platform#67), so `#56` and `#57` are startable, and `#58` and `#60` lost one blocker. Two critical paths (`*`) are equally long, five tickets each:
 - `#43 → #44 → #45 → #47 → #51`
-- `#14` or `#55`, then `#60 → #61 → #62 → #63`
+- `#14 → #60 → #61 → #62 → #63`
 
 | Wave | Tickets |
 | --- | --- |
-| 0 | `#13` `#14*` `#19` `#21` `#23` `#29` `#31` `#33` `#39` `#42` `#43*` `#54` `#55*` `#113` `#114` `#115` |
-| 1 | `#18` `#22` `#25` `#30` `#34` `#40` `#44*` `#49` `#56` `#57` `#60*` |
+| 0 | `#13` `#14*` `#19` `#21` `#23` `#29` `#31` `#33` `#39` `#42` `#43*` `#54` `#56` `#57` `#113` `#114` `#115` |
+| 1 | `#18` `#22` `#25` `#30` `#34` `#40` `#44*` `#49` `#60*` |
 | 2 | `#32` `#35` `#36` `#37` `#38` `#45*` `#50` `#52` `#58` `#59` `#61*` |
 | 3 | `#46` `#47*` `#48` `#62*` |
 | 4 | `#51*` `#63*` |
 
 - **Highest fan-out** (open blockers, fix-ups included):
   - 5: `#21`.
-  - 4 each: `#22`, `#29` and `#55`.
+  - 4 each: `#22` and `#29`.
 - **Wave 0 fan-out:**
   - `#21`: 5 (`#22`, `#25`, `#38`, `#52`, `#59`)
   - `#29`: 4 (`#30`, `#35`, `#37`, `#38`)
-  - `#55`: 4 (`#56`, `#57`, `#58`, `#60`)
   - `#43`: 3 (`#44`, `#45`, `#49`)
   - `#14`: 2 (`#34`, `#60`)
   - `#31`: 2 (`#36`, `#37`)
@@ -82,24 +82,25 @@ Live query against `9GotStory/care-map`: `156` open issues in total.
   - `#113`: 1 (`#61`)
   - `#114`: 1 (`#34`)
   - `#115`: 1 (`#35`)
-  - `#23`, `#33`, `#42` and `#54`: 0
+  - `#23`, `#33`, `#42`, `#54`, `#56` and `#57`: 0
 - **Tracer bullets:**
   - `#27` (Flood): closed, so the Flood track is open.
   - `#41` (PM2.5): closed, so the PM2.5 track is open.
   - `#53` (Work Queues): closed, so the Work Queues track is open.
 - **Next recommended tickets:**
-  - **Primary worktree:** `#55` (Work Items and Data Quality Review, core). It heads a critical path and has the highest fan-out of the two that do (4), and it continues the Work Queues track that `#53` opened. `#138` (Data Quality Review items after a Dwelling Correction) and `#159` (villages no Service Area covers) wait in triage on its design.
+  - **Primary worktree:** `#43` (criteria declarations, detection and episode confirmation). It heads a critical path and has the higher fan-out of the two that do (3), and it continues the PM2.5 track on synthetic criteria and the mock provider.
   - **Optional second worktree:** `#29` (off the critical paths; fan-out 4), which continues the Flood track from the event list.
-  - **Then:** `#43` (criteria declarations, detection and episode confirmation; fan-out 3), which heads the other critical path and continues the PM2.5 track on synthetic criteria and the mock provider. `#21` (recording and correcting a death; fan-out 5) is off the critical paths.
+  - **Then:** `#14` (search-first registration and Duplicate Detection; fan-out 2), which heads the other critical path. `#21` (recording and correcting a death; fan-out 5) is off the critical paths.
   - **Before `#39`:** `#201` (ordinary Flood enrollment) needs triage, because nothing can enroll a Person in Flood yet.
   - **After those:** `#113`, `#114` and `#115`, each before the ticket it blocks (`#61`, `#34` and `#35`).
-  - **Triage:** `#117`–`#203` wait in `needs-triage`. Several are Product Owner questions:
+  - **Triage:** `#117`–`#207` wait in `needs-triage`. Several are Product Owner questions:
     - from earlier deliveries: `#119`, `#123`, `#129`, `#131`, `#136`, `#158` and `#159`;
     - from `#15`: `#166` (how an Assessment Unknown is recorded), `#169` (two ADL events), `#170` (a membership undone by an error mark) and `#172` (the Public Contract change);
     - from `#16`: `#177` (a description for "อุปกรณ์อื่น"), `#183` (the contact number format) and `#185` (how "no phone" is recorded);
     - from `#20`: `#190` (adding or ending a Supporting Care Unit, OI-52), `#191` (whether Unassigned reads as recorded) and `#192` (why a recorded answer is still listed in "ยังต้องเพิ่ม");
     - from `#27`: `#198` (field height on a phone) and `#200` (the Thai wording for Module Enrollment, best settled before or with `#201`);
-    - from `#28`: `#203` (village headings, the tablet layout and gap wording on the Flood Event list).
+    - from `#28`: `#203` (village headings, the tablet layout and gap wording on the Flood Event list);
+    - from `#55`: `#204` (the glossary entry for Work Item) and `#205` (who a scheduled integrity check acts as). `#159` (villages no Service Area covers) can now be decided on the item types `#55` built.
 
     `#140` (subdistrict boundary data size) must be settled before real boundary data is loaded. `#167` (ADL writes racing) and `#186` (personal data left on screen after a refused re-read) are gaps to weigh before real data. `#187` (an outcome for each averaging period) is best settled before `#42`.
 
