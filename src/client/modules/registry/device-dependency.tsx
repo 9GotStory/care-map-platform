@@ -3,9 +3,11 @@ import { MEDICAL_DEVICES, type MedicalDevice } from '@shared/schemas/medical-dev
 import { thaiDate } from '@/lib/thai-date';
 import { DatedAction } from './dated-action';
 import { Choice } from './form-fields';
+import { subheadingClass } from './page-style';
 import { DEVICE_REFUSAL, MEDICAL_DEVICE_LABEL } from './people-labels';
 import { NOT_CHOSEN } from './registration-draft';
-import { Missing } from './person-section';
+import { History, PastPeriod } from './person-history';
+import { FactStamp, Missing } from './person-section';
 import { addDevice, endDevice, recordNoDevice, type PersonView } from './people-queries';
 
 /**
@@ -18,7 +20,7 @@ export function DeviceDependency({ handle, person }: { handle: string; person: P
   const titleId = useId();
   return (
     <div className="space-y-1 pt-2">
-      <h3 id={titleId} className="text-label font-semibold text-mute">
+      <h3 id={titleId} className={subheadingClass}>
         อุปกรณ์การแพทย์
       </h3>
       {devices.state === 'not_recorded' && <Missing>อุปกรณ์การแพทย์ยังไม่บันทึก</Missing>}
@@ -26,7 +28,8 @@ export function DeviceDependency({ handle, person }: { handle: string; person: P
         // An established fact, not a gap in the data: plain ink, never violet (Third Language Rule).
         <p className="tabular-nums">
           <strong className="font-bold">ไม่พึ่งพาอุปกรณ์การแพทย์</strong>{' '}
-          <span className="text-sm text-mute">ตั้งแต่ {thaiDate(devices.since)}</span>
+          <span className="text-sm text-mute">ตั้งแต่ {thaiDate(devices.since)}</span>{' '}
+          <FactStamp recorded={devices.recorded} />
         </p>
       )}
       {devices.state === 'recorded' && (
@@ -38,7 +41,8 @@ export function DeviceDependency({ handle, person }: { handle: string; person: P
             >
               <p>
                 <span className="font-semibold">{MEDICAL_DEVICE_LABEL[entry.device]}</span>{' '}
-                <span className="text-sm text-mute">ตั้งแต่ {thaiDate(entry.from)}</span>
+                <span className="text-sm text-mute">ตั้งแต่ {thaiDate(entry.from)}</span>{' '}
+                <FactStamp recorded={entry.recorded} />
               </p>
               <DatedAction
                 handle={handle}
@@ -73,16 +77,21 @@ export function DeviceDependency({ handle, person }: { handle: string; person: P
           />
         )}
       </div>
-      {person.deviceHistory.length > 0 && (
-        <ul className="text-sm text-mute tabular-nums">
-          {person.deviceHistory.map((entry) => (
-            <li key={`${entry.device}-${entry.from}-${entry.to}`}>
-              ก่อนหน้านี้: {MEDICAL_DEVICE_LABEL[entry.device]} {thaiDate(entry.from)} –{' '}
-              {thaiDate(entry.to)}
-            </li>
-          ))}
-        </ul>
-      )}
+      <History
+        label="ประวัติอุปกรณ์การแพทย์"
+        count={person.deviceHistory.length + person.noDeviceHistory.length}
+      >
+        {person.deviceHistory.map((entry, index) => (
+          <PastPeriod key={`device-${index}`} {...entry}>
+            {MEDICAL_DEVICE_LABEL[entry.device]}
+          </PastPeriod>
+        ))}
+        {person.noDeviceHistory.map((entry, index) => (
+          <PastPeriod key={`none-${index}`} {...entry}>
+            ไม่พึ่งพาอุปกรณ์การแพทย์
+          </PastPeriod>
+        ))}
+      </History>
     </div>
   );
 }

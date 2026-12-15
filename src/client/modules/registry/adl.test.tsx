@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/App';
+import { HUB } from '@/test/person-hub';
 
 /** ADL history, Dependency Level and memberships (#15), with the API faked at the fetch boundary. Synthetic Data only. */
 
@@ -27,6 +28,7 @@ const ASSESSED = {
 };
 
 const PERSON = {
+  ...HUB,
   fullName: 'นางสมมติ ประเมินดู',
   sex: 'female',
   age: { years: 80, basis: 'year' },
@@ -37,8 +39,15 @@ const PERSON = {
   vitalStatus: 'alive',
   adl: ASSESSED,
   memberships: {
-    current: [{ vulnerabilityGroup: 'bed_bound', since: '2026-12-14' }],
-    earlier: [{ vulnerabilityGroup: 'home_bound', from: '2026-12-10', to: '2026-12-14' }],
+    current: [{ vulnerabilityGroup: 'bed_bound', since: '2026-12-14', recorded: RECORDED }],
+    earlier: [
+      {
+        vulnerabilityGroup: 'home_bound',
+        from: '2026-12-10',
+        to: '2026-12-14',
+        recorded: RECORDED,
+      },
+    ],
   },
   adlHistory: [
     {
@@ -74,6 +83,7 @@ const PERSON = {
     identity: RECORDED,
     nationalId: RECORDED,
     dwelling: null,
+    residence: null,
     health: RECORDED,
     responsibleUnit: RECORDED,
   },
@@ -142,6 +152,14 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+/** Opens the collapsed ADL history and returns its list. */
+async function openAdlHistory(
+  container = screen as Pick<typeof screen, 'findByText' | 'getByRole'>,
+) {
+  await userEvent.click(await container.findByText(/^ประวัติการประเมิน ADL \(/));
+  return container.getByRole('list', { name: 'ประวัติการประเมิน ADL' });
+}
+
 describe('the three ADL states (#1 story 101)', () => {
   it.each([
     [{ state: 'not_assessed' }, 'ยังไม่ได้ประเมิน ADL'],
@@ -163,9 +181,10 @@ describe('memberships on the person page (#1 stories 85, 97)', () => {
     renderAt('/person#handle-one');
 
     const groups = await screen.findByRole('region', { name: 'กลุ่มเปราะบาง' });
+    await userEvent.click(within(groups).getByText('ประวัติกลุ่มเปราะบาง (1)'));
     expect(within(groups).getAllByRole('listitem').map(textOf)).toEqual([
-      'ติดเตียง ตั้งแต่ 14 ธ.ค. 2569 · จากการประเมิน ADL',
-      'ก่อนหน้านี้: ติดบ้าน 10 ธ.ค. 2569 – 14 ธ.ค. 2569',
+      'ติดเตียง ตั้งแต่ 14 ธ.ค. 2569 · จากการประเมิน ADL · บันทึก 14 ธ.ค. 2569 โดย สมศรี ทดสอบ',
+      'ติดบ้าน 10 ธ.ค. 2569 – 14 ธ.ค. 2569 · บันทึก 14 ธ.ค. 2569 โดย สมศรี ทดสอบ',
     ]);
   });
 
@@ -187,7 +206,7 @@ describe('ADL history on the person page (#1 stories 97, 100)', () => {
     renderAt('/person#handle-one');
 
     const health = await screen.findByRole('region', { name: 'สุขภาพ' });
-    const history = within(health).getByRole('list', { name: 'ประวัติการประเมิน ADL' });
+    const history = await openAdlHistory(within(health));
     expect(within(history).getAllByRole('listitem').map(textOf)).toEqual([
       '14 ธ.ค. 2569 · คะแนน 3/20 ติดเตียง (เกณฑ์ชั่วคราว) · ครั้งปัจจุบัน เยี่ยมบ้าน · ประเมินโดย สมศรี ทดสอบ',
       '10 ธ.ค. 2569 · คะแนน 5/20 ติดบ้าน (เกณฑ์ชั่วคราว) ตอนลงทะเบียน · ประเมินโดย พยาบาลสมมติ หน่วยอื่น · บันทึกโดย สมศรี ทดสอบ',
@@ -212,7 +231,7 @@ describe('an assessment recorded in error, on the person page (#1 story 99)', ()
     });
     renderAt('/person#handle-one');
 
-    const history = await screen.findByRole('list', { name: 'ประวัติการประเมิน ADL' });
+    const history = await openAdlHistory();
     const [mistyped] = within(history).getAllByRole('listitem');
     expect(textOf(mistyped!)).toBe(
       '14 ธ.ค. 2569 · คะแนน 3/20 ติดเตียง (เกณฑ์ชั่วคราว) เยี่ยมบ้าน · ประเมินโดย สมศรี ทดสอบ บันทึกผิดพลาด: พิมพ์คะแนนผิด · 14 ธ.ค. 2569 โดย สมศรี ทดสอบ',
@@ -228,7 +247,7 @@ const HOME_BOUND = {
   ...PERSON,
   adl: { ...ASSESSED, level: 'home_bound', totalScore: 5, carriedOutOn: '2026-12-10' },
   memberships: {
-    current: [{ vulnerabilityGroup: 'home_bound', since: '2026-12-10' }],
+    current: [{ vulnerabilityGroup: 'home_bound', since: '2026-12-10', recorded: RECORDED }],
     earlier: [],
   },
   adlHistory: [{ ...PERSON.adlHistory[1], current: true }],
@@ -376,11 +395,11 @@ describe('marking an assessment recorded in error (#1 story 99)', () => {
     renderAt('/person#handle-one');
     const user = userEvent.setup();
 
-    const history = await screen.findByRole('list', { name: 'ประวัติการประเมิน ADL' });
+    const history = await openAdlHistory();
     const [latest, registered] = within(history).getAllByRole('listitem');
     // Only its recorder on the day, or the District Health Office, may mark it.
     expect(within(registered!).queryByRole('button')).toBeNull();
-    await user.click(within(latest!).getByRole('button', { name: 'บันทึกว่าผิดพลาด…' }));
+    await user.click(within(latest!).getByRole('button', { name: /^บันทึกว่าผิดพลาด… การประเมิน 14/ }));
     // A reason is always given; without one nothing is sent.
     await user.click(screen.getByRole('button', { name: 'ยืนยันว่าผิดพลาด' }));
     expect(screen.getByText('ยังไม่ได้กรอก')).toBeVisible();

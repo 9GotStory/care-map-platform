@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
+import { usePersonPageSections } from '../person-page-sections';
 import { CannotOpen } from './cannot-open';
 import { pageTitleClass, smallLinkClass } from './page-style';
 import { SavedNotice } from '@/components/shell/saved-notice';
@@ -8,7 +9,8 @@ import { PageReadState } from '@/components/shell/page-read-state';
 import { failureCode } from '@/lib/failure-code';
 import { usePageRead } from '@/lib/use-page-read';
 import { DataQualityTag } from '@/components/shell/data-quality-tag';
-import { beYearOf, thaiDate, thaiDateOfInstant } from '@/lib/thai-date';
+import { contactNumberText } from '@/lib/contact-number';
+import { beYearOf, thaiDate } from '@/lib/thai-date';
 import { useDocumentTitle } from '@/lib/use-document-title';
 import type { PersonSection } from '@shared/schemas/person';
 import { AgeText } from './person-age';
@@ -28,12 +30,18 @@ import { AdlHistory, MembershipsSection } from './adl-sections';
 import { CareNetworkSection } from './care-network-sections';
 import { ContactNumbers } from './contact-numbers';
 import { DeviceDependency } from './device-dependency';
-import { Missing, Section } from './person-section';
+import { History, HistoryEntry, PastPeriod } from './person-history';
+import { FactStamp, Missing, Section } from './person-section';
+import { stampText } from './stamp-text';
+import { ResponsibleUnitText } from './responsible-unit-text';
+import { ResponsibleUnitsSection } from './responsible-units-section';
+import { OpenItems } from './open-items';
 import { personQueryOptions, type PersonView } from './people-queries';
 
 /**
  * The person page (#12; information architecture §5): the hub that summarises
- * every registry fact, each section saying whether it is recorded and when. The
+ * every registry fact, each section saying whether it is recorded and when, then
+ * the sections of the Modules the Person is enrolled in. The
  * handle travels in the fragment, which the browser never sends to the server,
  * so back and reload work and no Person ID reaches a URL or a log (ADR-0029).
  */
@@ -101,12 +109,11 @@ function PersonHub({
   person: PersonView;
   saved: Saved | null;
 }) {
-  const unit =
-    person.responsibleUnit.kind === 'unit' ? (
-      person.responsibleUnit.name
-    ) : (
-      <DataQualityTag>ยังไม่มีหน่วยรับผิดชอบ</DataQualityTag>
-    );
+  const moduleSections = usePersonPageSections();
+  // A member's ended number is in the Care Network's history, where the number was.
+  const endedOwnNumbers = (person.contactNumberHistory ?? []).filter(
+    (entry) => entry.memberName === null,
+  );
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_288px] lg:items-start">
       <header className="space-y-2">
@@ -142,9 +149,13 @@ function PersonHub({
               <>
                 <strong>ย้ายที่พักอาศัยแล้ว</strong>
                 <span className="text-sm">
-                  {person.responsibleUnit.kind === 'unit'
-                    ? `หน่วยบริการหลักที่รับผิดชอบยังเป็น ${person.responsibleUnit.name} ถ้าหน่วยอื่นควรดูแลต่อ ให้ขอโอนความรับผิดชอบผ่าน สสอ.`
-                    : 'ยังไม่มีหน่วยบริการหลักที่รับผิดชอบ สสอ. เป็นผู้กำหนดหน่วย'}
+                  {person.responsibleUnit.kind === 'unit' ? (
+                    `หน่วยบริการหลักที่รับผิดชอบยังเป็น ${person.responsibleUnit.name} ถ้าหน่วยอื่นควรดูแลต่อ ให้ขอโอนความรับผิดชอบผ่าน สสอ.`
+                  ) : (
+                    <>
+                      <ResponsibleUnitText unit={person.responsibleUnit} /> สสอ. เป็นผู้กำหนดหน่วย
+                    </>
+                  )}
                 </span>
               </>
             )}
@@ -161,7 +172,7 @@ function PersonHub({
         </p>
         <p>
           <span className="text-mute">หน่วยบริการหลักที่รับผิดชอบ: </span>
-          {unit}
+          <ResponsibleUnitText unit={person.responsibleUnit} />
         </p>
         <p className="flex flex-wrap gap-x-6 gap-y-1">
           <span>สถานะการขึ้นทะเบียน: {REGISTRATION_STATUS_LABEL[person.registrationStatus]}</span>
@@ -173,12 +184,16 @@ function PersonHub({
         </p>
       </header>
 
-      <ToComplete sections={person.toComplete} />
+      <div className="space-y-3 empty:hidden lg:col-start-2 lg:row-span-2 lg:row-start-1">
+        <OpenItems items={person.openItems} />
+        <ToComplete sections={person.toComplete} />
+      </div>
 
       <div className="space-y-3 lg:col-start-1">
-        <Section title="ตัวตน" recorded={person.recorded.identity}>
+        <Section title="ตัวตน" state={person.sections.identity}>
           <p className="tabular-nums">
-            <BirthText dateOfBirth={person.dateOfBirth} />
+            <BirthText dateOfBirth={person.dateOfBirth} />{' '}
+            <FactStamp recorded={person.recorded.identity} />
           </p>
           {person.recordedAge && (
             <p className="tabular-nums">
@@ -186,26 +201,33 @@ function PersonHub({
               {RECORDED_AGE_SOURCE_LABEL[person.recordedAge.source]}
             </p>
           )}
-          <ContactNumbers handle={handle} person={person} />
-        </Section>
-        <Section title="เลขประจำตัวประชาชน" recorded={person.recorded.nationalId}>
           {person.nationalId ? (
             <p>
+              <span className="text-mute">เลขประจำตัวประชาชน: </span>
               {NUMBER_STILL_TO_COMPLETE.has(person.nationalId.reason) ? (
                 <DataQualityTag>
                   {NO_NATIONAL_ID_REASON_LABEL[person.nationalId.reason]}
                 </DataQualityTag>
               ) : (
                 NO_NATIONAL_ID_REASON_LABEL[person.nationalId.reason]
-              )}
+              )}{' '}
+              <FactStamp recorded={person.recorded.nationalId} />
             </p>
           ) : (
             <Missing>เลขประจำตัวประชาชนยังไม่บันทึก</Missing>
           )}
+          <ContactNumbers handle={handle} person={person} />
+          <History label="ประวัติเบอร์ติดต่อ" count={endedOwnNumbers.length}>
+            {endedOwnNumbers.map((entry, index) => (
+              <PastPeriod key={index} {...entry}>
+                {contactNumberText(entry.number)}
+              </PastPeriod>
+            ))}
+          </History>
         </Section>
         <Section
           title="ที่อยู่อาศัย"
-          recorded={person.recorded.dwelling}
+          state={person.sections.residence}
           action={
             person.dwelling && (
               <span className="flex flex-wrap gap-x-4">
@@ -222,8 +244,7 @@ function PersonHub({
           {person.dwelling ? (
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <span>
-                {person.dwelling.houseNumber} {person.dwelling.village.name} ม.
-                {person.dwelling.village.villageNumber} ต.{person.dwelling.subdistrict.name}
+                {addressText(person.dwelling)} <FactStamp recorded={person.recorded.dwelling} />
               </span>
               <LocationText location={person.dwelling.location} />
               {person.dwelling.dataQualityReviews.map((review) => (
@@ -235,14 +256,16 @@ function PersonHub({
           )}
           {person.dwelling && (
             <p className="text-sm text-mute tabular-nums">
-              อยู่ที่นี่ตั้งแต่ {thaiDate(person.dwelling.residenceFrom)}
+              อยู่ที่นี่ตั้งแต่ {thaiDate(person.dwelling.residenceFrom)}{' '}
+              <FactStamp recorded={person.recorded.residence} />
             </p>
           )}
+          <ResidenceHistory history={person.residenceHistory} />
         </Section>
         <CareNetworkSection handle={handle} person={person} />
         <Section
           title="สุขภาพ"
-          recorded={person.recorded.health}
+          state={person.sections.health}
           action={
             <Link to={`/person/adl-assessment#${handle}`} className={smallLinkClass}>
               บันทึกการประเมิน ADL ใหม่
@@ -260,56 +283,59 @@ function PersonHub({
                   `คะแนน ADL ${person.adl.totalScore}/20`,
                   person.adl.provisional ? 'เกณฑ์ชั่วคราว' : undefined,
                   `ประเมินเมื่อ ${thaiDate(person.adl.carriedOutOn)}`,
+                  person.recorded.health && `บันทึก ${stampText(person.recorded.health)}`,
                 ]
                   .filter(Boolean)
                   .join(' · ')}
               </p>
             </>
           ) : person.adl.state === 'unknown' ? (
-            <DataQualityTag>ไม่ทราบผลประเมิน ADL</DataQualityTag>
+            <p>
+              <DataQualityTag>ไม่ทราบผลประเมิน ADL</DataQualityTag>{' '}
+              <FactStamp recorded={person.recorded.health} />
+            </p>
           ) : (
             <DataQualityTag>ยังไม่ได้ประเมิน ADL</DataQualityTag>
           )}
           <AdlHistory handle={handle} history={person.adlHistory} />
           <DeviceDependency handle={handle} person={person} />
         </Section>
-        <MembershipsSection memberships={person.memberships} />
-        <Section title="หน่วยบริการหลักที่รับผิดชอบ" recorded={person.recorded.responsibleUnit}>
-          <p>{unit}</p>
-          <CareHistory history={person.careHistory} />
-        </Section>
+        <MembershipsSection person={person} />
+        <ResponsibleUnitsSection handle={handle} person={person} />
+        {moduleSections.map(({ key, section }) => (
+          <Fragment key={key}>{section({ handle })}</Fragment>
+        ))}
       </div>
     </div>
   );
 }
 
-const unitText = (unit: PersonView['responsibleUnit']) =>
-  unit.kind === 'unit' ? unit.name : 'ยังไม่มีหน่วยบริการหลักที่รับผิดชอบ';
+type Address = PersonView['residenceHistory']['corrections'][number]['before'];
 
-/**
- * Who was responsible before, and why the current unit was assigned (Spec #4 story 99):
- * an assignment is kept in history and never overwrites what came before.
- */
-function CareHistory({ history }: { history: PersonView['careHistory'] }) {
-  const [current, ...earlier] = history;
+const addressText = ({
+  houseNumber,
+  village,
+  subdistrict,
+}: Pick<Address, 'houseNumber' | 'village' | 'subdistrict'>) =>
+  `${houseNumber} ${village.name} ม.${village.villageNumber} ต.${subdistrict.name}`;
+
+/** Where the Person lived before, then what each Dwelling Correction replaced: a correction is no move. */
+function ResidenceHistory({ history }: { history: PersonView['residenceHistory'] }) {
   return (
-    <>
-      {current?.reason && (
-        <p className="text-sm text-pretty tabular-nums">
-          มอบหมายเมื่อ {thaiDateOfInstant(current.from)}
-          {current.recordedBy ? ` โดย ${current.recordedBy}` : ''} · เหตุผล: {current.reason}
-        </p>
-      )}
-      {earlier.length > 0 && (
-        <ul className="text-sm text-mute tabular-nums">
-          {earlier.map((entry) => (
-            <li key={`${entry.from}-${unitText(entry.responsibleUnit)}`}>
-              ก่อนหน้านี้: {unitText(entry.responsibleUnit)} ตั้งแต่ {thaiDateOfInstant(entry.from)}
-            </li>
-          ))}
-        </ul>
-      )}
-    </>
+    <History label="ประวัติที่อยู่อาศัย" count={history.earlier.length + history.corrections.length}>
+      {history.earlier.map((entry, index) => (
+        <PastPeriod key={`residence-${index}`} {...entry}>
+          {addressText(entry.address)}
+        </PastPeriod>
+      ))}
+      {history.corrections.map((entry, index) => (
+        <HistoryEntry
+          key={`correction-${index}`}
+          what={`ก่อนแก้ไข: ${addressText(entry.before)}`}
+          when={`· แก้ไข ${stampText(entry.recorded)}`}
+        />
+      ))}
+    </History>
   );
 }
 
@@ -319,7 +345,7 @@ function ToComplete({ sections }: { sections: readonly string[] }) {
   return (
     <section
       aria-labelledby="to-complete-title"
-      className="rounded-xl border border-dq-line bg-card p-4 lg:col-start-2 lg:row-span-2 lg:row-start-1"
+      className="rounded-xl border border-dq-line bg-card p-4"
     >
       <h2 id="to-complete-title" className="mb-2 text-label font-semibold text-dq">
         ยังต้องเพิ่ม

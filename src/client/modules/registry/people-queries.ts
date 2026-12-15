@@ -11,6 +11,7 @@ import type {
 import type { AddContactNumber, EndContactNumber } from '@shared/schemas/contact-number';
 import type { AddDevice } from '@shared/schemas/medical-device';
 import type { DwellingCorrection, RegisterPerson, Relocation } from '@shared/schemas/person';
+import type { TransferRequest } from '@shared/schemas/transfer';
 import { dwellingsClient, okBody, peopleClient, registrationOptionsClient } from '@/lib/api';
 
 export type PeoplePage = InferResponseType<(typeof peopleClient)['index']['$get'], 200>;
@@ -204,6 +205,13 @@ export async function endDevice(handle: string, entry: string, end: EndFact) {
 export async function recordNoDevice(handle: string, none: RecordNone) {
   return unwrap(
     await peopleClient[':handle']['no-device'].$post({ param: { handle }, json: none }),
+  );
+}
+
+/** Asks the District Health Office to transfer the Person to another unit, with why (#20). */
+export async function requestTransfer(handle: string, request: TransferRequest) {
+  return unwrap(
+    await peopleClient[':handle']['transfer-request'].$post({ param: { handle }, json: request }),
   );
 }
 

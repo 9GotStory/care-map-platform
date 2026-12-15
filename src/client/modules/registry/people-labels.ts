@@ -5,6 +5,7 @@ import type {
   PersonSection,
   RecordedAgeSource,
   RegistrationStatus,
+  SectionPart,
   Sex,
   VitalStatus,
 } from '@shared/schemas/person';
@@ -67,6 +68,16 @@ export const PERSON_SECTION_LABEL: Record<PersonSection, string> = {
   adl: 'การประเมิน ADL',
   medical_device_dependency: 'อุปกรณ์การแพทย์',
   responsible_unit: 'หน่วยบริการหลักที่รับผิดชอบ',
+};
+
+/** What each part of a registry section is called when the section says whether it is recorded (#20). */
+export const SECTION_PART_LABEL: Record<SectionPart, string> = {
+  ...PERSON_SECTION_LABEL,
+  name: 'ชื่อ',
+  sex: 'เพศ',
+  contact_numbers: 'เบอร์ติดต่อ',
+  address: 'ที่อยู่',
+  memberships: 'กลุ่มเปราะบาง',
 };
 
 /** GLOSSARY's Thai for Registration Status (สถานะการขึ้นทะเบียน); Active and Inactive have none yet. */
@@ -150,6 +161,18 @@ export const ASSIGNMENT_REFUSAL: RefusalReasons = {
   REASON_REQUIRED: 'ต้องระบุเหตุผลของการมอบหมาย',
   PERSON_NOT_FOUND: 'เปิดรายการของคนนี้ไม่ได้แล้ว โหลดหน้านี้ใหม่',
   FORBIDDEN: 'บัญชีนี้มอบหมายหน่วยไม่ได้',
+  VALIDATION_ERROR: 'ข้อมูลบางช่องไม่ถูกต้อง',
+};
+
+/** Why a Transfer request was not sent, by the server's refusal code (#20). */
+export const TRANSFER_REFUSAL: RefusalReasons = {
+  TRANSFER_PENDING: 'มีคำขอโอนของคนนี้รอ สสอ. ตัดสินอยู่แล้ว',
+  NOTHING_TO_TRANSFER: 'คนนี้ยังไม่มีหน่วยบริการหลักที่รับผิดชอบให้โอน',
+  SAME_UNIT: 'หน่วยที่เลือกเป็นหน่วยบริการหลักที่รับผิดชอบอยู่แล้ว',
+  SERVICE_UNIT_NOT_FOUND: 'ไม่พบหน่วยบริการนี้ในข้อมูลหลัก',
+  REASON_REQUIRED: 'ต้องระบุเหตุผลที่ขอโอน',
+  PERSON_NOT_FOUND: 'เปิดหน้าบุคคลนี้ไม่ได้แล้ว',
+  FORBIDDEN: 'บัญชีนี้ขอโอนความรับผิดชอบของคนนี้ไม่ได้',
   VALIDATION_ERROR: 'ข้อมูลบางช่องไม่ถูกต้อง',
 };
 

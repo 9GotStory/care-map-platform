@@ -2,16 +2,20 @@ import { useId, useState } from 'react';
 import { contactNumberSchema, type AddContactNumber } from '@shared/schemas/contact-number';
 import { controlClass } from '@/components/shell/form-controls';
 import { contactNumberText } from '@/lib/contact-number';
+import { thaiDate } from '@/lib/thai-date';
 import { DatedAction } from './dated-action';
 import { Field, invalidControl } from './form-fields';
 import { CONTACT_NUMBER_REFUSAL } from './people-labels';
 import { addContactNumber, endContactNumber, type PersonView } from './people-queries';
-import { Missing } from './person-section';
+import { FactStamp, Missing } from './person-section';
+import type { Recorded } from './stamp-text';
 
 type Owner = AddContactNumber['owner'];
 interface ShownNumber {
   handle: string;
   number: string;
+  from: string;
+  recorded: Recorded;
 }
 
 const NOT_A_NUMBER = CONTACT_NUMBER_REFUSAL.VALIDATION_ERROR ?? '';
@@ -57,6 +61,9 @@ export function NumberLine({
       {numbers.map((entry) => (
         <span key={entry.handle} className="contents">
           <span className="text-ink">{contactNumberText(entry.number)}</span>
+          <span className="text-sm text-mute">
+            ตั้งแต่ {thaiDate(entry.from)} <FactStamp recorded={entry.recorded} />
+          </span>
           <DatedAction
             handle={handle}
             label="เลิกใช้…"

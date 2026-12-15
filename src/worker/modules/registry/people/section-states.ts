@@ -7,6 +7,7 @@ import type {
 import type { AdlState, MembershipHistory, MembershipVersion } from './adl';
 import type { CareNetworkView, DevicesView } from './care-network-view';
 import type { PersonDetailsRows, PersonRow } from './person-repository';
+import type { Stamp } from './stamp';
 
 /**
  * What each registry section of the person page says of itself (#20; #1 story 93):
@@ -19,7 +20,7 @@ import type { PersonDetailsRows, PersonRow } from './person-repository';
 export interface SectionState {
   parts: { part: SectionPart; state: PartState }[];
   /** The last thing recorded in it: when and by whom; null while nothing is. */
-  confirmed: { at: string; by: string | null } | null;
+  confirmed: Stamp | null;
 }
 
 const recordedIf = (recorded: boolean): PartState => (recorded ? 'recorded' : 'not_recorded');

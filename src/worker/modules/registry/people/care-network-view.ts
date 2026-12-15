@@ -6,7 +6,7 @@ import { factStateOf } from './fact-state';
 import { endingOf, pastNonePeriods, pastPrimaryPeriods, type PastPeriod } from './history';
 import type { PrimaryCaregiverRow } from './history-repository';
 import { thaiDateOf } from './person-age';
-import { stampOf } from './stamp';
+import { stampOf, type Stamp } from './stamp';
 
 /**
  * The Care Network, Medical Device Dependency and contact numbers as the person
@@ -20,20 +20,21 @@ const periodView = (period: PastPeriod, names: Map<string, string>) => ({
   recorded: stampOf(period.endedBy, names),
 });
 
+/** A contact number in use, with its own handle to end it (#1 story 109). */
+interface ShownNumber {
+  handle: string;
+  number: string;
+  from: string;
+  recorded: Stamp;
+}
+
 /**
- * The contact numbers in use on a person page, each with its own handle to end it
- * (#1 story 109), or null throughout for a reader without Field-level Access to them.
+ * The contact numbers in use on a person page, or null throughout for a reader
+ * without Field-level Access to them.
  */
 export interface NumbersShown {
-  own:
-    | {
-        handle: string;
-        number: string;
-        from: string;
-        recorded: { at: string; by: string | null };
-      }[]
-    | null;
-  of: (member: MemberRow) => { handle: string; number: string; from: string }[] | null;
+  own: ShownNumber[] | null;
+  of: (member: MemberRow) => ShownNumber[] | null;
 }
 
 export function numbersView(
@@ -41,7 +42,7 @@ export function numbersView(
   rows: readonly (ContactNumberRow & { handle: string })[] | null,
   names: Map<string, string>,
 ): NumbersShown {
-  const shown = (row: ContactNumberRow & { handle: string }) => ({
+  const shown = (row: ContactNumberRow & { handle: string }): ShownNumber => ({
     handle: row.handle,
     number: row.number,
     from: thaiDateOf(row.effectiveFrom),

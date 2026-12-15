@@ -12,6 +12,7 @@ import { useDocumentTitle } from '@/lib/use-document-title';
 import { usePageRead } from '@/lib/use-page-read';
 import { AgeText } from './person-age';
 import { peoplePageQueryOptions } from './people-queries';
+import { ResponsibleUnitText } from './responsible-unit-text';
 
 /**
  * My unit's people (#12; information architecture §4): the Persons the unit is
@@ -123,11 +124,7 @@ export function PeopleListPage() {
                   </td>
                   {showsUnit && (
                     <td className="px-4 py-[9px] text-body max-sm:mt-1 max-sm:block max-sm:p-0 max-sm:text-sm">
-                      {person.responsibleUnit.kind === 'unit' ? (
-                        person.responsibleUnit.name
-                      ) : (
-                        <DataQualityTag>ยังไม่มีหน่วยรับผิดชอบ</DataQualityTag>
-                      )}
+                      <ResponsibleUnitText unit={person.responsibleUnit} />
                     </td>
                   )}
                 </tr>

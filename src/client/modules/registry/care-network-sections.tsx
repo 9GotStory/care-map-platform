@@ -2,11 +2,12 @@ import { useId, useState } from 'react';
 import { Link } from 'react-router';
 import { CARE_NETWORK_NAME_MAX_LENGTH } from '@shared/schemas/care-network';
 import { controlClass } from '@/components/shell/form-controls';
-import { thaiDate, thaiDateOfInstant } from '@/lib/thai-date';
+import { contactNumberText } from '@/lib/contact-number';
+import { thaiDate } from '@/lib/thai-date';
 import { AddNumber, NumberLine } from './contact-numbers';
 import { DatedAction } from './dated-action';
 import { Field, invalidControl } from './form-fields';
-import { smallLinkClass } from './page-style';
+import { smallLinkClass, subheadingClass } from './page-style';
 import { CARE_NETWORK_REFUSAL, CAREGIVER_ROLE_LABEL } from './people-labels';
 import {
   addHealthVolunteer,
@@ -16,13 +17,13 @@ import {
   setPrimaryCaregiver,
   type PersonView,
 } from './people-queries';
-import { Missing, Section } from './person-section';
+import { History, PastPeriod } from './person-history';
+import { FactStamp, Missing, Section } from './person-section';
 import { NOT_ENTERED } from './registration-draft';
 
 type Caregiver = PersonView['caregivers'][number];
 type Volunteer = PersonView['healthVolunteers'][number];
 
-const subheadingClass = 'text-label font-semibold text-mute';
 /** One row of quiet text actions under a member or a group. */
 const actionRowClass = 'flex flex-wrap items-center gap-x-4';
 
@@ -36,13 +37,9 @@ export function CareNetworkSection({ handle, person }: { handle: string; person:
   const { caregiver } = person;
   const caregiversId = useId();
   const volunteersId = useId();
-  const historyId = useId();
   const primary = person.caregivers.find((member) => member.primary);
   return (
-    <Section
-      title="เครือข่ายผู้ดูแล"
-      recorded={caregiver.state === 'no_caregiver' ? caregiver.recorded : undefined}
-    >
+    <Section title="เครือข่ายผู้ดูแล" state={person.sections.care_network}>
       <div className="space-y-1">
         <h3 id={caregiversId} className={subheadingClass}>
           ผู้ดูแล
@@ -52,7 +49,8 @@ export function CareNetworkSection({ handle, person }: { handle: string; person:
           // An established fact, not a gap in the data: plain ink, never violet (Third Language Rule).
           <p className="tabular-nums">
             <strong className="font-bold">ไม่มีผู้ดูแล</strong>{' '}
-            <span className="text-sm text-mute">ตั้งแต่ {thaiDate(caregiver.since)}</span>
+            <span className="text-sm text-mute">ตั้งแต่ {thaiDate(caregiver.since)}</span>{' '}
+            <FactStamp recorded={caregiver.recorded} />
           </p>
         )}
         {person.caregivers.length > 0 && (
@@ -163,28 +161,42 @@ export function CareNetworkSection({ handle, person }: { handle: string; person:
           <AddHealthVolunteer handle={handle} />
         </div>
       </div>
-      {person.careNetworkHistory.length > 0 && (
-        <div className="space-y-1 pt-3">
-          <h3 id={historyId} className={subheadingClass}>
-            ประวัติ
-          </h3>
-          <ul aria-labelledby={historyId} className="text-sm text-mute tabular-nums">
-            {person.careNetworkHistory.map((entry) => (
-              <li
-                key={`${entry.kind}-${entry.name}-${entry.from}-${entry.to}`}
-                className="break-words"
-              >
-                ก่อนหน้านี้: {entry.name} (
-                {entry.kind === 'caregiver' && entry.role
-                  ? CAREGIVER_ROLE_LABEL[entry.role]
-                  : 'อสม.'}
-                ) {thaiDate(entry.from)} – {thaiDate(entry.to)}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <CareNetworkHistory person={person} />
     </Section>
+  );
+}
+
+/**
+ * Who was in the Care Network before, who was Primary Caregiver, and when there was
+ * nobody (9GotStory/care-map#182), as one story with what ended last first. They are
+ * settled facts that ended, so in plain ink.
+ */
+function CareNetworkHistory({ person }: { person: PersonView }) {
+  const periods = [
+    ...person.careNetworkHistory.map((entry) => ({
+      ...entry,
+      what: `${entry.name} (${entry.kind === 'caregiver' && entry.role ? CAREGIVER_ROLE_LABEL[entry.role] : 'อสม.'})`,
+    })),
+    ...person.primaryCaregiverHistory.map((entry) => ({
+      ...entry,
+      what: `ผู้ดูแลหลัก: ${entry.name}`,
+    })),
+    ...(person.contactNumberHistory ?? [])
+      .filter((entry) => entry.memberName !== null)
+      .map((entry) => ({
+        ...entry,
+        what: `เบอร์ ${contactNumberText(entry.number)} ของ ${entry.memberName}`,
+      })),
+    ...person.noCaregiverHistory.map((entry) => ({ ...entry, what: 'ไม่มีผู้ดูแล' })),
+  ].sort((a, b) => b.to.localeCompare(a.to) || b.from.localeCompare(a.from));
+  return (
+    <History label="ประวัติเครือข่ายผู้ดูแล" count={periods.length}>
+      {periods.map((period, index) => (
+        <PastPeriod key={index} from={period.from} to={period.to} recorded={period.recorded}>
+          <span>{period.what}</span>
+        </PastPeriod>
+      ))}
+    </History>
   );
 }
 
@@ -203,8 +215,7 @@ function CaregiverLine({ member }: { member: Caregiver }) {
 function MemberMeta({ member }: { member: Caregiver | Volunteer }) {
   return (
     <p className="text-sm text-mute">
-      ตั้งแต่ {thaiDate(member.from)} · บันทึก {thaiDateOfInstant(member.recorded.at)}
-      {member.recorded.by && ` โดย ${member.recorded.by}`}
+      ตั้งแต่ {thaiDate(member.from)} <FactStamp recorded={member.recorded} />
     </p>
   );
 }

@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/App';
+import { HUB } from '@/test/person-hub';
 
 /**
  * The Care Network, Medical Device Dependency and contact numbers (#16), with the
@@ -21,6 +22,7 @@ const UNIT_STAFF_ME = {
 const RECORDED = { at: '2026-12-15T03:00:00.000Z', by: 'สมศรี ทดสอบ' };
 
 const PERSON = {
+  ...HUB,
   fullName: 'นางสมมติ เครือข่ายดู',
   sex: 'female',
   age: { years: 82, basis: 'year' },
@@ -38,7 +40,7 @@ const PERSON = {
     criteriaVersion: 'adl-provisional-1',
   },
   memberships: {
-    current: [{ vulnerabilityGroup: 'home_bound', since: '2026-12-10' }],
+    current: [{ vulnerabilityGroup: 'home_bound', since: '2026-12-10', recorded: RECORDED }],
     earlier: [],
   },
   adlHistory: [],
@@ -49,6 +51,7 @@ const PERSON = {
     identity: RECORDED,
     nationalId: RECORDED,
     dwelling: null,
+    residence: null,
     health: RECORDED,
     responsibleUnit: RECORDED,
   },
@@ -154,7 +157,9 @@ const WITH_CARE_NETWORK = {
       primary: true,
       from: '2026-12-01',
       recorded: RECORDED,
-      contactNumbers: [{ handle: 'no-one', number: '0810000016' }],
+      contactNumbers: [
+        { handle: 'no-one', number: '0810000016', from: '2026-12-01', recorded: RECORDED },
+      ],
     },
     {
       handle: 'cg-two',
@@ -174,7 +179,9 @@ const WITH_CARE_NETWORK = {
       linked: false,
       from: '2026-11-01',
       recorded: RECORDED,
-      contactNumbers: [{ handle: 'no-two', number: '020000016' }],
+      contactNumbers: [
+        { handle: 'no-two', number: '020000016', from: '2026-12-01', recorded: RECORDED },
+      ],
     },
   ],
   careNetworkHistory: [
@@ -184,6 +191,7 @@ const WITH_CARE_NETWORK = {
       role: 'other_relative',
       from: '2026-10-01',
       to: '2026-11-30',
+      recorded: RECORDED,
     },
   ],
   toComplete: ['dwelling_location', 'medical_device_dependency'],
@@ -207,8 +215,10 @@ describe('the Care Network as the person page shows it (#1 story 106)', () => {
     );
     expect(volunteer).toHaveTextContent('นางสมมติ อสม.หมู่หนึ่ง');
     expect(volunteer).toHaveTextContent('โทร 02-000-0016');
-    expect(section).toHaveTextContent(
-      'ก่อนหน้านี้: นายสมมติ หลานเคยดูแล (ญาติ) 1 ต.ค. 2569 – 30 พ.ย. 2569',
+    await userEvent.click(within(section).getByText('ประวัติเครือข่ายผู้ดูแล (1)'));
+    expect(within(section).getByText('นายสมมติ หลานเคยดูแล (ญาติ)')).toBeVisible();
+    expect(within(section).getByRole('list', { name: 'ประวัติเครือข่ายผู้ดูแล' })).toHaveTextContent(
+      'นายสมมติ หลานเคยดูแล (ญาติ) 1 ต.ค. 2569 – 30 พ.ย. 2569',
     );
     expect(within(section).queryByText('ผู้ดูแลยังไม่บันทึก')).not.toBeInTheDocument();
   });
@@ -249,7 +259,9 @@ describe('Medical Device Dependency: not recorded, none and devices never look a
           },
         ],
       },
-      deviceHistory: [{ device: 'suction_machine', from: '2026-10-01', to: '2026-11-15' }],
+      deviceHistory: [
+        { device: 'suction_machine', from: '2026-10-01', to: '2026-11-15', recorded: RECORDED },
+      ],
     });
     renderAt('/person#handle-one');
 
@@ -259,7 +271,10 @@ describe('Medical Device Dependency: not recorded, none and devices never look a
     ).getAllByRole('listitem');
     expect(device).toHaveTextContent('เครื่องผลิตออกซิเจน');
     expect(device).toHaveTextContent('ตั้งแต่ 30 พ.ย. 2569');
-    expect(health).toHaveTextContent('ก่อนหน้านี้: เครื่องดูดเสมหะ 1 ต.ค. 2569 – 15 พ.ย. 2569');
+    await userEvent.click(within(health).getByText('ประวัติอุปกรณ์การแพทย์ (1)'));
+    expect(within(health).getByRole('list', { name: 'ประวัติอุปกรณ์การแพทย์' })).toHaveTextContent(
+      'เครื่องดูดเสมหะ 1 ต.ค. 2569 – 15 พ.ย. 2569',
+    );
   });
 });
 
@@ -267,7 +282,9 @@ describe('contact numbers (#1 story 109)', () => {
   it("shows the Person's own numbers with their identity, read out in groups", async () => {
     serve({
       ...PERSON,
-      contactNumbers: [{ handle: 'no-own', number: '0890000016', recorded: RECORDED }],
+      contactNumbers: [
+        { handle: 'no-own', number: '0890000016', from: '2026-12-01', recorded: RECORDED },
+      ],
     });
     renderAt('/person#handle-one');
 
@@ -285,6 +302,14 @@ describe('contact numbers (#1 story 109)', () => {
   it('shows no number, nor a way to add one, to a reader without Field-level Access to them', async () => {
     serve({
       ...WITH_CARE_NETWORK,
+      // The server leaves the part out for such a reader: nothing is said of the numbers.
+      sections: {
+        ...HUB.sections,
+        identity: {
+          ...HUB.sections.identity,
+          parts: HUB.sections.identity.parts.filter(({ part }) => part !== 'contact_numbers'),
+        },
+      },
       contactNumbers: null,
       caregivers: WITH_CARE_NETWORK.caregivers.map((cg) => ({ ...cg, contactNumbers: null })),
       healthVolunteers: WITH_CARE_NETWORK.healthVolunteers.map((hv) => ({
@@ -742,7 +767,8 @@ describe('the person page keeps the keyboard and the reader oriented (#16 critiq
     );
     expect(daughter).toHaveTextContent('บันทึก 15 ธ.ค. 2569 โดย สมศรี ทดสอบ');
     expect(within(section).getByRole('heading', { name: 'ผู้ดูแล' })).toBeVisible();
-    expect(within(section).getByRole('list', { name: 'ประวัติ' })).toHaveTextContent(
+    await userEvent.click(within(section).getByText('ประวัติเครือข่ายผู้ดูแล (1)'));
+    expect(within(section).getByRole('list', { name: 'ประวัติเครือข่ายผู้ดูแล' })).toHaveTextContent(
       'นายสมมติ หลานเคยดูแล',
     );
   });

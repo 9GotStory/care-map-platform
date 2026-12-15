@@ -7,22 +7,29 @@ import { secondaryButtonClass, textareaClass } from '@/components/shell/form-con
 import { SaveButton } from '@/components/shell/save-button';
 import { SaveFailure } from '@/components/shell/save-failure';
 import { SavedNotice } from '@/components/shell/saved-notice';
-import { thaiDate, thaiDateOfInstant } from '@/lib/thai-date';
+import { thaiDate } from '@/lib/thai-date';
 import { Field, invalidControl } from './form-fields';
 import { smallLinkClass } from './page-style';
 import { ADL_DATA_SOURCE_LABEL, ADL_MARK_REFUSAL, DEPENDENCY_LEVEL_LABEL } from './people-labels';
 import { markAdlInError, PEOPLE_KEY, personQueryOptions, type PersonView } from './people-queries';
 import { NOT_ENTERED } from './registration-draft';
-import { Section } from './person-section';
+import { History, PastPeriod } from './person-history';
+import { FactStamp, Missing, Section } from './person-section';
+import { stampText } from './stamp-text';
 
 /**
  * The Person's Vulnerability Memberships (#15; brief §3): Bed-bound or Home-bound,
  * begun and ended from the Current Assessment, so each says when it began and why.
  */
-export function MembershipsSection({ memberships }: { memberships: PersonView['memberships'] }) {
+export function MembershipsSection({ person }: { person: PersonView }) {
+  const { memberships } = person;
+  const known = person.sections.memberships.parts.every(({ state }) => state === 'recorded');
   return (
-    <Section title="กลุ่มเปราะบาง">
-      {memberships.current.length === 0 ? (
+    <Section title="กลุ่มเปราะบาง" state={person.sections.memberships}>
+      {!known ? (
+        // Bed-bound and Home-bound follow the ADL result: without one, "none" would be a guess.
+        <Missing>ยังบอกไม่ได้ จนกว่าจะมีผลประเมิน ADL</Missing>
+      ) : memberships.current.length === 0 ? (
         // A settled fact, not a gap in the data: plain text, never violet (Third Language Rule).
         <p className="text-mute">ไม่มีกลุ่มเปราะบางที่มีผลอยู่</p>
       ) : (
@@ -32,21 +39,22 @@ export function MembershipsSection({ memberships }: { memberships: PersonView['m
               <strong className="font-bold">
                 {DEPENDENCY_LEVEL_LABEL[membership.vulnerabilityGroup]}
               </strong>{' '}
-              ตั้งแต่ {thaiDate(membership.since)} · จากการประเมิน ADL
+              ตั้งแต่ {thaiDate(membership.since)} · จากการประเมิน ADL{' '}
+              <FactStamp recorded={membership.recorded} />
             </li>
           ))}
         </ul>
       )}
-      {memberships.earlier.length > 0 && (
-        <ul className="text-sm text-mute tabular-nums">
-          {memberships.earlier.map((membership) => (
-            <li key={`${membership.vulnerabilityGroup}-${membership.from}-${membership.to}`}>
-              ก่อนหน้านี้: {DEPENDENCY_LEVEL_LABEL[membership.vulnerabilityGroup]}{' '}
-              {thaiDate(membership.from)} – {thaiDate(membership.to)}
-            </li>
-          ))}
-        </ul>
-      )}
+      <History label="ประวัติกลุ่มเปราะบาง" count={memberships.earlier.length}>
+        {memberships.earlier.map((membership) => (
+          <PastPeriod
+            key={`${membership.vulnerabilityGroup}-${membership.from}-${membership.to}`}
+            {...membership}
+          >
+            {DEPENDENCY_LEVEL_LABEL[membership.vulnerabilityGroup]}
+          </PastPeriod>
+        ))}
+      </History>
     </Section>
   );
 }
@@ -80,10 +88,7 @@ export function AdlHistory({
           </Link>
         </SavedNotice>
       )}
-      <h3 id="adl-history-title" className="text-label font-semibold text-mute">
-        ประวัติการประเมิน ADL
-      </h3>
-      <ol aria-labelledby="adl-history-title" className="divide-y divide-rule">
+      <History label="ประวัติการประเมิน ADL" count={history.length}>
         {history.map((entry) => (
           <li key={entry.handle} className="space-y-2 py-2 tabular-nums">
             <HistoryLine entry={entry} />
@@ -100,6 +105,8 @@ export function AdlHistory({
               ) : (
                 <button
                   type="button"
+                  // The visible words first, then which assessment (WCAG 2.5.3, label in name).
+                  aria-label={`บันทึกว่าผิดพลาด… การประเมิน ${thaiDate(entry.carriedOutOn)}`}
                   disabled={marking !== null}
                   onClick={() => {
                     setMarked(false);
@@ -112,7 +119,7 @@ export function AdlHistory({
               ))}
           </li>
         ))}
-      </ol>
+      </History>
     </div>
   );
 }
@@ -128,8 +135,7 @@ function HistoryLine({ entry }: { entry: HistoryEntry }) {
       </s>{' '}
       <span className="block text-sm text-pretty break-words">
         <strong className="font-semibold">บันทึกผิดพลาด:</strong> {inError.reason}
-        {inError.recorded &&
-          ` · ${thaiDateOfInstant(inError.recorded.at)}${inError.recorded.by ? ` โดย ${inError.recorded.by}` : ''}`}
+        {inError.recorded && ` · ${stampText(inError.recorded)}`}
       </span>
     </>
   );

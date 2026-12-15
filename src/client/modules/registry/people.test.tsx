@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/App';
+import { HUB } from '@/test/person-hub';
 
 /** The registry's people screens (#12), with the API faked at the fetch boundary. Synthetic Data only. */
 
@@ -67,6 +68,7 @@ const PAGE_ONE = {
 const RECORDED = { at: '2026-12-13T03:00:00.000Z', by: 'สมศรี ทดสอบ' };
 
 const PERSON = {
+  ...HUB,
   fullName: 'นางสมมติ ทดสอบ',
   sex: 'female',
   age: { years: 78, basis: 'year' },
@@ -83,7 +85,10 @@ const PERSON = {
     totalScore: 3,
     carriedOutOn: '2026-12-12',
   },
-  memberships: { current: [{ vulnerabilityGroup: 'bed_bound', since: '2026-12-12' }], earlier: [] },
+  memberships: {
+    current: [{ vulnerabilityGroup: 'bed_bound', since: '2026-12-12', recorded: RECORDED }],
+    earlier: [],
+  },
   adlHistory: [],
   dwelling: {
     handle: 'dwelling-one',
@@ -99,6 +104,7 @@ const PERSON = {
     identity: RECORDED,
     nationalId: RECORDED,
     dwelling: RECORDED,
+    residence: RECORDED,
     health: RECORDED,
     responsibleUnit: RECORDED,
   },
@@ -115,6 +121,7 @@ const PERSON = {
     {
       responsibleUnit: { kind: 'unit', serviceUnitId: 'SU-SYN-01', name: 'รพ.สต.ทดสอบหนึ่ง' },
       from: '2026-12-13T03:00:00.000Z',
+      to: null,
       recordedBy: 'สมศรี ทดสอบ',
       reason: null,
     },
@@ -454,18 +461,19 @@ describe('the person page (#12)', () => {
     const health = await screen.findByRole('region', { name: 'สุขภาพ' });
     expect(within(health).getByText('ติดเตียง')).toBeVisible();
     expect(
-      within(health).getByText('คะแนน ADL 3/20 · เกณฑ์ชั่วคราว · ประเมินเมื่อ 12 ธ.ค. 2569'),
+      within(health).getByText(
+        'คะแนน ADL 3/20 · เกณฑ์ชั่วคราว · ประเมินเมื่อ 12 ธ.ค. 2569 · บันทึก 13 ธ.ค. 2569 โดย สมศรี ทดสอบ',
+      ),
     ).toBeVisible();
-    expect(within(health).getByText('บันทึกเมื่อ 13 ธ.ค. 2569 โดย สมศรี ทดสอบ')).toBeVisible();
     const dwelling = screen.getByRole('region', { name: 'ที่อยู่อาศัย' });
     expect(within(dwelling).getByText('12/1 บ้านทดสอบเหนือ ม.1 ต.ตำบลสมมติหนึ่ง')).toBeVisible();
     expect(within(dwelling).getByText('ไม่มีพิกัด')).toBeVisible();
     expect(within(health).getByText('ระดับภาวะพึ่งพิง:')).toBeVisible();
     const identity = screen.getByRole('region', { name: 'ตัวตน' });
     expect(within(identity).getByText('ปีเกิด พ.ศ. 2491')).toBeVisible();
-    expect(within(identity).getByText('บันทึกเมื่อ 13 ธ.ค. 2569 โดย สมศรี ทดสอบ')).toBeVisible();
-    const nationalId = screen.getByRole('region', { name: 'เลขประจำตัวประชาชน' });
-    expect(within(nationalId).getByText('ไม่มีบัตรประชาชน')).toBeVisible();
+    // Each fact with its own stamp: who they are, and the national ID.
+    expect(within(identity).getAllByText('· บันทึก 13 ธ.ค. 2569 โดย สมศรี ทดสอบ')).toHaveLength(2);
+    expect(within(identity).getByText(/ไม่มีบัตรประชาชน/)).toBeVisible();
     const care = screen.getByRole('region', { name: 'เครือข่ายผู้ดูแล' });
     expect(within(care).getByText('ผู้ดูแลยังไม่บันทึก')).toBeVisible();
   });
@@ -522,8 +530,8 @@ describe('the person page (#12)', () => {
     );
     renderAt('/person#handle-one');
 
-    const nationalId = await screen.findByRole('region', { name: 'เลขประจำตัวประชาชน' });
-    expect(within(nationalId).getByText('มีเลขแล้ว รอบันทึกในระบบ')).toBeVisible();
+    const identity = await screen.findByRole('region', { name: 'ตัวตน' });
+    expect(within(identity).getByText('มีเลขแล้ว รอบันทึกในระบบ')).toBeVisible();
     expect(document.title).toBe('หน้าบุคคล · Care Map');
   });
 
@@ -572,12 +580,14 @@ describe('the history of the Primary Responsible Unit (Spec #4 story 99)', () =>
                 {
                   responsibleUnit: PERSON.responsibleUnit,
                   from: '2026-12-14T03:00:00.000Z',
+                  to: null,
                   recordedBy: 'สมชาย สาธารณสุขอำเภอ ทดสอบ',
                   reason: 'โทรสอบถาม รพ.สต. แล้ว ยืนยันว่าดูแลอยู่',
                 },
                 {
                   responsibleUnit: { kind: 'unassigned' },
                   from: '2026-12-13T03:00:00.000Z',
+                  to: '2026-12-14T03:00:00.000Z',
                   recordedBy: 'สมศรี ทดสอบ',
                   reason: null,
                 },
@@ -588,27 +598,29 @@ describe('the history of the Primary Responsible Unit (Spec #4 story 99)', () =>
     );
     renderAt('/person#handle-one');
 
-    const care = await screen.findByRole('region', { name: 'หน่วยบริการหลักที่รับผิดชอบ' });
+    const care = await screen.findByRole('region', { name: 'หน่วยรับผิดชอบ' });
     expect(
       within(care).getByText(
-        'มอบหมายเมื่อ 14 ธ.ค. 2569 โดย สมชาย สาธารณสุขอำเภอ ทดสอบ · เหตุผล: โทรสอบถาม รพ.สต. แล้ว ยืนยันว่าดูแลอยู่',
+        'ตั้งแต่ 14 ธ.ค. 2569 · กำหนดโดย สมชาย สาธารณสุขอำเภอ ทดสอบ · เหตุผล: โทรสอบถาม รพ.สต. แล้ว ยืนยันว่าดูแลอยู่',
       ),
     ).toBeVisible();
+    await userEvent.click(within(care).getByText('ประวัติหน่วยรับผิดชอบ (1)'));
+    expect(within(care).getByText('ยังไม่มีหน่วยรับผิดชอบ')).toBeVisible();
     expect(
-      within(care).getByText('ก่อนหน้านี้: ยังไม่มีหน่วยบริการหลักที่รับผิดชอบ ตั้งแต่ 13 ธ.ค. 2569'),
+      within(care).getByText('13 ธ.ค. 2569 – 14 ธ.ค. 2569 · กำหนดโดย สมศรี ทดสอบ'),
     ).toBeVisible();
   });
 });
 
 describe('the Primary Responsible Unit with no assignment behind it', () => {
-  // Characterization: a registration states no reason, so no assignment line is drawn.
-  it('shows only the unit for a Person registered to it, with no assignment or earlier period', async () => {
+  // Characterization: a registration states no reason, so the line says since when and by whom only.
+  it('shows a Person registered to the unit with since when, and no reason or earlier period', async () => {
     serve(UNIT_STAFF_ME);
     renderAt('/person#handle-one');
 
-    const care = await screen.findByRole('region', { name: 'หน่วยบริการหลักที่รับผิดชอบ' });
+    const care = await screen.findByRole('region', { name: 'หน่วยรับผิดชอบ' });
     expect(within(care).getByText('รพ.สต.ทดสอบหนึ่ง')).toBeVisible();
-    expect(within(care).queryByText(/มอบหมายเมื่อ|ก่อนหน้านี้/)).not.toBeInTheDocument();
+    expect(within(care).queryByText(/เหตุผล|ประวัติ/)).not.toBeInTheDocument();
   });
 });
 
@@ -859,7 +871,7 @@ describe('a Relocation (#17)', () => {
     // The keyboard and the view go to what was saved, wherever the form was scrolled to.
     expect(notice).toHaveFocus();
     // The matcher's text is compared with the page's text after its no-break spaces collapse.
-    expect(screen.getByText('อยู่ที่นี่ตั้งแต่ 13 ธ.ค. 2569')).toBeVisible();
+    expect(screen.getByText(/^อยู่ที่นี่ตั้งแต่ 13 ธ.ค. 2569/)).toBeVisible();
     expect(calls.find((call) => call.method === 'POST')).toMatchObject({
       path: RELOCATION_PATH,
       body: {
