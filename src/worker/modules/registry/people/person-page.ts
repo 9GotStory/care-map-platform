@@ -7,7 +7,7 @@ import { PERSON_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
 import { addressView } from './address-view';
 import { adlStateOf, mayMarkInError, membershipHistoryOf, type MembershipVersion } from './adl';
 import { assessmentHistory, membershipVersions, type HistoryRow } from './adl-repository';
-import { careNetworkMembers, latestPrimaryCaregiver } from './care-network-repository';
+import { careNetworkMembers } from './care-network-repository';
 import {
   careNetworkView,
   devicesView,
@@ -18,8 +18,13 @@ import {
 import { contactNumbersFor } from './contact-number-repository';
 import { deviceEntries } from './device-repository';
 import { coResidentsOf } from './dwelling-repository';
-import { latestNoneFact } from './fact-repository';
-import { endedContactNumbers } from './history-repository';
+import {
+  correctedAddresses,
+  earlierResidences,
+  endedContactNumbers,
+  noneFactVersions,
+  primaryCaregiverVersions,
+} from './history-repository';
 import { ageOf, dateOfBirthFrom, thaiDateOf } from './person-age';
 import {
   personDetails,
@@ -267,9 +272,11 @@ function detailsView(
     ...devices,
     toComplete: toComplete(row, more, care, devices),
     // Who was responsible from when, newest first: an assignment is kept, never overwritten.
-    careHistory: more.careHistory.map((entry) => ({
+    careHistory: more.careHistory.map((entry, index) => ({
       responsibleUnit: responsibleUnitOf(entry),
       from: entry.effectiveFrom,
+      // Until the next one began; null for the one in effect.
+      to: more.careHistory[index - 1]?.effectiveFrom ?? null,
       recordedBy: names.get(entry.recordedBy) ?? null,
       reason: entry.reason,
     })),
@@ -306,9 +313,9 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
       handle: await c.var.handles.issue('device-dependency', entry.entryId),
     })),
   );
-  const noCaregiver = await latestNoneFact(c.env.DB, row.personId, 'caregiver');
-  const primary = await latestPrimaryCaregiver(c.env.DB, row.personId);
-  const noDevice = await latestNoneFact(c.env.DB, row.personId, 'device');
+  const noCaregiver = await noneFactVersions(c.env.DB, row.personId, 'caregiver');
+  const primary = await primaryCaregiverVersions(c.env.DB, row.personId);
+  const noDevice = await noneFactVersions(c.env.DB, row.personId, 'device');
   // Contact numbers only for a reader with Field-level Access to them (ADR-0009).
   const seesNumbers = authorize(c.var.account, {
     permissions: REGISTRY_PERMISSIONS,
@@ -330,8 +337,16 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
   const ownRecordNumbers = [
     ...(numberRows ?? []).filter((entry) => entry.personId === row.personId),
     ...endedNumbers,
-    ...endedNumbers.map((entry) => ({ ...endRecordOf(entry)!, memberId: entry.memberId })),
+    ...endedNumbers.map((entry) => ({
+      recordedAt: entry.endRecordedAt,
+      recordedBy: entry.endRecordedBy,
+      memberId: entry.memberId,
+    })),
   ];
+  const residences = await earlierResidences(c.env.DB, row.personId);
+  const corrections = more.dwelling
+    ? await correctedAddresses(c.env.DB, more.dwelling.dwellingId)
+    : [];
   const supporting = await supportingUnits(c.env.DB, row.personId);
   const records: SectionRecords = {
     identity: [
@@ -349,8 +364,8 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
     care_network: [
       ...members,
       ...members.map(endRecordOf),
-      primary,
-      noCaregiver,
+      ...primary,
+      ...noCaregiver,
       ...ownRecordNumbers.filter((entry) => entry.memberId !== null),
     ],
     health: [
@@ -358,7 +373,7 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
       ...adl.history.map(errorRecordOf),
       ...devices,
       ...devices.map(endRecordOf),
-      noDevice,
+      ...noDevice,
     ],
     memberships: adl.memberships,
     responsible_units: [
@@ -377,9 +392,15 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
       ...more.careHistory.map((entry) => entry.recordedBy),
       transfer?.recordedBy,
       ...more.dwellingReviews.map((item) => item.recordedBy),
+      ...residences.map((entry) => entry.recordedBy),
+      ...corrections.map((entry) => entry.recordedBy),
       ...adl.history.map((entry) => (entry.assessorKind === 'account' ? entry.assessor : null)),
     ].filter((userId): userId is string => typeof userId === 'string'),
   );
+  const stamp = (recorded: RecordedRow) => ({
+    at: recorded.recordedAt,
+    by: names.get(recorded.recordedBy) ?? null,
+  });
   const dwellingHandle =
     more.dwelling && (await c.var.handles.issue('dwelling', more.dwelling.dwellingId));
   // Who else in reach lives here, to link as a Caregiver without retyping them (#16).
@@ -413,6 +434,30 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
     // Whether the page offers the Transfer request to this reader (#20); the server decides again.
     canRequestTransfer: mayRequestTransfer(c.var.account, row, transfer !== null),
     supportingUnits: supportingUnitsView(supporting, names),
+    // Where the Person lived before, and what each correction of this Dwelling replaced.
+    residenceHistory: {
+      earlier: residences.map((entry) => ({
+        address: addressView(entry),
+        from: thaiDateOf(entry.from),
+        to: thaiDateOf(entry.to),
+        recorded: stamp(entry),
+      })),
+      corrections: corrections.map((entry) => ({
+        before: addressView(entry),
+        recorded: stamp(entry),
+      })),
+    },
+    // The numbers no longer in use, the Person's own or a member's, only for a reader who
+    // may see numbers at all; each with the record that ended it.
+    contactNumberHistory: seesNumbers
+      ? endedNumbers.map((entry) => ({
+          memberName: members.find((member) => member.memberId === entry.memberId)?.name ?? null,
+          number: entry.number,
+          from: thaiDateOf(entry.effectiveFrom),
+          to: thaiDateOf(entry.endedFrom),
+          recorded: stamp({ recordedAt: entry.endRecordedAt, recordedBy: entry.endRecordedBy }),
+        }))
+      : null,
     coResidents,
     ...detailsView(
       row,
@@ -423,7 +468,7 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
       careNetworkView(
         members,
         noCaregiver,
-        primary?.memberId ?? null,
+        primary,
         numbersView(row.personId, numberRows, names),
         names,
       ),

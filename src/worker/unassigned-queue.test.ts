@@ -337,12 +337,14 @@ describe('assigning a unit to an Unassigned Person (Spec #4 stories 91, 99)', ()
       {
         responsibleUnit: { kind: 'unit', serviceUnitId: UNIT_A_ID, name: 'รพ.สต.คิวเอ' },
         from: '2026-12-14T03:00:00.000Z',
+        to: null,
         recordedBy: 'เจ้าหน้าที่ queue-dho',
         reason: REASON,
       },
       {
         responsibleUnit: { kind: 'unassigned' },
         from: '2026-12-14T03:00:00.000Z',
+        to: '2026-12-14T03:00:00.000Z',
         recordedBy: 'เจ้าหน้าที่ queue-dho',
         reason: null,
       },

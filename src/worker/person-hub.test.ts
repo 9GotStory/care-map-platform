@@ -101,6 +101,14 @@ interface PersonPage {
   openItems: OpenItem[];
   canRequestTransfer: boolean;
   supportingUnits: unknown;
+  caregivers: { handle: string; name: string; contactNumbers: { handle: string }[] }[];
+  contactNumbers: { handle: string }[];
+  contactNumberHistory: unknown;
+  dwelling: { handle: string };
+  residenceHistory: unknown;
+  primaryCaregiverHistory: unknown;
+  noCaregiverHistory: unknown;
+  noDeviceHistory: unknown;
   responsibleUnit: { kind: string; serviceUnitId?: string };
   sections: Record<string, { parts: { part: string; state: string }[]; confirmed: Stamp | null }>;
   devices: { state: string; entries?: { handle: string; device: string }[] };
@@ -523,5 +531,135 @@ describe('Supporting Care Units are shown, and open no access (#1 story 96; ADR-
         targetReference: registered!.targetReference,
       }),
     );
+  });
+});
+
+describe('each registry section shows its history (#1 story 93; 9GotStory/care-map#182)', () => {
+  const addCaregiver = (handle: string, name: string, effectiveDate: string, primary = false) =>
+    post(handle, 'caregivers', { who: { name }, role: 'child', primary, effectiveDate });
+  const caregiverNamed = async (handle: string, name: string) =>
+    (await personPage(handle)).caregivers.find((caregiver) => caregiver.name === name)!.handle;
+
+  it('shows who was Primary Caregiver from when to when, whether another took over or they left', async () => {
+    const handle = await register('นางทดสอบ ผู้ดูแลหลักเปลี่ยน');
+    await addCaregiver(handle, 'นายสมมุติ คนแรก', '2026-12-01', true);
+    await addCaregiver(handle, 'นางสมมุติ คนสอง', '2026-12-05', true);
+    expect((await personPage(handle)).caregivers).toEqual([
+      expect.objectContaining({ name: 'นายสมมุติ คนแรก', primary: false, primarySince: null }),
+      expect.objectContaining({
+        name: 'นางสมมุติ คนสอง',
+        primary: true,
+        primarySince: '2026-12-05',
+      }),
+    ]);
+
+    const second = await caregiverNamed(handle, 'นางสมมุติ คนสอง');
+    await post(handle, `caregivers/${second}/end`, { effectiveDate: '2026-12-10' });
+
+    const recorded = { at: new Date(NOW).toISOString(), by: BY_UNIT_A };
+    expect((await personPage(handle)).primaryCaregiverHistory).toEqual([
+      { name: 'นางสมมุติ คนสอง', from: '2026-12-05', to: '2026-12-10', recorded },
+      { name: 'นายสมมุติ คนแรก', from: '2026-12-01', to: '2026-12-05', recorded },
+    ]);
+  });
+
+  it('shows when No Caregiver and No Device were in effect before, and who recorded what ended them', async () => {
+    const handle = await register('นางทดสอบ เคยไม่มีผู้ดูแล');
+    await post(handle, 'no-caregiver', { effectiveDate: '2026-12-01' });
+    await post(handle, 'no-device', { effectiveDate: '2026-12-02' });
+    const before = await personPage(handle);
+    expect([before.noCaregiverHistory, before.noDeviceHistory]).toEqual([[], []]);
+
+    await addCaregiver(handle, 'นายสมมุติ มาดูแล', '2026-12-06');
+    await post(handle, 'devices', { device: 'air_mattress', effectiveDate: '2026-12-07' });
+
+    const recorded = { at: new Date(NOW).toISOString(), by: BY_UNIT_A };
+    const page = await personPage(handle);
+    expect(page.noCaregiverHistory).toEqual([{ from: '2026-12-01', to: '2026-12-06', recorded }]);
+    expect(page.noDeviceHistory).toEqual([{ from: '2026-12-02', to: '2026-12-07', recorded }]);
+  });
+
+  // Characterization: a later record decides, so a period it dates from before never took effect.
+  it('keeps no Primary Caregiver period that a later record dates from before it began', async () => {
+    const handle = await register('นางทดสอบ ผู้ดูแลหลักย้อนหลัง');
+    await addCaregiver(handle, 'นายสมมุติ ดูแลก่อน', '2026-12-01');
+    await addCaregiver(handle, 'นางสมมุติ ดูแลทีหลัง', '2026-12-10', true);
+    const first = await caregiverNamed(handle, 'นายสมมุติ ดูแลก่อน');
+
+    await post(handle, `caregivers/${first}/primary`, { effectiveDate: '2026-12-05' });
+
+    expect((await personPage(handle)).primaryCaregiverHistory).toEqual([]);
+  });
+
+  it('shows where the Person lived before and what a correction of the house replaced, with who recorded each', async () => {
+    const handle = await register('นางทดสอบ ย้ายแล้วแก้เลข', {
+      dwelling: { houseNumber: '30', villageCode: VILLAGE },
+    });
+    expect((await personPage(handle)).residenceHistory).toEqual({ earlier: [], corrections: [] });
+    const moved = await post(
+      handle,
+      'relocation',
+      { dwelling: { houseNumber: '31', villageCode: VILLAGE }, effectiveDate: '2026-12-16' },
+      UNIT_A,
+      LATER,
+    );
+    expect(moved.status).toBe(200);
+    const house = `${REGISTRY}/dwellings/${(await personPage(handle)).dwelling.handle}`;
+    const { dwelling } = (await (await read(house, UNIT_A)).json()) as {
+      dwelling: { residentsSeen: string };
+    };
+    const corrected = await send(
+      `${house}/correction`,
+      UNIT_A,
+      { houseNumber: '31/1', villageCode: VILLAGE, residentsSeen: dwelling.residentsSeen },
+      at(LATER),
+    );
+    expect(corrected.status).toBe(200);
+
+    const recorded = { at: new Date(LATER).toISOString(), by: BY_UNIT_A };
+    expect((await personPage(handle)).residenceHistory).toEqual({
+      earlier: [
+        {
+          address: expect.objectContaining({
+            houseNumber: '30',
+            village: { code: VILLAGE, villageNumber: 1, name: 'บ้านฮับหนึ่ง' },
+          }),
+          from: '2026-12-15',
+          to: '2026-12-16',
+          recorded,
+        },
+      ],
+      corrections: [{ before: expect.objectContaining({ houseNumber: '31' }), recorded }],
+    });
+  });
+
+  it('shows the numbers no longer in use, the Person’s own and a Caregiver’s, with from when to when', async () => {
+    const handle = await register('นางทดสอบ เบอร์เก่า');
+    await addCaregiver(handle, 'นายสมมุติ เปลี่ยนเบอร์', '2026-12-01');
+    const caregiver = await caregiverNamed(handle, 'นายสมมุติ เปลี่ยนเบอร์');
+    for (const [owner, number] of [
+      [{ kind: 'person' }, '0810000021'],
+      [{ kind: 'member', handle: caregiver }, '0810000022'],
+    ] as const) {
+      const body = { owner, number, effectiveDate: '2026-12-02' };
+      expect((await post(handle, 'contact-numbers', body)).status).toBe(201);
+    }
+    const page = await personPage(handle);
+    const end = (number: { handle: string }, effectiveDate: string) =>
+      post(handle, `contact-numbers/${number.handle}/end`, { effectiveDate });
+    await end(page.contactNumbers[0]!, '2026-12-08');
+    await end(page.caregivers[0]!.contactNumbers[0]!, '2026-12-09');
+
+    const recorded = { at: new Date(NOW).toISOString(), by: BY_UNIT_A };
+    expect((await personPage(handle)).contactNumberHistory).toEqual([
+      {
+        memberName: 'นายสมมุติ เปลี่ยนเบอร์',
+        number: '0810000022',
+        from: '2026-12-02',
+        to: '2026-12-09',
+        recorded,
+      },
+      { memberName: null, number: '0810000021', from: '2026-12-02', to: '2026-12-08', recorded },
+    ]);
   });
 });
