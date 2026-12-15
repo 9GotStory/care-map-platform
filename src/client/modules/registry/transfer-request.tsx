@@ -1,21 +1,21 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { focusField } from '@/components/shell/focus-field';
 import {
   controlClass,
   focusRing,
   secondaryButtonClass,
   textareaClass,
 } from '@/components/shell/form-controls';
+import { Field, invalidControl } from '@/components/shell/form-fields';
 import { PageReadState } from '@/components/shell/page-read-state';
+import { smallLinkClass } from '@/components/shell/page-style';
 import { SaveButton } from '@/components/shell/save-button';
 import { SaveFailure } from '@/components/shell/save-failure';
 import { SavedNotice } from '@/components/shell/saved-notice';
 import { usePageRead } from '@/lib/use-page-read';
 import type { TransferRequest } from '@shared/schemas/transfer';
 import { REASON_MAX_LENGTH } from '@shared/schemas/work-queues';
-import { focusField } from './focus-field';
-import { Field, invalidControl } from './form-fields';
-import { smallLinkClass } from './page-style';
 import { TRANSFER_REFUSAL } from './people-labels';
 import {
   registrationOptionsQueryOptions,

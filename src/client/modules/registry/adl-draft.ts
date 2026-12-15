@@ -1,3 +1,4 @@
+import { type DateDraft, dateOf, NOT_ENTERED, todayDraft } from '@/lib/date-draft';
 import {
   CURRENT_ADL_CRITERIA,
   VULNERABILITY_GROUPS,
@@ -5,8 +6,7 @@ import {
   type VulnerabilityGroup,
 } from '@shared/modules/adl-criteria';
 import type { AdlDataSource, RecordAdlAssessment } from '@shared/schemas/adl';
-import { adlScoreOf, dateOf, NOT_ENTERED, type DateDraft } from './registration-draft';
-import { todayDraft } from './relocation-draft';
+import { adlScoreOf } from './registration-draft';
 
 /** The record form as typed: the score, the day, who assessed and where it came from. */
 export interface AdlDraft {

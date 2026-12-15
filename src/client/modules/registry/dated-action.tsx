@@ -1,14 +1,13 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { secondaryButtonClass } from '@/components/shell/form-controls';
+import { DateFields } from '@/components/shell/form-fields';
+import { smallLinkClass } from '@/components/shell/page-style';
 import { SaveButton } from '@/components/shell/save-button';
 import { SaveFailure } from '@/components/shell/save-failure';
+import { type DateDraft, dateOf, todayDraft } from '@/lib/date-draft';
 import type { RefusalReasons } from '@/lib/failure-code';
 import { thaiCalendarDateAt } from '@/lib/thai-date';
-import { DateFields } from './form-fields';
-import { smallLinkClass } from './page-style';
 import { usePersonChange } from './people-queries';
-import { dateOf, type DateDraft } from './registration-draft';
-import { todayDraft } from './relocation-draft';
 
 interface DatedActionProps<T> {
   handle: string;

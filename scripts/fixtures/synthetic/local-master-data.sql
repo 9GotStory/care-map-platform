@@ -6,8 +6,8 @@
 INSERT OR IGNORE INTO registry_subdistrict (code) VALUES ('990101'), ('990102');
 INSERT OR IGNORE INTO registry_subdistrict_version
   (code, version, name, effective_from, recorded_at, recorded_by) VALUES
-  ('990101', 1, 'ตำบลสมมติหนึ่ง', '2026-12-10T00:00:00.000Z', '2026-12-10T00:00:00.000Z', '0b9f6a2e-0000-4000-8000-00000000d001'),
-  ('990102', 1, 'ตำบลสมมติสอง', '2026-12-10T00:00:00.000Z', '2026-12-10T00:00:00.000Z', '0b9f6a2e-0000-4000-8000-00000000d001');
+  ('990101', 1, 'สมมติหนึ่ง', '2026-12-10T00:00:00.000Z', '2026-12-10T00:00:00.000Z', '0b9f6a2e-0000-4000-8000-00000000d001'),
+  ('990102', 1, 'สมมติสอง', '2026-12-10T00:00:00.000Z', '2026-12-10T00:00:00.000Z', '0b9f6a2e-0000-4000-8000-00000000d001');
 INSERT OR IGNORE INTO registry_village (code, subdistrict_code, village_number) VALUES
   ('99010101', '990101', 1),
   ('99010102', '990101', 2),

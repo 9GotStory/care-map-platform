@@ -1,15 +1,23 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { PageReadState } from '@/components/shell/page-read-state';
-import { SaveButton } from '@/components/shell/save-button';
-import { SaveFailure } from '@/components/shell/save-failure';
-import { usePageRead } from '@/lib/use-page-read';
+import { focusField } from '@/components/shell/focus-field';
 import {
   controlClass,
   linkClass,
   registryPrimaryButtonClass,
 } from '@/components/shell/form-controls';
+import {
+  DateFields,
+  ErrorSummary,
+  Field,
+  invalidControl,
+  Part,
+} from '@/components/shell/form-fields';
+import { PageReadState } from '@/components/shell/page-read-state';
+import { SaveButton } from '@/components/shell/save-button';
+import { SaveFailure } from '@/components/shell/save-failure';
+import { usePageRead } from '@/lib/use-page-read';
 import { sessionQueryOptions } from '@/features/session/queries';
 import { useDocumentTitle } from '@/lib/use-document-title';
 import { CURRENT_ADL_CRITERIA, type DependencyLevel } from '@shared/modules/adl-criteria';
@@ -20,9 +28,8 @@ import {
   type NoNationalIdReason,
   type RecordedAgeSource,
 } from '@shared/schemas/person';
+import { Choice } from './choice';
 import { DwellingPicker } from './dwelling-picker';
-import { Choice, DateFields, ErrorSummary, Field, invalidControl, Part } from './form-fields';
-import { focusField } from './focus-field';
 import {
   DEPENDENCY_LEVEL_LABEL,
   NO_NATIONAL_ID_REASON_LABEL,

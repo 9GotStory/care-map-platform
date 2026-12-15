@@ -1,7 +1,7 @@
 import { useId } from 'react';
+import { subheadingClass } from '@/components/shell/page-style';
 import { thaiDate, thaiDateOfInstant } from '@/lib/thai-date';
 import { PendingTransfer } from './open-items';
-import { subheadingClass } from './page-style';
 import { History, HistoryEntry, PastPeriod } from './person-history';
 import type { PersonView } from './people-queries';
 import { Section } from './person-section';

@@ -1,18 +1,18 @@
 import { useQuery } from '@tanstack/react-query';
 import { Fragment, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { usePersonPageSections } from '../person-page-sections';
-import { CannotOpen } from './cannot-open';
-import { pageTitleClass, smallLinkClass } from './page-style';
-import { SavedNotice } from '@/components/shell/saved-notice';
+import { DataQualityTag } from '@/components/shell/data-quality-tag';
 import { PageReadState } from '@/components/shell/page-read-state';
+import { pageTitleClass, smallLinkClass } from '@/components/shell/page-style';
+import { SavedNotice } from '@/components/shell/saved-notice';
 import { failureCode } from '@/lib/failure-code';
 import { usePageRead } from '@/lib/use-page-read';
-import { DataQualityTag } from '@/components/shell/data-quality-tag';
 import { contactNumberText } from '@/lib/contact-number';
 import { beYearOf, thaiDate } from '@/lib/thai-date';
 import { useDocumentTitle } from '@/lib/use-document-title';
 import type { PersonSection } from '@shared/schemas/person';
+import { usePersonPageSections } from '../person-page-sections';
+import { CannotOpen } from './cannot-open';
 import { AgeText } from './person-age';
 import {
   DEPENDENCY_LEVEL_LABEL,

@@ -1,23 +1,31 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
+import { controlClass, registryPrimaryButtonClass } from '@/components/shell/form-controls';
+import {
+  DateFields,
+  ErrorSummary,
+  Field,
+  invalidControl,
+  Part,
+} from '@/components/shell/form-fields';
+import { PageReadState } from '@/components/shell/page-read-state';
+import { pageTitleClass, smallLinkClass } from '@/components/shell/page-style';
+import { SaveButton } from '@/components/shell/save-button';
+import { SaveFailure } from '@/components/shell/save-failure';
+import { type DateDraft, dateOf, NOT_ENTERED, todayDraft } from '@/lib/date-draft';
+import { failureCode } from '@/lib/failure-code';
+import { thaiCalendarDateAt } from '@/lib/thai-date';
+import { useDocumentTitle } from '@/lib/use-document-title';
+import { usePageRead } from '@/lib/use-page-read';
 import {
   CARE_NETWORK_NAME_MAX_LENGTH,
   CAREGIVER_ROLES,
   type AddCaregiver,
   type CaregiverRole,
 } from '@shared/schemas/care-network';
-import { controlClass, registryPrimaryButtonClass } from '@/components/shell/form-controls';
-import { PageReadState } from '@/components/shell/page-read-state';
-import { SaveButton } from '@/components/shell/save-button';
-import { SaveFailure } from '@/components/shell/save-failure';
-import { failureCode } from '@/lib/failure-code';
-import { thaiCalendarDateAt } from '@/lib/thai-date';
-import { useDocumentTitle } from '@/lib/use-document-title';
-import { usePageRead } from '@/lib/use-page-read';
+import { Choice } from './choice';
 import { CannotOpen } from './cannot-open';
-import { Choice, DateFields, ErrorSummary, Field, invalidControl, Part } from './form-fields';
-import { pageTitleClass, smallLinkClass } from './page-style';
 import { CARE_NETWORK_REFUSAL, CAREGIVER_ROLE_LABEL } from './people-labels';
 import {
   addCaregiver,
@@ -25,8 +33,7 @@ import {
   usePersonChange,
   type PersonView,
 } from './people-queries';
-import { dateOf, NOT_CHOSEN, NOT_ENTERED, type DateDraft } from './registration-draft';
-import { todayDraft } from './relocation-draft';
+import { NOT_CHOSEN } from './registration-draft';
 
 const FIELD_LABEL = { name: 'ชื่อผู้ดูแล', role: 'บทบาท', from: 'ดูแลตั้งแต่วันที่' } as const;
 type CaregiverField = keyof typeof FIELD_LABEL;

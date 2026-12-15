@@ -4,6 +4,7 @@ import {
   declareFloodEventSchema,
   floodAreaSchema,
   type FloodArea,
+  type OverlapDetails,
 } from '@shared/schemas/flood-event';
 import { Hono, type Context } from 'hono';
 import { displayNamesOf } from '../../../platform/accounts/account-repository';
@@ -59,7 +60,9 @@ async function settleArea(c: Context<AppEnv>, chosen: FloodArea): Promise<Settle
   );
   if ('refusal' in expanded) return expanded;
   const events = await openEventNamesOver(c.env.DB, expanded.area.villageCodes);
-  return events.length > 0 ? { refusal: { ...AREA_OVERLAPS, details: { events } } } : expanded;
+  return events.length > 0
+    ? { refusal: { ...AREA_OVERLAPS, details: { events } satisfies OverlapDetails } }
+    : expanded;
 }
 
 /** Refused, and recorded, to anyone whose account does not hold the Event Coordinator permission set. */
@@ -167,7 +170,10 @@ export const eventRoutes = new Hono<AppEnv>()
         if (!(error instanceof ChangeRefusedError)) throw error;
         // Already recorded as refused; the event that took the village is named here too.
         const events = await openEventNamesOver(c.env.DB, area.villageCodes);
-        return c.json(errorBody(error.code, error.message, { events }), error.status);
+        return c.json(
+          errorBody(error.code, error.message, { events } satisfies OverlapDetails),
+          error.status,
+        );
       }
       return c.json({ eventId }, 201);
     },

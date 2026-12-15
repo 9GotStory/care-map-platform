@@ -1,13 +1,14 @@
 import { useId, useState } from 'react';
 import { Link } from 'react-router';
-import { CARE_NETWORK_NAME_MAX_LENGTH } from '@shared/schemas/care-network';
 import { controlClass } from '@/components/shell/form-controls';
+import { Field, invalidControl } from '@/components/shell/form-fields';
+import { smallLinkClass, subheadingClass } from '@/components/shell/page-style';
+import { NOT_ENTERED } from '@/lib/date-draft';
 import { contactNumberText } from '@/lib/contact-number';
 import { thaiDate } from '@/lib/thai-date';
+import { CARE_NETWORK_NAME_MAX_LENGTH } from '@shared/schemas/care-network';
 import { AddNumber, NumberLine } from './contact-numbers';
 import { DatedAction } from './dated-action';
-import { Field, invalidControl } from './form-fields';
-import { smallLinkClass, subheadingClass } from './page-style';
 import { CARE_NETWORK_REFUSAL, CAREGIVER_ROLE_LABEL } from './people-labels';
 import {
   addHealthVolunteer,
@@ -19,7 +20,6 @@ import {
 } from './people-queries';
 import { History, PastPeriod } from './person-history';
 import { FactStamp, Missing, Section } from './person-section';
-import { NOT_ENTERED } from './registration-draft';
 
 type Caregiver = PersonView['caregivers'][number];
 type Volunteer = PersonView['healthVolunteers'][number];

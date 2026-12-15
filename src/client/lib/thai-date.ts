@@ -81,6 +81,15 @@ export function thaiDateOfInstant(instant: string): string {
 
 /** A moment recorded as an ISO timestamp, in Thailand, as "15 ธ.ค. 2569 14:00 น.". */
 export function thaiDateTimeOfInstant(instant: string): string {
-  const time = new Date(Date.parse(instant) + THAILAND_OFFSET_MS).toISOString().slice(11, 16);
-  return `${thaiDateOfInstant(instant)} ${time}\u00a0น.`;
+  return `${thaiDateOfInstant(instant)} ${thaiTimeAt(Date.parse(instant))}\u00a0น.`;
+}
+
+/** The time in Thailand at a moment in milliseconds, to the minute, as "08:10". */
+export function thaiTimeAt(moment: number): string {
+  return new Date(moment + THAILAND_OFFSET_MS).toISOString().slice(11, 16);
+}
+
+/** The moment, as an ISO timestamp, of a calendar date and a time ("08:10") in Thailand. */
+export function instantOf(calendarDate: string, time: string): string {
+  return new Date(Date.parse(`${calendarDate}T${time}:00.000Z`) - THAILAND_OFFSET_MS).toISOString();
 }

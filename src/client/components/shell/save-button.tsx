@@ -10,6 +10,7 @@ const SAVING = 'กำลังบันทึก…';
 export function SaveButton({
   label,
   saving,
+  busyLabel = SAVING,
   blocked = saving,
   value,
   className,
@@ -17,6 +18,8 @@ export function SaveButton({
   label: string;
   /** This button's save is under way. */
   saving: boolean;
+  /** What it reads meanwhile, where the press saves nothing. */
+  busyLabel?: string;
   /** Another save of the same form is under way (the other choice of a pair). */
   blocked?: boolean;
   /** Which choice this is, when a form has more than one save button. */
@@ -39,7 +42,7 @@ export function SaveButton({
         {label}
       </span>
       <span aria-hidden={!saving} className={`[grid-area:1/1] ${saving ? '' : 'invisible'}`}>
-        {SAVING}
+        {busyLabel}
       </span>
     </button>
   );
