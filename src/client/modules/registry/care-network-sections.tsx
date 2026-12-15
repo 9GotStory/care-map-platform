@@ -48,10 +48,10 @@ export function CareNetworkSection({ handle, person }: { handle: string; person:
           // An established fact, not a gap in the data: plain ink, never violet (Third Language Rule).
           <p className="tabular-nums">
             <strong className="font-bold">ไม่มีผู้ดูแล</strong>{' '}
-            <span className="text-sm text-mute">ตั้งแต่ {thaiDate(caregiver.since)}</span>
+            <span className="text-sm text-mute">ตั้งแต่ {thaiDate(caregiver.since)}</span>{' '}
+            <FactStamp recorded={caregiver.recorded} />
           </p>
         )}
-        {caregiver.state === 'no_caregiver' && <FactStamp recorded={caregiver.recorded} />}
         {person.caregivers.length > 0 && (
           <ul aria-labelledby={caregiversId} className="divide-y divide-rule">
             {person.caregivers.map((member) => (
@@ -167,29 +167,26 @@ export function CareNetworkSection({ handle, person }: { handle: string; person:
 
 /**
  * Who was in the Care Network before, who was Primary Caregiver, and when there was
- * nobody (9GotStory/care-map#182): settled facts that ended, so in plain ink.
+ * nobody (9GotStory/care-map#182), as one story with what ended last first. They are
+ * settled facts that ended, so in plain ink.
  */
 function CareNetworkHistory({ person }: { person: PersonView }) {
-  const { careNetworkHistory, primaryCaregiverHistory, noCaregiverHistory } = person;
+  const periods = [
+    ...person.careNetworkHistory.map((entry) => ({
+      ...entry,
+      what: `${entry.name} (${entry.kind === 'caregiver' && entry.role ? CAREGIVER_ROLE_LABEL[entry.role] : 'อสม.'})`,
+    })),
+    ...person.primaryCaregiverHistory.map((entry) => ({
+      ...entry,
+      what: `ผู้ดูแลหลัก: ${entry.name}`,
+    })),
+    ...person.noCaregiverHistory.map((entry) => ({ ...entry, what: 'ไม่มีผู้ดูแล' })),
+  ].sort((a, b) => b.to.localeCompare(a.to) || b.from.localeCompare(a.from));
   return (
-    <History
-      label="ประวัติเครือข่ายผู้ดูแล"
-      count={careNetworkHistory.length + primaryCaregiverHistory.length + noCaregiverHistory.length}
-    >
-      {careNetworkHistory.map((entry, index) => (
-        <PastPeriod key={`member-${index}`} {...entry}>
-          {entry.name} (
-          {entry.kind === 'caregiver' && entry.role ? CAREGIVER_ROLE_LABEL[entry.role] : 'อสม.'})
-        </PastPeriod>
-      ))}
-      {primaryCaregiverHistory.map((entry, index) => (
-        <PastPeriod key={`primary-${index}`} {...entry}>
-          ผู้ดูแลหลัก: {entry.name}
-        </PastPeriod>
-      ))}
-      {noCaregiverHistory.map((entry, index) => (
-        <PastPeriod key={`none-${index}`} {...entry}>
-          <span>ไม่มีผู้ดูแล</span>
+    <History label="ประวัติเครือข่ายผู้ดูแล" count={periods.length}>
+      {periods.map((period, index) => (
+        <PastPeriod key={index} from={period.from} to={period.to} recorded={period.recorded}>
+          <span>{period.what}</span>
         </PastPeriod>
       ))}
     </History>

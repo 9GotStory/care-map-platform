@@ -156,7 +156,9 @@ const WITH_CARE_NETWORK = {
       primary: true,
       from: '2026-12-01',
       recorded: RECORDED,
-      contactNumbers: [{ handle: 'no-one', number: '0810000016' }],
+      contactNumbers: [
+        { handle: 'no-one', number: '0810000016', from: '2026-12-01', recorded: RECORDED },
+      ],
     },
     {
       handle: 'cg-two',
@@ -176,7 +178,9 @@ const WITH_CARE_NETWORK = {
       linked: false,
       from: '2026-11-01',
       recorded: RECORDED,
-      contactNumbers: [{ handle: 'no-two', number: '020000016' }],
+      contactNumbers: [
+        { handle: 'no-two', number: '020000016', from: '2026-12-01', recorded: RECORDED },
+      ],
     },
   ],
   careNetworkHistory: [
@@ -270,7 +274,9 @@ describe('contact numbers (#1 story 109)', () => {
   it("shows the Person's own numbers with their identity, read out in groups", async () => {
     serve({
       ...PERSON,
-      contactNumbers: [{ handle: 'no-own', number: '0890000016', recorded: RECORDED }],
+      contactNumbers: [
+        { handle: 'no-own', number: '0890000016', from: '2026-12-01', recorded: RECORDED },
+      ],
     });
     renderAt('/person#handle-one');
 

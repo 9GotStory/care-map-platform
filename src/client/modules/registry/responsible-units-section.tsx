@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { thaiDate, thaiDateOfInstant } from '@/lib/thai-date';
+import { PendingTransfer } from './open-items';
 import { subheadingClass } from './page-style';
 import { History, PastPeriod } from './person-history';
 import type { PersonView } from './people-queries';
@@ -25,6 +26,7 @@ export function ResponsibleUnitsSection({
   const supportingId = useId();
   const [current, ...before] = person.careHistory;
   const supporting = person.supportingUnits;
+  const pending = person.openItems.find((item) => item.kind === 'transfer_request');
   return (
     <Section title="หน่วยรับผิดชอบ" state={person.sections.responsible_units}>
       <p>
@@ -37,6 +39,7 @@ export function ResponsibleUnitsSection({
           {assignedText(current)}
         </p>
       )}
+      {pending && <PendingTransfer to={pending.receivingUnit.name} />}
       <TransferRequestAction handle={handle} person={person} />
       <div className="space-y-1 pt-3">
         <h3 id={supportingId} className={subheadingClass}>

@@ -28,10 +28,10 @@ export function DeviceDependency({ handle, person }: { handle: string; person: P
         // An established fact, not a gap in the data: plain ink, never violet (Third Language Rule).
         <p className="tabular-nums">
           <strong className="font-bold">ไม่พึ่งพาอุปกรณ์การแพทย์</strong>{' '}
-          <span className="text-sm text-mute">ตั้งแต่ {thaiDate(devices.since)}</span>
+          <span className="text-sm text-mute">ตั้งแต่ {thaiDate(devices.since)}</span>{' '}
+          <FactStamp recorded={devices.recorded} />
         </p>
       )}
-      {devices.state === 'none' && <FactStamp recorded={devices.recorded} />}
       {devices.state === 'recorded' && (
         <ul aria-labelledby={titleId} className="divide-y divide-rule">
           {devices.entries.map((entry) => (
@@ -41,9 +41,9 @@ export function DeviceDependency({ handle, person }: { handle: string; person: P
             >
               <p>
                 <span className="font-semibold">{MEDICAL_DEVICE_LABEL[entry.device]}</span>{' '}
-                <span className="text-sm text-mute">ตั้งแต่ {thaiDate(entry.from)}</span>
+                <span className="text-sm text-mute">ตั้งแต่ {thaiDate(entry.from)}</span>{' '}
+                <FactStamp recorded={entry.recorded} />
               </p>
-              <FactStamp recorded={entry.recorded} />
               <DatedAction
                 handle={handle}
                 label="เลิกใช้…"

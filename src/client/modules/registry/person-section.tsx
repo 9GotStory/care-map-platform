@@ -70,10 +70,10 @@ function StateLines({ state }: { state: SectionState }) {
   );
 }
 
-/** When one fact was recorded and by whom, right under the fact it dates (DESIGN.md: the Dated Stamp). */
+/** When one fact was recorded and by whom, on the line of the fact it dates (DESIGN.md: the Dated Stamp). */
 export function FactStamp({ recorded }: { recorded: Recorded | null }) {
   if (recorded === null) return null;
-  return <p className="text-sm text-mute tabular-nums">บันทึก {stampText(recorded)}</p>;
+  return <span className="text-sm text-mute tabular-nums">· บันทึก {stampText(recorded)}</span>;
 }
 
 /** Something not yet recorded, as its own line: never blank. */

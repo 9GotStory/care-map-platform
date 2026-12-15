@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import {
   controlClass,
+  focusRing,
   secondaryButtonClass,
   textareaClass,
 } from '@/components/shell/form-controls';
@@ -109,53 +110,62 @@ function TransferForm({
       onSubmit={onSubmit}
       className="space-y-3 rounded-lg border border-line p-3"
     >
-      <h3 id={`${id}-title`} ref={title} tabIndex={-1} className="font-semibold outline-none">
+      <h3
+        id={`${id}-title`}
+        ref={title}
+        tabIndex={-1}
+        className={`rounded-[4px] font-semibold ${focusRing}`}
+      >
         ขอโอนความรับผิดชอบ
       </h3>
       {read.status !== 'ready' ? (
         <PageReadState read={read} title="โหลดรายชื่อหน่วยบริการไม่สำเร็จ" />
       ) : (
-        <Field id={`${id}-unit`} label="หน่วยที่จะรับดูแลต่อ" error={tried ? unitProblem : undefined}>
-          {(control) => (
-            <select
-              {...control}
-              value={receivingUnitId}
-              onChange={(event) => setReceivingUnitId(event.target.value)}
-              className={`${controlClass} ${invalidControl}`}
-            >
-              <option value="">เลือกหน่วย</option>
-              {options.data?.serviceUnits
-                .filter((unit) => unit.serviceUnitId !== current.serviceUnitId)
-                .map((unit) => (
-                  <option key={unit.serviceUnitId} value={unit.serviceUnitId}>
-                    {unit.name}
-                  </option>
-                ))}
-            </select>
-          )}
-        </Field>
+        <>
+          <Field id={`${id}-unit`} label="หน่วยที่จะรับดูแลต่อ" error={tried ? unitProblem : undefined}>
+            {(control) => (
+              <select
+                {...control}
+                value={receivingUnitId}
+                onChange={(event) => setReceivingUnitId(event.target.value)}
+                className={`${controlClass} ${invalidControl}`}
+              >
+                <option value="">เลือกหน่วย</option>
+                {options.data?.serviceUnits
+                  .filter((unit) => unit.serviceUnitId !== current.serviceUnitId)
+                  .map((unit) => (
+                    <option key={unit.serviceUnitId} value={unit.serviceUnitId}>
+                      {unit.name}
+                    </option>
+                  ))}
+              </select>
+            )}
+          </Field>
+          <Field id={`${id}-reason`} label="เหตุผล" error={tried ? reasonProblem : undefined}>
+            {(control) => (
+              <textarea
+                {...control}
+                value={reason}
+                maxLength={REASON_MAX_LENGTH}
+                onChange={(event) => setReason(event.target.value)}
+                className={`${textareaClass} ${invalidControl}`}
+              />
+            )}
+          </Field>
+          <p className="text-sm text-pretty text-mute">
+            ระหว่างรอ สสอ. ตัดสิน หน่วยบริการหลักที่รับผิดชอบยังเป็น {current.name}
+          </p>
+        </>
       )}
-      <Field id={`${id}-reason`} label="เหตุผล" error={tried ? reasonProblem : undefined}>
-        {(control) => (
-          <textarea
-            {...control}
-            value={reason}
-            maxLength={REASON_MAX_LENGTH}
-            onChange={(event) => setReason(event.target.value)}
-            className={`${textareaClass} ${invalidControl}`}
-          />
-        )}
-      </Field>
-      <p className="text-sm text-pretty text-mute">
-        ระหว่างรอ สสอ. ตัดสิน หน่วยบริการหลักที่รับผิดชอบยังเป็น {current.name}
-      </p>
       {request.isError && <SaveFailure failure={request.error} reasons={TRANSFER_REFUSAL} />}
       <div className="flex flex-wrap items-center gap-4 max-sm:flex-col max-sm:items-stretch">
-        <SaveButton
-          label="ส่งคำขอโอน"
-          saving={request.isPending}
-          className={`${secondaryButtonClass} max-sm:w-full`}
-        />
+        {read.status === 'ready' && (
+          <SaveButton
+            label="ส่งคำขอโอน"
+            saving={request.isPending}
+            className={`${secondaryButtonClass} max-sm:w-full`}
+          />
+        )}
         <button type="button" onClick={onCancel} className={`${smallLinkClass} justify-center`}>
           ยกเลิก
         </button>

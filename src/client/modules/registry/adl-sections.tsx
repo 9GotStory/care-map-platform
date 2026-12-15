@@ -14,7 +14,7 @@ import { ADL_DATA_SOURCE_LABEL, ADL_MARK_REFUSAL, DEPENDENCY_LEVEL_LABEL } from 
 import { markAdlInError, PEOPLE_KEY, personQueryOptions, type PersonView } from './people-queries';
 import { NOT_ENTERED } from './registration-draft';
 import { History, PastPeriod } from './person-history';
-import { Section } from './person-section';
+import { Missing, Section } from './person-section';
 
 /**
  * The Person's Vulnerability Memberships (#15; brief §3): Bed-bound or Home-bound,
@@ -22,9 +22,13 @@ import { Section } from './person-section';
  */
 export function MembershipsSection({ person }: { person: PersonView }) {
   const { memberships } = person;
+  const known = person.sections.memberships.parts.every(({ state }) => state === 'recorded');
   return (
     <Section title="กลุ่มเปราะบาง" state={person.sections.memberships}>
-      {memberships.current.length === 0 ? (
+      {!known ? (
+        // Bed-bound and Home-bound follow the ADL result: without one, "none" would be a guess.
+        <Missing>ยังบอกไม่ได้ จนกว่าจะมีผลประเมิน ADL</Missing>
+      ) : memberships.current.length === 0 ? (
         // A settled fact, not a gap in the data: plain text, never violet (Third Language Rule).
         <p className="text-mute">ไม่มีกลุ่มเปราะบางที่มีผลอยู่</p>
       ) : (
@@ -99,6 +103,8 @@ export function AdlHistory({
               ) : (
                 <button
                   type="button"
+                  // The visible words first, then which assessment (WCAG 2.5.3, label in name).
+                  aria-label={`บันทึกว่าผิดพลาด… การประเมิน ${thaiDate(entry.carriedOutOn)}`}
                   disabled={marking !== null}
                   onClick={() => {
                     setMarked(false);

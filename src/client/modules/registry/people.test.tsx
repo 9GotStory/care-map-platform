@@ -457,9 +457,10 @@ describe('the person page (#12)', () => {
     const health = await screen.findByRole('region', { name: 'สุขภาพ' });
     expect(within(health).getByText('ติดเตียง')).toBeVisible();
     expect(
-      within(health).getByText('คะแนน ADL 3/20 · เกณฑ์ชั่วคราว · ประเมินเมื่อ 12 ธ.ค. 2569'),
+      within(health).getByText(
+        'คะแนน ADL 3/20 · เกณฑ์ชั่วคราว · ประเมินเมื่อ 12 ธ.ค. 2569 · บันทึก 13 ธ.ค. 2569 โดย สมศรี ทดสอบ',
+      ),
     ).toBeVisible();
-    expect(within(health).getByText('บันทึก 13 ธ.ค. 2569 โดย สมศรี ทดสอบ')).toBeVisible();
     const dwelling = screen.getByRole('region', { name: 'ที่อยู่อาศัย' });
     expect(within(dwelling).getByText('12/1 บ้านทดสอบเหนือ ม.1 ต.ตำบลสมมติหนึ่ง')).toBeVisible();
     expect(within(dwelling).getByText('ไม่มีพิกัด')).toBeVisible();
@@ -467,7 +468,7 @@ describe('the person page (#12)', () => {
     const identity = screen.getByRole('region', { name: 'ตัวตน' });
     expect(within(identity).getByText('ปีเกิด พ.ศ. 2491')).toBeVisible();
     // Each fact with its own stamp: who they are, and the national ID.
-    expect(within(identity).getAllByText('บันทึก 13 ธ.ค. 2569 โดย สมศรี ทดสอบ')).toHaveLength(2);
+    expect(within(identity).getAllByText('· บันทึก 13 ธ.ค. 2569 โดย สมศรี ทดสอบ')).toHaveLength(2);
     expect(within(identity).getByText(/ไม่มีบัตรประชาชน/)).toBeVisible();
     const care = screen.getByRole('region', { name: 'เครือข่ายผู้ดูแล' });
     expect(within(care).getByText('ผู้ดูแลยังไม่บันทึก')).toBeVisible();
@@ -864,7 +865,9 @@ describe('a Relocation (#17)', () => {
     // The keyboard and the view go to what was saved, wherever the form was scrolled to.
     expect(notice).toHaveFocus();
     // The matcher's text is compared with the page's text after its no-break spaces collapse.
-    expect(screen.getByText('อยู่ที่นี่ตั้งแต่ 13 ธ.ค. 2569')).toBeVisible();
+    expect(
+      screen.getByText('อยู่ที่นี่ตั้งแต่ 13 ธ.ค. 2569 · บันทึก 13 ธ.ค. 2569 โดย สมศรี ทดสอบ'),
+    ).toBeVisible();
     expect(calls.find((call) => call.method === 'POST')).toMatchObject({
       path: RELOCATION_PATH,
       body: {

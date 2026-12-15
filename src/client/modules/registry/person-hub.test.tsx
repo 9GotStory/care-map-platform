@@ -204,6 +204,42 @@ async function historyLines(section: HTMLElement, name: string) {
 
 const ENDED = { recorded: LATER };
 
+describe('a fact never says more than is known', () => {
+  it('does not say there is no Vulnerability Membership while the ADL result is not known', async () => {
+    for (const state of ['unknown', 'not_recorded']) {
+      serve({
+        ...PERSON,
+        memberships: { current: [], earlier: [] },
+        sections: {
+          ...HUB.sections,
+          memberships: { parts: [{ part: 'memberships', state }], confirmed: null },
+        },
+      });
+      const page = renderPage();
+
+      const groups = await sectionTitled('กลุ่มเปราะบาง');
+      expect(within(groups).queryByText('ไม่มีกลุ่มเปราะบางที่มีผลอยู่')).not.toBeInTheDocument();
+      expect(within(groups).getByText('ยังบอกไม่ได้ จนกว่าจะมีผลประเมิน ADL')).toBeVisible();
+      page.unmount();
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('dates a contact number in use, as it does one no longer used', async () => {
+    serve({
+      ...PERSON,
+      contactNumbers: [
+        { handle: 'n-one', number: '0810000001', from: '2026-12-01', recorded: RECORDED },
+      ],
+    });
+    renderPage();
+
+    expect(await sectionTitled('ตัวตน')).toHaveTextContent(
+      'ตั้งแต่ 1 ธ.ค. 2569 · บันทึก 13 ธ.ค. 2569 โดย สมศรี ทดสอบ',
+    );
+  });
+});
+
 describe('each registry section keeps its history, collapsed until asked for (#1 story 93)', () => {
   it('shows the Care Network of before: who was in it, who was Primary Caregiver, and when there was nobody', async () => {
     serve({
@@ -219,6 +255,7 @@ describe('each registry section keeps its history, collapsed until asked for (#1
         },
       ],
       primaryCaregiverHistory: [
+        { name: 'นางสมมติ ป้าดูแล', from: '2026-12-01', to: '2026-12-05', ...ENDED },
         { name: 'นายสมมติ หลานดูแล', from: '2026-10-10', to: '2026-11-30', ...ENDED },
       ],
       noCaregiverHistory: [{ from: '2026-09-01', to: '2026-10-01', ...ENDED }],
@@ -226,11 +263,13 @@ describe('each registry section keeps its history, collapsed until asked for (#1
     renderPage();
 
     const care = await sectionTitled('เครือข่ายผู้ดูแล');
-    expect(within(care).getByText('ประวัติเครือข่ายผู้ดูแล (3)')).toBeVisible();
+    expect(within(care).getByText('ประวัติเครือข่ายผู้ดูแล (4)')).toBeVisible();
     expect(within(care).getByText(/นายสมมติ หลานดูแล \(ญาติ\)/)).not.toBeVisible();
-    expect(await historyLines(care, 'ประวัติเครือข่ายผู้ดูแล (3)')).toEqual([
-      'นายสมมติ หลานดูแล (ญาติ) 1 ต.ค. 2569 – 30 พ.ย. 2569 · บันทึก 15 ธ.ค. 2569 โดย สมชาย ทดสอบ',
+    expect(await historyLines(care, 'ประวัติเครือข่ายผู้ดูแล (4)')).toEqual([
+      // By when each ended, whatever it was: one story, the latest first.
+      'ผู้ดูแลหลัก: นางสมมติ ป้าดูแล 1 ธ.ค. 2569 – 5 ธ.ค. 2569 · บันทึก 15 ธ.ค. 2569 โดย สมชาย ทดสอบ',
       'ผู้ดูแลหลัก: นายสมมติ หลานดูแล 10 ต.ค. 2569 – 30 พ.ย. 2569 · บันทึก 15 ธ.ค. 2569 โดย สมชาย ทดสอบ',
+      'นายสมมติ หลานดูแล (ญาติ) 1 ต.ค. 2569 – 30 พ.ย. 2569 · บันทึก 15 ธ.ค. 2569 โดย สมชาย ทดสอบ',
       'ไม่มีผู้ดูแล 1 ก.ย. 2569 – 1 ต.ค. 2569 · บันทึก 15 ธ.ค. 2569 โดย สมชาย ทดสอบ',
     ]);
     // An established fact that ended, never a gap in the data (Third Language Rule).
@@ -430,6 +469,16 @@ describe('what waits for the District Health Office (#1 story 95)', () => {
 
     await sectionTitled('ตัวตน');
     expect(screen.queryByRole('region', { name: 'เรื่องที่รอ สสอ.' })).not.toBeInTheDocument();
+  });
+
+  it('says in the responsible units too that a Transfer waits, where the request was made', async () => {
+    serve({ ...PERSON, openItems: [PENDING_TRANSFER] });
+    renderPage();
+
+    const units = await sectionTitled('หน่วยรับผิดชอบ');
+    expect(within(units).getByText('ขอโอนไป สสช.ทดสอบสอง · รอ สสอ. ตัดสิน')).toHaveClass(
+      'border-dashed',
+    );
   });
 });
 

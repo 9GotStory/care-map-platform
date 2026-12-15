@@ -398,7 +398,9 @@ describe('marking an assessment recorded in error (#1 story 99)', () => {
     const [latest, registered] = within(history).getAllByRole('listitem');
     // Only its recorder on the day, or the District Health Office, may mark it.
     expect(within(registered!).queryByRole('button')).toBeNull();
-    await user.click(within(latest!).getByRole('button', { name: 'บันทึกว่าผิดพลาด…' }));
+    await user.click(
+      within(latest!).getByRole('button', { name: /^บันทึกว่าผิดพลาด… การประเมิน 14/ }),
+    );
     // A reason is always given; without one nothing is sent.
     await user.click(screen.getByRole('button', { name: 'ยืนยันว่าผิดพลาด' }));
     expect(screen.getByText('ยังไม่ได้กรอก')).toBeVisible();

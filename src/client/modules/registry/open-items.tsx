@@ -51,14 +51,21 @@ function OpenItemText({ item }: { item: OpenItem }) {
     case 'transfer_request':
       return (
         <>
-          <p className="w-fit rounded-[4px] border-[1.5px] border-dashed border-ctl px-1.5 py-0.5 text-label font-semibold text-ink">
-            ขอโอนไป {item.receivingUnit.name} · รอ สสอ. ตัดสิน
-          </p>{' '}
+          <PendingTransfer to={item.receivingUnit.name} />{' '}
           <p className="text-sm text-pretty">เหตุผล: {item.reason}</p>{' '}
           <p className="text-sm text-mute">ขอเมื่อ {stampText(item.opened)}</p>
         </>
       );
   }
+}
+
+/** A Transfer request the office has not decided, dashed wherever it is said. */
+export function PendingTransfer({ to }: { to: string }) {
+  return (
+    <p className="w-fit rounded-[4px] border-[1.5px] border-dashed border-ctl px-1.5 py-0.5 text-label font-semibold text-ink">
+      ขอโอนไป {to} · รอ สสอ. ตัดสิน
+    </p>
+  );
 }
 
 function DataQualityItem({ since, children }: { since: string; children: ReactNode }) {

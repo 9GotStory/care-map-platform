@@ -188,7 +188,8 @@ function PersonHub({
       <div className="space-y-3 lg:col-start-1">
         <Section title="ตัวตน" state={person.sections.identity}>
           <p className="tabular-nums">
-            <BirthText dateOfBirth={person.dateOfBirth} />
+            <BirthText dateOfBirth={person.dateOfBirth} />{' '}
+            <FactStamp recorded={person.recorded.identity} />
           </p>
           {person.recordedAge && (
             <p className="tabular-nums">
@@ -196,9 +197,8 @@ function PersonHub({
               {RECORDED_AGE_SOURCE_LABEL[person.recordedAge.source]}
             </p>
           )}
-          <FactStamp recorded={person.recorded.identity} />
           {person.nationalId ? (
-            <p className="pt-1.5">
+            <p>
               <span className="text-mute">เลขประจำตัวประชาชน: </span>
               {NUMBER_STILL_TO_COMPLETE.has(person.nationalId.reason) ? (
                 <DataQualityTag>
@@ -206,12 +206,12 @@ function PersonHub({
                 </DataQualityTag>
               ) : (
                 NO_NATIONAL_ID_REASON_LABEL[person.nationalId.reason]
-              )}
+              )}{' '}
+              <FactStamp recorded={person.recorded.nationalId} />
             </p>
           ) : (
             <Missing>เลขประจำตัวประชาชนยังไม่บันทึก</Missing>
           )}
-          <FactStamp recorded={person.recorded.nationalId} />
           <ContactNumbers handle={handle} person={person} />
           <History label="ประวัติเบอร์ติดต่อ" count={person.contactNumberHistory?.length ?? 0}>
             {person.contactNumberHistory?.map((entry, index) => (
@@ -252,9 +252,9 @@ function PersonHub({
           {person.dwelling && (
             <p className="text-sm text-mute tabular-nums">
               อยู่ที่นี่ตั้งแต่ {thaiDate(person.dwelling.residenceFrom)}
+              {person.recorded.dwelling && ` · บันทึก ${stampText(person.recorded.dwelling)}`}
             </p>
           )}
-          <FactStamp recorded={person.recorded.dwelling} />
           <ResidenceHistory history={person.residenceHistory} />
         </Section>
         <CareNetworkSection handle={handle} person={person} />
@@ -278,17 +278,20 @@ function PersonHub({
                   `คะแนน ADL ${person.adl.totalScore}/20`,
                   person.adl.provisional ? 'เกณฑ์ชั่วคราว' : undefined,
                   `ประเมินเมื่อ ${thaiDate(person.adl.carriedOutOn)}`,
+                  person.recorded.health && `บันทึก ${stampText(person.recorded.health)}`,
                 ]
                   .filter(Boolean)
                   .join(' · ')}
               </p>
             </>
           ) : person.adl.state === 'unknown' ? (
-            <DataQualityTag>ไม่ทราบผลประเมิน ADL</DataQualityTag>
+            <p>
+              <DataQualityTag>ไม่ทราบผลประเมิน ADL</DataQualityTag>{' '}
+              <FactStamp recorded={person.recorded.health} />
+            </p>
           ) : (
             <DataQualityTag>ยังไม่ได้ประเมิน ADL</DataQualityTag>
           )}
-          <FactStamp recorded={person.recorded.health} />
           <AdlHistory handle={handle} history={person.adlHistory} />
           <DeviceDependency handle={handle} person={person} />
         </Section>
