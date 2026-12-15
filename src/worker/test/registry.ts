@@ -45,22 +45,25 @@ export async function recordStatus(
         reason?: string;
       },
 ): Promise<void> {
-  const table =
+  // ADR-0008 gives every change of either status a reason; only the Registration
+  // Status table has a column for one so far.
+  const { table, reason } =
     change.kind === 'vital'
-      ? 'registry_vital_status_version'
-      : 'registry_registration_status_version';
-  // Only a Registration Status carries a reason.
-  const reason = change.kind === 'registration' ? [change.reason ?? null] : [];
+      ? { table: 'registry_vital_status_version', reason: { column: '', value: '', binds: [] } }
+      : {
+          table: 'registry_registration_status_version',
+          reason: { column: 'reason, ', value: '?, ', binds: [change.reason ?? null] },
+        };
   await db
     .prepare(
-      `INSERT INTO ${table} (person_id, version, status, ${reason.length > 0 ? 'reason, ' : ''}effective_from, recorded_at, recorded_by, source)
+      `INSERT INTO ${table} (person_id, version, status, ${reason.column}effective_from, recorded_at, recorded_by, source)
        SELECT i.person_id,
               (SELECT MAX(version) FROM ${table} WHERE person_id = i.person_id) + 1,
-              ?, ${reason.length > 0 ? '?, ' : ''}'2026-12-14T00:00:00.000Z', '2026-12-14T00:00:00.000Z', 'test', 'test'
+              ?, ${reason.value}'2026-12-14T00:00:00.000Z', '2026-12-14T00:00:00.000Z', 'test', 'test'
          FROM registry_person_identity_version i
         WHERE i.full_name = ? AND i.version = 1`,
     )
-    .bind(change.status, ...reason, fullName)
+    .bind(change.status, ...reason.binds, fullName)
     .run();
 }
 
