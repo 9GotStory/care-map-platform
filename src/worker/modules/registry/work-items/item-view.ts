@@ -36,8 +36,6 @@ export async function itemView(c: Context<AppEnv>, item: WorkItemRow) {
       (userId) => userId !== null,
     ),
   );
-  const evidence = JSON.parse(item.evidenceJson) as WorkItemEvidence[];
-  const raisedOn = evidence[0]?.reference.addressVersion;
   const resolution = resolutionOf(item, names);
   return {
     item: {
@@ -57,10 +55,12 @@ export async function itemView(c: Context<AppEnv>, item: WorkItemRow) {
     },
     // Another Module's evidence is its own to show (#56); here, only the records it came from.
     conflict: isVillageItem(item)
-      ? await villageConflictView(c, versions, Number(raisedOn), names)
+      ? await villageConflictView(c, item, versions, names)
       : {
           kind: 'owned_elsewhere' as const,
-          sourceRecords: evidence.flatMap(({ sourceRecord }) => sourceRecord ?? []),
+          sourceRecords: (JSON.parse(item.evidenceJson) as WorkItemEvidence[]).flatMap(
+            ({ sourceRecord }) => sourceRecord ?? [],
+          ),
         },
     people: await Promise.all(
       people.map(async (person) => ({

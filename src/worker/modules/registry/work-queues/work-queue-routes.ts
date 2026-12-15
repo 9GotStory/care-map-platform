@@ -11,6 +11,7 @@ import { commitChange, type ExpectedRefusal } from '../../../platform/transactio
 import { exists, SERVICE_UNIT_NOT_FOUND } from '../master-data/master-data-repository';
 import { QUEUE_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
 import { countOpenItems } from '../work-items/data-quality-list';
+import { openItemsAbout } from '../work-items/open-items';
 import { dataQualityRoutes } from '../work-items/data-quality-routes';
 import {
   assignmentStatement,
@@ -103,12 +104,19 @@ export const workQueueRoutes = new Hono<AppEnv>()
         c.env.DB,
         rows.flatMap((row) => (row.villageCode === null ? [] : [row.villageCode])),
       );
+      const reviews = await openItemsAbout(
+        c.env.DB,
+        c.var.organizationScope,
+        rows.map((row) => row.personId),
+      );
       const people = await Promise.all(
         rows.map(async (row) => ({
           handle: await c.var.handles.issue('person', row.personId),
           fullName: row.fullName,
           ...whereFrom(row),
           suggestion: suggestionFor(row.villageCode, covering),
+          // What else about them waits for the office, flagged (story 46).
+          dataQualityReviews: (reviews.get(row.personId) ?? []).map(({ itemType }) => itemType),
         })),
       );
       c.header('Cache-Control', 'no-store');

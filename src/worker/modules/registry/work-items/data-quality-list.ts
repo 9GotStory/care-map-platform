@@ -1,5 +1,6 @@
 import type { DataQualityListQuery } from '@shared/schemas/work-queues';
-import { latest, CURRENT_FACTS, LIVES_THERE_NOW } from '../people/person-repository';
+import { latest } from '../people/person-repository';
+import { PEOPLE_ABOUT, type WorkItemSubject } from './work-item-repository';
 
 /**
  * The Data Quality Review queue as the office lists it (Spec #4 story 5): each item
@@ -11,7 +12,7 @@ export interface ListedItemRow {
   itemId: string;
   ownerModuleId: string;
   itemType: string;
-  subjectKind: 'person' | 'dwelling';
+  subjectKind: WorkItemSubject['kind'];
   openedAt: string;
   houseNumber: string | null;
   villageCode: string | null;
@@ -23,19 +24,6 @@ export interface ListedItemRow {
   peopleCount: number;
   decidedAt: string | null;
 }
-
-/**
- * The Persons `p` an item `w` is about: the Person it names, whatever their status, or
- * everyone living at its Dwelling now.
- */
-export const PEOPLE_ABOUT = `
-  FROM registry_person p ${CURRENT_FACTS}
-  LEFT JOIN registry_residence_version home
-    ON home.person_id = p.person_id AND ${latest('registry_residence_version', 'home')}
- WHERE p.person_id IN (SELECT w.subject_id
-                       UNION SELECT ever.person_id FROM registry_residence_version ever
-                              WHERE ever.dwelling_id = w.subject_id)
-   AND (w.subject_kind = 'person' OR (home.dwelling_id = w.subject_id AND ${LIVES_THERE_NOW}))`;
 
 /** Where an item `w` is about: its Dwelling, or the one its Person lives at, if any. */
 const PLACE = `

@@ -9,6 +9,22 @@ import {
 import { raiseItemStatement } from '../work-items/work-item-repository';
 
 /**
+ * The subdistrict a location falls in, null outside every boundary, and whether it is the
+ * village's own; or null when there is no position to compare.
+ */
+export function locatedAgainstVillage(
+  boundaries: SubdistrictBoundaries,
+  villageCode: string,
+  location: DwellingLocation | undefined,
+): { subdistrictCode: string | null; matches: boolean } | null {
+  const position = positionOf(location);
+  if (position === undefined) return null;
+  const subdistrictCode =
+    subdistrictAt(boundaries, [position.longitude, position.latitude]) ?? null;
+  return { subdistrictCode, matches: subdistrictCode === subdistrictCodeOf(villageCode) };
+}
+
+/**
  * Checks the village named in a Dwelling's address against its location and the
  * configured subdistrict boundaries (#1 story 82), and gives the statement that
  * raises a Data Quality Review item when they do not match. The location never
@@ -26,10 +42,8 @@ export function villageCheckStatements(
   },
   raised: { itemId: string; at: string; by: string },
 ): D1PreparedStatement[] {
-  const position = positionOf(dwelling.location);
-  if (position === undefined) return [];
-  const locatedIn = subdistrictAt(boundaries, [position.longitude, position.latitude]) ?? null;
-  if (locatedIn === subdistrictCodeOf(dwelling.villageCode)) return [];
+  const found = locatedAgainstVillage(boundaries, dwelling.villageCode, dwelling.location);
+  if (found === null || found.matches) return [];
   return [
     raiseItemStatement(db, {
       itemId: raised.itemId,
@@ -43,7 +57,7 @@ export function villageCheckStatements(
           reference: {
             addressVersion: dwelling.addressVersion,
             villageCode: dwelling.villageCode,
-            locatedSubdistrictCode: locatedIn,
+            locatedSubdistrictCode: found.subdistrictCode,
           },
           sourceRecord: null,
         },

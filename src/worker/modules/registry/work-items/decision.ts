@@ -1,10 +1,12 @@
 import type { Context } from 'hono';
 import { DATA_QUALITY_ITEM_RESOLVED } from '@shared/modules/registry';
+import type { ItemOutcome } from '@shared/schemas/work-queues';
+import { authorize } from '../../../platform/authorization/authorization';
 import type { AppEnv } from '../../../platform/http/app-env';
 import type { Refusal } from '../../../platform/http/refusal';
 import { registryAction } from '../people/person-operation';
-import { QUEUE_ACTIONS } from '../permissions';
-import { findItem, type WorkItemRow } from './work-item-repository';
+import { QUEUE_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
+import { ALREADY_DECIDED, findItem, type WorkItemRow } from './work-item-repository';
 
 /** How deciding an item is recorded, whichever operation resolves it. */
 export const DECIDE = registryAction(QUEUE_ACTIONS.decideItem);
@@ -15,6 +17,13 @@ export const ITEM_NOT_FOUND = {
   message: 'No such item',
   status: 404,
 } as const;
+
+/** Whether the signed-in account may decide items. */
+export const mayDecide = (c: Context<AppEnv>): boolean =>
+  authorize(c.var.account, {
+    permissions: REGISTRY_PERMISSIONS,
+    action: QUEUE_ACTIONS.decideItem,
+  }).allowed;
 
 /**
  * The item a decision is for, with its reason; or why it cannot be decided: no such item,
@@ -30,14 +39,7 @@ export async function itemToDecide(
   const item = itemId ? await findItem(c.env.DB, itemId) : null;
   if (!item) return { refusal: { ...ITEM_NOT_FOUND, target: itemId } };
   if (item.outcome !== null) {
-    return {
-      refusal: {
-        code: 'ITEM_ALREADY_DECIDED',
-        message: 'The item was already decided',
-        status: 409,
-        target: item.itemId,
-      },
-    };
+    return { refusal: { ...ALREADY_DECIDED, status: 409, target: item.itemId } };
   }
   const reason = stated.trim();
   if (reason === '') {
@@ -54,7 +56,7 @@ export async function itemToDecide(
 }
 
 /** The event that tells an item's owner it was decided, and how. */
-export const itemResolvedEvent = (c: Context<AppEnv>, item: WorkItemRow, outcome: string) =>
+export const itemResolvedEvent = (c: Context<AppEnv>, item: WorkItemRow, outcome: ItemOutcome) =>
   c.var.outbox.event({
     ...DATA_QUALITY_ITEM_RESOLVED,
     aggregateId: item.itemId,

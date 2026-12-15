@@ -1,6 +1,18 @@
 import type { WorkItemOrigin } from '@shared/schemas/data-quality';
+import type { ItemOutcome } from '@shared/schemas/work-queues';
 import type { ExpectedRefusal } from '../../../platform/transactions';
-import { PEOPLE_ABOUT } from './data-quality-list';
+import { CURRENT_FACTS, CURRENT_HOME, LIVES_THERE_NOW } from '../people/person-repository';
+
+/**
+ * The Persons `p` an item `w` is about: the Person it names, whatever their status, or
+ * everyone living at its Dwelling now.
+ */
+export const PEOPLE_ABOUT = `
+  FROM registry_person p ${CURRENT_FACTS} ${CURRENT_HOME}
+ WHERE p.person_id IN (SELECT w.subject_id
+                       UNION SELECT ever.person_id FROM registry_residence_version ever
+                              WHERE ever.dwelling_id = w.subject_id)
+   AND (w.subject_kind = 'person' OR (home.dwelling_id = w.subject_id AND ${LIVES_THERE_NOW}))`;
 
 /** What an item is about: a Person or a Dwelling, by its permanent ID. */
 export interface WorkItemSubject {
@@ -84,7 +96,7 @@ export interface WorkItemRow {
   valuesKey: string;
   openedAt: string;
   openedBy: string;
-  outcome: string | null;
+  outcome: ItemOutcome | null;
   reason: string | null;
   operation: string | null;
   decidedAt: string | null;
@@ -159,7 +171,7 @@ export function resolvedByStatement(
   db: D1Database,
   resolution: {
     itemId: string;
-    outcome: string;
+    outcome: Exclude<ItemOutcome, 'confirmed'>;
     operation: { action: string; reference: string };
     reason: string;
     at: string;
@@ -175,18 +187,35 @@ export function resolvedByStatement(
     .bind(itemId, outcome, reason, operation.action, operation.reference, at, by);
 }
 
+/** Whether any item was ever raised about this Dwelling. */
+export async function hasItemAbout(db: D1Database, dwellingId: string): Promise<boolean> {
+  const row = await db
+    .prepare(
+      `SELECT 1 AS found FROM registry_work_item
+        WHERE subject_kind = 'dwelling' AND subject_id = ? LIMIT 1`,
+    )
+    .bind(dwellingId)
+    .first<{ found: number }>();
+  return row !== null;
+}
+
 /** Someone decided the item first; their decision stands (story 18). */
-const DECIDED_MEANWHILE: ExpectedRefusal = {
-  matches: /UNIQUE constraint failed: registry_work_item_resolution\./,
+export const ALREADY_DECIDED = {
   code: 'ITEM_ALREADY_DECIDED',
   message: 'The item was already decided',
-};
+} as const;
 
-/** The record changed since the reviewer was shown it. */
-const CHANGED_SINCE_SHOWN: ExpectedRefusal = {
-  matches: /NOT NULL constraint failed: registry_work_item_resolution\.outcome/,
+/** The record changed since the reviewer was shown it (story 11). */
+export const VALUES_CHANGED = {
   code: 'VALUES_CHANGED',
   message: 'The record changed since it was shown',
-};
+} as const;
 
-export const DECISION_REFUSALS = [DECIDED_MEANWHILE, CHANGED_SINCE_SHOWN];
+/** The same two, when the database finds them as the decision is written. */
+export const DECISION_REFUSALS: ExpectedRefusal[] = [
+  { matches: /UNIQUE constraint failed: registry_work_item_resolution\./, ...ALREADY_DECIDED },
+  {
+    matches: /NOT NULL constraint failed: registry_work_item_resolution\.outcome/,
+    ...VALUES_CHANGED,
+  },
+];

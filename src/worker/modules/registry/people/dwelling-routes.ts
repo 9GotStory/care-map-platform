@@ -18,9 +18,9 @@ import { addressView } from './address-view';
 import { DWELLING_NOT_FOUND } from './dwelling-choice';
 import { dwellingDetails, dwellingInReach, dwellingsInVillage } from './dwelling-repository';
 import { addressVersionStatement, locationOf } from './person-repository';
-import { DECIDE } from '../work-items/decision';
+import { DECIDE, mayDecide } from '../work-items/decision';
 import { dwellingItemResolved } from '../work-items/dwelling-item';
-import { DECISION_REFUSALS } from '../work-items/work-item-repository';
+import { DECISION_REFUSALS, hasItemAbout } from '../work-items/work-item-repository';
 import { villageCheckStatements } from './village-check';
 
 const action = (name: string): AuditedAction => ({
@@ -62,11 +62,17 @@ async function residentsSeenOf(livingIds: string[]): Promise<string> {
     .replace(/=+$/, '');
 }
 
-/** The Dwelling a handle names, when it is in reach of the caller's Organization Scope. */
+/**
+ * The Dwelling a handle names, when it is in reach of the caller's Organization Scope, or
+ * when the caller decides items and one was raised about it: a house nobody lives in any
+ * more is still corrected to resolve its item (#55).
+ */
 async function dwellingInView(c: Context<AppEnv>) {
   const dwellingId = await c.var.handles.resolve('dwelling', c.req.param('handle') ?? '');
   const details =
-    dwellingId && (await dwellingInReach(c.env.DB, c.var.organizationScope, dwellingId))
+    dwellingId &&
+    ((await dwellingInReach(c.env.DB, c.var.organizationScope, dwellingId)) ||
+      (mayDecide(c) && (await hasItemAbout(c.env.DB, dwellingId))))
       ? await dwellingDetails(c.env.DB, c.var.organizationScope, dwellingId)
       : null;
   return { dwellingId, details };
@@ -146,7 +152,13 @@ export const dwellingRoutes = new Hono<AppEnv>()
       }
       const { resolves, ...correction } = c.req.valid('json');
       // Started from a Data Quality Review item, the correction is the office's decision on it too.
-      const decision = resolves && (await dwellingItemResolved(c, dwellingId, resolves));
+      const decision =
+        resolves &&
+        (await dwellingItemResolved(
+          c,
+          { id: dwellingId, addressVersion: details.address.version },
+          resolves,
+        ));
       if (decision && 'refusal' in decision) return refuse(c, DECIDE, decision.refusal);
       // Shown one set of residents and confirmed for them: a change since then is said, not passed over.
       if (correction.residentsSeen !== (await residentsSeenOf(details.livingIds))) {

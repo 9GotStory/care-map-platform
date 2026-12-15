@@ -107,7 +107,12 @@ export const dwellingCorrectionSchema = newDwellingSchema
   .extend({
     residentsSeen: z.string().min(1).max(100),
     resolves: z
-      .object({ item: z.string().min(1).max(512), reason: z.string().max(REASON_MAX_LENGTH) })
+      .object({
+        item: z.string().min(1).max(512),
+        /** The address version the item's view showed, so that nothing changed since is overwritten. */
+        version: z.number().int().min(1),
+        reason: z.string().max(REASON_MAX_LENGTH),
+      })
       .strict()
       .optional(),
   })

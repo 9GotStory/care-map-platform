@@ -3,7 +3,6 @@ import { REGISTRY_MODULE } from '@shared/modules/registry';
 import { VILLAGE_LOCATION_MISMATCH } from '@shared/schemas/data-quality';
 import { positionOf } from '@shared/schemas/person';
 import type { AppEnv } from '../../../platform/http/app-env';
-import { subdistrictAt } from '../../../platform/geography/subdistrict-boundaries';
 import { listSubdistricts } from '../master-data/master-data-repository';
 import { addressView } from '../people/address-view';
 import type { DwellingAddressRow } from '../people/dwelling-repository';
@@ -14,8 +13,8 @@ import {
   type RecordedRow,
 } from '../people/person-repository';
 import { stampOf } from '../people/stamp';
-import { villageValuesKey } from '../people/village-check';
-import type { WorkItemRow } from './work-item-repository';
+import { locatedAgainstVillage, villageValuesKey } from '../people/village-check';
+import type { WorkItemEvidence, WorkItemRow } from './work-item-repository';
 
 /** Whether an item is the registry's own question about a Dwelling's village and location. */
 export const isVillageItem = (item: Pick<WorkItemRow, 'ownerModuleId' | 'itemType'>) =>
@@ -45,8 +44,8 @@ export async function addressVersions(
 
 /** What confirming a village item as it stands confirms: the values the Dwelling has now. */
 export async function currentVillageValues(db: D1Database, dwellingId: string) {
-  const now = (await addressVersions(db, dwellingId)).at(-1);
-  return now && villageValuesKey(now.villageCode, locationOf(now));
+  const current = (await addressVersions(db, dwellingId)).at(-1);
+  return current && villageValuesKey(current.villageCode, locationOf(current));
 }
 
 const sameAddress = (a: AddressVersionRow, b: AddressVersionRow) =>
@@ -75,15 +74,16 @@ function recordedIn(
  */
 export async function villageConflictView(
   c: Context<AppEnv>,
+  item: Pick<WorkItemRow, 'evidenceJson'>,
   versions: readonly AddressVersionRow[],
-  raisedOn: number,
   names: Map<string, string>,
 ) {
   const boundaries = c.var.configuration.subdistrictBoundaries;
   const subdistricts = await listSubdistricts(c.env.DB);
   const sideOf = (row: AddressVersionRow) => {
     const position = positionOf(locationOf(row));
-    const code = position && subdistrictAt(boundaries, [position.longitude, position.latitude]);
+    const found = locatedAgainstVillage(boundaries, row.villageCode, locationOf(row));
+    const code = found?.subdistrictCode;
     const { location, ...address } = addressView(row);
     const origin = (of: AddressVersionRow) => ({
       source: of.source,
@@ -102,16 +102,17 @@ export async function villageConflictView(
           : null,
         ...origin(recordedIn(versions, row, samePosition)),
       },
-      conflicts: position !== undefined && code !== row.subdistrictCode,
+      conflicts: found !== null && !found.matches,
     };
   };
-  const raised = versions.find((version) => version.version === raisedOn);
-  const now = versions.at(-1);
-  if (!raised || !now) return null;
+  const [evidence] = JSON.parse(item.evidenceJson) as WorkItemEvidence[];
+  const raised = versions.find(({ version }) => version === evidence?.reference.addressVersion);
+  const current = versions.at(-1);
+  if (!raised || !current) return null;
   return {
     kind: 'village_location' as const,
     raised: sideOf(raised),
-    current: sideOf(now),
-    changedSinceRaised: !sameAddress(raised, now) || !samePosition(raised, now),
+    current: sideOf(current),
+    changedSinceRaised: !sameAddress(raised, current) || !samePosition(raised, current),
   };
 }

@@ -14,6 +14,7 @@ import { createScheduledHandler } from './scheduled';
 import { moveToServiceUnit, seedAccount } from './test/accounts';
 import { exampleModule } from './test/example-module';
 import { activateModule } from './test/modules';
+import { recordStatus } from './test/registry';
 
 /**
  * Work Items and Data Quality Review (#55; Spec #4 stories 5–16, 18–22, 41–46, 51),
@@ -637,7 +638,7 @@ describe('a Dwelling Correction that resolves the item (Spec #4 story 42)', () =
 
     const response = await correct(subject.handle!, {
       villageCode: EAST_VILLAGE,
-      resolves: { item: handle, reason: 'ที่อยู่เดิมพิมพ์ผิดตำบล' },
+      resolves: { item: handle, version: 1, reason: 'ที่อยู่เดิมพิมพ์ผิดตำบล' },
     });
 
     expect(response.status).toBe(200);
@@ -665,7 +666,7 @@ describe('when the same house is checked again (Spec #4 stories 42, 44; #138)', 
 
     await correct(subject.handle!, {
       villageCode: OTHER_WEST_VILLAGE,
-      resolves: { item: handle, reason: 'หมู่บ้านที่ถูกคือหมู่ 2' },
+      resolves: { item: handle, version: 1, reason: 'หมู่บ้านที่ถูกคือหมู่ 2' },
     });
 
     expect((await view(handle)).item.state).toBe('resolved');
@@ -729,7 +730,7 @@ describe('a correction from the queue that is refused changes neither the house 
 
     const response = await correct(subject.handle!, {
       villageCode: EAST_VILLAGE,
-      resolves: { item: handle, reason: ' ' },
+      resolves: { item: handle, version: 1, reason: ' ' },
     });
 
     expect(await codeOf(response)).toEqual({ status: 422, code: 'REASON_REQUIRED' });
@@ -744,7 +745,7 @@ describe('a correction from the queue that is refused changes neither the house 
 
     const response = await correct(subject.handle!, {
       villageCode: EAST_VILLAGE,
-      resolves: { item: handle, reason: REASON },
+      resolves: { item: handle, version: 1, reason: REASON },
     });
 
     expect(await codeOf(response)).toEqual({ status: 409, code: 'ITEM_ALREADY_DECIDED' });
@@ -757,7 +758,7 @@ describe('a correction from the queue that is refused changes neither the house 
 
     const response = await correct((await view(one)).subject.handle!, {
       villageCode: EAST_VILLAGE,
-      resolves: { item: other, reason: REASON },
+      resolves: { item: other, version: 1, reason: REASON },
     });
 
     expect(await codeOf(response)).toEqual({ status: 404, code: 'ITEM_NOT_FOUND' });
@@ -771,7 +772,7 @@ describe('a correction from the queue that is refused changes neither the house 
 
     const response = await correct(
       dwelling.handle,
-      { villageCode: EAST_VILLAGE, resolves: { item: handle, reason: REASON } },
+      { villageCode: EAST_VILLAGE, resolves: { item: handle, version: 1, reason: REASON } },
       UNIT_A,
     );
 
@@ -779,12 +780,27 @@ describe('a correction from the queue that is refused changes neither the house 
     expect(await villageNow(handle)).toBe(WEST_VILLAGE);
   });
 
+  it('is refused when the house was corrected since the item was shown, and that correction stands', async () => {
+    const handle = await raised('นางสมมติ แก้ทับ', { houseNumber: '77' });
+    const shown = await view(handle);
+    await correct(shown.subject.handle!, { villageCode: OTHER_WEST_VILLAGE });
+
+    const response = await correct(shown.subject.handle!, {
+      villageCode: EAST_VILLAGE,
+      resolves: { item: handle, version: shown.version, reason: REASON },
+    });
+
+    expect(await codeOf(response)).toEqual({ status: 409, code: 'VALUES_CHANGED' });
+    expect(await villageNow(handle)).toBe(OTHER_WEST_VILLAGE);
+    expect((await view(handle)).item.state).toBe('open');
+  });
+
   it('saves neither when the Audit Log cannot be written', async () => {
     const handle = await raised('นางสมมติ แก้บันทึกล่ม', { houseNumber: '75' });
 
     const response = await correct(
       (await view(handle)).subject.handle!,
-      { villageCode: EAST_VILLAGE, resolves: { item: handle, reason: REASON } },
+      { villageCode: EAST_VILLAGE, resolves: { item: handle, version: 1, reason: REASON } },
       DHO,
       unavailableAudit,
     );
@@ -800,7 +816,7 @@ describe('a correction from the queue that is refused changes neither the house 
 
     await correct((await view(handle)).subject.handle!, {
       villageCode: EAST_VILLAGE,
-      resolves: { item: handle, reason },
+      resolves: { item: handle, version: 1, reason },
     });
 
     const decided = (await auditEntries(DECIDE)).find((entry) => entry.reason === reason);
@@ -811,6 +827,25 @@ describe('a correction from the queue that is refused changes neither the house 
     expect(await heardEvents()).toContain(
       `${decided!.targetReference} v1 ${JSON.stringify({ ownerModuleId: 'registry', itemType: MISMATCH, outcome: 'corrected' })}`,
     );
+  });
+});
+
+describe('an item about a house nobody lives in any more', () => {
+  it('can still be resolved by correcting the house, by the office only', async () => {
+    const handle = await raised('นางสมมติ บ้านว่าง', { houseNumber: '78' });
+    const unit = await personPage('นางสมมติ บ้านว่าง', UNIT_A);
+    await recordStatus(env.DB, 'นางสมมติ บ้านว่าง', { kind: 'vital', status: 'deceased' });
+    const shown = await view(handle);
+    expect(shown.people).toEqual([]);
+
+    expect((await read(`${REGISTRY}/dwellings/${unit.dwelling.handle}`, UNIT_A)).status).toBe(404);
+    const response = await correct(shown.subject.handle!, {
+      villageCode: EAST_VILLAGE,
+      resolves: { item: handle, version: 1, reason: REASON },
+    });
+
+    expect(response.status).toBe(200);
+    expect((await view(handle)).item.resolution?.outcome).toBe('corrected');
   });
 });
 
@@ -1068,6 +1103,18 @@ describe('open items are flagged wherever the Person is shown, until they are de
     await confirm(handle);
 
     expect((await listed('นางสมมติ ก.ธงรายชื่อ', UNIT_A))?.dataQualityReviews).toEqual([]);
+  });
+
+  it('on the Unassigned queue', async () => {
+    await register('นางสมมติ ธงรอหน่วย', { houseNumber: '103', unit: null });
+
+    const { people } = await bodyOf<{
+      people: { fullName: string; dataQualityReviews: string[] }[];
+    }>(read(`${REGISTRY}/work-queues/unassigned`, DHO));
+
+    expect(
+      people.find((person) => person.fullName === 'นางสมมติ ธงรอหน่วย')?.dataQualityReviews,
+    ).toEqual([MISMATCH]);
   });
 
   it('on the person page, where only the office is given the way to open one', async () => {

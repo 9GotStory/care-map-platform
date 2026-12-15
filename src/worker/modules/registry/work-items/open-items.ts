@@ -1,12 +1,13 @@
 import type { OrganizationScope } from '../../../platform/authorization/authorization';
-import { CURRENT_FACTS, inBatch, latest } from '../people/person-repository';
+import { CURRENT_FACTS, CURRENT_HOME, inBatch } from '../people/person-repository';
+import type { WorkItemSubject } from './work-item-repository';
 
 /** An open Data Quality Review item, as a page or list about a Person flags it (story 46). */
 export interface OpenItemRow {
   itemId: string;
   ownerModuleId: string;
   itemType: string;
-  subjectKind: 'person' | 'dwelling';
+  subjectKind: WorkItemSubject['kind'];
   openedAt: string;
   openedBy: string;
 }
@@ -27,9 +28,7 @@ export async function openItemsAbout(
       `SELECT p.person_id AS personId, w.item_id AS itemId, w.owner_module_id AS ownerModuleId,
               w.item_type AS itemType, w.subject_kind AS subjectKind, w.opened_at AS openedAt,
               w.opened_by AS openedBy
-         FROM registry_person p ${CURRENT_FACTS}
-         LEFT JOIN registry_residence_version home
-           ON home.person_id = p.person_id AND ${latest('registry_residence_version', 'home')}
+         FROM registry_person p ${CURRENT_FACTS} ${CURRENT_HOME}
          LEFT JOIN registry_work_item w
            ON ((w.subject_kind = 'person' AND w.subject_id = p.person_id)
                OR (w.subject_kind = 'dwelling' AND w.subject_id = home.dwelling_id))

@@ -20,6 +20,10 @@ export type UnitAssignment = z.infer<typeof unitAssignmentSchema>;
 export const ITEM_STATES = ['open', 'resolved'] as const;
 export type ItemState = (typeof ITEM_STATES)[number];
 
+/** How an item was resolved: the record confirmed as it stands, or corrected by a named operation. */
+export const ITEM_OUTCOMES = ['confirmed', 'corrected'] as const;
+export type ItemOutcome = (typeof ITEM_OUTCOMES)[number];
+
 export const ITEM_SORTS = ['longest_waiting', 'newest'] as const;
 
 /** A page of the Data Quality Review queue, filtered and sorted (stories 6, 7): the open items, or the resolved ones (story 12). */

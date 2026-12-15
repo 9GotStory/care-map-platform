@@ -177,6 +177,11 @@ export async function findPersons(
   return results;
 }
 
+/** The Person `p`'s current Residence `home`, if they have one. */
+export const CURRENT_HOME = `
+  LEFT JOIN registry_residence_version home
+    ON home.person_id = p.person_id AND ${latest('registry_residence_version', 'home')}`;
+
 /** When a fact was recorded, and by whose User ID. */
 export interface RecordedRow {
   recordedAt: string;
