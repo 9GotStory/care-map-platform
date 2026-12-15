@@ -5,11 +5,12 @@ import { Field, invalidControl } from '@/components/shell/form-fields';
 import { smallLinkClass, subheadingClass } from '@/components/shell/page-style';
 import { NOT_ENTERED } from '@/lib/date-draft';
 import { contactNumberText } from '@/lib/contact-number';
+import { CAREGIVER_ROLE_LABEL } from '@/lib/person-labels';
 import { thaiDate } from '@/lib/thai-date';
 import { CARE_NETWORK_NAME_MAX_LENGTH } from '@shared/schemas/care-network';
 import { AddNumber, NumberLine } from './contact-numbers';
 import { DatedAction } from './dated-action';
-import { CARE_NETWORK_REFUSAL, CAREGIVER_ROLE_LABEL } from './people-labels';
+import { CARE_NETWORK_REFUSAL } from './people-labels';
 import {
   addHealthVolunteer,
   endCaregiver,

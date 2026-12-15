@@ -1,5 +1,5 @@
-import { DataQualityTag } from '@/components/shell/data-quality-tag';
 import type { LocationState } from '@shared/schemas/person';
+import { DataQualityTag } from './data-quality-tag';
 
 /** A Dwelling's location as a page shows it: never its position, only how far to trust it. */
 export interface LocationView {

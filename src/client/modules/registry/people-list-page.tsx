@@ -10,7 +10,7 @@ import {
 import { sessionQueryOptions } from '@/features/session/queries';
 import { useDocumentTitle } from '@/lib/use-document-title';
 import { usePageRead } from '@/lib/use-page-read';
-import { AgeText } from './person-age';
+import { AgeText } from '@/components/shell/age-text';
 import { peoplePageQueryOptions } from './people-queries';
 import { ResponsibleUnitText } from './responsible-unit-text';
 

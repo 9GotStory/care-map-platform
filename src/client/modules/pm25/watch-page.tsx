@@ -1,11 +1,10 @@
 import type { AveragingPeriod, ReadingNature } from '@shared/schemas/air-quality';
 import { useQuery } from '@tanstack/react-query';
 import { DataQualityTag, NotRecorded } from '@/components/shell/data-quality-tag';
-import { LoadFailure, PageReadState } from '@/components/shell/page-read-state';
-import { failureCode } from '@/lib/failure-code';
+import { RereadPage } from '@/components/shell/reread-page';
+import type { Refusals } from '@/lib/failure-code';
 import { thaiDateTimeOfInstant } from '@/lib/thai-date';
 import { useDocumentTitle } from '@/lib/use-document-title';
-import { usePageRead } from '@/lib/use-page-read';
 import {
   watchQueryOptions,
   type WatchedReading,
@@ -28,7 +27,7 @@ const figureFormat = new Intl.NumberFormat('th-TH', {
 });
 
 /** Refusals that trying again cannot mend. */
-const REFUSALS: Partial<Record<string, string>> = {
+const REFUSALS: Refusals = {
   FORBIDDEN: 'บัญชีนี้ไม่มีสิทธิ์ดูค่าฝุ่น PM2.5',
   MODULE_NOT_ACTIVATED: 'โมดูลฝุ่น PM2.5 ยังไม่ได้เปิดใช้',
 };
@@ -41,9 +40,6 @@ const REFUSALS: Partial<Record<string, string>> = {
 export function WatchPage() {
   useDocumentTitle('ฝุ่น PM2.5');
   const watch = useQuery(watchQueryOptions);
-  const read = usePageRead(watch);
-  // A role or the Module taken away while the page is open takes the readings with it.
-  const refused = REFUSALS[failureCode(watch.error) ?? ''] !== undefined;
   return (
     <section className="space-y-4">
       <h1 className="flex items-center gap-2.5 text-xl leading-snug font-bold tracking-[-0.01em] sm:text-2xl">
@@ -51,29 +47,20 @@ export function WatchPage() {
         <span aria-hidden="true" className="h-[18px] w-[9px] shrink-0 bg-haze" />
         ฝุ่น PM2.5
       </h1>
-      {read.status === 'ready' && watch.data && !refused ? (
-        <>
-          {watch.data.criteria === 'not_approved' && <NoCriteria />}
-          {watch.isRefetchError && (
-            <LoadFailure
-              title="อ่านข้อมูลใหม่ไม่สำเร็จ"
-              reason={`ตารางนี้อ่านเมื่อ ${thaiDateTimeOfInstant(new Date(watch.dataUpdatedAt).toISOString())} สถานะอาจเปลี่ยนไปแล้ว`}
-              read={read}
-            />
-          )}
-          <RetrievalLine view={watch.data} />
-          <ReadingTable
-            subdistricts={watch.data.subdistricts}
-            statesKnown={!watch.isRefetchError}
-          />
-        </>
-      ) : (
-        <PageReadState
-          read={refused ? { ...read, status: 'failed' } : read}
-          title="โหลดค่าฝุ่นไม่สำเร็จ"
-          refusals={REFUSALS}
-        />
-      )}
+      <RereadPage
+        query={watch}
+        title="โหลดค่าฝุ่นไม่สำเร็จ"
+        refusals={REFUSALS}
+        outdated={(readAt) => `ตารางนี้อ่านเมื่อ ${readAt} สถานะอาจเปลี่ยนไปแล้ว`}
+      >
+        {(view) => (
+          <>
+            {view.criteria === 'not_approved' && <NoCriteria />}
+            <RetrievalLine view={view} />
+            <ReadingTable subdistricts={view.subdistricts} statesKnown={!watch.isRefetchError} />
+          </>
+        )}
+      </RereadPage>
     </section>
   );
 }

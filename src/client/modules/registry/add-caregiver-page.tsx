@@ -26,7 +26,8 @@ import {
 } from '@shared/schemas/care-network';
 import { Choice } from './choice';
 import { CannotOpen } from './cannot-open';
-import { CARE_NETWORK_REFUSAL, CAREGIVER_ROLE_LABEL } from './people-labels';
+import { CAREGIVER_ROLE_LABEL } from '@/lib/person-labels';
+import { CARE_NETWORK_REFUSAL } from './people-labels';
 import {
   addCaregiver,
   personQueryOptions,

@@ -1,8 +1,13 @@
-import { DataQualityTag } from '@/components/shell/data-quality-tag';
+import { RECORDED_AGE_SOURCE_LABEL } from '@/lib/person-labels';
 import { thaiDate } from '@/lib/thai-date';
 import type { RecordedAgeSource } from '@shared/schemas/person';
-import { RECORDED_AGE_SOURCE_LABEL } from './people-labels';
-import type { PersonView } from './people-queries';
+import { DataQualityTag } from './data-quality-tag';
+
+/** An age as the server works it out, and what it rests on; null when neither is known. */
+export type AgeView =
+  | { years: number; basis: 'date' | 'year' }
+  | { years: number; basis: 'recorded'; asOf: string }
+  | null;
 
 /**
  * An age as the registry worked it out, never shown as more certain than it is.
@@ -16,7 +21,7 @@ export function AgeText({
   source,
   explained = false,
 }: {
-  age: PersonView['age'];
+  age: AgeView;
   source?: RecordedAgeSource;
   explained?: boolean;
 }) {

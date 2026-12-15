@@ -12,20 +12,20 @@ import { beYearOf, thaiDate } from '@/lib/thai-date';
 import { useDocumentTitle } from '@/lib/use-document-title';
 import type { PersonSection } from '@shared/schemas/person';
 import { usePersonPageSections } from '../person-page-sections';
+import { RECORDED_AGE_SOURCE_LABEL } from '@/lib/person-labels';
 import { CannotOpen } from './cannot-open';
-import { AgeText } from './person-age';
+import { AgeText } from '@/components/shell/age-text';
 import {
   DEPENDENCY_LEVEL_LABEL,
   DWELLING_REVIEW_LABEL,
   NO_NATIONAL_ID_REASON_LABEL,
   NUMBER_STILL_TO_COMPLETE,
   PERSON_SECTION_LABEL,
-  RECORDED_AGE_SOURCE_LABEL,
   REGISTRATION_STATUS_LABEL,
   SEX_LABEL,
   VITAL_STATUS_LABEL,
 } from './people-labels';
-import { LocationText } from './location-text';
+import { LocationText } from '@/components/shell/location-text';
 import { AdlHistory, MembershipsSection } from './adl-sections';
 import { CareNetworkSection } from './care-network-sections';
 import { ContactNumbers } from './contact-numbers';

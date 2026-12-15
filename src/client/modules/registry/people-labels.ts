@@ -3,15 +3,12 @@ import type { StoredAdlDataSource } from '@shared/schemas/adl';
 import type {
   NoNationalIdReason,
   PersonSection,
-  RecordedAgeSource,
   RegistrationStatus,
   SectionPart,
   Sex,
   VitalStatus,
 } from '@shared/schemas/person';
 import type { DataQualityItemType } from '@shared/schemas/data-quality';
-import type { CaregiverRole } from '@shared/schemas/care-network';
-import type { MedicalDevice } from '@shared/schemas/medical-device';
 import type { RefusalReasons } from '@/lib/failure-code';
 
 /** Thai labels for the registry's declared lists (#12); provisional until the PO confirms them (#104). */
@@ -33,12 +30,6 @@ export const NUMBER_STILL_TO_COMPLETE: ReadonlySet<NoNationalIdReason> = new Set
   'not_yet_known',
   'number_pending_entry',
 ]);
-
-export const RECORDED_AGE_SOURCE_LABEL: Record<RecordedAgeSource, string> = {
-  the_person: 'เจ้าตัว',
-  a_relative: 'ญาติ',
-  a_document: 'เอกสาร',
-};
 
 /** The Dependency Level each provisional ADL band gives (GLOSSARY). */
 export const DEPENDENCY_LEVEL_LABEL: Record<DependencyLevel, string> = {
@@ -174,29 +165,6 @@ export const TRANSFER_REFUSAL: RefusalReasons = {
   PERSON_NOT_FOUND: 'เปิดหน้าบุคคลนี้ไม่ได้แล้ว',
   FORBIDDEN: 'บัญชีนี้ขอโอนความรับผิดชอบของคนนี้ไม่ได้',
   VALIDATION_ERROR: 'ข้อมูลบางช่องไม่ถูกต้อง',
-};
-
-/** A Caregiver's role (#16); provisional until the Product Owner supplies the list. */
-export const CAREGIVER_ROLE_LABEL: Record<CaregiverRole, string> = {
-  spouse: 'คู่สมรส',
-  child: 'บุตร',
-  other_relative: 'ญาติ',
-  hired_caregiver: 'ผู้ดูแลที่จ้าง',
-  trained_caregiver: 'ผู้ดูแลที่ผ่านการอบรม (CG)',
-  neighbour_or_other: 'เพื่อนบ้านหรืออื่น ๆ',
-};
-
-/** The declared Medical Device Dependency list (#16); provisional until the Product Owner supplies it. */
-export const MEDICAL_DEVICE_LABEL: Record<MedicalDevice, string> = {
-  oxygen_concentrator: 'เครื่องผลิตออกซิเจน',
-  oxygen_cylinder: 'ถังออกซิเจน',
-  home_ventilator: 'เครื่องช่วยหายใจ',
-  suction_machine: 'เครื่องดูดเสมหะ',
-  air_mattress: 'ที่นอนลม',
-  feeding_tube: 'สายให้อาหาร',
-  tracheostomy: 'ท่อเจาะคอ',
-  peritoneal_dialysis: 'ล้างไตทางช่องท้อง',
-  other: 'อุปกรณ์อื่น',
 };
 
 /** Why a Care Network change was refused, as the one save-failure message says it (#16). */

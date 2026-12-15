@@ -26,3 +26,10 @@ export function saveOutcomeOf(failure: unknown, reasons: RefusalReasons): SaveOu
     reasons[code] ?? (code === 'AUDIT_UNAVAILABLE' ? AUDIT_UNAVAILABLE : SERVER_FAILED);
   return { saved: 'no', reason };
 }
+
+/** Failures of a read that trying again cannot mend, each with its own notice. */
+export type Refusals = Partial<Record<string, string>>;
+
+/** Whether a read was refused for good, so that nothing it once gave may stay on screen. */
+export const isRefused = (error: unknown, refusals: Refusals) =>
+  refusals[failureCode(error) ?? ''] !== undefined;

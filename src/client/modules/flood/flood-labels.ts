@@ -1,8 +1,8 @@
-import type { RefusalReasons } from '@/lib/failure-code';
+import type { RefusalReasons, Refusals } from '@/lib/failure-code';
 import { FloodError } from './flood-queries';
 
 /** Refusals of a Flood page that trying again cannot mend. */
-export const PAGE_REFUSAL: Partial<Record<string, string>> = {
+export const PAGE_REFUSAL: Refusals = {
   FORBIDDEN: 'บัญชีนี้ไม่มีสิทธิ์เปิดหน้านี้',
   MODULE_NOT_ACTIVATED: 'โมดูลน้ำท่วมยังไม่ได้เปิดใช้',
 };

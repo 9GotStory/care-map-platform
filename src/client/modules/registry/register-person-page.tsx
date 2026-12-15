@@ -28,12 +28,12 @@ import {
   type NoNationalIdReason,
   type RecordedAgeSource,
 } from '@shared/schemas/person';
+import { RECORDED_AGE_SOURCE_LABEL } from '@/lib/person-labels';
 import { Choice } from './choice';
 import { DwellingPicker } from './dwelling-picker';
 import {
   DEPENDENCY_LEVEL_LABEL,
   NO_NATIONAL_ID_REASON_LABEL,
-  RECORDED_AGE_SOURCE_LABEL,
   REGISTRATION_REFUSAL,
   SEX_LABEL,
 } from './people-labels';
