@@ -65,15 +65,15 @@ function serve(session: unknown, answers: Record<string, Answer> = {}) {
 }
 
 function renderAt(path: string) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-    >
+    <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[path]}>
         <App />
       </MemoryRouter>
     </QueryClientProvider>,
   );
+  return queryClient;
 }
 
 const events = (over: object = {}): Answer => {
@@ -100,6 +100,17 @@ describe('The Flood section', () => {
     const closed = screen.getByRole('region', { name: 'ปิดแล้ว' });
     expect(closed).toHaveTextContent('น้ำท่วมสมมติ ตุลาคม');
     expect(closed).toHaveTextContent(/ปิด 1.ธ\.ค\..2569 12:00.น\./);
+  });
+
+  it("opens an open event's page, and no page for a closed one", async () => {
+    serve(UNIT, { [`GET ${EVENTS}`]: events({ open: [OPEN], closed: [CLOSED] }) });
+    renderAt('/flood');
+
+    expect(await screen.findByRole('link', { name: OPEN.name })).toHaveAttribute(
+      'href',
+      '/flood/events/e-open',
+    );
+    expect(screen.queryByRole('link', { name: CLOSED.name })).toBeNull();
   });
 
   it('says when no event is open and none is closed', async () => {
@@ -151,6 +162,27 @@ describe('The Flood section', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('โหลดเหตุการณ์น้ำท่วมไม่สำเร็จ');
     expect(screen.queryByText('ไม่มีเหตุการณ์น้ำท่วมที่เปิดอยู่')).toBeNull();
   });
+
+  // Characterization (9GotStory/care-map#199): as built with #27, before the PM2.5 page shared it.
+  it.each([
+    ['refused', 403, 'FORBIDDEN', 'บัญชีนี้ไม่มีสิทธิ์เปิดหน้านี้', false],
+    ['failed', 500, 'INTERNAL_SERVER_ERROR', 'อ่านข้อมูลใหม่ไม่สำเร็จ', true],
+  ])(
+    'once reading again is %s, keeps the events only if they may still be seen',
+    async (_l, status, code, said, kept) => {
+      let answer = events({ open: [OPEN], mayDeclare: true });
+      serve(DHO, { [`GET ${EVENTS}`]: () => answer() });
+      const queryClient = renderAt('/flood');
+      await screen.findByText(OPEN.name);
+
+      answer = failure(status, code);
+      await queryClient.refetchQueries({ queryKey: ['flood'] });
+
+      expect(await screen.findByText(said)).toBeVisible();
+      expect(screen.queryByText(OPEN.name) !== null).toBe(kept);
+      expect(screen.queryByRole('link', { name: 'ประกาศเหตุการณ์น้ำท่วม' }) !== null).toBe(kept);
+    },
+  );
 });
 
 const OPTIONS = {

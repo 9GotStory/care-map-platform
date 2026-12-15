@@ -6,26 +6,27 @@ import { PageReadState } from '@/components/shell/page-read-state';
 import { pageTitleClass, smallLinkClass } from '@/components/shell/page-style';
 import { SavedNotice } from '@/components/shell/saved-notice';
 import { failureCode } from '@/lib/failure-code';
+import { wayBackOf } from '@/lib/way-back';
 import { usePageRead } from '@/lib/use-page-read';
 import { contactNumberText } from '@/lib/contact-number';
 import { beYearOf, thaiDate } from '@/lib/thai-date';
 import { useDocumentTitle } from '@/lib/use-document-title';
 import type { PersonSection } from '@shared/schemas/person';
 import { usePersonPageSections } from '../person-page-sections';
+import { RECORDED_AGE_SOURCE_LABEL } from '@/lib/person-labels';
 import { CannotOpen } from './cannot-open';
-import { AgeText } from './person-age';
+import { AgeText } from '@/components/shell/age-text';
 import {
   DEPENDENCY_LEVEL_LABEL,
   DWELLING_REVIEW_LABEL,
   NO_NATIONAL_ID_REASON_LABEL,
   NUMBER_STILL_TO_COMPLETE,
   PERSON_SECTION_LABEL,
-  RECORDED_AGE_SOURCE_LABEL,
   REGISTRATION_STATUS_LABEL,
   SEX_LABEL,
   VITAL_STATUS_LABEL,
 } from './people-labels';
-import { LocationText } from './location-text';
+import { LocationText } from '@/components/shell/location-text';
 import { AdlHistory, MembershipsSection } from './adl-sections';
 import { CareNetworkSection } from './care-network-sections';
 import { ContactNumbers } from './contact-numbers';
@@ -109,6 +110,7 @@ function PersonHub({
   person: PersonView;
   saved: Saved | null;
 }) {
+  const wayBack = wayBackOf(useLocation().state) ?? { path: '/people', label: 'คนในความดูแล' };
   const moduleSections = usePersonPageSections();
   // A member's ended number is in the Care Network's history, where the number was.
   const endedOwnNumbers = (person.contactNumberHistory ?? []).filter(
@@ -117,8 +119,8 @@ function PersonHub({
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_288px] lg:items-start">
       <header className="space-y-2">
-        <Link to="/people" className={smallLinkClass}>
-          ‹ คนในความดูแล
+        <Link to={wayBack.path} className={smallLinkClass}>
+          ‹ {wayBack.label}
         </Link>
         {saved && (
           <SavedNotice>

@@ -22,7 +22,7 @@ import {
 import { addressLine } from './address-line';
 import { DeviceLocation } from './device-location';
 import { VillageFields } from './dwelling-picker';
-import { LocationText } from './location-text';
+import { LocationText } from '@/components/shell/location-text';
 import { DWELLING_CORRECTION_REFUSAL } from './people-labels';
 import {
   correctDwelling,

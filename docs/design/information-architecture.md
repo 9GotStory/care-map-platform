@@ -66,10 +66,8 @@ Every section shows whether its data is recorded, not recorded or unknown, and w
 
 ## 6. Flood
 
-- **What the section opens to:**
-  - with an event open, that event's page;
-  - otherwise, the list of closed events with their summaries.
-- **The event page holds:**
+- **What the section opens to:** every Flood Event, open ones first, then closed ones with their summaries. Several may be open at once, so the section never picks one; an open event's page is one tap away, here and from the open-event strip (Product Owner, with `9GotStory/care-map#28`).
+- **Each open event has its own page, at its own address. It holds:**
   - the priority-ordered list with its companion map:
     - a unit sees its own people;
     - the District Health Office sees everyone and can filter by unit;

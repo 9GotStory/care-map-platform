@@ -1,10 +1,11 @@
 import { useId, useState } from 'react';
 import { subheadingClass } from '@/components/shell/page-style';
+import { MEDICAL_DEVICE_LABEL } from '@/lib/person-labels';
 import { thaiDate } from '@/lib/thai-date';
 import { MEDICAL_DEVICES, type MedicalDevice } from '@shared/schemas/medical-device';
 import { Choice } from './choice';
 import { DatedAction } from './dated-action';
-import { DEVICE_REFUSAL, MEDICAL_DEVICE_LABEL } from './people-labels';
+import { DEVICE_REFUSAL } from './people-labels';
 import { NOT_CHOSEN } from './registration-draft';
 import { History, PastPeriod } from './person-history';
 import { FactStamp, Missing } from './person-section';

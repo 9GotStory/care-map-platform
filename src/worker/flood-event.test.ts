@@ -640,10 +640,10 @@ describe('the open-event strip', () => {
     };
 
   it.each([
-    ['Service Unit Staff, who open the Flood section from it', UNIT_B, '/flood'],
-    ['District Health Office Staff', DHO, '/flood'],
-    ['a System Administrator, with no link', ADMIN, null],
-  ])('names an open Flood Event and its area to %s', async (_who, headers, link) => {
+    ['Service Unit Staff, who open its page from it', UNIT_B, true],
+    ['District Health Office Staff', DHO, true],
+    ['a System Administrator, with no link', ADMIN, false],
+  ])('names an open Flood Event and its area to %s', async (_who, headers, opens) => {
     const declared = await send(EVENTS, COORDINATOR, declaration({ villageCodes: ['99012801'] }));
     const { eventId } = (await declared.json()) as { eventId: string };
 
@@ -656,7 +656,7 @@ describe('the open-event strip', () => {
           area: 'ต.ทดสอบฝั่ง ม.1 บ้านฝั่งหนึ่ง',
           state: 'open',
           declaredAt: '2026-12-15T03:00:00.000Z',
-          link,
+          link: opens ? `/flood/events/${eventId}` : null,
           becomesHome: false,
         },
       ],

@@ -1,17 +1,16 @@
-import { FLOOD_DECLARE_PATH, FLOOD_MODULE } from '@shared/modules/flood';
+import { FLOOD_DECLARE_PATH, FLOOD_MODULE, floodEventPath } from '@shared/modules/flood';
 import { useQuery } from '@tanstack/react-query';
 import { useId, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import { NotRecorded } from '@/components/shell/data-quality-tag';
-import { primaryButtonClass } from '@/components/shell/form-controls';
+import { focusRing, primaryButtonClass } from '@/components/shell/form-controls';
 import { LiveDot } from '@/components/shell/live-dot';
-import { LoadFailure, PageReadState } from '@/components/shell/page-read-state';
 import { pageTitleClass } from '@/components/shell/page-style';
+import { RereadPage } from '@/components/shell/reread-page';
 import { SavedNotice } from '@/components/shell/saved-notice';
-import { failureCode } from '@/lib/failure-code';
+import { isRefused } from '@/lib/failure-code';
 import { thaiDateTimeOfInstant } from '@/lib/thai-date';
 import { useDocumentTitle } from '@/lib/use-document-title';
-import { usePageRead } from '@/lib/use-page-read';
 import { PAGE_REFUSAL } from './flood-labels';
 import { floodEventsQueryOptions, type FloodEvent, type FloodEvents } from './flood-queries';
 
@@ -24,10 +23,7 @@ export interface DeclaredState {
 export function FloodPage() {
   useDocumentTitle(FLOOD_MODULE.displayName);
   const events = useQuery(floodEventsQueryOptions);
-  const read = usePageRead(events);
   const declared = (useLocation().state as DeclaredState | null)?.declared;
-  // A role or the Module taken away while the page is open takes the events with it.
-  const refused = PAGE_REFUSAL[failureCode(events.error) ?? ''] !== undefined;
   return (
     <section className="max-w-3xl space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
@@ -36,7 +32,7 @@ export function FloodPage() {
           <span aria-hidden="true" className="h-[18px] w-[9px] shrink-0 bg-flood" />
           {FLOOD_MODULE.displayName}
         </h1>
-        {events.data?.mayDeclare === true && !refused && (
+        {events.data?.mayDeclare === true && !isRefused(events.error, PAGE_REFUSAL) && (
           <Link
             to={FLOOD_DECLARE_PATH}
             className={`${primaryButtonClass} inline-flex items-center justify-center hover:bg-flood-deep max-sm:w-full`}
@@ -46,24 +42,14 @@ export function FloodPage() {
         )}
       </div>
       {declared !== undefined && <SavedNotice>ประกาศ “{declared}” แล้ว</SavedNotice>}
-      {read.status === 'ready' && events.data && !refused ? (
-        <>
-          {events.isRefetchError && (
-            <LoadFailure
-              title="อ่านข้อมูลใหม่ไม่สำเร็จ"
-              reason={`รายการนี้อ่านเมื่อ ${thaiDateTimeOfInstant(new Date(events.dataUpdatedAt).toISOString())} อาจมีเหตุการณ์เปลี่ยนไปแล้ว`}
-              read={read}
-            />
-          )}
-          <EventLists events={events.data} />
-        </>
-      ) : (
-        <PageReadState
-          read={refused ? { ...read, status: 'failed' } : read}
-          title="โหลดเหตุการณ์น้ำท่วมไม่สำเร็จ"
-          refusals={PAGE_REFUSAL}
-        />
-      )}
+      <RereadPage
+        query={events}
+        title="โหลดเหตุการณ์น้ำท่วมไม่สำเร็จ"
+        refusals={PAGE_REFUSAL}
+        outdated={(readAt) => `รายการนี้อ่านเมื่อ ${readAt} อาจมีเหตุการณ์เปลี่ยนไปแล้ว`}
+      >
+        {(listed) => <EventLists events={listed} />}
+      </RereadPage>
     </section>
   );
 }
@@ -107,10 +93,24 @@ function EventGroup({
 
 function EventRow({ event }: { event: FloodEvent }) {
   return (
-    <li className="flex gap-3 px-4 py-3">
+    <li
+      className={`relative flex gap-3 px-4 py-3 ${event.closedAt === undefined ? 'hover:bg-row-hover' : ''}`}
+    >
       {event.closedAt === undefined && <LiveDot className="mt-[7px]" />}
       <div className="min-w-0 space-y-0.5">
-        <h3 className="text-title font-bold break-words">{event.name}</h3>
+        <h3 className="text-title font-bold break-words">
+          {/* A closed event has no list to open; its summary comes with #37. */}
+          {event.closedAt === undefined ? (
+            <Link
+              to={floodEventPath(event.eventId)}
+              className={`rounded-[4px] text-flood hover:underline after:absolute after:inset-0 ${focusRing}`}
+            >
+              {event.name}
+            </Link>
+          ) : (
+            event.name
+          )}
+        </h3>
         <p className="text-pretty break-words">{event.area}</p>
         <ul className="flex flex-wrap gap-x-4 text-sm text-mute tabular-nums">
           <Moment>เริ่ม {thaiDateTimeOfInstant(event.startedAt)}</Moment>

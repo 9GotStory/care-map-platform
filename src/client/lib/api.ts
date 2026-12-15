@@ -19,6 +19,7 @@ import type { SuccessStatusCode } from 'hono/utils/http-status';
 import type {
   AppType,
   DwellingRoutes,
+  FloodEventListRoutes,
   FloodEventRoutes,
   MasterDataRoutes,
   PersonRoutes,
@@ -70,6 +71,12 @@ export const watchClient = hc<WatchRoutes>(
 
 /** Flood Events (#27): listed for staff, previewed and declared by an Event Coordinator. */
 export const floodEventsClient = hc<FloodEventRoutes>(
+  `/api/modules/${FLOOD_MODULE.moduleId}${FLOOD_EVENTS_PATH}`,
+  { headers: REQUEST_HEADERS },
+);
+
+/** A Flood Event's list (#28), its people reached only by session-bound handles. */
+export const floodEventListClient = hc<FloodEventListRoutes>(
   `/api/modules/${FLOOD_MODULE.moduleId}${FLOOD_EVENTS_PATH}`,
   { headers: REQUEST_HEADERS },
 );

@@ -1,4 +1,4 @@
-import { FLOOD_SECTION_PATH } from '@shared/modules/flood';
+import { floodEventPath } from '@shared/modules/flood';
 import type { OpenEvent, OpenEventSource } from '../../../platform/modules/open-events';
 import { registryContractFrom } from '../../registry/public-contract';
 import { listOpenFloodEvents } from '../events/event-repository';
@@ -17,7 +17,7 @@ export async function openFloodEvents(source: OpenEventSource): Promise<OpenEven
       area: event.areaDescription,
       state: 'open' as const,
       declaredAt: event.declaredAt,
-      opens: { action: FLOOD_ACTIONS.viewEvents, path: FLOOD_SECTION_PATH },
+      opens: { action: FLOOD_ACTIONS.viewList, path: floodEventPath(event.eventId) },
       // The event stays in the strip whatever becomes of this (Spec #2 story 12).
       becomesHome: await holdsUnitsPeople(source, event).catch(() => 'unknown' as const),
     })),

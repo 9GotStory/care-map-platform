@@ -1,16 +1,14 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Link, useSearchParams } from 'react-router';
+import { Link } from 'react-router';
 import { DataQualityTag } from '@/components/shell/data-quality-tag';
 import { PageReadState } from '@/components/shell/page-read-state';
-import {
-  focusRing,
-  registryPrimaryButtonClass,
-  secondaryButtonClass,
-} from '@/components/shell/form-controls';
+import { focusRing, registryPrimaryButtonClass } from '@/components/shell/form-controls';
+import { Pager } from '@/components/shell/pager';
 import { sessionQueryOptions } from '@/features/session/queries';
 import { useDocumentTitle } from '@/lib/use-document-title';
+import { usePageInAddress } from '@/lib/use-page-in-address';
 import { usePageRead } from '@/lib/use-page-read';
-import { AgeText } from './person-age';
+import { AgeText } from '@/components/shell/age-text';
 import { peoplePageQueryOptions } from './people-queries';
 import { ResponsibleUnitText } from './responsible-unit-text';
 
@@ -26,10 +24,7 @@ export function PeopleListPage() {
   const showsUnit =
     session.data?.kind === 'signed-in' &&
     session.data.roles.some((role) => role.role === 'district_health_office_staff');
-  // The page is kept in the address, so back and reload return to it.
-  const [search, setSearch] = useSearchParams();
-  const page = Math.max(1, Number.parseInt(search.get('page') ?? '1', 10) || 1);
-  const setPage = (next: number) => setSearch(next === 1 ? {} : { page: String(next) });
+  const [page, setPage] = usePageInAddress();
   const people = useQuery({ ...peoplePageQueryOptions(page), placeholderData: keepPreviousData });
   const read = usePageRead(people);
 
@@ -131,27 +126,12 @@ export function PeopleListPage() {
               ))}
             </tbody>
           </table>
-          {(page > 1 || people.data.hasMore) && (
-            <nav aria-label="หน้ารายชื่อ" className="flex items-center justify-end gap-3">
-              <span className="text-sm text-mute tabular-nums">หน้า {page}</span>
-              <button
-                type="button"
-                className={secondaryButtonClass}
-                disabled={page === 1}
-                onClick={() => setPage(page - 1)}
-              >
-                หน้าก่อน
-              </button>
-              <button
-                type="button"
-                className={secondaryButtonClass}
-                disabled={!people.data.hasMore}
-                onClick={() => setPage(page + 1)}
-              >
-                หน้าถัดไป
-              </button>
-            </nav>
-          )}
+          <Pager
+            page={page}
+            hasMore={people.data.hasMore}
+            turning={people.isPlaceholderData}
+            turnTo={setPage}
+          />
         </>
       )}
     </section>

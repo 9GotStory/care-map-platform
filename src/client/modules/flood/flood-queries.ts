@@ -6,7 +6,7 @@ import {
 } from '@shared/schemas/flood-event';
 import { queryOptions } from '@tanstack/react-query';
 import type { InferResponseType } from 'hono/client';
-import { floodEventsClient, okBody } from '@/lib/api';
+import { floodEventListClient, floodEventsClient, okBody } from '@/lib/api';
 
 export type FloodEvents = InferResponseType<typeof floodEventsClient.index.$get, 200>;
 export type FloodEvent = FloodEvents['open'][number];
@@ -54,3 +54,27 @@ export const previewArea = async (area: FloodArea) =>
 
 export const declareFloodEvent = async (declaration: DeclareFloodEvent) =>
   okBody(await floodEventsClient.index.$post({ json: declaration }), floodError);
+
+export type EventListPage = InferResponseType<
+  (typeof floodEventListClient)[':eventId']['people']['$get'],
+  200
+>;
+export type ListedPerson = EventListPage['people'][number];
+
+/** Every page of one event's list. */
+export const eventListKey = (eventId: string) =>
+  [FLOOD_MODULE.moduleId, 'event-list', eventId] as const;
+
+/** One page of an event's list, as the registry and Flood hold it when it is read. */
+export const eventListQueryOptions = (eventId: string, page: number) =>
+  queryOptions({
+    queryKey: [...eventListKey(eventId), page] as const,
+    queryFn: async () =>
+      okBody(
+        await floodEventListClient[':eventId'].people.$get({
+          param: { eventId },
+          query: { page: String(page) },
+        }),
+        floodError,
+      ),
+  });
