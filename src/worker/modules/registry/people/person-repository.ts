@@ -807,8 +807,7 @@ export async function latestStatusesOf(
   const { results } = await db
     .prepare(
       `SELECT p.person_id AS personId,
-              r.status AS registrationStatus, r.reason AS registrationReason,
-              r.effective_from AS registrationFrom,
+              r.status AS registrationStatus, r.effective_from AS registrationFrom,
               v.status AS vitalStatus, v.effective_from AS vitalFrom
          FROM registry_person p ${CURRENT_FACTS}
         WHERE ${batch.sql}`,
@@ -817,18 +816,13 @@ export async function latestStatusesOf(
     .all<{
       personId: string;
       registrationStatus: RegistrationStatus;
-      registrationReason: string | null;
       registrationFrom: string;
       vitalStatus: VitalStatus;
       vitalFrom: string;
     }>();
   return results.map((row) => ({
     personId: row.personId,
-    registrationStatus: {
-      status: row.registrationStatus,
-      reason: row.registrationReason,
-      effectiveFrom: row.registrationFrom,
-    },
+    registrationStatus: { status: row.registrationStatus, effectiveFrom: row.registrationFrom },
     vitalStatus: { status: row.vitalStatus, effectiveFrom: row.vitalFrom },
   }));
 }

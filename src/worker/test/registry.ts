@@ -39,22 +39,28 @@ export async function recordStatus(
   fullName: string,
   change:
     | { kind: 'vital'; status: 'alive' | 'deceased' | 'unknown' }
-    | { kind: 'registration'; status: 'active' | 'inactive' | 'moved_out' | 'registered_in_error' },
+    | {
+        kind: 'registration';
+        status: 'active' | 'inactive' | 'moved_out' | 'registered_in_error';
+        reason?: string;
+      },
 ): Promise<void> {
   const table =
     change.kind === 'vital'
       ? 'registry_vital_status_version'
       : 'registry_registration_status_version';
+  // Only a Registration Status carries a reason.
+  const reason = change.kind === 'registration' ? [change.reason ?? null] : [];
   await db
     .prepare(
-      `INSERT INTO ${table} (person_id, version, status, effective_from, recorded_at, recorded_by, source)
+      `INSERT INTO ${table} (person_id, version, status, ${reason.length > 0 ? 'reason, ' : ''}effective_from, recorded_at, recorded_by, source)
        SELECT i.person_id,
               (SELECT MAX(version) FROM ${table} WHERE person_id = i.person_id) + 1,
-              ?, '2026-12-14T00:00:00.000Z', '2026-12-14T00:00:00.000Z', 'test', 'test'
+              ?, ${reason.length > 0 ? '?, ' : ''}'2026-12-14T00:00:00.000Z', '2026-12-14T00:00:00.000Z', 'test', 'test'
          FROM registry_person_identity_version i
         WHERE i.full_name = ? AND i.version = 1`,
     )
-    .bind(change.status, fullName)
+    .bind(change.status, ...reason, fullName)
     .run();
 }
 

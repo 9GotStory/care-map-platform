@@ -5,7 +5,7 @@ import { registryModule } from './modules/registry/manifest';
 import { exampleModule } from './test/example-module';
 import { moveToServiceUnit, seedAccount } from './test/accounts';
 import { activateModule } from './test/modules';
-import { recordMembership } from './test/registry';
+import { recordMembership, recordStatus } from './test/registry';
 import { MODULES } from './modules';
 
 /**
@@ -474,11 +474,25 @@ describe('what a Feature Module reads of a Person through the Public Contract (#
     expect(await batch('statuses', UNIT_A, [handle])).toEqual([
       {
         handle,
-        registrationStatus: {
-          status: 'active',
-          reason: null,
-          effectiveFrom: '2026-12-14T03:00:00.000Z',
-        },
+        registrationStatus: { status: 'active', effectiveFrom: '2026-12-14T03:00:00.000Z' },
+        vitalStatus: { status: 'alive', effectiveFrom: '2026-12-14T03:00:00.000Z' },
+      },
+    ]);
+  });
+
+  // Product Owner, 2026-12-15 (#116): the reason is free text and may hold health details.
+  it('keeps back the reason for a Registration Status, and says nothing of one', async () => {
+    const handle = await register(UNIT_A, 'นางสมมติ สถานะมีเหตุผล');
+    await recordStatus(env.DB, 'นางสมมติ สถานะมีเหตุผล', {
+      kind: 'registration',
+      status: 'inactive',
+      reason: 'เหตุผลสมมติที่อาจมีข้อมูลสุขภาพ',
+    });
+
+    expect(await batch('statuses', UNIT_A, [handle])).toEqual([
+      {
+        handle,
+        registrationStatus: { status: 'inactive', effectiveFrom: '2026-12-14T00:00:00.000Z' },
         vitalStatus: { status: 'alive', effectiveFrom: '2026-12-14T03:00:00.000Z' },
       },
     ]);
