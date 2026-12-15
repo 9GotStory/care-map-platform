@@ -1,5 +1,6 @@
 import type { SignedInAccount } from '../../platform/accounts/account-repository';
-import { authorize, type ModulePermissions } from '../../platform/authorization/authorization';
+import type { ModulePermissions } from '../../platform/authorization/authorization';
+import { coordinates } from '../../platform/authorization/event-coordinator';
 
 /**
  * The Flood Module's permissions (ADR-0009, ADR-0015). Service Unit Staff and District
@@ -25,11 +26,6 @@ export const FLOOD_PERMISSIONS: ModulePermissions = {
   },
 };
 
-/** The permission set that declaring needs besides the role's action. */
-export const COORDINATOR_SET = 'event_coordinator';
-
-/** Whether this account is an Event Coordinator here: the role's action and the permission set, both. */
+/** Whether this account is an Event Coordinator here. */
 export const mayCoordinate = (account: SignedInAccount): boolean =>
-  account.permissionSets.includes(COORDINATOR_SET) &&
-  authorize(account, { permissions: FLOOD_PERMISSIONS, action: FLOOD_ACTIONS.declareEvent })
-    .allowed;
+  coordinates(account, FLOOD_PERMISSIONS, FLOOD_ACTIONS.declareEvent);

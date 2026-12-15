@@ -4,7 +4,9 @@
  */
 
 /** What a payload may hold: references and types only, never health data or identifiers. */
-export type EventPayload = Readonly<Record<string, string | number | boolean | null>>;
+export type EventPayload = Readonly<
+  Record<string, string | number | boolean | null | readonly string[]>
+>;
 
 /** A Domain Event as its Module states it. */
 export interface DomainEvent {

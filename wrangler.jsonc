@@ -32,6 +32,8 @@
   // MultiPolygon coordinates, keyed by its six-digit code; a Dwelling's village is
   // checked against it (ADR-0031: self-hosted). Without it every request answers
   // CONFIGURATION_ERROR, so staging and production keep a placeholder until set.
+  // SYNTHETIC_CRITERIA (#43) puts made-up health criteria in force where "on"; unset, none
+  // are. Local runs and staging only: production with it on answers CONFIGURATION_ERROR.
   // HANDLE_SECRET seals session-bound handles (#12, BEH-051). It is a secret, never a
   // var: each deployment sets its own (at least 32 characters) as a Worker secret.
   // Without it every request answers CONFIGURATION_ERROR.

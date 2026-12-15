@@ -34,6 +34,25 @@ export interface StoredReading {
   nature: ReadingNature;
 }
 
+/** What this one source has measured since a moment, the latest first. */
+export async function readingsSince(
+  db: D1Database,
+  sourceId: string,
+  since: string,
+): Promise<StoredReading[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT subdistrict_code AS subdistrictCode, averaging_period AS averagingPeriod,
+              data_time AS dataTime, value, nature
+         FROM pm25_air_quality_reading
+        WHERE source_id = ? AND data_time >= ?
+        ORDER BY data_time DESC, subdistrict_code, averaging_period`,
+    )
+    .bind(sourceId, since)
+    .all<StoredReading>();
+  return results;
+}
+
 /** The latest reading this one source has for each subdistrict and averaging period. */
 export async function latestReadings(db: D1Database, sourceId: string): Promise<StoredReading[]> {
   const { results } = await db

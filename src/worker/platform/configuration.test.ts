@@ -191,3 +191,32 @@ describe('the script the mock air-quality provider plays (#41)', () => {
     });
   });
 });
+
+describe('the synthetic criteria a deployment may work under (#43)', () => {
+  it('are off unless a local run or staging turns them on', () => {
+    expect(readConfiguration(local())).toMatchObject({
+      configuration: { syntheticCriteria: false },
+    });
+    expect(readConfiguration(local({ SYNTHETIC_CRITERIA: 'on' }))).toMatchObject({
+      configuration: { syntheticCriteria: true },
+    });
+    expect(readConfiguration(remote('staging', { SYNTHETIC_CRITERIA: 'on' }))).toMatchObject({
+      configuration: { syntheticCriteria: true },
+    });
+  });
+
+  it('are refused in production, which works under approved criteria alone', () => {
+    expect(readConfiguration(remote('production', { SYNTHETIC_CRITERIA: 'on' }))).toEqual({
+      problem: 'SYNTHETIC_CRITERIA=on is refused in production',
+    });
+    expect(readConfiguration(remote('production'))).toMatchObject({
+      configuration: { syntheticCriteria: false },
+    });
+  });
+
+  it('are refused when set to anything but on or off', () => {
+    expect(readConfiguration(local({ SYNTHETIC_CRITERIA: 'true' }))).toEqual({
+      problem: 'SYNTHETIC_CRITERIA must be "on" or "off"',
+    });
+  });
+});

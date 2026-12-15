@@ -9,6 +9,7 @@ import {
 import { Hono, type Context } from 'hono';
 import { displayNamesOf } from '../../../platform/accounts/account-repository';
 import type { AuditedAction } from '../../../platform/audit/audit-log';
+import { COORDINATOR_SET } from '../../../platform/authorization/event-coordinator';
 import { requirePermission } from '../../../platform/authorization/require-permission';
 import { errorBody, type AppEnv } from '../../../platform/http/app-env';
 import { requirePermissionSet } from '../../../platform/http/permission-guard';
@@ -19,7 +20,7 @@ import {
   type ExpectedRefusal,
 } from '../../../platform/transactions';
 import { registryContractOf } from '../../registry/public-contract';
-import { COORDINATOR_SET, FLOOD_ACTIONS, FLOOD_PERMISSIONS, mayCoordinate } from '../permissions';
+import { FLOOD_ACTIONS, FLOOD_PERMISSIONS, mayCoordinate } from '../permissions';
 import { expandArea, type SettledArea } from './area';
 import { PREVIEW_FIELDS, previewArea } from './area-preview';
 import { declarationStatements, listFloodEvents, openEventNamesOver } from './event-repository';

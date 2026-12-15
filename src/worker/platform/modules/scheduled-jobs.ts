@@ -1,5 +1,7 @@
+import { AuditLog, type AuditSink } from '../audit/audit-log';
 import type { PlatformConfiguration } from '../configuration';
 import { writeOperationalLog } from '../operational-log';
+import { Outbox } from '../outbox/outbox';
 import type { BackendModuleManifest } from './manifest';
 import { currentStatuses, type ModuleStatusSource } from './module-status';
 
@@ -8,6 +10,19 @@ export interface ScheduledJobContext {
   db: D1Database;
   configuration: PlatformConfiguration;
   now: () => number;
+  newId: () => string;
+  /** Records what the job changes as the system's own doing, under no one's authority. */
+  audit: AuditLog;
+  outbox: Outbox;
+}
+
+/** What one tick of the scheduler brings to every job. */
+export interface SchedulerTick {
+  db: D1Database;
+  configuration: PlatformConfiguration;
+  now: () => number;
+  newId: () => string;
+  auditSink: AuditSink;
 }
 
 /**
@@ -26,27 +41,41 @@ export interface ScheduledJob {
 export async function runScheduledJobs(
   modules: readonly BackendModuleManifest[],
   statuses: ModuleStatusSource,
-  context: ScheduledJobContext,
-  newId: () => string,
+  { auditSink, ...tick }: SchedulerTick,
 ): Promise<void> {
+  const { db, now, newId } = tick;
   const withJobs = modules.filter((manifest) => manifest.scheduledJobs.length > 0);
   const current = await currentStatuses(
     statuses,
-    context.db,
+    db,
     withJobs.map((manifest) => manifest.moduleId),
   );
   for (const { moduleId, scheduledJobs } of withJobs) {
     if (current.get(moduleId) !== 'activated') continue;
     for (const job of scheduledJobs) {
+      const process = `${moduleId}/${job.jobId}`;
+      const correlationId = newId();
       try {
-        await job.run(context);
+        await job.run({
+          ...tick,
+          audit: new AuditLog({
+            db,
+            sink: auditSink,
+            actor: { type: 'system', process },
+            authorizationContext: { roles: [], permissionSets: [] },
+            correlationId,
+            now,
+            newId,
+          }),
+          outbox: new Outbox({ db, now, newId }),
+        });
       } catch {
         // One failed job must not stop the others. The error's message may carry data and is never kept.
         writeOperationalLog({
           level: 'error',
           code: 'SCHEDULED_JOB_FAILED',
-          message: `${moduleId}/${job.jobId}`,
-          correlationId: newId(),
+          message: process,
+          correlationId,
         });
       }
     }

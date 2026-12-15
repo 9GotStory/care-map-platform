@@ -64,15 +64,15 @@ function isDue(lastStartedAt: string | null, updateIntervalMinutes: number, now:
 
 /**
  * Retrieves the latest readings of every subdistrict in the Geographic Scope, and
- * stores them, when the source may have something new.
+ * stores them, when the source may have something new. Says whether it did.
  */
 export async function retrieveReadings(
   provider: AirQualityProvider,
   { db, configuration, now }: ScheduledJobContext,
-): Promise<void> {
+): Promise<boolean> {
   const startedAt = now();
   const last = await lastRetrieval(db, provider.sourceId);
-  if (!isDue(last?.at ?? null, provider.updateIntervalMinutes, startedAt)) return;
+  if (!isDue(last?.at ?? null, provider.updateIntervalMinutes, startedAt)) return false;
   const at = new Date(startedAt).toISOString();
   const codes = subdistrictsOf(configuration);
   const results = await ask(provider, codes);
@@ -91,4 +91,5 @@ export async function retrieveReadings(
       ];
     }),
   ]);
+  return true;
 }

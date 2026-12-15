@@ -1,0 +1,84 @@
+import { CRITERIA_KINDS, type CriteriaKind } from '@shared/modules/pm25';
+import type { PlatformConfiguration } from '../../../platform/configuration';
+import type { StoredReading } from '../air-quality/reading-repository';
+import { SYNTHETIC_EPISODE_RULES_1 } from './synthetic-episode-rules';
+
+/**
+ * Criteria as static, versioned declarations (ADR-0024, #43): changed by declaring another
+ * version, never on a screen, and never by changing the registry's schema.
+ */
+export interface CriteriaVersion {
+  version: string;
+  status: 'draft' | 'approved' | 'withdrawn';
+  /** Whose approval it needs: the health officer's, for every kind (OI-26). */
+  approverRole: 'health_officer';
+  /** The day it was approved, or null while it is not. */
+  approvedOn: string | null;
+  /** Made up, for use with Synthetic Data only; never in force in production. */
+  synthetic: boolean;
+}
+
+/**
+ * When an episode starts and ends. What the rules turn on (level, duration, averaging
+ * period) is the health officer's to say (OI-26, OI-21), so a version states it in words
+ * for staff and works it out in its own way.
+ */
+export interface EpisodeRules extends CriteriaVersion {
+  start: {
+    statement: string;
+    /** How far back the readings it judges go. */
+    windowHours: number;
+    /**
+     * The readings of one subdistrict that meet the start rule, or none when it is not met.
+     * They are given latest first, every averaging period among them.
+     */
+    triggeringReadings(readings: readonly StoredReading[]): readonly StoredReading[];
+  };
+  /** When closing is suggested. Worked out with closing itself (#51). */
+  end: { statement: string };
+  /** How long after a dismissal the system proposes nothing. */
+  hoursBeforeProposingAgain: number;
+}
+
+/** Every version of each kind. A kind whose content nothing reads yet declares only its versions. */
+export type DeclaredCriteria = {
+  readonly [Kind in CriteriaKind]: readonly (Kind extends 'episode_rules'
+    ? EpisodeRules
+    : CriteriaVersion)[];
+};
+
+/** The criteria this Module is deployed with: only made-up episode rules, until OI-26 is settled. */
+export const DECLARED_CRITERIA: DeclaredCriteria = {
+  enrollment: [],
+  episode_rules: [SYNTHETIC_EPISODE_RULES_1],
+  level_bands: [],
+  warning_sign_screening: [],
+  follow_up_guidance: [],
+  hazard_risk_assessment: [],
+};
+
+/**
+ * The version of a kind in force here: the last one approved, leaving out the synthetic ones
+ * unless this deployment works under them. Without one, what depends on the kind is off.
+ */
+export function inForce<Version extends CriteriaVersion>(
+  versions: readonly Version[],
+  { syntheticCriteria }: Pick<PlatformConfiguration, 'syntheticCriteria'>,
+): Version | undefined {
+  return versions.findLast(
+    ({ status, synthetic }) => status === 'approved' && (syntheticCriteria || !synthetic),
+  );
+}
+
+/** The version of each kind in force here, or null where none is approved. */
+export const versionsInForce = (
+  criteria: DeclaredCriteria,
+  configuration: Pick<PlatformConfiguration, 'syntheticCriteria'>,
+): Record<CriteriaKind, string | null> => {
+  const versionOf = (kind: CriteriaKind) =>
+    inForce<CriteriaVersion>(criteria[kind], configuration)?.version ?? null;
+  return Object.fromEntries(CRITERIA_KINDS.map((kind) => [kind, versionOf(kind)])) as Record<
+    CriteriaKind,
+    string | null
+  >;
+};

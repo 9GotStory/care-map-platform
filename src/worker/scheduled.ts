@@ -1,5 +1,6 @@
 import type { AppDependencies } from './app';
 import { MODULES } from './modules';
+import { d1AuditSink } from './platform/audit/audit-log';
 import { readConfiguration } from './platform/configuration';
 import { d1ModuleStatusSource } from './platform/modules/module-status-repository';
 import { runScheduledJobs } from './platform/modules/scheduled-jobs';
@@ -18,6 +19,7 @@ export function createScheduledHandler(
   const statuses = overrides.moduleStatuses ?? d1ModuleStatusSource;
   const now = overrides.now ?? (() => Date.now());
   const newId = overrides.newId ?? (() => crypto.randomUUID());
+  const auditSink = overrides.auditSink ?? d1AuditSink;
   return async (_controller, env) => {
     await dispatchDue({ db: env.DB, modules, statuses, now });
     const read = readConfiguration(env as unknown as Record<string, unknown>);
@@ -31,7 +33,12 @@ export function createScheduledHandler(
       });
       return;
     }
-    const context = { db: env.DB, configuration: read.configuration, now };
-    await runScheduledJobs(modules, statuses, context, newId);
+    await runScheduledJobs(modules, statuses, {
+      db: env.DB,
+      configuration: read.configuration,
+      now,
+      newId,
+      auditSink,
+    });
   };
 }

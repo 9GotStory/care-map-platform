@@ -6,6 +6,7 @@ import {
   type AuthorizationContext,
   type ProtectedField,
 } from '../authorization/authorization';
+import { COORDINATOR_SET } from '../authorization/event-coordinator';
 import type { BackendModuleManifest } from './manifest';
 import { contractsFor, type PublicContracts } from './public-contract';
 
@@ -85,7 +86,7 @@ export async function collectOpenEvents(
   { registered, ...request }: OpenEventRequest,
 ): Promise<OpenEventList> {
   // An event nobody has confirmed is shown only to an Event Coordinator, so units are not alarmed.
-  const seesProposed = account.permissionSets.includes('event_coordinator');
+  const seesProposed = account.permissionSets.includes(COORDINATOR_SET);
   // Only a unit's people list gives way to an event; other homes stay as they are.
   const homeGivesWay = homeRoleOf(account.roles) === 'service_unit_staff';
   const entries: OpenEventEntry[] = [];
