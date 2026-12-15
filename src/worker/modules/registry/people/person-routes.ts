@@ -1,59 +1,39 @@
 import { zValidator } from '@hono/zod-validator';
 import { Hono } from 'hono';
+import { CURRENT_ADL_CRITERIA } from '@shared/modules/adl-criteria';
 import { MEMBERSHIP_STARTED, PERSON_REGISTERED, PERSON_RELOCATED } from '@shared/modules/registry';
 import {
   peopleListQuerySchema,
   registerPersonSchema,
   relocationSchema,
-  type PersonSection,
   type RegisterPerson,
   type ResponsibleUnit,
 } from '@shared/schemas/person';
 import type { AuditedAction } from '../../../platform/audit/audit-log';
-import { displayNamesOf } from '../../../platform/accounts/account-repository';
-import { authorize, type OrganizationScope } from '../../../platform/authorization/authorization';
+import type { OrganizationScope } from '../../../platform/authorization/authorization';
 import { requirePermission } from '../../../platform/authorization/require-permission';
 import type { AppEnv } from '../../../platform/http/app-env';
 import { checkedBody, checkedQuery, refuse, type Refusal } from '../../../platform/http/refusal';
 import { commitChange } from '../../../platform/transactions';
-import { exists } from '../master-data/master-data-repository';
+import { exists, SERVICE_UNIT_NOT_FOUND } from '../master-data/master-data-repository';
 import { PERSON_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
-import { CURRENT_ADL_CRITERIA } from '@shared/modules/adl-criteria';
-import { adlStateOf, mayMarkInError, membershipHistoryOf, type MembershipVersion } from './adl';
-import { assessmentHistory, membershipVersions, type HistoryRow } from './adl-repository';
 import { adlRoutes } from './adl-routes';
-import { careNetworkMembers, latestPrimaryCaregiver } from './care-network-repository';
-import { latestNoneFact } from './fact-repository';
 import { careNetworkRoutes } from './care-network-routes';
-import { deviceEntries } from './device-repository';
-import { deviceRoutes } from './device-routes';
-import { contactNumbersFor } from './contact-number-repository';
 import { contactNumberRoutes } from './contact-number-routes';
-import { PERSON_NOT_FOUND, registryAction } from './person-operation';
-import {
-  careNetworkView,
-  devicesView,
-  numbersView,
-  type CareNetworkView,
-  type DevicesView,
-} from './care-network-view';
-import { coResidentsOf } from './dwelling-repository';
-import { ageOf, dateOfBirthFrom, effectiveTimeOn, thaiDateOf, todayInThailand } from './person-age';
+import { deviceRoutes } from './device-routes';
 import { createdDwellingStatements, settleDwelling } from './dwelling-choice';
-import { addressView } from './address-view';
+import { effectiveTimeOn, thaiDateOf, todayInThailand } from './person-age';
+import { PERSON_NOT_FOUND, registryAction } from './person-operation';
+import { ageFrom, personPageOf } from './person-page';
 import {
   currentResidence,
   findPerson,
   listPeople,
-  personDetails,
   registrationStatements,
   residenceStatement,
   responsibleUnitOf,
-  type ListedPersonRow,
-  type PersonDetailsRows,
-  type PersonRow,
-  type RecordedRow,
 } from './person-repository';
+import { transferRoutes } from './transfer-routes';
 
 /** How many Persons one page of a people list holds. */
 export const PEOPLE_PAGE_SIZE = 50;
@@ -71,40 +51,6 @@ const ACTION = {
  * Primary Responsible Unit and the Dependency Level (Field-level Access, ADR-0009).
  */
 const PERSON_PAGE_FIELDS = ['identity', 'residence', 'care', 'health'] as const;
-
-/** The age a row's recorded facts give, as of now. */
-const ageFrom = (row: PersonRow | ListedPersonRow, now: number) =>
-  ageOf(
-    dateOfBirthFrom(row.birthDatePrecision, row.birthDate),
-    row.recordedAgeYears === null || row.recordedAgeAsOf === null
-      ? null
-      : { years: row.recordedAgeYears, asOf: row.recordedAgeAsOf },
-    now,
-  );
-
-/** The person page header (#1 story 92): who, how old, whose care, and both statuses apart. */
-function personView(row: PersonRow, now: number) {
-  return {
-    fullName: row.fullName,
-    sex: row.sex,
-    age: ageFrom(row, now),
-    // As recorded: a Recorded Age is never turned into a Date of Birth (GLOSSARY).
-    dateOfBirth: dateOfBirthFrom(row.birthDatePrecision, row.birthDate),
-    recordedAge:
-      row.recordedAgeYears === null ||
-      row.recordedAgeAsOf === null ||
-      row.recordedAgeSource === null
-        ? null
-        : {
-            years: row.recordedAgeYears,
-            asOf: row.recordedAgeAsOf,
-            source: row.recordedAgeSource,
-          },
-    responsibleUnit: responsibleUnitOf(row),
-    registrationStatus: row.registrationStatus,
-    vitalStatus: row.vitalStatus,
-  };
-}
 
 /**
  * Who becomes responsible for a new Person (ADR-0007): a Service Unit Staff
@@ -154,117 +100,6 @@ function datesAfter(today: string, person: RegisterPerson): boolean {
 }
 
 /**
- * The sections a person page asks to complete, in the order the spec names them
- * (Spec #1, Completeness). The national ID number is not recorded until #13.
- */
-function toComplete(
-  row: PersonRow,
-  more: PersonDetailsRows,
-  care: CareNetworkView,
-  devices: DevicesView,
-): PersonSection[] {
-  return [
-    row.birthDatePrecision === 'unknown' && 'date_of_birth',
-    more.nationalId !== null && 'national_id',
-    (more.dwelling === null || more.dwelling.locationState === 'none') && 'dwelling_location',
-    care.caregiver.state === 'not_recorded' && 'caregiver',
-    more.assessment === null && 'adl',
-    devices.devices.state === 'not_recorded' && 'medical_device_dependency',
-    row.serviceUnitId === null && 'responsible_unit',
-  ].filter((section): section is PersonSection => section !== false);
-}
-
-/** The person page below its header: health, Dwelling, the national ID answer, what is left. */
-function detailsView(
-  row: PersonRow,
-  more: PersonDetailsRows,
-  names: Map<string, string>,
-  dwellingHandle: string | null,
-  adl: {
-    history: readonly (HistoryRow & { handle: string; canMarkInError: boolean })[];
-    memberships: readonly MembershipVersion[];
-  },
-  care: CareNetworkView,
-  devices: DevicesView,
-) {
-  const stamp = (recorded: RecordedRow | null) =>
-    recorded && { at: recorded.recordedAt, by: names.get(recorded.recordedBy) ?? null };
-  const { dwelling } = more;
-  return {
-    // Not Assessed, Assessment Unknown or a confirmed result: never one passed off as another.
-    adl: adlStateOf(more.assessment),
-    // Bed-bound and Home-bound, as the Current Assessment began and ended them.
-    memberships: membershipHistoryOf(adl.memberships),
-    // Every ADL Assessment, the one carried out last first: none is ever edited or removed.
-    adlHistory: adl.history.map((entry) => {
-      const result = adlStateOf(entry);
-      return {
-        // The assessment's own session-bound handle, to mark it recorded in error.
-        handle: entry.handle,
-        carriedOutOn: entry.carriedOutOn,
-        totalScore: entry.totalScore,
-        level: result.state === 'assessed' ? result.level : null,
-        provisional: result.state === 'assessed' && result.provisional,
-        current: entry.isCurrent === 1,
-        assessor:
-          entry.assessorKind === 'account'
-            ? { kind: 'account' as const, name: names.get(entry.assessor) ?? null }
-            : { kind: 'named' as const, name: entry.assessor },
-        dataSource: entry.dataSource,
-        recorded: stamp(entry),
-        // Whether the reader may mark it recorded in error now, so the page offers it to them only.
-        canMarkInError: entry.canMarkInError,
-        inError:
-          entry.errorReason === null ||
-          entry.errorRecordedAt === null ||
-          entry.errorRecordedBy === null
-            ? null
-            : {
-                reason: entry.errorReason,
-                recorded: stamp({
-                  recordedAt: entry.errorRecordedAt,
-                  recordedBy: entry.errorRecordedBy,
-                }),
-              },
-      };
-    }),
-    dwelling:
-      dwelling && dwellingHandle
-        ? {
-            // The Dwelling's own session-bound handle, for its correction (#17).
-            handle: dwellingHandle,
-            ...addressView(dwelling),
-            // The day the Person began living here, in Thailand.
-            residenceFrom: thaiDateOf(dwelling.residenceFrom),
-            dataQualityReviews: more.dwellingReviews,
-          }
-        : null,
-    nationalId: more.nationalId && {
-      answer: 'reason' as const,
-      reason: more.nationalId.noNumberReason,
-    },
-    // When each section was last recorded, and by whom (brief: every fact shows when it was last confirmed).
-    recorded: {
-      identity: stamp({ recordedAt: row.identityRecordedAt, recordedBy: row.identityRecordedBy }),
-      nationalId: stamp(more.nationalId),
-      dwelling: stamp(more.dwelling),
-      health: stamp(more.assessment),
-      responsibleUnit: stamp({ recordedAt: row.careRecordedAt, recordedBy: row.careRecordedBy }),
-    },
-    ...care,
-    ...devices,
-    toComplete: toComplete(row, more, care, devices),
-    // Who was responsible from when, newest first: an assignment is kept, never overwritten.
-    careHistory: more.careHistory.map((entry) => ({
-      responsibleUnit: responsibleUnitOf(entry),
-      from: entry.effectiveFrom,
-      recordedBy: names.get(entry.recordedBy) ?? null,
-      reason: entry.reason,
-    })),
-  };
-}
-
-/**
  * The registry's application service for Persons (ADR-0032; #12). Every request
  * is decided by the central authorization service; addresses and requests carry
  * session-bound handles, never a Person ID (BEH-051).
@@ -293,11 +128,7 @@ export const personRoutes = new Hono<AppEnv>()
       if ('refusal' in unit) return refuse(c, ACTION.register, unit.refusal);
       const { serviceUnitId } = unit;
       if (serviceUnitId !== null && !(await exists(c.env.DB, 'service-unit', serviceUnitId))) {
-        return refuse(c, ACTION.register, {
-          code: 'SERVICE_UNIT_NOT_FOUND',
-          message: 'The Service Unit is not in master data',
-          status: 422,
-        });
+        return refuse(c, ACTION.register, SERVICE_UNIT_NOT_FOUND);
       }
       const level = CURRENT_ADL_CRITERIA.levelOf(person.adl.totalScore);
       if (level === 'socially_active') {
@@ -404,119 +235,9 @@ export const personRoutes = new Hono<AppEnv>()
         outcome: 'granted',
         targetReference: row.personId,
       });
-      const more = await personDetails(c.env.DB, row.personId);
-      const adl = {
-        history: await Promise.all(
-          (await assessmentHistory(c.env.DB, row.personId)).map(async (entry) => ({
-            ...entry,
-            handle: await c.var.handles.issue('adl-assessment', entry.assessmentId),
-            canMarkInError:
-              entry.errorReason === null && mayMarkInError(entry, c.var.account, c.var.now()),
-          })),
-        ),
-        memberships: await membershipVersions(c.env.DB, row.personId),
-      };
-      const members = await Promise.all(
-        (await careNetworkMembers(c.env.DB, row.personId)).map(async (member) => ({
-          ...member,
-          handle: await c.var.handles.issue('care-network-member', member.memberId),
-        })),
-      );
-      const devices = await Promise.all(
-        (await deviceEntries(c.env.DB, row.personId)).map(async (entry) => ({
-          ...entry,
-          handle: await c.var.handles.issue('device-dependency', entry.entryId),
-        })),
-      );
-      const noCaregiver = await latestNoneFact(c.env.DB, row.personId, 'caregiver');
-      const primary = await latestPrimaryCaregiver(c.env.DB, row.personId);
-      const noDevice = await latestNoneFact(c.env.DB, row.personId, 'device');
-      // Contact numbers only for a reader with Field-level Access to them (ADR-0009).
-      const seesNumbers = authorize(c.var.account, {
-        permissions: REGISTRY_PERMISSIONS,
-        action: PERSON_ACTIONS.read,
-        fields: ['contact'],
-      }).allowed;
-      const numberRows = seesNumbers
-        ? await Promise.all(
-            (await contactNumbersFor(c.env.DB, c.var.organizationScope, row.personId)).map(
-              async (entry) => ({
-                ...entry,
-                handle: await c.var.handles.issue('contact-number', entry.numberId),
-              }),
-            ),
-          )
-        : null;
-      const names = await displayNamesOf(
-        c.env.DB,
-        [
-          ...(numberRows ?? []).map((entry) => entry.recordedBy),
-          noCaregiver?.recordedBy,
-          noDevice?.recordedBy,
-          ...members.map((member) => member.recordedBy),
-          ...devices.map((entry) => entry.recordedBy),
-          row.identityRecordedBy,
-          row.careRecordedBy,
-          more.nationalId?.recordedBy,
-          more.dwelling?.recordedBy,
-          more.assessment?.recordedBy,
-          ...more.careHistory.map((entry) => entry.recordedBy),
-          ...adl.history.flatMap((entry) =>
-            entry.assessorKind === 'account'
-              ? [entry.recordedBy, entry.assessor, entry.errorRecordedBy]
-              : [entry.recordedBy, entry.errorRecordedBy],
-          ),
-        ].filter((userId): userId is string => typeof userId === 'string'),
-      );
-      const dwellingHandle =
-        more.dwelling && (await c.var.handles.issue('dwelling', more.dwelling.dwellingId));
-      // Who else in reach lives here, to link as a Caregiver without retyping them (#16).
-      const coResidents = more.dwelling
-        ? await Promise.all(
-            (
-              await coResidentsOf(
-                c.env.DB,
-                c.var.organizationScope,
-                more.dwelling.dwellingId,
-                row.personId,
-              )
-            )
-              // Nobody already caring for them is offered twice.
-              .filter(
-                (resident) =>
-                  !members.some(
-                    (member) =>
-                      member.linkedPersonId === resident.personId && member.endedFrom === null,
-                  ),
-              )
-              .map(async (resident) => ({
-                handle: await c.var.handles.issue('person', resident.personId),
-                fullName: resident.fullName,
-              })),
-          )
-        : [];
+      const person = await personPageOf(c, row);
       c.header('Cache-Control', 'no-store');
-      return c.json({
-        person: {
-          ...personView(row, c.var.now()),
-          coResidents,
-          ...detailsView(
-            row,
-            more,
-            names,
-            dwellingHandle,
-            adl,
-            careNetworkView(
-              members,
-              noCaregiver,
-              primary?.memberId ?? null,
-              numbersView(row.personId, numberRows, names),
-              names,
-            ),
-            devicesView(devices, noDevice, names),
-          ),
-        },
-      });
+      return c.json({ person });
     },
   )
   .post(
@@ -588,6 +309,7 @@ export const personRoutes = new Hono<AppEnv>()
     },
   )
   .route('/:handle/adl-assessments', adlRoutes)
+  .route('/:handle', transferRoutes)
   .route('/:handle', careNetworkRoutes)
   .route('/:handle', deviceRoutes)
   .route('/:handle', contactNumberRoutes);

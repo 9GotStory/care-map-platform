@@ -197,3 +197,25 @@ export const PERSON_SECTIONS = [
   'responsible_unit',
 ] as const;
 export type PersonSection = (typeof PERSON_SECTIONS)[number];
+
+/**
+ * The registry sections of the person page (information architecture §5), in its
+ * order. The page dates each by the last record made in it (story 93). A Periodic
+ * Review, which confirms a section without changing it, arrives with #23.
+ */
+export const REGISTRY_SECTIONS = [
+  'identity',
+  'residence',
+  'care_network',
+  'health',
+  'memberships',
+  'responsible_units',
+] as const;
+export type RegistrySection = (typeof REGISTRY_SECTIONS)[number];
+
+/** What a registry section is made of: what the page asks to complete, and the rest. */
+export type SectionPart =
+  PersonSection | 'name' | 'sex' | 'contact_numbers' | 'address' | 'memberships';
+
+/** Whether one part is recorded, asked and not known, or not recorded (#1 story 93). */
+export type PartState = 'recorded' | 'unknown' | 'not_recorded';

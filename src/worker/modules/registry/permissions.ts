@@ -55,6 +55,13 @@ export const CONTACT_NUMBER_ACTIONS = {
   end: 'contact-number.end',
 } as const;
 
+/**
+ * Requesting a Transfer (#20): Service Unit Staff, for a Person their unit is
+ * responsible for. The District Health Office decides requests and transfers
+ * directly instead (Spec #4; #59).
+ */
+export const TRANSFER_ACTIONS = { request: 'transfer.request' } as const;
+
 const PERSON_WORK = [
   ...Object.values(PERSON_ACTIONS),
   ...Object.values(DWELLING_ACTIONS),
@@ -74,13 +81,15 @@ export const QUEUE_ACTIONS = {
   assignUnit: 'queue.assign-unit',
 } as const;
 
+const UNIT_WORK = Object.values(TRANSFER_ACTIONS);
+
 const QUEUE_WORK = Object.values(QUEUE_ACTIONS);
 
 export const REGISTRY_PERMISSIONS: ModulePermissions = {
   namespace: 'registry',
-  actions: [...PERSON_WORK, ...QUEUE_WORK],
+  actions: [...PERSON_WORK, ...UNIT_WORK, ...QUEUE_WORK],
   roleGrants: {
-    service_unit_staff: PERSON_WORK,
+    service_unit_staff: [...PERSON_WORK, ...UNIT_WORK],
     district_health_office_staff: [...PERSON_WORK, ...QUEUE_WORK],
   },
 };

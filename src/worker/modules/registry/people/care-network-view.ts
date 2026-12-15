@@ -3,17 +3,21 @@ import type { ContactNumberRow } from './contact-number-repository';
 import type { DeviceRow } from './device-repository';
 import type { NoneFactRow } from './fact-repository';
 import { factStateOf } from './fact-state';
+import { endingOf, pastNonePeriods, pastPrimaryPeriods, type PastPeriod } from './history';
+import type { PrimaryCaregiverRow } from './history-repository';
 import { thaiDateOf } from './person-age';
+import { stampOf } from './stamp';
 
 /**
  * The Care Network, Medical Device Dependency and contact numbers as the person
  * page shows them (#16): what is in effect, the "none" facts, and the history.
  */
 
-/** When a fact was recorded and by whom, by display name. */
-const stampOf = (fact: { recordedAt: string; recordedBy: string }, names: Map<string, string>) => ({
-  at: fact.recordedAt,
-  by: names.get(fact.recordedBy) ?? null,
+/** A period that is over: from which day to which, and who recorded its end. */
+const periodView = (period: PastPeriod, names: Map<string, string>) => ({
+  from: thaiDateOf(period.from),
+  to: thaiDateOf(period.to),
+  recorded: stampOf(period.endedBy, names),
 });
 
 /**
@@ -63,11 +67,13 @@ export function numbersView(
  */
 export function careNetworkView(
   members: readonly (MemberRow & { handle: string })[],
-  noCaregiver: NoneFactRow | null,
-  primaryMemberId: string | null,
+  noCaregiverVersions: readonly NoneFactRow[],
+  primaryVersions: readonly PrimaryCaregiverRow[],
   numbers: NumbersShown,
   names: Map<string, string>,
 ) {
+  const noCaregiver = noCaregiverVersions.at(-1) ?? null;
+  const primary = primaryVersions.at(-1);
   const current = members.filter((member) => member.endedFrom === null);
   const caregivers = current.filter((member) => member.kind === 'caregiver');
   const state = factStateOf(caregivers.length, noCaregiver?.state ?? null);
@@ -89,7 +95,9 @@ export function careNetworkView(
       name: member.name,
       linked: member.linkedPersonId !== null,
       role: member.role,
-      primary: member.memberId === primaryMemberId,
+      primary: member.memberId === primary?.memberId,
+      primarySince:
+        member.memberId === primary?.memberId ? thaiDateOf(primary.effectiveFrom) : null,
       contactNumbers: numbers.of(member),
       from: thaiDateOf(member.effectiveFrom),
       recorded: stampOf(member, names),
@@ -105,19 +113,26 @@ export function careNetworkView(
         recorded: stampOf(member, names),
       })),
     // Who was in the Care Network before, and from when to when: kept, never removed.
-    careNetworkHistory: members.flatMap((member) =>
-      member.endedFrom === null
-        ? []
-        : [
-            {
-              kind: member.kind,
-              name: member.name,
-              ...(member.role !== null && { role: member.role }),
-              from: thaiDateOf(member.effectiveFrom),
-              to: thaiDateOf(member.endedFrom),
-            },
-          ],
-    ),
+    careNetworkHistory: members.flatMap((member) => {
+      const end = endingOf(member);
+      if (end === null) return [];
+      return [
+        {
+          kind: member.kind,
+          name: member.name,
+          ...(member.role !== null && { role: member.role }),
+          from: thaiDateOf(member.effectiveFrom),
+          to: thaiDateOf(end.effectiveFrom),
+          recorded: stampOf(end, names),
+        },
+      ];
+    }),
+    // Who was Primary Caregiver, and when No Caregiver stood, before (#182).
+    primaryCaregiverHistory: pastPrimaryPeriods(primaryVersions, members).map((period) => ({
+      name: members.find((member) => member.memberId === period.memberId)?.name ?? null,
+      ...periodView(period, names),
+    })),
+    noCaregiverHistory: pastNonePeriods(noCaregiverVersions).map((p) => periodView(p, names)),
   };
 }
 export type CareNetworkView = ReturnType<typeof careNetworkView>;
@@ -128,9 +143,10 @@ export type CareNetworkView = ReturnType<typeof careNetworkView>;
  */
 export function devicesView(
   entries: readonly (DeviceRow & { handle: string })[],
-  noDevice: NoneFactRow | null,
+  noDeviceVersions: readonly NoneFactRow[],
   names: Map<string, string>,
 ) {
+  const noDevice = noDeviceVersions.at(-1) ?? null;
   const current = entries.filter((entry) => entry.endedFrom === null);
   const state = factStateOf(current.length, noDevice?.state ?? null);
   return {
@@ -153,17 +169,20 @@ export function devicesView(
             }
           : { state: 'not_recorded' as const },
     // What the Person relied on before, from when to when: kept, never removed.
-    deviceHistory: entries.flatMap((entry) =>
-      entry.endedFrom === null
-        ? []
-        : [
-            {
-              device: entry.device,
-              from: thaiDateOf(entry.effectiveFrom),
-              to: thaiDateOf(entry.endedFrom),
-            },
-          ],
-    ),
+    deviceHistory: entries.flatMap((entry) => {
+      const end = endingOf(entry);
+      if (end === null) return [];
+      return [
+        {
+          device: entry.device,
+          from: thaiDateOf(entry.effectiveFrom),
+          to: thaiDateOf(end.effectiveFrom),
+          recorded: stampOf(end, names),
+        },
+      ];
+    }),
+    // When No Device stood before (#182).
+    noDeviceHistory: pastNonePeriods(noDeviceVersions).map((p) => periodView(p, names)),
   };
 }
 export type DevicesView = ReturnType<typeof devicesView>;

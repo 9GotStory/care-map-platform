@@ -38,6 +38,13 @@ const TABLES: Record<MasterDataKind, { identity: string; versions: string; key: 
   },
 };
 
+/** A unit that is not a Service Unit in master data; the District Health Office is never one (ADR-0007). */
+export const SERVICE_UNIT_NOT_FOUND = {
+  code: 'SERVICE_UNIT_NOT_FOUND',
+  message: 'The Service Unit is not in master data',
+  status: 422,
+} as const;
+
 /** Whether master data of this kind holds this code. A Service Area belongs to its Service Unit. */
 export async function exists(db: D1Database, kind: MasterDataKind, id: string): Promise<boolean> {
   const { identity, key } = TABLES[kind];

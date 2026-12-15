@@ -1,5 +1,6 @@
 import type { CaregiverRole } from '@shared/schemas/care-network';
 import type { NoneFactRow, RecordedFact } from './fact-repository';
+import type { Ending } from './history-repository';
 import type { OrganizationScope } from '../../../platform/authorization/authorization';
 import { CURRENT_FACTS, inBatch, latest, personIdsInScope } from './person-repository';
 
@@ -9,14 +10,13 @@ import { CURRENT_FACTS, inBatch, latest, personIdsInScope } from './person-repos
  */
 
 /** One member of a Person's Care Network, as recorded, with when it ended if it has. */
-export interface MemberRow extends RecordedFact {
+export interface MemberRow extends RecordedFact, Ending {
   memberId: string;
   kind: 'caregiver' | 'health_volunteer';
   role: CaregiverRole | null;
   /** The name as written, or for a linked Caregiver the name their Person now has. */
   name: string;
   linkedPersonId: string | null;
-  endedFrom: string | null;
 }
 
 /** Every member of the Person's Care Network, the one who joined first first. */
@@ -26,7 +26,8 @@ export async function careNetworkMembers(db: D1Database, personId: string): Prom
       `SELECT m.member_id AS memberId, m.kind, m.role, m.linked_person_id AS linkedPersonId,
               COALESCE(m.full_name, i.full_name) AS name,
               m.effective_from AS effectiveFrom, m.recorded_at AS recordedAt,
-              m.recorded_by AS recordedBy, e.effective_from AS endedFrom
+              m.recorded_by AS recordedBy, e.effective_from AS endedFrom,
+              e.recorded_at AS endRecordedAt, e.recorded_by AS endRecordedBy
          FROM registry_care_network_member m
          LEFT JOIN registry_person_identity_version i
            ON i.person_id = m.linked_person_id AND ${latest('registry_person_identity_version', 'i')}

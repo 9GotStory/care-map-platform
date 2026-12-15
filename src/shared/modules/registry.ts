@@ -119,3 +119,13 @@ export const CONTACT_NUMBERS_CHANGED = {
   eventType: 'registry.contact-numbers-changed',
   schemaVersion: 1,
 };
+
+/**
+ * The Domain Event written when a Transfer is requested (#20): the Person ID as the
+ * aggregate, how many Transfers were requested for them as the version, and nothing
+ * else (BEH-063). The Primary Responsible Unit has not changed.
+ */
+export const TRANSFER_REQUESTED = {
+  eventType: 'registry.transfer-requested',
+  schemaVersion: 1,
+};

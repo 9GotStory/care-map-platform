@@ -95,26 +95,39 @@ export function membershipChanges(
   });
 }
 
-/** Memberships in effect now, and the ones that ended, newest first. */
-export interface MembershipHistory {
-  current: { vulnerabilityGroup: VulnerabilityGroup; since: string }[];
-  earlier: { vulnerabilityGroup: VulnerabilityGroup; from: string; to: string }[];
+/** Memberships in effect now, with the version that began each, and the ones that ended, with the version that ended each, newest first. */
+export interface MembershipHistory<Version extends MembershipVersion> {
+  current: { vulnerabilityGroup: VulnerabilityGroup; since: string; begunBy: Version }[];
+  earlier: { vulnerabilityGroup: VulnerabilityGroup; from: string; to: string; endedBy: Version }[];
 }
 
-export function membershipHistoryOf(versions: readonly MembershipVersion[]): MembershipHistory {
-  const history: MembershipHistory = { current: [], earlier: [] };
+export function membershipHistoryOf<Version extends MembershipVersion>(
+  versions: readonly Version[],
+): MembershipHistory<Version> {
+  const history: MembershipHistory<Version> = { current: [], earlier: [] };
   for (const group of VULNERABILITY_GROUPS) {
-    let since: string | undefined;
+    let begunBy: Version | undefined;
     for (const version of versions
       .filter((v) => v.vulnerabilityGroup === group)
       .sort((a, b) => a.version - b.version)) {
-      if (version.state === 'member') since ??= version.effectiveFrom;
-      else if (since !== undefined) {
-        history.earlier.push({ vulnerabilityGroup: group, from: since, to: version.effectiveFrom });
-        since = undefined;
+      if (version.state === 'member') begunBy ??= version;
+      else if (begunBy !== undefined) {
+        history.earlier.push({
+          vulnerabilityGroup: group,
+          from: begunBy.effectiveFrom,
+          to: version.effectiveFrom,
+          endedBy: version,
+        });
+        begunBy = undefined;
       }
     }
-    if (since !== undefined) history.current.push({ vulnerabilityGroup: group, since });
+    if (begunBy !== undefined) {
+      history.current.push({
+        vulnerabilityGroup: group,
+        since: begunBy.effectiveFrom,
+        begunBy,
+      });
+    }
   }
   history.earlier.sort((a, b) => b.to.localeCompare(a.to) || b.from.localeCompare(a.from));
   return history;
