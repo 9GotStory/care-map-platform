@@ -50,6 +50,7 @@ const UNASSIGNED = {
         kind: 'units',
         units: [{ serviceUnitId: 'SU-SYN-01', name: 'รพ.สต.ทดสอบหนึ่ง' }],
       },
+      dataQualityReviews: ['registry.village_location_mismatch'],
     },
     {
       handle: 'handle-thotsop',
@@ -57,6 +58,7 @@ const UNASSIGNED = {
       village: { code: '99010104', villageNumber: 4, name: 'บ้านทดลอง' },
       subdistrict: { code: '990101', name: 'ตำบลสมมติหนึ่ง' },
       suggestion: { kind: 'none' },
+      dataQualityReviews: [],
     },
     {
       handle: 'handle-no-village',
@@ -64,6 +66,7 @@ const UNASSIGNED = {
       village: null,
       subdistrict: null,
       suggestion: { kind: 'none' },
+      dataQualityReviews: [],
     },
   ],
   page: 1,
@@ -102,7 +105,10 @@ function serve(me: unknown, handler: Handler = () => undefined) {
       return Response.json(OPTIONS);
     }
     if (url.pathname === `${QUEUES}/counts`) {
-      return Response.json({ unassigned: { open: UNASSIGNED.people.length } });
+      return Response.json({
+        unassigned: { open: UNASSIGNED.people.length },
+        dataQuality: { open: 0, byType: [] },
+      });
     }
     if (url.pathname === `${QUEUES}/unassigned`) return Response.json(UNASSIGNED);
     if (method === 'POST' && url.pathname.endsWith('/assignment')) {
@@ -141,7 +147,7 @@ describe('the งานของ สสอ. section (Spec #4 stories 1, 4)', () 
     const tabs = within(screen.getByRole('tablist', { name: 'คิวงาน' })).getAllByRole('tab');
     expect(tabs.map((tab) => tab.textContent)).toEqual([
       expect.stringContaining('ยังไม่มีหน่วยรับผิดชอบ'),
-      'ทบทวนคุณภาพข้อมูล',
+      expect.stringContaining('ทบทวนคุณภาพข้อมูล'),
       'ทบทวนเหตุผลการขึ้นทะเบียน',
       'อาจซ้ำกัน',
       'คำขอโอน',
@@ -199,6 +205,19 @@ describe('the Unassigned queue (Spec #4 stories 88–90)', () => {
   });
 });
 
+describe('a Person in the Unassigned queue whose data also waits for review (Spec #4 story 46)', () => {
+  it('is flagged, and nobody else is', async () => {
+    serve(DHO_ME);
+    renderAt('/district-work');
+
+    const flagged = await rowOf('นางบัวเรียน สมมุติ');
+    const other = await rowOf('นายทดสอบ สมมุติ');
+
+    expect(flagged.getByText('พิกัดไม่ตรงตำบล รอ สสอ. ทบทวน')).toBeInTheDocument();
+    expect(other.queryByText(/รอ สสอ\. ทบทวน/)).not.toBeInTheDocument();
+  });
+});
+
 describe('a long Unassigned queue (Spec #4 story 88)', () => {
   it('reaches every Person, a page at a time', async () => {
     serve(DHO_ME, (call) =>
@@ -252,9 +271,9 @@ describe('the queues not yet built (#53)', () => {
     serve(DHO_ME);
     renderAt('/district-work');
 
-    await userEvent.click(await screen.findByRole('tab', { name: 'ทบทวนคุณภาพข้อมูล' }));
+    await userEvent.click(await screen.findByRole('tab', { name: 'อาจซ้ำกัน' }));
 
-    const panel = screen.getByRole('tabpanel', { name: 'ทบทวนคุณภาพข้อมูล' });
+    const panel = screen.getByRole('tabpanel', { name: 'อาจซ้ำกัน' });
     expect(within(panel).getByText('คิวนี้ยังไม่เปิดใช้งาน')).toBeInTheDocument();
     expect(within(panel).queryByText(/^0|ไม่มีรายการ/)).not.toBeInTheDocument();
   });
@@ -471,7 +490,7 @@ describe('an assignment that was not saved (Spec #4 story 17)', () => {
       const failure = await screen.findByRole('group', { name: 'ยังไม่ได้บันทึก' });
       expect(within(failure).getByText(why)).toBeInTheDocument();
       expect(form.getByRole('textbox', { name: 'เหตุผล' })).toHaveValue(REASON);
-      expect(screen.getByText('นางบัวเรียน สมมุติ', { selector: 'li > a' })).toBeInTheDocument();
+      expect(screen.getByText('นางบัวเรียน สมมุติ', { selector: 'li a' })).toBeInTheDocument();
       expect(screen.queryByText(/^มอบหมาย .* แล้ว$/)).not.toBeInTheDocument();
     },
   );

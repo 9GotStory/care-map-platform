@@ -20,7 +20,7 @@ import { dwellingDetails, dwellingInReach, dwellingsInVillage } from './dwelling
 import { addressVersionStatement, locationOf } from './person-repository';
 import { DECIDE, mayDecide } from '../work-items/decision';
 import { dwellingItemResolved } from '../work-items/dwelling-item';
-import { DECISION_REFUSALS, hasItemAbout } from '../work-items/work-item-repository';
+import { DECISION_REFUSALS, findItem, hasItemAbout } from '../work-items/work-item-repository';
 import { villageCheckStatements } from './village-check';
 
 const action = (name: string): AuditedAction => ({
@@ -201,6 +201,7 @@ export const dwellingRoutes = new Hono<AppEnv>()
         villageCode: correction.villageCode,
         location,
       };
+      const raisedId = c.var.newId();
       await commitChange(c.env.DB, {
         changes: [
           // Before the check below, so that what it questions next is a new item.
@@ -210,7 +211,7 @@ export const dwellingRoutes = new Hono<AppEnv>()
             c.env.DB,
             c.var.configuration.subdistrictBoundaries,
             { id: dwellingId, addressVersion: version, ...corrected },
-            { itemId: c.var.newId(), at: recorded.at, by: recorded.by },
+            { itemId: raisedId, at: recorded.at, by: recorded.by },
           ),
           // Last, for the event below describes it.
           addressVersionStatement(c.env.DB, dwellingId, version, corrected, recorded),
@@ -229,7 +230,9 @@ export const dwellingRoutes = new Hono<AppEnv>()
         alsoEntries: decision ? [decision.entry] : [],
         refusals: DECISION_REFUSALS,
       });
-      return c.json({ corrected: true as const });
+      // Raised again while the corrected values still disagree, unless they were confirmed before.
+      const raisedAgain = (await findItem(c.env.DB, raisedId)) !== null;
+      return c.json({ corrected: true as const, raisedAgain });
     },
   );
 

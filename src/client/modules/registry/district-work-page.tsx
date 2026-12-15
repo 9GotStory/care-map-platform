@@ -1,11 +1,13 @@
-import { useId, useRef, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
 import { DataQualityTag } from '@/components/shell/data-quality-tag';
 import { focusRing } from '@/components/shell/form-controls';
 import { pageTitleClass } from '@/components/shell/page-style';
+import type { FigureReading } from '@/modules/manifest';
 import { useDocumentTitle } from '@/lib/use-document-title';
 import { UnassignedQueue } from './unassigned-queue';
-import { useUnassignedFigure } from './work-queue-queries';
+import { ReviewQueue } from './review-queue';
+import { useDataQualityFigure, useUnassignedFigure } from './work-queue-queries';
 
 /** The five queues, in the order the information architecture names them (§8; Spec #4 story 1). */
 const QUEUES = [
@@ -17,6 +19,12 @@ const QUEUES = [
 ] as const;
 
 type QueueKey = (typeof QUEUES)[number]['key'];
+
+/** The queues that can be worked; the others say that they are not open yet. */
+const BUILT: Partial<Record<QueueKey, ReactNode>> = {
+  unassigned: <UnassignedQueue />,
+  'data-quality': <ReviewQueue />,
+};
 
 const isQueue = (value: string | null): value is QueueKey =>
   QUEUES.some((queue) => queue.key === value);
@@ -33,9 +41,24 @@ export function DistrictWorkPage() {
   const [search, setSearch] = useSearchParams();
   const requested = search.get('tab');
   const selected: QueueKey = isQueue(requested) ? requested : 'unassigned';
-  const unassigned = useUnassignedFigure();
+  const figures: Partial<Record<QueueKey, FigureReading>> = {
+    unassigned: useUnassignedFigure(),
+    'data-quality': useDataQualityFigure(),
+  };
   const id = useId();
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
+
+  // On a phone the strip is wider than the screen: the open tab shows whole, its count too.
+  const strip = useRef<HTMLDivElement>(null);
+  const openTab = QUEUES.findIndex((queue) => queue.key === selected);
+  const reading = figures[selected]?.status;
+  useEffect(() => {
+    const [box, tab] = [strip.current, tabs.current[openTab]];
+    if (!box || !tab) return;
+    const hidden = tab.offsetLeft + tab.offsetWidth + 16 - (box.scrollLeft + box.clientWidth);
+    if (hidden > 0) box.scrollLeft += hidden;
+    else if (tab.offsetLeft < box.scrollLeft) box.scrollLeft = Math.max(0, tab.offsetLeft - 16);
+  }, [openTab, reading]);
 
   const select = (key: QueueKey) =>
     setSearch(key === 'unassigned' ? {} : { tab: key }, { replace: true });
@@ -59,13 +82,14 @@ export function DistrictWorkPage() {
     <section className="space-y-4">
       <h1 className={pageTitleClass}>งานของ สสอ.</h1>
       <div
+        ref={strip}
         role="tablist"
         aria-label="คิวงาน"
-        className="-mx-4 flex gap-1 overflow-x-auto border-b border-line px-4 sm:mx-0 sm:px-0"
+        className="relative -mx-4 flex gap-1 overflow-x-auto border-b border-line px-4 sm:mx-0 sm:px-0"
       >
         {QUEUES.map((queue, index) => {
           const isSelected = queue.key === selected;
-          const figure = queue.key === 'unassigned' ? unassigned : undefined;
+          const figure = figures[queue.key];
           return (
             <button
               key={queue.key}
@@ -107,10 +131,10 @@ export function DistrictWorkPage() {
           id={`${id}-${queue.key}-panel`}
           aria-labelledby={`${id}-${queue.key}-tab`}
           // A panel with nothing to focus is itself a stop; the queue's rows have their own.
-          tabIndex={queue.key === 'unassigned' ? undefined : 0}
+          tabIndex={BUILT[queue.key] ? undefined : 0}
           className={`rounded-[4px] ${focusRing}`}
         >
-          {queue.key === 'unassigned' ? <UnassignedQueue /> : <NotOpenYet />}
+          {BUILT[queue.key] ?? <NotOpenYet />}
         </div>
       ))}
     </section>

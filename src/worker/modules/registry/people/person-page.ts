@@ -114,6 +114,8 @@ function openItemsOf(
       kind: 'data_quality_review' as const,
       ownerModuleId: item.ownerModuleId,
       itemType: item.itemType,
+      subjectKind: item.subjectKind,
+      origin: item.origin,
       opened: opened({ recordedAt: item.openedAt, recordedBy: item.openedBy }),
       // The item's own handle, for a reader who works the queue; null for anyone else (#55).
       handle: item.handle,

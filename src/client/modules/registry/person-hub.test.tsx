@@ -469,6 +469,33 @@ const PENDING_TRANSFER = {
 };
 
 describe('what waits for the District Health Office (#1 story 95)', () => {
+  it.each([
+    ['opens from the page for the office, by a handle the browser never sends', 'item-1', 1],
+    ['is only said to whoever does not decide it', null, 0],
+  ])('%s', async (_what, handle, links) => {
+    serve({
+      ...PERSON,
+      openItems: [
+        {
+          kind: 'data_quality_review',
+          itemType: 'village_location_mismatch',
+          ownerModuleId: 'registry',
+          subjectKind: 'dwelling',
+          origin: 'automatic_check',
+          handle,
+          opened: RECORDED,
+        },
+      ],
+    });
+    renderPage();
+
+    const panel = await screen.findByRole('region', { name: 'เรื่องที่รอ สสอ.' });
+    const opens = within(panel).queryAllByRole('link', { name: 'เปิดรายการนี้' });
+    expect(opens.map((link) => link.getAttribute('href'))).toEqual(
+      links === 1 ? ['/district-work?tab=data-quality#item-1'] : [],
+    );
+  });
+
   it('lists each open item with when it opened, a pending Transfer apart from data quality', async () => {
     serve({
       ...PERSON,
@@ -479,6 +506,9 @@ describe('what waits for the District Health Office (#1 story 95)', () => {
           kind: 'data_quality_review',
           itemType: 'village_location_mismatch',
           ownerModuleId: 'registry',
+          subjectKind: 'dwelling',
+          origin: 'automatic_check',
+          handle: null,
           opened: { at: '2026-12-14T03:00:00.000Z', by: 'สมศรี ทดสอบ' },
         },
         {
@@ -486,6 +516,9 @@ describe('what waits for the District Health Office (#1 story 95)', () => {
           kind: 'data_quality_review',
           itemType: 'village_location_mismatch',
           ownerModuleId: 'another',
+          subjectKind: 'person',
+          origin: 'unit_report',
+          handle: null,
           opened: { at: '2026-12-14T03:00:00.000Z', by: 'สมศรี ทดสอบ' },
         },
         PENDING_TRANSFER,
@@ -497,8 +530,9 @@ describe('what waits for the District Health Office (#1 story 95)', () => {
     const items = within(panel).getAllByRole('listitem');
     expect(items.map(textOf)).toEqual([
       'ยังไม่มีหน่วยรับผิดชอบ ตั้งแต่ 13 ธ.ค. 2569 โดย สมศรี ทดสอบ',
-      'หมู่บ้านไม่ตรงกับพิกัด รอ สสอ. ทบทวน ตั้งแต่ 14 ธ.ค. 2569 โดย สมศรี ทดสอบ',
-      'มีข้อมูลที่รอ สสอ. ทบทวน ตั้งแต่ 14 ธ.ค. 2569 โดย สมศรี ทดสอบ',
+      // A check found it: whoever saved the record is never said to have reported it.
+      'พิกัดไม่ตรงตำบล รอ สสอ. ทบทวน ระบบตรวจพบเมื่อ 14 ธ.ค. 2569 จากข้อมูลที่ สมศรี ทดสอบ บันทึก',
+      'ข้อมูลของคนนี้รอ สสอ. ทบทวน หน่วยแจ้งเมื่อ 14 ธ.ค. 2569 โดย สมศรี ทดสอบ',
       'ขอโอนไป สสช.ทดสอบสอง · รอ สสอ. ตัดสิน เหตุผล: ย้ายไปอยู่กับลูก ขอเมื่อ 15 ธ.ค. 2569 โดย สมชาย ทดสอบ',
     ]);
   });

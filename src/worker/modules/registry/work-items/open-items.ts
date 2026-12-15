@@ -1,5 +1,6 @@
 import type { OrganizationScope } from '../../../platform/authorization/authorization';
 import { CURRENT_FACTS, CURRENT_HOME, inBatch } from '../people/person-repository';
+import type { WorkItemOrigin } from '@shared/schemas/data-quality';
 import type { WorkItemSubject } from './work-item-repository';
 
 /** An open Data Quality Review item, as a page or list about a Person flags it (story 46). */
@@ -8,6 +9,7 @@ export interface OpenItemRow {
   ownerModuleId: string;
   itemType: string;
   subjectKind: WorkItemSubject['kind'];
+  origin: WorkItemOrigin;
   openedAt: string;
   openedBy: string;
 }
@@ -26,7 +28,7 @@ export async function openItemsAbout(
   const { results } = await db
     .prepare(
       `SELECT p.person_id AS personId, w.item_id AS itemId, w.owner_module_id AS ownerModuleId,
-              w.item_type AS itemType, w.subject_kind AS subjectKind, w.opened_at AS openedAt,
+              w.item_type AS itemType, w.subject_kind AS subjectKind, w.origin, w.opened_at AS openedAt,
               w.opened_by AS openedBy
          FROM registry_person p ${CURRENT_FACTS} ${CURRENT_HOME}
          LEFT JOIN registry_work_item w

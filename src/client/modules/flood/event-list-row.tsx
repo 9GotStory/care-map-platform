@@ -4,6 +4,7 @@ import { AgeText } from '@/components/shell/age-text';
 import { DataQualityTag, NotRecorded } from '@/components/shell/data-quality-tag';
 import { focusRing } from '@/components/shell/form-controls';
 import { LocationText } from '@/components/shell/location-text';
+import { ReviewFlags } from '@/components/shell/review-flags';
 import { contactNumberText } from '@/lib/contact-number';
 import { CAREGIVER_ROLE_LABEL, MEDICAL_DEVICE_LABEL } from '@/lib/person-labels';
 import { LIST_COLUMNS } from './flood-labels';
@@ -132,6 +133,7 @@ function NameAndPlace({
         {location.state === 'none' && (
           <LocationText location={{ state: 'none', accuracyMeters: null }} />
         )}
+        <ReviewFlags reviews={person.dataQualityReviews} />
       </p>
     </div>
   );

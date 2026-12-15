@@ -13,6 +13,7 @@ export function SaveButton({
   busyLabel = SAVING,
   blocked = saving,
   value,
+  describedBy,
   className,
 }: {
   label: string;
@@ -25,10 +26,13 @@ export function SaveButton({
   /** Which choice this is, when a form has more than one save button. */
   value?: string;
   /** The button's look from form-controls. */
+  /** The id of what pressing it does, where its label alone does not say. */
+  describedBy?: string;
   className: string;
 }) {
   return (
     <button
+      aria-describedby={describedBy}
       type="submit"
       value={value}
       aria-disabled={blocked}

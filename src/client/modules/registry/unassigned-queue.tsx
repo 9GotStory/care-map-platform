@@ -8,20 +8,21 @@ import {
   focusRing,
   registryPrimaryButtonClass,
   secondaryButtonClass,
-  textareaClass,
 } from '@/components/shell/form-controls';
 import { Field, invalidControl } from '@/components/shell/form-fields';
 import { Pager } from '@/components/shell/pager';
+import { ReviewFlags } from '@/components/shell/review-flags';
 import { PageReadState } from '@/components/shell/page-read-state';
 import { SaveButton } from '@/components/shell/save-button';
 import { SaveFailure } from '@/components/shell/save-failure';
 import { SavedNotice } from '@/components/shell/saved-notice';
 import { usePageInAddress } from '@/lib/use-page-in-address';
 import { usePageRead } from '@/lib/use-page-read';
-import { REASON_MAX_LENGTH, type UnitAssignment } from '@shared/schemas/work-queues';
+import type { UnitAssignment } from '@shared/schemas/work-queues';
 import { Choice } from './choice';
 import { ASSIGNMENT_REFUSAL } from './people-labels';
 import { PEOPLE_KEY, PERSON_KEY, registrationOptionsQueryOptions } from './people-queries';
+import { ReasonField } from './reason-field';
 import {
   assignUnit,
   unassignedPageQueryOptions,
@@ -121,12 +122,19 @@ export function UnassignedQueue() {
             className="grid gap-x-4 gap-y-0.5 px-4 py-[9px] hover:bg-row-hover max-sm:rounded-xl max-sm:border max-sm:border-line max-sm:bg-card max-sm:px-3.5 max-sm:py-3 sm:grid-cols-[minmax(10rem,1.2fr)_minmax(10rem,1.2fr)_minmax(12rem,1.6fr)_auto] sm:items-center"
           >
             {/* The handle is this session's own, as on the list of people: never an identifier (story 19). */}
-            <Link
-              to={`/person#${person.handle}`}
-              className={`justify-self-start rounded-[4px] font-semibold text-ink hover:underline max-sm:text-title max-sm:font-bold ${focusRing}`}
-            >
-              {person.fullName}
-            </Link>
+            <div className="space-y-0.5 justify-self-start">
+              <Link
+                to={`/person#${person.handle}`}
+                className={`rounded-[4px] font-semibold text-ink hover:underline max-sm:text-title max-sm:font-bold ${focusRing}`}
+              >
+                {person.fullName}
+              </Link>
+              {person.dataQualityReviews.length > 0 && (
+                <p className="flex flex-wrap gap-1">
+                  <ReviewFlags reviews={person.dataQualityReviews} />
+                </p>
+              )}
+            </div>
             <span className="text-body max-sm:text-sm">
               <WhereText person={person} />
             </span>
@@ -300,17 +308,12 @@ function AssignmentForm({
               </select>
             )}
           </Field>
-          <Field id={`${id}-reason`} label="เหตุผล" error={errorOf('reason')}>
-            {(control) => (
-              <textarea
-                {...control}
-                value={reason}
-                maxLength={REASON_MAX_LENGTH}
-                onChange={(event) => setReason(event.target.value)}
-                className={`${textareaClass} ${invalidControl}`}
-              />
-            )}
-          </Field>
+          <ReasonField
+            id={`${id}-reason`}
+            value={reason}
+            error={errorOf('reason')}
+            onChange={setReason}
+          />
           {assign.isError && <SaveFailure failure={assign.error} reasons={ASSIGNMENT_REFUSAL} />}
           <div className="flex flex-wrap items-center gap-3 max-sm:flex-col max-sm:items-stretch">
             <SaveButton

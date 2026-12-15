@@ -16,6 +16,8 @@ export interface CorrectionDraft {
 export const CORRECTION_FIELD_LABEL = {
   villageCode: DWELLING_FIELD_LABEL.villageCode,
   houseNumber: DWELLING_FIELD_LABEL.houseNumber,
+  /** Only where the correction is also a decision (#55). */
+  reason: 'เหตุผล',
 } as const;
 
 export type CorrectionField = keyof typeof CORRECTION_FIELD_LABEL;

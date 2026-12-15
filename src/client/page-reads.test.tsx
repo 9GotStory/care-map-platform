@@ -37,6 +37,7 @@ beforeEach(() => {
             age: { years: 78, basis: 'year' },
             responsibleUnit: { kind: 'unit', serviceUnitId: 'SU-SYN-01', name: 'รพ.สต.ทดสอบหนึ่ง' },
             village: { code: '99010101', villageNumber: 1, name: 'บ้านทดสอบเหนือ' },
+            dataQualityReviews: [],
           },
         ],
         page: 1,

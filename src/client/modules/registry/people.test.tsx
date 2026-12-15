@@ -50,6 +50,7 @@ const PAGE_ONE = {
       responsibleUnit: { kind: 'unit', serviceUnitId: 'SU-SYN-01', name: 'รพ.สต.ทดสอบหนึ่ง' },
       village: { code: '99010101', villageNumber: 1, name: 'บ้านทดสอบเหนือ' },
       location: 'verified',
+      dataQualityReviews: ['registry.village_location_mismatch'],
     },
     {
       handle: 'handle-two',
@@ -58,6 +59,7 @@ const PAGE_ONE = {
       responsibleUnit: { kind: 'unassigned' },
       village: { code: '99010102', villageNumber: 2, name: 'บ้านทดสอบใต้' },
       location: 'none',
+      dataQualityReviews: [],
     },
   ],
   page: 1,
@@ -649,6 +651,15 @@ describe('a Dwelling location (#17)', () => {
     expect(within(rows[1]!).queryByText('ไม่มีพิกัด')).toBeNull();
   });
 
+  it('flags a Person whose data waits for the office in the list, and nobody else (Spec #4 story 46)', async () => {
+    serve(UNIT_STAFF_ME);
+    renderAt('/people');
+
+    const rows = within(await screen.findByRole('table')).getAllByRole('row');
+    expect(within(rows[1]!).getByText('พิกัดไม่ตรงตำบล รอ สสอ. ทบทวน')).toBeVisible();
+    expect(within(rows[2]!).queryByText(/รอ สสอ\. ทบทวน/)).toBeNull();
+  });
+
   it('shows how far to trust a verified location, and a village sent to Data Quality Review', async () => {
     serve(UNIT_STAFF_ME, (call) =>
       call.path.endsWith('/handle-one')
@@ -668,7 +679,7 @@ describe('a Dwelling location (#17)', () => {
 
     const dwelling = await screen.findByRole('region', { name: 'ที่อยู่อาศัย' });
     expect(within(dwelling).getByText('ยืนยันพิกัดแล้ว ±12 ม.')).toBeVisible();
-    expect(within(dwelling).getByText('หมู่บ้านไม่ตรงกับพิกัด รอ สสอ. ทบทวน')).toBeVisible();
+    expect(within(dwelling).getByText('พิกัดไม่ตรงตำบล รอ สสอ. ทบทวน')).toBeVisible();
   });
 
   it('records the location taken from this device as verified, sent only to Care Map', async () => {
