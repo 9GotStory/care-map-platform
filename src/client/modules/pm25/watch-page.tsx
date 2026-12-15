@@ -1,10 +1,22 @@
-import type { AveragingPeriod, ReadingNature } from '@shared/schemas/air-quality';
+import { pm25EpisodePath } from '@shared/modules/pm25';
 import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router';
 import { DataQualityTag, NotRecorded } from '@/components/shell/data-quality-tag';
+import { focusRing } from '@/components/shell/form-controls';
 import { RereadPage } from '@/components/shell/reread-page';
-import { isRefused, type Refusals } from '@/lib/failure-code';
+import { isRefused } from '@/lib/failure-code';
 import { thaiDateTimeOfInstant } from '@/lib/thai-date';
 import { useDocumentTitle } from '@/lib/use-document-title';
+import { EpisodeCapsule } from './episode-status';
+import {
+  figureOf,
+  NATURE_LABEL,
+  PAGE_REFUSAL,
+  PERIOD_LABEL,
+  SYNTHETIC_RULE,
+  UNIT,
+  UNNAMED_EPISODE,
+} from './pm25-labels';
 import {
   watchQueryOptions,
   type WatchedReading,
@@ -12,30 +24,10 @@ import {
   type WatchView,
 } from './watch-queries';
 
-const PERIOD_LABEL: Record<AveragingPeriod, string> = {
-  '1h': 'เฉลี่ย 1 ชั่วโมง',
-  '24h': 'เฉลี่ย 24 ชั่วโมง',
-};
-
-const NATURE_LABEL: Record<ReadingNature, string> = {
-  satellite_derived: 'ประมาณจากข้อมูลดาวเทียม',
-};
-
-const figureFormat = new Intl.NumberFormat('th-TH', {
-  minimumFractionDigits: 1,
-  maximumFractionDigits: 1,
-});
-
-/** Refusals that trying again cannot mend. */
-const REFUSALS: Refusals = {
-  FORBIDDEN: 'บัญชีนี้ไม่มีสิทธิ์ดูค่าฝุ่น PM2.5',
-  MODULE_NOT_ACTIVATED: 'โมดูลฝุ่น PM2.5 ยังไม่ได้เปิดใช้',
-};
-
 /**
  * The PM2.5 watch view (Spec #3 stories 1–7; information architecture §7): the latest
  * reading of every subdistrict, in the order of their codes and never ranked by figure.
- * Nothing here says whether the air is good or bad: no criteria are approved (OI-26).
+ * Nothing here says whether the air is good or bad: no level bands are approved (OI-26).
  */
 export function WatchPage() {
   useDocumentTitle('ฝุ่น PM2.5');
@@ -47,17 +39,16 @@ export function WatchPage() {
         <span aria-hidden="true" className="h-[18px] w-[9px] shrink-0 bg-haze" />
         ฝุ่น PM2.5
       </h1>
-      {watch.data?.criteria === 'not_approved' && !isRefused(watch.error, REFUSALS) && (
-        <NoCriteria />
-      )}
+      {watch.data && !isRefused(watch.error, PAGE_REFUSAL) && <Criteria view={watch.data} />}
       <RereadPage
         query={watch}
         title="โหลดค่าฝุ่นไม่สำเร็จ"
-        refusals={REFUSALS}
+        refusals={PAGE_REFUSAL}
         outdated={(readAt) => `ตารางนี้อ่านเมื่อ ${readAt} สถานะอาจเปลี่ยนไปแล้ว`}
       >
         {(view) => (
           <>
+            {view.episode && <EpisodeLine episode={view.episode} />}
             <RetrievalLine view={view} />
             <ReadingTable subdistricts={view.subdistricts} statesKnown={!watch.isRefetchError} />
           </>
@@ -67,13 +58,47 @@ export function WatchPage() {
   );
 }
 
-/** Said before any figure, so that the absence of criteria is never read as good news (story 6). */
-function NoCriteria() {
+/**
+ * Said before any figure, so that the absence of criteria is never read as good news (story 6),
+ * nor the absence of a proposed episode (story 20).
+ */
+function Criteria({ view: { approvedCriteria, episodeRules } }: { view: WatchView }) {
   return (
-    <p className="flex max-w-3xl flex-wrap items-center gap-x-2.5 gap-y-1">
-      <DataQualityTag>ยังไม่มีเกณฑ์</DataQualityTag>
-      <span>ยังไม่มีเกณฑ์สุขภาพที่อนุมัติ ตัวเลขนี้จึงไม่ได้บอกว่าอากาศดีหรือไม่ดี</span>
-    </p>
+    <div className="max-w-3xl space-y-1">
+      {approvedCriteria.level_bands === null && (
+        <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+          <DataQualityTag>ยังไม่มีเกณฑ์</DataQualityTag>
+          <span>ยังไม่มีเกณฑ์สุขภาพที่อนุมัติ ตัวเลขนี้จึงไม่ได้บอกว่าอากาศดีหรือไม่ดี</span>
+        </p>
+      )}
+      {episodeRules === null && <p>ยังไม่มีเกณฑ์เริ่มเหตุการณ์ที่อนุมัติ ระบบจึงไม่เสนอเหตุการณ์ฝุ่น PM2.5</p>}
+      {episodeRules?.startStatement != null && (
+        <p className="text-sm text-pretty text-mute">
+          ระบบเสนอเหตุการณ์เมื่อ: {episodeRules.startStatement}
+          {episodeRules.synthetic && ` ${SYNTHETIC_RULE}`}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** The episode that is proposed or confirmed now, as the way to its page. */
+function EpisodeLine({
+  episode: { episodeId, name, area, status },
+}: {
+  episode: NonNullable<WatchView['episode']>;
+}) {
+  return (
+    <div className="relative flex max-w-3xl flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-line bg-card px-4 py-3 hover:bg-row-hover">
+      <Link
+        to={pm25EpisodePath(episodeId)}
+        className={`min-w-0 rounded-[4px] text-title font-bold break-words text-flood hover:underline after:absolute after:inset-0 ${focusRing}`}
+      >
+        {name ?? UNNAMED_EPISODE}
+      </Link>
+      <EpisodeCapsule status={status} />
+      <p className="w-full text-pretty break-words">{area}</p>
+    </div>
   );
 }
 
@@ -144,6 +169,9 @@ function ReadingTable({
                   {subdistrict.code} <NotRecorded>ยังไม่บันทึกชื่อตำบล</NotRecorded>
                 </>
               )}
+              {subdistrict.meetsStartRule === true && statesKnown && (
+                <span className="block text-label font-semibold text-haze">ค่าถึงเกณฑ์เริ่มเหตุการณ์</span>
+              )}
             </th>
             {subdistrict.readings.map((reading) => (
               <td key={reading.averagingPeriod} className="px-4 py-[9px] max-sm:block max-sm:p-0">
@@ -184,9 +212,9 @@ function Reading({ reading, stateKnown }: { reading: WatchedReading; stateKnown:
         <span className="inline-flex items-baseline gap-1.5">
           {/* Wide enough for three digits, so decimal points line up down the column. */}
           <span className="text-figure-phone font-bold sm:min-w-[4.5ch] sm:text-right sm:text-figure">
-            {figureFormat.format(reading.value)}
+            {figureOf(reading.value)}
           </span>{' '}
-          <span className="text-(length:--text-secondary) font-medium text-mute">มคก./ลบ.ม.</span>
+          <span className="text-(length:--text-secondary) font-medium text-mute">{UNIT}</span>
         </span>
         {reading.state === 'stale' && <DataQualityTag>ข้อมูลไม่เป็นปัจจุบัน</DataQualityTag>}
       </span>

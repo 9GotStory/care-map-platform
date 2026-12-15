@@ -13,7 +13,7 @@ import {
   REGISTRY_WORK_QUEUES_PATH,
 } from '@shared/modules/registry';
 import { FLOOD_EVENTS_PATH, FLOOD_MODULE } from '@shared/modules/flood';
-import { PM25_MODULE, PM25_WATCH_PATH } from '@shared/modules/pm25';
+import { PM25_EPISODES_PATH, PM25_MODULE, PM25_WATCH_PATH } from '@shared/modules/pm25';
 import { hc } from 'hono/client';
 import type { SuccessStatusCode } from 'hono/utils/http-status';
 import type {
@@ -23,6 +23,7 @@ import type {
   FloodEventRoutes,
   MasterDataRoutes,
   PersonRoutes,
+  Pm25EpisodeRoutes,
   RegistrationOptionsRoutes,
   WatchRoutes,
   WorkQueueRoutes,
@@ -66,6 +67,12 @@ export const workQueuesClient = hc<WorkQueueRoutes>(
 /** The PM2.5 watch view (#41): the only place the browser gets an Air Quality Reading from. */
 export const watchClient = hc<WatchRoutes>(
   `/api/modules/${PM25_MODULE.moduleId}${PM25_WATCH_PATH}`,
+  { headers: REQUEST_HEADERS },
+);
+
+/** PM2.5 Episodes (#43): read by staff, confirmed or dismissed by an Event Coordinator. */
+export const pm25EpisodesClient = hc<Pm25EpisodeRoutes>(
+  `/api/modules/${PM25_MODULE.moduleId}${PM25_EPISODES_PATH}`,
   { headers: REQUEST_HEADERS },
 );
 

@@ -1,12 +1,10 @@
 import { useState } from 'react';
 import { NotRecorded } from '@/components/shell/data-quality-tag';
+import { checkboxClass } from '@/components/shell/form-controls';
 import { wiring } from '@/components/shell/field-wiring';
 import { smallLinkClass } from '@/components/shell/page-style';
 import { isWhole } from './declare-draft';
 import type { AreaSubdistrict } from './flood-queries';
-
-const checkboxClass =
-  'size-5 shrink-0 accent-flood focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flood disabled:cursor-not-allowed';
 
 /** The area of a Flood Event: whole subdistricts, or villages one by one, from master data. */
 export function AreaPicker({

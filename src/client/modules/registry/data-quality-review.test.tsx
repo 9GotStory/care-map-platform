@@ -776,7 +776,10 @@ describe('deciding one item after another (Spec #4 stories 9–16, 43; journey 1
     await press(view, 'ยืนยันตามเดิม');
 
     expect(await screen.findByText('ไม่มีรายการที่รอตัดสิน')).toBeVisible();
-    expect(screen.getByText('ยืนยันตามเดิมแล้ว: นางบัวเรียน สมมุติ').closest('p')).toHaveFocus();
+    // The notice takes the focus in an effect, which may run after the list is drawn.
+    await waitFor(() =>
+      expect(screen.getByText('ยืนยันตามเดิมแล้ว: นางบัวเรียน สมมุติ').closest('p')).toHaveFocus(),
+    );
     expect(address()).toBe(TAB);
   });
 

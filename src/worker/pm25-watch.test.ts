@@ -440,7 +440,9 @@ describe('What the watch view never does', () => {
   it('gives no reading a level, and says no criteria are approved (story 6)', async () => {
     const careMap = at('2026-12-15T07:02:00.000Z');
     await careMap.tick();
-    expect(await (await careMap.watch()).json()).toMatchObject({ criteria: 'not_approved' });
+    expect(await (await careMap.watch()).json()).toMatchObject({
+      approvedCriteria: { level_bands: null, episode_rules: null },
+    });
     for (const reading of await readingsOf(careMap.watch())) {
       expect(Object.keys(reading).sort()).toEqual(
         ['averagingPeriod', 'dataTime', 'nature', 'source', 'state', 'value'].sort(),
