@@ -751,19 +751,20 @@ export async function dwellingsOf(
   return results;
 }
 
-/** A location as its address-version columns hold it, back as it was recorded. */
-function locationFrom(row: {
-  state: LocationState;
+/** The location an address version holds, as the shared schema states it. */
+export function locationOf(address: {
+  locationState: LocationState;
   latitude: number | null;
   longitude: number | null;
   accuracyMeters: number | null;
 }): DwellingLocation {
-  const { state, latitude, longitude, accuracyMeters } = row;
-  if (state === 'none' || latitude === null || longitude === null) return { state: 'none' };
-  // Verified only with the accuracy the device reported; without it, it is not shown as verified.
-  return state === 'verified' && accuracyMeters !== null
-    ? { state, latitude, longitude, accuracyMeters }
-    : { state: 'unverified', latitude, longitude };
+  const { locationState, latitude, longitude, accuracyMeters } = address;
+  if (locationState === 'none' || latitude === null || longitude === null) return { state: 'none' };
+  // A verified location always has its accuracy (migration 0009); without one it is not verified.
+  if (locationState === 'verified' && accuracyMeters !== null) {
+    return { state: 'verified', latitude, longitude, accuracyMeters };
+  }
+  return { state: 'unverified', latitude, longitude };
 }
 
 /**
@@ -779,14 +780,14 @@ export async function dwellingLocationsOf(
   const batch = inBatch(scope, personIds);
   const { results } = await db
     .prepare(
-      `SELECT p.person_id AS personId, a.location_state AS state, a.latitude, a.longitude,
+      `SELECT p.person_id AS personId, a.location_state AS locationState, a.latitude, a.longitude,
               a.accuracy_m AS accuracyMeters
          FROM registry_person p ${CURRENT_RESPONSIBILITY} ${PRIMARY_DWELLING}
         WHERE ${batch.sql}`,
     )
     .bind(...batch.binds)
-    .all<{ personId: string } & Parameters<typeof locationFrom>[0]>();
-  return results.map(({ personId, ...row }) => ({ personId, location: locationFrom(row) }));
+    .all<{ personId: string } & Parameters<typeof locationOf>[0]>();
+  return results.map(({ personId, ...row }) => ({ personId, location: locationOf(row) }));
 }
 
 /**

@@ -13,7 +13,7 @@ import { membersOf, rowsOf } from './event-list';
 
 const VIEW_LIST = { moduleId: FLOOD_MODULE.moduleId, action: FLOOD_ACTIONS.viewList };
 
-/** How many Persons one page of the list holds, as the registry's people list does. */
+/** How many Persons one page of the list holds. */
 const LIST_PAGE_SIZE = 50;
 
 const EVENT_NOT_FOUND: Refusal = {

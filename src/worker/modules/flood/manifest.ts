@@ -42,6 +42,8 @@ export const floodModule: BackendModuleManifest = {
       'พิกัดบ้าน',
       'การพึ่งพาอุปกรณ์ทางการแพทย์',
       'กลุ่มเปราะบาง',
+      // Person summary carries it, though no Flood response does.
+      'ระดับภาวะพึ่งพิง',
       'ชื่อและอายุ',
       'สถานะทะเบียนและสถานะการมีชีวิต',
       'หน่วยรับผิดชอบหลัก',

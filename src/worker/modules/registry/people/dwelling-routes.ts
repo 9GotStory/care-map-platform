@@ -16,13 +16,8 @@ import { exists } from '../master-data/master-data-repository';
 import { DWELLING_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
 import { addressView } from './address-view';
 import { DWELLING_NOT_FOUND } from './dwelling-choice';
-import {
-  dwellingDetails,
-  dwellingInReach,
-  dwellingsInVillage,
-  type DwellingAddressRow,
-} from './dwelling-repository';
-import { addressVersionStatement } from './person-repository';
+import { dwellingDetails, dwellingInReach, dwellingsInVillage } from './dwelling-repository';
+import { addressVersionStatement, locationOf } from './person-repository';
 import { villageCheckStatements } from './village-check';
 
 const action = (name: string): AuditedAction => ({
@@ -36,17 +31,6 @@ const ACTION = {
   read: action(DWELLING_ACTIONS.read),
   correct: action(DWELLING_ACTIONS.correct),
 } satisfies Record<string, AuditedAction>;
-
-/** The location an address version holds, as the shared schema states it. */
-function locationOf(address: DwellingAddressRow): DwellingLocation {
-  const { locationState, latitude, longitude, accuracyMeters } = address;
-  if (locationState === 'none' || latitude === null || longitude === null) return { state: 'none' };
-  // A verified location always has its accuracy (migration 0009); without one it is not verified.
-  if (locationState === 'verified' && accuracyMeters !== null) {
-    return { state: 'verified', latitude, longitude, accuracyMeters };
-  }
-  return { state: 'unverified', latitude, longitude };
-}
 
 function sameLocation(a: DwellingLocation, b: DwellingLocation): boolean {
   const [one, other] = [positionOf(a), positionOf(b)];

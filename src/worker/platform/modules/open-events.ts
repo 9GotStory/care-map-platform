@@ -27,8 +27,11 @@ type EventSummary = {
 export type OpenEvent = EventSummary & {
   /** Its work page in the shell, and the Module action a user needs to open it. */
   opens: { action: string; path: string };
-  /** Whether it holds people of the viewer's unit, so that its list becomes their home (information architecture §2). */
-  becomesHome?: boolean;
+  /**
+   * Whether it holds people of the viewer's unit, so that its list becomes their home
+   * (information architecture §2); `unknown` when that could not be read.
+   */
+  becomesHome?: boolean | 'unknown';
 };
 
 /** Who is reading the strip: a Module decides from their units whether an event is theirs. */
@@ -69,7 +72,7 @@ export type OpenEventEntry = EventSummary & {
 
 export interface OpenEventList {
   entries: OpenEventEntry[];
-  /** Whether a Module could not report, so that an event may be missing. */
+  /** Whether a Module could not report, so that an event, or whose people it holds, may be missing. */
   incomplete: boolean;
 }
 
@@ -108,6 +111,7 @@ export async function collectOpenEvents(
     }
     for (const { opens, becomesHome = false, ...event } of events) {
       if (event.state === 'proposed' && !seesProposed) continue;
+      if (becomesHome === 'unknown') incomplete = true;
       // The central service decides, on the Module's own permissions, as it will for the page itself.
       const mayOpen = authorize(account, {
         permissions: manifest.permissions,
@@ -118,7 +122,7 @@ export async function collectOpenEvents(
         ...event,
         link: mayOpen ? opens.path : null,
         // A proposed event, which nobody has confirmed, never becomes anyone's home.
-        becomesHome: homeGivesWay && event.state === 'open' && becomesHome,
+        becomesHome: homeGivesWay && event.state === 'open' && becomesHome === true,
       });
     }
   }

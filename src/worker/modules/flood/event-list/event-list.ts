@@ -10,6 +10,7 @@ import {
 } from '../../registry/public-contract';
 import { CURRENT_ENROLLMENT_CRITERIA } from '../enrollment/enrollment-criteria';
 import { emergencyEnrolledIn, enrolledAmong } from '../enrollment/enrollment-repository';
+import { personsInArea } from '../events/area-persons';
 
 const byPerson = <T extends { personId: string }>(rows: readonly T[]) =>
   new Map(rows.map((row) => [row.personId, row]));
@@ -117,30 +118,29 @@ const byPlace = (a: ListMember, b: ListMember) =>
   houseNumbers.compare(a.dwelling.houseNumber, b.dwelling.houseNumber) ||
   a.personId.localeCompare(b.personId);
 
-/** Everyone on the event's list whom this reader reaches, read from the registry a batch at a time. */
+/**
+ * Everyone on the event's list whom this reader reaches, read from the registry a batch at a
+ * time. Every page of the list reads the whole area: the order, the total and the Dwellings
+ * Not Assessed all need everyone, and who is on it is never kept apart from the registry.
+ */
 export async function membersOf(
   reader: ListReader,
   { eventId, villageCodes }: ListedEvent,
 ): Promise<EventMembers> {
   const { db, registry, context } = reader;
   const emergency = new Set(await emergencyEnrolledIn(db, eventId));
-  const notInAreaYet = new Set(emergency);
+  const notYetMet = new Set(emergency);
   const members: ListMember[] = [];
   const homes = new Set<string>();
   const add = async (dwellings: readonly PersonDwelling[]) => {
     dwellings.forEach(({ dwellingId }) => homes.add(dwellingId));
     members.push(...(await membersAmong(reader, dwellings, emergency)));
   };
-  for (let number = 1, hasMore = true; hasMore; number += 1) {
-    const page = await registry.personsByArea(context, {
-      villageCodes,
-      page: { number, size: CONTRACT_LIMIT },
-    });
-    hasMore = page.hasMore;
-    page.personIds.forEach((personId) => notInAreaYet.delete(personId));
-    await add(await registry.dwellings(context, { personIds: page.personIds }));
+  for await (const personIds of personsInArea(registry, context, villageCodes)) {
+    personIds.forEach((personId) => notYetMet.delete(personId));
+    await add(await registry.dwellings(context, { personIds }));
   }
-  for (const batch of batchesOf([...notInAreaYet])) {
+  for (const batch of batchesOf([...notYetMet])) {
     await add(await dwellingsByEnrollment(reader, villageCodes, batch));
   }
   // No Flood Exposure Assessment can be recorded yet (#39), so no Dwelling is assessed.
@@ -203,6 +203,7 @@ export async function rowsOf({ registry, context }: ListReader, members: readonl
         age: summary.age,
         houseNumber: dwelling.houseNumber,
         village: summary.village,
+        subdistrictName: dwelling.subdistrictName,
         location,
         responsibleUnit,
         medicalDeviceDependency: summary.medicalDeviceDependency,

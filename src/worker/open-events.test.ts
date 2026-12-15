@@ -275,6 +275,15 @@ describe("the home an open event's list becomes (#1 story 57, information archit
     expect(await becomesHomeFor(headers)).toBe(false);
   });
 
+  it('leaves the home as it is when the Module cannot tell, and says the list may be incomplete', async () => {
+    setExampleOpenEvents([{ ...OPEN_EVENT, becomesHome: 'unknown' }]);
+
+    expect(await (await openEvents(UNIT_STAFF)).json()).toMatchObject({
+      entries: [{ key: 'event-1', becomesHome: false }],
+      incomplete: true,
+    });
+  });
+
   it('never gives the home to a proposed event', async () => {
     setExampleOpenEvents([{ ...PROPOSED_EVENT, becomesHome: true }]);
 

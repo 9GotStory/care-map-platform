@@ -216,6 +216,7 @@ describe("a row of a Flood Event's list holds what is needed to act (Spec #2 sto
         age: { years: 82, basis: 'date' },
         houseNumber: '28/1',
         village: { code: VILLAGE_1, villageNumber: 1, name: 'บ้านคลองหนึ่ง' },
+        subdistrictName: 'ทดสอบคลอง',
         location: { state: 'verified', latitude: 0.05, longitude: 0.0625, accuracyMeters: 8 },
         responsibleUnit: {
           kind: 'unit',
@@ -794,6 +795,30 @@ describe("when an open event becomes a unit's home (Spec #2 story 13, informatio
 
     expect(await homesFor(UNIT_B)).toEqual({ [eventId]: true });
     expect(await homesFor(UNIT_A)).toEqual({ [eventId]: false });
+  });
+
+  it('stays in the strip when whose people it holds cannot be read, and says so', async () => {
+    const eventId = await declare([VILLAGES[0]]);
+    const DB = new Proxy(env.DB, {
+      get(db, name) {
+        if (name !== 'prepare') return Reflect.get(db, name, db) as unknown;
+        return (sql: string) => {
+          if (sql.includes('registry_person')) throw new Error('unavailable');
+          return db.prepare(sql);
+        };
+      },
+    });
+
+    const response = await createApp(dependencies).request(
+      `${BASE}/api/open-events`,
+      { headers: UNIT_A },
+      { ...env, DB },
+    );
+
+    expect(await response.json()).toMatchObject({
+      entries: [{ key: eventId, name: 'น้ำท่วมสมมติ', becomesHome: false }],
+      incomplete: true,
+    });
   });
 
   it("is nobody's home once it is closed", async () => {
