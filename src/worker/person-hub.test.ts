@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { CURRENT_ADL_CRITERIA } from '@shared/modules/adl-criteria';
 import { createApp, type AppDependencies } from './app';
 import { registryModule } from './modules/registry/manifest';
 import { moveToServiceUnit, seedAccount } from './test/accounts';
@@ -106,6 +107,9 @@ interface PersonPage {
   contactNumberHistory: unknown;
   dwelling: { handle: string };
   residenceHistory: unknown;
+  careNetworkHistory: unknown;
+  deviceHistory: unknown;
+  memberships: unknown;
   primaryCaregiverHistory: unknown;
   noCaregiverHistory: unknown;
   noDeviceHistory: unknown;
@@ -153,6 +157,18 @@ async function handleIn(fullName: string, headers: Record<string, string>) {
   // One page holds every Person this file registers, so absent means not on the list.
   expect(hasMore).toBe(false);
   return people.find((person) => person.fullName === fullName)?.handle;
+}
+
+/** Records an ADL Assessment carried out on the day of `now`. */
+async function assess(handle: string, totalScore: number, now: number) {
+  const body = {
+    totalScore,
+    carriedOutOn: new Date(now).toISOString().slice(0, 10),
+    assessor: { kind: 'account' },
+    dataSource: 'home_visit',
+    criteriaVersion: CURRENT_ADL_CRITERIA.version,
+  };
+  expect((await post(handle, 'adl-assessments', body, UNIT_A, now)).status).toBe(201);
 }
 
 /** A section's parts as `part: state`, to read at a glance. */
@@ -284,6 +300,19 @@ const brokenSink = {
   statementFor: (db: D1Database) => db.prepare('INSERT INTO no_such_audit_table VALUES (1)'),
 };
 const REQUEST = { receivingUnitId: UNIT_B_ID, reason: 'ย้ายไปอยู่กับลูก' };
+
+describe('a Vulnerability Membership is confirmed by each new assessment (#1 story 93)', () => {
+  it('moves on when an assessment finds the same Dependency Level again', async () => {
+    const handle = await register('นางทดสอบ ยืนยันระดับเดิม');
+
+    await assess(handle, 6, LATER);
+
+    expect((await personPage(handle)).sections.memberships!.confirmed).toEqual({
+      at: new Date(LATER).toISOString(),
+      by: BY_UNIT_A,
+    });
+  });
+});
 
 describe('a Transfer is requested from the person page (#1 story 96; #4 story 107)', () => {
   it('lands as a pending request with its reason, and the Primary Responsible Unit stays', async () => {
@@ -579,6 +608,88 @@ describe('each registry section shows its history (#1 story 93; 9GotStory/care-m
     expect(page.noDeviceHistory).toEqual([{ from: '2026-12-02', to: '2026-12-07', recorded }]);
   });
 
+  /** A Dwelling Correction of where the Person lives now, to this house number. */
+  async function correctDwelling(handle: string, houseNumber: string, now = NOW) {
+    const url = `${REGISTRY}/dwellings/${(await personPage(handle)).dwelling.handle}`;
+    const { dwelling } = (await (await read(url, UNIT_A)).json()) as {
+      dwelling: { residentsSeen: string };
+    };
+    return send(
+      `${url}/correction`,
+      UNIT_A,
+      { houseNumber, villageCode: VILLAGE, residentsSeen: dwelling.residentsSeen },
+      at(now),
+    );
+  }
+
+  it('keeps what a Dwelling Correction replaced after the Person moves on, and none made before they moved in', async () => {
+    const housemate = await register('นางทดสอบ อยู่บ้านนี้ก่อน', {
+      dwelling: { houseNumber: '40', villageCode: VILLAGE },
+    });
+    const handle = await register('นางทดสอบ ย้ายเข้าทีหลัง', {
+      dwelling: { houseNumber: '50', villageCode: VILLAGE },
+    });
+    expect((await correctDwelling(housemate, '40/1')).status).toBe(200);
+    expect((await correctDwelling(handle, '50/1')).status).toBe(200);
+    const { dwelling } = await personPage(housemate);
+
+    const moved = await post(
+      handle,
+      'relocation',
+      { dwelling: { handle: dwelling.handle }, effectiveDate: '2026-12-16' },
+      UNIT_A,
+      LATER,
+    );
+    expect(moved.status).toBe(200);
+
+    expect((await personPage(handle)).residenceHistory).toEqual({
+      earlier: [
+        expect.objectContaining({ address: expect.objectContaining({ houseNumber: '50/1' }) }),
+      ],
+      corrections: [
+        {
+          before: expect.objectContaining({ houseNumber: '50' }),
+          recorded: { at: new Date(NOW).toISOString(), by: BY_UNIT_A },
+        },
+      ],
+    });
+  });
+
+  it('keeps a Primary Caregiver period that ended on the day it began', async () => {
+    const handle = await register('นางทดสอบ ผู้ดูแลหลักวันเดียว');
+    await addCaregiver(handle, 'นายสมมุติ หลักวันเดียว', '2026-12-01');
+    const caregiver = await caregiverNamed(handle, 'นายสมมุติ หลักวันเดียว');
+    await post(handle, `caregivers/${caregiver}/primary`);
+
+    // Recorded the day after, as having ended the day they became primary.
+    const body = { effectiveDate: '2026-12-15' };
+    const ended = await post(handle, `caregivers/${caregiver}/end`, body, UNIT_A, LATER);
+    expect(ended.status).toBe(200);
+
+    expect((await personPage(handle)).primaryCaregiverHistory).toEqual([
+      expect.objectContaining({ from: '2026-12-15', to: '2026-12-15' }),
+    ]);
+  });
+
+  it('says who recorded the end of each Caregiver, device and Vulnerability Membership, and who recorded the one in effect', async () => {
+    const handle = await register('นางทดสอบ ใครบันทึกสิ้นสุด');
+    await addCaregiver(handle, 'นายสมมุติ เลิกดูแล', '2026-12-01');
+    await post(handle, 'devices', { device: 'air_mattress', effectiveDate: '2026-12-01' });
+    const page = await personPage(handle);
+    await post(handle, `caregivers/${page.caregivers[0]!.handle}/end`, {}, UNIT_A, LATER);
+    await post(handle, `devices/${page.devices.entries![0]!.handle}/end`, {}, UNIT_A, LATER);
+    await assess(handle, 3, LATER);
+
+    const recorded = { at: new Date(LATER).toISOString(), by: BY_UNIT_A };
+    const after = await personPage(handle);
+    expect(after.careNetworkHistory).toEqual([expect.objectContaining({ recorded })]);
+    expect(after.deviceHistory).toEqual([expect.objectContaining({ recorded })]);
+    expect(after.memberships).toEqual({
+      current: [expect.objectContaining({ vulnerabilityGroup: 'bed_bound', recorded })],
+      earlier: [expect.objectContaining({ vulnerabilityGroup: 'home_bound', recorded })],
+    });
+  });
+
   // Characterization: a later record decides, so a period it dates from before never took effect.
   it('keeps no Primary Caregiver period that a later record dates from before it began', async () => {
     const handle = await register('นางทดสอบ ผู้ดูแลหลักย้อนหลัง');
@@ -591,7 +702,7 @@ describe('each registry section shows its history (#1 story 93; 9GotStory/care-m
     expect((await personPage(handle)).primaryCaregiverHistory).toEqual([]);
   });
 
-  it('shows where the Person lived before and what a correction of the house replaced, with who recorded each', async () => {
+  it('shows where the Person lived before and what a Dwelling Correction replaced, with who recorded each', async () => {
     const handle = await register('นางทดสอบ ย้ายแล้วแก้เลข', {
       dwelling: { houseNumber: '30', villageCode: VILLAGE },
     });
@@ -604,16 +715,7 @@ describe('each registry section shows its history (#1 story 93; 9GotStory/care-m
       LATER,
     );
     expect(moved.status).toBe(200);
-    const house = `${REGISTRY}/dwellings/${(await personPage(handle)).dwelling.handle}`;
-    const { dwelling } = (await (await read(house, UNIT_A)).json()) as {
-      dwelling: { residentsSeen: string };
-    };
-    const corrected = await send(
-      `${house}/correction`,
-      UNIT_A,
-      { houseNumber: '31/1', villageCode: VILLAGE, residentsSeen: dwelling.residentsSeen },
-      at(LATER),
-    );
+    const corrected = await correctDwelling(handle, '31/1', LATER);
     expect(corrected.status).toBe(200);
 
     const recorded = { at: new Date(LATER).toISOString(), by: BY_UNIT_A };

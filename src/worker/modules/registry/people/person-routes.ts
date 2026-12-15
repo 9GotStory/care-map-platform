@@ -15,7 +15,7 @@ import { requirePermission } from '../../../platform/authorization/require-permi
 import type { AppEnv } from '../../../platform/http/app-env';
 import { checkedBody, checkedQuery, refuse, type Refusal } from '../../../platform/http/refusal';
 import { commitChange } from '../../../platform/transactions';
-import { exists } from '../master-data/master-data-repository';
+import { exists, SERVICE_UNIT_NOT_FOUND } from '../master-data/master-data-repository';
 import { PERSON_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
 import { adlRoutes } from './adl-routes';
 import { careNetworkRoutes } from './care-network-routes';
@@ -128,11 +128,7 @@ export const personRoutes = new Hono<AppEnv>()
       if ('refusal' in unit) return refuse(c, ACTION.register, unit.refusal);
       const { serviceUnitId } = unit;
       if (serviceUnitId !== null && !(await exists(c.env.DB, 'service-unit', serviceUnitId))) {
-        return refuse(c, ACTION.register, {
-          code: 'SERVICE_UNIT_NOT_FOUND',
-          message: 'The Service Unit is not in master data',
-          status: 422,
-        });
+        return refuse(c, ACTION.register, SERVICE_UNIT_NOT_FOUND);
       }
       const level = CURRENT_ADL_CRITERIA.levelOf(person.adl.totalScore);
       if (level === 'socially_active') {

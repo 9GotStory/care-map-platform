@@ -6,11 +6,15 @@ import { requirePermission } from '../../../platform/authorization/require-permi
 import type { AppEnv } from '../../../platform/http/app-env';
 import { checkedBody, refuse, type Refusal } from '../../../platform/http/refusal';
 import { commitChange } from '../../../platform/transactions';
-import { exists } from '../master-data/master-data-repository';
+import { exists, SERVICE_UNIT_NOT_FOUND } from '../master-data/master-data-repository';
 import { REGISTRY_PERMISSIONS, TRANSFER_ACTIONS } from '../permissions';
 import { PERSON_NOT_FOUND, personOf, recordedBy, registryAction } from './person-operation';
 import { hasResponsibilityToTransfer } from './transfer';
-import { pendingTransferRequest, transferRequestStatement } from './transfer-repository';
+import {
+  pendingTransferRequest,
+  transferRequestCount,
+  transferRequestStatement,
+} from './transfer-repository';
 
 const REQUEST = registryAction(TRANSFER_ACTIONS.request);
 
@@ -40,12 +44,6 @@ const SAME_UNIT: Refusal = {
   status: 422,
 };
 
-const SERVICE_UNIT_NOT_FOUND: Refusal = {
-  code: 'SERVICE_UNIT_NOT_FOUND',
-  message: 'The Service Unit is not in master data',
-  status: 422,
-};
-
 /**
  * Requesting a Transfer from the person page (#20; #1 story 96): it lands as pending
  * for the District Health Office to decide (#59), and changes no responsibility.
@@ -72,8 +70,7 @@ export const transferRoutes = new Hono<AppEnv>().post(
     if (!(await exists(c.env.DB, 'service-unit', receivingUnitId))) {
       return refused(SERVICE_UNIT_NOT_FOUND);
     }
-    // Their first, as nothing decides a request before #59: numbered so that only one is kept.
-    const sequence = 1;
+    const sequence = (await transferRequestCount(c.env.DB, personId)) + 1;
     await commitChange(c.env.DB, {
       changes: [
         transferRequestStatement(c.env.DB, {

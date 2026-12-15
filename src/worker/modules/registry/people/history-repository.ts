@@ -12,8 +12,9 @@ import {
  * confirmed it (#20; #1 story 93): versions and ended facts, kept and never removed.
  */
 
-/** An ended fact also says when its end was recorded, and by whom. */
-export interface EndRecorded {
+/** When a fact stopped being so, and when that was recorded and by whom; null while it is in effect. */
+export interface Ending {
+  endedFrom: string | null;
   endRecordedAt: string | null;
   endRecordedBy: string | null;
 }
@@ -115,23 +116,29 @@ export async function earlierResidences(
   return results;
 }
 
-/** What each Dwelling Correction replaced at this Dwelling, and who corrected it, the latest first. */
+/**
+ * What each Dwelling Correction replaced at any Dwelling the Person has lived at, and
+ * who corrected it, the latest first. One made before they were recorded there is left
+ * out; one made after they left is kept, as it changes the address their history shows.
+ */
 export async function correctedAddresses(
   db: D1Database,
-  dwellingId: string,
+  personId: string,
 ): Promise<(AddressRow & RecordedRow)[]> {
   const { results } = await db
     .prepare(
       `SELECT ${ADDRESS_COLUMNS}, corrected.recorded_at AS recordedAt,
               corrected.recorded_by AS recordedBy
-         FROM registry_dwelling_address_version a
+         FROM (SELECT dwelling_id, MIN(recorded_at) AS since
+                 FROM registry_residence_version WHERE person_id = ? GROUP BY dwelling_id) lived
+         JOIN registry_dwelling_address_version a ON a.dwelling_id = lived.dwelling_id
          JOIN registry_dwelling_address_version corrected
            ON corrected.dwelling_id = a.dwelling_id AND corrected.version = a.version + 1
          ${ADDRESS_NAMES}
-        WHERE a.dwelling_id = ?
-        ORDER BY a.version DESC`,
+        WHERE corrected.recorded_at >= lived.since
+        ORDER BY corrected.recorded_at DESC, a.version DESC`,
     )
-    .bind(dwellingId)
+    .bind(personId)
     .all<AddressRow & RecordedRow>();
   return results;
 }

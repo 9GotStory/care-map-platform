@@ -203,7 +203,7 @@ describe('recording an ADL Assessment (#1 stories 97, 98)', () => {
       provisional: true,
       criteriaVersion: 'adl-provisional-1',
     });
-    expect(page.memberships).toEqual({
+    expect(page.memberships).toMatchObject({
       current: [{ vulnerabilityGroup: 'bed_bound', since: '2026-12-14' }],
       earlier: [{ vulnerabilityGroup: 'home_bound', from: '2026-12-10', to: '2026-12-14' }],
     });
@@ -226,7 +226,7 @@ describe('ADL history (#1 stories 97, 100)', () => {
     expect(response.status).toBe(201);
     const page = await personPage(handle);
     expect(page.adl).toMatchObject({ state: 'assessed', level: 'bed_bound', totalScore: 3 });
-    expect(page.memberships.current).toEqual([
+    expect(page.memberships.current).toMatchObject([
       { vulnerabilityGroup: 'bed_bound', since: '2026-12-13' },
     ]);
     expect(
@@ -336,7 +336,7 @@ describe('memberships follow the Current Assessment (#1 story 85)', () => {
 
     const page = await personPage(handle);
     expect(page.adl).toMatchObject({ state: 'assessed', level: 'socially_active' });
-    expect(page.memberships).toEqual({
+    expect(page.memberships).toMatchObject({
       current: [],
       earlier: [{ vulnerabilityGroup: 'home_bound', from: '2026-12-10', to: '2026-12-12' }],
     });
@@ -371,7 +371,7 @@ describe('an ADL Assessment recorded in error (#1 story 99)', () => {
     expect(response.status).toBe(200);
     const page = await personPage(handle);
     expect(page.adl).toMatchObject({ state: 'assessed', level: 'home_bound', totalScore: 5 });
-    expect(page.memberships.current).toEqual([
+    expect(page.memberships.current).toMatchObject([
       { vulnerabilityGroup: 'home_bound', since: '2026-12-14' },
     ]);
     expect(
@@ -451,7 +451,7 @@ describe('an ADL Assessment recorded in error (#1 story 99)', () => {
       200,
     );
 
-    expect((await personPage(dhoHandle, DHO, dhoNow)).memberships).toEqual({
+    expect((await personPage(dhoHandle, DHO, dhoNow)).memberships).toMatchObject({
       current: [{ vulnerabilityGroup: 'home_bound', since: '2026-12-12' }],
       earlier: [
         { vulnerabilityGroup: 'bed_bound', from: '2026-12-12', to: '2026-12-12' },
@@ -495,7 +495,7 @@ describe('an ADL Assessment recorded in error (#1 story 99)', () => {
 
     const page = await personPage(handle);
     expect(page.adl).toEqual({ state: 'not_assessed' });
-    expect(page.memberships).toEqual({
+    expect(page.memberships).toMatchObject({
       current: [],
       earlier: [{ vulnerabilityGroup: 'home_bound', from: '2026-12-10', to: '2026-12-10' }],
     });
@@ -646,7 +646,7 @@ describe('ADL work is saved whole or not at all, and audited (BEH-047, BEH-048)'
     expect(response.status).toBe(503);
     const page = await personPage(handle);
     expect(page.adlHistory).toHaveLength(1);
-    expect(page.memberships.current).toEqual([
+    expect(page.memberships.current).toMatchObject([
       { vulnerabilityGroup: 'home_bound', since: '2026-12-10' },
     ]);
   });

@@ -4,14 +4,16 @@ import type {
   RegistrySection,
   SectionPart,
 } from '@shared/schemas/person';
-import type { AdlState, MembershipHistory } from './adl';
+import type { AdlState, MembershipHistory, MembershipVersion } from './adl';
 import type { CareNetworkView, DevicesView } from './care-network-view';
-import type { EndRecorded } from './history-repository';
 import type { PersonDetailsRows, PersonRow, RecordedRow } from './person-repository';
 
 /**
  * What each registry section of the person page says of itself (#20; #1 story 93):
  * which of its parts are recorded, not recorded or unknown, and who last confirmed it.
+ *
+ * This is not completeness, which asks more (Spec #1, Completeness): "no card" is a
+ * recorded answer, and Unassigned a recorded state, that the page still asks to complete.
  */
 
 export interface SectionState {
@@ -41,7 +43,7 @@ export function sectionStates(
   row: PersonRow,
   more: PersonDetailsRows,
   adl: AdlState,
-  memberships: MembershipHistory,
+  memberships: Pick<MembershipHistory<MembershipVersion>, 'current'>,
   care: CareNetworkView,
   devices: DevicesView,
   confirmedIn: (section: RegistrySection) => SectionState['confirmed'],
@@ -115,12 +117,6 @@ export function sectionStates(
 
 /** Everything recorded in each section, ends included: the latest of them last confirmed it. */
 export type SectionRecords = Record<RegistrySection, readonly (RecordedRow | null | undefined)[]>;
-
-/** An ended fact's end as a record of its own; nothing while it is in effect. */
-export const endRecordOf = (fact: EndRecorded): RecordedRow | null =>
-  fact.endRecordedAt === null || fact.endRecordedBy === null
-    ? null
-    : { recordedAt: fact.endRecordedAt, recordedBy: fact.endRecordedBy };
 
 /** The record made last, if any was. */
 export function lastConfirmed(records: SectionRecords[RegistrySection]): RecordedRow | null {

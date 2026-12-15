@@ -1,16 +1,15 @@
 import type { MedicalDevice } from '@shared/schemas/medical-device';
 import type { RecordedFact } from './fact-repository';
-import type { EndRecorded } from './history-repository';
+import type { Ending } from './history-repository';
 
 /**
  * The registry's Medical Device Dependency entries (#16): as recorded, and the
  * rows each named operation writes. Every table is append-only.
  */
 
-export interface DeviceRow extends RecordedFact, EndRecorded {
+export interface DeviceRow extends RecordedFact, Ending {
   entryId: string;
   device: MedicalDevice;
-  endedFrom: string | null;
 }
 
 /** Every device entry of the Person, the one that began first first. */

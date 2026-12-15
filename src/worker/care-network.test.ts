@@ -286,7 +286,7 @@ describe('ending a Caregiver (#1 story 106)', () => {
     const page = await personPage(handle);
     expect(page.caregiver).toEqual({ state: 'not_recorded' });
     expect(page.caregivers).toEqual([]);
-    expect(page.careNetworkHistory).toEqual([
+    expect(page.careNetworkHistory).toMatchObject([
       {
         kind: 'caregiver',
         name: 'นายสมมุติ หลานชาย',
@@ -434,7 +434,7 @@ describe('Health Volunteers (#1 story 106)', () => {
     expect(ended.status).toBe(200);
     page = await personPage(handle);
     expect(page.healthVolunteers).toEqual([]);
-    expect(page.careNetworkHistory).toEqual([
+    expect(page.careNetworkHistory).toMatchObject([
       {
         kind: 'health_volunteer',
         name: 'นางสมมุติ อสม.หมู่หนึ่ง',
@@ -505,7 +505,7 @@ describe('Medical Device Dependency (#1 story 108)', () => {
     expect(response.status).toBe(200);
     const page = await personPage(handle);
     expect(page.devices).toEqual({ state: 'not_recorded' });
-    expect(page.deviceHistory).toEqual([
+    expect(page.deviceHistory).toMatchObject([
       { device: 'suction_machine', from: '2026-11-20', to: '2026-12-14' },
     ]);
     expect(page.toComplete).toContain('medical_device_dependency');

@@ -8,7 +8,7 @@ import { requirePermission } from '../../../platform/authorization/require-permi
 import type { AppEnv } from '../../../platform/http/app-env';
 import { checkedBody, checkedQuery, refuse } from '../../../platform/http/refusal';
 import { commitChange, type ExpectedRefusal } from '../../../platform/transactions';
-import { exists } from '../master-data/master-data-repository';
+import { exists, SERVICE_UNIT_NOT_FOUND } from '../master-data/master-data-repository';
 import { QUEUE_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
 import {
   assignmentStatement,
@@ -161,12 +161,7 @@ export const workQueueRoutes = new Hono<AppEnv>()
       const recorded = { at: new Date(c.var.now()).toISOString(), by: c.var.account.userId };
       // Only a Service Unit in master data: the District Health Office is never one (ADR-0007).
       if (!(await exists(c.env.DB, 'service-unit', serviceUnitId))) {
-        return refuse(c, ACTION.assignUnit, {
-          code: 'SERVICE_UNIT_NOT_FOUND',
-          message: 'The Service Unit is not in master data',
-          status: 422,
-          target: personId,
-        });
+        return refuse(c, ACTION.assignUnit, { ...SERVICE_UNIT_NOT_FOUND, target: personId });
       }
       const version = standing.careVersion + 1;
       await commitChange(c.env.DB, {

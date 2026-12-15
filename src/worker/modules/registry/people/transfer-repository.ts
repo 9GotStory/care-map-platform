@@ -6,7 +6,6 @@ import { latest, type RecordedRow } from './person-repository';
  */
 
 export interface TransferRequestRow extends RecordedRow {
-  sequence: number;
   requestingUnitId: string;
   requestingUnitName: string;
   receivingUnitId: string;
@@ -25,7 +24,7 @@ export async function pendingTransferRequest(
      AND ${latest('registry_service_unit_version', alias, 'service_unit_id')}`;
   return db
     .prepare(
-      `SELECT t.sequence, t.requesting_service_unit_id AS requestingUnitId,
+      `SELECT t.requesting_service_unit_id AS requestingUnitId,
               asking.name AS requestingUnitName,
               t.receiving_service_unit_id AS receivingUnitId, receiving.name AS receivingUnitName,
               t.reason, t.requested_at AS recordedAt, t.requested_by AS recordedBy
@@ -37,6 +36,15 @@ export async function pendingTransferRequest(
     )
     .bind(personId)
     .first<TransferRequestRow>();
+}
+
+/** How many Transfers were ever requested for the Person, decided or not: the next takes the next number. */
+export async function transferRequestCount(db: D1Database, personId: string): Promise<number> {
+  const row = await db
+    .prepare('SELECT COUNT(*) AS n FROM registry_transfer_request WHERE person_id = ?')
+    .bind(personId)
+    .first<{ n: number }>();
+  return row?.n ?? 0;
 }
 
 export function transferRequestStatement(

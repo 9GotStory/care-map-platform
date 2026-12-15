@@ -18,6 +18,7 @@ import {
 import { contactNumbersFor } from './contact-number-repository';
 import { deviceEntries } from './device-repository';
 import { coResidentsOf } from './dwelling-repository';
+import { endingOf } from './history';
 import {
   correctedAddresses,
   earlierResidences,
@@ -34,7 +35,7 @@ import {
   type PersonRow,
   type RecordedRow,
 } from './person-repository';
-import { endRecordOf, lastConfirmed, sectionStates, type SectionRecords } from './section-states';
+import { lastConfirmed, sectionStates, type SectionRecords } from './section-states';
 import { stampOf } from './stamp';
 import { supportingUnits, type SupportingUnitRow } from './supporting-unit-repository';
 import { mayRequestTransfer } from './transfer';
@@ -66,12 +67,12 @@ function supportingUnitsView(rows: readonly SupportingUnitRow[], names: Map<stri
   return {
     current: rows.filter((entry) => entry.endedFrom === null).map(unit),
     earlier: rows.flatMap((entry) => {
-      const end = endRecordOf(entry);
-      if (entry.endedFrom === null || end === null) return [];
+      const end = endingOf(entry);
+      if (end === null) return [];
       return [
         {
           ...unit(entry),
-          to: thaiDateOf(entry.endedFrom),
+          to: thaiDateOf(end.effectiveFrom),
           ended: stampOf(end, names),
         },
       ];
@@ -190,7 +191,7 @@ function detailsView(
   dwellingHandle: string | null,
   adl: {
     history: readonly (HistoryRow & { handle: string; canMarkInError: boolean })[];
-    memberships: readonly MembershipVersion[];
+    memberships: readonly (MembershipVersion & RecordedRow)[];
   },
   care: CareNetworkView,
   devices: DevicesView,
@@ -208,7 +209,16 @@ function detailsView(
     // Not Assessed, Assessment Unknown or a confirmed result: never one passed off as another.
     adl: current,
     // Bed-bound and Home-bound, as the Current Assessment began and ended them.
-    memberships,
+    memberships: {
+      current: memberships.current.map(({ begunBy, ...membership }) => ({
+        ...membership,
+        recorded: stampOf(begunBy, names),
+      })),
+      earlier: memberships.earlier.map(({ endedBy, ...membership }) => ({
+        ...membership,
+        recorded: stampOf(endedBy, names),
+      })),
+    },
     // Every ADL Assessment, the one carried out last first: none is ever edited or removed.
     adlHistory: adl.history.map((entry) => {
       const result = adlStateOf(entry);
@@ -341,9 +351,7 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
     })),
   ];
   const residences = await earlierResidences(c.env.DB, row.personId);
-  const corrections = more.dwelling
-    ? await correctedAddresses(c.env.DB, more.dwelling.dwellingId)
-    : [];
+  const corrections = await correctedAddresses(c.env.DB, row.personId);
   const supporting = await supportingUnits(c.env.DB, row.personId);
   const records: SectionRecords = {
     identity: [
@@ -360,7 +368,7 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
     ],
     care_network: [
       ...members,
-      ...members.map(endRecordOf),
+      ...members.map(endingOf),
       ...primary,
       ...noCaregiver,
       ...ownRecordNumbers.filter((entry) => entry.memberId !== null),
@@ -369,14 +377,15 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
       ...adl.history,
       ...adl.history.map(errorRecordOf),
       ...devices,
-      ...devices.map(endRecordOf),
+      ...devices.map(endingOf),
       ...noDevice,
     ],
-    memberships: adl.memberships,
+    // A new Current Assessment confirms them, also when it changes none.
+    memberships: [...adl.memberships, more.assessment],
     responsible_units: [
       { recordedAt: row.careRecordedAt, recordedBy: row.careRecordedBy },
       ...supporting,
-      ...supporting.map(endRecordOf),
+      ...supporting.map(endingOf),
     ],
   };
   const transfer = await pendingTransferRequest(c.env.DB, row.personId);
@@ -428,7 +437,7 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
     // Whether the page offers the Transfer request to this reader (#20); the server decides again.
     canRequestTransfer: mayRequestTransfer(c.var.account, row, transfer !== null),
     supportingUnits: supportingUnitsView(supporting, names),
-    // Where the Person lived before, and what each correction of this Dwelling replaced.
+    // Where the Person lived before, and what each Dwelling Correction replaced.
     residenceHistory: {
       earlier: residences.map((entry) => ({
         address: addressView(entry),

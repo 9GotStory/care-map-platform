@@ -3,7 +3,7 @@ import type { ContactNumberRow } from './contact-number-repository';
 import type { DeviceRow } from './device-repository';
 import type { NoneFactRow } from './fact-repository';
 import { factStateOf } from './fact-state';
-import { pastNonePeriods, pastPrimaryPeriods, type PastPeriod } from './history';
+import { endingOf, pastNonePeriods, pastPrimaryPeriods, type PastPeriod } from './history';
 import type { PrimaryCaregiverRow } from './history-repository';
 import { thaiDateOf } from './person-age';
 import { stampOf } from './stamp';
@@ -113,19 +113,20 @@ export function careNetworkView(
         recorded: stampOf(member, names),
       })),
     // Who was in the Care Network before, and from when to when: kept, never removed.
-    careNetworkHistory: members.flatMap((member) =>
-      member.endedFrom === null
-        ? []
-        : [
-            {
-              kind: member.kind,
-              name: member.name,
-              ...(member.role !== null && { role: member.role }),
-              from: thaiDateOf(member.effectiveFrom),
-              to: thaiDateOf(member.endedFrom),
-            },
-          ],
-    ),
+    careNetworkHistory: members.flatMap((member) => {
+      const end = endingOf(member);
+      if (end === null) return [];
+      return [
+        {
+          kind: member.kind,
+          name: member.name,
+          ...(member.role !== null && { role: member.role }),
+          from: thaiDateOf(member.effectiveFrom),
+          to: thaiDateOf(end.effectiveFrom),
+          recorded: stampOf(end, names),
+        },
+      ];
+    }),
     // Who was Primary Caregiver, and when No Caregiver stood, before (#182).
     primaryCaregiverHistory: pastPrimaryPeriods(primaryVersions, members).map((period) => ({
       name: members.find((member) => member.memberId === period.memberId)?.name ?? null,
@@ -168,17 +169,18 @@ export function devicesView(
             }
           : { state: 'not_recorded' as const },
     // What the Person relied on before, from when to when: kept, never removed.
-    deviceHistory: entries.flatMap((entry) =>
-      entry.endedFrom === null
-        ? []
-        : [
-            {
-              device: entry.device,
-              from: thaiDateOf(entry.effectiveFrom),
-              to: thaiDateOf(entry.endedFrom),
-            },
-          ],
-    ),
+    deviceHistory: entries.flatMap((entry) => {
+      const end = endingOf(entry);
+      if (end === null) return [];
+      return [
+        {
+          device: entry.device,
+          from: thaiDateOf(entry.effectiveFrom),
+          to: thaiDateOf(end.effectiveFrom),
+          recorded: stampOf(end, names),
+        },
+      ];
+    }),
     // When No Device stood before (#182).
     noDeviceHistory: pastNonePeriods(noDeviceVersions).map((p) => periodView(p, names)),
   };

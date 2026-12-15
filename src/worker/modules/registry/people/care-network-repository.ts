@@ -1,6 +1,6 @@
 import type { CaregiverRole } from '@shared/schemas/care-network';
 import type { NoneFactRow, RecordedFact } from './fact-repository';
-import type { EndRecorded } from './history-repository';
+import type { Ending } from './history-repository';
 import type { OrganizationScope } from '../../../platform/authorization/authorization';
 import { CURRENT_FACTS, inBatch, latest, personIdsInScope } from './person-repository';
 
@@ -10,14 +10,13 @@ import { CURRENT_FACTS, inBatch, latest, personIdsInScope } from './person-repos
  */
 
 /** One member of a Person's Care Network, as recorded, with when it ended if it has. */
-export interface MemberRow extends RecordedFact, EndRecorded {
+export interface MemberRow extends RecordedFact, Ending {
   memberId: string;
   kind: 'caregiver' | 'health_volunteer';
   role: CaregiverRole | null;
   /** The name as written, or for a linked Caregiver the name their Person now has. */
   name: string;
   linkedPersonId: string | null;
-  endedFrom: string | null;
 }
 
 /** Every member of the Person's Care Network, the one who joined first first. */
@@ -91,16 +90,14 @@ export function memberStatement(db: D1Database, m: NewMember): D1PreparedStateme
 export async function latestPrimaryCaregiver(
   db: D1Database,
   personId: string,
-): Promise<(RecordedFact & { version: number; memberId: string }) | null> {
+): Promise<{ version: number; memberId: string } | null> {
   return db
     .prepare(
-      `SELECT version, member_id AS memberId, effective_from AS effectiveFrom,
-              recorded_at AS recordedAt, recorded_by AS recordedBy
-         FROM registry_primary_caregiver_version
+      `SELECT version, member_id AS memberId FROM registry_primary_caregiver_version
         WHERE person_id = ? ORDER BY version DESC LIMIT 1`,
     )
     .bind(personId)
-    .first<RecordedFact & { version: number; memberId: string }>();
+    .first<{ version: number; memberId: string }>();
 }
 
 export function primaryCaregiverStatement(

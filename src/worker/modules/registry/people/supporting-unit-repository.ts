@@ -1,5 +1,5 @@
 import type { RecordedFact } from './fact-repository';
-import type { EndRecorded } from './history-repository';
+import type { Ending } from './history-repository';
 import { latest } from './person-repository';
 
 /**
@@ -7,10 +7,9 @@ import { latest } from './person-repository';
  * and no query that decides who reaches a Person reads them (ADR-0009).
  */
 
-export interface SupportingUnitRow extends RecordedFact, EndRecorded {
+export interface SupportingUnitRow extends RecordedFact, Ending {
   serviceUnitId: string;
   name: string;
-  endedFrom: string | null;
 }
 
 /** Every unit that supports or supported the Person, the one that began last first. */

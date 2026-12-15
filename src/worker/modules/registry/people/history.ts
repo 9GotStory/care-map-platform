@@ -1,6 +1,7 @@
 import type { MemberRow } from './care-network-repository';
 import type { NoneFactRow, RecordedFact } from './fact-repository';
-import type { PrimaryCaregiverRow } from './history-repository';
+import type { Ending, PrimaryCaregiverRow } from './history-repository';
+import { thaiDateOf } from './person-age';
 import type { RecordedRow } from './person-repository';
 
 /**
@@ -13,6 +14,16 @@ export interface PastPeriod {
   to: string;
   endedBy: RecordedRow;
 }
+
+/** How an ended fact ended, as a record of its own; null while it is in effect. */
+export const endingOf = (fact: Ending): RecordedFact | null =>
+  fact.endedFrom === null || fact.endRecordedAt === null || fact.endRecordedBy === null
+    ? null
+    : {
+        effectiveFrom: fact.endedFrom,
+        recordedAt: fact.endRecordedAt,
+        recordedBy: fact.endRecordedBy,
+      };
 
 const newestFirst = (a: PastPeriod, b: PastPeriod) =>
   b.to.localeCompare(a.to) || b.from.localeCompare(a.from);
@@ -30,15 +41,13 @@ export function pastPrimaryPeriods(
     .flatMap((version, index) => {
       const member = members.find((m) => m.memberId === version.memberId);
       const ends: RecordedFact[] = versions.slice(index + 1);
-      if (member && member.endedFrom !== null && member.endRecordedAt && member.endRecordedBy) {
-        ends.push({
-          effectiveFrom: member.endedFrom,
-          recordedAt: member.endRecordedAt,
-          recordedBy: member.endRecordedBy,
-        });
-      }
+      const left = member ? endingOf(member) : null;
+      if (left) ends.push(left);
       const [end] = ends.sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom));
-      if (end === undefined || end.effectiveFrom < version.effectiveFrom) return [];
+      // By day, as each is dated: one recorded today begins at this hour, one dated back at midnight.
+      if (end === undefined || thaiDateOf(end.effectiveFrom) < thaiDateOf(version.effectiveFrom)) {
+        return [];
+      }
       return [
         {
           memberId: version.memberId,

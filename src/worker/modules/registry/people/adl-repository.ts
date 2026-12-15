@@ -1,4 +1,5 @@
 import type { StoredAdlDataSource } from '@shared/schemas/adl';
+import type { RecordedRow } from './person-repository';
 import type { MembershipChange, MembershipVersion, ScoredAssessment } from './adl';
 
 /**
@@ -87,7 +88,7 @@ export async function assessmentHistory(db: D1Database, personId: string): Promi
 export async function membershipVersions(
   db: D1Database,
   personId: string,
-): Promise<(MembershipVersion & { recordedAt: string; recordedBy: string })[]> {
+): Promise<(MembershipVersion & RecordedRow)[]> {
   const { results } = await db
     .prepare(
       `SELECT vulnerability_group AS vulnerabilityGroup, version, state,
@@ -97,7 +98,7 @@ export async function membershipVersions(
         ORDER BY vulnerability_group, version`,
     )
     .bind(personId)
-    .all<MembershipVersion & { recordedAt: string; recordedBy: string }>();
+    .all<MembershipVersion & RecordedRow>();
   return results;
 }
 
