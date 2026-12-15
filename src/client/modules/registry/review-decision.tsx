@@ -197,11 +197,12 @@ function ItemCorrection({
   const optionsRead = usePageRead(options);
   const heading = useRef<HTMLHeadingElement>(null);
   // A form opened in place of its button takes the keyboard (as the Unassigned queue's does).
-  // It goes to the top of the view, so that on a phone the first field shows with it.
+  useEffect(() => heading.current?.focus({ preventScroll: true }), []);
+  // Once it is there to scroll to, it goes to the top, so that on a phone its first field shows.
+  const ready = house.data !== undefined && options.data !== undefined;
   useEffect(() => {
-    heading.current?.focus({ preventScroll: true });
-    heading.current?.scrollIntoView?.({ block: 'start' });
-  }, []);
+    if (ready) heading.current?.scrollIntoView?.({ block: 'start' });
+  }, [ready]);
   return (
     <div className="space-y-3">
       <h3
