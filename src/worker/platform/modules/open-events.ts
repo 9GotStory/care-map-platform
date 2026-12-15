@@ -47,6 +47,8 @@ export interface ViewerReach {
 export interface OpenEventSource {
   db: D1Database;
   viewer: OpenEventViewer;
+  /** Whether the viewer's home is one an event may become; when not, there is no need to work it out. */
+  homeGivesWay: boolean;
   /**
    * The viewer's reach for one of the Module's own actions, decided by the central service
    * as it would be for a page; undefined when the viewer may not do it.
@@ -95,6 +97,7 @@ export async function collectOpenEvents(
       events = await manifest.openEvents({
         db: request.db,
         viewer: { roles: account.roles },
+        homeGivesWay,
         reachFor(action, fields) {
           const { permissions } = manifest;
           const decision = authorize(account, { permissions, action, fields });

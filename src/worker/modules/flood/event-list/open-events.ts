@@ -1,5 +1,4 @@
 import { FLOOD_SECTION_PATH } from '@shared/modules/flood';
-import { homeRoleOf } from '@shared/schemas/access';
 import type { OpenEvent, OpenEventSource } from '../../../platform/modules/open-events';
 import { registryContractFrom } from '../../registry/public-contract';
 import { listOpenFloodEvents } from '../events/event-repository';
@@ -26,11 +25,10 @@ export async function openFloodEvents(source: OpenEventSource): Promise<OpenEven
 }
 
 async function holdsUnitsPeople(
-  { db, viewer, reachFor }: OpenEventSource,
+  { db, homeGivesWay, reachFor }: OpenEventSource,
   event: ListedEvent,
 ): Promise<boolean> {
-  // Only a unit's people list gives way to an event, so nobody else's reach is read.
-  if (homeRoleOf(viewer.roles) !== 'service_unit_staff') return false;
+  if (!homeGivesWay) return false;
   const reach = reachFor(FLOOD_ACTIONS.viewList, HOLDS_FIELDS);
   if (!reach) return false;
   const registry = registryContractFrom(reach.contracts);

@@ -8,7 +8,7 @@ import {
   type PersonDwelling,
   type RegistryContract,
 } from '../../registry/public-contract';
-import { CURRENT_ENROLLMENT_CRITERIA } from '../enrollment/enrollment-criteria';
+import { isFloodEligible } from '../enrollment/enrollment-criteria';
 import { emergencyEnrolledIn, enrolledAmong } from '../enrollment/enrollment-repository';
 import { personsInArea } from '../events/area-persons';
 
@@ -58,7 +58,7 @@ async function membersAmong(
     const membership = memberships.get(personId);
     const dependency = dependencies.get(personId);
     if (!membership || !dependency) return [];
-    const eligible = CURRENT_ENROLLMENT_CRITERIA.isEligible({ ...membership, ...dependency });
+    const eligible = isFloodEligible({ ...membership, ...dependency });
     const enrollment = emergency.has(personId)
       ? 'emergency'
       : enrolled.has(personId)
