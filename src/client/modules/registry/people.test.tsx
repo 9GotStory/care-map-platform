@@ -102,6 +102,14 @@ const PERSON = {
     health: RECORDED,
     responsibleUnit: RECORDED,
   },
+  coResidents: [],
+  contactNumbers: [],
+  caregiver: { state: 'not_recorded' },
+  caregivers: [],
+  healthVolunteers: [],
+  careNetworkHistory: [],
+  devices: { state: 'not_recorded' },
+  deviceHistory: [],
   toComplete: ['national_id', 'dwelling_location', 'caregiver', 'medical_device_dependency'],
   careHistory: [
     {

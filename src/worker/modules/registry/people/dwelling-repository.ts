@@ -133,3 +133,26 @@ export async function dwellingDetails(
     livingIds: living.map((resident) => resident.personId),
   };
 }
+
+/**
+ * The other Persons in scope who live at this Dwelling now (#16): those a
+ * Caregiver may be linked to without retyping them, by name.
+ */
+export async function coResidentsOf(
+  db: D1Database,
+  scope: OrganizationScope,
+  dwellingId: string,
+  personId: string,
+): Promise<{ personId: string; fullName: string }[]> {
+  const condition = inScope(scope);
+  const { results } = await db
+    .prepare(
+      `SELECT p.person_id AS personId, i.full_name AS fullName
+         FROM registry_person p ${CURRENT_FACTS} ${PRIMARY_DWELLING}
+        WHERE a.dwelling_id = ? AND ${LIVES_THERE_NOW} AND p.person_id <> ? AND ${condition.sql}
+        ORDER BY i.full_name, p.person_id`,
+    )
+    .bind(dwellingId, personId, ...condition.binds)
+    .all<{ personId: string; fullName: string }>();
+  return results;
+}

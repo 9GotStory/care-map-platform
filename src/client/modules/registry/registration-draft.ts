@@ -84,7 +84,7 @@ export interface Problem {
 }
 
 export const NOT_ENTERED = 'ยังไม่ได้กรอก';
-const NOT_CHOSEN = 'ยังไม่ได้เลือก';
+export const NOT_CHOSEN = 'ยังไม่ได้เลือก';
 
 const isBlank = (draft: DateDraft) => !draft.day && !draft.month && !draft.year;
 

@@ -15,7 +15,13 @@ const NONCE_BYTES = 12;
 const TAG_BYTES = 16;
 
 /** The kinds of thing a handle stands for. */
-export type HandleKind = 'person' | 'dwelling' | 'adl-assessment';
+export type HandleKind =
+  | 'person'
+  | 'dwelling'
+  | 'adl-assessment'
+  | 'care-network-member'
+  | 'device-dependency'
+  | 'contact-number';
 
 export class Handles {
   #key: Promise<CryptoKey> | undefined;

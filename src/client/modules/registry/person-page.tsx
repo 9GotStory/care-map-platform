@@ -25,6 +25,9 @@ import {
 } from './people-labels';
 import { LocationText } from './location-text';
 import { AdlHistory, MembershipsSection } from './adl-sections';
+import { CareNetworkSection } from './care-network-sections';
+import { ContactNumbers } from './contact-numbers';
+import { DeviceDependency } from './device-dependency';
 import { Missing, Section } from './person-section';
 import { personQueryOptions, type PersonView } from './people-queries';
 
@@ -68,7 +71,8 @@ type Saved =
   | { kind: 'registered' }
   | { kind: 'relocated' }
   | { kind: 'corrected'; residents: number }
-  | { kind: 'assessed' };
+  | { kind: 'assessed' }
+  | { kind: 'caregiverAdded' };
 
 function savedOf(state: unknown): Saved | null {
   const said = state as {
@@ -76,10 +80,12 @@ function savedOf(state: unknown): Saved | null {
     relocated?: boolean;
     correctedFor?: number;
     assessed?: boolean;
+    caregiverAdded?: boolean;
   } | null;
   if (said?.registered === true) return { kind: 'registered' };
   if (said?.relocated === true) return { kind: 'relocated' };
   if (said?.assessed === true) return { kind: 'assessed' };
+  if (said?.caregiverAdded === true) return { kind: 'caregiverAdded' };
   if (typeof said?.correctedFor === 'number') {
     return { kind: 'corrected', residents: said.correctedFor };
   }
@@ -123,6 +129,8 @@ function PersonHub({
                     : 'ยังไม่มีผลการประเมินที่ใช้ได้'}
                 </span>
               </>
+            ) : saved.kind === 'caregiverAdded' ? (
+              <strong>เพิ่มผู้ดูแลแล้ว</strong>
             ) : saved.kind === 'corrected' ? (
               <>
                 <strong>แก้ไขข้อมูลหลังคาเรือนแล้ว</strong>
@@ -178,6 +186,7 @@ function PersonHub({
               {RECORDED_AGE_SOURCE_LABEL[person.recordedAge.source]}
             </p>
           )}
+          <ContactNumbers handle={handle} person={person} />
         </Section>
         <Section title="เลขประจำตัวประชาชน" recorded={person.recorded.nationalId}>
           {person.nationalId ? (
@@ -230,9 +239,7 @@ function PersonHub({
             </p>
           )}
         </Section>
-        <Section title="เครือข่ายผู้ดูแล">
-          <Missing>ผู้ดูแลยังไม่บันทึก</Missing>
-        </Section>
+        <CareNetworkSection handle={handle} person={person} />
         <Section
           title="สุขภาพ"
           recorded={person.recorded.health}
@@ -264,7 +271,7 @@ function PersonHub({
             <DataQualityTag>ยังไม่ได้ประเมิน ADL</DataQualityTag>
           )}
           <AdlHistory handle={handle} history={person.adlHistory} />
-          <Missing>อุปกรณ์การแพทย์ยังไม่บันทึก</Missing>
+          <DeviceDependency handle={handle} person={person} />
         </Section>
         <MembershipsSection memberships={person.memberships} />
         <Section title="หน่วยบริการหลักที่รับผิดชอบ" recorded={person.recorded.responsibleUnit}>

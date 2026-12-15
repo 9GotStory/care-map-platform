@@ -13,8 +13,11 @@ import type { SignedInAccount } from '../accounts/account-repository';
 export type OrganizationScope =
   { kind: 'geographic-scope' } | { kind: 'service-units'; serviceUnitIds: readonly string[] };
 
-/** The parts of a record whose access is decided field by field. */
-export type ProtectedField = 'identity' | 'residence' | 'care' | 'health';
+/**
+ * The parts of a record whose access is decided field by field. Contact numbers
+ * are their own field (#1, Authorization service; #16).
+ */
+export type ProtectedField = 'identity' | 'residence' | 'care' | 'health' | 'contact';
 
 /** A Module's permissions (ADR-0015): its actions, in its own namespace, and who holds each. */
 export interface ModulePermissions {
@@ -78,8 +81,8 @@ function personsReachedBy(assignment: RoleAssignment): OrganizationScope | undef
 
 /** The fields each role may see of a Person it reaches. The full identifier waits for #13. */
 const FIELDS_BY_ROLE: Record<Role, readonly ProtectedField[]> = {
-  service_unit_staff: ['identity', 'residence', 'care', 'health'],
-  district_health_office_staff: ['identity', 'residence', 'care', 'health'],
+  service_unit_staff: ['identity', 'residence', 'care', 'health', 'contact'],
+  district_health_office_staff: ['identity', 'residence', 'care', 'health', 'contact'],
   system_administrator: [],
 };
 

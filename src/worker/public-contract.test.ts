@@ -233,8 +233,8 @@ describe('Person exists and is in an allowed state, through the Public Contract 
 });
 
 describe('what a Feature Module reads of a Person through the Public Contract (#24)', () => {
-  // Product Owner, 2026-12-14: what the registry already holds; devices and contacts join with #16.
-  it('gives a Person summary: the name, age, village, Dependency Level and both statuses', async () => {
+  // Product Owner, 2026-12-14: what the registry already holds; devices joined with #16.
+  it('gives a Person summary: the name, age, village, Dependency Level, devices and both statuses', async () => {
     const handle = await register(UNIT_A, 'นางสมมติ สรุปหนึ่ง');
 
     expect(await batch('summaries', UNIT_A, [handle])).toEqual([
@@ -246,9 +246,34 @@ describe('what a Feature Module reads of a Person through the Public Contract (#
         village: { code: VILLAGE, villageNumber: 1, name: 'บ้านสัญญา' },
         // ADL total score 3 under the provisional criteria, never shown as settled (OI-24).
         adl: { state: 'assessed', level: 'bed_bound', provisional: true },
+        // Nothing recorded yet is never passed off as no device (#16).
+        medicalDeviceDependency: { state: 'not_recorded' },
         registrationStatus: 'active',
         vitalStatus: 'alive',
       },
+    ]);
+  });
+
+  it('gives the devices in effect, or No Device, each told apart from not recorded (#16)', async () => {
+    const relying = await register(UNIT_A, 'นางสมมติ สรุปใช้อุปกรณ์');
+    const none = await register(UNIT_A, 'นายสมมติ สรุปไม่ใช้อุปกรณ์');
+    for (const device of ['oxygen_concentrator', 'air_mattress']) {
+      const added = await send('POST', `${REGISTRY}/people/${relying}/devices`, UNIT_A, { device });
+      expect(added.status).toBe(201);
+    }
+    expect((await send('POST', `${REGISTRY}/people/${none}/no-device`, UNIT_A, {})).status).toBe(
+      201,
+    );
+
+    expect(await batch('summaries', UNIT_A, [relying, none])).toEqual([
+      expect.objectContaining({
+        handle: relying,
+        medicalDeviceDependency: {
+          state: 'recorded',
+          devices: ['oxygen_concentrator', 'air_mattress'],
+        },
+      }),
+      expect.objectContaining({ handle: none, medicalDeviceDependency: { state: 'none' } }),
     ]);
   });
 
@@ -267,6 +292,95 @@ describe('what a Feature Module reads of a Person through the Public Contract (#
 
     expect(await batch('summaries', UNIT_A, [handle])).toEqual([
       expect.objectContaining({ handle, adl: { state: 'not_assessed' } }),
+    ]);
+  });
+
+  it("gives Care Network contact: the Person's numbers and the Primary Caregiver's, or No Caregiver (#16)", async () => {
+    const cared = await register(UNIT_A, 'นางสมมติ ติดต่อผู้ดูแล');
+    const alone = await register(UNIT_A, 'นายสมมติ ติดต่อไม่มีผู้ดูแล');
+    const people = `${REGISTRY}/people`;
+    expect(
+      (
+        await send('POST', `${people}/${cared}/caregivers`, UNIT_A, {
+          who: { name: 'นางสาวสมมติ ลูกสาวติดต่อ' },
+          role: 'child',
+          primary: true,
+        })
+      ).status,
+    ).toBe(201);
+    const page = await read(`${people}/${cared}`, UNIT_A);
+    const { caregivers } = ((await page.json()) as { person: { caregivers: { handle: string }[] } })
+      .person;
+    for (const body of [
+      { owner: { kind: 'person' }, number: '0810000024' },
+      { owner: { kind: 'member', handle: caregivers[0]!.handle }, number: '0820000024' },
+    ]) {
+      expect((await send('POST', `${people}/${cared}/contact-numbers`, UNIT_A, body)).status).toBe(
+        201,
+      );
+    }
+    expect((await send('POST', `${people}/${alone}/no-caregiver`, UNIT_A, {})).status).toBe(201);
+
+    expect(await batch('care-network-contact', UNIT_A, [cared, alone])).toEqual([
+      {
+        handle: cared,
+        contactNumbers: ['0810000024'],
+        caregiver: { state: 'recorded' },
+        primaryCaregiver: {
+          name: 'นางสาวสมมติ ลูกสาวติดต่อ',
+          role: 'child',
+          contactNumbers: ['0820000024'],
+        },
+      },
+      {
+        handle: alone,
+        contactNumbers: [],
+        caregiver: { state: 'no_caregiver' },
+        primaryCaregiver: null,
+      },
+    ]);
+  });
+
+  it("gives a linked Primary Caregiver's own numbers only to a caller who may reach that Person (#16)", async () => {
+    const people = `${REGISTRY}/people`;
+    const mother = await register(DHO, 'นางสมมติ แม่ติดต่อข้ามหน่วย', {
+      kind: 'unit',
+      serviceUnitId: UNIT_A_ID,
+    });
+    const son = await register(DHO, 'นายสมมติ ลูกติดต่อข้ามหน่วย', {
+      kind: 'unit',
+      serviceUnitId: UNIT_B_ID,
+    });
+    expect(
+      (
+        await send('POST', `${people}/${mother}/caregivers`, DHO, {
+          who: { person: son },
+          role: 'child',
+          primary: true,
+        })
+      ).status,
+    ).toBe(201);
+    expect(
+      (
+        await send('POST', `${people}/${son}/contact-numbers`, DHO, {
+          owner: { kind: 'person' },
+          number: '0870000024',
+        })
+      ).status,
+    ).toBe(201);
+    const list = (await (await read(people, UNIT_A)).json()) as {
+      people: { handle: string; fullName: string }[];
+    };
+    const mine = list.people.find((p) => p.fullName === 'นางสมมติ แม่ติดต่อข้ามหน่วย')!.handle;
+
+    expect(await batch('care-network-contact', UNIT_A, [mine])).toEqual([
+      expect.objectContaining({
+        primaryCaregiver: {
+          name: 'นายสมมติ ลูกติดต่อข้ามหน่วย',
+          role: 'child',
+          contactNumbers: [],
+        },
+      }),
     ]);
   });
 
@@ -379,6 +493,7 @@ const BATCHED = [
   'responsible-units',
   'memberships',
   'statuses',
+  'care-network-contact',
 ] as const;
 
 describe('every batched query leaves out a Person outside the scope (BEH-002, #24 Q3)', () => {
@@ -441,6 +556,7 @@ const CALLS = {
   'responsible-units': 'contract.registry.responsible-units',
   memberships: 'contract.registry.memberships',
   statuses: 'contract.registry.latest-statuses',
+  'care-network-contact': 'contract.registry.care-network-contact',
 } as const;
 
 /**
