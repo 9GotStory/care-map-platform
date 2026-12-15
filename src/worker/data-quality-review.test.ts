@@ -236,6 +236,7 @@ describe('the Data Quality Review queue (Spec #4 stories 5, 22, 41)', () => {
       state: 'open',
       openedAt: new Date(NOW).toISOString(),
       waitedDays: 5,
+      decided: null,
     });
   });
 
@@ -326,7 +327,73 @@ describe('confirming a record as it stands (Spec #4 stories 10–12, 43)', () =>
     expect(open.map((row) => row.subject.firstPerson)).not.toContain('นางสมมติ ยืนยันหนึ่ง');
     expect(await itemOf('นางสมมติ ยืนยันหนึ่ง', '?state=resolved')).toMatchObject({
       state: 'resolved',
+      decided: { outcome: 'confirmed', at: new Date(NOW + DAY).toISOString() },
     });
+  });
+});
+
+interface Place {
+  page: number;
+  index: number;
+  listed: boolean;
+}
+
+describe("an item's place in the queue, so the next one can follow it (Spec #4 story 9)", () => {
+  const placeOf = (handle: string, query = '', headers = DHO) =>
+    bodyOf<Place>(read(`${QUEUE}/${handle}/place${query}`, headers));
+  /** Who stands at a place, read from the list itself. */
+  const whoIsAt = async ({ page, index }: Place, query = '?') => {
+    const list = await bodyOf<{ items: ListedItem[] }>(read(`${QUEUE}${query}&page=${page}`, DHO));
+    return list.items[index]?.subject.firstPerson;
+  };
+
+  it.each([
+    ['longest waiting first', '?sort=longest_waiting', 'นางสมมติ ลำดับสาม'],
+    ['newest first', '?sort=newest', 'นางสมมติ ลำดับหนึ่ง'],
+  ])('finds the item itself, then the one that followed it once decided, %s', async (...row) => {
+    const [, query, follower] = row;
+    const names = ['นางสมมติ ลำดับหนึ่ง', 'นางสมมติ ลำดับสอง', 'นางสมมติ ลำดับสาม'];
+    const run = query.includes('newest') ? 2 : 1;
+    for (const [i, name] of names.entries()) {
+      await register(
+        `${name} ${run}`,
+        { houseNumber: `2${i}/${run}` },
+        NOW + (run * 10 + i) * 1000,
+      );
+    }
+    const { handle } = await itemOf(`${names[1]} ${run}`);
+
+    const place = await placeOf(handle, query);
+    expect(place.listed).toBe(true);
+    expect(await whoIsAt(place, query)).toBe(`${names[1]} ${run}`);
+
+    expect((await confirm(handle)).status).toBe(200);
+    const after = await placeOf(handle, query);
+    expect(after.listed).toBe(false);
+    expect(await whoIsAt(after, query)).toBe(`${follower} ${run}`);
+  });
+
+  it('counts only what the filters show', async () => {
+    const village = OTHER_WEST_VILLAGE;
+    await register('นางสมมติ อยู่หมู่สอง', { houseNumber: '29', villageCode: village });
+    const { handle } = await itemOf('นางสมมติ อยู่หมู่สอง');
+
+    const query = `?village=${village}`;
+    expect(await whoIsAt(await placeOf(handle, query), query)).toBe('นางสมมติ อยู่หมู่สอง');
+    expect((await placeOf(handle, `?village=${EAST_VILLAGE}`)).listed).toBe(false);
+  });
+
+  it("is refused to a unit, and answers another session's handle as no such item", async () => {
+    await register('นางสมมติ ถามลำดับ', { houseNumber: '28' });
+    const { handle } = await itemOf('นางสมมติ ถามลำดับ');
+
+    expect(await codeOf(await read(`${QUEUE}/${handle}/place`, UNIT_A))).toEqual({
+      status: 403,
+      code: 'FORBIDDEN',
+    });
+    expect(await codeOf(await read(`${QUEUE}/${handle}/place`, as('dq-dho', 'session-2')))).toEqual(
+      { status: 404, code: 'ITEM_NOT_FOUND' },
+    );
   });
 });
 
@@ -542,11 +609,14 @@ async function heardEvents() {
   await env.DB.prepare(
     'CREATE TABLE IF NOT EXISTS decision_listener_heard (heard TEXT PRIMARY KEY)',
   ).run();
-  await createScheduledHandler(withListener)(
-    createScheduledController(),
-    env,
-    createExecutionContext(),
-  );
+  // A run delivers a batch; how many events the tests before left waiting never matters.
+  for (let run = 0; run < 4; run += 1) {
+    await createScheduledHandler(withListener)(
+      createScheduledController(),
+      env,
+      createExecutionContext(),
+    );
+  }
   return (
     await bodyOf<{ heard: string[] }>(
       read(`${BASE}/api/modules/decision_listener/heard`, DHO, withListener),
@@ -682,6 +752,37 @@ describe('when the same house is checked again (Spec #4 stories 42, 44; #138)', 
     expect((await view(next.handle)).conflict).toMatchObject({
       raised: { address: { village: { code: OTHER_WEST_VILLAGE } } },
     });
+  });
+
+  it('says in its answer whether the house is back in the queue', async () => {
+    const handle = await raised('นางสมมติ บอกว่ากลับมา', { houseNumber: '65' });
+    const { subject } = await view(handle);
+    const resolves = { item: handle, version: 1, reason: 'ตรวจแล้ว' };
+
+    const still = await correct(subject.handle!, { villageCode: OTHER_WEST_VILLAGE, resolves });
+    expect(await bodyOf(still)).toEqual({ corrected: true, raisedAgain: true });
+
+    const { handle: again } = await itemOf('นางสมมติ บอกว่ากลับมา');
+    const settled = await correct(subject.handle!, {
+      villageCode: EAST_VILLAGE,
+      resolves: { ...resolves, item: again, version: 2 },
+    });
+    expect(await bodyOf(settled)).toEqual({ corrected: true, raisedAgain: false });
+  });
+
+  it('does not say so when the values it went back to were confirmed before', async () => {
+    const handle = await raised('นางสมมติ กลับค่าเดิม', { houseNumber: '66' });
+    const { subject } = await view(handle);
+    await confirm(handle);
+    await correct(subject.handle!, { villageCode: OTHER_WEST_VILLAGE });
+
+    const { handle: again } = await itemOf('นางสมมติ กลับค่าเดิม');
+    const back = await correct(subject.handle!, {
+      villageCode: WEST_VILLAGE,
+      resolves: { item: again, version: 2, reason: 'หมู่เดิมถูกแล้ว' },
+    });
+    expect(await bodyOf(back)).toEqual({ corrected: true, raisedAgain: false });
+    expect(await openCountOf('นางสมมติ กลับค่าเดิม')).toBe(0);
   });
 
   it('raises no second item while one is open, whatever is corrected from the person page', async () => {

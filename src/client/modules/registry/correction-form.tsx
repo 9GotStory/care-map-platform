@@ -29,8 +29,10 @@ export function CorrectionForm({
   options,
   saving,
   failure,
+  clearFailure,
   onSubmit: submit,
   reason,
+  heading: Heading = 'h2',
   cancel,
 }: {
   dwelling: DwellingView;
@@ -38,9 +40,13 @@ export function CorrectionForm({
   saving: boolean;
   /** Why the last save did not happen, said above the buttons. */
   failure: ReactNode;
+  /** Lets the last failure go, once save is pressed again. */
+  clearFailure: () => void;
   onSubmit: (correction: DwellingCorrection) => void;
   /** The reason of the decision this correction is, when it is one. */
   reason?: { value: string; onChange: (value: string) => void };
+  /** The level of its parts' headings: below the page's title, or below an item's own. */
+  heading?: 'h2' | 'h4';
   cancel: ReactNode;
 }) {
   const [draft, setDraft] = useState<CorrectionDraft>({
@@ -79,6 +85,7 @@ export function CorrectionForm({
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     if (saving) return;
+    clearFailure();
     if ('problems' in checked || unmet.length > 0) {
       setAttempts((count) => count + 1);
       return;
@@ -97,9 +104,9 @@ export function CorrectionForm({
         aria-labelledby="correct-living"
         className="space-y-1.5 rounded-xl border border-line bg-card p-4"
       >
-        <h2 id="correct-living" className="text-title font-bold tabular-nums">
+        <Heading id="correct-living" className="text-title font-bold tabular-nums">
           คนที่อยู่บ้านหลังนี้ {affected} คน
-        </h2>
+        </Heading>
         <ul className="space-y-0.5">
           {dwelling.residents.map((name, index) => (
             // Two residents may share a name; the order is the server's, stable for the page.
@@ -116,7 +123,7 @@ export function CorrectionForm({
         </p>
       </section>
 
-      <Part title="แก้เป็น">
+      <Part title="แก้เป็น" heading={Heading}>
         <VillageFields
           idPrefix="correct"
           subdistrictCode={draft.subdistrictCode}
@@ -180,9 +187,9 @@ export function CorrectionForm({
         aria-labelledby="correct-changes"
         className="space-y-1 rounded-xl border border-line bg-card p-4 scroll-mt-4 focus:outline-2 focus:outline-offset-2 focus:outline-flood"
       >
-        <h2 id="correct-changes" className="text-title font-bold">
+        <Heading id="correct-changes" className="text-title font-bold">
           สิ่งที่จะเปลี่ยน
-        </h2>
+        </Heading>
         {changes.length > 0 ? (
           <ul className="space-y-0.5 tabular-nums">
             {changes.map((change) => (

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode, type Ref } from 'react';
 import { linkClass, secondaryButtonClass } from '@/components/shell/form-controls';
 import { itemTypeName } from '@/lib/review-labels';
 import { REGISTRY_MODULE } from '@shared/modules/registry';
@@ -9,13 +9,12 @@ import {
   type DataQualityListQuery,
   type ItemState,
 } from '@shared/schemas/work-queues';
+import { ITEM_STATE_WORD } from './item-text';
 import { registrationOptionsQueryOptions } from './people-queries';
 import type { ReviewAddress } from './review-address';
 import { queueCountsQueryOptions } from './work-queue-queries';
 
 const countFormat = new Intl.NumberFormat('th-TH');
-
-const STATE_LABEL: Record<ItemState, string> = { open: 'เปิดอยู่', resolved: 'ตัดสินแล้ว' };
 
 type Sort = NonNullable<DataQualityListQuery['sort']>;
 
@@ -42,7 +41,16 @@ const OWN_TYPE = itemTypeKey({
  * and unit, and in what order. On a phone the filters open when asked for, so that the
  * list comes first.
  */
-export function ReviewFilters({ address }: { address: ReviewAddress }) {
+export function ReviewFilters({
+  address,
+  listedRef,
+  onClear,
+}: {
+  address: ReviewAddress;
+  /** The button of the list now shown, which stays when the filters are cleared. */
+  listedRef: Ref<HTMLButtonElement>;
+  onClear: () => void;
+}) {
   const { query, filtered, choose } = address;
   const options = useQuery(registrationOptionsQueryOptions);
   const counts = useQuery(queueCountsQueryOptions);
@@ -70,13 +78,14 @@ export function ReviewFilters({ address }: { address: ReviewAddress }) {
           {ITEM_STATES.map((state) => (
             <button
               key={state}
+              ref={query.state === state ? listedRef : undefined}
               type="button"
               aria-pressed={query.state === state}
               // Each list has its own order, so the one chosen for the other is let go.
               onClick={() => choose({ state: state === 'open' ? '' : state, sort: '' })}
-              className="h-11 rounded-[6px] px-3.5 text-control font-semibold text-ink hover:bg-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flood aria-pressed:bg-registry aria-pressed:text-white max-sm:flex-1 sm:h-8"
+              className="h-11 rounded-[4px] px-3.5 text-control font-semibold text-ink hover:bg-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flood aria-pressed:bg-registry aria-pressed:text-white max-sm:flex-1 sm:h-8"
             >
-              {STATE_LABEL[state]}
+              {ITEM_STATE_WORD[state]}
             </button>
           ))}
         </div>
@@ -155,17 +164,17 @@ export function ReviewFilters({ address }: { address: ReviewAddress }) {
             </option>
           ))}
         </FilterSelect>
-        {filtered && <ClearFilters address={address} />}
+        {filtered && <ClearFilters onClear={onClear} />}
       </div>
     </div>
   );
 }
 
-export function ClearFilters({ address }: { address: ReviewAddress }) {
+export function ClearFilters({ onClear }: { onClear: () => void }) {
   return (
     <button
       type="button"
-      onClick={() => address.choose({ type: '', subdistrict: '', village: '', unit: '' })}
+      onClick={onClear}
       className={`${linkClass} min-h-11 px-1 text-sm sm:min-h-0`}
     >
       ล้างตัวกรอง
@@ -190,8 +199,8 @@ function FilterSelect({
 }) {
   const id = useId();
   return (
-    <span className="inline-flex h-11 max-w-full items-center rounded-lg border border-ctl bg-card text-sm focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-flood hover:bg-soft max-sm:w-full sm:h-[38px]">
-      <label htmlFor={id} className="shrink-0 pl-2.5 text-mute max-sm:w-20">
+    <span className="inline-flex h-11 max-w-full items-center rounded-lg border border-ctl bg-card text-sm tabular-nums focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-flood hover:bg-soft max-sm:w-full sm:h-[38px]">
+      <label htmlFor={id} className="shrink-0 pl-3 text-mute max-sm:w-20">
         {label}
       </label>
       <select

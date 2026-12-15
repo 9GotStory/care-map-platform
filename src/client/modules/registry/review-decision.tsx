@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { focusField } from '@/components/shell/focus-field';
-import { secondaryButtonClass } from '@/components/shell/form-controls';
+import { focusRing, secondaryButtonClass } from '@/components/shell/form-controls';
 import { PageReadState } from '@/components/shell/page-read-state';
 import { SaveButton } from '@/components/shell/save-button';
 import { SaveFailure } from '@/components/shell/save-failure';
@@ -18,10 +18,17 @@ import {
   registrationOptionsQueryOptions,
 } from './people-queries';
 import { DECISION_REASON_MISSING, ReasonField } from './reason-field';
+import { useReasonDraft } from './reason-draft';
 import { confirmItem } from './review-queries';
 
 /** Refusals for which what the view shows is out of date. */
 const SHOWN_IS_OLD = new Set(['VALUES_CHANGED', 'RESIDENTS_CHANGED', 'DWELLING_NOT_FOUND']);
+
+/** What a decision did: its outcome, and whether the house is back in the queue as a new item. */
+export interface Decided {
+  outcome: ItemOutcome;
+  raisedAgain: boolean;
+}
 
 /**
  * Deciding one item, with one reason (Spec #4 stories 10, 42, 43): confirm the record as it
@@ -29,47 +36,49 @@ const SHOWN_IS_OLD = new Set(['VALUES_CHANGED', 'RESIDENTS_CHANGED', 'DWELLING_N
  * offered as the better answer, so the two look alike.
  */
 export function Decision({
-  item,
+  itemHandle,
   version,
-  house,
+  dwellingHandle,
   correcting,
   setCorrecting,
   onDecided,
   onOvertaken,
   readAgain,
 }: {
-  /** The item's handle. */
-  item: string;
+  itemHandle: string;
   /** The address version the view shows: what is decided is what was seen. */
   version: number | null;
-  /** The house to correct and the version shown of it, where correcting it answers the item. */
-  house: { handle: string; version: number } | null;
+  /** The house to correct, where correcting it answers the item. */
+  dwellingHandle: string | null;
   correcting: boolean;
   setCorrecting: (correcting: boolean) => void;
-  onDecided: (outcome: ItemOutcome) => Promise<void>;
+  onDecided: (decided: Decided) => Promise<void>;
   /** A colleague decided it first. */
   onOvertaken: () => Promise<void>;
   readAgain: () => Promise<void>;
 }) {
   const queryClient = useQueryClient();
-  const [reason, setReason] = useState('');
+  const { reason, setReason, forget } = useReasonDraft(itemHandle);
   const [checked, setChecked] = useState(false);
   const id = useId();
   const reasonId = `${id}-reason`;
   const decide = useMutation({
-    mutationFn: async (correction: DwellingCorrection | null) => {
+    mutationFn: async (correction: DwellingCorrection | null): Promise<Decided> => {
       const stated = reason.trim();
-      if (correction === null || house === null) {
-        await confirmItem(item, { version, reason: stated });
-        return 'confirmed' as const;
+      if (correction === null || dwellingHandle === null || version === null) {
+        await confirmItem(itemHandle, { version, reason: stated });
+        return { outcome: 'confirmed', raisedAgain: false };
       }
-      await correctDwelling(house.handle, {
+      const { raisedAgain } = await correctDwelling(dwellingHandle, {
         ...correction,
-        resolves: { item, version: house.version, reason: stated },
+        resolves: { item: itemHandle, version, reason: stated },
       });
-      return 'corrected' as const;
+      return { outcome: 'corrected', raisedAgain };
     },
-    onSuccess: onDecided,
+    onSuccess: async (decided) => {
+      forget();
+      await onDecided(decided);
+    },
     onError: async (failure) => {
       const code = failureCode(failure) ?? '';
       if (code === 'ITEM_ALREADY_DECIDED') await onOvertaken();
@@ -92,14 +101,15 @@ export function Decision({
     correctButton.current?.focus();
   }, [correcting]);
 
-  if (correcting && house !== null) {
+  if (correcting && dwellingHandle !== null) {
     return (
       <ItemCorrection
         // Started again from the record as it is now, once the view has been read again.
         key={version}
-        dwelling={house.handle}
+        dwellingHandle={dwellingHandle}
         saving={decide.isPending}
         failure={failure}
+        clearFailure={decide.reset}
         reason={{ value: reason, onChange: setReason }}
         onSubmit={(correction) => decide.mutate(correction)}
         onCancel={() => {
@@ -139,13 +149,18 @@ export function Decision({
         onChange={setReason}
       />
       {failure}
+      <p id={`${id}-confirming`} className="text-sm text-pretty text-mute">
+        ยืนยันตามเดิมจะปิดรายการนี้โดยไม่แก้ข้อมูล
+        {dwellingHandle !== null && ' และจะไม่ถามอีกจนกว่าหมู่บ้านหรือพิกัดจะเปลี่ยน'}
+      </p>
       <div className="flex flex-wrap items-center gap-3 max-sm:flex-col max-sm:items-stretch">
         <SaveButton
           label="ยืนยันตามเดิม"
           saving={decide.isPending}
+          describedBy={`${id}-confirming`}
           className={`${secondaryButtonClass} max-sm:w-full`}
         />
-        {house !== null && (
+        {dwellingHandle !== null && (
           <button
             ref={correctButton}
             type="button"
@@ -166,26 +181,33 @@ export function Decision({
 
 /** The Dwelling Correction of an item's house, in place of the two answers. */
 function ItemCorrection({
-  dwelling,
+  dwellingHandle,
   onCancel,
   ...form
 }: {
-  dwelling: string;
+  dwellingHandle: string;
   onCancel: () => void;
-} & Pick<Parameters<typeof CorrectionForm>[0], 'saving' | 'failure' | 'reason' | 'onSubmit'>) {
-  const house = useQuery(dwellingQueryOptions(dwelling));
+} & Pick<
+  Parameters<typeof CorrectionForm>[0],
+  'saving' | 'failure' | 'clearFailure' | 'reason' | 'onSubmit'
+>) {
+  const house = useQuery(dwellingQueryOptions(dwellingHandle));
   const options = useQuery(registrationOptionsQueryOptions);
   const houseRead = usePageRead(house);
   const optionsRead = usePageRead(options);
   const heading = useRef<HTMLHeadingElement>(null);
   // A form opened in place of its button takes the keyboard (as the Unassigned queue's does).
-  useEffect(() => heading.current?.focus(), []);
+  // It goes to the top of the view, so that on a phone the first field shows with it.
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true });
+    heading.current?.scrollIntoView?.({ block: 'start' });
+  }, []);
   return (
     <div className="space-y-3">
       <h3
         ref={heading}
         tabIndex={-1}
-        className="rounded-[4px] text-title font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flood"
+        className={`scroll-mt-4 rounded-[4px] text-title font-bold ${focusRing}`}
       >
         แก้ไขข้อมูลบ้าน
       </h3>
@@ -196,6 +218,7 @@ function ItemCorrection({
       ) : (
         <CorrectionForm
           {...form}
+          heading="h4"
           dwelling={house.data}
           options={options.data}
           cancel={

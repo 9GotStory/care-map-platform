@@ -5,7 +5,7 @@ import { REASON_MAX_LENGTH } from '@shared/schemas/work-queues';
 /** What a decision without its reason is told (Spec #4 story 10). */
 export const DECISION_REASON_MISSING = 'ระบุเหตุผลของการตัดสิน';
 
-/** Why the office decides a Data Quality Review item as it does. */
+/** Why the office decides as it does, on every queue (Spec #4 story 10). */
 export function ReasonField({
   id,
   value,

@@ -427,7 +427,7 @@ The same five glyphs label the status count group and the options in the update 
 Priority is three ascending bars (7, 11 and 15px tall, 4px wide, 2px apart) followed by the Thai word. High fills all three bars and the word in Critical Red; mid fills two bars in ink with an ink word; low fills one bar in Pencil Grey with a Pencil Grey word at 600. Unfilled bars are Empty Bar. A district override shows as a 13px Pencil Grey line beneath ("ปรับโดย สสอ."). When priority cannot be calculated, no bars are drawn at all: the cell shows a data-quality tag ("ยังคำนวณไม่ได้") and the reason with a dotted underline. It never falls back to low.
 
 ### Data-Quality Marks
-- **Tag:** 13px/600 Data-Quality Violet text on Violet Wash, 1px violet outline, 4px corners, 20px tall. Used for states such as "ไม่มีหน่วยรับผิดชอบ" and "ไม่มีพิกัด".
+- **Tag:** 13px/600 Data-Quality Violet text on Violet Wash, 1px violet outline, 4px corners, 20px tall. Used for states such as "ไม่มีหน่วยรับผิดชอบ" and "ไม่มีพิกัด". A flag for a Data Quality Review item still waiting for its decision has the same tag with a dotted outline.
 - **Dotted underline:** a 1.5px dotted violet underline on inline text that names something missing ("ผู้ดูแลยังไม่บันทึก", "จุดอพยพยังไม่บันทึก").
 - **No-coordinates pin:** the order pin with a dotted violet outline and violet number. The person stays in the list; the map footer says how many dwellings could not be placed.
 

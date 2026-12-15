@@ -126,6 +126,7 @@ function PersonsCorrection({
           <SaveFailure failure={correct.error} reasons={DWELLING_CORRECTION_REFUSAL} />
         )
       }
+      clearFailure={correct.reset}
       onSubmit={(correction) => correct.mutate(correction)}
       cancel={
         <Link to={`/person#${personHandle}`} className={`${smallLinkClass} justify-center`}>

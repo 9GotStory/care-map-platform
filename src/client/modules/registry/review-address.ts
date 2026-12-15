@@ -35,8 +35,14 @@ export function useReviewAddress() {
     filtered: FILTERS.some((filter) => query[filter] !== undefined),
     /** The open item's handle, or an empty string. */
     selected: hash.slice(1),
-    /** The address of the list alone, or with one of its items open. */
-    addressOf: (handle = '') => `${pathname}${text}${handle && `#${handle}`}`,
+    /** The address of the list alone, or with one of its items open; on this page unless said. */
+    addressOf(handle = '', page = query.page) {
+      const params = new URLSearchParams(search);
+      if (page === 1) params.delete('page');
+      else params.set('page', String(page));
+      const list = page === query.page ? text : `?${params}`;
+      return `${pathname}${list}${handle && `#${handle}`}`;
+    },
     /** Chooses what to list: from its first page, with no item open. */
     choose(choice: { [K in keyof ListChoice]?: ListChoice[K] | '' }) {
       const params = new URLSearchParams(search);

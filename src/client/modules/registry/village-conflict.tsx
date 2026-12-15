@@ -15,10 +15,17 @@ function locatedText({ locatedIn }: Side['location']) {
   return locatedIn.name === null ? `ตำบลรหัส ${locatedIn.code}` : `ต.${locatedIn.name}`;
 }
 
+const positionText = ({ latitude, longitude }: { latitude: number; longitude: number }) =>
+  `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`;
+
+/** Where a value came from, when and by whom, in one line. */
+const sourceText = ({ source, recorded }: { source: string; recorded: Recorded }) =>
+  `(${RESIDENCE_SOURCE_LABEL[source] ?? 'ไม่ทราบที่มา'} · ${stampText(recorded)})`;
+
 /** The same inside a sentence, where the location itself is the subject. */
 function wasLocatedText(location: Side['location']) {
   if (!location.position) return 'ไม่มีพิกัด';
-  return `พิกัด${location.locatedIn ? 'อยู่ใน ' : ''}${locatedText(location)}`;
+  return `พิกัด${location.locatedIn ? 'อยู่ใน ' : ''}${locatedText(location)} ${positionText(location.position)}`;
 }
 
 function verdictOf({ current, changedSinceRaised }: Conflict) {
@@ -56,21 +63,32 @@ export function VillageConflict({ conflict }: { conflict: Conflict }) {
         >
           {location.position && (
             <>
-              <span className="select-text">
-                {location.position.latitude.toFixed(5)}, {location.position.longitude.toFixed(5)}
-              </span>{' '}
+              <span className="select-text">{positionText(location.position)}</span>{' '}
               <LocationText location={location} />
             </>
           )}
         </Value>
       </div>
       <p className="text-pretty">{verdictOf(conflict)}</p>
-      {conflict.changedSinceRaised && (
-        <p className="text-sm text-pretty text-mute tabular-nums">
-          ตอนที่พบ: ที่อยู่ {addressLine(conflict.raised.address)} ·{' '}
-          {wasLocatedText(conflict.raised.location)}
-        </p>
-      )}
+      {conflict.changedSinceRaised && <RaisedOn {...conflict.raised} />}
+    </div>
+  );
+}
+
+/** The values the item was raised on, kept beside what the record says now (story 11). */
+function RaisedOn({ address, location }: Conflict['raised']) {
+  const id = useId();
+  return (
+    <div role="group" aria-labelledby={id} className="text-sm text-pretty text-mute tabular-nums">
+      <p id={id} className="font-semibold">
+        ตอนที่พบ
+      </p>
+      <p>
+        ที่อยู่ {addressLine(address)} {sourceText(address)}
+      </p>
+      <p>
+        {wasLocatedText(location)} {sourceText(location)}
+      </p>
     </div>
   );
 }

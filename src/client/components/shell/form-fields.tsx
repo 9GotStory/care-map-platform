@@ -9,11 +9,20 @@ import { controlClass } from './form-controls';
 export const invalidControl = 'aria-invalid:border-[1.5px] aria-invalid:border-crit';
 
 /** One section of a form: a fieldset whose legend is its title, as a heading. */
-export function Part({ title, children }: { title: string; children: ReactNode }) {
+export function Part({
+  title,
+  heading: Heading = 'h2',
+  children,
+}: {
+  title: string;
+  /** The level below whatever the form itself stands under. */
+  heading?: 'h2' | 'h4';
+  children: ReactNode;
+}) {
   return (
     <fieldset className="space-y-3 rounded-xl border border-line bg-card p-4">
       <legend className="float-left mb-1 w-full">
-        <h2 className="text-title font-bold">{title}</h2>
+        <Heading className="text-title font-bold">{title}</Heading>
       </legend>
       <div className="clear-left space-y-3">{children}</div>
     </fieldset>

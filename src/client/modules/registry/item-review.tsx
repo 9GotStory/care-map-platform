@@ -5,26 +5,20 @@ import { AgeText } from '@/components/shell/age-text';
 import { DataQualityTag } from '@/components/shell/data-quality-tag';
 import { focusRing, linkClass, secondaryButtonClass } from '@/components/shell/form-controls';
 import { PageReadState } from '@/components/shell/page-read-state';
-import { SaveFailure } from '@/components/shell/save-failure';
+import { FailureMessage } from '@/components/shell/failure-message';
 import { failureCode } from '@/lib/failure-code';
 import { itemTypeName } from '@/lib/review-labels';
 import { usePageRead } from '@/lib/use-page-read';
 import { wayBackState, type WayBack } from '@/lib/way-back';
 import { itemTypeKey } from '@shared/schemas/data-quality';
-import type { ItemOutcome } from '@shared/schemas/work-queues';
 import { ItemStateMark } from './item-state';
-import { aboutWhom, waitedText } from './item-text';
+import { aboutWhom, ITEM_OUTCOME_WORD, waitedText } from './item-text';
 import { REGISTRATION_STATUS_LABEL, VITAL_STATUS_LABEL } from './people-labels';
 import { ResponsibleUnitText } from './responsible-unit-text';
-import { Decision } from './review-decision';
+import { Decision, type Decided } from './review-decision';
 import { reviewQueryOptions, type ReviewView } from './review-queries';
 import { raisedText, stampText } from './stamp-text';
 import { VillageConflict } from './village-conflict';
-
-const OUTCOME_LABEL: Record<ItemOutcome, string> = {
-  confirmed: 'ยืนยันตามเดิม',
-  corrected: 'แก้ไขข้อมูลบ้าน',
-};
 
 interface ItemReviewProps {
   handle: string;
@@ -32,7 +26,7 @@ interface ItemReviewProps {
   path: string;
   /** Whether opening it moves the keyboard to it: not when a saved decision is being said. */
   takesFocus: boolean;
-  onDecided: (outcome: ItemOutcome, about: string) => Promise<void>;
+  onDecided: (decided: Decided, about: string) => Promise<void>;
   onNext: () => Promise<void>;
 }
 
@@ -91,7 +85,7 @@ function ReviewedItem({
           id={id}
           ref={heading}
           tabIndex={-1}
-          className={`scroll-mt-4 rounded-[4px] text-xl leading-snug font-bold break-words ${focusRing}`}
+          className={`scroll-mt-4 rounded-[4px] text-title font-bold break-words tabular-nums ${focusRing}`}
         >
           {about}
         </h2>
@@ -115,7 +109,13 @@ function ReviewedItem({
       {!correcting && (
         <PeopleAbout kind={subject.kind} people={people} wayBack={{ path, label: 'รายการทบทวน' }} />
       )}
-      {overtaken && <SaveFailure reason="มีผู้อื่นตัดสินรายการนี้ไปก่อนแล้ว ผลการตัดสินอยู่ด้านล่าง" />}
+      {overtaken && (
+        <FailureMessage
+          tone="critical"
+          what="ยังไม่ได้บันทึก"
+          details={['มีผู้อื่นตัดสินรายการนี้ไปก่อนแล้ว', 'ผลการตัดสินอยู่ด้านล่าง ไม่ต้องบันทึกซ้ำ']}
+        />
+      )}
       {item.resolution ? (
         <>
           <Resolution resolution={item.resolution} />
@@ -127,16 +127,12 @@ function ReviewedItem({
         </>
       ) : (
         <Decision
-          item={handle}
+          itemHandle={handle}
           version={view.version}
-          house={
-            isVillage && subject.handle !== null && view.version !== null
-              ? { handle: subject.handle, version: view.version }
-              : null
-          }
+          dwellingHandle={isVillage ? subject.handle : null}
           correcting={correcting}
           setCorrecting={setCorrecting}
-          onDecided={(outcome) => onDecided(outcome, about)}
+          onDecided={(decided) => onDecided(decided, about)}
           onOvertaken={async () => {
             await readAgain();
             setCorrecting(false);
@@ -210,7 +206,7 @@ function Resolution({ resolution }: { resolution: NonNullable<ReviewView['item']
       <h3 id={id} className="text-label font-semibold text-mute">
         ผลการตัดสิน
       </h3>
-      <p className="text-title font-bold">{OUTCOME_LABEL[resolution.outcome]}</p>
+      <p className="text-title font-bold">{ITEM_OUTCOME_WORD[resolution.outcome]}</p>
       <p className="text-pretty break-words whitespace-pre-line">เหตุผล: {resolution.reason}</p>
       <p className="text-sm text-mute">{stampText(resolution.decided)}</p>
     </div>

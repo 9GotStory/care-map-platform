@@ -48,6 +48,7 @@ const listed = (handle: string, firstPerson: string | null, over: object = {}) =
   state: 'open',
   openedAt: '2026-12-10T03:00:00.000Z',
   waitedDays: 5,
+  decided: null as object | null,
   ...over,
 });
 type Listed = ReturnType<typeof listed>;
@@ -105,6 +106,9 @@ function serve(items: () => Listed[], handler: Handler = () => undefined) {
       return Response.json({ items: items(), page: 1, pageSize: 50, hasMore: false });
     }
     if (call.path === '/api/modules/registry/registration-options') return Response.json(OPTIONS);
+    if (call.path.startsWith(`${LIST}/`) && call.path.endsWith('/place')) {
+      return Response.json({ page: 1, index: 0, listed: false });
+    }
     return refusal(404, 'NOT_FOUND');
   });
   return calls;
@@ -199,6 +203,8 @@ describe('the Data Quality Review queue (Spec #4 stories 2, 5–7)', () => {
     expect(asked(calls)).toMatchObject({ subdistrict: '990102' });
 
     await userEvent.click(screen.getByRole('button', { name: 'ล้างตัวกรอง' }));
+    // The button leaves with the filters; the keyboard stays at the top of them.
+    expect(screen.getByRole('button', { name: 'เปิดอยู่' })).toHaveFocus();
     await waitFor(() => expect(asked(calls)).not.toHaveProperty('subdistrict'));
     expect(asked(calls)).not.toHaveProperty('unit');
   });
@@ -213,7 +219,11 @@ describe('the Data Quality Review queue (Spec #4 stories 2, 5–7)', () => {
 
   it('shows the decided items apart, which no longer wait', async () => {
     const calls = serve(() => [
-      listed('item-done', 'นางตัดสินแล้ว สมมุติ', { state: 'resolved', waitedDays: null }),
+      listed('item-done', 'นางตัดสินแล้ว สมมุติ', {
+        state: 'resolved',
+        waitedDays: null,
+        decided: { outcome: 'corrected', at: '2026-12-15T03:00:00.000Z' },
+      }),
     ]);
     renderAt();
     await list();
@@ -223,6 +233,8 @@ describe('the Data Quality Review queue (Spec #4 stories 2, 5–7)', () => {
     const rows = within(await screen.findByRole('list', { name: 'รายการที่ตัดสินแล้ว' }));
     expect(asked(calls)).toEqual({ page: '1', state: 'resolved' });
     expect(rows.getByText('ตัดสินแล้ว')).toBeVisible();
+    expect(rows.getByText('แก้ไขข้อมูลบ้าน')).toBeVisible();
+    expect(rows.getByText('ตัดสินเมื่อ 15 ธ.ค. 2569')).toBeVisible();
     expect(rows.queryByText(/รอมา|เปิดวันนี้/)).toBeNull();
     expect(screen.getByRole('button', { name: 'ตัดสินแล้ว' })).toHaveAttribute('aria-pressed', 'true');
   });
@@ -257,6 +269,22 @@ describe('the Data Quality Review queue (Spec #4 stories 2, 5–7)', () => {
 
     expect(await screen.findByText('ไม่มีรายการที่ตรงกับตัวกรอง')).toBeVisible();
     expect(screen.queryByText('ไม่มีรายการที่รอตัดสิน')).toBeNull();
+  });
+
+  it('announces how many a choice lists', async () => {
+    const calls = serve(() => [FIRST, SECOND]);
+    renderAt();
+    await list();
+    expect(screen.getByText('แสดง 2 รายการ')).toHaveAttribute('role', 'status');
+    expect(asked(calls)).toBeDefined();
+  });
+
+  it('never says a filter matches nothing on a page past the last', async () => {
+    serve(() => []);
+    renderAt(`${TAB}&subdistrict=990101&page=2`);
+
+    expect(await screen.findByText('หน้านี้ไม่มีรายการแล้ว')).toBeVisible();
+    expect(screen.queryByText('ไม่มีรายการที่ตรงกับตัวกรอง')).toBeNull();
   });
 
   it('says so when the list could not be read, and never as an empty queue', async () => {
@@ -484,8 +512,13 @@ describe("an item's resolution view (Spec #4 stories 8, 41, 51)", () => {
 
     const view = await review('นางบัวเรียน สมมุติ');
     expect(view).toHaveTextContent('ตอนนี้ตรงกันแล้ว');
-    expect(view).toHaveTextContent(
-      'ตอนที่พบ: ที่อยู่ 12/1 บ้านทดสอบเหนือ ม.1 ต.สมมติหนึ่ง · พิกัดอยู่ใน ต.สมมติสอง',
+    // What it was raised on is kept whole, each value with where it came from (story 11).
+    const raised = within(view).getByRole('group', { name: 'ตอนที่พบ' });
+    expect(raised).toHaveTextContent(
+      'ที่อยู่ 12/1 บ้านทดสอบเหนือ ม.1 ต.สมมติหนึ่ง (ตอนลงทะเบียน · 9 ธ.ค. 2569 โดย สมศรี ทดสอบ)',
+    );
+    expect(raised).toHaveTextContent(
+      'พิกัดอยู่ใน ต.สมมติสอง 0.15000, 0.05000 (จากการแก้ไขข้อมูลบ้าน · 10 ธ.ค. 2569 โดย สมชาย ทดสอบ)',
     );
     // Still the office's to close: the system never resolves an item itself.
     expect(within(view).getByRole('button', { name: 'ยืนยันตามเดิม' })).toBeVisible();
@@ -532,7 +565,7 @@ describe("an item's resolution view (Spec #4 stories 8, 41, 51)", () => {
     renderAt(`${TAB}#item-first`);
 
     expect(await review('นางบัวเรียน สมมุติ')).toHaveTextContent(
-      'ต.สมมติหนึ่ง · พิกัดอยู่นอกเขตทุกตำบลที่ระบบรู้จัก',
+      'พิกัดอยู่นอกเขตทุกตำบลที่ระบบรู้จัก 0.15000, 0.05000',
     );
   });
 
@@ -553,9 +586,21 @@ describe("an item's resolution view (Spec #4 stories 8, 41, 51)", () => {
 
     const view = await review('นางบัวเรียน สมมุติ');
     expect(view).toHaveTextContent('หน้านี้ยังแสดงหลักฐานของรายการประเภทนี้ไม่ได้');
-    expect(view).toHaveTextContent('แจ้งเมื่อ 10 ธ.ค. 2569 โดย สมศรี ทดสอบ');
+    expect(view).toHaveTextContent('หน่วยแจ้งเมื่อ 10 ธ.ค. 2569 โดย สมศรี ทดสอบ');
     expect(within(view).queryByRole('button', { name: 'แก้ไขข้อมูลบ้าน' })).toBeNull();
     expect(within(view).getByRole('button', { name: 'ยืนยันตามเดิม' })).toBeVisible();
+  });
+
+  it.each([
+    ['migration', 'พบตอนย้ายข้อมูลเข้าระบบ 10 ธ.ค. 2569 โดย สมศรี ทดสอบ'],
+    ['import_batch', 'พบตอนนำเข้าข้อมูลจากไฟล์ 10 ธ.ค. 2569 โดย สมศรี ทดสอบ'],
+    ['registration', 'แจ้งตอนลงทะเบียน 10 ธ.ค. 2569 โดย สมศรี ทดสอบ'],
+  ])('says where an item came from: %s (story 41)', async (origin, said) => {
+    serveItems(undefined, {
+      'item-first': { ...OPEN_VIEW, item: { ...OPEN_VIEW.item, origin } },
+    });
+    renderAt(`${TAB}#item-first`);
+    expect(await review('นางบัวเรียน สมมุติ')).toHaveTextContent(said);
   });
 
   it('keeps a decided item to read: its outcome, why, who and when, with nothing left to decide', async () => {
@@ -601,6 +646,96 @@ const reasonOf = (view: HTMLElement) => within(view).getByRole('textbox', { name
 const press = (view: HTMLElement, name: string) =>
   userEvent.click(within(view).getByRole('button', { name }));
 
+/**
+ * A queue as the server keeps it: every read of the list seals every item's handle anew,
+ * so nothing but the server can say which row an earlier handle stands for.
+ */
+function serveQueue(names: string[], size = 50) {
+  let open = [...names];
+  let reads = 0;
+  const nameIn = (path: string) =>
+    decodeURIComponent(path.replace(`${LIST}/`, '').split('/')[0]!).split('~')[0]!;
+  return serve(
+    () => open.map((name) => listed(name, name)),
+    (call) => {
+      if (call.path === LIST) {
+        reads += 1;
+        const from = (Number(call.query.page) - 1) * size;
+        return Response.json({
+          items: open.slice(from, from + size).map((name) => listed(`${name}~${reads}`, name)),
+          page: Number(call.query.page),
+          pageSize: size,
+          hasMore: open.length > from + size,
+        });
+      }
+      if (!call.path.startsWith(`${LIST}/`)) return undefined;
+      const name = nameIn(call.path);
+      if (call.path.endsWith('/place')) {
+        const before = open.filter((other) => names.indexOf(other) < names.indexOf(name)).length;
+        return Response.json({
+          page: Math.floor(before / size) + 1,
+          index: before % size,
+          listed: open.includes(name),
+        });
+      }
+      if (call.method === 'POST') {
+        open = open.filter((other) => other !== name);
+        return Response.json({ decided: true });
+      }
+      return Response.json({ ...OPEN_VIEW, people: [{ ...RESIDENT, fullName: name }] });
+    },
+  );
+}
+
+describe('the next item is the one that followed, whatever was read again (Spec #4 story 9)', () => {
+  const decide = async (name: string) => {
+    const view = await review(name);
+    await userEvent.type(reasonOf(view), REASON);
+    await press(view, 'ยืนยันตามเดิม');
+  };
+
+  it('marks the open row and goes on from it after a reload or a way back', async () => {
+    serveQueue(['ก สมมุติ', 'ข สมมุติ', 'ค สมมุติ']);
+    renderAt(`${TAB}#${encodeURIComponent('ข สมมุติ')}~0`);
+
+    await review('ข สมมุติ');
+    await waitFor(async () =>
+      expect(within(await list()).getByRole('link', { name: 'ข สมมุติ' })).toHaveAttribute(
+        'aria-current',
+        'true',
+      ),
+    );
+    await decide('ข สมมุติ');
+
+    expect(await review('ค สมมุติ')).toBeVisible();
+  });
+
+  it('goes on to the next page, and from the last item back to the first still open', async () => {
+    serveQueue(['ก สมมุติ', 'ข สมมุติ', 'ค สมมุติ'], 2);
+    renderAt(`${TAB}&page=2`);
+    await userEvent.click(within(await list()).getByRole('link', { name: 'ค สมมุติ' }));
+
+    await decide('ค สมมุติ');
+
+    expect(await review('ก สมมุติ')).toBeVisible();
+    expect(address()).not.toContain('page=');
+    expect(within(await list()).getAllByRole('listitem')).toHaveLength(2);
+  });
+
+  it('keeps the reason typed for an item while another is looked at', async () => {
+    serveQueue(['ก สมมุติ', 'ข สมมุติ']);
+    renderAt();
+    await userEvent.click(within(await list()).getByRole('link', { name: 'ก สมมุติ' }));
+    await userEvent.type(reasonOf(await review('ก สมมุติ')), 'ครึ่งทาง');
+
+    await userEvent.click(within(await list()).getByRole('link', { name: 'ข สมมุติ' }));
+    expect(reasonOf(await review('ข สมมุติ'))).toHaveValue('');
+    await userEvent.click(within(await list()).getByRole('link', { name: 'ก สมมุติ' }));
+
+    expect(reasonOf(await review('ก สมมุติ'))).toHaveValue('ครึ่งทาง');
+  });
+});
+
 describe('deciding one item after another (Spec #4 stories 9–16, 43; journey 1)', () => {
   it('confirms a record as it stands with the reason, says so, and opens the next item at once', async () => {
     const calls = serveItems();
@@ -616,7 +751,7 @@ describe('deciding one item after another (Spec #4 stories 9–16, 43; journey 1
       { path: `${LIST}/item-first/confirmation`, body: { reason: REASON, version: 2 } },
     ]);
     expect(address()).toBe(`${TAB}&subdistrict=990101#item-second`);
-    expect(screen.getByText('ยืนยันตามเดิมแล้ว: นางบัวเรียน สมมุติ')).toHaveFocus();
+    expect(screen.getByText('ยืนยันตามเดิมแล้ว: นางบัวเรียน สมมุติ').closest('p')).toHaveFocus();
     // The reason for one record is never carried to another.
     expect(reasonOf(next)).toHaveValue('');
     expect(within(await list()).getAllByRole('listitem')).toHaveLength(1);
@@ -641,7 +776,7 @@ describe('deciding one item after another (Spec #4 stories 9–16, 43; journey 1
     await press(view, 'ยืนยันตามเดิม');
 
     expect(await screen.findByText('ไม่มีรายการที่รอตัดสิน')).toBeVisible();
-    expect(screen.getByText('ยืนยันตามเดิมแล้ว: นางบัวเรียน สมมุติ')).toHaveFocus();
+    expect(screen.getByText('ยืนยันตามเดิมแล้ว: นางบัวเรียน สมมุติ').closest('p')).toHaveFocus();
     expect(address()).toBe(TAB);
   });
 
@@ -692,7 +827,57 @@ describe('deciding one item after another (Spec #4 stories 9–16, 43; journey 1
         },
       },
     ]);
-    expect(screen.getByText('แก้ไขข้อมูลบ้านแล้ว: นางบัวเรียน สมมุติ')).toHaveFocus();
+    expect(screen.getByText('แก้ไขข้อมูลบ้านแล้ว: นางบัวเรียน สมมุติ').closest('p')).toHaveFocus();
+  });
+
+  it('says that the house is back in the queue when the corrected values still disagree', async () => {
+    serveItems((call) =>
+      call.path.endsWith('/correction')
+        ? Response.json({ corrected: true, raisedAgain: true })
+        : undefined,
+    );
+    renderAt(`${TAB}#item-first`);
+    const view = await review('นางบัวเรียน สมมุติ');
+    await userEvent.type(reasonOf(view), REASON);
+    await press(view, 'แก้ไขข้อมูลบ้าน');
+    await userEvent.type(await within(view).findByRole('textbox', { name: 'บ้านเลขที่' }), '9');
+    await press(view, 'บันทึกการแก้ไขสำหรับ 1 คน');
+
+    expect(
+      await screen.findByText(
+        'แก้ไขข้อมูลบ้านแล้ว: นางบัวเรียน สมมุติ พิกัดยังไม่ตรงกับตำบล บ้านหลังนี้จึงกลับเข้าคิวเป็นรายการใหม่',
+      ),
+    ).toBeVisible();
+  });
+
+  it('says what confirming does before it is pressed', async () => {
+    serveItems();
+    renderAt(`${TAB}#item-first`);
+    expect(
+      within(await review('นางบัวเรียน สมมุติ')).getByRole('button', { name: 'ยืนยันตามเดิม' }),
+    ).toHaveAccessibleDescription(
+      'ยืนยันตามเดิมจะปิดรายการนี้โดยไม่แก้ข้อมูล และจะไม่ถามอีกจนกว่าหมู่บ้านหรือพิกัดจะเปลี่ยน',
+    );
+  });
+
+  it('drops an old failure once the correction changes nothing, and keeps its headings in order', async () => {
+    serveItems((call) =>
+      call.path.endsWith('/correction') ? refusal(503, 'AUDIT_UNAVAILABLE') : undefined,
+    );
+    renderAt(`${TAB}#item-first`);
+    const view = await review('นางบัวเรียน สมมุติ');
+    await userEvent.type(reasonOf(view), REASON);
+    await press(view, 'แก้ไขข้อมูลบ้าน');
+    const house = await within(view).findByRole('textbox', { name: 'บ้านเลขที่' });
+    expect(within(view).getByRole('heading', { name: 'แก้เป็น', level: 4 })).toBeVisible();
+    await userEvent.type(house, '9');
+    await press(view, 'บันทึกการแก้ไขสำหรับ 1 คน');
+    expect(await within(view).findByRole('group', { name: 'ยังไม่ได้บันทึก' })).toBeVisible();
+
+    await userEvent.type(house, '{Backspace}');
+    await press(view, 'บันทึกการแก้ไขสำหรับ 1 คน');
+
+    expect(within(view).queryByRole('group', { name: 'ยังไม่ได้บันทึก' })).toBeNull();
   });
 
   it('asks for the reason of a correction too, and leaves the item when the correction is cancelled', async () => {
@@ -731,6 +916,8 @@ describe('a decision that was not saved (Spec #4 stories 13, 17)', () => {
 
     const said = await within(view).findByRole('group', { name: 'ยังไม่ได้บันทึก' });
     expect(said).toHaveTextContent('มีผู้อื่นตัดสินรายการนี้ไปก่อนแล้ว');
+    // Nothing is left to save, so nobody is told to save again.
+    expect(said).not.toHaveTextContent('บันทึกอีกครั้งได้');
     const decision = await within(view).findByRole('group', { name: 'ผลการตัดสิน' });
     expect(decision).toHaveTextContent('สมหญิง ทดสอบ');
     expect(within(view).queryByRole('button', { name: 'ยืนยันตามเดิม' })).toBeNull();

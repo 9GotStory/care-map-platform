@@ -6,7 +6,7 @@ import { itemTypeName } from '@/lib/review-labels';
 import { thaiDateOfInstant } from '@/lib/thai-date';
 import { itemTypeKey } from '@shared/schemas/data-quality';
 import { ItemStateMark } from './item-state';
-import { aboutWhom, waitedText } from './item-text';
+import { aboutWhom, ITEM_OUTCOME_WORD, waitedText } from './item-text';
 import type { ReviewAddress } from './review-address';
 import type { ListedItem } from './review-queries';
 
@@ -28,11 +28,14 @@ function whereText({ houseNumber, village, subdistrict }: ListedItem['subject'])
 export function ReviewList({
   ref,
   items,
+  openIndex,
   address,
   onOpen,
 }: {
   ref: Ref<HTMLUListElement>;
   items: readonly ListedItem[];
+  /** Which row is open, or -1. */
+  openIndex: number;
   address: ReviewAddress;
   onOpen: () => void;
 }) {
@@ -42,8 +45,14 @@ export function ReviewList({
       aria-label={address.query.state === 'open' ? 'รายการที่รอตัดสิน' : 'รายการที่ตัดสินแล้ว'}
       className="@container tabular-nums max-sm:space-y-2.5 sm:divide-y sm:divide-rule sm:rounded-xl sm:border sm:border-line sm:bg-card"
     >
-      {items.map((item) => (
-        <ReviewRow key={item.handle} item={item} address={address} onOpen={onOpen} />
+      {items.map((item, index) => (
+        <ReviewRow
+          key={item.handle}
+          item={item}
+          open={index === openIndex}
+          address={address}
+          onOpen={onOpen}
+        />
       ))}
     </ul>
   );
@@ -51,15 +60,16 @@ export function ReviewList({
 
 function ReviewRow({
   item,
+  open,
   address,
   onOpen,
 }: {
   item: ListedItem;
+  open: boolean;
   address: ReviewAddress;
   onOpen: () => void;
 }) {
   const { subject } = item;
-  const open = item.handle === address.selected;
   const where = whereText(subject);
   return (
     <li
@@ -85,10 +95,11 @@ function ReviewRow({
         <p className="text-sm text-pretty @3xl:text-body">{itemTypeName(itemTypeKey(item))}</p>
         <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
           <ItemStateMark state={item.state} />{' '}
+          {item.decided && <span>{ITEM_OUTCOME_WORD[item.decided.outcome]}</span>}
           {item.waitedDays !== null && <span>{waitedText(item.waitedDays)}</span>}{' '}
           <span className="text-mute">
-            {item.waitedDays === null ? 'เปิดเมื่อ ' : item.waitedDays > 0 ? 'ตั้งแต่ ' : ''}
-            {thaiDateOfInstant(item.openedAt)}
+            {item.decided ? 'ตัดสินเมื่อ ' : (item.waitedDays ?? 0) > 0 ? 'ตั้งแต่ ' : ''}
+            {thaiDateOfInstant(item.decided?.at ?? item.openedAt)}
           </span>
         </p>
       </div>

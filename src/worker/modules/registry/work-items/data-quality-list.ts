@@ -1,4 +1,4 @@
-import type { DataQualityListQuery } from '@shared/schemas/work-queues';
+import type { DataQualityListQuery, ItemOutcome } from '@shared/schemas/work-queues';
 import { latest } from '../people/person-repository';
 import { PEOPLE_ABOUT, type WorkItemSubject } from './work-item-repository';
 
@@ -22,6 +22,7 @@ export interface ListedItemRow {
   subdistrictName: string | null;
   firstPerson: string | null;
   peopleCount: number;
+  outcome: ItemOutcome | null;
   decidedAt: string | null;
 }
 
@@ -72,11 +73,17 @@ function filtersOf({ state, type, subdistrict, village, unit }: DataQualityListQ
 }
 
 /** The longest waiting first, or the newest; decided items the latest decision first. */
-function orderOf({ state, sort }: DataQualityListQuery): string {
-  if (sort === 'newest') return 'w.opened_at DESC, w.item_id';
-  if (sort === 'longest_waiting' || state === 'open') return 'w.opened_at, w.item_id';
-  return 'd.decided_at DESC, w.item_id';
+function orderOf({ state, sort }: DataQualityListQuery) {
+  if (sort === 'newest') return { by: 'opened_at', newestFirst: true } as const;
+  if (sort === 'longest_waiting' || state === 'open') {
+    return { by: 'opened_at', newestFirst: false } as const;
+  }
+  return { by: 'decided_at', newestFirst: true } as const;
 }
+
+/** The items with their decisions, as the list orders and filters them. */
+const QUEUE_ITEMS = `registry_work_item w
+                 LEFT JOIN registry_work_item_resolution d ON d.item_id = w.item_id`;
 
 /** One page of the queue: the page is chosen first, then who and where each item is about. */
 export async function listItems(
@@ -85,6 +92,7 @@ export async function listItems(
   size: number,
 ): Promise<{ rows: ListedItemRow[]; hasMore: boolean }> {
   const filters = filtersOf(query);
+  const { by, newestFirst } = orderOf(query);
   const { results } = await db
     .prepare(
       `SELECT w.item_id AS itemId, w.owner_module_id AS ownerModuleId, w.item_type AS itemType,
@@ -95,12 +103,11 @@ export async function listItems(
               (SELECT i.full_name ${PEOPLE_ABOUT} ORDER BY i.full_name, p.person_id LIMIT 1)
                 AS firstPerson,
               (SELECT COUNT(*) ${PEOPLE_ABOUT}) AS peopleCount,
-              w.decided_at AS decidedAt
+              w.outcome, w.decided_at AS decidedAt
          FROM (SELECT w.item_id, w.owner_module_id, w.item_type, w.subject_kind, w.subject_id,
-                      w.opened_at, d.decided_at,
-                      ROW_NUMBER() OVER (ORDER BY ${orderOf(query)}) AS place
-                 FROM registry_work_item w
-                 LEFT JOIN registry_work_item_resolution d ON d.item_id = w.item_id ${PLACE}
+                      w.opened_at, d.outcome, d.decided_at,
+                      ROW_NUMBER() OVER (ORDER BY ${by}${newestFirst ? ' DESC' : ''}, w.item_id) AS place
+                 FROM ${QUEUE_ITEMS} ${PLACE}
                 WHERE w.queue = 'data_quality_review' AND ${filters.sql}
                 ORDER BY place LIMIT ? OFFSET ?) w ${PLACE}
         ORDER BY w.place`,
@@ -108,6 +115,32 @@ export async function listItems(
     .bind(...filters.binds, size + 1, (query.page - 1) * size)
     .all<ListedItemRow>();
   return { rows: results.slice(0, size), hasMore: results.length > size };
+}
+
+/**
+ * Where an item stands in the list these choices show: how many come before it, and
+ * whether it is listed itself. Once it is decided it leaves the open list, and what then
+ * stands there is the one that followed it (story 9).
+ */
+export async function placeInList(
+  db: D1Database,
+  query: DataQualityListQuery,
+  item: { itemId: string; openedAt: string; decidedAt: string | null },
+): Promise<{ before: number; listed: boolean }> {
+  const filters = filtersOf(query);
+  const { by, newestFirst } = orderOf(query);
+  const key = by === 'opened_at' ? item.openedAt : item.decidedAt;
+  const row = await db
+    .prepare(
+      `SELECT COUNT(CASE WHEN ${by} ${newestFirst ? '>' : '<'} ?
+                           OR (${by} = ? AND w.item_id < ?) THEN 1 END) AS before,
+              COUNT(CASE WHEN w.item_id = ? THEN 1 END) AS listed
+         FROM ${QUEUE_ITEMS} ${PLACE}
+        WHERE w.queue = 'data_quality_review' AND ${filters.sql}`,
+    )
+    .bind(key, key, item.itemId, item.itemId, ...filters.binds)
+    .first<{ before: number; listed: number }>();
+  return { before: row?.before ?? 0, listed: (row?.listed ?? 0) > 0 };
 }
 
 /** How many open items there are of each type (stories 2, 3). */

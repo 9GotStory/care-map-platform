@@ -9,7 +9,7 @@ import { registryAction } from '../people/person-operation';
 import { calendarDaysSince } from '../people/person-age';
 import { QUEUE_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
 import { QUEUE_PAGE_SIZE, whereFrom } from '../work-queues/queue-row';
-import { listItems, type ListedItemRow } from './data-quality-list';
+import { listItems, placeInList, type ListedItemRow } from './data-quality-list';
 import { DECIDE, ITEM_NOT_FOUND, itemResolvedEvent, itemToDecide } from './decision';
 import { itemView } from './item-view';
 import { currentVillageValues, isVillageItem } from './village-conflict';
@@ -36,6 +36,10 @@ function rowOf(row: ListedItemRow, now: number) {
     openedAt: row.openedAt,
     // A decided item no longer waits.
     waitedDays: row.decidedAt === null ? calendarDaysSince(row.openedAt, now) : null,
+    decided:
+      row.outcome === null || row.decidedAt === null
+        ? null
+        : { outcome: row.outcome, at: row.decidedAt },
   };
 }
 
@@ -79,6 +83,26 @@ export const dataQualityRoutes = new Hono<AppEnv>()
       await c.var.audit.record({ ...READ, outcome: 'granted', targetReference: item.itemId });
       c.header('Cache-Control', 'no-store');
       return c.json(await itemView(c, item));
+    },
+  )
+  // Where an item stands in a list, for the row to mark and the item that follows it. A
+  // place names nobody, so only refusals are recorded, as for the counts.
+  .get(
+    '/:handle/place',
+    requirePermission(REGISTRY_PERMISSIONS, QUEUE_ACTIONS.read, READ),
+    checkedQuery(dataQualityListQuerySchema, READ),
+    zValidator('query', dataQualityListQuerySchema),
+    async (c) => {
+      const itemId = await c.var.handles.resolve('work-item', c.req.param('handle'));
+      const item = itemId ? await findItem(c.env.DB, itemId) : null;
+      if (!item) return refuse(c, READ, { ...ITEM_NOT_FOUND, target: itemId });
+      const { before, listed } = await placeInList(c.env.DB, c.req.valid('query'), item);
+      c.header('Cache-Control', 'no-store');
+      return c.json({
+        page: Math.floor(before / QUEUE_PAGE_SIZE) + 1,
+        index: before % QUEUE_PAGE_SIZE,
+        listed,
+      });
     },
   )
   .post(

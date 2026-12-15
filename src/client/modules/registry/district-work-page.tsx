@@ -1,4 +1,4 @@
-import { useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
 import { DataQualityTag } from '@/components/shell/data-quality-tag';
 import { focusRing } from '@/components/shell/form-controls';
@@ -48,6 +48,18 @@ export function DistrictWorkPage() {
   const id = useId();
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
 
+  // On a phone the strip is wider than the screen: the open tab shows whole, its count too.
+  const strip = useRef<HTMLDivElement>(null);
+  const openTab = QUEUES.findIndex((queue) => queue.key === selected);
+  const reading = figures[selected]?.status;
+  useEffect(() => {
+    const [box, tab] = [strip.current, tabs.current[openTab]];
+    if (!box || !tab) return;
+    const hidden = tab.offsetLeft + tab.offsetWidth + 16 - (box.scrollLeft + box.clientWidth);
+    if (hidden > 0) box.scrollLeft += hidden;
+    else if (tab.offsetLeft < box.scrollLeft) box.scrollLeft = Math.max(0, tab.offsetLeft - 16);
+  }, [openTab, reading]);
+
   const select = (key: QueueKey) =>
     setSearch(key === 'unassigned' ? {} : { tab: key }, { replace: true });
 
@@ -70,9 +82,10 @@ export function DistrictWorkPage() {
     <section className="space-y-4">
       <h1 className={pageTitleClass}>งานของ สสอ.</h1>
       <div
+        ref={strip}
         role="tablist"
         aria-label="คิวงาน"
-        className="-mx-4 flex gap-1 overflow-x-auto border-b border-line px-4 sm:mx-0 sm:px-0"
+        className="relative -mx-4 flex gap-1 overflow-x-auto border-b border-line px-4 sm:mx-0 sm:px-0"
       >
         {QUEUES.map((queue, index) => {
           const isSelected = queue.key === selected;

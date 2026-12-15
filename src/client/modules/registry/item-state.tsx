@@ -1,6 +1,6 @@
 import type { ItemState } from '@shared/schemas/work-queues';
 
-const STATE_WORD: Record<ItemState, string> = { open: 'เปิดอยู่', resolved: 'ตัดสินแล้ว' };
+import { ITEM_STATE_WORD } from './item-text';
 
 /**
  * Where an item stands: a drawn mark and a word in a solid ink outline, so it never reads
@@ -22,7 +22,7 @@ export function ItemStateMark({ state }: { state: ItemState }) {
       >
         {state === 'open' ? <circle cx="8" cy="8" r="5.5" /> : <path d="m3 8.5 3.5 3.5 6.5-8" />}
       </svg>
-      {STATE_WORD[state]}
+      {ITEM_STATE_WORD[state]}
     </span>
   );
 }

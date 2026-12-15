@@ -8,7 +8,6 @@ import {
   focusRing,
   registryPrimaryButtonClass,
   secondaryButtonClass,
-  textareaClass,
 } from '@/components/shell/form-controls';
 import { Field, invalidControl } from '@/components/shell/form-fields';
 import { Pager } from '@/components/shell/pager';
@@ -19,10 +18,11 @@ import { SaveFailure } from '@/components/shell/save-failure';
 import { SavedNotice } from '@/components/shell/saved-notice';
 import { usePageInAddress } from '@/lib/use-page-in-address';
 import { usePageRead } from '@/lib/use-page-read';
-import { REASON_MAX_LENGTH, type UnitAssignment } from '@shared/schemas/work-queues';
+import type { UnitAssignment } from '@shared/schemas/work-queues';
 import { Choice } from './choice';
 import { ASSIGNMENT_REFUSAL } from './people-labels';
 import { PEOPLE_KEY, PERSON_KEY, registrationOptionsQueryOptions } from './people-queries';
+import { ReasonField } from './reason-field';
 import {
   assignUnit,
   unassignedPageQueryOptions,
@@ -308,17 +308,12 @@ function AssignmentForm({
               </select>
             )}
           </Field>
-          <Field id={`${id}-reason`} label="เหตุผล" error={errorOf('reason')}>
-            {(control) => (
-              <textarea
-                {...control}
-                value={reason}
-                maxLength={REASON_MAX_LENGTH}
-                onChange={(event) => setReason(event.target.value)}
-                className={`${textareaClass} ${invalidControl}`}
-              />
-            )}
-          </Field>
+          <ReasonField
+            id={`${id}-reason`}
+            value={reason}
+            error={errorOf('reason')}
+            onChange={setReason}
+          />
           {assign.isError && <SaveFailure failure={assign.error} reasons={ASSIGNMENT_REFUSAL} />}
           <div className="flex flex-wrap items-center gap-3 max-sm:flex-col max-sm:items-stretch">
             <SaveButton
