@@ -659,6 +659,7 @@ describe('the new person page, with the sections still to complete (#1 stories 8
       identity: { at, by },
       nationalId: { at, by },
       dwelling: { at, by },
+      residence: { at, by },
       health: { at, by },
       responsibleUnit: { at, by },
     });
