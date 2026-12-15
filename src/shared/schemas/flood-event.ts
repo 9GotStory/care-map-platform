@@ -29,3 +29,7 @@ export const declareFloodEventSchema = z
   })
   .strict();
 export type DeclareFloodEvent = z.infer<typeof declareFloodEventSchema>;
+
+/** What a refusal for an overlapping area carries: the names of the open events in the way. */
+export const overlapDetailsSchema = z.object({ events: z.array(z.string()).min(1) });
+export type OverlapDetails = z.infer<typeof overlapDetailsSchema>;

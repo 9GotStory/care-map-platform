@@ -125,11 +125,14 @@ export function DateFields({
  */
 export function ErrorSummary<F extends string>({
   ref,
+  cannot = 'บันทึก',
   problems,
   labels,
   idOf,
 }: {
   ref: Ref<HTMLDivElement>;
+  /** What the problems stop: saving, unless the form does something else. */
+  cannot?: string;
   problems: readonly { field: F; message: string }[];
   labels: Readonly<Record<F, string>>;
   idOf: (field: F) => string;
@@ -145,7 +148,9 @@ export function ErrorSummary<F extends string>({
       tabIndex={-1}
       className="max-w-xl space-y-2 rounded-lg border-[1.5px] border-crit bg-crit-tint p-4 text-crit-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flood"
     >
-      <p className="font-semibold">ยังบันทึกไม่ได้ แก้ {problems.length} รายการนี้ก่อน</p>
+      <p className="font-semibold">
+        ยัง{cannot}ไม่ได้ แก้ {problems.length} รายการนี้ก่อน
+      </p>
       <ul className="space-y-1">
         {problems.map((problem) => (
           <li key={problem.field}>

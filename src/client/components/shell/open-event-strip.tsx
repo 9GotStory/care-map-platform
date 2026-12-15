@@ -58,18 +58,20 @@ export function OpenEventLine({ entry, now }: { entry: OpenEventEntry; now: numb
   }
   return (
     <EntryLink link={entry.link}>
-      <span className="inline-flex flex-wrap items-center gap-x-2 text-mute">
-        {/* DESIGN.md's live dot, with its halo. */}
+      <span className="flex gap-x-2 text-mute">
+        {/* DESIGN.md's live dot, with its halo, beside the first line however long the area is. */}
         <span
           aria-hidden="true"
-          className="size-[9px] shrink-0 rounded-full bg-flood shadow-[0_0_0_3px_color-mix(in_srgb,var(--color-flood)_20%,transparent)]"
+          className="mt-[0.5em] size-[9px] shrink-0 rounded-full bg-flood shadow-[0_0_0_3px_color-mix(in_srgb,var(--color-flood)_20%,transparent)]"
         />
-        <b className={`font-bold ${name}`}>
-          {entry.name} {entry.area}
-        </b>
-        <span className="tabular-nums">
-          ประกาศ {declaredFormat.format(new Date(entry.declaredAt))} · เปิดอยู่{' '}
-          {openFor(entry.declaredAt, now)}
+        <span className="flex min-w-0 flex-wrap items-center gap-x-2">
+          <b className={`font-bold ${name}`}>
+            {entry.name} {entry.area}
+          </b>
+          <span className="tabular-nums">
+            ประกาศ {declaredFormat.format(new Date(entry.declaredAt))} · เปิดอยู่{' '}
+            {openFor(entry.declaredAt, now)}
+          </span>
         </span>
       </span>
     </EntryLink>

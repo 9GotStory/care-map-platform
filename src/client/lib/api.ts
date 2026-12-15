@@ -12,12 +12,14 @@ import {
   REGISTRY_REGISTRATION_OPTIONS_PATH,
   REGISTRY_WORK_QUEUES_PATH,
 } from '@shared/modules/registry';
+import { FLOOD_EVENTS_PATH, FLOOD_MODULE } from '@shared/modules/flood';
 import { PM25_MODULE, PM25_WATCH_PATH } from '@shared/modules/pm25';
 import { hc } from 'hono/client';
 import type { SuccessStatusCode } from 'hono/utils/http-status';
 import type {
   AppType,
   DwellingRoutes,
+  FloodEventRoutes,
   MasterDataRoutes,
   PersonRoutes,
   RegistrationOptionsRoutes,
@@ -63,6 +65,12 @@ export const workQueuesClient = hc<WorkQueueRoutes>(
 /** The PM2.5 watch view (#41): the only place the browser gets an Air Quality Reading from. */
 export const watchClient = hc<WatchRoutes>(
   `/api/modules/${PM25_MODULE.moduleId}${PM25_WATCH_PATH}`,
+  { headers: REQUEST_HEADERS },
+);
+
+/** Flood Events (#27): listed for staff, previewed and declared by an Event Coordinator. */
+export const floodEventsClient = hc<FloodEventRoutes>(
+  `/api/modules/${FLOOD_MODULE.moduleId}${FLOOD_EVENTS_PATH}`,
   { headers: REQUEST_HEADERS },
 );
 
@@ -124,16 +132,19 @@ export const REFUSED_BEFORE_CARE_MAP = 'REFUSED_BEFORE_CARE_MAP';
 
 /**
  * The body of a successful response, typed from the route; otherwise the error the
- * caller builds from the server's error code. TypeScript cannot narrow a generic
+ * caller builds from the server's error code and details. TypeScript cannot narrow a generic
  * response by `ok`, so the one cast lives here instead of at every call.
  */
 export async function okBody<R extends { ok: boolean; status: number; json(): Promise<unknown> }>(
   response: R,
-  toError: (code: string | undefined) => Error,
+  toError: (code: string | undefined, details?: unknown) => Error,
 ): Promise<OkBody<R>> {
   if (response.ok) return (await response.json()) as OkBody<R>;
   const error = await apiError(response);
   const end = sessionEndOf(error);
   if (end) throw new SessionEndedError(end);
-  throw toError(error?.code ?? (response.status < 500 ? REFUSED_BEFORE_CARE_MAP : undefined));
+  throw toError(
+    error?.code ?? (response.status < 500 ? REFUSED_BEFORE_CARE_MAP : undefined),
+    error?.details,
+  );
 }
