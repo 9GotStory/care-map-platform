@@ -28,8 +28,8 @@ export interface FrontendModuleManifest {
    * holds the unit's people (information architecture §2).
    */
   eventHome?: (event: { key: string }) => ReactNode;
-  /** Its section of the person page; rendered once the page exists (#20). */
-  personPageSections: readonly ShellContribution[];
+  /** Its sections of the person page, after the registry's own (information architecture §5). */
+  personPageSections: readonly PersonPageSection[];
   // Its open events reach the strip from its backend manifest, where the server decides who sees them (#26).
 }
 
@@ -51,10 +51,14 @@ export interface HomeTile {
 export type FigureReading =
   { status: 'loading' } | { status: 'known'; value: number } | { status: 'unknown' };
 
-/** One piece a Module adds to the shell, shown only while the Module is Activated. */
-export interface ShellContribution {
+/**
+ * A section a Module adds to the person page (#1 story 94). It reads the Module's own
+ * route with the page's handle and draws nothing for a Person not enrolled in the
+ * Module; one that cannot be read says so itself, and the rest of the page stands.
+ */
+export interface PersonPageSection extends ForRoles {
   key: string;
-  element: ReactNode;
+  section: (person: { handle: string }) => ReactNode;
 }
 
 /** The manifests of the Modules the server reports as Activated; nothing of the others is shown. */

@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
+import { usePersonPageSections } from '../person-page-sections';
 import { CannotOpen } from './cannot-open';
 import { pageTitleClass, smallLinkClass } from './page-style';
 import { SavedNotice } from '@/components/shell/saved-notice';
@@ -39,7 +40,8 @@ import { personQueryOptions, type PersonView } from './people-queries';
 
 /**
  * The person page (#12; information architecture §5): the hub that summarises
- * every registry fact, each section saying whether it is recorded and when. The
+ * every registry fact, each section saying whether it is recorded and when, then
+ * the sections of the Modules the Person is enrolled in. The
  * handle travels in the fragment, which the browser never sends to the server,
  * so back and reload work and no Person ID reaches a URL or a log (ADR-0029).
  */
@@ -107,6 +109,7 @@ function PersonHub({
   person: PersonView;
   saved: Saved | null;
 }) {
+  const moduleSections = usePersonPageSections();
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_288px] lg:items-start">
       <header className="space-y-2">
@@ -291,6 +294,9 @@ function PersonHub({
         </Section>
         <MembershipsSection person={person} />
         <ResponsibleUnitsSection handle={handle} person={person} />
+        {moduleSections.map(({ key, section }) => (
+          <Fragment key={key}>{section({ handle })}</Fragment>
+        ))}
       </div>
     </div>
   );

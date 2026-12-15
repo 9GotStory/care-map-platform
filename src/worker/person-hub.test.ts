@@ -4,6 +4,7 @@ import { CURRENT_ADL_CRITERIA } from '@shared/modules/adl-criteria';
 import { createApp, type AppDependencies } from './app';
 import { registryModule } from './modules/registry/manifest';
 import { moveToServiceUnit, seedAccount } from './test/accounts';
+import { exampleModule } from './test/example-module';
 import { activateModule } from './test/modules';
 import { recordStatus, recordSupportingCareUnit } from './test/registry';
 
@@ -763,5 +764,52 @@ describe('each registry section shows its history (#1 story 93; 9GotStory/care-m
       },
       { memberName: null, number: '0810000021', from: '2026-12-02', to: '2026-12-08', recorded },
     ]);
+  });
+});
+
+describe('an Activated Module adds its own section for a Person enrolled in it (#1 story 94; ADR-0013)', () => {
+  const EXAMPLE = `${BASE}/api/modules/example`;
+  const withExample = { ...at(NOW), modules: [registryModule, exampleModule] };
+  const section = (handle: string, headers: Record<string, string>) =>
+    createApp(withExample).request(`${EXAMPLE}/people/${handle}/section`, { headers }, env);
+
+  beforeAll(async () => {
+    await activateModule(
+      env.DB,
+      exampleModule.moduleId,
+      exampleModule.processingDeclaration.version,
+      ADMIN_ID,
+    );
+  });
+
+  it('answers with the section by the page’s own handle, and with none for a Person not enrolled', async () => {
+    const enrolled = await register('นางทดสอบ อยู่ในโมดูล');
+    const other = await register('นางทดสอบ ไม่อยู่ในโมดูล');
+    const enrolment = { note: 'ติดตามทุกเดือน' };
+    expect(
+      (await send(`${EXAMPLE}/people/${enrolled}/enrolment`, UNIT_A, enrolment, withExample))
+        .status,
+    ).toBe(201);
+
+    expect(await (await section(enrolled, UNIT_A)).json()).toEqual({ section: enrolment });
+    expect(await (await section(other, UNIT_A)).json()).toEqual({ section: null });
+  });
+
+  it('refuses it outside the reader’s reach, and to a role the Module grants nothing', async () => {
+    const fullName = 'นางทดสอบ โมดูลนอกขอบเขต';
+    await register(fullName);
+    await moveToServiceUnit(env.DB, MOVING_STAFF_ID, UNIT_A_ID);
+    const handle = (await handleIn(fullName, MOVING))!;
+    expect((await section(handle, MOVING)).status).toBe(200);
+    await moveToServiceUnit(env.DB, MOVING_STAFF_ID, UNIT_B_ID);
+
+    expect(await refusalOf(await section(handle, MOVING))).toMatchObject({
+      status: 404,
+      error: { code: 'PERSON_NOT_FOUND' },
+    });
+    expect(await refusalOf(await section(handle, ADMIN))).toMatchObject({
+      status: 403,
+      error: { code: 'FORBIDDEN' },
+    });
   });
 });

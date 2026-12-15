@@ -23,6 +23,7 @@ import { useOpenEvents, type OpenEvents } from '@/features/open-events/queries';
 import { sessionQueryOptions, type Session } from '@/features/session/queries';
 import { SessionEndedError } from '@/lib/api';
 import { FRONTEND_MODULES } from '@/modules';
+import { PersonPageSections } from '@/modules/person-page-sections';
 import { activatedManifests, isForRoles, type FrontendModuleManifest } from '@/modules/manifest';
 
 /** Cloudflare Access ends the session at this address. */
@@ -175,6 +176,9 @@ function SignedInShell({
   const moduleLinks = modules
     .flatMap((manifest) => manifest.navigation)
     .filter((link) => isForRoles(link, held));
+  const personPageSections = modules
+    .flatMap((manifest) => manifest.personPageSections)
+    .filter((section) => isForRoles(section, held));
   const homeTiles = modules.flatMap((manifest) => manifest.homeTiles);
   const moduleHome = modules
     .flatMap((manifest) => manifest.roleHomes ?? [])
@@ -219,24 +223,26 @@ function SignedInShell({
           )}
         </nav>
       )}
-      <Routes>
-        {managesAccounts && (
-          <>
-            <Route path="/accounts" element={<AccountsPage />} />
-            <Route path="/accounts/new" element={<NewAccountPage />} />
-            <Route path="/accounts/:userId" element={<AccountPage />} />
-          </>
-        )}
-        {canReadAuditLog && <Route path="/audit" element={<AuditViewerPage />} />}
-        {approvesModules && <Route path="/modules" element={<ModuleActivationPage />} />}
-        {modules.flatMap((manifest) =>
-          manifest.routes
-            .filter((route) => isForRoles(route, held))
-            .map((route) => <Route key={route.path} path={route.path} element={route.element} />),
-        )}
-        <Route path="/" element={roleHome} />
-        <Route path="*" element={<NotFoundPage />} />
-      </Routes>
+      <PersonPageSections value={personPageSections}>
+        <Routes>
+          {managesAccounts && (
+            <>
+              <Route path="/accounts" element={<AccountsPage />} />
+              <Route path="/accounts/new" element={<NewAccountPage />} />
+              <Route path="/accounts/:userId" element={<AccountPage />} />
+            </>
+          )}
+          {canReadAuditLog && <Route path="/audit" element={<AuditViewerPage />} />}
+          {approvesModules && <Route path="/modules" element={<ModuleActivationPage />} />}
+          {modules.flatMap((manifest) =>
+            manifest.routes
+              .filter((route) => isForRoles(route, held))
+              .map((route) => <Route key={route.path} path={route.path} element={route.element} />),
+          )}
+          <Route path="/" element={roleHome} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </PersonPageSections>
     </div>
   );
 }

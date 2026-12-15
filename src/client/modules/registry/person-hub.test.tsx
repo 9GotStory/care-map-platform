@@ -1,9 +1,11 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/App';
+import { registryFrontend } from '@/modules/registry/manifest';
+import type { FrontendModuleManifest } from '@/modules/manifest';
 import { HUB } from '@/test/person-hub';
 
 /** The person page as the hub (#20), with the API faked at the fetch boundary. Synthetic Data only. */
@@ -95,12 +97,13 @@ const PERSON_PATH = '/api/modules/registry/people/handle-one';
 function serve(
   person: unknown = PERSON,
   handler: (call: Call) => Response | undefined = () => undefined,
+  me: unknown = ME,
 ) {
   const calls: Call[] = [];
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const href = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
     const url = new URL(href, 'https://caremap.test');
-    if (url.pathname === '/api/me') return Response.json(ME);
+    if (url.pathname === '/api/me') return Response.json(me);
     const method = input instanceof Request ? input.method : (init?.method ?? 'GET');
     const text = input instanceof Request ? await input.clone().text() : init?.body;
     const call = { method, path: url.pathname, body: text ? JSON.parse(String(text)) : undefined };
@@ -113,12 +116,12 @@ function serve(
   return calls;
 }
 
-function renderPage(state?: object) {
+function renderPage(modules?: readonly FrontendModuleManifest[]) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={[{ pathname: '/person', hash: '#handle-one', state }]}>
-        <App />
+      <MemoryRouter initialEntries={['/person#handle-one']}>
+        <App modules={modules} />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -543,5 +546,82 @@ describe('requesting a Transfer (#1 story 96)', () => {
     renderPage();
     await sectionTitled('หน่วยรับผิดชอบ');
     expect(screen.queryByRole('button', { name: /ขอโอน/ })).not.toBeInTheDocument();
+  });
+});
+
+const EXAMPLE_SECTION = '/api/modules/example/people/handle-one/section';
+
+/** The test-only example Module's section (OI-40): its own route, and nothing for a Person not enrolled. */
+function ExampleSection({ handle }: { handle: string }) {
+  const { data, isError } = useQuery({
+    queryKey: ['example', handle],
+    queryFn: async () => {
+      const response = await fetch(`/api/modules/example/people/${handle}/section`);
+      if (!response.ok) throw new Error('unread');
+      return (await response.json()) as { section: { note: string } | null };
+    },
+  });
+  if (isError) return <p>โหลดส่วนของโมดูลตัวอย่างไม่สำเร็จ</p>;
+  if (!data?.section) return null;
+  return (
+    <section aria-label="โมดูลตัวอย่าง">
+      <h2>โมดูลตัวอย่าง</h2>
+      <p>{data.section.note}</p>
+    </section>
+  );
+}
+
+const exampleFrontend: FrontendModuleManifest = {
+  moduleId: 'example',
+  navigation: [],
+  routes: [],
+  homeTiles: [],
+  personPageSections: [
+    {
+      key: 'example',
+      section: ({ handle }) => <ExampleSection handle={handle} />,
+      roles: ['service_unit_staff'],
+    },
+  ],
+};
+
+describe('the sections Activated Modules add (#1 story 94; ADR-0013)', () => {
+  const WITH_EXAMPLE = { ...ME, activatedModules: ['registry', 'example'] };
+  const MODULES = [registryFrontend, exampleFrontend];
+  const enrolled = (call: Call) =>
+    call.path === EXAMPLE_SECTION ? Response.json({ section: { note: 'ติดตามทุกเดือน' } }) : undefined;
+
+  it('come after the registry sections, for a Person enrolled in the Module', async () => {
+    serve(PERSON, enrolled, WITH_EXAMPLE);
+    renderPage(MODULES);
+
+    expect(await sectionTitled('โมดูลตัวอย่าง')).toHaveTextContent('ติดตามทุกเดือน');
+    const titles = screen.getAllByRole('heading', { level: 2 }).map((title) => title.textContent);
+    expect(titles.slice(-2)).toEqual(['หน่วยรับผิดชอบ', 'โมดูลตัวอย่าง']);
+  });
+
+  it('are neither shown nor asked for while the Module is not Activated, or for a role it is not for', async () => {
+    const office = { ...WITH_EXAMPLE, roles: [{ role: 'district_health_office_staff' }] };
+    for (const me of [ME, office]) {
+      const calls = serve(PERSON, enrolled, me);
+      const page = renderPage(MODULES);
+      await sectionTitled('หน่วยรับผิดชอบ');
+      expect(screen.queryByRole('region', { name: 'โมดูลตัวอย่าง' })).not.toBeInTheDocument();
+      expect(calls.map((call) => call.path)).not.toContain(EXAMPLE_SECTION);
+      page.unmount();
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('leave the registry sections standing when one cannot be read', async () => {
+    serve(
+      PERSON,
+      (call) => (call.path === EXAMPLE_SECTION ? Response.json({}, { status: 500 }) : undefined),
+      WITH_EXAMPLE,
+    );
+    renderPage(MODULES);
+
+    expect(await screen.findByText('โหลดส่วนของโมดูลตัวอย่างไม่สำเร็จ')).toBeVisible();
+    expect(await sectionTitled('หน่วยรับผิดชอบ')).toBeVisible();
   });
 });

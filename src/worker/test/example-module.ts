@@ -156,6 +156,21 @@ async function callWith(c: Context<AppEnv>, context: AuthorizationContext) {
   return query(contract)(context, { personIds: [] });
 }
 
+/** What the Module keeps about the Persons enrolled in it: in memory, for it owns no table. */
+const enrolments = new Map<string, { note: string }>();
+
+/** The Person a session-bound handle names, if the registry says this reader reaches them. */
+async function reachedPerson(c: Context<AppEnv>): Promise<string | null> {
+  const personId = await c.var.handles.resolve('person', c.req.param('handle') ?? '');
+  if (personId === undefined) return null;
+  const [state] = await registryContractOf(c).personStates(c.var.authorization, {
+    personIds: [personId],
+  });
+  return state?.personId ?? null;
+}
+
+const personNotFound = errorBody('PERSON_NOT_FOUND', 'No such Person in reach');
+
 /**
  * The test-only example Module (OI-40): added through the test composition root
  * alone, with no change to the registry's or the platform's code or schema
@@ -212,6 +227,18 @@ export const exampleModule: BackendModuleManifest = {
           return row ? [{ handle, ...row }] : [];
         }),
       });
+    })
+    // Its section of the person page (#20): its own route, asked with the page's own handle.
+    .post('/people/:handle/enrolment', lookup, async (c) => {
+      const personId = await reachedPerson(c);
+      if (personId === null) return c.json(personNotFound, 404);
+      enrolments.set(personId, await c.req.json<{ note: string }>());
+      return c.json({ enrolled: true }, 201);
+    })
+    .get('/people/:handle/section', lookup, async (c) => {
+      const personId = await reachedPerson(c);
+      if (personId === null) return c.json(personNotFound, 404);
+      return c.json({ section: enrolments.get(personId) ?? null });
     })
     // Calls a Module must never make, each against every call of the contract (BEH-062).
     .get('/refused/:case', refusedCaseCheck, async (c) => {
