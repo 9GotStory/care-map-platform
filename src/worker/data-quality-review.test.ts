@@ -149,8 +149,15 @@ interface ListedItem {
   waitedDays: number;
 }
 
+/** Every item of the queue, all its pages read: how many the tests before left open never matters. */
 async function items(query = '', now = NOW) {
-  return (await bodyOf<{ items: ListedItem[] }>(read(`${QUEUE}${query}`, DHO, at(now)))).items;
+  const all: ListedItem[] = [];
+  for (let page = 1; ; page += 1) {
+    const url = `${QUEUE}${query === '' ? '?' : `${query}&`}page=${page}`;
+    const answer = await bodyOf<{ items: ListedItem[]; hasMore: boolean }>(read(url, DHO, at(now)));
+    all.push(...answer.items);
+    if (!answer.hasMore) return all;
+  }
 }
 
 /** The item about the house where this is the first person living there, by name. */
@@ -1196,7 +1203,8 @@ describe('the queue comes a page at a time, and only while the role is held (Spe
       roles: [{ role: 'district_health_office_staff' }],
     });
     const revoked = as('dq-revoked');
-    await register('นางสมมติ ถอนสิทธิ์ตัดสิน', { houseNumber: '110' });
+    // Opened after every other item, so it heads the newest first.
+    await register('นางสมมติ ถอนสิทธิ์ตัดสิน', { houseNumber: '110' }, NOW + 60 * DAY);
     const { items: seen } = await bodyOf<{ items: ListedItem[] }>(
       read(`${QUEUE}?village=${WEST_VILLAGE}&sort=newest`, revoked),
     );
