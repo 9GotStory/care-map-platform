@@ -19,19 +19,3 @@ export const NO_VALUE_REASONS = [
   'absent_or_invalid',
 ] as const;
 export type NoValueReason = (typeof NO_VALUE_REASONS)[number];
-
-/** What the mock air-quality provider can be told to play; a local run or a test chooses. */
-export const MOCK_SCRIPTS = [
-  'current',
-  'partial',
-  'absent',
-  'invalid',
-  'future',
-  'zero',
-  'repeated',
-  'failure',
-  'old',
-  'rising',
-  'falling',
-] as const;
-export type MockScript = (typeof MOCK_SCRIPTS)[number];

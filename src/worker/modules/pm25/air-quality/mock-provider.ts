@@ -1,4 +1,5 @@
-import type { AveragingPeriod, MockScript } from '@shared/schemas/air-quality';
+import type { AveragingPeriod } from '@shared/schemas/air-quality';
+import type { MockScript } from '../../../platform/configuration';
 import type { AirQualityProvider } from './provider';
 
 const HOUR_MS = 3_600_000;

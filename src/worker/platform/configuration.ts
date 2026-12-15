@@ -1,10 +1,25 @@
-import { MOCK_SCRIPTS, type MockScript } from '@shared/schemas/air-quality';
 import { parseIdentity } from './authentication/test-adapter';
 import type { VerifiedIdentity } from './authentication/verified-identity';
 import {
   readSubdistrictBoundaries,
   type SubdistrictBoundaries,
 } from './geography/subdistrict-boundaries';
+
+/** What the mock air-quality provider can be told to play (#41); a local run or a test chooses. */
+export const MOCK_SCRIPTS = [
+  'current',
+  'partial',
+  'absent',
+  'invalid',
+  'future',
+  'zero',
+  'repeated',
+  'failure',
+  'old',
+  'rising',
+  'falling',
+] as const;
+export type MockScript = (typeof MOCK_SCRIPTS)[number];
 
 export type AuthConfiguration =
   | { mode: 'test'; defaultIdentity?: VerifiedIdentity }

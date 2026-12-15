@@ -1,4 +1,3 @@
-import type { MockScript } from '@shared/schemas/air-quality';
 import { createExecutionContext, createScheduledController } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -6,6 +5,7 @@ import { createApp, type AppDependencies } from './app';
 import { mockAirQualityProvider } from './modules/pm25/air-quality/mock-provider';
 import { createPm25Module } from './modules/pm25/manifest';
 import { registryModule } from './modules/registry/manifest';
+import type { MockScript } from './platform/configuration';
 import type { BackendModuleManifest } from './platform/modules/manifest';
 import { createScheduledHandler } from './scheduled';
 import { seedAccount } from './test/accounts';
@@ -248,6 +248,38 @@ describe('The scheduled retrieval', () => {
 
     for (const reading of await readingsOf(again.watch())) {
       expect(reading).toMatchObject({ state: 'current', dataTime: '2026-12-15T07:00:00.000Z' });
+    }
+  });
+
+  it('takes one moment written in two time zones as one reading, and the later moment as the latest', async () => {
+    const { deployment } = district('9915', 1);
+    // Retrieved an hour apart; the provider writes the first data time as Thai time.
+    const tickWith = (moment: string, dataTime: string, value: number) => {
+      const mock = mockAirQualityProvider({ now: () => Date.parse(moment) });
+      const provider = {
+        ...mock,
+        latest: async (codes: readonly string[]) =>
+          (await mock.latest(codes)).map((result) =>
+            'readings' in result
+              ? { ...result, readings: result.readings.map((r) => ({ ...r, dataTime, value })) }
+              : result,
+          ),
+      };
+      return at(moment, {
+        deployment,
+        dependencies: { modules: [registryModule, createPm25Module(() => provider)] },
+      }).tick();
+    };
+    await tickWith('2026-12-15T07:02:00.000Z', '2026-12-15T14:00:00+07:00', 10);
+    await tickWith('2026-12-15T08:02:00.000Z', '2026-12-15T07:00:00.000Z', 99);
+    const view = at('2026-12-15T08:30:00.000Z', { deployment });
+    for (const reading of await readingsOf(view.watch())) {
+      expect(reading).toMatchObject({ value: 10, dataTime: '2026-12-15T07:00:00.000Z' });
+    }
+
+    await tickWith('2026-12-15T09:02:00.000Z', '2026-12-15T08:00:00.000Z', 20);
+    for (const reading of await readingsOf(view.watch())) {
+      expect(reading).toMatchObject({ value: 20, dataTime: '2026-12-15T08:00:00.000Z' });
     }
   });
 

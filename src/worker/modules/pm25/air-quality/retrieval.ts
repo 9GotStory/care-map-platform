@@ -1,12 +1,13 @@
-import type { NoValueReason } from '@shared/schemas/air-quality';
 import { subdistrictsOf } from '../../../platform/configuration';
 import type { ScheduledJobContext } from '../../../platform/modules/scheduled-jobs';
 import type { AirQualityProvider, ProviderReading, SubdistrictResult } from './provider';
 import { storeReadingStatement } from './reading-repository';
+import { MINUTE_MS } from './reading-state';
 import {
-  lastRetrievalAt,
+  lastRetrieval,
   recordOutcomeStatement,
   recordRetrievalStatement,
+  type RetrievalOutcome,
 } from './retrieval-repository';
 
 /**
@@ -25,10 +26,13 @@ function outcomeOf(
   result: SubdistrictResult | undefined,
   provider: AirQualityProvider,
   now: number,
-): { readings: readonly ProviderReading[]; outcome: 'retrieved' | NoValueReason } {
+): { readings: readonly ProviderReading[]; outcome: RetrievalOutcome } {
   if (!result) return { readings: [], outcome: 'missing_from_response' };
   if ('noUsableValue' in result) return { readings: [], outcome: result.noUsableValue };
-  const readings = result.readings.filter((reading) => isUsable(reading, provider, now));
+  const readings = result.readings
+    .filter((reading) => isUsable(reading, provider, now))
+    // One way of writing a moment, so that the same reading is stored once and the latest is the latest.
+    .map((reading) => ({ ...reading, dataTime: new Date(reading.dataTime).toISOString() }));
   return { readings, outcome: readings.length > 0 ? 'retrieved' : 'absent_or_invalid' };
 }
 
@@ -46,8 +50,6 @@ async function ask(
     }));
   }
 }
-
-const MINUTE_MS = 60_000;
 
 /**
  * Whether the source's update interval has passed since the last retrieval. The
@@ -69,8 +71,8 @@ export async function retrieveReadings(
   { db, configuration, now }: ScheduledJobContext,
 ): Promise<void> {
   const startedAt = now();
-  const last = await lastRetrievalAt(db, provider.sourceId);
-  if (!isDue(last, provider.updateIntervalMinutes, startedAt)) return;
+  const last = await lastRetrieval(db, provider.sourceId);
+  if (!isDue(last?.at ?? null, provider.updateIntervalMinutes, startedAt)) return;
   const at = new Date(startedAt).toISOString();
   const codes = subdistrictsOf(configuration);
   const results = await ask(provider, codes);

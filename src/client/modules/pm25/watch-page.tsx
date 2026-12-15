@@ -2,6 +2,7 @@ import type { AveragingPeriod, ReadingNature } from '@shared/schemas/air-quality
 import { useQuery } from '@tanstack/react-query';
 import { DataQualityTag, NotRecorded } from '@/components/shell/data-quality-tag';
 import { LoadFailure, PageReadState } from '@/components/shell/page-read-state';
+import { failureCode } from '@/lib/failure-code';
 import { thaiDateTimeOfInstant } from '@/lib/thai-date';
 import { useDocumentTitle } from '@/lib/use-document-title';
 import { usePageRead } from '@/lib/use-page-read';
@@ -26,6 +27,12 @@ const figureFormat = new Intl.NumberFormat('th-TH', {
   maximumFractionDigits: 1,
 });
 
+/** Refusals that trying again cannot mend. */
+const REFUSALS: Partial<Record<string, string>> = {
+  FORBIDDEN: 'บัญชีนี้ไม่มีสิทธิ์ดูค่าฝุ่น PM2.5',
+  MODULE_NOT_ACTIVATED: 'โมดูลฝุ่น PM2.5 ยังไม่ได้เปิดใช้',
+};
+
 /**
  * The PM2.5 watch view (Spec #3 stories 1–7; information architecture §7): the latest
  * reading of every subdistrict, in the order of their codes and never ranked by figure.
@@ -35,6 +42,8 @@ export function WatchPage() {
   useDocumentTitle('ฝุ่น PM2.5');
   const watch = useQuery(watchQueryOptions);
   const read = usePageRead(watch);
+  // A role or the Module taken away while the page is open takes the readings with it.
+  const refused = REFUSALS[failureCode(watch.error) ?? ''] !== undefined;
   return (
     <section className="space-y-4">
       <h1 className="flex items-center gap-2.5 text-xl leading-snug font-bold tracking-[-0.01em] sm:text-2xl">
@@ -42,9 +51,9 @@ export function WatchPage() {
         <span aria-hidden="true" className="h-[18px] w-[9px] shrink-0 bg-haze" />
         ฝุ่น PM2.5
       </h1>
-      {read.status === 'ready' && watch.data ? (
+      {read.status === 'ready' && watch.data && !refused ? (
         <>
-          <NoCriteria />
+          {watch.data.criteria === 'not_approved' && <NoCriteria />}
           {watch.isRefetchError && (
             <LoadFailure
               title="อ่านข้อมูลใหม่ไม่สำเร็จ"
@@ -60,12 +69,9 @@ export function WatchPage() {
         </>
       ) : (
         <PageReadState
-          read={read}
+          read={refused ? { ...read, status: 'failed' } : read}
           title="โหลดค่าฝุ่นไม่สำเร็จ"
-          refusals={{
-            FORBIDDEN: 'บัญชีนี้ไม่มีสิทธิ์ดูค่าฝุ่น PM2.5',
-            MODULE_NOT_ACTIVATED: 'โมดูลฝุ่น PM2.5 ยังไม่ได้เปิดใช้',
-          }}
+          refusals={REFUSALS}
         />
       )}
     </section>

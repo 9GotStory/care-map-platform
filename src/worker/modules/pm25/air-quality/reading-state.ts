@@ -1,4 +1,4 @@
-const MINUTE_MS = 60_000;
+export const MINUTE_MS = 60_000;
 
 /** An Air Quality Reading is allowed to be twice its source's update interval old (Spec #3, decision 2). */
 const ALLOWED_INTERVALS = 2;

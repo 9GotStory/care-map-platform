@@ -194,6 +194,22 @@ describe('The PM2.5 watch view', () => {
     expect(await rowOf(/ตำบลสมมติหนึ่ง/)).toHaveTextContent(/ปัจจุบัน ·/);
   });
 
+  it.each([
+    ['MODULE_NOT_ACTIVATED', 'โมดูลฝุ่น PM2.5 ยังไม่ได้เปิดใช้'],
+    ['FORBIDDEN', 'บัญชีนี้ไม่มีสิทธิ์ดูค่าฝุ่น PM2.5'],
+  ])('takes the readings away once reading again is refused as %s', async (code, notice) => {
+    const refusal = () => Response.json({ error: { code, message: 'x' } }, { status: 403 });
+    serve(me('district_health_office_staff'), () => Response.json(VIEW), refusal);
+    const queryClient = renderWatch();
+    await rowOf(/ตำบลสมมติหนึ่ง/);
+
+    await queryClient.refetchQueries({ queryKey: ['pm25'] });
+
+    expect(await screen.findByText(notice)).toBeVisible();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'ลองใหม่' })).not.toBeInTheDocument();
+  });
+
   it('says so when reading again while offline, in place of waiting with an old state on screen', async () => {
     const offline = () => {
       throw new TypeError('Failed to fetch');

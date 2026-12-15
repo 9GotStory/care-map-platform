@@ -14,7 +14,10 @@ export interface AirQualityProvider {
   updateIntervalMinutes: number;
   /** The averaging periods it supplies, so that a missing one can be said to be missing. */
   averagingPeriods: readonly AveragingPeriod[];
-  /** The latest it has for each of these subdistricts. */
+  /**
+   * The latest it has, with one result for each subdistrict. An adapter that calls out
+   * limits how long it waits, and answers `timeout` past that.
+   */
   latest(subdistrictCodes: readonly string[]): Promise<readonly SubdistrictResult[]>;
 }
 

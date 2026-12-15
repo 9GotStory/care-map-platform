@@ -1,13 +1,7 @@
 import type { NoValueReason } from '@shared/schemas/air-quality';
 
-/** When readings were last retrieved from this source, or null when they never were. */
-export async function lastRetrievalAt(db: D1Database, sourceId: string): Promise<string | null> {
-  const row = await db
-    .prepare('SELECT MAX(started_at) AS startedAt FROM pm25_retrieval WHERE source_id = ?')
-    .bind(sourceId)
-    .first<{ startedAt: string | null }>();
-  return row?.startedAt ?? null;
-}
+/** What a retrieval came to for one subdistrict. */
+export type RetrievalOutcome = 'retrieved' | NoValueReason;
 
 export function recordRetrievalStatement(
   db: D1Database,
@@ -22,7 +16,7 @@ export function recordOutcomeStatement(
   db: D1Database,
   retrievalId: string,
   subdistrictCode: string,
-  outcome: 'retrieved' | NoValueReason,
+  outcome: RetrievalOutcome,
 ): D1PreparedStatement {
   return db
     .prepare(
