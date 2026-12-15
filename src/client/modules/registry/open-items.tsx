@@ -1,10 +1,13 @@
 import type { ReactNode } from 'react';
+import { Link } from 'react-router';
 import { itemTypeKey } from '@shared/schemas/data-quality';
 import { DataQualityTag } from '@/components/shell/data-quality-tag';
-import { reviewLabelOf } from './people-labels';
+import { smallLinkClass } from '@/components/shell/page-style';
+import { reviewFlag } from '@/lib/review-labels';
+import { REVIEW_QUEUE_PATH } from './review-address';
 import type { PersonView } from './people-queries';
 import { ResponsibleUnitText } from './responsible-unit-text';
-import { stampText, type Recorded } from './stamp-text';
+import { raisedText, stampText, type Recorded } from './stamp-text';
 
 type OpenItem = PersonView['openItems'][number];
 
@@ -34,6 +37,14 @@ export function OpenItems({ items }: { items: readonly OpenItem[] }) {
   );
 }
 
+type ReviewItem = Extract<OpenItem, { kind: 'data_quality_review' }>;
+
+/** What waits, for an item of a type these screens have no words for. */
+const SUBJECT_WAITS: Record<ReviewItem['subjectKind'], string> = {
+  person: 'ข้อมูลของคนนี้รอ สสอ. ทบทวน',
+  dwelling: 'ข้อมูลของบ้านหลังนี้รอ สสอ. ทบทวน',
+};
+
 function OpenItemText({ item }: { item: OpenItem }) {
   switch (item.kind) {
     case 'unassigned':
@@ -44,9 +55,19 @@ function OpenItemText({ item }: { item: OpenItem }) {
       );
     case 'data_quality_review':
       return (
-        <DataQualityItem opened={item.opened}>
-          <DataQualityTag>{reviewLabelOf(itemTypeKey(item))}</DataQualityTag>
-        </DataQualityItem>
+        <>
+          <p>
+            <DataQualityTag>
+              {reviewFlag(itemTypeKey(item), SUBJECT_WAITS[item.subjectKind])}
+            </DataQualityTag>
+          </p>{' '}
+          <p className="text-sm text-mute">{raisedText(item)}</p>
+          {item.handle !== null && (
+            <Link to={`${REVIEW_QUEUE_PATH}#${item.handle}`} className={smallLinkClass}>
+              เปิดรายการนี้
+            </Link>
+          )}
+        </>
       );
     case 'transfer_request':
       return (

@@ -1136,6 +1136,9 @@ describe('open items are flagged wherever the Person is shown, until they are de
         kind: 'data_quality_review',
         ownerModuleId: 'registry',
         itemType: MISMATCH,
+        // What it is about, and that a check found it: whoever saved the record did not report it.
+        subjectKind: 'dwelling',
+        origin: 'automatic_check',
         opened: { at: new Date(NOW).toISOString(), by: BY_DHO },
         handle: expect.any(String),
       },
@@ -1162,7 +1165,12 @@ describe('open items are flagged wherever the Person is shown, until they are de
     const page = await personPage('นางสมมติ ก.ธงโมดูลอื่น');
 
     expect(page.openItems).toMatchObject([
-      { kind: 'data_quality_review', ownerModuleId: 'reporter', itemType: 'reading_conflict' },
+      {
+        kind: 'data_quality_review',
+        ownerModuleId: 'reporter',
+        itemType: 'reading_conflict',
+        subjectKind: 'person',
+      },
     ]);
     // It is about the Person, not where they live.
     expect(page.dwelling.dataQualityReviews).toEqual([]);

@@ -1,11 +1,13 @@
-import { useId, useRef, type KeyboardEvent } from 'react';
+import { useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
 import { DataQualityTag } from '@/components/shell/data-quality-tag';
 import { focusRing } from '@/components/shell/form-controls';
 import { pageTitleClass } from '@/components/shell/page-style';
+import type { FigureReading } from '@/modules/manifest';
 import { useDocumentTitle } from '@/lib/use-document-title';
 import { UnassignedQueue } from './unassigned-queue';
-import { useUnassignedFigure } from './work-queue-queries';
+import { ReviewQueue } from './review-queue';
+import { useDataQualityFigure, useUnassignedFigure } from './work-queue-queries';
 
 /** The five queues, in the order the information architecture names them (§8; Spec #4 story 1). */
 const QUEUES = [
@@ -17,6 +19,12 @@ const QUEUES = [
 ] as const;
 
 type QueueKey = (typeof QUEUES)[number]['key'];
+
+/** The queues that can be worked; the others say that they are not open yet. */
+const BUILT: Partial<Record<QueueKey, ReactNode>> = {
+  unassigned: <UnassignedQueue />,
+  'data-quality': <ReviewQueue />,
+};
 
 const isQueue = (value: string | null): value is QueueKey =>
   QUEUES.some((queue) => queue.key === value);
@@ -33,7 +41,10 @@ export function DistrictWorkPage() {
   const [search, setSearch] = useSearchParams();
   const requested = search.get('tab');
   const selected: QueueKey = isQueue(requested) ? requested : 'unassigned';
-  const unassigned = useUnassignedFigure();
+  const figures: Partial<Record<QueueKey, FigureReading>> = {
+    unassigned: useUnassignedFigure(),
+    'data-quality': useDataQualityFigure(),
+  };
   const id = useId();
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
 
@@ -65,7 +76,7 @@ export function DistrictWorkPage() {
       >
         {QUEUES.map((queue, index) => {
           const isSelected = queue.key === selected;
-          const figure = queue.key === 'unassigned' ? unassigned : undefined;
+          const figure = figures[queue.key];
           return (
             <button
               key={queue.key}
@@ -107,10 +118,10 @@ export function DistrictWorkPage() {
           id={`${id}-${queue.key}-panel`}
           aria-labelledby={`${id}-${queue.key}-tab`}
           // A panel with nothing to focus is itself a stop; the queue's rows have their own.
-          tabIndex={queue.key === 'unassigned' ? undefined : 0}
+          tabIndex={BUILT[queue.key] ? undefined : 0}
           className={`rounded-[4px] ${focusRing}`}
         >
-          {queue.key === 'unassigned' ? <UnassignedQueue /> : <NotOpenYet />}
+          {BUILT[queue.key] ?? <NotOpenYet />}
         </div>
       ))}
     </section>

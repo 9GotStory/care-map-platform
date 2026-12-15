@@ -8,8 +8,6 @@ import type {
   Sex,
   VitalStatus,
 } from '@shared/schemas/person';
-import { REGISTRY_MODULE } from '@shared/modules/registry';
-import { itemTypeKey, VILLAGE_LOCATION_MISMATCH } from '@shared/schemas/data-quality';
 import type { RefusalReasons } from '@/lib/failure-code';
 
 /** Thai labels for the registry's declared lists (#12); provisional until the PO confirms them (#104). */
@@ -141,16 +139,26 @@ export const DWELLING_CORRECTION_REFUSAL: RefusalReasons = {
   VALIDATION_ERROR: 'ข้อมูลบางช่องไม่ถูกต้อง',
 };
 
-/** What each open Data Quality Review item says, by `itemTypeKey`; the office decides it (#55). */
-const REVIEW_LABEL: Partial<Record<string, string>> = {
-  [itemTypeKey({
-    ownerModuleId: REGISTRY_MODULE.moduleId,
-    itemType: VILLAGE_LOCATION_MISMATCH.itemType,
-  })]: 'หมู่บ้านไม่ตรงกับพิกัด รอ สสอ. ทบทวน',
+/**
+ * Why a decision on a Data Quality Review item was not saved (#55). Where the record
+ * changed meanwhile, the view has already been read again when this is said.
+ */
+export const DECISION_REFUSAL: RefusalReasons = {
+  ...DWELLING_CORRECTION_REFUSAL,
+  VALUES_CHANGED: 'ข้อมูลบ้านหลังนี้ถูกแก้หลังจากเปิดรายการนี้ ค่าที่แสดงตอนนี้เป็นค่าล่าสุดแล้ว ตรวจอีกครั้งก่อนตัดสิน',
+  RESIDENTS_CHANGED:
+    'มีคนย้ายเข้าหรือออกจากบ้านหลังนี้หลังจากเปิดรายการนี้ รายชื่อที่แสดงตอนนี้เป็นล่าสุดแล้ว ตรวจอีกครั้งก่อนบันทึก',
+  REASON_REQUIRED: 'ต้องระบุเหตุผลของการตัดสิน',
+  ITEM_NOT_FOUND: 'เปิดรายการนี้ไม่ได้แล้ว',
+  FORBIDDEN: 'บัญชีนี้ตัดสินรายการนี้ไม่ได้',
 };
 
-/** An item of a type this screen has no words for is still said, never dropped. */
-export const reviewLabelOf = (typeKey: string) => REVIEW_LABEL[typeKey] ?? 'มีข้อมูลที่รอ สสอ. ทบทวน';
+/** Where a recorded address or location came from (#17). */
+export const RESIDENCE_SOURCE_LABEL: Partial<Record<string, string>> = {
+  registration: 'ตอนลงทะเบียน',
+  relocation: 'ตอนย้ายที่พักอาศัย',
+  dwelling_correction: 'จากการแก้ไขข้อมูลบ้าน',
+};
 
 /** Why an assignment of a unit was not saved, by the server's refusal code (Spec #4 story 17). */
 export const ASSIGNMENT_REFUSAL: RefusalReasons = {

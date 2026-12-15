@@ -11,8 +11,9 @@ export type UnassignedPage = InferResponseType<
 >;
 export type UnassignedPerson = UnassignedPage['people'][number];
 
-const unwrap = <R extends { ok: boolean; status: number; json(): Promise<unknown> }>(response: R) =>
-  okBody(response, (code) => new PeopleRequestError(code));
+export const unwrap = <R extends { ok: boolean; status: number; json(): Promise<unknown> }>(
+  response: R,
+) => okBody(response, (code) => new PeopleRequestError(code));
 
 /** The root of the queues' query keys, so a decision can invalidate what it changed. */
 export const WORK_QUEUES_KEY = ['work-queues'] as const;
@@ -44,9 +45,14 @@ export async function assignUnit(handle: string, assignment: UnitAssignment) {
   );
 }
 
-/** The size of the Unassigned queue as a home figure; an unread one is never drawn as nought. */
-export function useUnassignedFigure(): FigureReading {
+type QueueCounts = InferResponseType<(typeof workQueuesClient)['counts']['$get'], 200>;
+
+/** The size of a queue as a figure; an unread one is never drawn as nought. */
+function useQueueFigure(sizeOf: (counts: QueueCounts) => number): FigureReading {
   const counts = useQuery(queueCountsQueryOptions);
-  if (counts.data) return { status: 'known', value: counts.data.unassigned.open };
+  if (counts.data) return { status: 'known', value: sizeOf(counts.data) };
   return counts.isError ? { status: 'unknown' } : { status: 'loading' };
 }
+
+export const useUnassignedFigure = () => useQueueFigure((counts) => counts.unassigned.open);
+export const useDataQualityFigure = () => useQueueFigure((counts) => counts.dataQuality.open);

@@ -40,6 +40,7 @@ const RECORDED = {
   eligible: true,
   enrollment: 'not_enrolled',
   dwellingAssessment: 'not_assessed',
+  dataQualityReviews: [],
   priority: { state: 'not_calculable', reasons: ['no_criteria'] },
   plannedEvacuationLocation: null,
   evacuationStatus: { status: 'not_contacted', recorded: null },
@@ -229,6 +230,25 @@ describe("a Flood Event's page", () => {
     renderAt();
 
     expect(await cellOf(RECORDED.fullName, 'ผู้ดูแลหลัก')).toHaveTextContent(said);
+  });
+
+  it('flags a person whose data waits for the office, and keeps them on the list (Spec #4 story 46)', async () => {
+    serve(
+      UNIT,
+      answerWith({
+        people: [
+          { ...RECORDED, dataQualityReviews: ['registry.village_location_mismatch'] },
+          { ...RECORDED, handle: 'h-other', fullName: 'นายไม่มีธง ทดสอบ' },
+        ],
+        total: 2,
+      }),
+    );
+    renderAt();
+
+    expect(
+      within(await rowOf(RECORDED.fullName)).getByText('พิกัดไม่ตรงตำบล รอ สสอ. ทบทวน'),
+    ).toBeVisible();
+    expect(within(await rowOf('นายไม่มีธง')).queryByText(/รอ สสอ\. ทบทวน/)).toBeNull();
   });
 
   it('marks a location nobody verified', async () => {

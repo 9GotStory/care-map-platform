@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { DataQualityTag } from '@/components/shell/data-quality-tag';
 import { PageReadState } from '@/components/shell/page-read-state';
 import { focusRing, registryPrimaryButtonClass } from '@/components/shell/form-controls';
+import { ReviewFlags } from '@/components/shell/review-flags';
 import { Pager } from '@/components/shell/pager';
 import { sessionQueryOptions } from '@/features/session/queries';
 import { useDocumentTitle } from '@/lib/use-document-title';
@@ -98,6 +99,11 @@ export function PeopleListPage() {
                     >
                       {person.fullName}
                     </Link>
+                    {person.dataQualityReviews.length > 0 && (
+                      <p className="flex flex-wrap gap-1 pt-0.5">
+                        <ReviewFlags reviews={person.dataQualityReviews} />
+                      </p>
+                    )}
                   </td>
                   <td className="px-4 py-[9px] text-body whitespace-nowrap max-sm:inline max-sm:p-0 max-sm:text-sm max-sm:text-mute">
                     <AgeText age={person.age} />

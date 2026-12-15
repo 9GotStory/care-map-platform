@@ -10,7 +10,8 @@ import { RecordAdlPage } from './record-adl-page';
 import { AddCaregiverPage } from './add-caregiver-page';
 import { RegisterPersonPage } from './register-person-page';
 import { RelocatePersonPage } from './relocate-person-page';
-import { useUnassignedFigure } from './work-queue-queries';
+import { REVIEW_QUEUE_PATH } from './review-address';
+import { useDataQualityFigure, useUnassignedFigure } from './work-queue-queries';
 
 /** Who works with Persons: Service Unit Staff and District Health Office Staff (ADR-0009). */
 const PEOPLE_ROLES: readonly Role[] = ['service_unit_staff', 'district_health_office_staff'];
@@ -47,6 +48,13 @@ export const registryFrontend: FrontendModuleManifest = {
       unit: 'คน',
       to: '/district-work?tab=unassigned',
       useFigure: useUnassignedFigure,
+    },
+    {
+      key: 'data-quality',
+      label: 'ทบทวนคุณภาพข้อมูล',
+      unit: 'รายการ',
+      to: REVIEW_QUEUE_PATH,
+      useFigure: useDataQualityFigure,
     },
   ],
   personPageSections: [],

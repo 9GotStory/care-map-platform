@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate } from 'react-router';
 import { DataQualityTag } from '@/components/shell/data-quality-tag';
 import { PageReadState } from '@/components/shell/page-read-state';
 import { pageTitleClass, smallLinkClass } from '@/components/shell/page-style';
+import { ReviewFlags } from '@/components/shell/review-flags';
 import { SavedNotice } from '@/components/shell/saved-notice';
 import { failureCode } from '@/lib/failure-code';
 import { wayBackOf } from '@/lib/way-back';
@@ -18,7 +19,6 @@ import { CannotOpen } from './cannot-open';
 import { AgeText } from '@/components/shell/age-text';
 import {
   DEPENDENCY_LEVEL_LABEL,
-  reviewLabelOf,
   NO_NATIONAL_ID_REASON_LABEL,
   NUMBER_STILL_TO_COMPLETE,
   PERSON_SECTION_LABEL,
@@ -249,9 +249,7 @@ function PersonHub({
                 {addressText(person.dwelling)} <FactStamp recorded={person.recorded.dwelling} />
               </span>
               <LocationText location={person.dwelling.location} />
-              {person.dwelling.dataQualityReviews.map((review) => (
-                <DataQualityTag key={review}>{reviewLabelOf(review)}</DataQualityTag>
-              ))}
+              <ReviewFlags reviews={person.dwelling.dataQualityReviews} />
             </p>
           ) : (
             <Missing>ที่อยู่ยังไม่บันทึก</Missing>
