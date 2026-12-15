@@ -40,7 +40,7 @@ import {
 const CALL = {
   // Master data, so no protected field of a Person is read (#41).
   subdistrictNames: { action: 'contract.registry.subdistrict-names', fields: [] },
-  // A Person's standing in the registry, read as identity until #116 settles it.
+  // A Person's standing in the registry is identity (Product Owner, 2026-12-15, #116).
   personStates: { action: 'contract.registry.person-states', fields: ['identity'] },
   latestStatuses: { action: 'contract.registry.latest-statuses', fields: ['identity'] },
   // Name, age and statuses; the village; the Dependency Level.

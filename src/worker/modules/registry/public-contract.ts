@@ -116,10 +116,14 @@ export interface PersonCareNetworkContact {
   primaryCaregiver: { name: string; role: CaregiverRole; contactNumbers: string[] } | null;
 }
 
-/** The latest Registration Status and Vital Status, kept apart, each with when it took effect. */
+/**
+ * The latest Registration Status and Vital Status, kept apart, each with when it took
+ * effect. The reason for a Registration Status is not given: it is free text and may hold
+ * health details (Product Owner, 2026-12-15, #116).
+ */
 export interface PersonStatuses {
   personId: string;
-  registrationStatus: { status: RegistrationStatus; reason: string | null; effectiveFrom: string };
+  registrationStatus: { status: RegistrationStatus; effectiveFrom: string };
   vitalStatus: { status: VitalStatus; effectiveFrom: string };
 }
 
