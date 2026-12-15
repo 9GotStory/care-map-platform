@@ -227,7 +227,7 @@ describe('Module Activation Status', () => {
       expect.objectContaining({
         moduleId: 'flood',
         processingDeclaration: expect.objectContaining({
-          version: 'flood-draft-2',
+          version: 'flood-draft-3',
           // Everything an event list reads, coordinates included (#28).
           requiredData: [
             'ที่อยู่',
@@ -239,6 +239,7 @@ describe('Module Activation Status', () => {
             'สถานะทะเบียนและสถานะการมีชีวิต',
             'หน่วยรับผิดชอบหลัก',
             'ผู้ดูแลและเบอร์ติดต่อ',
+            'ข้อมูลที่รอทบทวนคุณภาพ',
           ],
           // Spec #2, Processing Declaration.
           recipients: ['เจ้าหน้าที่ตามสิทธิ์ของตน', 'ผู้ช่วยเหลือภายนอก ผ่านการส่งออกเพื่อส่งต่อภารกิจเท่านั้น'],

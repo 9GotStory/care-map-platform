@@ -33,10 +33,10 @@ export const floodModule: BackendModuleManifest = {
   openEvents: openFloodEvents,
   processingDeclaration: {
     // A draft until the Purpose and Legal Basis Review (OI-18); Synthetic Data only.
-    version: 'flood-draft-2',
+    version: 'flood-draft-3',
     purpose: 'เตรียมพร้อมและรับมือน้ำท่วมสำหรับคนที่โมดูลดูแล',
     legalBasis: { pending: 'OI-18' },
-    // Every field its calls on the registry's Public Contract read (#116, #28).
+    // Every field its calls on the registry's Public Contract read (#116, #28, #55).
     requiredData: [
       'ที่อยู่',
       'พิกัดบ้าน',
@@ -48,6 +48,8 @@ export const floodModule: BackendModuleManifest = {
       'สถานะทะเบียนและสถานะการมีชีวิต',
       'หน่วยรับผิดชอบหลัก',
       'ผู้ดูแลและเบอร์ติดต่อ',
+      // That something about the Person waits for review, and of what type; never the values.
+      'ข้อมูลที่รอทบทวนคุณภาพ',
     ],
     recipients: ['เจ้าหน้าที่ตามสิทธิ์ของตน', 'ผู้ช่วยเหลือภายนอก ผ่านการส่งออกเพื่อส่งต่อภารกิจเท่านั้น'],
     retention: { pending: 'OI-12' },
