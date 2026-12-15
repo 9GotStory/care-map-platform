@@ -630,9 +630,49 @@ export function inBatch(scope: OrganizationScope, personIds: readonly string[]) 
   };
 }
 
-/** What the Public Contract's Person summary is made from, for one Person. */
-export interface SummaryRow {
+/** What a Person's Medical Device Dependency is made from. */
+export interface DeviceDependencyRow {
   personId: string;
+  /** The devices in effect, as a JSON array, the one that began first first. */
+  devicesJson: string;
+  /** The latest No Device version's state, if one was ever recorded. */
+  noDeviceState: 'none' | 'withdrawn' | null;
+}
+
+/** The columns of a DeviceDependencyRow beyond the Person `p`. */
+const DEVICE_COLUMNS = `(SELECT json_group_array(device) FROM (
+                 SELECT d.device FROM registry_device_dependency d
+                  WHERE d.person_id = p.person_id
+                    AND d.entry_id NOT IN (SELECT entry_id FROM registry_device_dependency_end)
+                  ORDER BY d.effective_from, d.recorded_at, d.rowid)) AS devicesJson,
+              (SELECT n.state FROM registry_none_fact_version n
+                WHERE n.person_id = p.person_id AND n.subject = 'device'
+                ORDER BY n.version DESC LIMIT 1) AS noDeviceState`;
+
+/**
+ * What the registry holds of each of these Persons in scope about medical devices
+ * (Public Contract, Medical Device Dependency), in one query.
+ */
+export async function deviceDependenciesOf(
+  db: D1Database,
+  scope: OrganizationScope,
+  personIds: readonly string[],
+): Promise<DeviceDependencyRow[]> {
+  if (personIds.length === 0) return [];
+  const batch = inBatch(scope, personIds);
+  const { results } = await db
+    .prepare(
+      `SELECT p.person_id AS personId, ${DEVICE_COLUMNS}
+         FROM registry_person p ${CURRENT_RESPONSIBILITY}
+        WHERE ${batch.sql}`,
+    )
+    .bind(...batch.binds)
+    .all<DeviceDependencyRow>();
+  return results;
+}
+
+/** What the Public Contract's Person summary is made from, for one Person. */
+export interface SummaryRow extends DeviceDependencyRow {
   fullName: string;
   birthDatePrecision: DateOfBirth['precision'];
   birthDate: string | null;
@@ -646,10 +686,6 @@ export interface SummaryRow {
   carriedOutOn: string | null;
   registrationStatus: RegistrationStatus;
   vitalStatus: VitalStatus;
-  /** The devices in effect, as a JSON array, the one that began first first. */
-  devicesJson: string;
-  /** The latest No Device version's state, if one was ever recorded. */
-  noDeviceState: 'none' | 'withdrawn' | null;
 }
 
 /**
@@ -674,14 +710,7 @@ export async function summariesOf(
               ca.total_score AS totalScore, ca.criteria_version AS criteriaVersion,
               ca.carried_out_on AS carriedOutOn,
               r.status AS registrationStatus, v.status AS vitalStatus,
-              (SELECT json_group_array(device) FROM (
-                 SELECT d.device FROM registry_device_dependency d
-                  WHERE d.person_id = p.person_id
-                    AND d.entry_id NOT IN (SELECT entry_id FROM registry_device_dependency_end)
-                  ORDER BY d.effective_from, d.recorded_at, d.rowid)) AS devicesJson,
-              (SELECT n.state FROM registry_none_fact_version n
-                WHERE n.person_id = p.person_id AND n.subject = 'device'
-                ORDER BY n.version DESC LIMIT 1) AS noDeviceState
+              ${DEVICE_COLUMNS}
          FROM registry_person p ${CURRENT_FACTS} ${PRIMARY_DWELLING}
          LEFT JOIN registry_adl_assessment ca
            ON ca.assessment_id = ${currentAssessmentIdOf('p.person_id')}

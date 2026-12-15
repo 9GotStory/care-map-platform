@@ -78,6 +78,10 @@ const CALLS: Record<
   dwellings: { field: 'residence', batched: (contract) => contract.dwellings },
   'responsible-units': { field: 'care', batched: (contract) => contract.responsibleUnits },
   memberships: { field: 'health', batched: (contract) => contract.memberships },
+  'device-dependencies': {
+    field: 'health',
+    batched: (contract) => contract.medicalDeviceDependencies,
+  },
   statuses: { field: 'identity', batched: (contract) => contract.latestStatuses },
   // Contact numbers are behind Field-level Access of their own (#16).
   'care-network-contact': {
@@ -151,6 +155,7 @@ async function callWith(c: Context<AppEnv>, context: AuthorizationContext) {
   const call = c.req.query('call') ?? '';
   if (call === 'area') return contract.personsByArea(context, NOTHING);
   if (call === 'subdistrict-names') return contract.subdistrictNames(context);
+  if (call === 'subdistricts') return contract.subdistricts(context);
   const query = CALLS[call]?.batched;
   if (!query) throw new Error(`The example Module makes no ${call} call`);
   return query(contract)(context, { personIds: [] });

@@ -18,6 +18,7 @@ import {
 import { factStateOf, medicalDeviceDependencyOf, type FactState } from '../people/fact-state';
 import { ageOf, dateOfBirthFrom } from '../people/person-age';
 import {
+  deviceDependenciesOf,
   dwellingsOf,
   latestStatusesOf,
   membershipsOf,
@@ -25,6 +26,7 @@ import {
   personStatesOf,
   responsibleUnitsOf,
   summariesOf,
+  type DeviceDependencyRow,
   type SummaryRow,
 } from '../people/person-repository';
 import {
@@ -40,6 +42,7 @@ import {
 const CALL = {
   // Master data, so no protected field of a Person is read (#41).
   subdistrictNames: { action: 'contract.registry.subdistrict-names', fields: [] },
+  subdistricts: { action: 'contract.registry.subdistricts', fields: [] },
   // A Person's standing in the registry is identity (Product Owner, 2026-12-15, #116).
   personStates: { action: 'contract.registry.person-states', fields: ['identity'] },
   latestStatuses: { action: 'contract.registry.latest-statuses', fields: ['identity'] },
@@ -52,6 +55,10 @@ const CALL = {
   responsibleUnits: { action: 'contract.registry.responsible-units', fields: ['care'] },
   // A Vulnerability Membership follows from the ADL Assessment: it says how dependent a Person is.
   memberships: { action: 'contract.registry.memberships', fields: ['health'] },
+  medicalDeviceDependencies: {
+    action: 'contract.registry.medical-device-dependencies',
+    fields: ['health'],
+  },
   personsByArea: { action: 'contract.registry.persons-by-area', fields: ['residence'] },
   // Contact numbers are their own field; the Care Network is care (#16).
   careNetworkContact: {
@@ -80,6 +87,9 @@ async function batched<T>(
   return read(request.db, authorization.organizationScope, query.personIds);
 }
 
+const deviceDependencyFrom = (row: DeviceDependencyRow) =>
+  medicalDeviceDependencyOf(JSON.parse(row.devicesJson) as MedicalDevice[], row.noDeviceState);
+
 /** A Person summary from what the registry holds, with the age as of now. */
 function summaryOf(row: SummaryRow, now: number): PersonSummary {
   const adl = adlStateOf(
@@ -106,10 +116,7 @@ function summaryOf(row: SummaryRow, now: number): PersonSummary {
       adl.state === 'assessed'
         ? { state: 'assessed', level: adl.level, provisional: adl.provisional }
         : adl,
-    medicalDeviceDependency: medicalDeviceDependencyOf(
-      JSON.parse(row.devicesJson) as MedicalDevice[],
-      row.noDeviceState,
-    ),
+    medicalDeviceDependency: deviceDependencyFrom(row),
     registrationStatus: row.registrationStatus,
     vitalStatus: row.vitalStatus,
   };
@@ -148,6 +155,10 @@ export function registryContract(request: ContractRequest): RegistryContract {
       await checkedContext(request, CALL.subdistrictNames, context);
       return (await listSubdistricts(request.db)).map(({ code, name }) => ({ code, name }));
     },
+    async subdistricts(context) {
+      await checkedContext(request, CALL.subdistricts, context);
+      return listSubdistricts(request.db);
+    },
     personStates: (context, query) =>
       batched(request, CALL.personStates, context, query, personStatesOf),
     latestStatuses: (context, query) =>
@@ -159,6 +170,13 @@ export function registryContract(request: ContractRequest): RegistryContract {
     dwellings: (context, query) => batched(request, CALL.dwellings, context, query, dwellingsOf),
     responsibleUnits: (context, query) =>
       batched(request, CALL.responsibleUnits, context, query, responsibleUnitsOf),
+    medicalDeviceDependencies: (context, query) =>
+      batched(request, CALL.medicalDeviceDependencies, context, query, async (...read) =>
+        (await deviceDependenciesOf(...read)).map((row) => ({
+          personId: row.personId,
+          medicalDeviceDependency: deviceDependencyFrom(row),
+        })),
+      ),
     memberships: (context, query) =>
       batched(request, CALL.memberships, context, query, membershipsOf),
     careNetworkContact: (context, query) =>

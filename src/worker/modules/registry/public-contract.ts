@@ -98,6 +98,11 @@ export interface CurrentMembership {
   since: string;
 }
 
+export interface PersonDeviceDependency {
+  personId: string;
+  medicalDeviceDependency: MedicalDeviceDependency;
+}
+
 export interface PersonMemberships {
   personId: string;
   memberships: CurrentMembership[];
@@ -140,9 +145,16 @@ export interface SubdistrictName {
   name: string;
 }
 
+/** A subdistrict of the Geographic Scope with its villages, each by its code, number and name now. */
+export interface SubdistrictArea extends SubdistrictName {
+  villages: { code: string; villageNumber: number; name: string }[];
+}
+
 export interface RegistryContract {
   /** Subdistrict names: registry master data, which says nothing of any Person (#41). */
   subdistrictNames(context: AuthorizationContext): Promise<SubdistrictName[]>;
+  /** Subdistricts with their villages, to choose an area from (#27): master data, as above. */
+  subdistricts(context: AuthorizationContext): Promise<SubdistrictArea[]>;
   /**
    * Person exists and is in an allowed state: the state of each Person in scope,
    * at most CONTRACT_LIMIT in one call. A Person outside the scope is left out,
@@ -158,6 +170,11 @@ export interface RegistryContract {
     context: AuthorizationContext,
     query: PersonBatch,
   ): Promise<PersonResponsibleUnit[]>;
+  /** Medical Device Dependency of each Person in scope, and nothing else of them (#27). */
+  medicalDeviceDependencies(
+    context: AuthorizationContext,
+    query: PersonBatch,
+  ): Promise<PersonDeviceDependency[]>;
   /** Memberships: the Vulnerability Memberships each Person in scope holds now, if any. */
   memberships(context: AuthorizationContext, query: PersonBatch): Promise<PersonMemberships[]>;
   /** Care Network contact: who to call about each Person in scope (#16). */

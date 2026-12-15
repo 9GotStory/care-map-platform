@@ -24,6 +24,9 @@ INSERT OR IGNORE INTO platform_external_identity (issuer, subject, user_id)
 VALUES ('test', 'local-district-staff', '0b9f6a2e-0000-4000-8000-00000000d004');
 INSERT OR IGNORE INTO platform_role_assignment (user_id, role, service_unit_id)
 VALUES ('0b9f6a2e-0000-4000-8000-00000000d004', 'district_health_office_staff', NULL);
+-- They are also an Event Coordinator, to declare a Flood Event (#27).
+INSERT OR IGNORE INTO platform_permission_set_grant (user_id, permission_set)
+VALUES ('0b9f6a2e-0000-4000-8000-00000000d004', 'event_coordinator');
 -- A second synthetic System Administrator, so that a Grant Request can be approved
 -- locally (ADR-0038): set TEST_IDENTITY to test|local-second-admin to act as them.
 INSERT OR IGNORE INTO platform_user_account (user_id, display_name, status)
@@ -43,7 +46,7 @@ VALUES ('0b9f6a2e-0000-4000-8000-00000000d001', 'delivery_reviewer');
 -- registry is Activated by the local developer, as on the Modules screen.
 INSERT OR IGNORE INTO platform_module_status_change (module_id, sequence, from_status, to_status,
   processing_declaration_version, review_references, reason, approved_by, changed_at)
-VALUES ('registry', 1, 'not_activated', 'activated', 'registry-draft-1',
+VALUES ('registry', 1, 'not_activated', 'activated', 'registry-draft-2',
   '["REVIEW-SYN-LOCAL-001","SECURITY-SYN-LOCAL-001"]', 'เปิดใช้สำหรับการพัฒนาในเครื่อง (ข้อมูลสมมติ)',
   '0b9f6a2e-0000-4000-8000-00000000d001', '2026-12-10T00:00:00.000Z');
 -- The PM2.5 Module too (#41), which reads only the mock air-quality provider.
@@ -51,4 +54,10 @@ INSERT OR IGNORE INTO platform_module_status_change (module_id, sequence, from_s
   processing_declaration_version, review_references, reason, approved_by, changed_at)
 VALUES ('pm25', 1, 'not_activated', 'activated', 'pm25-draft-1',
   '["REVIEW-SYN-LOCAL-002","SECURITY-SYN-LOCAL-002"]', 'เปิดใช้สำหรับการพัฒนาในเครื่อง (ข้อมูลสมมติ)',
+  '0b9f6a2e-0000-4000-8000-00000000d001', '2026-12-15T00:00:00.000Z');
+-- And the Flood Module (#27).
+INSERT OR IGNORE INTO platform_module_status_change (module_id, sequence, from_status, to_status,
+  processing_declaration_version, review_references, reason, approved_by, changed_at)
+VALUES ('flood', 1, 'not_activated', 'activated', 'flood-draft-1',
+  '["REVIEW-SYN-LOCAL-003","SECURITY-SYN-LOCAL-003"]', 'เปิดใช้สำหรับการพัฒนาในเครื่อง (ข้อมูลสมมติ)',
   '0b9f6a2e-0000-4000-8000-00000000d001', '2026-12-15T00:00:00.000Z');
