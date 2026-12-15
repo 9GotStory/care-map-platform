@@ -1,7 +1,13 @@
 import { homeRoleOf } from '@shared/schemas/access';
 import type { SignedInAccount } from '../accounts/account-repository';
-import { authorize } from '../authorization/authorization';
+import type { AuditLog } from '../audit/audit-log';
+import {
+  authorize,
+  type AuthorizationContext,
+  type ProtectedField,
+} from '../authorization/authorization';
 import type { BackendModuleManifest } from './manifest';
+import { contractsFor, type PublicContracts } from './public-contract';
 
 /**
  * The open-event strip's entries (information architecture §3, #26): each
@@ -28,10 +34,29 @@ export type OpenEvent = EventSummary & {
 /** Who is reading the strip: a Module decides from their units whether an event is theirs. */
 export type OpenEventViewer = Pick<SignedInAccount, 'roles'>;
 
+/** What other Modules offer this one, with the context this viewer's reads carry. */
+export interface ViewerReach {
+  contracts: PublicContracts;
+  context: AuthorizationContext;
+}
+
 /** What a Module reads its open events from. */
 export interface OpenEventSource {
   db: D1Database;
   viewer: OpenEventViewer;
+  /**
+   * The viewer's reach for one of the Module's own actions, decided by the central service
+   * as it would be for a page; undefined when the viewer may not do it.
+   */
+  reachFor(action: string, fields: readonly ProtectedField[]): ViewerReach | undefined;
+}
+
+/** What the Platform brings to the Modules' reports: this request, and every registered Module. */
+export interface OpenEventRequest {
+  db: D1Database;
+  audit: AuditLog;
+  now(): number;
+  registered: readonly BackendModuleManifest[];
 }
 
 /** An entry of the strip as one user sees it: without a link when they may not open it. */
@@ -52,7 +77,7 @@ export interface OpenEventList {
 export async function collectOpenEvents(
   modules: readonly BackendModuleManifest[],
   account: Pick<SignedInAccount, 'roles' | 'permissionSets'>,
-  source: Omit<OpenEventSource, 'viewer'>,
+  { registered, ...request }: OpenEventRequest,
 ): Promise<OpenEventList> {
   // An event nobody has confirmed is shown only to an Event Coordinator, so units are not alarmed.
   const seesProposed = account.permissionSets.includes('event_coordinator');
@@ -64,7 +89,18 @@ export async function collectOpenEvents(
     if (!manifest.openEvents) continue;
     let events: readonly OpenEvent[];
     try {
-      events = await manifest.openEvents({ ...source, viewer: { roles: account.roles } });
+      events = await manifest.openEvents({
+        db: request.db,
+        viewer: { roles: account.roles },
+        reachFor(action, fields) {
+          const { permissions } = manifest;
+          const decision = authorize(account, { permissions, action, fields });
+          if (!decision.allowed) return undefined;
+          const { context } = decision;
+          const contracts = contractsFor(manifest, registered);
+          return { context, contracts: contracts({ ...request, currentContext: () => context }) };
+        },
+      });
     } catch {
       // One Module failing must not hide the others' events, nor pass for "nothing is open".
       incomplete = true;

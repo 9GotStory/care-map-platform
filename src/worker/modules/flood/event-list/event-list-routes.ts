@@ -1,0 +1,89 @@
+import { zValidator } from '@hono/zod-validator';
+import { FLOOD_MODULE } from '@shared/modules/flood';
+import { peopleListQuerySchema } from '@shared/schemas/person';
+import { Hono } from 'hono';
+import type { ProtectedField } from '../../../platform/authorization/authorization';
+import { requirePermission } from '../../../platform/authorization/require-permission';
+import type { AppEnv } from '../../../platform/http/app-env';
+import { checkedQuery, refuse, type Refusal } from '../../../platform/http/refusal';
+import { registryContractOf } from '../../registry/public-contract';
+import { findFloodEvent } from '../events/event-repository';
+import { FLOOD_ACTIONS, FLOOD_PERMISSIONS } from '../permissions';
+import { membersOf, rowsOf } from './event-list';
+
+const VIEW_LIST = { moduleId: FLOOD_MODULE.moduleId, action: FLOOD_ACTIONS.viewList };
+
+/** How many Persons one page of the list holds, as the registry's people list does. */
+const LIST_PAGE_SIZE = 50;
+
+const EVENT_NOT_FOUND: Refusal = {
+  code: 'EVENT_NOT_FOUND',
+  message: 'There is no such Flood Event',
+  status: 404,
+};
+
+/** Who was on it, and how it ended, is the after-event summary's to say (#37). */
+const EVENT_CLOSED: Refusal = {
+  code: 'EVENT_CLOSED',
+  message: 'A closed Flood Event has no working list',
+  status: 409,
+};
+
+/** The protected fields a row is made of. */
+const LIST_FIELDS: readonly ProtectedField[] = [
+  'identity',
+  'residence',
+  'care',
+  'health',
+  'contact',
+];
+
+/** A Flood Event's list (Spec #2 stories 13–25): a unit's own people in the area, or everyone for the district. */
+export const eventListRoutes = new Hono<AppEnv>().get(
+  '/:eventId/people',
+  requirePermission(FLOOD_PERMISSIONS, FLOOD_ACTIONS.viewList, VIEW_LIST, LIST_FIELDS),
+  checkedQuery(peopleListQuerySchema, VIEW_LIST),
+  zValidator('query', peopleListQuerySchema),
+  async (c) => {
+    const { page } = c.req.valid('query');
+    const event = await findFloodEvent(c.env.DB, c.req.param('eventId'));
+    if (!event) return refuse(c, VIEW_LIST, EVENT_NOT_FOUND);
+    const { eventId, name, areaDescription, closedAt } = event;
+    if (closedAt !== null) return refuse(c, VIEW_LIST, { ...EVENT_CLOSED, target: eventId });
+    const reader = {
+      db: c.env.DB,
+      registry: registryContractOf(c),
+      context: c.var.authorization,
+    };
+    const loadedAt = new Date(c.var.now()).toISOString();
+    const { members, dwellingsNotAssessed } = await membersOf(reader, event);
+    const start = (page - 1) * LIST_PAGE_SIZE;
+    const rows = await rowsOf(reader, members.slice(start, start + LIST_PAGE_SIZE));
+    // A list read records the list, its filters and the count, before anything is returned.
+    await c.var.audit.record({
+      ...VIEW_LIST,
+      outcome: 'granted',
+      targetReference: eventId,
+      details: { list: 'flood-event', filters: { page }, resultCount: rows.length },
+    });
+    const people = await Promise.all(
+      rows.map(async ({ personId, ...row }) => ({
+        handle: await c.var.handles.issue('person', personId),
+        ...row,
+      })),
+    );
+    c.header('Cache-Control', 'no-store');
+    return c.json({
+      event: { eventId, name, area: areaDescription },
+      people,
+      page,
+      pageSize: LIST_PAGE_SIZE,
+      total: members.length,
+      dwellingsNotAssessed,
+      loadedAt,
+    });
+  },
+);
+
+/** The routes' type, for the client's Hono RPC client (codegen-free). */
+export type FloodEventListRoutes = typeof eventListRoutes;

@@ -1,0 +1,223 @@
+import type {
+  AuthorizationContext,
+  ProtectedField,
+} from '../../../platform/authorization/authorization';
+import {
+  CONTRACT_LIMIT,
+  type PersonCareNetworkContact,
+  type PersonDwelling,
+  type RegistryContract,
+} from '../../registry/public-contract';
+import { CURRENT_ENROLLMENT_CRITERIA } from '../enrollment/enrollment-criteria';
+import { emergencyEnrolledIn, enrolledAmong } from '../enrollment/enrollment-repository';
+
+const byPerson = <T extends { personId: string }>(rows: readonly T[]) =>
+  new Map(rows.map((row) => [row.personId, row]));
+
+/** A Person on the list, with the facts that put them there. */
+export interface ListMember {
+  personId: string;
+  dwelling: PersonDwelling;
+  eligible: boolean;
+  /** In this event only; an enrollment found during another one is an ordinary one here. */
+  enrollment: 'emergency' | 'enrolled' | 'not_enrolled';
+}
+
+/** Who a list is read for, and from where: one request's reach, and no further. */
+export interface ListReader {
+  db: D1Database;
+  registry: RegistryContract;
+  context: AuthorizationContext;
+}
+
+/** The event a list belongs to: its ID, and the villages of its area as it stands. */
+export interface ListedEvent {
+  eventId: string;
+  villageCodes: readonly string[];
+}
+
+/**
+ * Who of this batch, all of them in the area, is on the list: under Flood enrollment, or
+ * Flood-Eligible with a Dwelling Not Assessed, so that unknown exposure never removes
+ * anyone (ADR-0023, amendment). No Dwelling is assessed until #39.
+ */
+async function membersAmong(
+  { db, registry, context }: ListReader,
+  dwellings: readonly PersonDwelling[],
+  emergency: ReadonlySet<string>,
+): Promise<ListMember[]> {
+  const batch = { personIds: dwellings.map(({ personId }) => personId) };
+  const [memberships, dependencies, enrolled] = await Promise.all([
+    registry.memberships(context, batch).then(byPerson),
+    registry.medicalDeviceDependencies(context, batch).then(byPerson),
+    enrolledAmong(db, batch.personIds),
+  ]);
+  return dwellings.flatMap((dwelling) => {
+    const { personId } = dwelling;
+    const membership = memberships.get(personId);
+    const dependency = dependencies.get(personId);
+    if (!membership || !dependency) return [];
+    const eligible = CURRENT_ENROLLMENT_CRITERIA.isEligible({ ...membership, ...dependency });
+    const enrollment = emergency.has(personId)
+      ? 'emergency'
+      : enrolled.has(personId)
+        ? 'enrolled'
+        : 'not_enrolled';
+    return eligible || enrollment !== 'not_enrolled'
+      ? [{ personId, dwelling, eligible, enrollment }]
+      : [];
+  });
+}
+
+/**
+ * The Dwellings of those of this batch who are in the area only by their Emergency
+ * Enrollment: not Active, so "Persons by area" leaves them out. A Deceased Person or one
+ * Registered in Error is nobody to evacuate (Product Owner, 2026-12-15, #116 and #28).
+ */
+async function dwellingsByEnrollment(
+  { registry, context }: ListReader,
+  villageCodes: readonly string[],
+  personIds: readonly string[],
+): Promise<PersonDwelling[]> {
+  const states = await registry.personStates(context, { personIds });
+  const stillThere = states.filter(
+    ({ registrationStatus, vitalStatus }) =>
+      vitalStatus !== 'deceased' && registrationStatus !== 'registered_in_error',
+  );
+  const dwellings = await registry.dwellings(context, {
+    personIds: stillThere.map(({ personId }) => personId),
+  });
+  return dwellings.filter(({ villageCode }) => villageCodes.includes(villageCode));
+}
+
+/** These Persons, as many at a time as the contract answers. */
+function batchesOf(personIds: readonly string[]): string[][] {
+  const batches: string[][] = [];
+  for (let start = 0; start < personIds.length; start += CONTRACT_LIMIT) {
+    batches.push(personIds.slice(start, start + CONTRACT_LIMIT));
+  }
+  return batches;
+}
+
+/** What a list holds for one reader: its members in order, and the gaps of the area itself. */
+export interface EventMembers {
+  members: ListMember[];
+  /** Of everyone in the area this reader reaches, on the list or not, so an empty list never reads as "nobody at risk". */
+  dwellingsNotAssessed: number;
+}
+
+/**
+ * By village, then by house number as people count them. This is an order to find people in,
+ * never one of urgency: that waits for the Evacuation Priority criteria (OI-25, #31; Product
+ * Owner, 2026-12-15).
+ */
+const houseNumbers = new Intl.Collator('th', { numeric: true });
+const byPlace = (a: ListMember, b: ListMember) =>
+  a.dwelling.villageCode.localeCompare(b.dwelling.villageCode) ||
+  houseNumbers.compare(a.dwelling.houseNumber, b.dwelling.houseNumber) ||
+  a.personId.localeCompare(b.personId);
+
+/** Everyone on the event's list whom this reader reaches, read from the registry a batch at a time. */
+export async function membersOf(
+  reader: ListReader,
+  { eventId, villageCodes }: ListedEvent,
+): Promise<EventMembers> {
+  const { db, registry, context } = reader;
+  const emergency = new Set(await emergencyEnrolledIn(db, eventId));
+  const notInAreaYet = new Set(emergency);
+  const members: ListMember[] = [];
+  const homes = new Set<string>();
+  const add = async (dwellings: readonly PersonDwelling[]) => {
+    dwellings.forEach(({ dwellingId }) => homes.add(dwellingId));
+    members.push(...(await membersAmong(reader, dwellings, emergency)));
+  };
+  for (let number = 1, hasMore = true; hasMore; number += 1) {
+    const page = await registry.personsByArea(context, {
+      villageCodes,
+      page: { number, size: CONTRACT_LIMIT },
+    });
+    hasMore = page.hasMore;
+    page.personIds.forEach((personId) => notInAreaYet.delete(personId));
+    await add(await registry.dwellings(context, { personIds: page.personIds }));
+  }
+  for (const batch of batchesOf([...notInAreaYet])) {
+    await add(await dwellingsByEnrollment(reader, villageCodes, batch));
+  }
+  // No Flood Exposure Assessment can be recorded yet (#39), so no Dwelling is assessed.
+  return { members: members.sort(byPlace), dwellingsNotAssessed: homes.size };
+}
+
+/** The fields it takes to say whether an event holds anyone: where people live and whether they are still there. */
+export const HOLDS_FIELDS: readonly ProtectedField[] = ['identity', 'residence'];
+
+/**
+ * Whether the event's area holds anyone this reader reaches, on the list or not: a unit
+ * whose people are all still to be assessed or enrolled has work in it too.
+ */
+export async function holdsAnyone(
+  reader: ListReader,
+  { eventId, villageCodes }: ListedEvent,
+): Promise<boolean> {
+  const { db, registry, context } = reader;
+  const page = { number: 1, size: 1 };
+  const { personIds } = await registry.personsByArea(context, { villageCodes, page });
+  if (personIds.length > 0) return true;
+  for (const batch of batchesOf(await emergencyEnrolledIn(db, eventId))) {
+    if ((await dwellingsByEnrollment(reader, villageCodes, batch)).length > 0) return true;
+  }
+  return false;
+}
+
+/** No Caregiver, Caregiver Not Recorded, or recorded: then how to reach the Primary Caregiver, if one is set. */
+function caregiverOf({ caregiver, primaryCaregiver }: PersonCareNetworkContact) {
+  if (caregiver.state !== 'recorded') return { state: caregiver.state };
+  return {
+    state: caregiver.state,
+    primary: primaryCaregiver && {
+      role: primaryCaregiver.role,
+      contactNumbers: primaryCaregiver.contactNumbers,
+    },
+  };
+}
+
+/** The rows of these members: what is needed to act, and every gap as what it is (Spec #2 story 19). */
+export async function rowsOf({ registry, context }: ListReader, members: readonly ListMember[]) {
+  const batch = { personIds: members.map(({ personId }) => personId) };
+  const [summaries, locations, units, contacts] = await Promise.all([
+    registry.personSummaries(context, batch).then(byPerson),
+    registry.dwellingLocations(context, batch).then(byPerson),
+    registry.responsibleUnits(context, batch).then(byPerson),
+    registry.careNetworkContact(context, batch).then(byPerson),
+  ]);
+  return members.flatMap(({ personId, dwelling, eligible, enrollment }) => {
+    const summary = summaries.get(personId);
+    const location = locations.get(personId)?.location;
+    const responsibleUnit = units.get(personId)?.responsibleUnit;
+    const contact = contacts.get(personId);
+    // Someone who left the reader's reach between two reads is left out whole, never half shown.
+    if (!summary || !location || !responsibleUnit || !contact) return [];
+    return [
+      {
+        personId,
+        fullName: summary.fullName,
+        age: summary.age,
+        houseNumber: dwelling.houseNumber,
+        village: summary.village,
+        location,
+        responsibleUnit,
+        medicalDeviceDependency: summary.medicalDeviceDependency,
+        caregiver: caregiverOf(contact),
+        // Three separate facts, never folded into one (Spec #2, Eligibility and enrollment).
+        eligible,
+        enrollment,
+        // No Flood Exposure Assessment can be recorded yet (#39), so no Dwelling is assessed.
+        dwellingAssessment: 'not_assessed' as const,
+        // No Evacuation Priority criteria exist yet (#31, OI-25): never shown as low.
+        priority: { state: 'not_calculable' as const, reasons: ['no_criteria' as const] },
+        // No Evacuation Plan (#40) and no Evacuation Status (#29) can be recorded yet.
+        plannedEvacuationLocation: null,
+        evacuationStatus: { status: 'not_contacted' as const, recorded: null },
+      },
+    ];
+  });
+}

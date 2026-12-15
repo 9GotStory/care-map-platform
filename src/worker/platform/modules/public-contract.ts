@@ -52,23 +52,38 @@ export class PublicContracts {
   }
 }
 
+/** What a request brings to the contracts; who is calling comes from the Module's manifest. */
+export type ContractCaller = Omit<ContractRequest, 'callerModuleId' | 'callerPermissions'>;
+
+/** The contracts of the Modules this one depends on, and of no others, for one request at a time. */
+export function contractsFor(
+  manifest: BackendModuleManifest,
+  manifests: readonly BackendModuleManifest[],
+): (caller: ContractCaller) => PublicContracts {
+  const offers = new Map<string, PublicContractOffer>();
+  for (const dependency of manifests.filter((m) => manifest.dependencies.includes(m.moduleId))) {
+    for (const offer of dependency.publicContracts) offers.set(offer.contractId, offer);
+  }
+  return (caller) =>
+    new PublicContracts(offers, {
+      ...caller,
+      callerModuleId: manifest.moduleId,
+      callerPermissions: manifest.permissions,
+    });
+}
+
 /** Gives a Module's routes the contracts of the Modules it depends on. */
 export function provideContracts(
   manifest: BackendModuleManifest,
   manifests: readonly BackendModuleManifest[],
 ) {
-  const offers = new Map<string, PublicContractOffer>();
-  for (const dependency of manifests.filter((m) => manifest.dependencies.includes(m.moduleId))) {
-    for (const offer of dependency.publicContracts) offers.set(offer.contractId, offer);
-  }
+  const contracts = contractsFor(manifest, manifests);
   return createMiddleware<AppEnv>(async (c, next) => {
     c.set(
       'publicContracts',
-      new PublicContracts(offers, {
+      contracts({
         db: c.env.DB,
         audit: c.var.audit,
-        callerModuleId: manifest.moduleId,
-        callerPermissions: manifest.permissions,
         // Read when the call is made: the Module's own check sets it after this runs.
         currentContext: () => c.get('authorization') as AuthorizationContext | undefined,
         now: () => c.var.now(),

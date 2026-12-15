@@ -12,3 +12,16 @@ export async function enrolledAmong(
     .all<{ personId: string }>();
   return new Set(results.map(({ personId }) => personId));
 }
+
+/** Who holds an Emergency Enrollment in this event now, wherever they live and whatever their state. */
+export async function emergencyEnrolledIn(db: D1Database, eventId: string): Promise<string[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT person_id AS personId FROM flood_enrollment
+        WHERE ended_at IS NULL AND event_id = ?
+        ORDER BY person_id`,
+    )
+    .bind(eventId)
+    .all<{ personId: string }>();
+  return results.map(({ personId }) => personId);
+}

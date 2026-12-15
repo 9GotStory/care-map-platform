@@ -251,7 +251,12 @@ export function createApp(overrides: AppDependencies = {}) {
         await collectOpenEvents(
           dependencies.modules.filter((manifest) => activated.includes(manifest.moduleId)),
           c.var.account,
-          { db: c.env.DB },
+          {
+            db: c.env.DB,
+            audit: c.var.audit,
+            now: c.var.now,
+            registered: dependencies.modules,
+          },
         ),
       );
     })
@@ -306,6 +311,7 @@ export type { MasterDataRoutes } from './modules/registry/master-data/master-dat
 export type { DwellingRoutes } from './modules/registry/people/dwelling-routes';
 export type { PersonRoutes } from './modules/registry/people/person-routes';
 export type { RegistrationOptionsRoutes } from './modules/registry/people/registration-options-routes';
+export type { FloodEventListRoutes } from './modules/flood/event-list/event-list-routes';
 export type { FloodEventRoutes } from './modules/flood/events/event-routes';
 export type { WatchRoutes } from './modules/pm25/air-quality/watch-routes';
 export type { WorkQueueRoutes } from './modules/registry/work-queues/work-queue-routes';

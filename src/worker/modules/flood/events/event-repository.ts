@@ -32,6 +32,39 @@ export async function listFloodEvents(db: D1Database): Promise<FloodEventRow[]> 
   return results;
 }
 
+/** One Flood Event as its list needs it, with the villages of its area as it stands. */
+export interface ListedEventRow {
+  eventId: string;
+  name: string;
+  areaDescription: string;
+  closedAt: string | null;
+  villageCodes: string[];
+}
+
+/** The Flood Event of this ID, open or closed. */
+export async function findFloodEvent(
+  db: D1Database,
+  eventId: string,
+): Promise<ListedEventRow | null> {
+  const row = await db
+    .prepare(
+      `SELECT e.event_id AS eventId, e.name, a.description AS areaDescription,
+              e.closed_at AS closedAt,
+              (SELECT json_group_array(v.village_code) FROM flood_event_area_village v
+                WHERE v.event_id = a.event_id AND v.version = a.version) AS villagesJson
+         FROM flood_event e
+         JOIN flood_event_area_version a
+           ON a.event_id = e.event_id
+          AND a.version = ${CURRENT_AREA_VERSION}
+        WHERE e.event_id = ?`,
+    )
+    .bind(eventId)
+    .first<Omit<ListedEventRow, 'villageCodes'> & { villagesJson: string }>();
+  if (!row) return null;
+  const { villagesJson, ...event } = row;
+  return { ...event, villageCodes: JSON.parse(villagesJson) as string[] };
+}
+
 /** A declaration as it is written: the event, and the first version of its area. */
 export interface Declaration {
   eventId: string;
