@@ -7,6 +7,13 @@ export interface DataQualityItemType {
   version: number;
 }
 
+/**
+ * An item type as a list or filter names it, `moduleId.itemType`: two Modules may each
+ * declare a type of the same name.
+ */
+export const itemTypeKey = (item: { ownerModuleId: string; itemType: string }): string =>
+  `${item.ownerModuleId}.${item.itemType}`;
+
 /** The registry's own: a Dwelling whose village does not match its location (#17). */
 export const VILLAGE_LOCATION_MISMATCH = {
   itemType: 'village_location_mismatch',

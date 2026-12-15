@@ -1,5 +1,6 @@
 import { zValidator } from '@hono/zod-validator';
 import { Hono } from 'hono';
+import { itemTypeKey } from '@shared/schemas/data-quality';
 import { CURRENT_ADL_CRITERIA } from '@shared/modules/adl-criteria';
 import { MEMBERSHIP_STARTED, PERSON_REGISTERED, PERSON_RELOCATED } from '@shared/modules/registry';
 import {
@@ -222,7 +223,7 @@ export const personRoutes = new Hono<AppEnv>()
           // A Dwelling with no location stays in the list, marked (#1 story 70).
           location: row.locationState,
           // What about them waits for the office to review, flagged and never hidden (#55).
-          dataQualityReviews: (reviews.get(row.personId) ?? []).map(({ itemType }) => itemType),
+          dataQualityReviews: (reviews.get(row.personId) ?? []).map(itemTypeKey),
         })),
       );
       c.header('Cache-Control', 'no-store');

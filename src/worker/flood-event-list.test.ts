@@ -235,7 +235,7 @@ describe("a row of a Flood Event's list holds what is needed to act (Spec #2 sto
         plannedEvacuationLocation: null,
         evacuationStatus: { status: 'not_contacted', recorded: null },
         // Its subdistrict has no configured boundary, so a position anywhere is questioned (#17).
-        dataQualityReviews: ['village_location_mismatch'],
+        dataQualityReviews: ['registry.village_location_mismatch'],
       },
     ]);
   });
@@ -309,7 +309,9 @@ describe("a row of a Flood Event's list holds what is needed to act (Spec #2 sto
         location: { state: 'unverified', latitude: 0.05, longitude: 0.15 },
       });
 
-      expect((await row(fullName))?.dataQualityReviews).toEqual(['village_location_mismatch']);
+      expect((await row(fullName))?.dataQualityReviews).toEqual([
+        'registry.village_location_mismatch',
+      ]);
     });
 
     it('marks a location nobody verified', async () => {

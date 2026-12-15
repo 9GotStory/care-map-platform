@@ -8,7 +8,8 @@ import type {
   Sex,
   VitalStatus,
 } from '@shared/schemas/person';
-import { VILLAGE_LOCATION_MISMATCH } from '@shared/schemas/data-quality';
+import { REGISTRY_MODULE } from '@shared/modules/registry';
+import { itemTypeKey, VILLAGE_LOCATION_MISMATCH } from '@shared/schemas/data-quality';
 import type { RefusalReasons } from '@/lib/failure-code';
 
 /** Thai labels for the registry's declared lists (#12); provisional until the PO confirms them (#104). */
@@ -140,13 +141,16 @@ export const DWELLING_CORRECTION_REFUSAL: RefusalReasons = {
   VALIDATION_ERROR: 'ข้อมูลบางช่องไม่ถูกต้อง',
 };
 
-/** What each open Data Quality Review item says; the office decides it (#55). */
+/** What each open Data Quality Review item says, by `itemTypeKey`; the office decides it (#55). */
 const REVIEW_LABEL: Partial<Record<string, string>> = {
-  [VILLAGE_LOCATION_MISMATCH.itemType]: 'หมู่บ้านไม่ตรงกับพิกัด รอ สสอ. ทบทวน',
+  [itemTypeKey({
+    ownerModuleId: REGISTRY_MODULE.moduleId,
+    itemType: VILLAGE_LOCATION_MISMATCH.itemType,
+  })]: 'หมู่บ้านไม่ตรงกับพิกัด รอ สสอ. ทบทวน',
 };
 
 /** An item of a type this screen has no words for is still said, never dropped. */
-export const reviewLabelOf = (itemType: string) => REVIEW_LABEL[itemType] ?? 'มีข้อมูลที่รอ สสอ. ทบทวน';
+export const reviewLabelOf = (typeKey: string) => REVIEW_LABEL[typeKey] ?? 'มีข้อมูลที่รอ สสอ. ทบทวน';
 
 /** Why an assignment of a unit was not saved, by the server's refusal code (Spec #4 story 17). */
 export const ASSIGNMENT_REFUSAL: RefusalReasons = {

@@ -658,7 +658,7 @@ describe('a Dwelling location (#17)', () => {
               dwelling: {
                 ...PERSON.dwelling,
                 location: { state: 'verified', accuracyMeters: 12.4 },
-                dataQualityReviews: ['village_location_mismatch'],
+                dataQualityReviews: ['registry.village_location_mismatch'],
               },
             },
           })

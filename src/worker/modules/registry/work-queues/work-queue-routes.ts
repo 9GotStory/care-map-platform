@@ -1,5 +1,6 @@
 import { zValidator } from '@hono/zod-validator';
 import { Hono } from 'hono';
+import { itemTypeKey } from '@shared/schemas/data-quality';
 import { CARE_RESPONSIBILITY_CHANGED, REGISTRY_MODULE } from '@shared/modules/registry';
 import { peopleListQuerySchema } from '@shared/schemas/person';
 import { unitAssignmentSchema } from '@shared/schemas/work-queues';
@@ -116,7 +117,7 @@ export const workQueueRoutes = new Hono<AppEnv>()
           ...whereFrom(row),
           suggestion: suggestionFor(row.villageCode, covering),
           // What else about them waits for the office, flagged (story 46).
-          dataQualityReviews: (reviews.get(row.personId) ?? []).map(({ itemType }) => itemType),
+          dataQualityReviews: (reviews.get(row.personId) ?? []).map(itemTypeKey),
         })),
       );
       c.header('Cache-Control', 'no-store');

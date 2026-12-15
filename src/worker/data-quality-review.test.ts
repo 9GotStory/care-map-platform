@@ -1097,7 +1097,9 @@ describe('open items are flagged wherever the Person is shown, until they are de
   it('on the People list, for the office and for their unit, hiding nobody', async () => {
     const handle = await raised('นางสมมติ ก.ธงรายชื่อ', { houseNumber: '100' });
     for (const headers of [DHO, UNIT_A]) {
-      expect((await listed('นางสมมติ ก.ธงรายชื่อ', headers))?.dataQualityReviews).toEqual([MISMATCH]);
+      expect((await listed('นางสมมติ ก.ธงรายชื่อ', headers))?.dataQualityReviews).toEqual([
+        `registry.${MISMATCH}`,
+      ]);
     }
 
     await confirm(handle);
@@ -1114,7 +1116,7 @@ describe('open items are flagged wherever the Person is shown, until they are de
 
     expect(
       people.find((person) => person.fullName === 'นางสมมติ ธงรอหน่วย')?.dataQualityReviews,
-    ).toEqual([MISMATCH]);
+    ).toEqual([`registry.${MISMATCH}`]);
   });
 
   it('on the person page, where only the office is given the way to open one', async () => {
@@ -1125,13 +1127,14 @@ describe('open items are flagged wherever the Person is shown, until they are de
     expect(office.openItems).toEqual([
       {
         kind: 'data_quality_review',
+        ownerModuleId: 'registry',
         itemType: MISMATCH,
         opened: { at: new Date(NOW).toISOString(), by: BY_DHO },
         handle: expect.any(String),
       },
     ]);
     expect(unit.openItems).toMatchObject([{ kind: 'data_quality_review', handle: null }]);
-    expect(unit.dwelling.dataQualityReviews).toEqual([MISMATCH]);
+    expect(unit.dwelling.dataQualityReviews).toEqual([`registry.${MISMATCH}`]);
     expect((await view(office.openItems[0]!.handle!)).people[0]?.fullName).toBe(
       'นางสมมติ ก.ธงหน้าบุคคล',
     );
@@ -1152,7 +1155,7 @@ describe('open items are flagged wherever the Person is shown, until they are de
     const page = await personPage('นางสมมติ ก.ธงโมดูลอื่น');
 
     expect(page.openItems).toMatchObject([
-      { kind: 'data_quality_review', itemType: 'reading_conflict' },
+      { kind: 'data_quality_review', ownerModuleId: 'reporter', itemType: 'reading_conflict' },
     ]);
     // It is about the Person, not where they live.
     expect(page.dwelling.dataQualityReviews).toEqual([]);

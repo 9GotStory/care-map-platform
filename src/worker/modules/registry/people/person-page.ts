@@ -1,4 +1,5 @@
 import type { Context } from 'hono';
+import { itemTypeKey } from '@shared/schemas/data-quality';
 import type { PersonSection } from '@shared/schemas/person';
 import { displayNamesOf } from '../../../platform/accounts/account-repository';
 import { authorize } from '../../../platform/authorization/authorization';
@@ -111,6 +112,7 @@ function openItemsOf(
       : []),
     ...reviews.map((item) => ({
       kind: 'data_quality_review' as const,
+      ownerModuleId: item.ownerModuleId,
       itemType: item.itemType,
       opened: opened({ recordedAt: item.openedAt, recordedBy: item.openedBy }),
       // The item's own handle, for a reader who works the queue; null for anyone else (#55).
@@ -261,7 +263,7 @@ function detailsView(
             residenceFrom: thaiDateOf(dwelling.residenceFrom),
             dataQualityReviews: reviews
               .filter(({ subjectKind }) => subjectKind === 'dwelling')
-              .map(({ itemType }) => itemType),
+              .map(itemTypeKey),
           }
         : null,
     nationalId: more.nationalId && {

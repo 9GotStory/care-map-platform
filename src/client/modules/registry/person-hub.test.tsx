@@ -478,6 +478,14 @@ describe('what waits for the District Health Office (#1 story 95)', () => {
         {
           kind: 'data_quality_review',
           itemType: 'village_location_mismatch',
+          ownerModuleId: 'registry',
+          opened: { at: '2026-12-14T03:00:00.000Z', by: 'สมศรี ทดสอบ' },
+        },
+        {
+          // Another Module's type of the same name is never given the registry's words (#55).
+          kind: 'data_quality_review',
+          itemType: 'village_location_mismatch',
+          ownerModuleId: 'another',
           opened: { at: '2026-12-14T03:00:00.000Z', by: 'สมศรี ทดสอบ' },
         },
         PENDING_TRANSFER,
@@ -490,6 +498,7 @@ describe('what waits for the District Health Office (#1 story 95)', () => {
     expect(items.map(textOf)).toEqual([
       'ยังไม่มีหน่วยรับผิดชอบ ตั้งแต่ 13 ธ.ค. 2569 โดย สมศรี ทดสอบ',
       'หมู่บ้านไม่ตรงกับพิกัด รอ สสอ. ทบทวน ตั้งแต่ 14 ธ.ค. 2569 โดย สมศรี ทดสอบ',
+      'มีข้อมูลที่รอ สสอ. ทบทวน ตั้งแต่ 14 ธ.ค. 2569 โดย สมศรี ทดสอบ',
       'ขอโอนไป สสช.ทดสอบสอง · รอ สสอ. ตัดสิน เหตุผล: ย้ายไปอยู่กับลูก ขอเมื่อ 15 ธ.ค. 2569 โดย สมชาย ทดสอบ',
     ]);
   });

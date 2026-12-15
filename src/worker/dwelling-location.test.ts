@@ -215,7 +215,7 @@ describe('the village is checked against the location, never decided by it (#1 s
     );
     const dwelling = await dwellingOf(saved.handle);
     expect(dwelling.village.code).toBe(WEST_VILLAGE);
-    expect(dwelling.dataQualityReviews).toEqual(['village_location_mismatch']);
+    expect(dwelling.dataQualityReviews).toEqual(['registry.village_location_mismatch']);
   });
 });
 
@@ -236,7 +236,7 @@ describe('characterization: the village check', () => {
       }),
     );
     expect((await dwellingOf(saved.handle)).dataQualityReviews).toEqual([
-      'village_location_mismatch',
+      'registry.village_location_mismatch',
     ]);
   });
 

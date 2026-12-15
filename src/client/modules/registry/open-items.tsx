@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { itemTypeKey } from '@shared/schemas/data-quality';
 import { DataQualityTag } from '@/components/shell/data-quality-tag';
 import { reviewLabelOf } from './people-labels';
 import type { PersonView } from './people-queries';
@@ -44,7 +45,7 @@ function OpenItemText({ item }: { item: OpenItem }) {
     case 'data_quality_review':
       return (
         <DataQualityItem opened={item.opened}>
-          <DataQualityTag>{reviewLabelOf(item.itemType)}</DataQualityTag>
+          <DataQualityTag>{reviewLabelOf(itemTypeKey(item))}</DataQualityTag>
         </DataQualityItem>
       );
     case 'transfer_request':

@@ -1,3 +1,4 @@
+import { itemTypeKey } from '@shared/schemas/data-quality';
 import type {
   AuthorizationContext,
   ProtectedField,
@@ -220,7 +221,7 @@ export async function rowsOf({ registry, context }: ListReader, members: readonl
         plannedEvacuationLocation: null,
         evacuationStatus: { status: 'not_contacted' as const, recorded: null },
         // What about them waits for the office to review: flagged, never hiding anyone (#55).
-        dataQualityReviews: (reviews.get(personId)?.items ?? []).map(({ itemType }) => itemType),
+        dataQualityReviews: (reviews.get(personId)?.items ?? []).map(itemTypeKey),
       },
     ];
   });
