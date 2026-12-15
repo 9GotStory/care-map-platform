@@ -174,6 +174,8 @@ export interface PersonDetailsRows {
         dwellingId: string;
         /** When the current Residence began, its Effective Time. */
         residenceFrom: string;
+        residenceRecordedAt: string;
+        residenceRecordedBy: string;
       } & AddressRow &
         RecordedRow)
     | null;
@@ -206,7 +208,8 @@ export async function personDetails(db: D1Database, personId: string): Promise<P
       db
         .prepare(
           `SELECT a.dwelling_id AS dwellingId, ${ADDRESS_COLUMNS},
-                res.effective_from AS residenceFrom,
+                res.effective_from AS residenceFrom, res.recorded_at AS residenceRecordedAt,
+                res.recorded_by AS residenceRecordedBy,
                 a.recorded_at AS recordedAt, a.recorded_by AS recordedBy
            FROM registry_residence_version res
            JOIN registry_dwelling_address_version a

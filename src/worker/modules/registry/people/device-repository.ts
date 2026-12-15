@@ -1,12 +1,13 @@
 import type { MedicalDevice } from '@shared/schemas/medical-device';
 import type { RecordedFact } from './fact-repository';
+import type { EndRecorded } from './history-repository';
 
 /**
  * The registry's Medical Device Dependency entries (#16): as recorded, and the
  * rows each named operation writes. Every table is append-only.
  */
 
-export interface DeviceRow extends RecordedFact {
+export interface DeviceRow extends RecordedFact, EndRecorded {
   entryId: string;
   device: MedicalDevice;
   endedFrom: string | null;
@@ -18,7 +19,8 @@ export async function deviceEntries(db: D1Database, personId: string): Promise<D
     .prepare(
       `SELECT d.entry_id AS entryId, d.device, d.effective_from AS effectiveFrom,
               d.recorded_at AS recordedAt, d.recorded_by AS recordedBy,
-              e.effective_from AS endedFrom
+              e.effective_from AS endedFrom, e.recorded_at AS endRecordedAt,
+              e.recorded_by AS endRecordedBy
          FROM registry_device_dependency d
          LEFT JOIN registry_device_dependency_end e ON e.entry_id = d.entry_id
         WHERE d.person_id = ?

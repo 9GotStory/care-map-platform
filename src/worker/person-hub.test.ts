@@ -1,0 +1,382 @@
+import { env } from 'cloudflare:workers';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { createApp, type AppDependencies } from './app';
+import { registryModule } from './modules/registry/manifest';
+import { seedAccount } from './test/accounts';
+import { activateModule } from './test/modules';
+import { recordStatus } from './test/registry';
+
+/**
+ * The person page as hub (#20; #1 stories 93, 95, 96), through the Worker HTTP API
+ * against Local D1: each section's state, last confirmation and history, the open
+ * items, the Supporting Care Units and the Transfer request. Synthetic Data only
+ * (ADR-0018): every name, number and code is made up.
+ */
+
+const BASE = 'https://caremap.test';
+const REGISTRY = `${BASE}/api/modules/registry`;
+/** 10:00 on 15 December 2026 in Thailand. */
+const NOW = Date.parse('2026-12-15T03:00:00.000Z');
+const LATER = Date.parse('2026-12-16T03:00:00.000Z');
+
+const ADMIN_ID = '0b9f6a2e-0000-4000-8000-0000000020a1';
+const UNIT_A_STAFF_ID = '0b9f6a2e-0000-4000-8000-0000000020a2';
+const UNIT_B_STAFF_ID = '0b9f6a2e-0000-4000-8000-0000000020a3';
+const DHO_STAFF_ID = '0b9f6a2e-0000-4000-8000-0000000020a4';
+const AUDITOR_ID = '0b9f6a2e-0000-4000-8000-0000000020a5';
+
+const as = (subject: string, session = 'session-1') => ({
+  'X-Test-Identity': `test|${subject}`,
+  'X-Test-Session': session,
+});
+const ADMIN = as('hub-admin');
+const UNIT_A = as('hub-unit-a');
+const DHO = as('hub-dho');
+const AUDITOR = as('hub-auditor');
+
+const UNIT_A_ID = 'SU-T20-A';
+const UNIT_B_ID = 'SU-T20-B';
+const SUBDISTRICT = '990120';
+const VILLAGE = '99012001';
+const BY_UNIT_A = 'เจ้าหน้าที่ hub-unit-a';
+
+const at = (now: number): AppDependencies => ({ now: () => now });
+
+function send(
+  url: string,
+  headers: Record<string, string>,
+  body: unknown,
+  dependencies: AppDependencies = at(NOW),
+) {
+  return createApp(dependencies).request(
+    url,
+    {
+      method: 'POST',
+      headers: {
+        ...headers,
+        Origin: BASE,
+        'X-Care-Map-Request': '1',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    },
+    env,
+  );
+}
+
+const read = (url: string, headers: Record<string, string>, now = NOW) =>
+  createApp(at(now)).request(url, { headers }, env);
+
+/** The minimum registration (ADL 5/20, Home-bound), with what a test changes. */
+async function register(fullName: string, change: object = {}, headers = UNIT_A) {
+  const response = await send(`${REGISTRY}/people`, headers, {
+    fullName,
+    sex: 'female',
+    dateOfBirth: { precision: 'year', year: 1940 },
+    dwelling: { houseNumber: '20', villageCode: VILLAGE },
+    nationalId: { answer: 'reason', reason: 'no_card' },
+    adl: { totalScore: 5, carriedOutOn: '2026-12-10' },
+    ...change,
+  });
+  expect(response.status).toBe(201);
+  return ((await response.json()) as { handle: string }).handle;
+}
+
+const post = (handle: string, path: string, body: unknown = {}, headers = UNIT_A, now = NOW) =>
+  send(`${REGISTRY}/people/${handle}/${path}`, headers, body, at(now));
+
+interface Stamp {
+  at: string;
+  by: string | null;
+}
+interface OpenItem {
+  kind: string;
+  opened: Stamp;
+  [detail: string]: unknown;
+}
+interface PersonPage {
+  openItems: OpenItem[];
+  canRequestTransfer: boolean;
+  responsibleUnit: { kind: string; serviceUnitId?: string };
+  sections: Record<string, { parts: { part: string; state: string }[]; confirmed: Stamp | null }>;
+  devices: { state: string; entries?: { handle: string; device: string }[] };
+}
+
+async function personPage(handle: string, headers: Record<string, string> = UNIT_A) {
+  const response = await read(`${REGISTRY}/people/${handle}`, headers);
+  expect(response.status).toBe(200);
+  return ((await response.json()) as { person: PersonPage }).person;
+}
+
+interface AuditEntry {
+  actorId: string;
+  outcome: string;
+  reason: string | null;
+  targetReference: string | null;
+}
+
+async function auditEntries(action: string): Promise<AuditEntry[]> {
+  const response = await send(`${BASE}/api/audit/search`, AUDITOR, {
+    filters: { moduleId: 'registry', action },
+  });
+  expect(response.status).toBe(200);
+  return ((await response.json()) as { entries: AuditEntry[] }).entries;
+}
+
+async function refusalOf(response: Response) {
+  return { status: response.status, ...((await response.json()) as { error: { code: string } }) };
+}
+
+/** The District Health Office's own handle for the Person of this name, from its list. */
+async function officeHandleOf(fullName: string) {
+  const response = await read(`${REGISTRY}/people`, DHO);
+  const { people } = (await response.json()) as { people: { handle: string; fullName: string }[] };
+  return people.find((person) => person.fullName === fullName)!.handle;
+}
+
+/** A section's parts as `part: state`, to read at a glance. */
+const partsOf = (page: PersonPage, section: string) =>
+  Object.fromEntries(page.sections[section]!.parts.map(({ part, state }) => [part, state]));
+
+beforeAll(async () => {
+  for (const [userId, subject, roles, permissionSets] of [
+    [ADMIN_ID, 'hub-admin', [{ role: 'system_administrator' }], []],
+    [UNIT_A_STAFF_ID, 'hub-unit-a', [{ role: 'service_unit_staff', serviceUnitId: UNIT_A_ID }], []],
+    [UNIT_B_STAFF_ID, 'hub-unit-b', [{ role: 'service_unit_staff', serviceUnitId: UNIT_B_ID }], []],
+    [DHO_STAFF_ID, 'hub-dho', [{ role: 'district_health_office_staff' }], []],
+    [AUDITOR_ID, 'hub-auditor', [], ['audit_viewer']],
+  ] as const) {
+    await seedAccount(env.DB, {
+      userId,
+      displayName: `เจ้าหน้าที่ ${subject}`,
+      status: 'approved',
+      issuer: 'test',
+      subject,
+      roles: [...roles],
+      permissionSets: [...permissionSets],
+    });
+  }
+  await activateModule(
+    env.DB,
+    registryModule.moduleId,
+    registryModule.processingDeclaration.version,
+    ADMIN_ID,
+  );
+  const masterData = `${REGISTRY}/master-data`;
+  for (const [path, body] of [
+    ['/subdistricts', { code: SUBDISTRICT, name: 'ตำบลฮับสมมติ' }],
+    ['/villages', { subdistrictCode: SUBDISTRICT, villageNumber: 1, name: 'บ้านฮับหนึ่ง' }],
+    [
+      '/service-units',
+      { serviceUnitId: UNIT_A_ID, name: 'รพ.สต.ฮับเอ', kind: 'health_promoting_hospital' },
+    ],
+    [
+      '/service-units',
+      { serviceUnitId: UNIT_B_ID, name: 'สสช.ฮับบี', kind: 'community_health_station' },
+    ],
+  ] as const) {
+    expect((await send(`${masterData}${path}`, ADMIN, body)).status).toBe(201);
+  }
+});
+
+describe('each registry section says what is recorded, not recorded or unknown (#1 story 93)', () => {
+  it('tells the three states apart, part by part, right after the minimum registration', async () => {
+    const handle = await register('นางทดสอบ สถานะแต่ละส่วน', {
+      sex: 'unknown',
+      dateOfBirth: { precision: 'unknown' },
+      nationalId: { answer: 'reason', reason: 'not_yet_known' },
+    });
+
+    const page = await personPage(handle);
+
+    expect(partsOf(page, 'identity')).toEqual({
+      name: 'recorded',
+      sex: 'unknown',
+      date_of_birth: 'unknown',
+      national_id: 'unknown',
+      contact_numbers: 'not_recorded',
+    });
+    expect(partsOf(page, 'residence')).toEqual({
+      address: 'recorded',
+      dwelling_location: 'not_recorded',
+    });
+    expect(partsOf(page, 'care_network')).toEqual({ caregiver: 'not_recorded' });
+    expect(partsOf(page, 'health')).toEqual({
+      adl: 'recorded',
+      medical_device_dependency: 'not_recorded',
+    });
+    expect(partsOf(page, 'memberships')).toEqual({ memberships: 'recorded' });
+    expect(partsOf(page, 'responsible_units')).toEqual({ responsible_unit: 'recorded' });
+  });
+});
+
+describe('each registry section says when and by whom it was last confirmed (#1 story 93)', () => {
+  it('names the last thing recorded in the section, an end included, and nobody while nothing is', async () => {
+    const handle = await register('นางทดสอบ ยืนยันล่าสุด');
+    const atRegistration = { at: new Date(NOW).toISOString(), by: BY_UNIT_A };
+    const before = await personPage(handle);
+    expect(before.sections.identity!.confirmed).toEqual(atRegistration);
+    expect(before.sections.residence!.confirmed).toEqual(atRegistration);
+    expect(before.sections.health!.confirmed).toEqual(atRegistration);
+    expect(before.sections.memberships!.confirmed).toEqual(atRegistration);
+    expect(before.sections.responsible_units!.confirmed).toEqual(atRegistration);
+    expect(before.sections.care_network!.confirmed).toBeNull();
+
+    const added = await post(handle, 'devices', { device: 'air_mattress' });
+    expect(added.status).toBe(201);
+    const device = (await personPage(handle)).devices.entries![0]!;
+    // The office's handle for the same Person comes from its own list.
+    const office = await officeHandleOf('นางทดสอบ ยืนยันล่าสุด');
+    const officeDevice = (await personPage(office, DHO)).devices.entries![0]!;
+    expect(officeDevice.device).toBe(device.device);
+    expect((await post(office, `devices/${officeDevice.handle}/end`, {}, DHO, LATER)).status).toBe(
+      200,
+    );
+    expect(
+      (
+        await post(
+          office,
+          'contact-numbers',
+          { owner: { kind: 'person' }, number: '0810000020' },
+          DHO,
+          LATER,
+        )
+      ).status,
+    ).toBe(201);
+    expect((await post(office, 'no-caregiver', {}, DHO, LATER)).status).toBe(201);
+
+    const after = await personPage(handle);
+    const byTheOffice = { at: new Date(LATER).toISOString(), by: 'เจ้าหน้าที่ hub-dho' };
+    expect(after.sections.identity!.confirmed).toEqual(byTheOffice);
+    expect(after.sections.health!.confirmed).toEqual(byTheOffice);
+    expect(after.sections.care_network!.confirmed).toEqual(byTheOffice);
+    expect(after.sections.residence!.confirmed).toEqual(atRegistration);
+  });
+});
+
+const brokenSink = {
+  statementFor: (db: D1Database) => db.prepare('INSERT INTO no_such_audit_table VALUES (1)'),
+};
+const REQUEST = { receivingUnitId: UNIT_B_ID, reason: 'ย้ายไปอยู่กับลูก' };
+
+describe('a Transfer is requested from the person page (#1 story 96; #4 story 107)', () => {
+  it('lands as a pending request with its reason, and the Primary Responsible Unit stays', async () => {
+    const handle = await register('นางทดสอบ ขอโอน');
+
+    const response = await post(handle, 'transfer-request', {
+      receivingUnitId: UNIT_B_ID,
+      reason: 'ย้ายไปอยู่กับลูกในเขต สสช.ฮับบี',
+    });
+
+    expect(response.status).toBe(201);
+    const page = await personPage(handle);
+    expect(page.openItems).toEqual([
+      {
+        kind: 'transfer_request',
+        requestingUnit: { serviceUnitId: UNIT_A_ID, name: 'รพ.สต.ฮับเอ' },
+        receivingUnit: { serviceUnitId: UNIT_B_ID, name: 'สสช.ฮับบี' },
+        reason: 'ย้ายไปอยู่กับลูกในเขต สสช.ฮับบี',
+        opened: { at: new Date(NOW).toISOString(), by: BY_UNIT_A },
+      },
+    ]);
+    expect(page.responsibleUnit).toMatchObject({ kind: 'unit', serviceUnitId: UNIT_A_ID });
+  });
+
+  it.each([
+    ['no reason', { reason: '   ' }, 422, 'REASON_REQUIRED'],
+    ['the current unit as the receiving unit', { receivingUnitId: UNIT_A_ID }, 422, 'SAME_UNIT'],
+    [
+      'a unit not in master data',
+      { receivingUnitId: 'SU-T20-NONE' },
+      422,
+      'SERVICE_UNIT_NOT_FOUND',
+    ],
+  ])('is refused with %s, and nothing waits', async (_case, change, status, code) => {
+    const handle = await register('นางทดสอบ ขอโอนไม่ได้');
+
+    const response = await post(handle, 'transfer-request', { ...REQUEST, ...change });
+
+    expect(await refusalOf(response)).toMatchObject({ status, error: { code } });
+    expect((await personPage(handle)).openItems).toEqual([]);
+  });
+
+  it('is refused while another request is pending, also when two are sent at once, and keeps the first', async () => {
+    const handle = await register('นางทดสอบ ขอโอนซ้ำ');
+    const responses = await Promise.all([
+      post(handle, 'transfer-request', REQUEST),
+      post(handle, 'transfer-request', REQUEST),
+    ]);
+    expect(responses.map((response) => response.status).sort()).toEqual([201, 409]);
+
+    const third = await post(handle, 'transfer-request', { ...REQUEST, reason: 'ขออีกครั้ง' });
+
+    expect(await refusalOf(third)).toMatchObject({
+      status: 409,
+      error: { code: 'TRANSFER_PENDING' },
+    });
+    expect((await personPage(handle)).openItems).toEqual([
+      expect.objectContaining({ kind: 'transfer_request', reason: REQUEST.reason }),
+    ]);
+  });
+
+  it.each([
+    ['Deceased', { kind: 'vital', status: 'deceased' }],
+    ['Registered in Error', { kind: 'registration', status: 'registered_in_error' }],
+  ] as const)('is refused for a Person who is %s', async (state, change) => {
+    const fullName = `นางทดสอบ ${state}`;
+    const handle = await register(fullName);
+    await recordStatus(env.DB, fullName, change);
+
+    const response = await post(handle, 'transfer-request', REQUEST);
+
+    expect(await refusalOf(response)).toMatchObject({
+      status: 409,
+      error: { code: 'NOTHING_TO_TRANSFER' },
+    });
+  });
+
+  it('is offered to the Primary Responsible Unit while nothing is pending, never to the District Health Office', async () => {
+    const fullName = 'นางทดสอบ ใครขอโอนได้';
+    const handle = await register(fullName);
+    const office = await officeHandleOf(fullName);
+    expect((await personPage(handle)).canRequestTransfer).toBe(true);
+    expect((await personPage(office, DHO)).canRequestTransfer).toBe(false);
+
+    await post(handle, 'transfer-request', REQUEST);
+
+    expect((await personPage(handle)).canRequestTransfer).toBe(false);
+  });
+
+  // Characterization: the action is granted to Service Unit Staff alone, and every refusal is recorded.
+  it('is refused to the District Health Office, which transfers directly instead, and the refusal is recorded', async () => {
+    const fullName = 'นางทดสอบ สสอ ขอโอน';
+    await register(fullName);
+    const office = await officeHandleOf(fullName);
+
+    const response = await post(office, 'transfer-request', REQUEST, DHO);
+
+    expect(response.status).toBe(403);
+    expect((await personPage(office, DHO)).openItems).toEqual([]);
+    expect(await auditEntries('transfer.request')).toContainEqual(
+      expect.objectContaining({ actorId: DHO_STAFF_ID, outcome: 'refused' }),
+    );
+  });
+
+  // Characterization: the entry names the reason, never the units before or after.
+  it('is recorded in the Audit Log with its reason, and is not saved when the Audit Log cannot be written', async () => {
+    const handle = await register('นางทดสอบ ขอโอนมีหลักฐาน');
+    const unsaved = await send(`${REGISTRY}/people/${handle}/transfer-request`, UNIT_A, REQUEST, {
+      ...at(NOW),
+      auditSink: brokenSink,
+    });
+    expect(unsaved.status).toBe(503);
+    expect((await personPage(handle)).openItems).toEqual([]);
+
+    const reason = 'เหตุผลเฉพาะของคำขอนี้';
+    expect((await post(handle, 'transfer-request', { ...REQUEST, reason })).status).toBe(201);
+
+    const entry = (await auditEntries('transfer.request')).find((e) => e.reason === reason);
+    expect(entry).toMatchObject({ actorId: UNIT_A_STAFF_ID, outcome: 'granted' });
+    expect(JSON.stringify(entry)).not.toContain(UNIT_B_ID);
+  });
+});

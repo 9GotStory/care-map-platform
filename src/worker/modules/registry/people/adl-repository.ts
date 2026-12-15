@@ -87,16 +87,17 @@ export async function assessmentHistory(db: D1Database, personId: string): Promi
 export async function membershipVersions(
   db: D1Database,
   personId: string,
-): Promise<MembershipVersion[]> {
+): Promise<(MembershipVersion & { recordedAt: string; recordedBy: string })[]> {
   const { results } = await db
     .prepare(
       `SELECT vulnerability_group AS vulnerabilityGroup, version, state,
-              effective_from AS effectiveFrom
+              effective_from AS effectiveFrom, recorded_at AS recordedAt,
+              recorded_by AS recordedBy
          FROM registry_vulnerability_membership_version WHERE person_id = ?
         ORDER BY vulnerability_group, version`,
     )
     .bind(personId)
-    .all<MembershipVersion>();
+    .all<MembershipVersion & { recordedAt: string; recordedBy: string }>();
   return results;
 }
 

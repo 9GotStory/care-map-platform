@@ -60,6 +60,7 @@ export const registryModule: BackendModuleManifest = {
       'registry_device_dependency_end',
       'registry_contact_number',
       'registry_contact_number_end',
+      'registry_transfer_request',
     ],
   },
   routes: new Hono<AppEnv>()
