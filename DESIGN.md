@@ -427,7 +427,7 @@ The same five glyphs label the status count group and the options in the update 
 Where a PM2.5 Episode stands, beside its name on its own page and on the watch view (Product Owner, 2026-12-16). A fully round capsule, at least 28px tall, 13px/600 text and a 1.5px outline, in Haze Ochre while the episode is live. It is never a button. Its form says the state before its colour:
 - **รอยืนยัน (proposed):** dashed outline, as the strip's proposed chip.
 - **ยืนยันแล้ว (confirmed):** solid outline with a filled dot before the word.
-- **ไม่ยืนยัน (dismissed):** solid Control Hairline outline, Pencil Grey word struck through.
+- **ไม่ยืนยัน (dismissed):** solid Control Hairline outline, a struck ring before the Pencil Grey word. The word itself is never struck: a line across Thai letters hides their marks.
 - **ปิดแล้ว (closed):** no outline, Header Band fill, Pencil Grey word.
 
 It looks like neither a reading, which is a figure with violet data-quality tags, nor a follow-up's stamp. It is never red, and no state of it says that the air is good.
