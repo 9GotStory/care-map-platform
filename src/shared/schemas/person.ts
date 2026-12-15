@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { serviceUnitIdSchema, villageCodeSchema } from './master-data';
+import { REASON_MAX_LENGTH } from './work-queues';
 
 /**
  * Declared lists for registration. Provisional until the Product Owner supplies
@@ -99,10 +100,22 @@ export type DwellingChoice = z.infer<typeof dwellingChoiceSchema>;
  * A Dwelling Correction (#1 story 105): the address as it should have been
  * recorded, and the residents it was confirmed for, as the opaque `residentsSeen`
  * the Dwelling was read with, so nobody is moved by surprise. A location left out
- * stays as it was; stated, it replaces it, and `none` removes a wrong one.
+ * stays as it was; stated, it replaces it, and `none` removes a wrong one. Started
+ * from a Data Quality Review item, it resolves that item too, with the reason (#55).
  */
 export const dwellingCorrectionSchema = newDwellingSchema
-  .extend({ residentsSeen: z.string().min(1).max(100) })
+  .extend({
+    residentsSeen: z.string().min(1).max(100),
+    resolves: z
+      .object({
+        item: z.string().min(1).max(512),
+        /** The address version the item's view showed, so that nothing changed since is overwritten. */
+        version: z.number().int().min(1),
+        reason: z.string().max(REASON_MAX_LENGTH),
+      })
+      .strict()
+      .optional(),
+  })
   .strict();
 export type DwellingCorrection = z.infer<typeof dwellingCorrectionSchema>;
 

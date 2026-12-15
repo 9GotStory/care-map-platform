@@ -25,6 +25,8 @@ export default defineConfig({
     cloudflareTest({
       wrangler: { configPath: './wrangler.jsonc' },
       miniflare: {
+        // A second, empty database, for upgrading from an earlier migration (ADR-0014).
+        d1Databases: { UPGRADE_DB: 'upgrade-test' },
         // Tests run with the test authentication adapter, set here and never in
         // wrangler.jsonc (DEC-025). No `.dev.vars` is needed to run the suite.
         bindings: {

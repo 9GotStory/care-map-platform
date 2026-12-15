@@ -1,5 +1,6 @@
 import { zValidator } from '@hono/zod-validator';
 import { Hono } from 'hono';
+import { itemTypeKey } from '@shared/schemas/data-quality';
 import { CURRENT_ADL_CRITERIA } from '@shared/modules/adl-criteria';
 import { MEMBERSHIP_STARTED, PERSON_REGISTERED, PERSON_RELOCATED } from '@shared/modules/registry';
 import {
@@ -17,6 +18,7 @@ import { checkedBody, checkedQuery, refuse, type Refusal } from '../../../platfo
 import { commitChange } from '../../../platform/transactions';
 import { exists, SERVICE_UNIT_NOT_FOUND } from '../master-data/master-data-repository';
 import { PERSON_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
+import { openItemsAbout } from '../work-items/open-items';
 import { adlRoutes } from './adl-routes';
 import { careNetworkRoutes } from './care-network-routes';
 import { contactNumberRoutes } from './contact-number-routes';
@@ -202,6 +204,11 @@ export const personRoutes = new Hono<AppEnv>()
         details: { list: 'people', filters: { page }, resultCount: rows.length },
       });
       const now = c.var.now();
+      const reviews = await openItemsAbout(
+        c.env.DB,
+        c.var.organizationScope,
+        rows.map((row) => row.personId),
+      );
       const people = await Promise.all(
         rows.map(async (row) => ({
           handle: await c.var.handles.issue('person', row.personId),
@@ -215,6 +222,8 @@ export const personRoutes = new Hono<AppEnv>()
           },
           // A Dwelling with no location stays in the list, marked (#1 story 70).
           location: row.locationState,
+          // What about them waits for the office to review, flagged and never hidden (#55).
+          dataQualityReviews: (reviews.get(row.personId) ?? []).map(itemTypeKey),
         })),
       );
       c.header('Cache-Control', 'no-store');

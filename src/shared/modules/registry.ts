@@ -129,3 +129,14 @@ export const TRANSFER_REQUESTED = {
   eventType: 'registry.transfer-requested',
   schemaVersion: 1,
 };
+
+/**
+ * The Domain Event written when the office decides a Data Quality Review item (Spec #4,
+ * Events; #55): the item's ID as the aggregate, version 1, for an item is decided once.
+ * Its payload says which Module owns the item, its type and the outcome, so that the
+ * owner can act on its side; never the reason or a value (BEH-063).
+ */
+export const DATA_QUALITY_ITEM_RESOLVED = {
+  eventType: 'registry.data-quality-item-resolved',
+  schemaVersion: 1,
+};

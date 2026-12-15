@@ -1,9 +1,11 @@
 import type { Context } from 'hono';
+import { itemTypeKey } from '@shared/schemas/data-quality';
 import type { PersonSection } from '@shared/schemas/person';
 import { displayNamesOf } from '../../../platform/accounts/account-repository';
 import { authorize } from '../../../platform/authorization/authorization';
 import type { AppEnv } from '../../../platform/http/app-env';
-import { PERSON_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
+import { PERSON_ACTIONS, QUEUE_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
+import { openItemsAbout, type OpenItemRow } from '../work-items/open-items';
 import { addressView } from './address-view';
 import { adlStateOf, mayMarkInError, membershipHistoryOf, type MembershipVersion } from './adl';
 import { assessmentHistory, membershipVersions, type HistoryRow } from './adl-repository';
@@ -94,7 +96,7 @@ const waitsForUnit = (row: PersonRow) =>
  */
 function openItemsOf(
   row: PersonRow,
-  reviews: PersonDetailsRows['dwellingReviews'],
+  reviews: readonly (OpenItemRow & { handle: string | null })[],
   transfer: TransferRequestRow | null,
   names: Map<string, string>,
 ) {
@@ -110,8 +112,11 @@ function openItemsOf(
       : []),
     ...reviews.map((item) => ({
       kind: 'data_quality_review' as const,
+      ownerModuleId: item.ownerModuleId,
       itemType: item.itemType,
-      opened: opened(item),
+      opened: opened({ recordedAt: item.openedAt, recordedBy: item.openedBy }),
+      // The item's own handle, for a reader who works the queue; null for anyone else (#55).
+      handle: item.handle,
     })),
     ...(transfer === null
       ? []
@@ -191,6 +196,7 @@ function detailsView(
   care: CareNetworkView,
   devices: DevicesView,
   records: SectionRecords,
+  reviews: readonly OpenItemRow[],
 ) {
   const stamp = (recorded: RecordedRow | null) => recorded && stampOf(recorded, names);
   const { dwelling } = more;
@@ -255,7 +261,9 @@ function detailsView(
             ...addressView(dwelling),
             // The day the Person began living here, in Thailand.
             residenceFrom: thaiDateOf(dwelling.residenceFrom),
-            dataQualityReviews: more.dwellingReviews.map(({ itemType }) => itemType),
+            dataQualityReviews: reviews
+              .filter(({ subjectKind }) => subjectKind === 'dwelling')
+              .map(itemTypeKey),
           }
         : null,
     nationalId: more.nationalId && {
@@ -360,6 +368,19 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
     endedNumbers,
     supporting,
   });
+  const worksTheQueue = authorize(c.var.account, {
+    permissions: REGISTRY_PERMISSIONS,
+    action: QUEUE_ACTIONS.read,
+  }).allowed;
+  const openReviews =
+    (await openItemsAbout(c.env.DB, c.var.organizationScope, [row.personId])).get(row.personId) ??
+    [];
+  const reviews = await Promise.all(
+    openReviews.map(async (item) => ({
+      ...item,
+      handle: worksTheQueue ? await c.var.handles.issue('work-item', item.itemId) : null,
+    })),
+  );
   const transfer = await pendingTransferRequest(c.env.DB, row.personId);
   const names = await displayNamesOf(
     c.env.DB,
@@ -369,7 +390,7 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
       ...(numberRows ?? []).map((entry) => entry.recordedBy),
       ...more.careHistory.map((entry) => entry.recordedBy),
       transfer?.recordedBy,
-      ...more.dwellingReviews.map((item) => item.recordedBy),
+      ...reviews.map((item) => item.openedBy),
       ...residences.map((entry) => entry.recordedBy),
       ...corrections.map((entry) => entry.recordedBy),
       ...adl.history.map((entry) => (entry.assessorKind === 'account' ? entry.assessor : null)),
@@ -405,7 +426,7 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
     : [];
   return {
     ...personView(row, c.var.now()),
-    openItems: openItemsOf(row, more.dwellingReviews, transfer, names),
+    openItems: openItemsOf(row, reviews, transfer, names),
     // Whether the page offers the Transfer request to this reader (#20); the server decides again.
     canRequestTransfer: mayRequestTransfer(c.var.account, row, transfer !== null),
     supportingUnits: supportingUnitsView(supporting, names),
@@ -449,6 +470,7 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
       ),
       devicesView(devices, noDevice, names),
       records,
+      reviews,
     ),
   };
 }

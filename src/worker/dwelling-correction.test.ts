@@ -330,7 +330,7 @@ describe('what a Dwelling Correction does with the location', () => {
 
     expect((await personPage(owner, UNIT_A)).dwelling).toMatchObject({
       village: { code: WEST_VILLAGE },
-      dataQualityReviews: ['village_location_mismatch'],
+      dataQualityReviews: ['registry.village_location_mismatch'],
     });
   });
 });

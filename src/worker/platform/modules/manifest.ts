@@ -1,3 +1,4 @@
+import type { DataQualityItemType } from '@shared/schemas/data-quality';
 import type { Hono } from 'hono';
 import type { ModulePermissions } from '../authorization/authorization';
 import type { AppEnv } from '../http/app-env';
@@ -52,6 +53,8 @@ export interface BackendModuleManifest {
   eventSubscriptions: readonly EventSubscription[];
   /** The Lifecycle Commands it handles; delivered by the Lifecycle Coordinator (#21). */
   lifecycleHandlers: readonly LifecycleCommandType[];
+  /** The Data Quality Review item types it raises, each with its version (ADR-0015, #55). */
+  dataQualityItemTypes?: readonly DataQualityItemType[];
   /** Run by the scheduler port, and only while the Module is Activated (BEH-008). */
   scheduledJobs: readonly ScheduledJob[];
   /** The events it has open, for the open-event strip; asked only while it is Activated. */

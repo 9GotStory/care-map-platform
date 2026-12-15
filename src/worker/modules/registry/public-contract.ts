@@ -11,6 +11,7 @@ import type {
 } from '@shared/schemas/person';
 import type { AuthorizationContext } from '../../platform/authorization/authorization';
 import type { Age } from './people/person-age';
+import type { RaisedItem } from './work-items/work-item-repository';
 import type { AppEnv } from '../../platform/http/app-env';
 import type { PublicContracts } from '../../platform/modules/public-contract';
 
@@ -165,6 +166,26 @@ export interface SubdistrictArea extends SubdistrictName {
   villages: { code: string; villageNumber: number; name: string }[];
 }
 
+/** An open Data Quality Review item (#55): whose it is, its type, and since when. */
+export interface OpenDataQualityItem {
+  ownerModuleId: string;
+  itemType: string;
+  openedAt: string;
+}
+
+export interface PersonDataQualityItems {
+  personId: string;
+  items: OpenDataQualityItem[];
+}
+
+/**
+ * A Data Quality Review item a Module raises: of a type its manifest declares, whose
+ * version and owner the registry fills in from there. Evidence names the Module's own
+ * records by reference, never an identifier or a value. While `valuesKey`, the values
+ * questioned as the Module writes them, is one already confirmed, nothing is raised.
+ */
+export type DataQualityItemToRaise = Omit<RaisedItem, 'ownerModuleId' | 'itemTypeVersion'>;
+
 export interface RegistryContract {
   /** Subdistrict names: registry master data, which says nothing of any Person (#41). */
   subdistrictNames(context: AuthorizationContext): Promise<SubdistrictName[]>;
@@ -204,6 +225,21 @@ export interface RegistryContract {
   ): Promise<PersonCareNetworkContact[]>;
   /** Latest Vital Status and Registration Status of each Person in scope, and since when. */
   latestStatuses(context: AuthorizationContext, query: PersonBatch): Promise<PersonStatuses[]>;
+  /** The open Data Quality Review items about each Person in scope or their Dwelling (#55). */
+  openDataQualityItems(
+    context: AuthorizationContext,
+    query: PersonBatch,
+  ): Promise<PersonDataQualityItems[]>;
+  /**
+   * Raises items, at most CONTRACT_LIMIT in one call, each about a Person or a Dwelling in
+   * reach (#55). Answers with the statements for the Module's own change, so that they commit
+   * with it or not at all; one writes nothing while such an item is open, so it goes
+   * before the statement an outbox event describes. Deciding the item is the office's.
+   */
+  raiseDataQualityItems(
+    context: AuthorizationContext,
+    items: readonly DataQualityItemToRaise[],
+  ): Promise<D1PreparedStatement[]>;
   /**
    * Persons by area: one page of the Active, not Deceased Persons in scope whose
    * Primary Residence is in the villages, as the People list counts them.

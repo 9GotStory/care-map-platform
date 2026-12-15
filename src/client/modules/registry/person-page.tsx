@@ -18,7 +18,7 @@ import { CannotOpen } from './cannot-open';
 import { AgeText } from '@/components/shell/age-text';
 import {
   DEPENDENCY_LEVEL_LABEL,
-  DWELLING_REVIEW_LABEL,
+  reviewLabelOf,
   NO_NATIONAL_ID_REASON_LABEL,
   NUMBER_STILL_TO_COMPLETE,
   PERSON_SECTION_LABEL,
@@ -250,7 +250,7 @@ function PersonHub({
               </span>
               <LocationText location={person.dwelling.location} />
               {person.dwelling.dataQualityReviews.map((review) => (
-                <DataQualityTag key={review}>{DWELLING_REVIEW_LABEL[review]}</DataQualityTag>
+                <DataQualityTag key={review}>{reviewLabelOf(review)}</DataQualityTag>
               ))}
             </p>
           ) : (

@@ -1,3 +1,4 @@
+import type { DataQualityItemType } from '@shared/schemas/data-quality';
 import { createMiddleware } from 'hono/factory';
 import type { AuditLog } from '../audit/audit-log';
 import {
@@ -23,6 +24,8 @@ export interface ContractRequest {
   callerModuleId: string;
   /** The permissions its manifest declares; a context decided on any others is refused. */
   callerPermissions: ModulePermissions;
+  /** The Data Quality Review item types its manifest declares: the only ones it may raise. */
+  callerItemTypes: readonly DataQualityItemType[];
   /** The context the central authorization service issued for this request, if any. */
   currentContext(): AuthorizationContext | undefined;
   /** The request's clock, for what is worked out as of today, such as an age. */
@@ -53,7 +56,10 @@ export class PublicContracts {
 }
 
 /** What a request brings to the contracts; who is calling comes from the Module's manifest. */
-export type ContractCaller = Omit<ContractRequest, 'callerModuleId' | 'callerPermissions'>;
+export type ContractCaller = Omit<
+  ContractRequest,
+  'callerModuleId' | 'callerPermissions' | 'callerItemTypes'
+>;
 
 /** The contracts of the Modules this one depends on, and of no others, for one request at a time. */
 export function contractsFor(
@@ -69,6 +75,7 @@ export function contractsFor(
       ...caller,
       callerModuleId: manifest.moduleId,
       callerPermissions: manifest.permissions,
+      callerItemTypes: manifest.dataQualityItemTypes ?? [],
     });
 }
 

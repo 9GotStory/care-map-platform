@@ -55,27 +55,34 @@ export async function dwellingsInVillage(
 }
 
 /**
- * Whether a Dwelling is in reach: someone in scope lives there now, Active and not
+ * Those of these Dwellings in reach: someone in scope lives there now, Active and not
  * Deceased. A Dwelling out of reach is answered as one that does not exist.
  */
-export async function dwellingInReach(
+export async function dwellingsInReach(
+  db: D1Database,
+  scope: OrganizationScope,
+  dwellingIds: readonly string[],
+): Promise<string[]> {
+  if (dwellingIds.length === 0) return [];
+  const condition = inScope(scope);
+  const { results } = await db
+    .prepare(
+      `SELECT DISTINCT a.dwelling_id AS dwellingId
+         FROM registry_person p ${CURRENT_FACTS} ${PRIMARY_DWELLING}
+        WHERE a.dwelling_id IN (SELECT value FROM json_each(?)) AND ${LIVES_THERE_NOW}
+          AND ${condition.sql}`,
+    )
+    .bind(JSON.stringify(dwellingIds), ...condition.binds)
+    .all<{ dwellingId: string }>();
+  return results.map(({ dwellingId }) => dwellingId);
+}
+
+/** Whether one Dwelling is in reach, as above. */
+export const dwellingInReach = async (
   db: D1Database,
   scope: OrganizationScope,
   dwellingId: string,
-): Promise<boolean> {
-  const condition = inScope(scope);
-  const row = await db
-    .prepare(
-      `SELECT 1 AS found
-         FROM registry_person p ${CURRENT_FACTS} ${PRIMARY_DWELLING}
-        WHERE a.dwelling_id = ? AND ${LIVES_THERE_NOW}
-          AND ${condition.sql}
-        LIMIT 1`,
-    )
-    .bind(dwellingId, ...condition.binds)
-    .first<{ found: number }>();
-  return row !== null;
-}
+): Promise<boolean> => (await dwellingsInReach(db, scope, [dwellingId])).length > 0;
 
 /** A Dwelling's latest address, with the names it is shown with and where it stands. */
 export interface DwellingAddressRow extends AddressRow {

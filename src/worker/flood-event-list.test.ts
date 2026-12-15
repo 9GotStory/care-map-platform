@@ -234,6 +234,8 @@ describe("a row of a Flood Event's list holds what is needed to act (Spec #2 sto
         priority: { state: 'not_calculable', reasons: ['no_criteria'] },
         plannedEvacuationLocation: null,
         evacuationStatus: { status: 'not_contacted', recorded: null },
+        // Its subdistrict has no configured boundary, so a position anywhere is questioned (#17).
+        dataQualityReviews: ['registry.village_location_mismatch'],
       },
     ]);
   });
@@ -296,6 +298,20 @@ describe("a row of a Flood Event's list holds what is needed to act (Spec #2 sto
         expect((await row(fullName))?.age).toEqual(age);
         await closeAll();
       }
+    });
+
+    it('flags a Person whose data waits for review, and keeps them on the list (Spec #4 story 46)', async () => {
+      const fullName = 'นางสมมติ รอทบทวนข้อมูล';
+      await register(UNIT_A, fullName, {
+        houseNumber: '7',
+        villageCode: VILLAGE,
+        // Outside the village's subdistrict, so the village is questioned.
+        location: { state: 'unverified', latitude: 0.05, longitude: 0.15 },
+      });
+
+      expect((await row(fullName))?.dataQualityReviews).toEqual([
+        'registry.village_location_mismatch',
+      ]);
     });
 
     it('marks a location nobody verified', async () => {

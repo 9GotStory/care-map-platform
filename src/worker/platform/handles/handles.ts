@@ -21,7 +21,8 @@ export type HandleKind =
   | 'adl-assessment'
   | 'care-network-member'
   | 'device-dependency'
-  | 'contact-number';
+  | 'contact-number'
+  | 'work-item';
 
 export class Handles {
   #key: Promise<CryptoKey> | undefined;

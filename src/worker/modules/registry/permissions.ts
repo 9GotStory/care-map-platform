@@ -79,6 +79,7 @@ const PERSON_WORK = [
 export const QUEUE_ACTIONS = {
   read: 'queue.read',
   assignUnit: 'queue.assign-unit',
+  decideItem: 'queue.decide-item',
 } as const;
 
 const UNIT_WORK = Object.values(TRANSFER_ACTIONS);

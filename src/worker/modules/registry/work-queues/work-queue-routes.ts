@@ -1,5 +1,6 @@
 import { zValidator } from '@hono/zod-validator';
 import { Hono } from 'hono';
+import { itemTypeKey } from '@shared/schemas/data-quality';
 import { CARE_RESPONSIBILITY_CHANGED, REGISTRY_MODULE } from '@shared/modules/registry';
 import { peopleListQuerySchema } from '@shared/schemas/person';
 import { unitAssignmentSchema } from '@shared/schemas/work-queues';
@@ -10,6 +11,9 @@ import { checkedBody, checkedQuery, refuse } from '../../../platform/http/refusa
 import { commitChange, type ExpectedRefusal } from '../../../platform/transactions';
 import { exists, SERVICE_UNIT_NOT_FOUND } from '../master-data/master-data-repository';
 import { QUEUE_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
+import { countOpenItems } from '../work-items/data-quality-list';
+import { openItemsAbout } from '../work-items/open-items';
+import { dataQualityRoutes } from '../work-items/data-quality-routes';
 import {
   assignmentStatement,
   countUnassigned,
@@ -17,11 +21,8 @@ import {
   queueStandingOf,
   unitsCovering,
   type CoveringUnitRow,
-  type UnassignedRow,
 } from './unassigned-repository';
-
-/** How many items one page of a queue holds. */
-export const QUEUE_PAGE_SIZE = 50;
+import { QUEUE_PAGE_SIZE, whereFrom } from './queue-row';
 
 const action = (name: string): AuditedAction => ({
   moduleId: REGISTRY_MODULE.moduleId,
@@ -48,21 +49,6 @@ const CHANGED_MEANWHILE: ExpectedRefusal = {
   message: 'The Person was assigned while this was being decided',
 };
 
-/** The village and subdistrict a Person lives in, or none when no village is recorded. */
-function whereFrom(row: UnassignedRow) {
-  const { villageCode, villageNumber, villageName, subdistrictCode, subdistrictName } = row;
-  return {
-    village:
-      villageCode === null || villageNumber === null || villageName === null
-        ? null
-        : { code: villageCode, villageNumber, name: villageName },
-    subdistrict:
-      subdistrictCode === null || subdistrictName === null
-        ? null
-        : { code: subdistrictCode, name: subdistrictName },
-  };
-}
-
 /**
  * The units suggested from the Service Areas covering the village (stories 89, 90),
  * or none: with no village, or a village no Service Area covers, no unit is suggested.
@@ -88,7 +74,11 @@ export const workQueueRoutes = new Hono<AppEnv>()
     requirePermission(REGISTRY_PERMISSIONS, QUEUE_ACTIONS.read, ACTION.read),
     async (c) => {
       c.header('Cache-Control', 'no-store');
-      return c.json({ unassigned: { open: await countUnassigned(c.env.DB) } });
+      const byType = await countOpenItems(c.env.DB);
+      return c.json({
+        unassigned: { open: await countUnassigned(c.env.DB) },
+        dataQuality: { open: byType.reduce((sum, { open }) => sum + open, 0), byType },
+      });
     },
   )
   .get(
@@ -115,12 +105,19 @@ export const workQueueRoutes = new Hono<AppEnv>()
         c.env.DB,
         rows.flatMap((row) => (row.villageCode === null ? [] : [row.villageCode])),
       );
+      const reviews = await openItemsAbout(
+        c.env.DB,
+        c.var.organizationScope,
+        rows.map((row) => row.personId),
+      );
       const people = await Promise.all(
         rows.map(async (row) => ({
           handle: await c.var.handles.issue('person', row.personId),
           fullName: row.fullName,
           ...whereFrom(row),
           suggestion: suggestionFor(row.villageCode, covering),
+          // What else about them waits for the office, flagged (story 46).
+          dataQualityReviews: (reviews.get(row.personId) ?? []).map(itemTypeKey),
         })),
       );
       c.header('Cache-Control', 'no-store');
@@ -190,7 +187,8 @@ export const workQueueRoutes = new Hono<AppEnv>()
       });
       return c.json({ assigned: true as const });
     },
-  );
+  )
+  .route('/data-quality', dataQualityRoutes);
 
 /** The routes' type, for the client's Hono RPC client (codegen-free). */
 export type WorkQueueRoutes = typeof workQueueRoutes;
