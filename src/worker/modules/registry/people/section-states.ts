@@ -6,7 +6,7 @@ import type {
 } from '@shared/schemas/person';
 import type { AdlState, MembershipHistory, MembershipVersion } from './adl';
 import type { CareNetworkView, DevicesView } from './care-network-view';
-import type { PersonDetailsRows, PersonRow, RecordedRow } from './person-repository';
+import type { PersonDetailsRows, PersonRow } from './person-repository';
 
 /**
  * What each registry section of the person page says of itself (#20; #1 story 93):
@@ -113,16 +113,4 @@ export function sectionStates(
       parts: [{ part: 'responsible_unit', state: 'recorded' }],
     },
   };
-}
-
-/** Everything recorded in each section, ends included: the latest of them last confirmed it. */
-export type SectionRecords = Record<RegistrySection, readonly (RecordedRow | null | undefined)[]>;
-
-/** The record made last, if any was. */
-export function lastConfirmed(records: SectionRecords[RegistrySection]): RecordedRow | null {
-  return records.reduce<RecordedRow | null>(
-    (last, record) =>
-      record && (last === null || record.recordedAt > last.recordedAt) ? record : last,
-    null,
-  );
 }

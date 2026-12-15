@@ -200,7 +200,8 @@ export type PersonSection = (typeof PERSON_SECTIONS)[number];
 
 /**
  * The registry sections of the person page (information architecture §5), in its
- * order. Each is confirmed on its own (Spec #1, Periodic Review).
+ * order. The page dates each by the last record made in it (story 93). A Periodic
+ * Review, which confirms a section without changing it, arrives with #23.
  */
 export const REGISTRY_SECTIONS = [
   'identity',

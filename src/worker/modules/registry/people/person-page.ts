@@ -35,7 +35,8 @@ import {
   type PersonRow,
   type RecordedRow,
 } from './person-repository';
-import { lastConfirmed, sectionStates, type SectionRecords } from './section-states';
+import { lastConfirmed, recordsBySection, type SectionRecords } from './section-records';
+import { sectionStates } from './section-states';
 import { stampOf } from './stamp';
 import { supportingUnits, type SupportingUnitRow } from './supporting-unit-repository';
 import { mayRequestTransfer } from './transfer';
@@ -131,12 +132,6 @@ function openItemsOf(
         ]),
   ].sort((a, b) => a.opened.at.localeCompare(b.opened.at));
 }
-
-/** The mark that an ADL Assessment was recorded in error, as a record of its own. */
-const errorRecordOf = (entry: HistoryRow): RecordedRow | null =>
-  entry.errorRecordedAt === null || entry.errorRecordedBy === null
-    ? null
-    : { recordedAt: entry.errorRecordedAt, recordedBy: entry.errorRecordedBy };
 
 /** The person page header (#1 story 92): who, how old, whose care, and both statuses apart. */
 function personView(row: PersonRow, now: number) {
@@ -340,54 +335,24 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
       )
     : null;
   const endedNumbers = seesNumbers ? await endedContactNumbers(c.env.DB, row.personId) : [];
-  // A linked Caregiver's number is recorded on their own Person, so it confirms nothing here.
-  const ownRecordNumbers = [
-    ...(numberRows ?? []).filter((entry) => entry.personId === row.personId),
-    ...endedNumbers,
-    ...endedNumbers.map((entry) => ({
-      recordedAt: entry.endRecordedAt,
-      recordedBy: entry.endRecordedBy,
-      memberId: entry.memberId,
-    })),
-  ];
   const residences = await earlierResidences(c.env.DB, row.personId);
   const corrections = await correctedAddresses(c.env.DB, row.personId);
   const supporting = await supportingUnits(c.env.DB, row.personId);
-  const records: SectionRecords = {
-    identity: [
-      { recordedAt: row.identityRecordedAt, recordedBy: row.identityRecordedBy },
-      more.nationalId,
-      ...ownRecordNumbers.filter((entry) => entry.memberId === null),
-    ],
-    residence: [
-      more.dwelling,
-      more.dwelling && {
-        recordedAt: more.dwelling.residenceRecordedAt,
-        recordedBy: more.dwelling.residenceRecordedBy,
-      },
-    ],
-    care_network: [
-      ...members,
-      ...members.map(endingOf),
-      ...primary,
-      ...noCaregiver,
-      ...ownRecordNumbers.filter((entry) => entry.memberId !== null),
-    ],
-    health: [
-      ...adl.history,
-      ...adl.history.map(errorRecordOf),
-      ...devices,
-      ...devices.map(endingOf),
-      ...noDevice,
-    ],
-    // A new Current Assessment confirms them, also when it changes none.
-    memberships: [...adl.memberships, more.assessment],
-    responsible_units: [
-      { recordedAt: row.careRecordedAt, recordedBy: row.careRecordedBy },
-      ...supporting,
-      ...supporting.map(endingOf),
-    ],
-  };
+  const records = recordsBySection({
+    row,
+    more,
+    assessments: adl.history,
+    memberships: adl.memberships,
+    members,
+    primary,
+    noCaregiver,
+    devices,
+    noDevice,
+    // A linked Caregiver's number is recorded on their own Person, so it confirms nothing here.
+    numbers: (numberRows ?? []).filter((entry) => entry.personId === row.personId),
+    endedNumbers,
+    supporting,
+  });
   const transfer = await pendingTransferRequest(c.env.DB, row.personId);
   const names = await displayNamesOf(
     c.env.DB,
