@@ -102,6 +102,17 @@ describe('The Flood section', () => {
     expect(closed).toHaveTextContent(/ปิด 1.ธ\.ค\..2569 12:00.น\./);
   });
 
+  it("opens an open event's page, and no page for a closed one", async () => {
+    serve(UNIT, { [`GET ${EVENTS}`]: events({ open: [OPEN], closed: [CLOSED] }) });
+    renderAt('/flood');
+
+    expect(await screen.findByRole('link', { name: OPEN.name })).toHaveAttribute(
+      'href',
+      '/flood/events/e-open',
+    );
+    expect(screen.queryByRole('link', { name: CLOSED.name })).toBeNull();
+  });
+
   it('says when no event is open and none is closed', async () => {
     serve(UNIT, { [`GET ${EVENTS}`]: events() });
     renderAt('/flood');

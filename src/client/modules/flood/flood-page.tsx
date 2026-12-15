@@ -1,9 +1,9 @@
-import { FLOOD_DECLARE_PATH, FLOOD_MODULE } from '@shared/modules/flood';
+import { FLOOD_DECLARE_PATH, FLOOD_MODULE, floodEventPath } from '@shared/modules/flood';
 import { useQuery } from '@tanstack/react-query';
 import { useId, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import { NotRecorded } from '@/components/shell/data-quality-tag';
-import { primaryButtonClass } from '@/components/shell/form-controls';
+import { focusRing, primaryButtonClass } from '@/components/shell/form-controls';
 import { LiveDot } from '@/components/shell/live-dot';
 import { pageTitleClass } from '@/components/shell/page-style';
 import { RereadPage } from '@/components/shell/reread-page';
@@ -93,10 +93,22 @@ function EventGroup({
 
 function EventRow({ event }: { event: FloodEvent }) {
   return (
-    <li className="flex gap-3 px-4 py-3">
+    <li className="relative flex gap-3 px-4 py-3">
       {event.closedAt === undefined && <LiveDot className="mt-[7px]" />}
       <div className="min-w-0 space-y-0.5">
-        <h3 className="text-title font-bold break-words">{event.name}</h3>
+        <h3 className="text-title font-bold break-words">
+          {/* A closed event has no list to open; its summary comes with #37. */}
+          {event.closedAt === undefined ? (
+            <Link
+              to={floodEventPath(event.eventId)}
+              className={`text-flood hover:underline after:absolute after:inset-0 ${focusRing}`}
+            >
+              {event.name}
+            </Link>
+          ) : (
+            event.name
+          )}
+        </h3>
         <p className="text-pretty break-words">{event.area}</p>
         <ul className="flex flex-wrap gap-x-4 text-sm text-mute tabular-nums">
           <Moment>เริ่ม {thaiDateTimeOfInstant(event.startedAt)}</Moment>

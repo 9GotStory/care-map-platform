@@ -16,8 +16,13 @@ export const FLOOD_EVENTS_PATH = '/events';
  */
 export const FLOOD_EVENT_DECLARED = { eventType: 'flood.event-declared', schemaVersion: 1 };
 
-/** The Flood section in the shell: where the open-event strip leads (information architecture §6). */
+/** The Flood section in the shell: the events, open and closed (information architecture §6). */
 export const FLOOD_SECTION_PATH = '/flood';
+
+/** A Flood Event's own page, with its list (#28): where the open-event strip leads. The event ID names no Person. */
+export const FLOOD_EVENT_PATH = `${FLOOD_SECTION_PATH}/events/:eventId`;
+export const floodEventPath = (eventId: string) =>
+  FLOOD_EVENT_PATH.replace(':eventId', encodeURIComponent(eventId));
 
 /** Where an Event Coordinator declares a Flood Event. */
 export const FLOOD_DECLARE_PATH = `${FLOOD_SECTION_PATH}/declare`;

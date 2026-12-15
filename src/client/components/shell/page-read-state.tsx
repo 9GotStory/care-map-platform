@@ -5,14 +5,20 @@ import { secondaryButtonClass } from './form-controls';
 import { LOADING, LoadingPlaceholder } from './loading-placeholder';
 
 /**
- * "ลองใหม่", or the loading word while a retry runs (#120). Both words share one cell,
+ * "ลองใหม่", or what else asks to read again, or the loading word while that runs (#120). Both words share one cell,
  * so the action keeps the width of the wider and nothing around it reflows.
  */
-export function RetryLabel({ retrying }: { retrying: boolean }) {
+export function RetryLabel({
+  retrying,
+  children = 'ลองใหม่',
+}: {
+  retrying: boolean;
+  children?: ReactNode;
+}) {
   return (
     <span className="grid">
       <span aria-hidden={retrying} className={`[grid-area:1/1] ${retrying ? 'invisible' : ''}`}>
-        ลองใหม่
+        {children}
       </span>
       <span aria-hidden={!retrying} className={`[grid-area:1/1] ${retrying ? '' : 'invisible'}`}>
         {LOADING}

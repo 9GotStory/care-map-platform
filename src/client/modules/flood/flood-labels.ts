@@ -7,6 +7,23 @@ export const PAGE_REFUSAL: Refusals = {
   MODULE_NOT_ACTIVATED: 'โมดูลน้ำท่วมยังไม่ได้เปิดใช้',
 };
 
+/** The columns of an event's list in order; on a phone each row is a card, and these name its lines. */
+export const LIST_COLUMNS = [
+  'ชื่อและที่อยู่',
+  'ความสำคัญ',
+  'อุปกรณ์การแพทย์',
+  'ผู้ดูแลหลัก',
+  'จุดอพยพตามแผน',
+  'สถานะการอพยพ',
+] as const;
+
+/** Refusals of an event's list. */
+export const LIST_REFUSAL: Refusals = {
+  ...PAGE_REFUSAL,
+  EVENT_NOT_FOUND: 'ไม่พบเหตุการณ์น้ำท่วมนี้',
+  EVENT_CLOSED: 'เหตุการณ์นี้ปิดแล้ว จึงไม่มีรายชื่อให้ติดตาม',
+};
+
 /** Why the server refused a preview or a declaration, by its code. */
 export const DECLARE_REFUSAL: RefusalReasons = {
   START_IN_FUTURE: 'เวลาเริ่มเลยเวลาปัจจุบันของระบบ',
