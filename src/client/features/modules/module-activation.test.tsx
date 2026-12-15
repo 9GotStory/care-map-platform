@@ -18,7 +18,7 @@ const REGISTRY = {
   displayName: 'ทะเบียนกลุ่มเปราะบาง',
   status: 'not_activated',
   processingDeclaration: {
-    version: 'registry-draft-2',
+    version: 'registry-draft-1',
     purpose: 'ระบุและติดตามดูแลกลุ่มเปราะบางในอำเภอ',
     legalBasis: { pending: 'OI-08, OI-09' },
     requiredData: [],
@@ -144,7 +144,7 @@ describe('the Modules administration screen', () => {
 
     const registry = await screen.findByRole('region', { name: 'ทะเบียนกลุ่มเปราะบาง' });
     const declaration = within(registry).getByRole('group', {
-      name: 'คำประกาศการประมวลผล ฉบับ registry-draft-2',
+      name: 'คำประกาศการประมวลผล ฉบับ registry-draft-1',
     });
     expect(within(declaration).getByText('ระบุและติดตามดูแลกลุ่มเปราะบางในอำเภอ')).toBeInTheDocument();
     expect(within(declaration).getAllByText('รอการทบทวน')).toHaveLength(2);
@@ -162,7 +162,7 @@ describe('the Modules administration screen', () => {
 
     const registry = await screen.findByRole('region', { name: 'ทะเบียนกลุ่มเปราะบาง' });
     const form = within(registry).getByRole('form', { name: 'เปลี่ยนสถานะ' });
-    expect(form).toHaveTextContent('ยังไม่เปิดใช้ → เปิดใช้แล้ว ตามคำประกาศฉบับ registry-draft-2');
+    expect(form).toHaveTextContent('ยังไม่เปิดใช้ → เปิดใช้แล้ว ตามคำประกาศฉบับ registry-draft-1');
     expect(form).toHaveTextContent('โมดูลจะเริ่มทำงานและใช้ข้อมูลตามคำประกาศฉบับนี้');
     expect(
       within(form).getByLabelText('หลักฐานการอนุมัติ (หนึ่งรายการต่อบรรทัด)'),
@@ -239,7 +239,7 @@ describe('the Modules administration screen', () => {
         path: '/api/module-activation/registry',
         body: {
           status: 'activated',
-          processingDeclarationVersion: 'registry-draft-2',
+          processingDeclarationVersion: 'registry-draft-1',
           reviewReferences: ['REVIEW-SYN-001', 'SECURITY-SYN-001'],
           reason: 'ผ่านการทบทวนครบแล้ว',
         },
