@@ -213,15 +213,30 @@ describe('Module Activation Status', () => {
       status: 'not_activated',
       // What the approver approves, with what still awaits review marked as pending.
       processingDeclaration: {
-        version: 'registry-draft-1',
+        version: 'registry-draft-2',
         purpose: 'ระบุและติดตามดูแลกลุ่มเปราะบางในอำเภอ',
         legalBasis: { pending: 'OI-08, OI-09' },
         requiredData: [],
-        recipients: [],
+        recipients: ['โมดูลน้ำท่วม'],
         retention: { pending: 'OI-12' },
       },
       history: [],
     });
+    // Flood reads people through the registry, so it declares every field it reads (#116, #27).
+    expect(modules).toContainEqual(
+      expect.objectContaining({
+        moduleId: 'flood',
+        processingDeclaration: expect.objectContaining({
+          version: 'flood-draft-1',
+          requiredData: [
+            'ชื่อ อายุ และสถานะในทะเบียน',
+            'ที่อยู่',
+            'ระดับการพึ่งพิงและการพึ่งพาอุปกรณ์การแพทย์',
+            'หน่วยรับผิดชอบหลัก',
+          ],
+        }) as unknown,
+      }),
+    );
     expect(modules.find((module) => module.moduleId === 'example-g')).toEqual({
       moduleId: 'example-g',
       displayName: 'โมดูลตัวอย่าง',

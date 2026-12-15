@@ -151,6 +151,7 @@ async function callWith(c: Context<AppEnv>, context: AuthorizationContext) {
   const call = c.req.query('call') ?? '';
   if (call === 'area') return contract.personsByArea(context, NOTHING);
   if (call === 'subdistrict-names') return contract.subdistrictNames(context);
+  if (call === 'subdistricts') return contract.subdistricts(context);
   const query = CALLS[call]?.batched;
   if (!query) throw new Error(`The example Module makes no ${call} call`);
   return query(contract)(context, { personIds: [] });

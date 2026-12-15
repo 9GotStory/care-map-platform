@@ -41,9 +41,9 @@ describe('the composition root', () => {
   });
 
   it('refuses a dependency on a Module that is not registered', () => {
-    const dependent = { ...another, dependencies: ['flood'] };
+    const dependent = { ...another, dependencies: ['unknown'] };
     expect(() => createApp({ modules: [...MODULES, dependent] })).toThrow(
-      /another depends on flood, which is not registered/,
+      /another depends on unknown, which is not registered/,
     );
   });
 

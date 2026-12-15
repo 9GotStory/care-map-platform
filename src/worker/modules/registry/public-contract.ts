@@ -140,9 +140,16 @@ export interface SubdistrictName {
   name: string;
 }
 
+/** A subdistrict of the Geographic Scope with its villages, each by its code, number and name now. */
+export interface SubdistrictArea extends SubdistrictName {
+  villages: { code: string; villageNumber: number; name: string }[];
+}
+
 export interface RegistryContract {
   /** Subdistrict names: registry master data, which says nothing of any Person (#41). */
   subdistrictNames(context: AuthorizationContext): Promise<SubdistrictName[]>;
+  /** Subdistricts with their villages, to choose an area from (#27): master data, as above. */
+  subdistricts(context: AuthorizationContext): Promise<SubdistrictArea[]>;
   /**
    * Person exists and is in an allowed state: the state of each Person in scope,
    * at most CONTRACT_LIMIT in one call. A Person outside the scope is left out,

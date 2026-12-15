@@ -1,4 +1,5 @@
 import type { Context } from 'hono';
+import type { JSONValue } from 'hono/utils/types';
 import { createMiddleware } from 'hono/factory';
 import type { z } from 'zod';
 import type { AuditedAction } from '../audit/audit-log';
@@ -12,6 +13,8 @@ export interface Refusal {
   status: RefusalStatus;
   /** A well-formed reference only; whatever the caller typed never reaches the Audit Log. */
   target?: string;
+  /** What the caller needs to put it right, answered with the refusal and never audited. */
+  details?: JSONValue;
 }
 
 /** Every refused request is recorded with its code as the reason (BEH-006), then answered. */
@@ -22,7 +25,7 @@ export async function refuse(c: Context<AppEnv>, action: AuditedAction, refusal:
     targetReference: refusal.target,
     reason: refusal.code,
   });
-  return c.json(errorBody(refusal.code, refusal.message), refusal.status);
+  return c.json(errorBody(refusal.code, refusal.message, refusal.details), refusal.status);
 }
 
 const JSON_CONTENT_TYPE = /^application\/([a-z-.]+\+)?json(;|$)/i;

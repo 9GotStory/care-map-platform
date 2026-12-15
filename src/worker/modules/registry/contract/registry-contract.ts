@@ -40,6 +40,7 @@ import {
 const CALL = {
   // Master data, so no protected field of a Person is read (#41).
   subdistrictNames: { action: 'contract.registry.subdistrict-names', fields: [] },
+  subdistricts: { action: 'contract.registry.subdistricts', fields: [] },
   // A Person's standing in the registry is identity (Product Owner, 2026-12-15, #116).
   personStates: { action: 'contract.registry.person-states', fields: ['identity'] },
   latestStatuses: { action: 'contract.registry.latest-statuses', fields: ['identity'] },
@@ -147,6 +148,10 @@ export function registryContract(request: ContractRequest): RegistryContract {
     async subdistrictNames(context) {
       await checkedContext(request, CALL.subdistrictNames, context);
       return (await listSubdistricts(request.db)).map(({ code, name }) => ({ code, name }));
+    },
+    async subdistricts(context) {
+      await checkedContext(request, CALL.subdistricts, context);
+      return listSubdistricts(request.db);
     },
     personStates: (context, query) =>
       batched(request, CALL.personStates, context, query, personStatesOf),
