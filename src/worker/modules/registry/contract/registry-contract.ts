@@ -8,7 +8,13 @@ import {
   type ContractCall,
   type ContractRequest,
 } from '../../../platform/modules/public-contract';
+import type { MedicalDevice } from '@shared/schemas/medical-device';
 import { adlStateOf } from '../people/adl';
+import {
+  careNetworkContactRows,
+  type CareNetworkContactRow,
+} from '../people/care-network-repository';
+import { factStateOf, medicalDeviceDependencyOf, type FactState } from '../people/fact-state';
 import { ageOf, dateOfBirthFrom } from '../people/person-age';
 import {
   dwellingsOf,
@@ -23,6 +29,7 @@ import {
 import {
   CONTRACT_LIMIT,
   type PageRequest,
+  type PersonCareNetworkContact,
   type PersonBatch,
   type PersonSummary,
   type RegistryContract,
@@ -43,6 +50,11 @@ const CALL = {
   // A Vulnerability Membership follows from the ADL Assessment: it says how dependent a Person is.
   memberships: { action: 'contract.registry.memberships', fields: ['health'] },
   personsByArea: { action: 'contract.registry.persons-by-area', fields: ['residence'] },
+  // Contact numbers are their own field; the Care Network is care (#16).
+  careNetworkContact: {
+    action: 'contract.registry.care-network-contact',
+    fields: ['care', 'contact'],
+  },
 } as const satisfies Record<string, ContractCall>;
 
 const servedPage = ({ number, size }: PageRequest) =>
@@ -91,8 +103,38 @@ function summaryOf(row: SummaryRow, now: number): PersonSummary {
       adl.state === 'assessed'
         ? { state: 'assessed', level: adl.level, provisional: adl.provisional }
         : adl,
+    medicalDeviceDependency: medicalDeviceDependencyOf(
+      JSON.parse(row.devicesJson) as MedicalDevice[],
+      row.noDeviceState,
+    ),
     registrationStatus: row.registrationStatus,
     vitalStatus: row.vitalStatus,
+  };
+}
+
+/** The Care Network's state as GLOSSARY names it: No Caregiver for "none". */
+const CAREGIVER_STATE = {
+  recorded: 'recorded',
+  none: 'no_caregiver',
+  not_recorded: 'not_recorded',
+} as const satisfies Record<FactState, string>;
+
+/** Who to call about a Person, from what the registry holds. */
+function careNetworkContactOf(row: CareNetworkContactRow): PersonCareNetworkContact {
+  return {
+    personId: row.personId,
+    contactNumbers: JSON.parse(row.numbersJson) as string[],
+    caregiver: {
+      state: CAREGIVER_STATE[factStateOf(row.caregiversInEffect, row.noCaregiverState)],
+    },
+    primaryCaregiver:
+      row.primaryName === null || row.primaryRole === null
+        ? null
+        : {
+            name: row.primaryName,
+            role: row.primaryRole,
+            contactNumbers: JSON.parse(row.primaryNumbersJson) as string[],
+          },
   };
 }
 
@@ -112,6 +154,10 @@ export function registryContract(request: ContractRequest): RegistryContract {
       batched(request, CALL.responsibleUnits, context, query, responsibleUnitsOf),
     memberships: (context, query) =>
       batched(request, CALL.memberships, context, query, membershipsOf),
+    careNetworkContact: (context, query) =>
+      batched(request, CALL.careNetworkContact, context, query, async (...read) =>
+        (await careNetworkContactRows(...read)).map(careNetworkContactOf),
+      ),
     async personsByArea(context, query) {
       const authorization = await checkedContext(request, CALL.personsByArea, context);
       if (!servedPage(query.page)) return refuseQuery(request, CALL.personsByArea);

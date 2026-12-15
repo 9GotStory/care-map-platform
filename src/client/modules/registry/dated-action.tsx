@@ -1,0 +1,169 @@
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { secondaryButtonClass } from '@/components/shell/form-controls';
+import { SaveButton } from '@/components/shell/save-button';
+import { SaveFailure } from '@/components/shell/save-failure';
+import type { RefusalReasons } from '@/lib/failure-code';
+import { thaiCalendarDateAt } from '@/lib/thai-date';
+import { DateFields } from './form-fields';
+import { smallLinkClass } from './page-style';
+import { usePersonChange } from './people-queries';
+import { dateOf, type DateDraft } from './registration-draft';
+import { todayDraft } from './relocation-draft';
+
+interface DatedActionProps<T> {
+  handle: string;
+  /** What opens the form; it ends in "…" when it only asks to confirm. */
+  label: string;
+  /** Who or what it acts on, when the label alone does not say: added to its accessible name. */
+  about?: string;
+  dateLabel: string;
+  confirmLabel: string;
+  explanation?: ReactNode;
+  reasons: RefusalReasons;
+  /** What else the form asks before the day, shown with its problems once a save is tried. */
+  fields?: (tried: boolean) => ReactNode;
+  /** What those fields read as, or null while they still have a problem: nothing is sent. */
+  value?: T | null;
+  save: (effectiveDate: string, value: T) => Promise<unknown>;
+  /** The form closed, saved or not: whatever its fields held is cleared. */
+  onClose?: () => void;
+}
+
+const withoutEllipsis = (label: string) => label.replace(/…$/, '');
+
+/**
+ * One named operation on the person page that takes a day (#16): recording that
+ * there is none, adding a Health Volunteer, a device or a number, or ending one.
+ * It opens as an inline form with the day (today unless changed, never after it,
+ * #1 story 111) and says what it does before it is confirmed. What opens it is a
+ * quiet text action, so a record with many members still reads as a record.
+ */
+export function DatedAction<T = undefined>({
+  label,
+  about,
+  onClose,
+  ...form
+}: DatedActionProps<T>) {
+  const [open, setOpen] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
+  // Closing the form gives the keyboard back to what opened it, while it is still there.
+  const [closed, setClosed] = useState(false);
+  useEffect(() => {
+    if (closed) opener.current?.focus();
+  }, [closed]);
+  const named = about ? `${withoutEllipsis(label)} ${about}` : withoutEllipsis(label);
+  if (!open) {
+    return (
+      <button
+        ref={opener}
+        type="button"
+        // The visible words first, so it can be called by what it shows (WCAG 2.5.3).
+        aria-label={about ? `${named}${label.endsWith('…') ? '…' : ''}` : undefined}
+        onClick={() => {
+          setClosed(false);
+          setOpen(true);
+        }}
+        className={`${smallLinkClass} text-left`}
+      >
+        {label}
+      </button>
+    );
+  }
+  return (
+    <DatedForm
+      {...form}
+      title={named}
+      onDone={() => {
+        setOpen(false);
+        setClosed(true);
+        onClose?.();
+      }}
+    />
+  );
+}
+
+function DatedForm<T>({
+  handle,
+  dateLabel,
+  confirmLabel,
+  explanation,
+  reasons,
+  fields,
+  value,
+  save,
+  title,
+  onDone,
+}: Omit<DatedActionProps<T>, 'label' | 'about' | 'onClose'> & {
+  /** What the form does and to whom, as its accessible name. */
+  title: string;
+  onDone: () => void;
+}) {
+  const id = useId();
+  const form = useRef<HTMLFormElement>(null);
+  const [draft, setDraft] = useState<DateDraft>(() => todayDraft(Date.now()));
+  // Today as the form opened: nothing is dated after it.
+  const [today] = useState(() => thaiCalendarDateAt(Date.now()));
+  const [tried, setTried] = useState(false);
+  const [refused, setRefused] = useState(0);
+  const mutation = usePersonChange(
+    handle,
+    ({ effectiveDate, checked }: { effectiveDate: string; checked: T }) =>
+      save(effectiveDate, checked),
+    onDone,
+  );
+  // Opened: the keyboard goes to its first field.
+  useEffect(() => {
+    form.current?.querySelector<HTMLElement>('input, button')?.focus();
+  }, []);
+  // A save refused before sending: the keyboard goes to the first thing to correct.
+  useEffect(() => {
+    if (refused === 0) return;
+    form.current
+      ?.querySelector<HTMLElement>('[aria-invalid="true"], fieldset[aria-describedby] input')
+      ?.focus();
+  }, [refused]);
+  const date = dateOf(draft);
+  const problem =
+    'problem' in date ? date.problem : date.date > today ? 'วันที่ต้องไม่เลยวันนี้' : undefined;
+  const onSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    mutation.reset();
+    setTried(true);
+    if (value === null || problem !== undefined || !('date' in date)) {
+      setRefused((count) => count + 1);
+      return;
+    }
+    // Without fields of its own, the form has nothing but the day to send.
+    mutation.mutate({ effectiveDate: date.date, checked: value as T });
+  };
+  return (
+    <form
+      ref={form}
+      noValidate
+      aria-label={title}
+      onSubmit={onSubmit}
+      className="w-full basis-full space-y-3 rounded-lg border border-line p-3"
+    >
+      {fields?.(tried)}
+      <DateFields
+        id={`${id}-date`}
+        legend={dateLabel}
+        value={draft}
+        error={tried ? problem : undefined}
+        onChange={setDraft}
+      />
+      {explanation && <p className="text-sm text-pretty text-mute">{explanation}</p>}
+      {mutation.isError && <SaveFailure failure={mutation.error} reasons={reasons} />}
+      <div className="flex flex-wrap items-center gap-4 max-sm:flex-col max-sm:items-stretch">
+        <SaveButton
+          label={confirmLabel}
+          saving={mutation.isPending}
+          className={`${secondaryButtonClass} max-sm:w-full`}
+        />
+        <button type="button" onClick={onDone} className={`${smallLinkClass} justify-center`}>
+          ยกเลิก
+        </button>
+      </div>
+    </form>
+  );
+}

@@ -25,7 +25,13 @@ const EXAMPLE_PERMISSIONS: ModulePermissions = {
   },
 };
 
-const ALL_FIELDS: readonly ProtectedField[] = ['identity', 'residence', 'care', 'health'];
+const ALL_FIELDS: readonly ProtectedField[] = [
+  'identity',
+  'residence',
+  'care',
+  'health',
+  'contact',
+];
 
 const LOOKUP_ACTION = { moduleId: 'example', action: 'person.lookup' };
 
@@ -73,6 +79,11 @@ const CALLS: Record<
   'responsible-units': { field: 'care', batched: (contract) => contract.responsibleUnits },
   memberships: { field: 'health', batched: (contract) => contract.memberships },
   statuses: { field: 'identity', batched: (contract) => contract.latestStatuses },
+  // Contact numbers are behind Field-level Access of their own (#16).
+  'care-network-contact': {
+    field: 'contact',
+    batched: (contract) => contract.careNetworkContact,
+  },
 };
 
 /** For each call, a check that issues a context with every field but one that call reads. */

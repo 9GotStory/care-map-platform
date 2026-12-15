@@ -607,7 +607,16 @@ export function responsibleUnitOf(row: {
 }
 
 /** The SQL condition that keeps a batched query to these Persons, of those in scope. */
-function inBatch(scope: OrganizationScope, personIds: readonly string[]) {
+/** The Persons in the caller's scope, as a subquery of Person IDs to filter others by. */
+export function personIdsInScope(scope: OrganizationScope) {
+  const condition = inScope(scope);
+  return {
+    sql: `SELECT p.person_id FROM registry_person p ${CURRENT_FACTS} WHERE ${condition.sql}`,
+    binds: condition.binds,
+  };
+}
+
+export function inBatch(scope: OrganizationScope, personIds: readonly string[]) {
   const condition = inScope(scope);
   return {
     sql: `p.person_id IN (SELECT value FROM json_each(?)) AND ${condition.sql}`,
@@ -631,12 +640,16 @@ export interface SummaryRow {
   carriedOutOn: string | null;
   registrationStatus: RegistrationStatus;
   vitalStatus: VitalStatus;
+  /** The devices in effect, as a JSON array, the one that began first first. */
+  devicesJson: string;
+  /** The latest No Device version's state, if one was ever recorded. */
+  noDeviceState: 'none' | 'withdrawn' | null;
 }
 
 /**
  * What the registry holds of each of these Persons in scope for a Person summary:
- * identity, the village of the Primary Residence, the Current Assessment and both
- * statuses, in one query.
+ * identity, the village of the Primary Residence, the Current Assessment, the
+ * devices in effect and No Device, and both statuses, in one query.
  */
 export async function summariesOf(
   db: D1Database,
@@ -654,7 +667,15 @@ export async function summariesOf(
               vv.name AS villageName,
               ca.total_score AS totalScore, ca.criteria_version AS criteriaVersion,
               ca.carried_out_on AS carriedOutOn,
-              r.status AS registrationStatus, v.status AS vitalStatus
+              r.status AS registrationStatus, v.status AS vitalStatus,
+              (SELECT json_group_array(device) FROM (
+                 SELECT d.device FROM registry_device_dependency d
+                  WHERE d.person_id = p.person_id
+                    AND d.entry_id NOT IN (SELECT entry_id FROM registry_device_dependency_end)
+                  ORDER BY d.effective_from, d.recorded_at, d.rowid)) AS devicesJson,
+              (SELECT n.state FROM registry_none_fact_version n
+                WHERE n.person_id = p.person_id AND n.subject = 'device'
+                ORDER BY n.version DESC LIMIT 1) AS noDeviceState
          FROM registry_person p ${CURRENT_FACTS} ${PRIMARY_DWELLING}
          LEFT JOIN registry_adl_assessment ca
            ON ca.assessment_id = ${currentAssessmentIdOf('p.person_id')}

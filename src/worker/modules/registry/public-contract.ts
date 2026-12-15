@@ -1,6 +1,8 @@
 import type { Context } from 'hono';
 import type { DependencyLevel, VulnerabilityGroup } from '@shared/modules/adl-criteria';
 import { REGISTRY_MODULE } from '@shared/modules/registry';
+import type { CaregiverRole } from '@shared/schemas/care-network';
+import type { MedicalDevice } from '@shared/schemas/medical-device';
 import type { LocationState, RegistrationStatus, VitalStatus } from '@shared/schemas/person';
 import type { AuthorizationContext } from '../../platform/authorization/authorization';
 import type { Age } from './people/person-age';
@@ -37,9 +39,16 @@ export interface PersonBatch {
 }
 
 /**
- * Who a Person is, as a Feature Module shows them: what the registry already
- * holds (Product Owner, 2026-12-14). Devices and Care Network contacts join it
- * once #16 records them.
+ * A Person's Medical Device Dependency (#16): not recorded, No Device, or the
+ * devices in effect from the declared list. Never one passed off as another.
+ */
+export type MedicalDeviceDependency =
+  { state: 'not_recorded' } | { state: 'none' } | { state: 'recorded'; devices: MedicalDevice[] };
+
+/**
+ * Who a Person is, as a Feature Module shows them: what the registry holds
+ * (Product Owner, 2026-12-14), devices included (#16). Care Network contact are
+ * read through careNetworkContact, behind Field-level Access to contact numbers.
  */
 export interface PersonSummary {
   personId: string;
@@ -56,6 +65,7 @@ export interface PersonSummary {
     | { state: 'not_assessed' }
     | { state: 'unknown' }
     | { state: 'assessed'; level: DependencyLevel; provisional: boolean };
+  medicalDeviceDependency: MedicalDeviceDependency;
   registrationStatus: RegistrationStatus;
   vitalStatus: VitalStatus;
 }
@@ -93,6 +103,19 @@ export interface PersonMemberships {
   memberships: CurrentMembership[];
 }
 
+/**
+ * Who to call about a Person (#16), behind Field-level Access to contact numbers:
+ * their own numbers in use; Caregiver Not Recorded, No Caregiver or Caregivers
+ * recorded, never one passed off as another; and the Primary Caregiver, if one is
+ * set, with their numbers. Numbers are digits only.
+ */
+export interface PersonCareNetworkContact {
+  personId: string;
+  contactNumbers: string[];
+  caregiver: { state: 'not_recorded' } | { state: 'no_caregiver' } | { state: 'recorded' };
+  primaryCaregiver: { name: string; role: CaregiverRole; contactNumbers: string[] } | null;
+}
+
 /** The latest Registration Status and Vital Status, kept apart, each with when it took effect. */
 export interface PersonStatuses {
   personId: string;
@@ -125,6 +148,11 @@ export interface RegistryContract {
   ): Promise<PersonResponsibleUnit[]>;
   /** Memberships: the Vulnerability Memberships each Person in scope holds now, if any. */
   memberships(context: AuthorizationContext, query: PersonBatch): Promise<PersonMemberships[]>;
+  /** Care Network contact: who to call about each Person in scope (#16). */
+  careNetworkContact(
+    context: AuthorizationContext,
+    query: PersonBatch,
+  ): Promise<PersonCareNetworkContact[]>;
   /** Latest Vital Status and Registration Status of each Person in scope, and since when. */
   latestStatuses(context: AuthorizationContext, query: PersonBatch): Promise<PersonStatuses[]>;
   /**

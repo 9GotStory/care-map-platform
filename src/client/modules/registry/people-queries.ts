@@ -1,6 +1,15 @@
-import { queryOptions } from '@tanstack/react-query';
+import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { InferResponseType } from 'hono/client';
 import type { MarkAdlInError, RecordAdlAssessment } from '@shared/schemas/adl';
+import type {
+  AddCaregiver,
+  AddHealthVolunteer,
+  EndFact,
+  RecordNone,
+  SetPrimaryCaregiver,
+} from '@shared/schemas/care-network';
+import type { AddContactNumber, EndContactNumber } from '@shared/schemas/contact-number';
+import type { AddDevice } from '@shared/schemas/medical-device';
 import type { DwellingCorrection, RegisterPerson, Relocation } from '@shared/schemas/person';
 import { dwellingsClient, okBody, peopleClient, registrationOptionsClient } from '@/lib/api';
 
@@ -116,4 +125,121 @@ export async function markAdlInError(handle: string, assessment: string, mark: M
       json: mark,
     }),
   );
+}
+
+/** Adds a Caregiver (#16): named as written, or a Person in reach linked by handle. */
+export async function addCaregiver(handle: string, caregiver: AddCaregiver) {
+  return unwrap(
+    await peopleClient[':handle'].caregivers.$post({ param: { handle }, json: caregiver }),
+  );
+}
+
+/** Ends a Caregiver from the day stated (#16). */
+export async function endCaregiver(handle: string, member: string, end: EndFact) {
+  return unwrap(
+    await peopleClient[':handle'].caregivers[':member'].end.$post({
+      param: { handle, member },
+      json: end,
+    }),
+  );
+}
+
+/** Makes a Caregiver the Primary Caregiver from the day stated (#16): whoever was is no longer. */
+export async function setPrimaryCaregiver(
+  handle: string,
+  member: string,
+  primary: SetPrimaryCaregiver,
+) {
+  return unwrap(
+    await peopleClient[':handle'].caregivers[':member'].primary.$post({
+      param: { handle, member },
+      json: primary,
+    }),
+  );
+}
+
+/** Records No Caregiver, an established fact (#16). */
+export async function recordNoCaregiver(handle: string, none: RecordNone) {
+  return unwrap(
+    await peopleClient[':handle']['no-caregiver'].$post({ param: { handle }, json: none }),
+  );
+}
+
+/** Adds a Health Volunteer, named as written (#16). */
+export async function addHealthVolunteer(handle: string, volunteer: AddHealthVolunteer) {
+  return unwrap(
+    await peopleClient[':handle']['health-volunteers'].$post({
+      param: { handle },
+      json: volunteer,
+    }),
+  );
+}
+
+/** Ends a Health Volunteer from the day stated (#16). */
+export async function endHealthVolunteer(handle: string, member: string, end: EndFact) {
+  return unwrap(
+    await peopleClient[':handle']['health-volunteers'][':member'].end.$post({
+      param: { handle, member },
+      json: end,
+    }),
+  );
+}
+
+/** Adds a Medical Device Dependency from the declared list (#16). */
+export async function addDevice(handle: string, device: AddDevice) {
+  return unwrap(await peopleClient[':handle'].devices.$post({ param: { handle }, json: device }));
+}
+
+/** Ends a Medical Device Dependency from the day stated (#16). */
+export async function endDevice(handle: string, entry: string, end: EndFact) {
+  return unwrap(
+    await peopleClient[':handle'].devices[':entry'].end.$post({
+      param: { handle, entry },
+      json: end,
+    }),
+  );
+}
+
+/** Records No Device, an established fact (#16). */
+export async function recordNoDevice(handle: string, none: RecordNone) {
+  return unwrap(
+    await peopleClient[':handle']['no-device'].$post({ param: { handle }, json: none }),
+  );
+}
+
+/** Adds a contact number: the Person's own, or a member of their Care Network's (#16). */
+export async function addContactNumber(handle: string, number: AddContactNumber) {
+  return unwrap(
+    await peopleClient[':handle']['contact-numbers'].$post({ param: { handle }, json: number }),
+  );
+}
+
+/** Ends a contact number no longer in use, from the day stated (#16). */
+export async function endContactNumber(handle: string, number: string, end: EndContactNumber) {
+  return unwrap(
+    await peopleClient[':handle']['contact-numbers'][':number'].end.$post({
+      param: { handle, number },
+      json: end,
+    }),
+  );
+}
+
+/**
+ * A change to one Person's facts (#16): once saved, their page and every list that
+ * shows them are read again, then `onSaved` runs.
+ */
+export function usePersonChange<T>(
+  handle: string,
+  change: (input: T) => Promise<unknown>,
+  onSaved?: () => void,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: change,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: personQueryOptions(handle).queryKey });
+      await queryClient.invalidateQueries({ queryKey: PEOPLE_KEY });
+      onSaved?.();
+    },
+  });
 }

@@ -9,6 +9,8 @@ import type {
   VitalStatus,
 } from '@shared/schemas/person';
 import type { DataQualityItemType } from '@shared/schemas/data-quality';
+import type { CaregiverRole } from '@shared/schemas/care-network';
+import type { MedicalDevice } from '@shared/schemas/medical-device';
 import type { RefusalReasons } from '@/lib/failure-code';
 
 /** Thai labels for the registry's declared lists (#12); provisional until the PO confirms them (#104). */
@@ -149,4 +151,65 @@ export const ASSIGNMENT_REFUSAL: RefusalReasons = {
   PERSON_NOT_FOUND: 'เปิดรายการของคนนี้ไม่ได้แล้ว โหลดหน้านี้ใหม่',
   FORBIDDEN: 'บัญชีนี้มอบหมายหน่วยไม่ได้',
   VALIDATION_ERROR: 'ข้อมูลบางช่องไม่ถูกต้อง',
+};
+
+/** A Caregiver's role (#16); provisional until the Product Owner supplies the list. */
+export const CAREGIVER_ROLE_LABEL: Record<CaregiverRole, string> = {
+  spouse: 'คู่สมรส',
+  child: 'บุตร',
+  other_relative: 'ญาติ',
+  hired_caregiver: 'ผู้ดูแลที่จ้าง',
+  trained_caregiver: 'ผู้ดูแลที่ผ่านการอบรม (CG)',
+  neighbour_or_other: 'เพื่อนบ้านหรืออื่น ๆ',
+};
+
+/** The declared Medical Device Dependency list (#16); provisional until the Product Owner supplies it. */
+export const MEDICAL_DEVICE_LABEL: Record<MedicalDevice, string> = {
+  oxygen_concentrator: 'เครื่องผลิตออกซิเจน',
+  oxygen_cylinder: 'ถังออกซิเจน',
+  home_ventilator: 'เครื่องช่วยหายใจ',
+  suction_machine: 'เครื่องดูดเสมหะ',
+  air_mattress: 'ที่นอนลม',
+  feeding_tube: 'สายให้อาหาร',
+  tracheostomy: 'ท่อเจาะคอ',
+  peritoneal_dialysis: 'ล้างไตทางช่องท้อง',
+  other: 'อุปกรณ์อื่น',
+};
+
+/** Why a Care Network change was refused, as the one save-failure message says it (#16). */
+export const CARE_NETWORK_REFUSAL: RefusalReasons = {
+  CAREGIVER_IN_EFFECT: 'ยังมีผู้ดูแลที่บันทึกไว้ ให้สิ้นสุดการดูแลก่อน',
+  ALREADY_RECORDED: 'บันทึกไว้แล้ว',
+  ALREADY_ENDED: 'สิ้นสุดไปแล้ว',
+  BEFORE_START: 'วันที่สิ้นสุดต้องไม่ก่อนวันที่เริ่ม',
+  FUTURE_DATE: 'วันที่ต้องไม่เลยวันนี้',
+  MEMBER_NOT_FOUND: 'ไม่พบคนนี้ในเครือข่ายผู้ดูแลแล้ว โหลดหน้าใหม่อีกครั้ง',
+  LINKED_PERSON_NOT_FOUND: 'เลือกคนในทะเบียนคนนี้เป็นผู้ดูแลไม่ได้',
+  ALREADY_IN_CARE_NETWORK: 'คนนี้เป็นผู้ดูแลอยู่แล้ว',
+  PERSON_NOT_FOUND: 'เปิดหน้าบุคคลนี้ไม่ได้แล้ว',
+  FORBIDDEN: 'บัญชีนี้บันทึกเครือข่ายผู้ดูแลของคนนี้ไม่ได้',
+  VALIDATION_ERROR: 'ข้อมูลบางช่องไม่ถูกต้อง',
+};
+
+/** Why a Medical Device Dependency change was refused (#16). */
+export const DEVICE_REFUSAL: RefusalReasons = {
+  DEVICE_IN_EFFECT: 'ยังมีอุปกรณ์นี้หรืออุปกรณ์อื่นที่บันทึกว่าใช้อยู่',
+  ALREADY_RECORDED: 'บันทึกไว้แล้ว',
+  ALREADY_ENDED: 'เลิกใช้ไปแล้ว',
+  BEFORE_START: 'วันที่เลิกใช้ต้องไม่ก่อนวันที่เริ่มใช้',
+  FUTURE_DATE: 'วันที่ต้องไม่เลยวันนี้',
+  DEVICE_NOT_FOUND: 'ไม่พบอุปกรณ์นี้แล้ว โหลดหน้าใหม่อีกครั้ง',
+  PERSON_NOT_FOUND: 'เปิดหน้าบุคคลนี้ไม่ได้แล้ว',
+  FORBIDDEN: 'บัญชีนี้บันทึกอุปกรณ์การแพทย์ของคนนี้ไม่ได้',
+  VALIDATION_ERROR: 'ข้อมูลบางช่องไม่ถูกต้อง',
+};
+
+/** Why a contact number change was refused (#16). */
+export const CONTACT_NUMBER_REFUSAL: RefusalReasons = {
+  ALREADY_ENDED: 'เลิกใช้เบอร์นี้ไปแล้ว',
+  MEMBER_NOT_FOUND: 'ไม่พบคนนี้ในเครือข่ายผู้ดูแลแล้ว โหลดหน้าใหม่อีกครั้ง',
+  NUMBER_NOT_FOUND: 'ไม่พบเบอร์นี้แล้ว โหลดหน้าใหม่อีกครั้ง',
+  PERSON_NOT_FOUND: 'เปิดหน้าบุคคลนี้ไม่ได้แล้ว',
+  FORBIDDEN: 'บัญชีนี้บันทึกเบอร์ติดต่อของคนนี้ไม่ได้',
+  VALIDATION_ERROR: 'เบอร์ต้องเป็นเบอร์โทรศัพท์ไทย 9 หรือ 10 หลัก ขึ้นต้นด้วย 0',
 };

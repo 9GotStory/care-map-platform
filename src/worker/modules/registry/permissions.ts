@@ -29,10 +29,39 @@ export const ADL_ACTIONS = {
   markInError: 'adl.mark-in-error',
 } as const;
 
+/**
+ * Care Network work (#16): Caregivers, the Primary Caregiver, Health Volunteers
+ * and the No Caregiver fact, each a named operation with its own audit action.
+ */
+export const CARE_NETWORK_ACTIONS = {
+  addCaregiver: 'care-network.add-caregiver',
+  endCaregiver: 'care-network.end-caregiver',
+  setPrimaryCaregiver: 'care-network.set-primary-caregiver',
+  recordNoCaregiver: 'care-network.record-no-caregiver',
+  addHealthVolunteer: 'care-network.add-health-volunteer',
+  endHealthVolunteer: 'care-network.end-health-volunteer',
+} as const;
+
+/** Medical Device Dependency work (#16): a device added or ended, and No Device. */
+export const DEVICE_ACTIONS = {
+  add: 'device.add',
+  end: 'device.end',
+  recordNoDevice: 'device.record-no-device',
+} as const;
+
+/** Contact number work (#16): a number added or ended, under Field-level Access to contact. */
+export const CONTACT_NUMBER_ACTIONS = {
+  add: 'contact-number.add',
+  end: 'contact-number.end',
+} as const;
+
 const PERSON_WORK = [
   ...Object.values(PERSON_ACTIONS),
   ...Object.values(DWELLING_ACTIONS),
   ...Object.values(ADL_ACTIONS),
+  ...Object.values(CARE_NETWORK_ACTIONS),
+  ...Object.values(DEVICE_ACTIONS),
+  ...Object.values(CONTACT_NUMBER_ACTIONS),
 ];
 
 /**

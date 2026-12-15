@@ -87,3 +87,35 @@ export const ADL_ASSESSMENT_MARKED_IN_ERROR = {
   eventType: 'registry.adl-assessment-marked-in-error',
   schemaVersion: 1,
 };
+
+/**
+ * The Domain Event written with every Care Network change (#16): a Caregiver or
+ * Health Volunteer added or ended, the Primary Caregiver set, No Caregiver
+ * recorded. The Person ID as the aggregate, how many Care Network facts the Person
+ * now has as the version, and nothing else (BEH-063).
+ */
+export const CARE_NETWORK_CHANGED = {
+  eventType: 'registry.care-network-changed',
+  schemaVersion: 1,
+};
+
+/**
+ * The Domain Event written with every Medical Device Dependency change (#16): a
+ * device added or ended, No Device recorded. The Person ID as the aggregate, how
+ * many such facts the Person now has as the version, and nothing else: which
+ * device is health data and never travels in an event (BEH-063).
+ */
+export const MEDICAL_DEVICE_DEPENDENCY_CHANGED = {
+  eventType: 'registry.medical-device-dependency-changed',
+  schemaVersion: 1,
+};
+
+/**
+ * The Domain Event written with every contact number change (#16): the Person
+ * whose record holds the number as the aggregate, how many such facts their record
+ * now has as the version, and nothing else: never the number (BEH-063).
+ */
+export const CONTACT_NUMBERS_CHANGED = {
+  eventType: 'registry.contact-numbers-changed',
+  schemaVersion: 1,
+};

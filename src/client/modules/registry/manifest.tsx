@@ -7,6 +7,7 @@ import { MasterDataPage } from './master-data-page';
 import { PeopleListPage } from './people-list-page';
 import { PersonPage } from './person-page';
 import { RecordAdlPage } from './record-adl-page';
+import { AddCaregiverPage } from './add-caregiver-page';
 import { RegisterPersonPage } from './register-person-page';
 import { RelocatePersonPage } from './relocate-person-page';
 import { useUnassignedFigure } from './work-queue-queries';
@@ -32,6 +33,7 @@ export const registryFrontend: FrontendModuleManifest = {
     { path: '/person/relocation', element: <RelocatePersonPage />, roles: PEOPLE_ROLES },
     { path: '/person/dwelling-correction', element: <CorrectDwellingPage />, roles: PEOPLE_ROLES },
     { path: '/person/adl-assessment', element: <RecordAdlPage />, roles: PEOPLE_ROLES },
+    { path: '/person/caregiver', element: <AddCaregiverPage />, roles: PEOPLE_ROLES },
     { path: '/district-work', element: <DistrictWorkPage />, roles: QUEUE_ROLES },
     { path: '/master-data', element: <MasterDataPage />, roles: ['system_administrator'] },
   ],
