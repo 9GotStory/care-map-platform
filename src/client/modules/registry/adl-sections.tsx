@@ -13,6 +13,7 @@ import { smallLinkClass } from './page-style';
 import { ADL_DATA_SOURCE_LABEL, ADL_MARK_REFUSAL, DEPENDENCY_LEVEL_LABEL } from './people-labels';
 import { markAdlInError, PEOPLE_KEY, personQueryOptions, type PersonView } from './people-queries';
 import { NOT_ENTERED } from './registration-draft';
+import { History, PastPeriod } from './person-history';
 import { Section } from './person-section';
 
 /**
@@ -38,16 +39,16 @@ export function MembershipsSection({ person }: { person: PersonView }) {
           ))}
         </ul>
       )}
-      {memberships.earlier.length > 0 && (
-        <ul className="text-sm text-mute tabular-nums">
-          {memberships.earlier.map((membership) => (
-            <li key={`${membership.vulnerabilityGroup}-${membership.from}-${membership.to}`}>
-              ก่อนหน้านี้: {DEPENDENCY_LEVEL_LABEL[membership.vulnerabilityGroup]}{' '}
-              {thaiDate(membership.from)} – {thaiDate(membership.to)}
-            </li>
-          ))}
-        </ul>
-      )}
+      <History label="ประวัติกลุ่มเปราะบาง" count={memberships.earlier.length}>
+        {memberships.earlier.map((membership) => (
+          <PastPeriod
+            key={`${membership.vulnerabilityGroup}-${membership.from}-${membership.to}`}
+            {...membership}
+          >
+            {DEPENDENCY_LEVEL_LABEL[membership.vulnerabilityGroup]}
+          </PastPeriod>
+        ))}
+      </History>
     </Section>
   );
 }
@@ -81,10 +82,7 @@ export function AdlHistory({
           </Link>
         </SavedNotice>
       )}
-      <h3 id="adl-history-title" className="text-label font-semibold text-mute">
-        ประวัติการประเมิน ADL
-      </h3>
-      <ol aria-labelledby="adl-history-title" className="divide-y divide-rule">
+      <History label="ประวัติการประเมิน ADL" count={history.length}>
         {history.map((entry) => (
           <li key={entry.handle} className="space-y-2 py-2 tabular-nums">
             <HistoryLine entry={entry} />
@@ -113,7 +111,7 @@ export function AdlHistory({
               ))}
           </li>
         ))}
-      </ol>
+      </History>
     </div>
   );
 }

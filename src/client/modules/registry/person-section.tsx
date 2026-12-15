@@ -6,7 +6,7 @@ import { SECTION_PART_LABEL } from './people-labels';
 import type { PersonView } from './people-queries';
 
 type SectionState = PersonView['sections'][keyof PersonView['sections']];
-type Recorded = { at: string; by: string | null };
+export type Recorded = { at: string; by: string | null };
 
 /** A registry section of the page: what of it is recorded and since when, then its facts (#1 story 93). */
 export function Section({
@@ -71,7 +71,8 @@ function StateLines({ state }: { state: SectionState }) {
   );
 }
 
-const stampText = (recorded: Recorded) =>
+/** The day something was recorded and by whom. */
+export const stampText = (recorded: Recorded) =>
   `${thaiDateOfInstant(recorded.at)}${recorded.by ? ` โดย ${recorded.by}` : ''}`;
 
 /** When one fact was recorded and by whom, right under the fact it dates (DESIGN.md: the Dated Stamp). */

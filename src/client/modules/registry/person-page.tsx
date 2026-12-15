@@ -8,6 +8,7 @@ import { PageReadState } from '@/components/shell/page-read-state';
 import { failureCode } from '@/lib/failure-code';
 import { usePageRead } from '@/lib/use-page-read';
 import { DataQualityTag } from '@/components/shell/data-quality-tag';
+import { contactNumberText } from '@/lib/contact-number';
 import { beYearOf, thaiDate, thaiDateOfInstant } from '@/lib/thai-date';
 import { useDocumentTitle } from '@/lib/use-document-title';
 import type { PersonSection } from '@shared/schemas/person';
@@ -28,7 +29,8 @@ import { AdlHistory, MembershipsSection } from './adl-sections';
 import { CareNetworkSection } from './care-network-sections';
 import { ContactNumbers } from './contact-numbers';
 import { DeviceDependency } from './device-dependency';
-import { FactStamp, Missing, Section } from './person-section';
+import { History, PastPeriod } from './person-history';
+import { FactStamp, Missing, Section, stampText } from './person-section';
 import { personQueryOptions, type PersonView } from './people-queries';
 
 /**
@@ -203,6 +205,14 @@ function PersonHub({
           )}
           <FactStamp recorded={person.recorded.nationalId} />
           <ContactNumbers handle={handle} person={person} />
+          <History label="ประวัติเบอร์ติดต่อ" count={person.contactNumberHistory?.length ?? 0}>
+            {person.contactNumberHistory?.map((entry, index) => (
+              <PastPeriod key={index} {...entry}>
+                {contactNumberText(entry.number)}
+                {entry.memberName && ` ของ ${entry.memberName}`}
+              </PastPeriod>
+            ))}
+          </History>
         </Section>
         <Section
           title="ที่อยู่อาศัย"
@@ -222,10 +232,7 @@ function PersonHub({
         >
           {person.dwelling ? (
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span>
-                {person.dwelling.houseNumber} {person.dwelling.village.name} ม.
-                {person.dwelling.village.villageNumber} ต.{person.dwelling.subdistrict.name}
-              </span>
+              <span>{addressText(person.dwelling)}</span>
               <LocationText location={person.dwelling.location} />
               {person.dwelling.dataQualityReviews.map((review) => (
                 <DataQualityTag key={review}>{DWELLING_REVIEW_LABEL[review]}</DataQualityTag>
@@ -240,6 +247,7 @@ function PersonHub({
             </p>
           )}
           <FactStamp recorded={person.recorded.dwelling} />
+          <ResidenceHistory history={person.residenceHistory} />
         </Section>
         <CareNetworkSection handle={handle} person={person} />
         <Section
@@ -286,6 +294,37 @@ function PersonHub({
         </Section>
       </div>
     </div>
+  );
+}
+
+type Address = PersonView['residenceHistory']['corrections'][number]['before'];
+
+const addressText = ({
+  houseNumber,
+  village,
+  subdistrict,
+}: Pick<Address, 'houseNumber' | 'village' | 'subdistrict'>) =>
+  `${houseNumber} ${village.name} ม.${village.villageNumber} ต.${subdistrict.name}`;
+
+/** Where the Person lived before, then what each Dwelling Correction replaced: a correction is no move. */
+function ResidenceHistory({ history }: { history: PersonView['residenceHistory'] }) {
+  return (
+    <History label="ประวัติที่อยู่อาศัย" count={history.earlier.length + history.corrections.length}>
+      {history.earlier.map((entry, index) => (
+        <PastPeriod key={`residence-${index}`} {...entry}>
+          {addressText(entry.address)}
+        </PastPeriod>
+      ))}
+      {history.corrections.map((entry, index) => (
+        <li
+          key={`correction-${index}`}
+          className="py-1.5 text-sm text-pretty break-words tabular-nums"
+        >
+          ก่อนแก้ไข: {addressText(entry.before)}{' '}
+          <span className="text-mute">· แก้ไข {stampText(entry.recorded)}</span>
+        </li>
+      ))}
+    </History>
   );
 }
 

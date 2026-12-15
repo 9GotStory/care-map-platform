@@ -191,3 +191,132 @@ describe('each registry section says its state and when it was last confirmed (#
     expect(textOf(care)).not.toMatch(/บันทึกแล้ว|ล่าสุด/);
   });
 });
+
+/** Opens the history named so, and reads its lines. */
+async function historyLines(section: HTMLElement, name: string) {
+  await userEvent.click(within(section).getByText(name));
+  const list = within(section).getByRole('list', { name: name.replace(/ \(\d+\)$/, '') });
+  return within(list).getAllByRole('listitem').map(textOf);
+}
+
+const ENDED = { recorded: LATER };
+
+describe('each registry section keeps its history, collapsed until asked for (#1 story 93)', () => {
+  it('shows the Care Network of before: who was in it, who was Primary Caregiver, and when there was nobody', async () => {
+    serve({
+      ...PERSON,
+      careNetworkHistory: [
+        {
+          kind: 'caregiver',
+          name: 'นายสมมติ หลานดูแล',
+          role: 'other_relative',
+          from: '2026-10-01',
+          to: '2026-11-30',
+          ...ENDED,
+        },
+      ],
+      primaryCaregiverHistory: [
+        { name: 'นายสมมติ หลานดูแล', from: '2026-10-10', to: '2026-11-30', ...ENDED },
+      ],
+      noCaregiverHistory: [{ from: '2026-09-01', to: '2026-10-01', ...ENDED }],
+    });
+    renderPage();
+
+    const care = await sectionTitled('เครือข่ายผู้ดูแล');
+    expect(within(care).getByText('ประวัติเครือข่ายผู้ดูแล (3)')).toBeVisible();
+    expect(within(care).getByText(/นายสมมติ หลานดูแล \(ญาติ\)/)).not.toBeVisible();
+    expect(await historyLines(care, 'ประวัติเครือข่ายผู้ดูแล (3)')).toEqual([
+      'นายสมมติ หลานดูแล (ญาติ) 1 ต.ค. 2569 – 30 พ.ย. 2569 · บันทึก 15 ธ.ค. 2569 โดย สมชาย ทดสอบ',
+      'ผู้ดูแลหลัก: นายสมมติ หลานดูแล 10 ต.ค. 2569 – 30 พ.ย. 2569 · บันทึก 15 ธ.ค. 2569 โดย สมชาย ทดสอบ',
+      'ไม่มีผู้ดูแล 1 ก.ย. 2569 – 1 ต.ค. 2569 · บันทึก 15 ธ.ค. 2569 โดย สมชาย ทดสอบ',
+    ]);
+    // An established fact that ended, never a gap in the data (Third Language Rule).
+    expect(within(care).getByText('ไม่มีผู้ดูแล')).not.toHaveClass('text-dq');
+  });
+
+  it('shows the devices used before and when there was none', async () => {
+    serve({
+      ...PERSON,
+      deviceHistory: [
+        { device: 'suction_machine', from: '2026-10-01', to: '2026-11-15', ...ENDED },
+      ],
+      noDeviceHistory: [{ from: '2026-09-01', to: '2026-10-01', ...ENDED }],
+    });
+    renderPage();
+
+    expect(await historyLines(await sectionTitled('สุขภาพ'), 'ประวัติอุปกรณ์การแพทย์ (2)')).toEqual([
+      'เครื่องดูดเสมหะ 1 ต.ค. 2569 – 15 พ.ย. 2569 · บันทึก 15 ธ.ค. 2569 โดย สมชาย ทดสอบ',
+      'ไม่พึ่งพาอุปกรณ์การแพทย์ 1 ก.ย. 2569 – 1 ต.ค. 2569 · บันทึก 15 ธ.ค. 2569 โดย สมชาย ทดสอบ',
+    ]);
+  });
+
+  it('shows where the Person lived before, and what a Dwelling Correction replaced', async () => {
+    serve({
+      ...PERSON,
+      residenceHistory: {
+        earlier: [
+          {
+            address: { ...ADDRESS, houseNumber: '7' },
+            from: '2026-01-01',
+            to: '2026-12-13',
+            ...ENDED,
+          },
+        ],
+        corrections: [{ before: { ...ADDRESS, houseNumber: '12' }, ...ENDED }],
+      },
+    });
+    renderPage();
+
+    expect(await historyLines(await sectionTitled('ที่อยู่อาศัย'), 'ประวัติที่อยู่อาศัย (2)')).toEqual([
+      '7 บ้านทดสอบเหนือ ม.1 ต.ตำบลสมมติหนึ่ง 1 ม.ค. 2569 – 13 ธ.ค. 2569 · บันทึก 15 ธ.ค. 2569 โดย สมชาย ทดสอบ',
+      'ก่อนแก้ไข: 12 บ้านทดสอบเหนือ ม.1 ต.ตำบลสมมติหนึ่ง · แก้ไข 15 ธ.ค. 2569 โดย สมชาย ทดสอบ',
+    ]);
+  });
+
+  it('shows the numbers no longer used, and whose they were', async () => {
+    serve({
+      ...PERSON,
+      contactNumberHistory: [
+        { memberName: null, number: '0810000001', from: '2026-01-01', to: '2026-12-01', ...ENDED },
+        {
+          memberName: 'นายสมมติ หลานดูแล',
+          number: '0810000002',
+          from: '2026-01-01',
+          to: '2026-12-01',
+          ...ENDED,
+        },
+      ],
+    });
+    renderPage();
+
+    expect(await historyLines(await sectionTitled('ตัวตน'), 'ประวัติเบอร์ติดต่อ (2)')).toEqual([
+      '081-000-0001 1 ม.ค. 2569 – 1 ธ.ค. 2569 · บันทึก 15 ธ.ค. 2569 โดย สมชาย ทดสอบ',
+      '081-000-0002 ของ นายสมมติ หลานดูแล 1 ม.ค. 2569 – 1 ธ.ค. 2569 · บันทึก 15 ธ.ค. 2569 โดย สมชาย ทดสอบ',
+    ]);
+  });
+
+  it('shows the memberships that ended', async () => {
+    serve({
+      ...PERSON,
+      memberships: {
+        ...PERSON.memberships,
+        earlier: [
+          { vulnerabilityGroup: 'home_bound', from: '2026-12-10', to: '2026-12-12', ...ENDED },
+        ],
+      },
+    });
+    renderPage();
+
+    expect(await historyLines(await sectionTitled('กลุ่มเปราะบาง'), 'ประวัติกลุ่มเปราะบาง (1)')).toEqual([
+      'ติดบ้าน 10 ธ.ค. 2569 – 12 ธ.ค. 2569 · บันทึก 15 ธ.ค. 2569 โดย สมชาย ทดสอบ',
+    ]);
+  });
+
+  it('offers no history where there is none', async () => {
+    serve();
+    renderPage();
+
+    await sectionTitled('ตัวตน');
+    expect(screen.queryByText(/^ประวัติ/)).not.toBeInTheDocument();
+  });
+});

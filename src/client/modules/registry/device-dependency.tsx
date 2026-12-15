@@ -5,6 +5,7 @@ import { DatedAction } from './dated-action';
 import { Choice } from './form-fields';
 import { DEVICE_REFUSAL, MEDICAL_DEVICE_LABEL } from './people-labels';
 import { NOT_CHOSEN } from './registration-draft';
+import { History, PastPeriod } from './person-history';
 import { FactStamp, Missing } from './person-section';
 import { addDevice, endDevice, recordNoDevice, type PersonView } from './people-queries';
 
@@ -75,16 +76,21 @@ export function DeviceDependency({ handle, person }: { handle: string; person: P
           />
         )}
       </div>
-      {person.deviceHistory.length > 0 && (
-        <ul className="text-sm text-mute tabular-nums">
-          {person.deviceHistory.map((entry) => (
-            <li key={`${entry.device}-${entry.from}-${entry.to}`}>
-              ก่อนหน้านี้: {MEDICAL_DEVICE_LABEL[entry.device]} {thaiDate(entry.from)} –{' '}
-              {thaiDate(entry.to)}
-            </li>
-          ))}
-        </ul>
-      )}
+      <History
+        label="ประวัติอุปกรณ์การแพทย์"
+        count={person.deviceHistory.length + person.noDeviceHistory.length}
+      >
+        {person.deviceHistory.map((entry, index) => (
+          <PastPeriod key={`device-${index}`} {...entry}>
+            {MEDICAL_DEVICE_LABEL[entry.device]}
+          </PastPeriod>
+        ))}
+        {person.noDeviceHistory.map((entry, index) => (
+          <PastPeriod key={`none-${index}`} {...entry}>
+            ไม่พึ่งพาอุปกรณ์การแพทย์
+          </PastPeriod>
+        ))}
+      </History>
     </div>
   );
 }

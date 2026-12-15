@@ -16,6 +16,7 @@ import {
   setPrimaryCaregiver,
   type PersonView,
 } from './people-queries';
+import { History, PastPeriod } from './person-history';
 import { FactStamp, Missing, Section } from './person-section';
 import { NOT_ENTERED } from './registration-draft';
 
@@ -36,7 +37,6 @@ export function CareNetworkSection({ handle, person }: { handle: string; person:
   const { caregiver } = person;
   const caregiversId = useId();
   const volunteersId = useId();
-  const historyId = useId();
   const primary = person.caregivers.find((member) => member.primary);
   return (
     <Section title="เครือข่ายผู้ดูแล" state={person.sections.care_network}>
@@ -161,28 +161,39 @@ export function CareNetworkSection({ handle, person }: { handle: string; person:
           <AddHealthVolunteer handle={handle} />
         </div>
       </div>
-      {person.careNetworkHistory.length > 0 && (
-        <div className="space-y-1 pt-3">
-          <h3 id={historyId} className={subheadingClass}>
-            ประวัติ
-          </h3>
-          <ul aria-labelledby={historyId} className="text-sm text-mute tabular-nums">
-            {person.careNetworkHistory.map((entry) => (
-              <li
-                key={`${entry.kind}-${entry.name}-${entry.from}-${entry.to}`}
-                className="break-words"
-              >
-                ก่อนหน้านี้: {entry.name} (
-                {entry.kind === 'caregiver' && entry.role
-                  ? CAREGIVER_ROLE_LABEL[entry.role]
-                  : 'อสม.'}
-                ) {thaiDate(entry.from)} – {thaiDate(entry.to)}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <CareNetworkHistory person={person} />
     </Section>
+  );
+}
+
+/**
+ * Who was in the Care Network before, who was Primary Caregiver, and when there was
+ * nobody (9GotStory/care-map#182): settled facts that ended, so in plain ink.
+ */
+function CareNetworkHistory({ person }: { person: PersonView }) {
+  const { careNetworkHistory, primaryCaregiverHistory, noCaregiverHistory } = person;
+  return (
+    <History
+      label="ประวัติเครือข่ายผู้ดูแล"
+      count={careNetworkHistory.length + primaryCaregiverHistory.length + noCaregiverHistory.length}
+    >
+      {careNetworkHistory.map((entry, index) => (
+        <PastPeriod key={`member-${index}`} {...entry}>
+          {entry.name} (
+          {entry.kind === 'caregiver' && entry.role ? CAREGIVER_ROLE_LABEL[entry.role] : 'อสม.'})
+        </PastPeriod>
+      ))}
+      {primaryCaregiverHistory.map((entry, index) => (
+        <PastPeriod key={`primary-${index}`} {...entry}>
+          ผู้ดูแลหลัก: {entry.name}
+        </PastPeriod>
+      ))}
+      {noCaregiverHistory.map((entry, index) => (
+        <PastPeriod key={`none-${index}`} {...entry}>
+          <span>ไม่มีผู้ดูแล</span>
+        </PastPeriod>
+      ))}
+    </History>
   );
 }
 

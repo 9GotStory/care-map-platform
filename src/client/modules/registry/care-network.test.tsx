@@ -186,6 +186,7 @@ const WITH_CARE_NETWORK = {
       role: 'other_relative',
       from: '2026-10-01',
       to: '2026-11-30',
+      recorded: RECORDED,
     },
   ],
   toComplete: ['dwelling_location', 'medical_device_dependency'],
@@ -209,9 +210,7 @@ describe('the Care Network as the person page shows it (#1 story 106)', () => {
     );
     expect(volunteer).toHaveTextContent('นางสมมติ อสม.หมู่หนึ่ง');
     expect(volunteer).toHaveTextContent('โทร 02-000-0016');
-    expect(section).toHaveTextContent(
-      'ก่อนหน้านี้: นายสมมติ หลานเคยดูแล (ญาติ) 1 ต.ค. 2569 – 30 พ.ย. 2569',
-    );
+    expect(section).toHaveTextContent('นายสมมติ หลานเคยดูแล (ญาติ) 1 ต.ค. 2569 – 30 พ.ย. 2569');
     expect(within(section).queryByText('ผู้ดูแลยังไม่บันทึก')).not.toBeInTheDocument();
   });
 });
@@ -251,7 +250,9 @@ describe('Medical Device Dependency: not recorded, none and devices never look a
           },
         ],
       },
-      deviceHistory: [{ device: 'suction_machine', from: '2026-10-01', to: '2026-11-15' }],
+      deviceHistory: [
+        { device: 'suction_machine', from: '2026-10-01', to: '2026-11-15', recorded: RECORDED },
+      ],
     });
     renderAt('/person#handle-one');
 
@@ -261,7 +262,7 @@ describe('Medical Device Dependency: not recorded, none and devices never look a
     ).getAllByRole('listitem');
     expect(device).toHaveTextContent('เครื่องผลิตออกซิเจน');
     expect(device).toHaveTextContent('ตั้งแต่ 30 พ.ย. 2569');
-    expect(health).toHaveTextContent('ก่อนหน้านี้: เครื่องดูดเสมหะ 1 ต.ค. 2569 – 15 พ.ย. 2569');
+    expect(health).toHaveTextContent('เครื่องดูดเสมหะ 1 ต.ค. 2569 – 15 พ.ย. 2569');
   });
 });
 
@@ -744,7 +745,8 @@ describe('the person page keeps the keyboard and the reader oriented (#16 critiq
     );
     expect(daughter).toHaveTextContent('บันทึก 15 ธ.ค. 2569 โดย สมศรี ทดสอบ');
     expect(within(section).getByRole('heading', { name: 'ผู้ดูแล' })).toBeVisible();
-    expect(within(section).getByRole('list', { name: 'ประวัติ' })).toHaveTextContent(
+    await userEvent.click(within(section).getByText('ประวัติเครือข่ายผู้ดูแล (1)'));
+    expect(within(section).getByRole('list', { name: 'ประวัติเครือข่ายผู้ดูแล' })).toHaveTextContent(
       'นายสมมติ หลานเคยดูแล',
     );
   });
