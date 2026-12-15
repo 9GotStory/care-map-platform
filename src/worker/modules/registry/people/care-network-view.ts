@@ -6,17 +6,12 @@ import { factStateOf } from './fact-state';
 import { pastNonePeriods, pastPrimaryPeriods, type PastPeriod } from './history';
 import type { PrimaryCaregiverRow } from './history-repository';
 import { thaiDateOf } from './person-age';
+import { stampOf } from './stamp';
 
 /**
  * The Care Network, Medical Device Dependency and contact numbers as the person
  * page shows them (#16): what is in effect, the "none" facts, and the history.
  */
-
-/** When a fact was recorded and by whom, by display name. */
-const stampOf = (fact: { recordedAt: string; recordedBy: string }, names: Map<string, string>) => ({
-  at: fact.recordedAt,
-  by: names.get(fact.recordedBy) ?? null,
-});
 
 /** A period that is over: from which day to which, and who recorded its end. */
 const periodView = (period: PastPeriod, names: Map<string, string>) => ({

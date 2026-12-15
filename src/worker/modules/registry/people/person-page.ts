@@ -35,6 +35,7 @@ import {
   type RecordedRow,
 } from './person-repository';
 import { endRecordOf, lastConfirmed, sectionStates, type SectionRecords } from './section-states';
+import { stampOf } from './stamp';
 import { supportingUnits, type SupportingUnitRow } from './supporting-unit-repository';
 import { mayRequestTransfer } from './transfer';
 import { pendingTransferRequest, type TransferRequestRow } from './transfer-repository';
@@ -60,7 +61,7 @@ function supportingUnitsView(rows: readonly SupportingUnitRow[], names: Map<stri
     serviceUnitId: entry.serviceUnitId,
     name: entry.name,
     from: thaiDateOf(entry.effectiveFrom),
-    recorded: { at: entry.recordedAt, by: names.get(entry.recordedBy) ?? null },
+    recorded: stampOf(entry, names),
   });
   return {
     current: rows.filter((entry) => entry.endedFrom === null).map(unit),
@@ -71,7 +72,7 @@ function supportingUnitsView(rows: readonly SupportingUnitRow[], names: Map<stri
         {
           ...unit(entry),
           to: thaiDateOf(entry.endedFrom),
-          ended: { at: end.recordedAt, by: names.get(end.recordedBy) ?? null },
+          ended: stampOf(end, names),
         },
       ];
     }),
@@ -95,10 +96,7 @@ function openItemsOf(
   transfer: TransferRequestRow | null,
   names: Map<string, string>,
 ) {
-  const opened = (recorded: RecordedRow) => ({
-    at: recorded.recordedAt,
-    by: names.get(recorded.recordedBy) ?? null,
-  });
+  const opened = (recorded: RecordedRow) => stampOf(recorded, names);
   return [
     ...(waitsForUnit(row)
       ? [
@@ -198,8 +196,7 @@ function detailsView(
   devices: DevicesView,
   records: SectionRecords,
 ) {
-  const stamp = (recorded: RecordedRow | null) =>
-    recorded && { at: recorded.recordedAt, by: names.get(recorded.recordedBy) ?? null };
+  const stamp = (recorded: RecordedRow | null) => recorded && stampOf(recorded, names);
   const { dwelling } = more;
   const current = adlStateOf(more.assessment);
   const memberships = membershipHistoryOf(adl.memberships);
@@ -397,10 +394,7 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
       ...adl.history.map((entry) => (entry.assessorKind === 'account' ? entry.assessor : null)),
     ].filter((userId): userId is string => typeof userId === 'string'),
   );
-  const stamp = (recorded: RecordedRow) => ({
-    at: recorded.recordedAt,
-    by: names.get(recorded.recordedBy) ?? null,
-  });
+  const stamp = (recorded: RecordedRow) => stampOf(recorded, names);
   const dwellingHandle =
     more.dwelling && (await c.var.handles.issue('dwelling', more.dwelling.dwellingId));
   // Who else in reach lives here, to link as a Caregiver without retyping them (#16).
