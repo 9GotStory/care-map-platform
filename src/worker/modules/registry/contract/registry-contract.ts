@@ -19,6 +19,7 @@ import { factStateOf, medicalDeviceDependencyOf, type FactState } from '../peopl
 import { ageOf, dateOfBirthFrom } from '../people/person-age';
 import {
   deviceDependenciesOf,
+  dwellingLocationsOf,
   dwellingsOf,
   latestStatusesOf,
   membershipsOf,
@@ -52,6 +53,7 @@ const CALL = {
     fields: ['identity', 'residence', 'health'],
   },
   dwellings: { action: 'contract.registry.dwellings', fields: ['residence'] },
+  dwellingLocations: { action: 'contract.registry.dwelling-locations', fields: ['residence'] },
   responsibleUnits: { action: 'contract.registry.responsible-units', fields: ['care'] },
   // A Vulnerability Membership follows from the ADL Assessment: it says how dependent a Person is.
   memberships: { action: 'contract.registry.memberships', fields: ['health'] },
@@ -168,6 +170,8 @@ export function registryContract(request: ContractRequest): RegistryContract {
         (await summariesOf(...read)).map((row) => summaryOf(row, request.now())),
       ),
     dwellings: (context, query) => batched(request, CALL.dwellings, context, query, dwellingsOf),
+    dwellingLocations: (context, query) =>
+      batched(request, CALL.dwellingLocations, context, query, dwellingLocationsOf),
     responsibleUnits: (context, query) =>
       batched(request, CALL.responsibleUnits, context, query, responsibleUnitsOf),
     medicalDeviceDependencies: (context, query) =>

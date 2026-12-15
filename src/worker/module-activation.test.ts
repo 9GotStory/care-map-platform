@@ -227,8 +227,19 @@ describe('Module Activation Status', () => {
       expect.objectContaining({
         moduleId: 'flood',
         processingDeclaration: expect.objectContaining({
-          version: 'flood-draft-1',
-          requiredData: ['ที่อยู่', 'การพึ่งพาอุปกรณ์ทางการแพทย์', 'หน่วยรับผิดชอบหลัก'],
+          version: 'flood-draft-2',
+          // Everything an event list reads, coordinates included (#28).
+          requiredData: [
+            'ที่อยู่',
+            'พิกัดบ้าน',
+            'การพึ่งพาอุปกรณ์ทางการแพทย์',
+            'กลุ่มเปราะบาง',
+            'ระดับภาวะพึ่งพิง',
+            'ชื่อและอายุ',
+            'สถานะทะเบียนและสถานะการมีชีวิต',
+            'หน่วยรับผิดชอบหลัก',
+            'ผู้ดูแลและเบอร์ติดต่อ',
+          ],
           // Spec #2, Processing Declaration.
           recipients: ['เจ้าหน้าที่ตามสิทธิ์ของตน', 'ผู้ช่วยเหลือภายนอก ผ่านการส่งออกเพื่อส่งต่อภารกิจเท่านั้น'],
         }) as unknown,

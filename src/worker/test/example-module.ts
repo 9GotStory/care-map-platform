@@ -76,6 +76,7 @@ const CALLS: Record<
   states: { field: 'identity', batched: (contract) => contract.personStates },
   summaries: { field: 'health', batched: (contract) => contract.personSummaries },
   dwellings: { field: 'residence', batched: (contract) => contract.dwellings },
+  'dwelling-locations': { field: 'residence', batched: (contract) => contract.dwellingLocations },
   'responsible-units': { field: 'care', batched: (contract) => contract.responsibleUnits },
   memberships: { field: 'health', batched: (contract) => contract.memberships },
   'device-dependencies': {

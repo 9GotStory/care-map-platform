@@ -2,8 +2,9 @@ import type {
   AuthorizationContext,
   ProtectedField,
 } from '../../../platform/authorization/authorization';
-import { CONTRACT_LIMIT, type RegistryContract } from '../../registry/public-contract';
+import type { RegistryContract } from '../../registry/public-contract';
 import { enrolledAmong } from '../enrollment/enrollment-repository';
+import { personsInArea } from './area-persons';
 
 /**
  * Who and what an area holds, as counts (Spec #2 story 2). What is not known has a count
@@ -31,23 +32,18 @@ export async function previewArea(
   const dwellings = new Set<string>();
   const enrolledDwellings = new Set<string>();
   const counted = { people: 0, enrolled: 0, unassigned: 0, dependent: 0, notRecorded: 0 };
-  for (let number = 1, hasMore = true; hasMore; number += 1) {
-    const page = await registry.personsByArea(context, {
-      villageCodes,
-      page: { number, size: CONTRACT_LIMIT },
-    });
-    hasMore = page.hasMore;
-    const batch = { personIds: page.personIds };
+  for await (const personIds of personsInArea(registry, context, villageCodes)) {
+    const batch = { personIds };
     const [dependencies, homes, units, enrolled] = await Promise.all([
       registry.medicalDeviceDependencies(context, batch),
       registry.dwellings(context, batch),
       registry.responsibleUnits(context, batch),
-      enrolledAmong(db, page.personIds),
+      enrolledAmong(db, personIds),
     ]);
     const devices = dependencies.map(
       ({ medicalDeviceDependency }) => medicalDeviceDependency.state,
     );
-    counted.people += page.personIds.length;
+    counted.people += personIds.length;
     counted.enrolled += enrolled.size;
     counted.dependent += devices.filter((state) => state === 'recorded').length;
     counted.notRecorded += devices.filter((state) => state === 'not_recorded').length;

@@ -71,12 +71,13 @@ async function register(
   headers: Record<string, string>,
   fullName: string,
   responsibleUnit?: unknown,
+  location?: unknown,
 ) {
   const response = await send('POST', `${REGISTRY}/people`, headers, {
     fullName,
     sex: 'female',
     dateOfBirth: { precision: 'year', year: 1950 },
-    dwelling: { houseNumber: '24/1', villageCode: VILLAGE },
+    dwelling: { houseNumber: '24/1', villageCode: VILLAGE, ...(location ? { location } : {}) },
     nationalId: { answer: 'reason', reason: 'no_card' },
     adl: { totalScore: 3, carriedOutOn: '2026-12-13' },
     ...(responsibleUnit ? { responsibleUnit } : {}),
@@ -440,6 +441,30 @@ describe('what a Feature Module reads of a Person through the Public Contract (#
     ]);
   });
 
+  it('gives where a Dwelling is and whether that is verified, or that there is no location (#28)', async () => {
+    const verified = await register(UNIT_A, 'นางสมมติ พิกัดยืนยัน', undefined, {
+      state: 'verified',
+      latitude: 0.05,
+      longitude: 0.0625,
+      accuracyMeters: 8,
+    });
+    const unverified = await register(UNIT_A, 'นายสมมติ พิกัดไม่ยืนยัน', undefined, {
+      state: 'unverified',
+      latitude: 0.07,
+      longitude: 0.08,
+    });
+    const none = await register(UNIT_A, 'นางสมมติ ไม่มีพิกัด');
+
+    expect(await batch('dwelling-locations', UNIT_A, [verified, unverified, none])).toEqual([
+      {
+        handle: verified,
+        location: { state: 'verified', latitude: 0.05, longitude: 0.0625, accuracyMeters: 8 },
+      },
+      { handle: unverified, location: { state: 'unverified', latitude: 0.07, longitude: 0.08 } },
+      { handle: none, location: { state: 'none' } },
+    ]);
+  });
+
   it('keeps the day a membership began when a later assessment keeps the Person in it', async () => {
     const handle = await register(UNIT_A, 'นางสมมติ ประเมินซ้ำ');
     await recordMembership(env.DB, 'นางสมมติ ประเมินซ้ำ', {
@@ -518,6 +543,7 @@ const BATCHED = [
   'states',
   'summaries',
   'dwellings',
+  'dwelling-locations',
   'responsible-units',
   'memberships',
   'statuses',
@@ -581,6 +607,7 @@ const CALLS = {
   states: 'contract.registry.person-states',
   summaries: 'contract.registry.person-summaries',
   dwellings: 'contract.registry.dwellings',
+  'dwelling-locations': 'contract.registry.dwelling-locations',
   'responsible-units': 'contract.registry.responsible-units',
   memberships: 'contract.registry.memberships',
   'device-dependencies': 'contract.registry.medical-device-dependencies',

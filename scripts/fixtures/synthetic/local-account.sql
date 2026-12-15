@@ -58,6 +58,6 @@ VALUES ('pm25', 1, 'not_activated', 'activated', 'pm25-draft-1',
 -- And the Flood Module (#27).
 INSERT OR IGNORE INTO platform_module_status_change (module_id, sequence, from_status, to_status,
   processing_declaration_version, review_references, reason, approved_by, changed_at)
-VALUES ('flood', 1, 'not_activated', 'activated', 'flood-draft-1',
+VALUES ('flood', 1, 'not_activated', 'activated', 'flood-draft-2',
   '["REVIEW-SYN-LOCAL-003","SECURITY-SYN-LOCAL-003"]', 'เปิดใช้สำหรับการพัฒนาในเครื่อง (ข้อมูลสมมติ)',
   '0b9f6a2e-0000-4000-8000-00000000d001', '2026-12-15T00:00:00.000Z');

@@ -3,10 +3,16 @@ import type { DependencyLevel, VulnerabilityGroup } from '@shared/modules/adl-cr
 import { REGISTRY_MODULE } from '@shared/modules/registry';
 import type { CaregiverRole } from '@shared/schemas/care-network';
 import type { MedicalDevice } from '@shared/schemas/medical-device';
-import type { LocationState, RegistrationStatus, VitalStatus } from '@shared/schemas/person';
+import type {
+  DwellingLocation,
+  LocationState,
+  RegistrationStatus,
+  VitalStatus,
+} from '@shared/schemas/person';
 import type { AuthorizationContext } from '../../platform/authorization/authorization';
 import type { Age } from './people/person-age';
 import type { AppEnv } from '../../platform/http/app-env';
+import type { PublicContracts } from '../../platform/modules/public-contract';
 
 /**
  * The registry's Public Contract for Feature Modules (ADR-0013, #24): the only
@@ -81,6 +87,15 @@ export interface PersonDwelling {
   subdistrictCode: string;
   subdistrictName: string;
   locationState: LocationState;
+}
+
+/**
+ * Where the Dwelling of a Person's Primary Residence is (#28), and how far to trust it:
+ * apart from PersonDwelling, so that only a call that needs the position reads it.
+ */
+export interface PersonDwellingLocation {
+  personId: string;
+  location: DwellingLocation;
 }
 
 /** The Primary Responsible Unit, or Unassigned (ADR-0007). */
@@ -165,6 +180,11 @@ export interface RegistryContract {
   personSummaries(context: AuthorizationContext, query: PersonBatch): Promise<PersonSummary[]>;
   /** Dwelling and location: the Dwelling each Person in scope mainly lives in. */
   dwellings(context: AuthorizationContext, query: PersonBatch): Promise<PersonDwelling[]>;
+  /** Dwelling position: where the Dwelling each Person in scope mainly lives in is (#28). */
+  dwellingLocations(
+    context: AuthorizationContext,
+    query: PersonBatch,
+  ): Promise<PersonDwellingLocation[]>;
   /** Primary Responsible Unit: the unit carrying each Person's main Care Responsibility. */
   responsibleUnits(
     context: AuthorizationContext,
@@ -195,5 +215,9 @@ export interface RegistryContract {
 }
 
 /** The registry's contract for a Module that declared `registry` among its dependencies. */
+export const registryContractFrom = (contracts: PublicContracts) =>
+  contracts.get(REGISTRY_CONTRACT) as RegistryContract;
+
+/** The same, inside one of that Module's routes. */
 export const registryContractOf = (c: Context<AppEnv>) =>
-  c.var.publicContracts.get(REGISTRY_CONTRACT) as RegistryContract;
+  registryContractFrom(c.var.publicContracts);

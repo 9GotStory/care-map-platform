@@ -19,6 +19,7 @@ import type {
   CurrentMembership,
   PageRequest,
   PersonDwelling,
+  PersonDwellingLocation,
   PersonIdPage,
   PersonMemberships,
   PersonResponsibleUnit,
@@ -748,6 +749,45 @@ export async function dwellingsOf(
     .bind(...batch.binds)
     .all<PersonDwelling>();
   return results;
+}
+
+/** The location an address version holds, as the shared schema states it. */
+export function locationOf(address: {
+  locationState: LocationState;
+  latitude: number | null;
+  longitude: number | null;
+  accuracyMeters: number | null;
+}): DwellingLocation {
+  const { locationState, latitude, longitude, accuracyMeters } = address;
+  if (locationState === 'none' || latitude === null || longitude === null) return { state: 'none' };
+  // A verified location always has its accuracy (migration 0009); without one it is not verified.
+  if (locationState === 'verified' && accuracyMeters !== null) {
+    return { state: 'verified', latitude, longitude, accuracyMeters };
+  }
+  return { state: 'unverified', latitude, longitude };
+}
+
+/**
+ * Where the Dwelling of each of these Persons' Primary Residence is, of those in scope
+ * (Public Contract, Dwelling position), in one query.
+ */
+export async function dwellingLocationsOf(
+  db: D1Database,
+  scope: OrganizationScope,
+  personIds: readonly string[],
+): Promise<PersonDwellingLocation[]> {
+  if (personIds.length === 0) return [];
+  const batch = inBatch(scope, personIds);
+  const { results } = await db
+    .prepare(
+      `SELECT p.person_id AS personId, a.location_state AS locationState, a.latitude, a.longitude,
+              a.accuracy_m AS accuracyMeters
+         FROM registry_person p ${CURRENT_RESPONSIBILITY} ${PRIMARY_DWELLING}
+        WHERE ${batch.sql}`,
+    )
+    .bind(...batch.binds)
+    .all<{ personId: string } & Parameters<typeof locationOf>[0]>();
+  return results.map(({ personId, ...row }) => ({ personId, location: locationOf(row) }));
 }
 
 /**
