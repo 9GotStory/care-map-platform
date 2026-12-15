@@ -227,6 +227,27 @@ describe('the Data Quality Review queue (Spec #4 stories 2, 5–7)', () => {
     expect(screen.getByRole('button', { name: 'ตัดสินแล้ว' })).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('never shows the rows of one choice under another while it reads', async () => {
+    let answer: (response: Response) => void = () => undefined;
+    serve(
+      () => [FIRST],
+      (call) =>
+        call.path === LIST && call.query.state === 'resolved'
+          ? new Promise<Response>((resolve) => {
+              answer = resolve;
+            })
+          : undefined,
+    );
+    renderAt();
+    await list();
+
+    await userEvent.click(screen.getByRole('button', { name: 'ตัดสินแล้ว' }));
+    expect(screen.queryByRole('link', { name: /นางบัวเรียน/ })).toBeNull();
+
+    answer(Response.json({ items: [], page: 1, pageSize: 50, hasMore: false }));
+    expect(await screen.findByText('ยังไม่มีรายการที่ตัดสินแล้ว')).toBeVisible();
+  });
+
   it('tells an empty queue from one a filter emptied', async () => {
     serve(() => []);
     renderAt();

@@ -21,10 +21,13 @@ const READ_WHEN_ASKED = {
   refetchOnReconnect: false,
 } as const;
 
-/** A page of the Data Quality Review queue; held no longer than it is shown. */
+/**
+ * A page of the Data Quality Review queue; held no longer than it is shown. The page before
+ * stands in only while a page is turned: an open item is never shown among the decided.
+ */
 export const reviewPageQueryOptions = ({ page, ...choice }: DataQualityListQuery) =>
   queryOptions({
-    queryKey: [...WORK_QUEUES_KEY, 'data-quality', { page, ...choice }] as const,
+    queryKey: [...WORK_QUEUES_KEY, 'data-quality', 'list', JSON.stringify(choice), page] as const,
     ...READ_WHEN_ASKED,
     queryFn: async () => unwrap(await items.$get({ query: { page: String(page), ...choice } })),
   });

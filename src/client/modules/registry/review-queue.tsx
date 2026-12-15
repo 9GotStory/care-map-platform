@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Pager } from '@/components/shell/pager';
@@ -29,9 +29,11 @@ export function ReviewQueue() {
   const address = useReviewAddress();
   const { selected } = address;
   const [page, setPage] = usePageInAddress({ replace: true });
+  const asked = reviewPageQueryOptions(address.query);
   const list = useQuery({
-    ...reviewPageQueryOptions(address.query),
-    placeholderData: keepPreviousData,
+    ...asked,
+    placeholderData: (before, query) =>
+      query?.queryKey[3] === asked.queryKey[3] ? before : undefined,
   });
   const navigate = useNavigate();
   const queryClient = useQueryClient();
