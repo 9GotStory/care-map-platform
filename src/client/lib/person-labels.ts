@@ -4,7 +4,7 @@ import type { RecordedAgeSource } from '@shared/schemas/person';
 
 /**
  * Thai labels for what any Module may show of a Person, said one way on the registry's
- * pages and on a Feature Module's (#28). Those only the registry shows stay with it.
+ * pages and on a Feature Module's (#28).
  */
 
 export const RECORDED_AGE_SOURCE_LABEL: Record<RecordedAgeSource, string> = {

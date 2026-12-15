@@ -1,18 +1,22 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, type Ref } from 'react';
-import { useParams, useSearchParams } from 'react-router';
+import { Link, useLocation, useParams } from 'react-router';
 import { DataQualityTag, NotRecorded } from '@/components/shell/data-quality-tag';
-import { focusRing, secondaryButtonClass } from '@/components/shell/form-controls';
-import { RetryLabel } from '@/components/shell/page-read-state';
+import { focusRing, linkClass, secondaryButtonClass } from '@/components/shell/form-controls';
+import { RereadButton } from '@/components/shell/page-read-state';
+import { Pager } from '@/components/shell/pager';
 import { pageTitleClass } from '@/components/shell/page-style';
 import { RereadPage } from '@/components/shell/reread-page';
 import { sessionQueryOptions } from '@/features/session/queries';
-import { isRefused } from '@/lib/failure-code';
+import { failureCode, isRefused } from '@/lib/failure-code';
 import { thaiDateTimeOfInstant } from '@/lib/thai-date';
 import { useDocumentTitle } from '@/lib/use-document-title';
+import { usePageInAddress } from '@/lib/use-page-in-address';
+import type { WayBack } from '@/lib/way-back';
+import { FLOOD_SECTION_PATH } from '@shared/modules/flood';
 import { EventListRow } from './event-list-row';
 import { LIST_COLUMNS, LIST_REFUSAL } from './flood-labels';
-import { eventListQueryOptions, type EventListPage } from './flood-queries';
+import { eventListKey, eventListQueryOptions, type EventListPage } from './flood-queries';
 
 const countFormat = new Intl.NumberFormat('th-TH');
 
@@ -32,17 +36,23 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
   useDocumentTitle('เหตุการณ์น้ำท่วม');
   const session = useQuery(sessionQueryOptions);
   // District Health Office Staff see many units' people, so each row says whose they are.
-  const ofDistrict =
+  const showsUnit =
     session.data?.kind === 'signed-in' &&
     session.data.roles.some((role) => role.role === 'district_health_office_staff');
-  // The page is kept in the address, so coming back from a person returns to it.
-  const [search, setSearch] = useSearchParams();
-  const page = Math.max(1, Number.parseInt(search.get('page') ?? '1', 10) || 1);
+  const { pathname, search } = useLocation();
+  const [page, setPage] = usePageInAddress();
   const list = useQuery({
     ...eventListQueryOptions(eventId, page),
-    // The page before stands in while the next one is read.
-    placeholderData: (previous) => previous,
+    // The page before stands in while the next one is read, unless it was refused since.
+    placeholderData: (previous, query) =>
+      isRefused(query?.state.error, LIST_REFUSAL) ? undefined : previous,
   });
+  const refused = isRefused(list.error, LIST_REFUSAL);
+  // A refusal is of the whole list, so the pages read before it go too.
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    if (refused) queryClient.removeQueries({ queryKey: eventListKey(eventId), type: 'inactive' });
+  }, [refused, queryClient, eventId]);
 
   // A page turned starts from its top: on a phone its end is fifty cards further down.
   const table = useRef<HTMLTableElement>(null);
@@ -56,11 +66,17 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
   }, [shown, page]);
   const turnTo = (next: number) => {
     turning.current = true;
-    setSearch(next === 1 ? {} : { page: String(next) });
+    setPage(next);
   };
 
   // Once refused, not even the event's name stays.
-  const event = isRefused(list.error, LIST_REFUSAL) ? undefined : list.data?.event;
+  const event = refused ? undefined : list.data?.event;
+  const code = failureCode(list.error);
+  const toFirstPage = (
+    <button type="button" className={secondaryButtonClass} onClick={() => turnTo(1)}>
+      ไปหน้าแรกของรายชื่อ
+    </button>
+  );
   return (
     <section className="space-y-4">
       <div className="space-y-1">
@@ -83,30 +99,42 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
               readAgain={() => void list.refetch()}
             />
             {read.total === 0 ? (
-              <NobodyListed dwellingsNotAssessed={read.dwellingsNotAssessed} />
+              <NobodyListed
+                dwellingsNotAssessed={read.dwellingsNotAssessed}
+                ofDistrict={showsUnit}
+              />
             ) : read.people.length === 0 ? (
               <div className="max-w-xl space-y-3 rounded-xl border border-line bg-card p-6">
                 <p className="font-semibold">หน้านี้ไม่มีรายชื่อแล้ว</p>
-                <button type="button" className={secondaryButtonClass} onClick={() => turnTo(1)}>
-                  ไปหน้าแรกของรายชื่อ
-                </button>
+                {toFirstPage}
               </div>
             ) : (
               <>
-                <PeopleTable ref={table} people={read.people} showsUnit={ofDistrict} />
-                <Pages read={read} turnTo={turnTo} />
+                <PeopleTable
+                  ref={table}
+                  people={read.people}
+                  showsUnit={showsUnit}
+                  wayBack={{ path: pathname + search, label: 'รายชื่อในเหตุการณ์น้ำท่วม' }}
+                />
+                <Pages read={read} turning={list.isPlaceholderData} turnTo={turnTo} />
               </>
             )}
           </>
         )}
       </RereadPage>
+      {list.isError && !list.data && !refused && page > 1 && toFirstPage}
+      {(code === 'EVENT_CLOSED' || code === 'EVENT_NOT_FOUND') && (
+        <Link to={FLOOD_SECTION_PATH} className={`inline-flex min-h-11 items-center ${linkClass}`}>
+          ดูเหตุการณ์น้ำท่วมทั้งหมด
+        </Link>
+      )}
     </section>
   );
 }
 
-/** How the list is ordered, what is not known about its area, and how current it is. */
+/** How many it holds, in what order, and how current it is. */
 function AboutList({
-  read: { total, dwellingsNotAssessed, loadedAt },
+  read: { total, page, loadedAt },
   reading,
   readAgain,
 }: {
@@ -118,38 +146,37 @@ function AboutList({
     <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
       <div className="min-w-0 space-y-1">
         {total > 0 && (
-          <p className="text-sm text-pretty text-mute">
-            เรียงตามหมู่บ้านและบ้านเลขที่ ยังไม่ได้เรียงตามความเร่งด่วน เพราะยังไม่มีเกณฑ์
-          </p>
-        )}
-        {total > 0 && dwellingsNotAssessed > 0 && (
-          <p className="text-sm tabular-nums">
-            <NotRecorded>บ้านที่ยังไม่ประเมิน {countFormat.format(dwellingsNotAssessed)} หลัง</NotRecorded>
-          </p>
+          <>
+            <p className="font-semibold tabular-nums">ทั้งหมด {countFormat.format(total)} คน</p>
+            <p className="text-sm text-pretty text-mute">
+              เรียงตามหมู่บ้านและบ้านเลขที่ ยังไม่ได้เรียงตามความเร่งด่วน เพราะยังไม่มีเกณฑ์
+            </p>
+          </>
         )}
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 max-sm:w-full max-sm:justify-between">
-        {/* Read out when it changes, so a reader who asked for it hears that it was read again. */}
-        <p role="status" className="text-sm text-mute tabular-nums">
-          ข้อมูลเมื่อ {thaiDateTimeOfInstant(loadedAt)}
+        <p className="text-sm text-mute tabular-nums">ข้อมูลเมื่อ {thaiDateTimeOfInstant(loadedAt)}</p>
+        {/* Changes on every read, so reading again within a minute is heard too. */}
+        <p role="status" className="sr-only">
+          {reading ? 'กำลังโหลดรายชื่อ' : `โหลดรายชื่อหน้า ${page} แล้ว`}
         </p>
-        <button
-          type="button"
-          // Not `disabled` while it reads: that would take the focus of whoever pressed it.
-          onClick={reading ? undefined : readAgain}
-          aria-disabled={reading}
-          aria-busy={reading}
-          className={`${secondaryButtonClass} aria-disabled:cursor-not-allowed aria-disabled:text-mute aria-disabled:hover:bg-card`}
-        >
-          <RetryLabel retrying={reading}>โหลดใหม่</RetryLabel>
-        </button>
+        <RereadButton reading={reading} readAgain={readAgain}>
+          โหลดใหม่
+        </RereadButton>
       </div>
     </div>
   );
 }
 
 /** An empty list, said so that it never reads as "nobody at risk" (Spec #2 story 28). */
-function NobodyListed({ dwellingsNotAssessed }: { dwellingsNotAssessed: number }) {
+function NobodyListed({
+  dwellingsNotAssessed,
+  ofDistrict,
+}: {
+  dwellingsNotAssessed: number;
+  /** A unit is told only of its own people, so it is never told that nobody lives there. */
+  ofDistrict: boolean;
+}) {
   const id = useId();
   return (
     <section
@@ -167,7 +194,10 @@ function NobodyListed({ dwellingsNotAssessed }: { dwellingsNotAssessed: number }
           </DataQualityTag>
         ) : (
           <>
-            <NotRecorded>ยังไม่มีคนในทะเบียนที่อยู่ในพื้นที่นี้</NotRecorded> จึงยังไม่รู้ว่ามีบ้านที่ยังไม่ประเมินกี่หลัง
+            <NotRecorded>
+              {ofDistrict ? 'ยังไม่มีคนในทะเบียนที่อยู่ในพื้นที่นี้' : 'ไม่พบคนในความดูแลของหน่วยคุณในพื้นที่นี้'}
+            </NotRecorded>{' '}
+            จึงยังไม่รู้ว่ามีบ้านที่ยังไม่ประเมินกี่หลัง
           </>
         )}
       </p>
@@ -180,10 +210,12 @@ function PeopleTable({
   ref,
   people,
   showsUnit,
+  wayBack,
 }: {
   ref: Ref<HTMLTableElement>;
   people: EventListPage['people'];
   showsUnit: boolean;
+  wayBack: WayBack;
 }) {
   return (
     <table
@@ -194,7 +226,7 @@ function PeopleTable({
     >
       <thead className="bg-soft max-lg:sr-only">
         <tr className="text-left text-label font-semibold text-mute">
-          {LIST_COLUMNS.map((column) => (
+          {Object.values(LIST_COLUMNS).map((column) => (
             <th
               key={column}
               scope="col"
@@ -207,7 +239,12 @@ function PeopleTable({
       </thead>
       <tbody className="max-lg:block max-lg:space-y-2.5">
         {people.map((person) => (
-          <EventListRow key={person.handle} person={person} showsUnit={showsUnit} />
+          <EventListRow
+            key={person.handle}
+            person={person}
+            showsUnit={showsUnit}
+            wayBack={wayBack}
+          />
         ))}
       </tbody>
     </table>
@@ -217,9 +254,11 @@ function PeopleTable({
 /** Which of how many are shown, and the way to the others (Spec #2 story 31). */
 function Pages({
   read: { people, page, pageSize, total },
+  turning,
   turnTo,
 }: {
   read: EventListPage;
+  turning: boolean;
   turnTo: (page: number) => void;
 }) {
   const before = (page - 1) * pageSize;
@@ -230,29 +269,7 @@ function Pages({
         แสดง {countFormat.format(before + 1)}–{countFormat.format(before + people.length)} จาก{' '}
         {countFormat.format(total)} คน
       </p>
-      {pages > 1 && (
-        <nav aria-label="หน้ารายชื่อ" className="flex items-center gap-3 max-sm:w-full">
-          <span className="max-sm:mr-auto">
-            หน้า {page} / {pages}
-          </span>
-          <button
-            type="button"
-            className={secondaryButtonClass}
-            disabled={page === 1}
-            onClick={() => turnTo(page - 1)}
-          >
-            หน้าก่อน
-          </button>
-          <button
-            type="button"
-            className={secondaryButtonClass}
-            disabled={page >= pages}
-            onClick={() => turnTo(page + 1)}
-          >
-            หน้าถัดไป
-          </button>
-        </nav>
-      )}
+      <Pager page={page} pages={pages} hasMore={page < pages} turning={turning} turnTo={turnTo} />
     </div>
   );
 }

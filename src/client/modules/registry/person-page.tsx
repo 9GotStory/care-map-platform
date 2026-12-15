@@ -6,6 +6,7 @@ import { PageReadState } from '@/components/shell/page-read-state';
 import { pageTitleClass, smallLinkClass } from '@/components/shell/page-style';
 import { SavedNotice } from '@/components/shell/saved-notice';
 import { failureCode } from '@/lib/failure-code';
+import { wayBackOf } from '@/lib/way-back';
 import { usePageRead } from '@/lib/use-page-read';
 import { contactNumberText } from '@/lib/contact-number';
 import { beYearOf, thaiDate } from '@/lib/thai-date';
@@ -109,6 +110,7 @@ function PersonHub({
   person: PersonView;
   saved: Saved | null;
 }) {
+  const wayBack = wayBackOf(useLocation().state) ?? { path: '/people', label: 'คนในความดูแล' };
   const moduleSections = usePersonPageSections();
   // A member's ended number is in the Care Network's history, where the number was.
   const endedOwnNumbers = (person.contactNumberHistory ?? []).filter(
@@ -117,8 +119,8 @@ function PersonHub({
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_288px] lg:items-start">
       <header className="space-y-2">
-        <Link to="/people" className={smallLinkClass}>
-          ‹ คนในความดูแล
+        <Link to={wayBack.path} className={smallLinkClass}>
+          ‹ {wayBack.label}
         </Link>
         {saved && (
           <SavedNotice>

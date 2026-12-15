@@ -7,6 +7,7 @@ import { LocationText } from '@/components/shell/location-text';
 import { contactNumberText } from '@/lib/contact-number';
 import { CAREGIVER_ROLE_LABEL, MEDICAL_DEVICE_LABEL } from '@/lib/person-labels';
 import { LIST_COLUMNS } from './flood-labels';
+import { wayBackState, type WayBack } from '@/lib/way-back';
 import type { ListedPerson } from './flood-queries';
 import { NotContactedStamp } from './status-stamp';
 
@@ -18,13 +19,22 @@ const PRIORITY_GAP: Record<ListedPerson['priority']['reasons'][number], string> 
  * One person on a Flood Event's list: what is needed to act, and each gap named as a gap
  * (Spec #2 stories 19–25). The whole row opens the person page; a number is called in place.
  */
-export function EventListRow({ person, showsUnit }: { person: ListedPerson; showsUnit: boolean }) {
+export function EventListRow({
+  person,
+  showsUnit,
+  wayBack,
+}: {
+  person: ListedPerson;
+  showsUnit: boolean;
+  /** Where the person page leads back to. */
+  wayBack: WayBack;
+}) {
   return (
     <tr className="relative border-rule align-top hover:bg-row-hover max-lg:block max-lg:space-y-2 max-lg:rounded-xl max-lg:border max-lg:border-line max-lg:bg-card max-lg:px-3.5 max-lg:py-3 lg:border-t">
       <td className={cellClass}>
-        <NameAndPlace person={person} showsUnit={showsUnit} />
+        <NameAndPlace person={person} showsUnit={showsUnit} wayBack={wayBack} />
       </td>
-      <LabelledCell label={LIST_COLUMNS[1]}>
+      <LabelledCell label={LIST_COLUMNS.priority}>
         <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
           {/* No bars and no word: what cannot be worked out is never drawn as low (DESIGN.md, Priority Mark). */}
           <DataQualityTag>ยังคำนวณไม่ได้</DataQualityTag>{' '}
@@ -35,13 +45,13 @@ export function EventListRow({ person, showsUnit }: { person: ListedPerson; show
           ))}
         </span>
       </LabelledCell>
-      <LabelledCell label={LIST_COLUMNS[2]}>
+      <LabelledCell label={LIST_COLUMNS.devices}>
         <Devices dependency={person.medicalDeviceDependency} />
       </LabelledCell>
-      <LabelledCell label={LIST_COLUMNS[3]}>
-        <Caregiver caregiver={person.caregiver} />
+      <LabelledCell label={LIST_COLUMNS.caregiver}>
+        <Caregiver caregiver={person.caregiver} of={person.fullName} />
       </LabelledCell>
-      <LabelledCell label={LIST_COLUMNS[4]}>
+      <LabelledCell label={LIST_COLUMNS.plan}>
         {/* No Evacuation Plan can be recorded yet (#40). */}
         <NotRecorded>จุดอพยพยังไม่บันทึก</NotRecorded>
       </LabelledCell>
@@ -67,13 +77,22 @@ function LabelledCell({ label, children }: { label: string; children: ReactNode 
   );
 }
 
-function NameAndPlace({ person, showsUnit }: { person: ListedPerson; showsUnit: boolean }) {
+function NameAndPlace({
+  person,
+  showsUnit,
+  wayBack,
+}: {
+  person: ListedPerson;
+  showsUnit: boolean;
+  wayBack: WayBack;
+}) {
   const { village, location } = person;
   return (
     <div className="space-y-0.5">
       <p className="break-words">
         <Link
           to={`/person#${person.handle}`}
+          state={wayBackState(wayBack)}
           className={`rounded-[4px] font-semibold text-ink after:absolute after:inset-0 after:rounded-xl hover:underline max-lg:text-title max-lg:font-bold ${focusRing}`}
         >
           {person.fullName}
@@ -88,7 +107,8 @@ function NameAndPlace({ person, showsUnit }: { person: ListedPerson; showsUnit: 
       {location.state !== 'none' && (
         // Text only: the system sends a position nowhere, not even to a map (Spec #2 story 25).
         <p className="flex flex-wrap items-center gap-x-2 text-sm text-mute">
-          <span className="whitespace-nowrap">
+          {/* Above the row's own link, so it can be selected and copied. */}
+          <span className="relative z-10 whitespace-nowrap select-text">
             {location.latitude.toFixed(5)}, {location.longitude.toFixed(5)}
           </span>{' '}
           <LocationText
@@ -142,7 +162,7 @@ function Devices({ dependency }: { dependency: ListedPerson['medicalDeviceDepend
 }
 
 /** Who to call. No Caregiver is a fact, in plain ink; everything not recorded is in violet (story 21). */
-function Caregiver({ caregiver }: { caregiver: ListedPerson['caregiver'] }) {
+function Caregiver({ caregiver, of }: { caregiver: ListedPerson['caregiver']; of: string }) {
   if (caregiver.state !== 'recorded') {
     return caregiver.state === 'no_caregiver' ? (
       <b className="font-semibold">ไม่มีผู้ดูแล</b>
@@ -170,11 +190,12 @@ function Caregiver({ caregiver }: { caregiver: ListedPerson['caregiver'] }) {
         </span>
       ) : (
         contactNumbers.map((number) => (
-          // Above the row's own link, and 44px to tap on a phone.
+          // Above the row's own link, 44px to tap on a phone, and never so close that a slip dials another.
           <a
             key={number}
             href={`tel:${number}`}
-            className={`relative z-10 flex w-fit items-center rounded-[4px] font-semibold whitespace-nowrap text-flood tabular-nums underline underline-offset-4 max-lg:min-h-11 ${focusRing}`}
+            aria-label={`${contactNumberText(number)} โทรหาผู้ดูแลของ${of}`}
+            className={`relative z-10 flex w-fit items-center rounded-[4px] font-semibold whitespace-nowrap text-flood tabular-nums underline underline-offset-4 min-h-11 lg:min-h-7 ${focusRing}`}
           >
             {contactNumberText(number)}
           </a>

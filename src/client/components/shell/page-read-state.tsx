@@ -5,8 +5,9 @@ import { secondaryButtonClass } from './form-controls';
 import { LOADING, LoadingPlaceholder } from './loading-placeholder';
 
 /**
- * "ลองใหม่", or what else asks to read again, or the loading word while that runs (#120). Both words share one cell,
- * so the action keeps the width of the wider and nothing around it reflows.
+ * "ลองใหม่", or what else asks to read again, or the loading word while that runs (#120).
+ * Both words share one cell, so the action keeps the width of the wider and nothing
+ * around it reflows.
  */
 export function RetryLabel({
   retrying,
@@ -24,6 +25,35 @@ export function RetryLabel({
         {LOADING}
       </span>
     </span>
+  );
+}
+
+/**
+ * Asks to read again. While it reads it cannot be sent twice, yet keeps the focus of the
+ * user who pressed it, so it is not `disabled`.
+ */
+export function RereadButton({
+  reading,
+  readAgain,
+  className = '',
+  children,
+}: {
+  reading: boolean;
+  readAgain: () => void;
+  className?: string;
+  /** What it says; "ลองใหม่" unless given. */
+  children?: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={reading ? undefined : readAgain}
+      aria-disabled={reading}
+      aria-busy={reading}
+      className={`${secondaryButtonClass} inline-flex items-center justify-center aria-disabled:cursor-not-allowed aria-disabled:text-mute aria-disabled:hover:bg-card ${className}`}
+    >
+      <RetryLabel retrying={reading}>{children}</RetryLabel>
+    </button>
   );
 }
 
@@ -52,15 +82,7 @@ export function LoadFailure({
         <p className="text-title font-bold">{title}</p>
         <p>{reason}</p>
       </div>
-      <button
-        type="button"
-        onClick={read.retrying ? undefined : read.retry}
-        aria-disabled={read.retrying}
-        aria-busy={read.retrying}
-        className={`${secondaryButtonClass} inline-flex items-center justify-center max-sm:w-full aria-disabled:cursor-not-allowed aria-disabled:text-mute aria-disabled:hover:bg-card`}
-      >
-        <RetryLabel retrying={read.retrying} />
-      </button>
+      <RereadButton reading={read.retrying} readAgain={read.retry} className="max-sm:w-full" />
     </div>
   );
 }

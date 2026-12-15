@@ -167,7 +167,7 @@ function serve(me: unknown, handler: Handler = () => undefined) {
   return calls;
 }
 
-function renderAt(path: string) {
+function renderAt(path: string | { pathname: string; hash: string; state: unknown }) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
@@ -436,6 +436,21 @@ describe('the person page (#12)', () => {
 
     expect(await screen.findByRole('heading', { name: 'นางสมมติ ทดสอบ' })).toBeVisible();
     expect(calls.map((call) => call.path)).toContain('/api/modules/registry/people/handle-one');
+  });
+
+  it.each([
+    ['the ordinary list', null, 'คนในความดูแล', '/people'],
+    [
+      'the list it was opened from',
+      { wayBack: { path: '/flood/events/e-1?page=2', label: 'รายชื่อในเหตุการณ์น้ำท่วม' } },
+      'รายชื่อในเหตุการณ์น้ำท่วม',
+      '/flood/events/e-1?page=2',
+    ],
+  ])('leads back to %s', async (_label, state, name, path) => {
+    serve(UNIT_STAFF_ME);
+    renderAt({ pathname: '/person', hash: '#handle-one', state });
+
+    expect(await screen.findByRole('link', { name: `‹ ${name}` })).toHaveAttribute('href', path);
   });
 
   it('shows the header, both statuses apart, and what is still to complete', async () => {

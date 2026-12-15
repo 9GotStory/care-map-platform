@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link } from 'react-router';
 import { DataQualityTag } from '@/components/shell/data-quality-tag';
 import { focusField } from '@/components/shell/focus-field';
 import {
@@ -11,10 +11,12 @@ import {
   textareaClass,
 } from '@/components/shell/form-controls';
 import { Field, invalidControl } from '@/components/shell/form-fields';
+import { Pager } from '@/components/shell/pager';
 import { PageReadState } from '@/components/shell/page-read-state';
 import { SaveButton } from '@/components/shell/save-button';
 import { SaveFailure } from '@/components/shell/save-failure';
 import { SavedNotice } from '@/components/shell/saved-notice';
+import { usePageInAddress } from '@/lib/use-page-in-address';
 import { usePageRead } from '@/lib/use-page-read';
 import { REASON_MAX_LENGTH, type UnitAssignment } from '@shared/schemas/work-queues';
 import { Choice } from './choice';
@@ -62,19 +64,8 @@ function SuggestionText({ suggestion }: { suggestion: UnassignedPerson['suggesti
  * a desktop; the same rows as cards on a phone.
  */
 export function UnassignedQueue() {
-  // The page is kept in the address beside the tab, so back and reload return to it.
-  const [search, setSearch] = useSearchParams();
-  const page = Math.max(1, Number.parseInt(search.get('page') ?? '1', 10) || 1);
-  const setPage = (next: number) =>
-    setSearch(
-      (current) => {
-        const params = new URLSearchParams(current);
-        if (next === 1) params.delete('page');
-        else params.set('page', String(next));
-        return params;
-      },
-      { replace: true },
-    );
+  // Beside the tab, which the address keeps too.
+  const [page, setPage] = usePageInAddress({ replace: true });
   const people = useQuery({
     ...unassignedPageQueryOptions(page),
     placeholderData: keepPreviousData,
@@ -175,27 +166,14 @@ export function UnassignedQueue() {
           </li>
         ))}
       </ul>
-      {(page > 1 || people.data.hasMore) && (
-        <nav aria-label="หน้ารายชื่อ" className="mt-3 flex items-center justify-end gap-3">
-          <span className="text-sm text-mute tabular-nums">หน้า {page}</span>
-          <button
-            type="button"
-            className={secondaryButtonClass}
-            disabled={page === 1}
-            onClick={() => setPage(page - 1)}
-          >
-            หน้าก่อน
-          </button>
-          <button
-            type="button"
-            className={secondaryButtonClass}
-            disabled={!people.data.hasMore}
-            onClick={() => setPage(page + 1)}
-          >
-            หน้าถัดไป
-          </button>
-        </nav>
-      )}
+      <div className="mt-3">
+        <Pager
+          page={page}
+          hasMore={people.data.hasMore}
+          turning={people.isPlaceholderData}
+          turnTo={setPage}
+        />
+      </div>
     </>
   );
 }

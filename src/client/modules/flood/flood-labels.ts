@@ -8,14 +8,14 @@ export const PAGE_REFUSAL: Refusals = {
 };
 
 /** The columns of an event's list in order; on a phone each row is a card, and these name its lines. */
-export const LIST_COLUMNS = [
-  'ชื่อและที่อยู่',
-  'ความสำคัญ',
-  'อุปกรณ์การแพทย์',
-  'ผู้ดูแลหลัก',
-  'จุดอพยพตามแผน',
-  'สถานะการอพยพ',
-] as const;
+export const LIST_COLUMNS = {
+  person: 'ชื่อและที่อยู่',
+  priority: 'ความสำคัญ',
+  devices: 'อุปกรณ์การแพทย์',
+  caregiver: 'ผู้ดูแลหลัก',
+  plan: 'จุดอพยพตามแผน',
+  status: 'สถานะการอพยพ',
+} as const;
 
 /** Refusals of an event's list. */
 export const LIST_REFUSAL: Refusals = {

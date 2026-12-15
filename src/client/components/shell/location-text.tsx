@@ -1,7 +1,7 @@
 import type { LocationState } from '@shared/schemas/person';
 import { DataQualityTag } from './data-quality-tag';
 
-/** A Dwelling's location as a page shows it: never its position, only how far to trust it. */
+/** How far to trust a Dwelling's location; a page that shows the position itself adds it beside this. */
 export interface LocationView {
   state: LocationState;
   accuracyMeters: number | null;

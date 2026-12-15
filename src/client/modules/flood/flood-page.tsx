@@ -93,7 +93,9 @@ function EventGroup({
 
 function EventRow({ event }: { event: FloodEvent }) {
   return (
-    <li className="relative flex gap-3 px-4 py-3">
+    <li
+      className={`relative flex gap-3 px-4 py-3 ${event.closedAt === undefined ? 'hover:bg-row-hover' : ''}`}
+    >
       {event.closedAt === undefined && <LiveDot className="mt-[7px]" />}
       <div className="min-w-0 space-y-0.5">
         <h3 className="text-title font-bold break-words">
@@ -101,7 +103,7 @@ function EventRow({ event }: { event: FloodEvent }) {
           {event.closedAt === undefined ? (
             <Link
               to={floodEventPath(event.eventId)}
-              className={`text-flood hover:underline after:absolute after:inset-0 ${focusRing}`}
+              className={`rounded-[4px] text-flood hover:underline after:absolute after:inset-0 ${focusRing}`}
             >
               {event.name}
             </Link>

@@ -61,10 +61,14 @@ export type EventListPage = InferResponseType<
 >;
 export type ListedPerson = EventListPage['people'][number];
 
+/** Every page of one event's list. */
+export const eventListKey = (eventId: string) =>
+  [FLOOD_MODULE.moduleId, 'event-list', eventId] as const;
+
 /** One page of an event's list, as the registry and Flood hold it when it is read. */
 export const eventListQueryOptions = (eventId: string, page: number) =>
   queryOptions({
-    queryKey: [FLOOD_MODULE.moduleId, 'event-list', eventId, page] as const,
+    queryKey: [...eventListKey(eventId), page] as const,
     queryFn: async () =>
       okBody(
         await floodEventListClient[':eventId'].people.$get({

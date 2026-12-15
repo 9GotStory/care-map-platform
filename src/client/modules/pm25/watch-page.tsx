@@ -2,7 +2,7 @@ import type { AveragingPeriod, ReadingNature } from '@shared/schemas/air-quality
 import { useQuery } from '@tanstack/react-query';
 import { DataQualityTag, NotRecorded } from '@/components/shell/data-quality-tag';
 import { RereadPage } from '@/components/shell/reread-page';
-import type { Refusals } from '@/lib/failure-code';
+import { isRefused, type Refusals } from '@/lib/failure-code';
 import { thaiDateTimeOfInstant } from '@/lib/thai-date';
 import { useDocumentTitle } from '@/lib/use-document-title';
 import {
@@ -47,6 +47,9 @@ export function WatchPage() {
         <span aria-hidden="true" className="h-[18px] w-[9px] shrink-0 bg-haze" />
         ฝุ่น PM2.5
       </h1>
+      {watch.data?.criteria === 'not_approved' && !isRefused(watch.error, REFUSALS) && (
+        <NoCriteria />
+      )}
       <RereadPage
         query={watch}
         title="โหลดค่าฝุ่นไม่สำเร็จ"
@@ -55,7 +58,6 @@ export function WatchPage() {
       >
         {(view) => (
           <>
-            {view.criteria === 'not_approved' && <NoCriteria />}
             <RetrievalLine view={view} />
             <ReadingTable subdistricts={view.subdistricts} statesKnown={!watch.isRefetchError} />
           </>
