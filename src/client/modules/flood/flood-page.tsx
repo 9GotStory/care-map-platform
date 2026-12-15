@@ -1,9 +1,10 @@
-import { FLOOD_MODULE } from '@shared/modules/flood';
+import { FLOOD_DECLARE_PATH, FLOOD_MODULE } from '@shared/modules/flood';
 import { useQuery } from '@tanstack/react-query';
 import { useId, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import { NotRecorded } from '@/components/shell/data-quality-tag';
 import { primaryButtonClass } from '@/components/shell/form-controls';
+import { LiveDot } from '@/components/shell/live-dot';
 import { LoadFailure, PageReadState } from '@/components/shell/page-read-state';
 import { pageTitleClass } from '@/components/shell/page-style';
 import { SavedNotice } from '@/components/shell/saved-notice';
@@ -11,7 +12,7 @@ import { failureCode } from '@/lib/failure-code';
 import { thaiDateTimeOfInstant } from '@/lib/thai-date';
 import { useDocumentTitle } from '@/lib/use-document-title';
 import { usePageRead } from '@/lib/use-page-read';
-import { DECLARE_PATH, PAGE_REFUSAL } from './flood-labels';
+import { PAGE_REFUSAL } from './flood-labels';
 import { floodEventsQueryOptions, type FloodEvent, type FloodEvents } from './flood-queries';
 
 /** What the declare page says through navigation state: the name of the event just declared. */
@@ -37,7 +38,7 @@ export function FloodPage() {
         </h1>
         {events.data?.mayDeclare === true && !refused && (
           <Link
-            to={DECLARE_PATH}
+            to={FLOOD_DECLARE_PATH}
             className={`${primaryButtonClass} inline-flex items-center justify-center hover:bg-flood-deep max-sm:w-full`}
           >
             ประกาศเหตุการณ์น้ำท่วม
@@ -107,13 +108,7 @@ function EventGroup({
 function EventRow({ event }: { event: FloodEvent }) {
   return (
     <li className="flex gap-3 px-4 py-3">
-      {/* DESIGN.md's live dot, with its halo, beside an open event only. */}
-      {event.closedAt === undefined && (
-        <span
-          aria-hidden="true"
-          className="mt-[7px] size-[9px] shrink-0 rounded-full bg-flood shadow-[0_0_0_3px_color-mix(in_srgb,var(--color-flood)_20%,transparent)]"
-        />
-      )}
+      {event.closedAt === undefined && <LiveDot className="mt-[7px]" />}
       <div className="min-w-0 space-y-0.5">
         <h3 className="text-title font-bold break-words">{event.name}</h3>
         <p className="text-pretty break-words">{event.area}</p>

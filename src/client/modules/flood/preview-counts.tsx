@@ -48,7 +48,7 @@ export function PreviewCounts({
       {people === 0 ? (
         <p className="text-pretty">
           <DataQualityTag>ยังไม่มีคนในทะเบียนที่อยู่ในพื้นที่นี้</DataQualityTag> ไม่ได้แปลว่าไม่มีคนเสี่ยง
-          อาจยังไม่มีใครลงทะเบียน
+          อาจยังไม่ได้ขึ้นทะเบียน จึงยังไม่รู้ว่ามีบ้านที่ยังไม่ประเมินกี่หลัง
         </p>
       ) : (
         <>
@@ -56,9 +56,9 @@ export function PreviewCounts({
             <Count label="คนในทะเบียน">
               <Figure value={people} unit="คน" />
             </Count>
-            <Count label="ลงทะเบียนน้ำท่วม">
+            <Count label="อยู่ในโมดูลน้ำท่วม">
               {enrolled.people === 0 ? (
-                <DataQualityTag>ยังไม่มีการลงทะเบียน</DataQualityTag>
+                <DataQualityTag>ยังไม่มีใครอยู่</DataQualityTag>
               ) : (
                 <>
                   <Figure value={enrolled.people} unit="คน" />{' '}
@@ -67,11 +67,16 @@ export function PreviewCounts({
               )}
             </Count>
             <Count label="พึ่งพาอุปกรณ์ทางการแพทย์">
-              <Figure value={medicalDevice.dependent} unit="คน" />
+              {/* Nobody on record, while some answers are missing, is not "nobody". */}
+              {medicalDevice.dependent === 0 && medicalDevice.notRecorded > 0 ? (
+                <DataQualityTag>ยังไม่มีที่บันทึกไว้</DataQualityTag>
+              ) : (
+                <Figure value={medicalDevice.dependent} unit="คน" />
+              )}
             </Count>
           </dl>
           {/* DESIGN.md's data-quality count group: violet, dotted and outlined (Third Language Rule). */}
-          <dl className={`${countsClass} rounded-lg border border-dq-line p-3 text-dq`}>
+          <dl className={`${countsClass} rounded-xl border border-dq-line p-3 text-dq`}>
             <Count label="บ้านยังไม่ประเมิน" missing>
               <Figure value={preview.dwellingsNotAssessed} unit="หลัง" />
             </Count>

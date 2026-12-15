@@ -7,9 +7,6 @@ export const PAGE_REFUSAL: Partial<Record<string, string>> = {
   MODULE_NOT_ACTIVATED: 'โมดูลน้ำท่วมยังไม่ได้เปิดใช้',
 };
 
-/** Where an Event Coordinator declares a Flood Event. */
-export const DECLARE_PATH = '/flood/declare';
-
 /** Why the server refused a preview or a declaration, by its code. */
 export const DECLARE_REFUSAL: RefusalReasons = {
   START_IN_FUTURE: 'เวลาเริ่มเลยเวลาปัจจุบันของระบบ',

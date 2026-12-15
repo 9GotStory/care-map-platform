@@ -7,14 +7,14 @@ import type { AreaSubdistrict } from './flood-queries';
 export interface DeclareDraft {
   name: string;
   startedOn: DateDraft;
-  startedAt: string;
+  startedTime: string;
   villages: ReadonlySet<string>;
 }
 
 export const DECLARE_FIELD_LABEL = {
   name: 'ชื่อเหตุการณ์',
   startedOn: 'วันที่เริ่ม',
-  startedAt: 'เวลา',
+  startedTime: 'เวลา',
   area: 'พื้นที่',
 } as const;
 
@@ -39,7 +39,7 @@ function timeOf(text: string): string | undefined {
 export const emptyDeclaration = (now: number): DeclareDraft => ({
   name: '',
   startedOn: todayDraft(now),
-  startedAt: thaiTimeAt(now),
+  startedTime: thaiTimeAt(now),
   villages: new Set(),
 });
 
@@ -74,10 +74,11 @@ export function declarationOf(
   if (name === '') problems.push({ field: 'name', message: NOT_ENTERED });
   const day = dateOf(draft.startedOn);
   if ('problem' in day) problems.push({ field: 'startedOn', message: day.problem });
-  const time = timeOf(draft.startedAt);
+  const time = timeOf(draft.startedTime);
   if (time === undefined) {
-    const message = draft.startedAt.trim() === '' ? NOT_ENTERED : 'กรอกเป็นเวลา 24 ชั่วโมง เช่น 20:30';
-    problems.push({ field: 'startedAt', message });
+    const message =
+      draft.startedTime.trim() === '' ? NOT_ENTERED : 'กรอกเป็นเวลา 24 ชั่วโมง เช่น 20:30';
+    problems.push({ field: 'startedTime', message });
   }
   const startedAt = 'date' in day && time ? instantOf(day.date, time) : undefined;
   if ('date' in day && startedAt && Date.parse(startedAt) > now) {
@@ -85,7 +86,7 @@ export function declarationOf(
     problems.push(
       day.date > thaiCalendarDateAt(now)
         ? { field: 'startedOn', message: 'ต้องไม่เลยวันนี้' }
-        : { field: 'startedAt', message: 'ต้องไม่เลยเวลานี้' },
+        : { field: 'startedTime', message: 'ต้องไม่เลยเวลานี้' },
     );
   }
   if (area === undefined) problems.push({ field: 'area', message: 'ยังไม่ได้เลือก' });

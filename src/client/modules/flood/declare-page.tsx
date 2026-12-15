@@ -3,7 +3,8 @@ import { MAX_EVENT_NAME_LENGTH } from '@shared/schemas/flood-event';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { controlClass, focusRing, primaryButtonClass } from '@/components/shell/form-controls';
+import { FailureMessage } from '@/components/shell/failure-message';
+import { controlClass, primaryButtonClass } from '@/components/shell/form-controls';
 import { DateFields, ErrorSummary, Field, invalidControl } from '@/components/shell/form-fields';
 import { LOADING } from '@/components/shell/loading-placeholder';
 import { PageReadState } from '@/components/shell/page-read-state';
@@ -85,16 +86,14 @@ function DeclareForm({ subdistricts }: { subdistricts: readonly AreaSubdistrict[
   }, [attempts]);
 
   const area = areaOf(subdistricts, draft.villages);
-  // A preview speaks only for the area it was made of: another area asks for another.
-  const ofThisArea = JSON.stringify(preview.variables) === JSON.stringify(area);
-  const previewed = preview.isSuccess && ofThisArea ? preview.data : undefined;
+  const previewed = preview.data;
 
   // What would be declared as the form stands, restated beside the button that declares it;
   // whether the start is too late is asked of the clock only when a button is pressed.
-  const current = declarationOf(draft, area, Infinity);
+  const standing = declarationOf(draft, area, Infinity);
 
   const change = (changed: Partial<DeclareDraft>) => {
-    setDraft((current) => ({ ...current, ...changed }));
+    setDraft((before) => ({ ...before, ...changed }));
     // What was wrong is said again on the next try, never of what is being corrected.
     setProblems([]);
   };
@@ -113,7 +112,7 @@ function DeclareForm({ subdistricts }: { subdistricts: readonly AreaSubdistrict[
     if ('problems' in checked) return stopAt(checked.problems);
     setProblems([]);
     if (previewed) declare.mutate(checked.declaration);
-    else if (!preview.isPending) preview.mutate(checked.declaration.area);
+    else preview.mutate(checked.declaration.area);
   };
 
   return (
@@ -151,9 +150,9 @@ function DeclareForm({ subdistricts }: { subdistricts: readonly AreaSubdistrict[
         {/* Beside the date, level with its fields, which have a second line of labels. */}
         <div className="sm:pt-6">
           <Field
-            id={fieldId('startedAt')}
-            label={DECLARE_FIELD_LABEL.startedAt}
-            error={errorOf('startedAt')}
+            id={fieldId('startedTime')}
+            label={DECLARE_FIELD_LABEL.startedTime}
+            error={errorOf('startedTime')}
             narrow
           >
             {(control) => (
@@ -164,8 +163,8 @@ function DeclareForm({ subdistricts }: { subdistricts: readonly AreaSubdistrict[
                   autoComplete="off"
                   maxLength={5}
                   className={`${controlClass} ${invalidControl} w-20 tabular-nums`}
-                  value={draft.startedAt}
-                  onChange={(event) => change({ startedAt: event.target.value })}
+                  value={draft.startedTime}
+                  onChange={(event) => change({ startedTime: event.target.value })}
                 />
                 <span aria-hidden="true" className="text-mute">
                   น.
@@ -180,17 +179,19 @@ function DeclareForm({ subdistricts }: { subdistricts: readonly AreaSubdistrict[
         subdistricts={subdistricts}
         chosen={draft.villages}
         error={errorOf('area')}
-        onChange={(villages) => change({ villages })}
+        onChange={(villages) => {
+          change({ villages });
+          // A preview, even one still on its way, speaks only for the area it was asked of.
+          preview.reset();
+        }}
       />
       {previewed && (
         <PreviewCounts
           preview={previewed}
-          declaration={'declaration' in current ? current.declaration : undefined}
+          declaration={'declaration' in standing ? standing.declaration : undefined}
         />
       )}
-      {preview.isError && ofThisArea && (
-        <PreviewFailure key={preview.submittedAt} failure={preview.error} />
-      )}
+      {preview.isError && <PreviewFailure key={preview.submittedAt} failure={preview.error} />}
       {problems.length > 0 && (
         <ErrorSummary
           ref={summary}
@@ -215,7 +216,12 @@ function DeclareForm({ subdistricts }: { subdistricts: readonly AreaSubdistrict[
             className={`${primaryButtonClass} max-sm:w-full`}
           />
         ) : (
-          <PreviewButton reading={preview.isPending && ofThisArea} />
+          <SaveButton
+            label="ดูตัวอย่างพื้นที่"
+            saving={preview.isPending}
+            busyLabel={LOADING}
+            className={`${primaryButtonClass} max-sm:w-full`}
+          />
         )}
         <Link to={FLOOD_SECTION_PATH} className={`${smallLinkClass} justify-center`}>
           ยกเลิก
@@ -225,40 +231,9 @@ function DeclareForm({ subdistricts }: { subdistricts: readonly AreaSubdistrict[
   );
 }
 
-function PreviewButton({ reading }: { reading: boolean }) {
-  return (
-    <button
-      type="submit"
-      aria-disabled={reading}
-      aria-busy={reading}
-      onClick={(event) => {
-        if (reading) event.preventDefault();
-      }}
-      className={`${primaryButtonClass} max-sm:w-full aria-disabled:cursor-not-allowed aria-disabled:border-rule aria-disabled:bg-card aria-disabled:text-mute aria-disabled:hover:bg-card`}
-    >
-      {reading ? LOADING : 'ดูตัวอย่างพื้นที่'}
-    </button>
-  );
-}
-
 /** A preview that could not be made. Nothing was to be saved, so it is in ink, not red. */
 function PreviewFailure({ failure }: { failure: unknown }) {
   const outcome = saveOutcomeOf(failure, reasonsFor(failure));
-  const message = useRef<HTMLDivElement>(null);
-  // As SaveFailure does: the message takes the focus, so it is read once and on screen.
-  useEffect(() => message.current?.focus(), []);
-  return (
-    <div
-      ref={message}
-      role="group"
-      aria-labelledby="preview-failure"
-      tabIndex={-1}
-      className={`max-w-xl scroll-my-6 rounded-[8px] border-[1.5px] border-ink bg-card p-4 text-ink ${focusRing}`}
-    >
-      <p id="preview-failure" className="text-title font-bold">
-        ดูตัวอย่างพื้นที่ไม่ได้
-      </p>
-      <p>{outcome.saved === 'no' ? outcome.reason : 'ไม่ได้รับคำตอบจากระบบ ลองอีกครั้ง'}</p>
-    </div>
-  );
+  const why = outcome.saved === 'no' ? outcome.reason : 'ไม่ได้รับคำตอบจากระบบ ลองอีกครั้ง';
+  return <FailureMessage tone="ink" what="ดูตัวอย่างพื้นที่ไม่ได้" details={[why]} />;
 }

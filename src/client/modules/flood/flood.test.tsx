@@ -120,8 +120,11 @@ describe('The Flood section', () => {
     );
   });
 
-  it('shows Service Unit Staff the events with no declare control', async () => {
-    serve(UNIT, { [`GET ${EVENTS}`]: events({ open: [OPEN] }) });
+  it.each([
+    ['Service Unit Staff', UNIT],
+    ['District Health Office Staff who are no Event Coordinator', DHO],
+  ])('shows %s the events with no declare control', async (_label, session) => {
+    serve(session, { [`GET ${EVENTS}`]: events({ open: [OPEN] }) });
     renderAt('/flood');
     await screen.findByRole('region', { name: 'เปิดอยู่' });
     expect(screen.queryByRole('link', { name: 'ประกาศเหตุการณ์น้ำท่วม' })).toBeNull();
@@ -227,7 +230,7 @@ describe('declaring a Flood Event', () => {
     const seen = await counts();
     expect(seen).toHaveTextContent(PREVIEW.area);
     expect(seen).toHaveTextContent(/คนในทะเบียน 1,014 คน/);
-    expect(seen).toHaveTextContent(/ลงทะเบียนน้ำท่วม 4 คน 3 หลัง/);
+    expect(seen).toHaveTextContent(/อยู่ในโมดูลน้ำท่วม 4 คน 3 หลัง/);
     expect(seen).toHaveTextContent(/บ้านยังไม่ประเมิน 12 หลัง/);
     expect(seen).toHaveTextContent(/ไม่มีหน่วยรับผิดชอบ 2 คน/);
     expect(seen).toHaveTextContent(/พึ่งพาอุปกรณ์ทางการแพทย์ 3 คน/);
@@ -245,8 +248,8 @@ describe('declaring a Flood Event', () => {
     ]);
   });
 
-  it('asks for a new preview once the area changes', async () => {
-    serve(DHO, answers());
+  it('asks for a new preview once the area changes, and again when it is changed back', async () => {
+    const sent = serve(DHO, answers());
     const user = userEvent.setup();
     renderAt('/flood/declare');
     await typeName(user);
@@ -255,11 +258,59 @@ describe('declaring a Flood Event', () => {
     await confirm();
 
     await user.click(await whole('สมมติสอง'));
-
     expect(screen.queryByRole('button', { name: 'ยืนยันประกาศ' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'ในพื้นที่นี้' })).toBeNull();
-    expect(await previewButton()).toBeVisible();
+    // The counts of a while ago are not the counts of now, even of the same area.
+    await user.click(await whole('สมมติสอง'));
+    expect(screen.queryByRole('button', { name: 'ยืนยันประกาศ' })).toBeNull();
+
+    await user.click(await whole('สมมติสอง'));
+    await user.click(await previewButton());
+    await user.click(await confirm());
+    await screen.findByText('ประกาศ “น้ำท่วมสมมติ” แล้ว');
+    const both = { subdistrictCodes: ['990101', '990102'], villageCodes: [] };
+    expect(sent.slice(1)).toMatchObject([{ body: both }, { body: { area: both } }]);
   });
+
+  it('previews the new area at once when the area changes while a preview is on its way', async () => {
+    const waiting: ((answer: Response) => void)[] = [];
+    const onItsWay = () => new Promise<Response>((resolve) => waiting.push(resolve));
+    serve(DHO, answers({ [`POST ${EVENTS}/preview`]: onItsWay }));
+    const user = userEvent.setup();
+    renderAt('/flood/declare');
+    await typeName(user);
+    await user.click(await whole('สมมติหนึ่ง'));
+    await user.click(await previewButton());
+    await waitFor(() => expect(waiting).toHaveLength(1));
+
+    await user.click(await whole('สมมติสอง'));
+    await user.click(await previewButton());
+    await waitFor(() => expect(waiting).toHaveLength(2));
+
+    // The later answer is the one shown, whichever arrives last.
+    waiting[1]?.(Response.json({ ...PREVIEW, people: 77 }));
+    expect(await counts()).toHaveTextContent('คนในทะเบียน 77 คน');
+    waiting[0]?.(Response.json({ ...PREVIEW, people: 11 }));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(await counts()).toHaveTextContent('คนในทะเบียน 77 คน');
+  });
+
+  it.each([
+    ['some devices are not recorded', 5, /พึ่งพาอุปกรณ์ทางการแพทย์ ยังไม่มีที่บันทึกไว้/],
+    ['every answer is recorded', 0, /พึ่งพาอุปกรณ์ทางการแพทย์ 0 คน/],
+  ])(
+    'counts nobody dependent on a device as it is known: %s',
+    async (_label, notRecorded, said) => {
+      const answer = { ...PREVIEW, medicalDevice: { dependent: 0, notRecorded } };
+      serve(DHO, answers({ [`POST ${EVENTS}/preview`]: () => Response.json(answer) }));
+      const user = userEvent.setup();
+      renderAt('/flood/declare');
+      await typeName(user);
+      await user.click(await whole('สมมติหนึ่ง'));
+      await user.click(await previewButton());
+      expect(await counts()).toHaveTextContent(said);
+    },
+  );
 
   it('never lets an area with nobody registered, or nobody enrolled, read as nobody at risk', async () => {
     let answer: object = NOBODY;
@@ -273,13 +324,14 @@ describe('declaring a Flood Event', () => {
     const empty = await counts();
     expect(empty).toHaveTextContent('ยังไม่มีคนในทะเบียนที่อยู่ในพื้นที่นี้');
     expect(empty).toHaveTextContent('ไม่ได้แปลว่าไม่มีคนเสี่ยง');
+    expect(empty).toHaveTextContent('จึงยังไม่รู้ว่ามีบ้านที่ยังไม่ประเมินกี่หลัง');
     expect(empty).not.toHaveTextContent(/\b0\b/);
 
     answer = { ...PREVIEW, enrolled: { people: 0, dwellings: 0 } };
     await user.click(await whole('สมมติสอง'));
     await user.click(await previewButton());
     const none = await counts();
-    expect(none).toHaveTextContent('ยังไม่มีการลงทะเบียน');
+    expect(none).toHaveTextContent('อยู่ในโมดูลน้ำท่วม ยังไม่มีใครอยู่');
     expect(none).toHaveTextContent(/บ้านยังไม่ประเมิน 12 หลัง/);
   });
 
@@ -302,6 +354,17 @@ describe('declaring a Flood Event', () => {
     expect(summary).toHaveTextContent('ชื่อเหตุการณ์: ยังไม่ได้กรอก');
     expect(summary).toHaveTextContent('พื้นที่: ยังไม่ได้เลือก');
     expect(sent).toEqual([]);
+  });
+
+  it('leads from a missing area to the first subdistrict that can be chosen', async () => {
+    const [one, two, withoutVillages] = OPTIONS.subdistricts;
+    const reordered = { subdistricts: [withoutVillages, one, two] };
+    serve(DHO, answers({ [`GET ${EVENTS}/area-options`]: () => Response.json(reordered) }));
+    const user = userEvent.setup();
+    renderAt('/flood/declare');
+    await user.click(await previewButton());
+    await user.click(await screen.findByRole('link', { name: /พื้นที่: ยังไม่ได้เลือก/ }));
+    expect(await whole('สมมติหนึ่ง')).toHaveFocus();
   });
 
   it('declares only from its button: Enter in a field after the preview sends nothing', async () => {
@@ -345,6 +408,14 @@ describe('declaring a Flood Event', () => {
 
     const day = screen.getByLabelText('วัน');
     await user.clear(day);
+    await user.type(day, '16');
+    await user.clear(time);
+    await user.type(time, '00:05');
+    await user.click(await previewButton());
+    expect(await screen.findByRole('alert')).toHaveTextContent('วันที่เริ่ม: ต้องไม่เลยวันนี้');
+    expect(sent).toEqual([]);
+
+    await user.clear(day);
     await user.type(day, '14');
     // As Thai staff write it, or without any mark from a number pad.
     await user.clear(time);
@@ -367,7 +438,26 @@ describe('declaring a Flood Event', () => {
     const refused = await screen.findByRole('group', { name: 'ดูตัวอย่างพื้นที่ไม่ได้' });
     expect(refused).toHaveTextContent('พื้นที่ทับกับเหตุการณ์ที่เปิดอยู่ “น้ำท่วมแรก” เอาหมู่บ้านที่ซ้ำออกก่อน');
     expect(refused).toHaveFocus();
+    expect(refused).toHaveAccessibleDescription(/“น้ำท่วมแรก”/);
     expect(screen.queryByRole('button', { name: 'ยืนยันประกาศ' })).toBeNull();
+  });
+
+  it('can ask again for a preview that got no answer', async () => {
+    let answer: Answer = () => Promise.reject(new TypeError('network'));
+    serve(DHO, answers({ [`POST ${EVENTS}/preview`]: () => answer() }));
+    const user = userEvent.setup();
+    renderAt('/flood/declare');
+    await typeName(user);
+    await user.click(await whole('สมมติหนึ่ง'));
+    await user.click(await previewButton());
+    expect(await screen.findByRole('group', { name: 'ดูตัวอย่างพื้นที่ไม่ได้' })).toHaveTextContent(
+      'ไม่ได้รับคำตอบจากระบบ ลองอีกครั้ง',
+    );
+
+    answer = () => Response.json(PREVIEW);
+    await user.click(await previewButton());
+    expect(await confirm()).toBeVisible();
+    expect(screen.queryByRole('group', { name: 'ดูตัวอย่างพื้นที่ไม่ได้' })).toBeNull();
   });
 
   it.each([
@@ -377,21 +467,59 @@ describe('declaring a Flood Event', () => {
       'พื้นที่ทับกับเหตุการณ์ที่เปิดอยู่ “น้ำท่วมแรก”',
     ],
     ['an Audit Log that is down', failure(503, 'AUDIT_UNAVAILABLE'), 'ระบบบันทึกการตรวจสอบไม่พร้อม'],
-  ])('keeps everything entered when the declaration fails: %s', async (_label, answer, reason) => {
-    serve(DHO, answers({ [`POST ${EVENTS}`]: answer }));
+    [
+      'a start the server finds too late',
+      failure(422, 'START_IN_FUTURE'),
+      'เวลาเริ่มเลยเวลาปัจจุบันของระบบ',
+    ],
+    [
+      'no answer',
+      () => Promise.reject(new TypeError('network')),
+      'ไม่ได้รับคำตอบจากระบบ',
+      'ยังไม่แน่ใจว่าบันทึกแล้ว',
+    ],
+  ])(
+    'keeps everything entered when the declaration fails: %s',
+    async (_label, answer, reason, title = 'ยังไม่ได้บันทึก') => {
+      serve(DHO, answers({ [`POST ${EVENTS}`]: answer }));
+      const user = userEvent.setup();
+      renderAt('/flood/declare');
+      await typeName(user);
+      const time = screen.getByLabelText('เวลา');
+      await user.clear(time);
+      await user.type(time, '07:30');
+      await user.click(await whole('สมมติหนึ่ง'));
+      await user.click(await previewButton());
+      await user.click(await confirm());
+
+      const failed = await screen.findByRole('group', { name: title });
+      expect(failed).toHaveTextContent(reason);
+      await waitFor(() => expect(failed).toHaveFocus());
+      expect(screen.getByLabelText('ชื่อเหตุการณ์')).toHaveValue('น้ำท่วมสมมติ');
+      expect(screen.getByLabelText('วัน')).toHaveValue('15');
+      expect(time).toHaveValue('07:30');
+      expect(await whole('สมมติหนึ่ง')).toBeChecked();
+      expect(await confirm()).toBeVisible();
+    },
+  );
+
+  it('can be left without declaring', async () => {
+    serve(DHO, answers());
     const user = userEvent.setup();
     renderAt('/flood/declare');
-    await typeName(user);
-    await user.click(await whole('สมมติหนึ่ง'));
-    await user.click(await previewButton());
-    await user.click(await confirm());
+    await user.click(await screen.findByRole('link', { name: 'ยกเลิก' }));
+    expect(await screen.findByRole('region', { name: 'เปิดอยู่' })).toBeVisible();
+  });
 
-    const failed = await screen.findByRole('group', { name: 'ยังไม่ได้บันทึก' });
-    expect(failed).toHaveTextContent(reason);
-    await waitFor(() => expect(failed).toHaveFocus());
-    expect(screen.getByLabelText('ชื่อเหตุการณ์')).toHaveValue('น้ำท่วมสมมติ');
-    expect(await whole('สมมติหนึ่ง')).toBeChecked();
-    expect(await confirm()).toBeVisible();
+  it.each([
+    ['Service Unit Staff', UNIT],
+    ['anyone while the Module is not Activated', me('district_health_office_staff', ['registry'])],
+  ])('is no page for %s', async (_label, session) => {
+    serve(session, answers());
+    renderAt('/flood/declare');
+    await screen.findByRole('navigation');
+    expect(screen.queryByRole('heading', { name: 'ประกาศเหตุการณ์น้ำท่วม' })).toBeNull();
+    expect(screen.queryByLabelText('ชื่อเหตุการณ์')).toBeNull();
   });
 
   it('opens no form for an account the server refuses', async () => {

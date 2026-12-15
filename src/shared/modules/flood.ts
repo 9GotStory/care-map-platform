@@ -18,3 +18,6 @@ export const FLOOD_EVENT_DECLARED = { eventType: 'flood.event-declared', schemaV
 
 /** The Flood section in the shell: where the open-event strip leads (information architecture §6). */
 export const FLOOD_SECTION_PATH = '/flood';
+
+/** Where an Event Coordinator declares a Flood Event. */
+export const FLOOD_DECLARE_PATH = `${FLOOD_SECTION_PATH}/declare`;

@@ -1,8 +1,7 @@
-import { FLOOD_MODULE, FLOOD_SECTION_PATH } from '@shared/modules/flood';
+import { FLOOD_DECLARE_PATH, FLOOD_MODULE, FLOOD_SECTION_PATH } from '@shared/modules/flood';
 import type { Role } from '@shared/schemas/access';
 import type { FrontendModuleManifest } from '../manifest';
 import { DeclarePage } from './declare-page';
-import { DECLARE_PATH } from './flood-labels';
 import { FloodPage } from './flood-page';
 
 /** Who works with Flood Events: the staff who work with people (information architecture §1). */
@@ -15,7 +14,7 @@ export const floodFrontend: FrontendModuleManifest = {
   routes: [
     { path: FLOOD_SECTION_PATH, element: <FloodPage />, roles: RESPONDERS },
     // The server lets only an Event Coordinator further; the role is what the shell can tell.
-    { path: DECLARE_PATH, element: <DeclarePage />, roles: ['district_health_office_staff'] },
+    { path: FLOOD_DECLARE_PATH, element: <DeclarePage />, roles: ['district_health_office_staff'] },
   ],
   homeTiles: [],
   personPageSections: [],
