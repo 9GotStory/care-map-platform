@@ -85,7 +85,10 @@ const PERSON = {
     totalScore: 3,
     carriedOutOn: '2026-12-12',
   },
-  memberships: { current: [{ vulnerabilityGroup: 'bed_bound', since: '2026-12-12' }], earlier: [] },
+  memberships: {
+    current: [{ vulnerabilityGroup: 'bed_bound', since: '2026-12-12', recorded: RECORDED }],
+    earlier: [],
+  },
   adlHistory: [],
   dwelling: {
     handle: 'dwelling-one',
@@ -101,6 +104,7 @@ const PERSON = {
     identity: RECORDED,
     nationalId: RECORDED,
     dwelling: RECORDED,
+    residence: RECORDED,
     health: RECORDED,
     responsibleUnit: RECORDED,
   },
@@ -597,18 +601,20 @@ describe('the history of the Primary Responsible Unit (Spec #4 story 99)', () =>
     const care = await screen.findByRole('region', { name: 'หน่วยรับผิดชอบ' });
     expect(
       within(care).getByText(
-        'ตั้งแต่ 14 ธ.ค. 2569 · โดย สมชาย สาธารณสุขอำเภอ ทดสอบ · เหตุผล: โทรสอบถาม รพ.สต. แล้ว ยืนยันว่าดูแลอยู่',
+        'ตั้งแต่ 14 ธ.ค. 2569 · กำหนดโดย สมชาย สาธารณสุขอำเภอ ทดสอบ · เหตุผล: โทรสอบถาม รพ.สต. แล้ว ยืนยันว่าดูแลอยู่',
       ),
     ).toBeVisible();
     await userEvent.click(within(care).getByText('ประวัติหน่วยรับผิดชอบ (1)'));
     expect(within(care).getByText('ยังไม่มีหน่วยรับผิดชอบ')).toBeVisible();
-    expect(within(care).getByText('13 ธ.ค. 2569 – 14 ธ.ค. 2569 · โดย สมศรี ทดสอบ')).toBeVisible();
+    expect(
+      within(care).getByText('13 ธ.ค. 2569 – 14 ธ.ค. 2569 · กำหนดโดย สมศรี ทดสอบ'),
+    ).toBeVisible();
   });
 });
 
 describe('the Primary Responsible Unit with no assignment behind it', () => {
-  // Characterization: a registration states no reason, so no assignment line is drawn.
-  it('shows only the unit for a Person registered to it, with no assignment or earlier period', async () => {
+  // Characterization: a registration states no reason, so the line says since when and by whom only.
+  it('shows a Person registered to the unit with since when, and no reason or earlier period', async () => {
     serve(UNIT_STAFF_ME);
     renderAt('/person#handle-one');
 
@@ -865,9 +871,7 @@ describe('a Relocation (#17)', () => {
     // The keyboard and the view go to what was saved, wherever the form was scrolled to.
     expect(notice).toHaveFocus();
     // The matcher's text is compared with the page's text after its no-break spaces collapse.
-    expect(
-      screen.getByText('อยู่ที่นี่ตั้งแต่ 13 ธ.ค. 2569 · บันทึก 13 ธ.ค. 2569 โดย สมศรี ทดสอบ'),
-    ).toBeVisible();
+    expect(screen.getByText(/^อยู่ที่นี่ตั้งแต่ 13 ธ.ค. 2569/)).toBeVisible();
     expect(calls.find((call) => call.method === 'POST')).toMatchObject({
       path: RELOCATION_PATH,
       body: {

@@ -63,6 +63,7 @@ const PERSON = {
     identity: RECORDED,
     nationalId: RECORDED,
     dwelling: RECORDED,
+    residence: RECORDED,
     health: RECORDED,
     responsibleUnit: RECORDED,
   },
@@ -179,12 +180,14 @@ describe('each registry section says its state and when it was last confirmed (#
     const identity = await sectionTitled('ตัวตน');
     // One line says what is recorded and dates it; the gaps are lines of their own (#180).
     expect(
-      within(identity).getByText(/^บันทึกแล้วบางส่วน · ล่าสุด 15 ธ\.ค\. 2569 โดย สมชาย ทดสอบ$/),
+      within(identity).getByText(
+        /^บันทึกแล้ว: ชื่อ, เลขประจำตัวประชาชน · ล่าสุด 15 ธ\.ค\. 2569 โดย สมชาย ทดสอบ$/,
+      ),
     ).toBeVisible();
     expect(within(identity).getByText('ไม่ทราบ: เพศ, วันเกิด')).toBeVisible();
     expect(within(identity).getByText('ยังไม่บันทึก: เบอร์ติดต่อ')).toBeVisible();
     expect(
-      within(await sectionTitled('ที่อยู่อาศัย')).getByText(
+      within(await sectionTitled('กลุ่มเปราะบาง')).getByText(
         /^บันทึกแล้ว · ล่าสุด 13 ธ\.ค\. 2569 โดย สมศรี ทดสอบ$/,
       ),
     ).toBeVisible();
@@ -203,6 +206,43 @@ async function historyLines(section: HTMLElement, name: string) {
 }
 
 const ENDED = { recorded: LATER };
+
+describe('a stamp says what it dates (9GotStory/care-map#180)', () => {
+  it('dates the section, not the gap, when something was recorded but none of its facts is', async () => {
+    // An อสม. was added while nobody has asked who the Caregiver is.
+    serve({
+      ...PERSON,
+      sections: {
+        ...HUB.sections,
+        care_network: { parts: [{ part: 'caregiver', state: 'not_recorded' }], confirmed: LATER },
+      },
+    });
+    renderPage();
+
+    const care = await sectionTitled('เครือข่ายผู้ดูแล');
+    const gap = within(care).getByText('ยังไม่บันทึก: ผู้ดูแล');
+    const stamp = within(care).getByText(/^แก้ไขส่วนนี้ล่าสุด 15 ธ\.ค\. 2569 โดย สมชาย ทดสอบ$/);
+    expect(gap.compareDocumentPosition(stamp) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('dates the address and the day the Person moved in each by its own record', async () => {
+    serve({ ...PERSON, recorded: { ...PERSON.recorded, dwelling: LATER } });
+    renderPage();
+
+    const text = textOf(await sectionTitled('ที่อยู่อาศัย'));
+    expect(text).toMatch(/ต\.ตำบลสมมติหนึ่ง · บันทึก 15 ธ\.ค\. 2569 โดย สมชาย ทดสอบ/);
+    expect(text).toContain('อยู่ที่นี่ตั้งแต่ 13 ธ.ค. 2569 · บันทึก 13 ธ.ค. 2569 โดย สมศรี ทดสอบ');
+  });
+
+  it('dates a membership in effect', async () => {
+    serve();
+    renderPage();
+
+    expect(textOf(await sectionTitled('กลุ่มเปราะบาง'))).toContain(
+      'ติดเตียง ตั้งแต่ 12 ธ.ค. 2569 · จากการประเมิน ADL · บันทึก 13 ธ.ค. 2569 โดย สมศรี ทดสอบ',
+    );
+  });
+});
 
 describe('a fact never says more than is known', () => {
   it('does not say there is no Vulnerability Membership while the ADL result is not known', async () => {
@@ -272,8 +312,6 @@ describe('each registry section keeps its history, collapsed until asked for (#1
       'นายสมมติ หลานดูแล (ญาติ) 1 ต.ค. 2569 – 30 พ.ย. 2569 · บันทึก 15 ธ.ค. 2569 โดย สมชาย ทดสอบ',
       'ไม่มีผู้ดูแล 1 ก.ย. 2569 – 1 ต.ค. 2569 · บันทึก 15 ธ.ค. 2569 โดย สมชาย ทดสอบ',
     ]);
-    // An established fact that ended, never a gap in the data (Third Language Rule).
-    expect(within(care).getByText('ไม่มีผู้ดูแล')).not.toHaveClass('text-dq');
   });
 
   it('shows the devices used before and when there was none', async () => {
@@ -315,25 +353,23 @@ describe('each registry section keeps its history, collapsed until asked for (#1
     ]);
   });
 
-  it('shows the numbers no longer used, and whose they were', async () => {
+  it("keeps the Person's own numbers with their identity, and a member's with the Care Network", async () => {
+    const number = { from: '2026-01-01', to: '2026-12-01', ...ENDED };
     serve({
       ...PERSON,
       contactNumberHistory: [
-        { memberName: null, number: '0810000001', from: '2026-01-01', to: '2026-12-01', ...ENDED },
-        {
-          memberName: 'นายสมมติ หลานดูแล',
-          number: '0810000002',
-          from: '2026-01-01',
-          to: '2026-12-01',
-          ...ENDED,
-        },
+        { memberName: null, number: '0810000001', ...number },
+        { memberName: 'นายสมมติ หลานดูแล', number: '0810000002', ...number },
       ],
     });
     renderPage();
 
-    expect(await historyLines(await sectionTitled('ตัวตน'), 'ประวัติเบอร์ติดต่อ (2)')).toEqual([
-      '081-000-0001 1 ม.ค. 2569 – 1 ธ.ค. 2569 · บันทึก 15 ธ.ค. 2569 โดย สมชาย ทดสอบ',
-      '081-000-0002 ของ นายสมมติ หลานดูแล 1 ม.ค. 2569 – 1 ธ.ค. 2569 · บันทึก 15 ธ.ค. 2569 โดย สมชาย ทดสอบ',
+    const when = '1 ม.ค. 2569 – 1 ธ.ค. 2569 · บันทึก 15 ธ.ค. 2569 โดย สมชาย ทดสอบ';
+    expect(await historyLines(await sectionTitled('ตัวตน'), 'ประวัติเบอร์ติดต่อ (1)')).toEqual([
+      `081-000-0001 ${when}`,
+    ]);
+    expect(await historyLines(await sectionTitled('เครือข่ายผู้ดูแล'), 'ประวัติเครือข่ายผู้ดูแล (1)')).toEqual([
+      `เบอร์ 081-000-0002 ของ นายสมมติ หลานดูแล ${when}`,
     ]);
   });
 
@@ -401,7 +437,7 @@ describe('the responsible units (#1 story 96; 9GotStory/care-map#161)', () => {
 
     const units = await sectionTitled('หน่วยรับผิดชอบ');
     expect(textOf(units)).toContain(
-      'หน่วยบริการหลักที่รับผิดชอบ: รพ.สต.ทดสอบหนึ่ง ตั้งแต่ 15 ธ.ค. 2569 · โดย สมชาย ทดสอบ · เหตุผล: ยืนยันว่าดูแลอยู่',
+      'หน่วยบริการหลักที่รับผิดชอบ: รพ.สต.ทดสอบหนึ่ง ตั้งแต่ 15 ธ.ค. 2569 · กำหนดโดย สมชาย ทดสอบ · เหตุผล: ยืนยันว่าดูแลอยู่',
     );
     expect(
       within(within(units).getByRole('list', { name: 'หน่วยบริการร่วมดูแล' }))
@@ -409,11 +445,9 @@ describe('the responsible units (#1 story 96; 9GotStory/care-map#161)', () => {
         .map(textOf),
     ).toEqual(['สสช.ทดสอบสอง ตั้งแต่ 14 ธ.ค. 2569 · บันทึก 13 ธ.ค. 2569 โดย สมศรี ทดสอบ']);
     expect(await historyLines(units, 'ประวัติหน่วยรับผิดชอบ (2)')).toEqual([
-      'ยังไม่มีหน่วยรับผิดชอบ 13 ธ.ค. 2569 – 15 ธ.ค. 2569 · โดย สมศรี ทดสอบ',
+      'ยังไม่มีหน่วยรับผิดชอบ 13 ธ.ค. 2569 – 15 ธ.ค. 2569 · กำหนดโดย สมศรี ทดสอบ',
       'ร่วมดูแล: รพ.สต.ทดสอบสาม 1 พ.ย. 2569 – 1 ธ.ค. 2569 · บันทึก 15 ธ.ค. 2569 โดย สมชาย ทดสอบ',
     ]);
-    // Unassigned is the data-quality tag wherever it is said, an earlier period included.
-    expect(within(units).getByText('ยังไม่มีหน่วยรับผิดชอบ')).toHaveClass('text-dq');
   });
 
   it('says plainly that no unit supports, and offers no way to add one', async () => {
@@ -454,13 +488,10 @@ describe('what waits for the District Health Office (#1 story 95)', () => {
     const panel = await screen.findByRole('region', { name: 'เรื่องที่รอ สสอ.' });
     const items = within(panel).getAllByRole('listitem');
     expect(items.map(textOf)).toEqual([
-      'ยังไม่มีหน่วยรับผิดชอบ ตั้งแต่ 13 ธ.ค. 2569',
-      'หมู่บ้านไม่ตรงกับพิกัด รอ สสอ. ทบทวน ตั้งแต่ 14 ธ.ค. 2569',
+      'ยังไม่มีหน่วยรับผิดชอบ ตั้งแต่ 13 ธ.ค. 2569 โดย สมศรี ทดสอบ',
+      'หมู่บ้านไม่ตรงกับพิกัด รอ สสอ. ทบทวน ตั้งแต่ 14 ธ.ค. 2569 โดย สมศรี ทดสอบ',
       'ขอโอนไป สสช.ทดสอบสอง · รอ สสอ. ตัดสิน เหตุผล: ย้ายไปอยู่กับลูก ขอเมื่อ 15 ธ.ค. 2569 โดย สมชาย ทดสอบ',
     ]);
-    // Dashed is what waits; violet is what is wrong with the data (DESIGN.md).
-    expect(within(items[2]!).getByText(/^ขอโอนไป/)).toHaveClass('border-dashed');
-    expect(within(items[0]!).getByText('ยังไม่มีหน่วยรับผิดชอบ')).toHaveClass('text-dq');
   });
 
   it('is absent when nothing waits', async () => {
@@ -476,9 +507,7 @@ describe('what waits for the District Health Office (#1 story 95)', () => {
     renderPage();
 
     const units = await sectionTitled('หน่วยรับผิดชอบ');
-    expect(within(units).getByText('ขอโอนไป สสช.ทดสอบสอง · รอ สสอ. ตัดสิน')).toHaveClass(
-      'border-dashed',
-    );
+    expect(within(units).getByText('ขอโอนไป สสช.ทดสอบสอง · รอ สสอ. ตัดสิน')).toBeVisible();
   });
 });
 

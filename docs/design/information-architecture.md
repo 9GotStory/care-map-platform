@@ -58,7 +58,7 @@ A section the user has no permission for is not shown at all (ADR-0009).
    - vulnerability memberships;
    - responsible units.
 3. **One section for each `Module` the person is enrolled in.** Examples: the Flood evacuation plan and status, and the PM2.5 follow-up history.
-4. **History.**
+4. **History**, collapsed with its count inside the section it belongs to (Product Owner, with #20).
 
 Every section shows whether its data is recorded, not recorded or unknown, and when it was last confirmed. A new module adds a section without changing the page's structure (ADR-0013). A `Transfer` request starts from this page, and the District Health Office decides it in its work queues.
 

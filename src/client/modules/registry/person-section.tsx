@@ -36,9 +36,9 @@ export function Section({
 }
 
 /**
- * What the section holds. The stamp shares its line with "recorded", and what is not
- * recorded or not known follows on lines of its own, so the stamp never seems to date
- * a gap (9GotStory/care-map#180).
+ * What the section holds, part by part. The stamp shares its line with what is recorded.
+ * With nothing recorded, it follows the gaps and says it dates a change to the section,
+ * such as a Caregiver ended, so it never seems to date a gap (9GotStory/care-map#180).
  */
 function StateLines({ state }: { state: SectionState }) {
   const labels = (wanted: PartState) =>
@@ -46,16 +46,23 @@ function StateLines({ state }: { state: SectionState }) {
       .filter((part) => part.state === wanted)
       .map(({ part }) => SECTION_PART_LABEL[part])
       .join(', ');
-  const recorded = state.parts.filter((part) => part.state === 'recorded').length;
-  const said = [
-    recorded === state.parts.length ? 'บันทึกแล้ว' : recorded > 0 ? 'บันทึกแล้วบางส่วน' : undefined,
-    state.confirmed && `ล่าสุด ${stampText(state.confirmed)}`,
-  ].filter(Boolean);
+  const recorded = labels('recorded');
   const unknown = labels('unknown');
   const notRecorded = labels('not_recorded');
+  const stamp = state.confirmed && stampText(state.confirmed);
   return (
     <div className="space-y-0.5 pb-1 text-label font-medium tabular-nums">
-      {said.length > 0 && <p className="text-mute">{said.join(' · ')}</p>}
+      {recorded && (
+        <p className="text-mute">
+          {[
+            // The recorded parts are named only where others are not.
+            unknown || notRecorded ? `บันทึกแล้ว: ${recorded}` : 'บันทึกแล้ว',
+            stamp && `ล่าสุด ${stamp}`,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </p>
+      )}
       {unknown && (
         <p>
           <NotRecorded>ไม่ทราบ: {unknown}</NotRecorded>
@@ -66,6 +73,7 @@ function StateLines({ state }: { state: SectionState }) {
           <NotRecorded>ยังไม่บันทึก: {notRecorded}</NotRecorded>
         </p>
       )}
+      {!recorded && stamp && <p className="text-mute">แก้ไขส่วนนี้ล่าสุด {stamp}</p>}
     </div>
   );
 }

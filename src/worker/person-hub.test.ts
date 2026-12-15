@@ -101,6 +101,7 @@ interface OpenItem {
 }
 interface PersonPage {
   openItems: OpenItem[];
+  recorded: Record<string, Stamp | null>;
   canRequestTransfer: boolean;
   supportingUnits: unknown;
   caregivers: { handle: string; name: string; contactNumbers: { handle: string }[] }[];
@@ -622,6 +623,18 @@ describe('each registry section shows its history (#1 story 93; 9GotStory/care-m
       at(now),
     );
   }
+
+  it('says who recorded that the Person lives there apart from who recorded the address', async () => {
+    const handle = await register('นางทดสอบ แก้ที่อยู่ภายหลัง', {
+      dwelling: { houseNumber: '60', villageCode: VILLAGE },
+    });
+    expect((await correctDwelling(handle, '60/1', LATER)).status).toBe(200);
+
+    expect((await personPage(handle)).recorded).toMatchObject({
+      residence: { at: new Date(NOW).toISOString(), by: BY_UNIT_A },
+      dwelling: { at: new Date(LATER).toISOString(), by: BY_UNIT_A },
+    });
+  });
 
   it('keeps what a Dwelling Correction replaced after the Person moves on, and none made before they moved in', async () => {
     const housemate = await register('นางทดสอบ อยู่บ้านนี้ก่อน', {

@@ -2,7 +2,7 @@ import { useId } from 'react';
 import { thaiDate, thaiDateOfInstant } from '@/lib/thai-date';
 import { PendingTransfer } from './open-items';
 import { subheadingClass } from './page-style';
-import { History, PastPeriod } from './person-history';
+import { History, HistoryEntry, PastPeriod } from './person-history';
 import type { PersonView } from './people-queries';
 import { Section } from './person-section';
 import { stampText } from './stamp-text';
@@ -63,17 +63,11 @@ export function ResponsibleUnitsSection({
       </div>
       <History label="ประวัติหน่วยรับผิดชอบ" count={before.length + supporting.earlier.length}>
         {before.map((entry, index) => (
-          <li
+          <HistoryEntry
             key={`primary-${index}`}
-            className="py-1.5 text-sm text-pretty break-words tabular-nums"
-          >
-            <ResponsibleUnitText unit={entry.responsibleUnit} />{' '}
-            <span className="text-mute">
-              {thaiDateOfInstant(entry.from)}
-              {entry.to && ` – ${thaiDateOfInstant(entry.to)}`}
-              {assignedText(entry)}
-            </span>
-          </li>
+            what={<ResponsibleUnitText unit={entry.responsibleUnit} />}
+            when={`${thaiDateOfInstant(entry.from)}${entry.to ? ` – ${thaiDateOfInstant(entry.to)}` : ''}${assignedText(entry)}`}
+          />
         ))}
         {supporting.earlier.map((unit, index) => (
           <PastPeriod
@@ -92,6 +86,9 @@ export function ResponsibleUnitsSection({
 
 /** Who made the unit responsible and why; a registration states no reason. */
 const assignedText = (entry: CareEntry) =>
-  [entry.recordedBy && ` · โดย ${entry.recordedBy}`, entry.reason && ` · เหตุผล: ${entry.reason}`]
+  [
+    entry.recordedBy && ` · กำหนดโดย ${entry.recordedBy}`,
+    entry.reason && ` · เหตุผล: ${entry.reason}`,
+  ]
     .filter(Boolean)
     .join('');

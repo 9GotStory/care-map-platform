@@ -7,14 +7,15 @@ import { secondaryButtonClass, textareaClass } from '@/components/shell/form-con
 import { SaveButton } from '@/components/shell/save-button';
 import { SaveFailure } from '@/components/shell/save-failure';
 import { SavedNotice } from '@/components/shell/saved-notice';
-import { thaiDate, thaiDateOfInstant } from '@/lib/thai-date';
+import { thaiDate } from '@/lib/thai-date';
 import { Field, invalidControl } from './form-fields';
 import { smallLinkClass } from './page-style';
 import { ADL_DATA_SOURCE_LABEL, ADL_MARK_REFUSAL, DEPENDENCY_LEVEL_LABEL } from './people-labels';
 import { markAdlInError, PEOPLE_KEY, personQueryOptions, type PersonView } from './people-queries';
 import { NOT_ENTERED } from './registration-draft';
 import { History, PastPeriod } from './person-history';
-import { Missing, Section } from './person-section';
+import { FactStamp, Missing, Section } from './person-section';
+import { stampText } from './stamp-text';
 
 /**
  * The Person's Vulnerability Memberships (#15; brief §3): Bed-bound or Home-bound,
@@ -38,7 +39,8 @@ export function MembershipsSection({ person }: { person: PersonView }) {
               <strong className="font-bold">
                 {DEPENDENCY_LEVEL_LABEL[membership.vulnerabilityGroup]}
               </strong>{' '}
-              ตั้งแต่ {thaiDate(membership.since)} · จากการประเมิน ADL
+              ตั้งแต่ {thaiDate(membership.since)} · จากการประเมิน ADL{' '}
+              <FactStamp recorded={membership.recorded} />
             </li>
           ))}
         </ul>
@@ -133,8 +135,7 @@ function HistoryLine({ entry }: { entry: HistoryEntry }) {
       </s>{' '}
       <span className="block text-sm text-pretty break-words">
         <strong className="font-semibold">บันทึกผิดพลาด:</strong> {inError.reason}
-        {inError.recorded &&
-          ` · ${thaiDateOfInstant(inError.recorded.at)}${inError.recorded.by ? ` โดย ${inError.recorded.by}` : ''}`}
+        {inError.recorded && ` · ${stampText(inError.recorded)}`}
       </span>
     </>
   );

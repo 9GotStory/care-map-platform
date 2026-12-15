@@ -2,7 +2,8 @@ import { useId, useState } from 'react';
 import { Link } from 'react-router';
 import { CARE_NETWORK_NAME_MAX_LENGTH } from '@shared/schemas/care-network';
 import { controlClass } from '@/components/shell/form-controls';
-import { thaiDate, thaiDateOfInstant } from '@/lib/thai-date';
+import { contactNumberText } from '@/lib/contact-number';
+import { thaiDate } from '@/lib/thai-date';
 import { AddNumber, NumberLine } from './contact-numbers';
 import { DatedAction } from './dated-action';
 import { Field, invalidControl } from './form-fields';
@@ -180,6 +181,12 @@ function CareNetworkHistory({ person }: { person: PersonView }) {
       ...entry,
       what: `ผู้ดูแลหลัก: ${entry.name}`,
     })),
+    ...(person.contactNumberHistory ?? [])
+      .filter((entry) => entry.memberName !== null)
+      .map((entry) => ({
+        ...entry,
+        what: `เบอร์ ${contactNumberText(entry.number)} ของ ${entry.memberName}`,
+      })),
     ...person.noCaregiverHistory.map((entry) => ({ ...entry, what: 'ไม่มีผู้ดูแล' })),
   ].sort((a, b) => b.to.localeCompare(a.to) || b.from.localeCompare(a.from));
   return (
@@ -208,8 +215,7 @@ function CaregiverLine({ member }: { member: Caregiver }) {
 function MemberMeta({ member }: { member: Caregiver | Volunteer }) {
   return (
     <p className="text-sm text-mute">
-      ตั้งแต่ {thaiDate(member.from)} · บันทึก {thaiDateOfInstant(member.recorded.at)}
-      {member.recorded.by && ` โดย ${member.recorded.by}`}
+      ตั้งแต่ {thaiDate(member.from)} <FactStamp recorded={member.recorded} />
     </p>
   );
 }

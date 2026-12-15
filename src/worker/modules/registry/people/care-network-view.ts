@@ -6,7 +6,7 @@ import { factStateOf } from './fact-state';
 import { endingOf, pastNonePeriods, pastPrimaryPeriods, type PastPeriod } from './history';
 import type { PrimaryCaregiverRow } from './history-repository';
 import { thaiDateOf } from './person-age';
-import { stampOf } from './stamp';
+import { stampOf, type Stamp } from './stamp';
 
 /**
  * The Care Network, Medical Device Dependency and contact numbers as the person
@@ -25,7 +25,7 @@ interface ShownNumber {
   handle: string;
   number: string;
   from: string;
-  recorded: { at: string; by: string | null };
+  recorded: Stamp;
 }
 
 /**

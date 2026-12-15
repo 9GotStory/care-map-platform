@@ -39,7 +39,7 @@ const PERSON = {
   vitalStatus: 'alive',
   adl: ASSESSED,
   memberships: {
-    current: [{ vulnerabilityGroup: 'bed_bound', since: '2026-12-14' }],
+    current: [{ vulnerabilityGroup: 'bed_bound', since: '2026-12-14', recorded: RECORDED }],
     earlier: [
       {
         vulnerabilityGroup: 'home_bound',
@@ -83,6 +83,7 @@ const PERSON = {
     identity: RECORDED,
     nationalId: RECORDED,
     dwelling: null,
+    residence: null,
     health: RECORDED,
     responsibleUnit: RECORDED,
   },
@@ -182,7 +183,7 @@ describe('memberships on the person page (#1 stories 85, 97)', () => {
     const groups = await screen.findByRole('region', { name: 'กลุ่มเปราะบาง' });
     await userEvent.click(within(groups).getByText('ประวัติกลุ่มเปราะบาง (1)'));
     expect(within(groups).getAllByRole('listitem').map(textOf)).toEqual([
-      'ติดเตียง ตั้งแต่ 14 ธ.ค. 2569 · จากการประเมิน ADL',
+      'ติดเตียง ตั้งแต่ 14 ธ.ค. 2569 · จากการประเมิน ADL · บันทึก 14 ธ.ค. 2569 โดย สมศรี ทดสอบ',
       'ติดบ้าน 10 ธ.ค. 2569 – 14 ธ.ค. 2569 · บันทึก 14 ธ.ค. 2569 โดย สมศรี ทดสอบ',
     ]);
   });
@@ -246,7 +247,7 @@ const HOME_BOUND = {
   ...PERSON,
   adl: { ...ASSESSED, level: 'home_bound', totalScore: 5, carriedOutOn: '2026-12-10' },
   memberships: {
-    current: [{ vulnerabilityGroup: 'home_bound', since: '2026-12-10' }],
+    current: [{ vulnerabilityGroup: 'home_bound', since: '2026-12-10', recorded: RECORDED }],
     earlier: [],
   },
   adlHistory: [{ ...PERSON.adlHistory[1], current: true }],
@@ -398,9 +399,7 @@ describe('marking an assessment recorded in error (#1 story 99)', () => {
     const [latest, registered] = within(history).getAllByRole('listitem');
     // Only its recorder on the day, or the District Health Office, may mark it.
     expect(within(registered!).queryByRole('button')).toBeNull();
-    await user.click(
-      within(latest!).getByRole('button', { name: /^บันทึกว่าผิดพลาด… การประเมิน 14/ }),
-    );
+    await user.click(within(latest!).getByRole('button', { name: /^บันทึกว่าผิดพลาด… การประเมิน 14/ }));
     // A reason is always given; without one nothing is sent.
     await user.click(screen.getByRole('button', { name: 'ยืนยันว่าผิดพลาด' }));
     expect(screen.getByText('ยังไม่ได้กรอก')).toBeVisible();

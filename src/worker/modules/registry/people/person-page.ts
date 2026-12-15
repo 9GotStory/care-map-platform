@@ -267,6 +267,13 @@ function detailsView(
       identity: stamp({ recordedAt: row.identityRecordedAt, recordedBy: row.identityRecordedBy }),
       nationalId: stamp(more.nationalId),
       dwelling: stamp(more.dwelling),
+      // Living there is its own record: a Dwelling Correction since changes the address only.
+      residence:
+        dwelling &&
+        stamp({
+          recordedAt: dwelling.residenceRecordedAt,
+          recordedBy: dwelling.residenceRecordedBy,
+        }),
       health: stamp(more.assessment),
       responsibleUnit: stamp({ recordedAt: row.careRecordedAt, recordedBy: row.careRecordedBy }),
     },

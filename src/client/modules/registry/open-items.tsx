@@ -1,10 +1,9 @@
 import type { ReactNode } from 'react';
 import { DataQualityTag } from '@/components/shell/data-quality-tag';
-import { thaiDateOfInstant } from '@/lib/thai-date';
 import { DWELLING_REVIEW_LABEL } from './people-labels';
 import type { PersonView } from './people-queries';
 import { ResponsibleUnitText } from './responsible-unit-text';
-import { stampText } from './stamp-text';
+import { stampText, type Recorded } from './stamp-text';
 
 type OpenItem = PersonView['openItems'][number];
 
@@ -38,13 +37,13 @@ function OpenItemText({ item }: { item: OpenItem }) {
   switch (item.kind) {
     case 'unassigned':
       return (
-        <DataQualityItem since={item.opened.at}>
+        <DataQualityItem opened={item.opened}>
           <ResponsibleUnitText unit={{ kind: 'unassigned' }} />
         </DataQualityItem>
       );
     case 'data_quality_review':
       return (
-        <DataQualityItem since={item.opened.at}>
+        <DataQualityItem opened={item.opened}>
           <DataQualityTag>{DWELLING_REVIEW_LABEL[item.itemType]}</DataQualityTag>
         </DataQualityItem>
       );
@@ -68,10 +67,10 @@ export function PendingTransfer({ to }: { to: string }) {
   );
 }
 
-function DataQualityItem({ since, children }: { since: string; children: ReactNode }) {
+function DataQualityItem({ opened, children }: { opened: Recorded; children: ReactNode }) {
   return (
     <>
-      <p>{children}</p> <p className="text-sm text-mute">ตั้งแต่ {thaiDateOfInstant(since)}</p>
+      <p>{children}</p> <p className="text-sm text-mute">ตั้งแต่ {stampText(opened)}</p>
     </>
   );
 }

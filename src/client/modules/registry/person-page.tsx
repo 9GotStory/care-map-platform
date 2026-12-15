@@ -30,7 +30,7 @@ import { AdlHistory, MembershipsSection } from './adl-sections';
 import { CareNetworkSection } from './care-network-sections';
 import { ContactNumbers } from './contact-numbers';
 import { DeviceDependency } from './device-dependency';
-import { History, PastPeriod } from './person-history';
+import { History, HistoryEntry, PastPeriod } from './person-history';
 import { FactStamp, Missing, Section } from './person-section';
 import { stampText } from './stamp-text';
 import { ResponsibleUnitText } from './responsible-unit-text';
@@ -110,6 +110,10 @@ function PersonHub({
   saved: Saved | null;
 }) {
   const moduleSections = usePersonPageSections();
+  // A member's ended number is in the Care Network's history, where the number was.
+  const endedOwnNumbers = (person.contactNumberHistory ?? []).filter(
+    (entry) => entry.memberName === null,
+  );
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_288px] lg:items-start">
       <header className="space-y-2">
@@ -213,11 +217,10 @@ function PersonHub({
             <Missing>เลขประจำตัวประชาชนยังไม่บันทึก</Missing>
           )}
           <ContactNumbers handle={handle} person={person} />
-          <History label="ประวัติเบอร์ติดต่อ" count={person.contactNumberHistory?.length ?? 0}>
-            {person.contactNumberHistory?.map((entry, index) => (
+          <History label="ประวัติเบอร์ติดต่อ" count={endedOwnNumbers.length}>
+            {endedOwnNumbers.map((entry, index) => (
               <PastPeriod key={index} {...entry}>
                 {contactNumberText(entry.number)}
-                {entry.memberName && ` ของ ${entry.memberName}`}
               </PastPeriod>
             ))}
           </History>
@@ -240,7 +243,9 @@ function PersonHub({
         >
           {person.dwelling ? (
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span>{addressText(person.dwelling)}</span>
+              <span>
+                {addressText(person.dwelling)} <FactStamp recorded={person.recorded.dwelling} />
+              </span>
               <LocationText location={person.dwelling.location} />
               {person.dwelling.dataQualityReviews.map((review) => (
                 <DataQualityTag key={review}>{DWELLING_REVIEW_LABEL[review]}</DataQualityTag>
@@ -251,8 +256,8 @@ function PersonHub({
           )}
           {person.dwelling && (
             <p className="text-sm text-mute tabular-nums">
-              อยู่ที่นี่ตั้งแต่ {thaiDate(person.dwelling.residenceFrom)}
-              {person.recorded.dwelling && ` · บันทึก ${stampText(person.recorded.dwelling)}`}
+              อยู่ที่นี่ตั้งแต่ {thaiDate(person.dwelling.residenceFrom)}{' '}
+              <FactStamp recorded={person.recorded.residence} />
             </p>
           )}
           <ResidenceHistory history={person.residenceHistory} />
@@ -324,13 +329,11 @@ function ResidenceHistory({ history }: { history: PersonView['residenceHistory']
         </PastPeriod>
       ))}
       {history.corrections.map((entry, index) => (
-        <li
+        <HistoryEntry
           key={`correction-${index}`}
-          className="py-1.5 text-sm text-pretty break-words tabular-nums"
-        >
-          ก่อนแก้ไข: {addressText(entry.before)}{' '}
-          <span className="text-mute">· แก้ไข {stampText(entry.recorded)}</span>
-        </li>
+          what={`ก่อนแก้ไข: ${addressText(entry.before)}`}
+          when={`· แก้ไข ${stampText(entry.recorded)}`}
+        />
       ))}
     </History>
   );

@@ -40,7 +40,7 @@ const PERSON = {
     criteriaVersion: 'adl-provisional-1',
   },
   memberships: {
-    current: [{ vulnerabilityGroup: 'home_bound', since: '2026-12-10' }],
+    current: [{ vulnerabilityGroup: 'home_bound', since: '2026-12-10', recorded: RECORDED }],
     earlier: [],
   },
   adlHistory: [],
@@ -51,6 +51,7 @@ const PERSON = {
     identity: RECORDED,
     nationalId: RECORDED,
     dwelling: null,
+    residence: null,
     health: RECORDED,
     responsibleUnit: RECORDED,
   },
@@ -214,7 +215,11 @@ describe('the Care Network as the person page shows it (#1 story 106)', () => {
     );
     expect(volunteer).toHaveTextContent('นางสมมติ อสม.หมู่หนึ่ง');
     expect(volunteer).toHaveTextContent('โทร 02-000-0016');
-    expect(section).toHaveTextContent('นายสมมติ หลานเคยดูแล (ญาติ) 1 ต.ค. 2569 – 30 พ.ย. 2569');
+    await userEvent.click(within(section).getByText('ประวัติเครือข่ายผู้ดูแล (1)'));
+    expect(within(section).getByText('นายสมมติ หลานเคยดูแล (ญาติ)')).toBeVisible();
+    expect(within(section).getByRole('list', { name: 'ประวัติเครือข่ายผู้ดูแล' })).toHaveTextContent(
+      'นายสมมติ หลานเคยดูแล (ญาติ) 1 ต.ค. 2569 – 30 พ.ย. 2569',
+    );
     expect(within(section).queryByText('ผู้ดูแลยังไม่บันทึก')).not.toBeInTheDocument();
   });
 });
@@ -266,7 +271,10 @@ describe('Medical Device Dependency: not recorded, none and devices never look a
     ).getAllByRole('listitem');
     expect(device).toHaveTextContent('เครื่องผลิตออกซิเจน');
     expect(device).toHaveTextContent('ตั้งแต่ 30 พ.ย. 2569');
-    expect(health).toHaveTextContent('เครื่องดูดเสมหะ 1 ต.ค. 2569 – 15 พ.ย. 2569');
+    await userEvent.click(within(health).getByText('ประวัติอุปกรณ์การแพทย์ (1)'));
+    expect(within(health).getByRole('list', { name: 'ประวัติอุปกรณ์การแพทย์' })).toHaveTextContent(
+      'เครื่องดูดเสมหะ 1 ต.ค. 2569 – 15 พ.ย. 2569',
+    );
   });
 });
 
@@ -294,6 +302,14 @@ describe('contact numbers (#1 story 109)', () => {
   it('shows no number, nor a way to add one, to a reader without Field-level Access to them', async () => {
     serve({
       ...WITH_CARE_NETWORK,
+      // The server leaves the part out for such a reader: nothing is said of the numbers.
+      sections: {
+        ...HUB.sections,
+        identity: {
+          ...HUB.sections.identity,
+          parts: HUB.sections.identity.parts.filter(({ part }) => part !== 'contact_numbers'),
+        },
+      },
       contactNumbers: null,
       caregivers: WITH_CARE_NETWORK.caregivers.map((cg) => ({ ...cg, contactNumbers: null })),
       healthVolunteers: WITH_CARE_NETWORK.healthVolunteers.map((hv) => ({

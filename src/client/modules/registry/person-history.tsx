@@ -45,6 +45,15 @@ export function History({
   );
 }
 
+/** One entry of a history: what it was in ink, then its dates and who recorded it, quieter. */
+export function HistoryEntry({ what, when }: { what: ReactNode; when: ReactNode }) {
+  return (
+    <li className="py-1.5 text-sm text-pretty break-words tabular-nums">
+      {what} <span className="text-mute">{when}</span>
+    </li>
+  );
+}
+
 /** One period that is over: what stood, from when to when, and who recorded its end when. */
 export function PastPeriod({
   from,
@@ -58,11 +67,9 @@ export function PastPeriod({
   children: ReactNode;
 }) {
   return (
-    <li className="py-1.5 text-sm text-pretty break-words tabular-nums">
-      {children}{' '}
-      <span className="text-mute">
-        {thaiDate(from)} – {thaiDate(to)} · บันทึก {stampText(recorded)}
-      </span>
-    </li>
+    <HistoryEntry
+      what={children}
+      when={`${thaiDate(from)} – ${thaiDate(to)} · บันทึก ${stampText(recorded)}`}
+    />
   );
 }
