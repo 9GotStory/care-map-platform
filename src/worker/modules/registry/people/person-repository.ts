@@ -1,4 +1,3 @@
-import type { DataQualityItemType } from '@shared/schemas/data-quality';
 import {
   positionOf,
   type DateOfBirth,
@@ -160,6 +159,24 @@ export async function findPerson(
     .first<PersonRow>();
 }
 
+/** These Persons as they stand now, of those in scope, by name, in one query. */
+export async function findPersons(
+  db: D1Database,
+  personIds: readonly string[],
+  scope: OrganizationScope,
+): Promise<PersonRow[]> {
+  if (personIds.length === 0) return [];
+  const batch = inBatch(scope, personIds);
+  const { results } = await db
+    .prepare(
+      `SELECT ${PERSON_COLUMNS} FROM registry_person p ${CURRENT_FACTS}
+        WHERE ${batch.sql} ORDER BY i.full_name, p.person_id`,
+    )
+    .bind(...batch.binds)
+    .all<PersonRow>();
+  return results;
+}
+
 /** When a fact was recorded, and by whose User ID. */
 export interface RecordedRow {
   recordedAt: string;
@@ -181,11 +198,6 @@ export interface PersonDetailsRows {
         RecordedRow)
     | null;
   nationalId: ({ noNumberReason: NoNationalIdReason } & RecordedRow) | null;
-  /**
-   * The open Data Quality Review items about the Dwelling, one per type: the one opened
-   * first (deciding them is #55).
-   */
-  dwellingReviews: ({ itemType: DataQualityItemType } & RecordedRow)[];
   /** Every Care Responsibility version, newest first: who was responsible from when, and why. */
   careHistory: CareHistoryRow[];
 }
@@ -200,18 +212,17 @@ export interface CareHistoryRow {
 }
 
 export async function personDetails(db: D1Database, personId: string): Promise<PersonDetailsRows> {
-  const [assessment, dwelling, nationalId, reviews, care] = await db.batch<Record<string, unknown>>(
-    [
-      db
-        .prepare(
-          `SELECT total_score AS totalScore, criteria_version AS criteriaVersion,
+  const [assessment, dwelling, nationalId, care] = await db.batch<Record<string, unknown>>([
+    db
+      .prepare(
+        `SELECT total_score AS totalScore, criteria_version AS criteriaVersion,
                 carried_out_on AS carriedOutOn, recorded_at AS recordedAt, recorded_by AS recordedBy
            FROM registry_adl_assessment WHERE assessment_id = ${currentAssessmentIdOf('?')}`,
-        )
-        .bind(personId),
-      db
-        .prepare(
-          `SELECT a.dwelling_id AS dwellingId, ${ADDRESS_COLUMNS},
+      )
+      .bind(personId),
+    db
+      .prepare(
+        `SELECT a.dwelling_id AS dwellingId, ${ADDRESS_COLUMNS},
                 res.effective_from AS residenceFrom, res.recorded_at AS residenceRecordedAt,
                 res.recorded_by AS residenceRecordedBy,
                 a.recorded_at AS recordedAt, a.recorded_by AS recordedBy
@@ -221,31 +232,19 @@ export async function personDetails(db: D1Database, personId: string): Promise<P
             AND ${latest('registry_dwelling_address_version', 'a', 'dwelling_id')}
            ${ADDRESS_NAMES}
           WHERE res.person_id = ? AND ${latest('registry_residence_version', 'res')}`,
-        )
-        .bind(personId),
-      db
-        .prepare(
-          `SELECT n.no_number_reason AS noNumberReason,
+      )
+      .bind(personId),
+    db
+      .prepare(
+        `SELECT n.no_number_reason AS noNumberReason,
                 n.recorded_at AS recordedAt, n.recorded_by AS recordedBy
            FROM registry_national_id_answer_version n
           WHERE n.person_id = ? AND ${latest('registry_national_id_answer_version', 'n')}`,
-        )
-        .bind(personId),
-      db
-        .prepare(
-          `SELECT q.item_type AS itemType, MIN(q.opened_at) AS recordedAt,
-                q.opened_by AS recordedBy
-           FROM registry_residence_version res
-           JOIN registry_data_quality_review_item q
-             ON q.subject_kind = 'dwelling' AND q.subject_id = res.dwelling_id
-          WHERE res.person_id = ? AND ${latest('registry_residence_version', 'res')}
-          GROUP BY q.item_type
-          ORDER BY q.item_type`,
-        )
-        .bind(personId),
-      db
-        .prepare(
-          `SELECT c.primary_service_unit_id AS serviceUnitId, u.name AS serviceUnitName,
+      )
+      .bind(personId),
+    db
+      .prepare(
+        `SELECT c.primary_service_unit_id AS serviceUnitId, u.name AS serviceUnitName,
                 c.effective_from AS effectiveFrom, c.recorded_by AS recordedBy, c.reason
            FROM registry_care_responsibility_version c
            LEFT JOIN registry_service_unit_version u
@@ -253,17 +252,15 @@ export async function personDetails(db: D1Database, personId: string): Promise<P
             AND ${latest('registry_service_unit_version', 'u', 'service_unit_id')}
           WHERE c.person_id = ?
           ORDER BY c.version DESC`,
-        )
-        .bind(personId),
-    ],
-  );
+      )
+      .bind(personId),
+  ]);
   const first = <T>(result: D1Result<Record<string, unknown>> | undefined) =>
     (result?.results[0] as T | undefined) ?? null;
   return {
     assessment: first(assessment),
     dwelling: first(dwelling),
     nationalId: first(nationalId),
-    dwellingReviews: (reviews?.results ?? []) as unknown as PersonDetailsRows['dwellingReviews'],
     careHistory: (care?.results ?? []) as unknown as CareHistoryRow[],
   };
 }

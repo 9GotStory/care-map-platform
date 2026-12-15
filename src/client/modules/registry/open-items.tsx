@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { DataQualityTag } from '@/components/shell/data-quality-tag';
-import { DWELLING_REVIEW_LABEL } from './people-labels';
+import { reviewLabelOf } from './people-labels';
 import type { PersonView } from './people-queries';
 import { ResponsibleUnitText } from './responsible-unit-text';
 import { stampText, type Recorded } from './stamp-text';
@@ -44,7 +44,7 @@ function OpenItemText({ item }: { item: OpenItem }) {
     case 'data_quality_review':
       return (
         <DataQualityItem opened={item.opened}>
-          <DataQualityTag>{DWELLING_REVIEW_LABEL[item.itemType]}</DataQualityTag>
+          <DataQualityTag>{reviewLabelOf(item.itemType)}</DataQualityTag>
         </DataQualityItem>
       );
     case 'transfer_request':

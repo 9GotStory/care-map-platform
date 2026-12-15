@@ -18,6 +18,9 @@ import { addressView } from './address-view';
 import { DWELLING_NOT_FOUND } from './dwelling-choice';
 import { dwellingDetails, dwellingInReach, dwellingsInVillage } from './dwelling-repository';
 import { addressVersionStatement, locationOf } from './person-repository';
+import { DECIDE } from '../work-items/decision';
+import { dwellingItemResolved } from '../work-items/dwelling-item';
+import { DECISION_REFUSALS } from '../work-items/work-item-repository';
 import { villageCheckStatements } from './village-check';
 
 const action = (name: string): AuditedAction => ({
@@ -141,7 +144,10 @@ export const dwellingRoutes = new Hono<AppEnv>()
       if (!dwellingId || !details) {
         return refuse(c, ACTION.correct, { ...DWELLING_NOT_FOUND, target: dwellingId });
       }
-      const correction = c.req.valid('json');
+      const { resolves, ...correction } = c.req.valid('json');
+      // Started from a Data Quality Review item, the correction is the office's decision on it too.
+      const decision = resolves && (await dwellingItemResolved(c, dwellingId, resolves));
+      if (decision && 'refusal' in decision) return refuse(c, DECIDE, decision.refusal);
       // Shown one set of residents and confirmed for them: a change since then is said, not passed over.
       if (correction.residentsSeen !== (await residentsSeenOf(details.livingIds))) {
         return refuse(c, ACTION.correct, {
@@ -185,7 +191,8 @@ export const dwellingRoutes = new Hono<AppEnv>()
       };
       await commitChange(c.env.DB, {
         changes: [
-          addressVersionStatement(c.env.DB, dwellingId, version, corrected, recorded),
+          // Before the check below, so that what it questions next is a new item.
+          ...(decision ? [decision.statement(version, recorded)] : []),
           // The corrected village is checked against the location again; it never decides one.
           ...villageCheckStatements(
             c.env.DB,
@@ -193,6 +200,8 @@ export const dwellingRoutes = new Hono<AppEnv>()
             { id: dwellingId, addressVersion: version, ...corrected },
             { itemId: c.var.newId(), at: recorded.at, by: recorded.by },
           ),
+          // Last, for the event below describes it.
+          addressVersionStatement(c.env.DB, dwellingId, version, corrected, recorded),
         ],
         events: [
           c.var.outbox.event({
@@ -201,9 +210,12 @@ export const dwellingRoutes = new Hono<AppEnv>()
             aggregateVersion: version,
             payload: {},
           }),
+          ...(decision ? [decision.event] : []),
         ],
         audit: c.var.audit,
         entry: { ...ACTION.correct, outcome: 'granted', targetReference: dwellingId },
+        alsoEntries: decision ? [decision.entry] : [],
+        refusals: DECISION_REFUSALS,
       });
       return c.json({ corrected: true as const });
     },

@@ -1,0 +1,192 @@
+import type { WorkItemOrigin } from '@shared/schemas/data-quality';
+import type { ExpectedRefusal } from '../../../platform/transactions';
+import { PEOPLE_ABOUT } from './data-quality-list';
+
+/** What an item is about: a Person or a Dwelling, by its permanent ID. */
+export interface WorkItemSubject {
+  kind: 'person' | 'dwelling';
+  id: string;
+}
+
+/** The record in another system a value came from, where one exists (GLOSSARY: Source Record). */
+export interface SourceRecord {
+  system: string;
+  recordId: string;
+}
+
+/** One thing an item was raised on: the owner's own reference, read by nobody else. */
+export interface WorkItemEvidence {
+  reference: Readonly<Record<string, string | number | null>>;
+  sourceRecord: SourceRecord | null;
+}
+
+/** A Data Quality Review item to raise, as the Module that owns its type states it. */
+export interface RaisedItem {
+  itemId: string;
+  ownerModuleId: string;
+  itemType: string;
+  itemTypeVersion: number;
+  subject: WorkItemSubject;
+  origin: WorkItemOrigin;
+  evidence: readonly WorkItemEvidence[];
+  /** The values it questions: while they are unchanged, a confirmed item is not raised again. */
+  valuesKey: string;
+  opened: { at: string; by: string };
+}
+
+/**
+ * Raising a Data Quality Review item: it decides nothing and changes no value (GLOSSARY).
+ * It writes nothing while an item of the same type about the same subject is open, or
+ * when these very values were already confirmed as they stand (story 44), so never put
+ * it last in a change whose event describes another statement.
+ */
+export function raiseItemStatement(db: D1Database, item: RaisedItem): D1PreparedStatement {
+  return db
+    .prepare(
+      `INSERT INTO registry_work_item (item_id, queue, item_type, item_type_version,
+         owner_module_id, subject_kind, subject_id, origin, evidence, values_key,
+         opened_at, opened_by)
+       SELECT new.item_id, 'data_quality_review', new.item_type, ?, new.owner_module_id,
+              new.subject_kind, new.subject_id, ?, ?, new.values_key, ?, ?
+         FROM (SELECT ? AS item_id, ? AS item_type, ? AS owner_module_id, ? AS subject_kind,
+                      ? AS subject_id, ? AS values_key) new
+        WHERE NOT EXISTS (
+          SELECT 1 FROM registry_work_item w
+            LEFT JOIN registry_work_item_resolution d ON d.item_id = w.item_id
+           WHERE w.subject_kind = new.subject_kind AND w.subject_id = new.subject_id
+             AND w.owner_module_id = new.owner_module_id AND w.item_type = new.item_type
+             AND (d.item_id IS NULL OR d.values_key = new.values_key))`,
+    )
+    .bind(
+      item.itemTypeVersion,
+      item.origin,
+      JSON.stringify(item.evidence),
+      item.opened.at,
+      item.opened.by,
+      item.itemId,
+      item.itemType,
+      item.ownerModuleId,
+      item.subject.kind,
+      item.subject.id,
+      item.valuesKey,
+    );
+}
+
+/** An item as its resolution view is made from, with its decision if it has one. */
+export interface WorkItemRow {
+  itemId: string;
+  ownerModuleId: string;
+  itemType: string;
+  subjectKind: WorkItemSubject['kind'];
+  subjectId: string;
+  origin: WorkItemOrigin;
+  evidenceJson: string;
+  valuesKey: string;
+  openedAt: string;
+  openedBy: string;
+  outcome: string | null;
+  reason: string | null;
+  operation: string | null;
+  decidedAt: string | null;
+  decidedBy: string | null;
+}
+
+export async function findItem(db: D1Database, itemId: string): Promise<WorkItemRow | null> {
+  return db
+    .prepare(
+      `SELECT w.item_id AS itemId, w.owner_module_id AS ownerModuleId, w.item_type AS itemType,
+              w.subject_kind AS subjectKind, w.subject_id AS subjectId, w.origin,
+              w.evidence AS evidenceJson, w.values_key AS valuesKey,
+              w.opened_at AS openedAt, w.opened_by AS openedBy,
+              d.outcome, d.reason, d.operation_action AS operation,
+              d.decided_at AS decidedAt, d.decided_by AS decidedBy
+         FROM registry_work_item w
+         LEFT JOIN registry_work_item_resolution d ON d.item_id = w.item_id
+        WHERE w.item_id = ? AND w.queue = 'data_quality_review'`,
+    )
+    .bind(itemId)
+    .first<WorkItemRow>();
+}
+
+/** The Person IDs an item is about: the Person it names, or everyone living at its Dwelling now. */
+export async function peopleAbout(db: D1Database, itemId: string): Promise<string[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT people.person_id AS personId
+         FROM registry_work_item w
+         JOIN registry_person people ON people.person_id IN (SELECT p.person_id ${PEOPLE_ABOUT})
+        WHERE w.item_id = ?`,
+    )
+    .bind(itemId)
+    .all<{ personId: string }>();
+  return results.map(({ personId }) => personId);
+}
+
+/**
+ * Confirms an item as it stands. Written only while its Dwelling's address is the version
+ * the reviewer was shown: otherwise the outcome is missing and the database refuses it,
+ * in the same statement, so a correction made in between is never confirmed unseen.
+ */
+export function confirmationStatement(
+  db: D1Database,
+  confirmation: {
+    itemId: string;
+    version: number | null;
+    /** The values confirmed, as `RaisedItem.valuesKey` writes them. */
+    valuesKey: string;
+    reason: string;
+    at: string;
+    by: string;
+  },
+): D1PreparedStatement {
+  const { itemId, version, valuesKey, reason, at, by } = confirmation;
+  return db
+    .prepare(
+      `INSERT INTO registry_work_item_resolution (item_id, outcome, reason, values_key,
+         decided_at, decided_by)
+       SELECT w.item_id,
+              CASE WHEN (SELECT MAX(a.version) FROM registry_dwelling_address_version a
+                          WHERE w.subject_kind = 'dwelling' AND a.dwelling_id = w.subject_id) IS ?
+                   THEN 'confirmed' END,
+              ?, ?, ?, ?
+         FROM registry_work_item w WHERE w.item_id = ?`,
+    )
+    .bind(version, reason, valuesKey, at, by, itemId);
+}
+
+/** Records that a named operation, committed in the same batch, resolved an item (story 42). */
+export function resolvedByStatement(
+  db: D1Database,
+  resolution: {
+    itemId: string;
+    outcome: string;
+    operation: { action: string; reference: string };
+    reason: string;
+    at: string;
+    by: string;
+  },
+): D1PreparedStatement {
+  const { itemId, outcome, operation, reason, at, by } = resolution;
+  return db
+    .prepare(
+      `INSERT INTO registry_work_item_resolution (item_id, outcome, reason, operation_action,
+         operation_reference, decided_at, decided_by) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .bind(itemId, outcome, reason, operation.action, operation.reference, at, by);
+}
+
+/** Someone decided the item first; their decision stands (story 18). */
+const DECIDED_MEANWHILE: ExpectedRefusal = {
+  matches: /UNIQUE constraint failed: registry_work_item_resolution\./,
+  code: 'ITEM_ALREADY_DECIDED',
+  message: 'The item was already decided',
+};
+
+/** The record changed since the reviewer was shown it. */
+const CHANGED_SINCE_SHOWN: ExpectedRefusal = {
+  matches: /NOT NULL constraint failed: registry_work_item_resolution\.outcome/,
+  code: 'VALUES_CHANGED',
+  message: 'The record changed since it was shown',
+};
+
+export const DECISION_REFUSALS = [DECIDED_MEANWHILE, CHANGED_SINCE_SHOWN];

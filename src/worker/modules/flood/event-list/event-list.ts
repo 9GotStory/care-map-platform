@@ -183,11 +183,12 @@ function caregiverOf({ caregiver, primaryCaregiver }: PersonCareNetworkContact) 
 /** The rows of these members: what is needed to act, and every gap as what it is (Spec #2 story 19). */
 export async function rowsOf({ registry, context }: ListReader, members: readonly ListMember[]) {
   const batch = { personIds: members.map(({ personId }) => personId) };
-  const [summaries, locations, units, contacts] = await Promise.all([
+  const [summaries, locations, units, contacts, reviews] = await Promise.all([
     registry.personSummaries(context, batch).then(byPerson),
     registry.dwellingLocations(context, batch).then(byPerson),
     registry.responsibleUnits(context, batch).then(byPerson),
     registry.careNetworkContact(context, batch).then(byPerson),
+    registry.openDataQualityItems(context, batch).then(byPerson),
   ]);
   return members.flatMap(({ personId, dwelling, eligible, enrollment }) => {
     const summary = summaries.get(personId);
@@ -218,6 +219,8 @@ export async function rowsOf({ registry, context }: ListReader, members: readonl
         // No Evacuation Plan (#40) and no Evacuation Status (#29) can be recorded yet.
         plannedEvacuationLocation: null,
         evacuationStatus: { status: 'not_contacted' as const, recorded: null },
+        // What about them waits for the office to review: flagged, never hiding anyone (#55).
+        dataQualityReviews: (reviews.get(personId)?.items ?? []).map(({ itemType }) => itemType),
       },
     ];
   });

@@ -457,6 +457,8 @@ describe('the open items about the Person are listed (#1 story 95)', () => {
         kind: 'data_quality_review',
         itemType: 'village_location_mismatch',
         opened: { at: new Date(NOW).toISOString(), by: BY_UNIT_A },
+        // Only the District Health Office opens one (#55).
+        handle: null,
       },
       expect.objectContaining({
         kind: 'transfer_request',

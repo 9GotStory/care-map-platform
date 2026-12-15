@@ -15,6 +15,7 @@ import {
   careNetworkContactRows,
   type CareNetworkContactRow,
 } from '../people/care-network-repository';
+import { dwellingsInReach } from '../people/dwelling-repository';
 import { factStateOf, medicalDeviceDependencyOf, type FactState } from '../people/fact-state';
 import { ageOf, dateOfBirthFrom } from '../people/person-age';
 import {
@@ -30,6 +31,8 @@ import {
   type DeviceDependencyRow,
   type SummaryRow,
 } from '../people/person-repository';
+import { openItemsAbout } from '../work-items/open-items';
+import { raiseItemStatement, type WorkItemSubject } from '../work-items/work-item-repository';
 import {
   CONTRACT_LIMIT,
   type PageRequest,
@@ -66,6 +69,15 @@ const CALL = {
   careNetworkContact: {
     action: 'contract.registry.care-network-contact',
     fields: ['care', 'contact'],
+  },
+  // That something about a Person or where they live is questioned, not what (#55).
+  openDataQualityItems: {
+    action: 'contract.registry.open-data-quality-items',
+    fields: ['identity', 'residence'],
+  },
+  raiseDataQualityItems: {
+    action: 'contract.registry.raise-data-quality-items',
+    fields: ['identity', 'residence'],
   },
 } as const satisfies Record<string, ContractCall>;
 
@@ -150,6 +162,21 @@ function careNetworkContactOf(row: CareNetworkContactRow): PersonCareNetworkCont
   };
 }
 
+/** Whether the caller reaches every subject it raises an item about. */
+async function reachesEach(
+  db: D1Database,
+  scope: OrganizationScope,
+  subjects: readonly WorkItemSubject[],
+): Promise<boolean> {
+  const personIds = subjects.flatMap(({ kind, id }) => (kind === 'person' ? [id] : []));
+  const dwellingIds = subjects.flatMap(({ kind, id }) => (kind === 'dwelling' ? [id] : []));
+  const persons = await personStatesOf(db, scope, personIds);
+  const dwellings = await dwellingsInReach(db, scope, dwellingIds);
+  return (
+    persons.length === new Set(personIds).size && dwellings.length === new Set(dwellingIds).size
+  );
+}
+
 /** The registry's Public Contract, built for one request of one calling Module. */
 export function registryContract(request: ContractRequest): RegistryContract {
   return {
@@ -187,6 +214,41 @@ export function registryContract(request: ContractRequest): RegistryContract {
       batched(request, CALL.careNetworkContact, context, query, async (...read) =>
         (await careNetworkContactRows(...read)).map(careNetworkContactOf),
       ),
+    openDataQualityItems: (context, query) =>
+      batched(request, CALL.openDataQualityItems, context, query, async (...read) =>
+        [...(await openItemsAbout(...read))].map(([personId, items]) => ({
+          personId,
+          items: items.map(({ ownerModuleId, itemType, openedAt }) => ({
+            ownerModuleId,
+            itemType,
+            openedAt,
+          })),
+        })),
+      ),
+    async raiseDataQualityItems(context, items) {
+      const call = CALL.raiseDataQualityItems;
+      const { organizationScope } = await checkedContext(request, call, context);
+      const declared = new Map(
+        request.callerItemTypes.map(({ itemType, version }) => [itemType, version]),
+      );
+      if (
+        items.length > CONTRACT_LIMIT ||
+        items.some(({ itemType }) => !declared.has(itemType)) ||
+        !(await reachesEach(
+          request.db,
+          organizationScope,
+          items.map(({ subject }) => subject),
+        ))
+      ) {
+        return refuseQuery(request, call);
+      }
+      return items.flatMap((item) => {
+        const itemTypeVersion = declared.get(item.itemType);
+        if (itemTypeVersion === undefined) return [];
+        const ownerModuleId = request.callerModuleId;
+        return [raiseItemStatement(request.db, { ...item, ownerModuleId, itemTypeVersion })];
+      });
+    },
     async personsByArea(context, query) {
       const authorization = await checkedContext(request, CALL.personsByArea, context);
       if (!servedPage(query.page)) return refuseQuery(request, CALL.personsByArea);

@@ -7,6 +7,7 @@ import {
   REGISTRY_REGISTRATION_OPTIONS_PATH,
   REGISTRY_WORK_QUEUES_PATH,
 } from '@shared/modules/registry';
+import { VILLAGE_LOCATION_MISMATCH } from '@shared/schemas/data-quality';
 import type { AppEnv } from '../../platform/http/app-env';
 import type { BackendModuleManifest } from '../../platform/modules/manifest';
 import { registryContract } from './contract/registry-contract';
@@ -52,6 +53,8 @@ export const registryModule: BackendModuleManifest = {
       'registry_registration_status_version',
       'registry_vital_status_version',
       'registry_data_quality_review_item',
+      'registry_work_item',
+      'registry_work_item_resolution',
       'registry_care_network_member',
       'registry_care_network_member_end',
       'registry_primary_caregiver_version',
@@ -74,6 +77,7 @@ export const registryModule: BackendModuleManifest = {
   permissions: REGISTRY_PERMISSIONS,
   eventSubscriptions: [],
   lifecycleHandlers: [],
+  dataQualityItemTypes: [VILLAGE_LOCATION_MISMATCH],
   scheduledJobs: [],
   processingDeclaration: {
     // A draft until the Purpose and Legal Basis Review (OI-08, OI-09); Synthetic Data only.

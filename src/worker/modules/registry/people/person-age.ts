@@ -18,6 +18,12 @@ export function thaiDateOf(instant: string): string {
   return todayInThailand(Date.parse(instant));
 }
 
+/** How many days have turned in Thailand since a recorded moment: 0 on the day itself. */
+export function calendarDaysSince(instant: string, now: number): number {
+  const days = Date.parse(todayInThailand(now)) - Date.parse(thaiDateOf(instant));
+  return Math.max(0, Math.round(days / (24 * 60 * 60 * 1000)));
+}
+
 /**
  * When something happened on a calendar date in Thailand, as an Effective Time:
  * now when the date is today, else the start of that day (UTC+7), but never

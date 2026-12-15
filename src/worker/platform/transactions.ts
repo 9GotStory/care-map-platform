@@ -32,6 +32,8 @@ export interface Change {
   changes: D1PreparedStatement[];
   audit: AuditLog;
   entry: AuditEntryInput;
+  /** Further entries, for a change that is more than one action, each recorded as `entry` is. */
+  alsoEntries?: AuditEntryInput[];
   /** Outbox events describing the last statement of `changes`, from `Outbox.event` (ADR-0013). */
   events?: D1PreparedStatement[];
   /** Refusals the database may raise, recorded and answered as refusals, not failures. */
@@ -44,22 +46,24 @@ export interface Change {
  * (BEH-048).
  */
 export async function commitChange(db: D1Database, change: Change): Promise<void> {
-  const auditStatement = change.audit.statement(change.entry);
+  const entries = [change.entry, ...(change.alsoEntries ?? [])];
+  const auditStatements = entries.map((entry) => change.audit.statement(entry));
+  const recordAll = async (outcome: Pick<AuditEntryInput, 'outcome' | 'reason'>) => {
+    for (const entry of entries) await change.audit.record({ ...entry, ...outcome });
+  };
   try {
     // Each event follows the change it describes, so it is written only if that change was.
-    await db.batch([...change.changes, ...(change.events ?? []), auditStatement]);
+    await db.batch([...change.changes, ...(change.events ?? []), ...auditStatements]);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     const refusal = change.refusals?.find((expected) => expected.matches.test(message));
     if (refusal) {
-      await change.audit.record({ ...change.entry, outcome: 'refused', reason: refusal.code });
+      await recordAll({ outcome: 'refused', reason: refusal.code });
       throw new ChangeRefusedError(refusal.code, refusal.message, error);
     }
     // The attempt is recorded as failed when the Audit Log can still be written;
     // when it cannot, nothing more can be recorded and the change stays unsaved.
-    await change.audit
-      .record({ ...change.entry, outcome: 'failed', reason: 'SAVE_FAILED' })
-      .catch(() => undefined);
+    await recordAll({ outcome: 'failed', reason: 'SAVE_FAILED' }).catch(() => undefined);
     throw new ChangeNotSavedError(error);
   }
 }

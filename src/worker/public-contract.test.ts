@@ -538,6 +538,32 @@ describe('what a Feature Module reads of a Person through the Public Contract (#
   });
 });
 
+describe('open Data Quality Review items through the Public Contract (#55, Spec #4 story 46)', () => {
+  it("gives each Person's open items, their Dwelling's included, and none for a Person with nothing open", async () => {
+    // Outside every configured subdistrict boundary, so the village is questioned.
+    const questioned = await register(UNIT_A, 'นางสมมติ รอทบทวนสัญญา', undefined, {
+      state: 'unverified',
+      latitude: 0.05,
+      longitude: 0.05,
+    });
+    const clear = await register(UNIT_A, 'นายสมมติ ไม่มีรายการสัญญา');
+
+    expect(await batch('open-items', UNIT_A, [questioned, clear])).toEqual([
+      {
+        handle: questioned,
+        items: [
+          {
+            ownerModuleId: 'registry',
+            itemType: 'village_location_mismatch',
+            openedAt: '2026-12-14T03:00:00.000Z',
+          },
+        ],
+      },
+      { handle: clear, items: [] },
+    ]);
+  });
+});
+
 /** The batched queries of the contract, by the name the example Module's route takes. */
 const BATCHED = [
   'states',
@@ -548,6 +574,7 @@ const BATCHED = [
   'memberships',
   'statuses',
   'care-network-contact',
+  'open-items',
 ] as const;
 
 describe('every batched query leaves out a Person outside the scope (BEH-002, #24 Q3)', () => {
@@ -615,6 +642,8 @@ const CALLS = {
   'care-network-contact': 'contract.registry.care-network-contact',
   'subdistrict-names': 'contract.registry.subdistrict-names',
   subdistricts: 'contract.registry.subdistricts',
+  'open-items': 'contract.registry.open-data-quality-items',
+  'raise-items': 'contract.registry.raise-data-quality-items',
 } as const;
 
 /**
