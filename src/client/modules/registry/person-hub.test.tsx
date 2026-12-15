@@ -320,3 +320,66 @@ describe('each registry section keeps its history, collapsed until asked for (#1
     expect(screen.queryByText(/^ประวัติ/)).not.toBeInTheDocument();
   });
 });
+
+describe('the responsible units (#1 story 96; 9GotStory/care-map#161)', () => {
+  it('shows the Primary Responsible Unit with who assigned it and why, the units that support, and each earlier period on one dated line', async () => {
+    serve({
+      ...PERSON,
+      supportingUnits: {
+        current: [{ ...UNIT_TWO, from: '2026-12-14', recorded: RECORDED }],
+        earlier: [
+          {
+            serviceUnitId: 'SU-SYN-03',
+            name: 'รพ.สต.ทดสอบสาม',
+            from: '2026-11-01',
+            to: '2026-12-01',
+            recorded: RECORDED,
+            ended: LATER,
+          },
+        ],
+      },
+      careHistory: [
+        {
+          responsibleUnit: { kind: 'unit', ...UNIT_ONE },
+          from: LATER.at,
+          to: null,
+          recordedBy: LATER.by,
+          reason: 'ยืนยันว่าดูแลอยู่',
+        },
+        {
+          responsibleUnit: { kind: 'unassigned' },
+          from: RECORDED.at,
+          to: LATER.at,
+          recordedBy: RECORDED.by,
+          reason: null,
+        },
+      ],
+    });
+    renderPage();
+
+    const units = await sectionTitled('หน่วยรับผิดชอบ');
+    expect(textOf(units)).toContain(
+      'หน่วยบริการหลักที่รับผิดชอบ: รพ.สต.ทดสอบหนึ่ง ตั้งแต่ 15 ธ.ค. 2569 · โดย สมชาย ทดสอบ · เหตุผล: ยืนยันว่าดูแลอยู่',
+    );
+    expect(
+      within(within(units).getByRole('list', { name: 'หน่วยบริการร่วมดูแล' }))
+        .getAllByRole('listitem')
+        .map(textOf),
+    ).toEqual(['สสช.ทดสอบสอง ตั้งแต่ 14 ธ.ค. 2569 · บันทึก 13 ธ.ค. 2569 โดย สมศรี ทดสอบ']);
+    expect(await historyLines(units, 'ประวัติหน่วยรับผิดชอบ (2)')).toEqual([
+      'ยังไม่มีหน่วยรับผิดชอบ 13 ธ.ค. 2569 – 15 ธ.ค. 2569 · โดย สมศรี ทดสอบ',
+      'ร่วมดูแล: รพ.สต.ทดสอบสาม 1 พ.ย. 2569 – 1 ธ.ค. 2569 · บันทึก 15 ธ.ค. 2569 โดย สมชาย ทดสอบ',
+    ]);
+    // Unassigned is the data-quality tag wherever it is said, an earlier period included.
+    expect(within(units).getByText('ยังไม่มีหน่วยรับผิดชอบ')).toHaveClass('text-dq');
+  });
+
+  it('says plainly that no unit supports, and offers no way to add one', async () => {
+    serve();
+    renderPage();
+
+    const units = await sectionTitled('หน่วยรับผิดชอบ');
+    expect(within(units).getByText('ไม่มีหน่วยบริการร่วมดูแลที่บันทึกไว้')).toBeVisible();
+    expect(within(units).queryByRole('button')).not.toBeInTheDocument();
+  });
+});

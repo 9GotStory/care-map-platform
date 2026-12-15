@@ -6,7 +6,7 @@ import { thaiDate, thaiDateOfInstant } from '@/lib/thai-date';
 import { AddNumber, NumberLine } from './contact-numbers';
 import { DatedAction } from './dated-action';
 import { Field, invalidControl } from './form-fields';
-import { smallLinkClass } from './page-style';
+import { smallLinkClass, subheadingClass } from './page-style';
 import { CARE_NETWORK_REFUSAL, CAREGIVER_ROLE_LABEL } from './people-labels';
 import {
   addHealthVolunteer,
@@ -23,7 +23,6 @@ import { NOT_ENTERED } from './registration-draft';
 type Caregiver = PersonView['caregivers'][number];
 type Volunteer = PersonView['healthVolunteers'][number];
 
-const subheadingClass = 'text-label font-semibold text-mute';
 /** One row of quiet text actions under a member or a group. */
 const actionRowClass = 'flex flex-wrap items-center gap-x-4';
 

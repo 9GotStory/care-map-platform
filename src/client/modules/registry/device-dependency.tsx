@@ -3,6 +3,7 @@ import { MEDICAL_DEVICES, type MedicalDevice } from '@shared/schemas/medical-dev
 import { thaiDate } from '@/lib/thai-date';
 import { DatedAction } from './dated-action';
 import { Choice } from './form-fields';
+import { subheadingClass } from './page-style';
 import { DEVICE_REFUSAL, MEDICAL_DEVICE_LABEL } from './people-labels';
 import { NOT_CHOSEN } from './registration-draft';
 import { History, PastPeriod } from './person-history';
@@ -19,7 +20,7 @@ export function DeviceDependency({ handle, person }: { handle: string; person: P
   const titleId = useId();
   return (
     <div className="space-y-1 pt-2">
-      <h3 id={titleId} className="text-label font-semibold text-mute">
+      <h3 id={titleId} className={subheadingClass}>
         อุปกรณ์การแพทย์
       </h3>
       {devices.state === 'not_recorded' && <Missing>อุปกรณ์การแพทย์ยังไม่บันทึก</Missing>}

@@ -1,12 +1,11 @@
 import { useId, type ReactNode } from 'react';
 import type { PartState } from '@shared/schemas/person';
 import { NotRecorded } from '@/components/shell/data-quality-tag';
-import { thaiDateOfInstant } from '@/lib/thai-date';
 import { SECTION_PART_LABEL } from './people-labels';
 import type { PersonView } from './people-queries';
+import { stampText, type Recorded } from './stamp-text';
 
 type SectionState = PersonView['sections'][keyof PersonView['sections']];
-export type Recorded = { at: string; by: string | null };
 
 /** A registry section of the page: what of it is recorded and since when, then its facts (#1 story 93). */
 export function Section({
@@ -70,10 +69,6 @@ function StateLines({ state }: { state: SectionState }) {
     </div>
   );
 }
-
-/** The day something was recorded and by whom. */
-export const stampText = (recorded: Recorded) =>
-  `${thaiDateOfInstant(recorded.at)}${recorded.by ? ` โดย ${recorded.by}` : ''}`;
 
 /** When one fact was recorded and by whom, right under the fact it dates (DESIGN.md: the Dated Stamp). */
 export function FactStamp({ recorded }: { recorded: Recorded | null }) {

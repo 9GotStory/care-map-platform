@@ -117,6 +117,7 @@ const PERSON = {
     {
       responsibleUnit: { kind: 'unit', serviceUnitId: 'SU-SYN-01', name: 'รพ.สต.ทดสอบหนึ่ง' },
       from: '2026-12-13T03:00:00.000Z',
+      to: null,
       recordedBy: 'สมศรี ทดสอบ',
       reason: null,
     },
@@ -574,12 +575,14 @@ describe('the history of the Primary Responsible Unit (Spec #4 story 99)', () =>
                 {
                   responsibleUnit: PERSON.responsibleUnit,
                   from: '2026-12-14T03:00:00.000Z',
+                  to: null,
                   recordedBy: 'สมชาย สาธารณสุขอำเภอ ทดสอบ',
                   reason: 'โทรสอบถาม รพ.สต. แล้ว ยืนยันว่าดูแลอยู่',
                 },
                 {
                   responsibleUnit: { kind: 'unassigned' },
                   from: '2026-12-13T03:00:00.000Z',
+                  to: '2026-12-14T03:00:00.000Z',
                   recordedBy: 'สมศรี ทดสอบ',
                   reason: null,
                 },
@@ -593,12 +596,12 @@ describe('the history of the Primary Responsible Unit (Spec #4 story 99)', () =>
     const care = await screen.findByRole('region', { name: 'หน่วยรับผิดชอบ' });
     expect(
       within(care).getByText(
-        'มอบหมายเมื่อ 14 ธ.ค. 2569 โดย สมชาย สาธารณสุขอำเภอ ทดสอบ · เหตุผล: โทรสอบถาม รพ.สต. แล้ว ยืนยันว่าดูแลอยู่',
+        'ตั้งแต่ 14 ธ.ค. 2569 · โดย สมชาย สาธารณสุขอำเภอ ทดสอบ · เหตุผล: โทรสอบถาม รพ.สต. แล้ว ยืนยันว่าดูแลอยู่',
       ),
     ).toBeVisible();
-    expect(
-      within(care).getByText('ก่อนหน้านี้: ยังไม่มีหน่วยบริการหลักที่รับผิดชอบ ตั้งแต่ 13 ธ.ค. 2569'),
-    ).toBeVisible();
+    await userEvent.click(within(care).getByText('ประวัติหน่วยรับผิดชอบ (1)'));
+    expect(within(care).getByText('ยังไม่มีหน่วยรับผิดชอบ')).toBeVisible();
+    expect(within(care).getByText('13 ธ.ค. 2569 – 14 ธ.ค. 2569 · โดย สมศรี ทดสอบ')).toBeVisible();
   });
 });
 
@@ -610,7 +613,7 @@ describe('the Primary Responsible Unit with no assignment behind it', () => {
 
     const care = await screen.findByRole('region', { name: 'หน่วยรับผิดชอบ' });
     expect(within(care).getByText('รพ.สต.ทดสอบหนึ่ง')).toBeVisible();
-    expect(within(care).queryByText(/มอบหมายเมื่อ|ก่อนหน้านี้/)).not.toBeInTheDocument();
+    expect(within(care).queryByText(/เหตุผล|ประวัติ/)).not.toBeInTheDocument();
   });
 });
 

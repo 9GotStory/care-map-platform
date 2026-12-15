@@ -6,3 +6,6 @@ export const smallLinkClass = `${linkClass} inline-flex min-h-11 items-center te
 /** A registry page's title. */
 export const pageTitleClass =
   'text-xl leading-snug font-bold tracking-[-0.01em] text-balance sm:text-2xl';
+
+/** The quiet heading of one group of facts inside a person page section. */
+export const subheadingClass = 'text-label font-semibold text-mute';

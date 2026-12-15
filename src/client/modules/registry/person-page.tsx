@@ -9,7 +9,7 @@ import { failureCode } from '@/lib/failure-code';
 import { usePageRead } from '@/lib/use-page-read';
 import { DataQualityTag } from '@/components/shell/data-quality-tag';
 import { contactNumberText } from '@/lib/contact-number';
-import { beYearOf, thaiDate, thaiDateOfInstant } from '@/lib/thai-date';
+import { beYearOf, thaiDate } from '@/lib/thai-date';
 import { useDocumentTitle } from '@/lib/use-document-title';
 import type { PersonSection } from '@shared/schemas/person';
 import { AgeText } from './person-age';
@@ -30,7 +30,10 @@ import { CareNetworkSection } from './care-network-sections';
 import { ContactNumbers } from './contact-numbers';
 import { DeviceDependency } from './device-dependency';
 import { History, PastPeriod } from './person-history';
-import { FactStamp, Missing, Section, stampText } from './person-section';
+import { FactStamp, Missing, Section } from './person-section';
+import { stampText } from './stamp-text';
+import { ResponsibleUnitText } from './responsible-unit-text';
+import { ResponsibleUnitsSection } from './responsible-units-section';
 import { personQueryOptions, type PersonView } from './people-queries';
 
 /**
@@ -103,12 +106,6 @@ function PersonHub({
   person: PersonView;
   saved: Saved | null;
 }) {
-  const unit =
-    person.responsibleUnit.kind === 'unit' ? (
-      person.responsibleUnit.name
-    ) : (
-      <DataQualityTag>ยังไม่มีหน่วยรับผิดชอบ</DataQualityTag>
-    );
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_288px] lg:items-start">
       <header className="space-y-2">
@@ -144,9 +141,13 @@ function PersonHub({
               <>
                 <strong>ย้ายที่พักอาศัยแล้ว</strong>
                 <span className="text-sm">
-                  {person.responsibleUnit.kind === 'unit'
-                    ? `หน่วยบริการหลักที่รับผิดชอบยังเป็น ${person.responsibleUnit.name} ถ้าหน่วยอื่นควรดูแลต่อ ให้ขอโอนความรับผิดชอบผ่าน สสอ.`
-                    : 'ยังไม่มีหน่วยบริการหลักที่รับผิดชอบ สสอ. เป็นผู้กำหนดหน่วย'}
+                  {person.responsibleUnit.kind === 'unit' ? (
+                    `หน่วยบริการหลักที่รับผิดชอบยังเป็น ${person.responsibleUnit.name} ถ้าหน่วยอื่นควรดูแลต่อ ให้ขอโอนความรับผิดชอบผ่าน สสอ.`
+                  ) : (
+                    <>
+                      <ResponsibleUnitText unit={person.responsibleUnit} /> สสอ. เป็นผู้กำหนดหน่วย
+                    </>
+                  )}
                 </span>
               </>
             )}
@@ -163,7 +164,7 @@ function PersonHub({
         </p>
         <p>
           <span className="text-mute">หน่วยบริการหลักที่รับผิดชอบ: </span>
-          {unit}
+          <ResponsibleUnitText unit={person.responsibleUnit} />
         </p>
         <p className="flex flex-wrap gap-x-6 gap-y-1">
           <span>สถานะการขึ้นทะเบียน: {REGISTRATION_STATUS_LABEL[person.registrationStatus]}</span>
@@ -285,13 +286,7 @@ function PersonHub({
           <DeviceDependency handle={handle} person={person} />
         </Section>
         <MembershipsSection person={person} />
-        <Section title="หน่วยรับผิดชอบ" state={person.sections.responsible_units}>
-          <p>
-            <span className="text-mute">หน่วยบริการหลักที่รับผิดชอบ: </span>
-            {unit}
-          </p>
-          <CareHistory history={person.careHistory} />
-        </Section>
+        <ResponsibleUnitsSection person={person} />
       </div>
     </div>
   );
@@ -325,36 +320,6 @@ function ResidenceHistory({ history }: { history: PersonView['residenceHistory']
         </li>
       ))}
     </History>
-  );
-}
-
-const unitText = (unit: PersonView['responsibleUnit']) =>
-  unit.kind === 'unit' ? unit.name : 'ยังไม่มีหน่วยบริการหลักที่รับผิดชอบ';
-
-/**
- * Who was responsible before, and why the current unit was assigned (Spec #4 story 99):
- * an assignment is kept in history and never overwrites what came before.
- */
-function CareHistory({ history }: { history: PersonView['careHistory'] }) {
-  const [current, ...earlier] = history;
-  return (
-    <>
-      {current?.reason && (
-        <p className="text-sm text-pretty tabular-nums">
-          มอบหมายเมื่อ {thaiDateOfInstant(current.from)}
-          {current.recordedBy ? ` โดย ${current.recordedBy}` : ''} · เหตุผล: {current.reason}
-        </p>
-      )}
-      {earlier.length > 0 && (
-        <ul className="text-sm text-mute tabular-nums">
-          {earlier.map((entry) => (
-            <li key={`${entry.from}-${unitText(entry.responsibleUnit)}`}>
-              ก่อนหน้านี้: {unitText(entry.responsibleUnit)} ตั้งแต่ {thaiDateOfInstant(entry.from)}
-            </li>
-          ))}
-        </ul>
-      )}
-    </>
   );
 }
 

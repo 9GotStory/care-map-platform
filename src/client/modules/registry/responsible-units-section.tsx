@@ -1,0 +1,86 @@
+import { useId } from 'react';
+import { thaiDate, thaiDateOfInstant } from '@/lib/thai-date';
+import { subheadingClass } from './page-style';
+import { History, PastPeriod } from './person-history';
+import type { PersonView } from './people-queries';
+import { Section } from './person-section';
+import { stampText } from './stamp-text';
+import { ResponsibleUnitText } from './responsible-unit-text';
+
+type CareEntry = PersonView['careHistory'][number];
+
+/**
+ * Who is responsible for the Person (#1 story 96): the Primary Responsible Unit, the
+ * Supporting Care Units beside it, and who was before. A supporting unit is only shown:
+ * it opens no access and cannot be added here yet (OI-52).
+ */
+export function ResponsibleUnitsSection({ person }: { person: PersonView }) {
+  const supportingId = useId();
+  const [current, ...before] = person.careHistory;
+  const supporting = person.supportingUnits;
+  return (
+    <Section title="หน่วยรับผิดชอบ" state={person.sections.responsible_units}>
+      <p>
+        <span className="text-mute">หน่วยบริการหลักที่รับผิดชอบ: </span>
+        <ResponsibleUnitText unit={person.responsibleUnit} />
+      </p>{' '}
+      {current && (
+        <p className="text-sm text-pretty break-words text-mute tabular-nums">
+          ตั้งแต่ {thaiDateOfInstant(current.from)}
+          {assignedText(current)}
+        </p>
+      )}
+      <div className="space-y-1 pt-3">
+        <h3 id={supportingId} className={subheadingClass}>
+          หน่วยบริการร่วมดูแล
+        </h3>
+        {supporting.current.length === 0 ? (
+          // Not counted towards completeness: a plain statement of what is recorded, never violet.
+          <p className="text-sm text-mute">ไม่มีหน่วยบริการร่วมดูแลที่บันทึกไว้</p>
+        ) : (
+          <ul aria-labelledby={supportingId} className="divide-y divide-rule">
+            {supporting.current.map((unit) => (
+              <li key={unit.serviceUnitId} className="py-2 tabular-nums">
+                <span className="font-semibold">{unit.name}</span>{' '}
+                <span className="text-sm text-mute">
+                  ตั้งแต่ {thaiDate(unit.from)} · บันทึก {stampText(unit.recorded)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <History label="ประวัติหน่วยรับผิดชอบ" count={before.length + supporting.earlier.length}>
+        {before.map((entry, index) => (
+          <li
+            key={`primary-${index}`}
+            className="py-1.5 text-sm text-pretty break-words tabular-nums"
+          >
+            <ResponsibleUnitText unit={entry.responsibleUnit} />{' '}
+            <span className="text-mute">
+              {thaiDateOfInstant(entry.from)}
+              {entry.to && ` – ${thaiDateOfInstant(entry.to)}`}
+              {assignedText(entry)}
+            </span>
+          </li>
+        ))}
+        {supporting.earlier.map((unit, index) => (
+          <PastPeriod
+            key={`supporting-${index}`}
+            from={unit.from}
+            to={unit.to}
+            recorded={unit.ended}
+          >
+            ร่วมดูแล: {unit.name}
+          </PastPeriod>
+        ))}
+      </History>
+    </Section>
+  );
+}
+
+/** Who made the unit responsible and why; a registration states no reason. */
+const assignedText = (entry: CareEntry) =>
+  [entry.recordedBy && ` · โดย ${entry.recordedBy}`, entry.reason && ` · เหตุผล: ${entry.reason}`]
+    .filter(Boolean)
+    .join('');
