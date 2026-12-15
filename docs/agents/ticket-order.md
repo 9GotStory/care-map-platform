@@ -33,17 +33,17 @@ A ticket's **wave** is 0 when it has no open blocker, and otherwise one more tha
 
 ## Snapshot (2026-12-15, recomputed live after `#16` closed)
 
-Live query against `9GotStory/care-map`: `148` open issues in total.
+Live query against `9GotStory/care-map`: `147` open issues in total.
 - `4` open Specs (`#1`–`#4`).
 - `48` V1 feature tickets under Specs `#1`–`#4`. `#16` closed.
 - `28` `ready-for-agent` fix-up tickets.
-- `68` `needs-triage` issues:
+- `67` `needs-triage` issues:
   - `#116`, a follow-up from `#24` that waits for the Product Owner;
   - `#117`–`#137` (19 open), follow-ups from the delivery of `#26`;
   - `#138`–`#150`, follow-ups from the delivery of `#17`;
   - `#151`–`#165`, follow-ups from the delivery of `#53`;
   - `#166`–`#175`, follow-ups from the delivery of `#15`;
-  - `#176`–`#185`, follow-ups from the delivery of `#16`.
+  - `#176`–`#185` (9 open), follow-ups from the delivery of `#16`; `#184` was folded into `#105`.
 
 ### Governance Track (`Spec #91`): closed
 
@@ -92,7 +92,7 @@ Live query against `9GotStory/care-map`: `148` open issues in total.
     - from `#15`: `#166` (how an Assessment Unknown is recorded), `#169` (two ADL events), `#170` (a membership undone by an error mark) and `#172` (the Public Contract change);
     - from `#16`: `#177` (a description for "อุปกรณ์อื่น"), `#183` (the contact number format) and `#185` (how "no phone" is recorded).
 
-    `#140` (subdistrict boundary data size) must be settled before real boundary data is loaded. `#167` (ADL writes racing) is a correctness gap to weigh before real data. `#184` overlaps `#105`, so fold them together in triage.
+    `#140` (subdistrict boundary data size) must be settled before real boundary data is loaded. `#167` (ADL writes racing) is a correctness gap to weigh before real data.
 
 ### Standalone Fix-Up Queue (`ready-for-agent`, rule 4; 28 open)
 
