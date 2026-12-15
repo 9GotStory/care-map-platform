@@ -303,7 +303,7 @@ describe('PM2.5 Episodes on the watch view', () => {
 
     expect(
       await screen.findByText(
-        /ระบบเสนอเหตุการณ์เมื่อ: ค่าเฉลี่ย 1 ชั่วโมงล่าสุดถึง 33\.3 มคก\.\/ลบ\.ม\. \(เกณฑ์สมมติ/,
+        /เกณฑ์เริ่มเหตุการณ์: ค่าเฉลี่ย 1 ชั่วโมงล่าสุดถึง 33\.3 มคก\.\/ลบ\.ม\. \(เกณฑ์สมมติ/,
       ),
     ).toBeVisible();
     expect(screen.queryByText(/ระบบจึงไม่เสนอ/)).not.toBeInTheDocument();
@@ -317,7 +317,7 @@ describe('PM2.5 Episodes on the watch view', () => {
     renderWatch();
 
     await rowOf(/ตำบลสมมติหนึ่ง/);
-    expect(screen.queryByText(/ระบบเสนอเหตุการณ์เมื่อ/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/เกณฑ์เริ่มเหตุการณ์/)).not.toBeInTheDocument();
     expect(screen.queryByText(/ระบบจึงไม่เสนอ/)).not.toBeInTheDocument();
   });
 

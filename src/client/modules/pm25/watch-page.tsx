@@ -74,7 +74,7 @@ function Criteria({ view: { approvedCriteria, episodeRules } }: { view: WatchVie
       {episodeRules === null && <p>ยังไม่มีเกณฑ์เริ่มเหตุการณ์ที่อนุมัติ ระบบจึงไม่เสนอเหตุการณ์ฝุ่น PM2.5</p>}
       {episodeRules?.startStatement != null && (
         <p className="text-sm text-pretty text-mute">
-          ระบบเสนอเหตุการณ์เมื่อ: {episodeRules.startStatement}
+          เกณฑ์เริ่มเหตุการณ์: {episodeRules.startStatement}
           {episodeRules.synthetic && ` ${SYNTHETIC_RULE}`}
         </p>
       )}

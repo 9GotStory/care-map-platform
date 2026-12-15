@@ -132,6 +132,8 @@ export function ConfirmForm({
           saving={saving}
           className={`${pm25PrimaryButtonClass} max-sm:w-full`}
         />
+        {/* Set apart, as DESIGN.md sets an action that cannot be undone. */}
+        <span aria-hidden="true" className="mx-2.5 h-[30px] w-px bg-line max-sm:hidden" />
         <button
           ref={dismissButton}
           type="button"

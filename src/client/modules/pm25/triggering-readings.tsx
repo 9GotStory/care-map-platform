@@ -50,7 +50,7 @@ function TriggerRow({ trigger }: { trigger: TriggeringReading }) {
       </th>
       <td className={cellClass}>
         <b className="font-bold">{figureOf(value)}</b> {UNIT}{' '}
-        <span className="block text-sm text-mute">{PERIOD_LABEL[averagingPeriod]}</span>
+        <span className="text-sm text-mute sm:block">{PERIOD_LABEL[averagingPeriod]}</span>
       </td>
       <td className={cellClass}>{thaiDateTimeOfInstant(dataTime)}</td>
       <td className={`${cellClass} text-sm text-mute`}>
