@@ -29,6 +29,8 @@ CREATE TABLE flood_event_area_version (
   event_id TEXT NOT NULL REFERENCES flood_event (event_id),
   version INTEGER NOT NULL CHECK (version >= 1),
   description TEXT NOT NULL CHECK (length(trim(description)) > 0),
+  -- What the area held as it was set, as counts in JSON: never a Person.
+  preview_counts TEXT NOT NULL CHECK (json_valid(preview_counts)),
   changed_at TEXT NOT NULL,
   changed_by TEXT NOT NULL,
   PRIMARY KEY (event_id, version)
@@ -43,6 +45,22 @@ CREATE TABLE flood_event_area_village (
   FOREIGN KEY (event_id, version) REFERENCES flood_event_area_version (event_id, version)
 );
 CREATE INDEX flood_event_area_village_by_village ON flood_event_area_village (village_code);
+
+-- The history is only added to, and only while the event is open.
+CREATE TRIGGER flood_event_area_version_no_update BEFORE UPDATE ON flood_event_area_version
+BEGIN SELECT RAISE(ABORT, 'a Flood Event area history is append-only'); END;
+CREATE TRIGGER flood_event_area_version_no_delete BEFORE DELETE ON flood_event_area_version
+BEGIN SELECT RAISE(ABORT, 'a Flood Event area history is append-only'); END;
+CREATE TRIGGER flood_event_area_version_open_only BEFORE INSERT ON flood_event_area_version
+WHEN (SELECT closed_at FROM flood_event WHERE event_id = NEW.event_id) IS NOT NULL
+BEGIN SELECT RAISE(ABORT, 'a closed Flood Event is read-only'); END;
+CREATE TRIGGER flood_event_area_village_no_update BEFORE UPDATE ON flood_event_area_village
+BEGIN SELECT RAISE(ABORT, 'a Flood Event area history is append-only'); END;
+CREATE TRIGGER flood_event_area_village_no_delete BEFORE DELETE ON flood_event_area_village
+BEGIN SELECT RAISE(ABORT, 'a Flood Event area history is append-only'); END;
+CREATE TRIGGER flood_event_area_village_open_only BEFORE INSERT ON flood_event_area_village
+WHEN (SELECT closed_at FROM flood_event WHERE event_id = NEW.event_id) IS NOT NULL
+BEGIN SELECT RAISE(ABORT, 'a closed Flood Event is read-only'); END;
 
 -- Two open events never share a village (Spec #2, Domain model). Checked as each village
 -- is written, in the same transaction, so two declarations at once cannot both stand.

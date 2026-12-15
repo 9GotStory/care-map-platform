@@ -21,8 +21,11 @@ export const FLOOD_PERMISSIONS: ModulePermissions = {
   },
 };
 
+/** The permission set that declaring needs besides the role's action. */
+export const COORDINATOR_SET = 'event_coordinator';
+
 /** Whether this account is an Event Coordinator here: the role's action and the permission set, both. */
 export const mayCoordinate = (account: SignedInAccount): boolean =>
-  account.permissionSets.includes('event_coordinator') &&
+  account.permissionSets.includes(COORDINATOR_SET) &&
   authorize(account, { permissions: FLOOD_PERMISSIONS, action: FLOOD_ACTIONS.declareEvent })
     .allowed;

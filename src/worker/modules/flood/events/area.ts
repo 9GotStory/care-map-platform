@@ -8,6 +8,9 @@ export interface ExpandedArea {
   description: string;
 }
 
+/** A chosen area settled into one an event may hold, or why it may not. */
+export type SettledArea = { area: ExpandedArea } | { refusal: Refusal };
+
 const PLACE_NOT_FOUND: Refusal = {
   code: 'PLACE_NOT_FOUND',
   message: 'A chosen place is not in master data',
@@ -29,7 +32,7 @@ const SUBDISTRICT_WITHOUT_VILLAGES: Refusal = {
 export function expandArea(
   subdistricts: readonly SubdistrictArea[],
   { subdistrictCodes, villageCodes }: FloodArea,
-): { area: ExpandedArea } | { refusal: Refusal } {
+): SettledArea {
   const chosenWhole = subdistrictCodes.map((code) => subdistricts.find((s) => s.code === code));
   const known = new Set(subdistricts.flatMap(({ villages }) => villages.map(({ code }) => code)));
   if (chosenWhole.includes(undefined) || villageCodes.some((code) => !known.has(code))) {

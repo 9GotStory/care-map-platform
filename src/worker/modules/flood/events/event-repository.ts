@@ -1,10 +1,15 @@
 import type { ExpandedArea } from './area';
+import type { AreaPreview } from './area-preview';
+
+/** The version of the Flood Event `e`'s area in force: the latest. */
+const CURRENT_AREA_VERSION =
+  '(SELECT MAX(version) FROM flood_event_area_version WHERE event_id = e.event_id)';
 
 /** A Flood Event as it stands: its area is the latest version's. */
 export interface FloodEventRow {
   eventId: string;
   name: string;
-  area: string;
+  areaDescription: string;
   startedAt: string;
   declaredAt: string;
   declaredBy: string;
@@ -15,13 +20,12 @@ export interface FloodEventRow {
 export async function listFloodEvents(db: D1Database): Promise<FloodEventRow[]> {
   const { results } = await db
     .prepare(
-      `SELECT e.event_id AS eventId, e.name, a.description AS area, e.started_at AS startedAt,
+      `SELECT e.event_id AS eventId, e.name, a.description AS areaDescription, e.started_at AS startedAt,
               e.declared_at AS declaredAt, e.declared_by AS declaredBy, e.closed_at AS closedAt
          FROM flood_event e
          JOIN flood_event_area_version a
            ON a.event_id = e.event_id
-          AND a.version = (SELECT MAX(version) FROM flood_event_area_version
-                            WHERE event_id = e.event_id)
+          AND a.version = ${CURRENT_AREA_VERSION}
         ORDER BY e.declared_at DESC, e.event_id`,
     )
     .all<FloodEventRow>();
@@ -34,6 +38,7 @@ export interface Declaration {
   name: string;
   startedAt: string;
   area: ExpandedArea;
+  previewCounts: AreaPreview;
   declaredAt: string;
   declaredBy: string;
 }
@@ -41,7 +46,7 @@ export interface Declaration {
 /** The area's villages come last, so the event that follows them is written only with them. */
 export function declarationStatements(
   db: D1Database,
-  { eventId, name, startedAt, area, declaredAt, declaredBy }: Declaration,
+  { eventId, name, startedAt, area, previewCounts, declaredAt, declaredBy }: Declaration,
 ): D1PreparedStatement[] {
   return [
     db
@@ -52,10 +57,11 @@ export function declarationStatements(
       .bind(eventId, name, startedAt, declaredAt, declaredBy),
     db
       .prepare(
-        `INSERT INTO flood_event_area_version (event_id, version, description, changed_at, changed_by)
-         VALUES (?, 1, ?, ?, ?)`,
+        `INSERT INTO flood_event_area_version (event_id, version, description, preview_counts,
+           changed_at, changed_by)
+         VALUES (?, 1, ?, ?, ?, ?)`,
       )
-      .bind(eventId, area.description, declaredAt, declaredBy),
+      .bind(eventId, area.description, JSON.stringify(previewCounts), declaredAt, declaredBy),
     db
       .prepare(
         `INSERT INTO flood_event_area_village (event_id, version, village_code)
@@ -66,7 +72,7 @@ export function declarationStatements(
 }
 
 /** The names of the open events whose current area holds any of these villages. */
-export async function openEventsOver(
+export async function openEventNamesOver(
   db: D1Database,
   villageCodes: readonly string[],
 ): Promise<string[]> {
@@ -76,8 +82,7 @@ export async function openEventsOver(
          FROM flood_event e
          JOIN flood_event_area_village v
            ON v.event_id = e.event_id
-          AND v.version = (SELECT MAX(version) FROM flood_event_area_version
-                            WHERE event_id = e.event_id)
+          AND v.version = ${CURRENT_AREA_VERSION}
         WHERE e.closed_at IS NULL AND v.village_code IN (SELECT value FROM json_each(?))
         ORDER BY e.declared_at, e.event_id`,
     )

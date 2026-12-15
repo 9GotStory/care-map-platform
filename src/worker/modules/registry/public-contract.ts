@@ -98,6 +98,11 @@ export interface CurrentMembership {
   since: string;
 }
 
+export interface PersonDeviceDependency {
+  personId: string;
+  medicalDeviceDependency: MedicalDeviceDependency;
+}
+
 export interface PersonMemberships {
   personId: string;
   memberships: CurrentMembership[];
@@ -165,6 +170,11 @@ export interface RegistryContract {
     context: AuthorizationContext,
     query: PersonBatch,
   ): Promise<PersonResponsibleUnit[]>;
+  /** Medical Device Dependency of each Person in scope, and nothing else of them (#27). */
+  medicalDeviceDependencies(
+    context: AuthorizationContext,
+    query: PersonBatch,
+  ): Promise<PersonDeviceDependency[]>;
   /** Memberships: the Vulnerability Memberships each Person in scope holds now, if any. */
   memberships(context: AuthorizationContext, query: PersonBatch): Promise<PersonMemberships[]>;
   /** Care Network contact: who to call about each Person in scope (#16). */

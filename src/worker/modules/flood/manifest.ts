@@ -24,16 +24,17 @@ export const floodModule: BackendModuleManifest = {
   routes: new Hono<AppEnv>().route(FLOOD_EVENTS_PATH, eventRoutes),
   permissions: FLOOD_PERMISSIONS,
   eventSubscriptions: [],
+  // DEC-008: a confirmed death and Data Disposition are handled with #38, once #21 delivers them.
   lifecycleHandlers: [],
   scheduledJobs: [],
   // Name and area only, never a Person (Spec #2, What Flood offers others).
   openEvents: async ({ db }) =>
     (await listFloodEvents(db))
       .filter(({ closedAt }) => closedAt === null)
-      .map(({ eventId, name, area, declaredAt }) => ({
+      .map(({ eventId, name, areaDescription, declaredAt }) => ({
         key: eventId,
         name,
-        area,
+        area: areaDescription,
         state: 'open',
         declaredAt,
         opens: { action: FLOOD_ACTIONS.viewEvents, path: FLOOD_SECTION_PATH },
@@ -44,13 +45,8 @@ export const floodModule: BackendModuleManifest = {
     purpose: 'เตรียมพร้อมและรับมือน้ำท่วมสำหรับคนที่โมดูลดูแล',
     legalBasis: { pending: 'OI-18' },
     // Every field its calls on the registry's Public Contract read (#116).
-    requiredData: [
-      'ชื่อ อายุ และสถานะในทะเบียน',
-      'ที่อยู่',
-      'ระดับการพึ่งพิงและการพึ่งพาอุปกรณ์การแพทย์',
-      'หน่วยรับผิดชอบหลัก',
-    ],
-    recipients: [],
+    requiredData: ['ที่อยู่', 'การพึ่งพาอุปกรณ์ทางการแพทย์', 'หน่วยรับผิดชอบหลัก'],
+    recipients: ['เจ้าหน้าที่ตามสิทธิ์ของตน', 'ผู้ช่วยเหลือภายนอก ผ่านการส่งออกเพื่อส่งต่อภารกิจเท่านั้น'],
     retention: { pending: 'OI-12' },
   },
 };

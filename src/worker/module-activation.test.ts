@@ -228,12 +228,9 @@ describe('Module Activation Status', () => {
         moduleId: 'flood',
         processingDeclaration: expect.objectContaining({
           version: 'flood-draft-1',
-          requiredData: [
-            'ชื่อ อายุ และสถานะในทะเบียน',
-            'ที่อยู่',
-            'ระดับการพึ่งพิงและการพึ่งพาอุปกรณ์การแพทย์',
-            'หน่วยรับผิดชอบหลัก',
-          ],
+          requiredData: ['ที่อยู่', 'การพึ่งพาอุปกรณ์ทางการแพทย์', 'หน่วยรับผิดชอบหลัก'],
+          // Spec #2, Processing Declaration.
+          recipients: ['เจ้าหน้าที่ตามสิทธิ์ของตน', 'ผู้ช่วยเหลือภายนอก ผ่านการส่งออกเพื่อส่งต่อภารกิจเท่านั้น'],
         }) as unknown,
       }),
     );

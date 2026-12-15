@@ -1,4 +1,7 @@
-import type { AuthorizationContext } from '../../../platform/authorization/authorization';
+import type {
+  AuthorizationContext,
+  ProtectedField,
+} from '../../../platform/authorization/authorization';
 import { CONTRACT_LIMIT, type RegistryContract } from '../../registry/public-contract';
 import { enrolledAmong } from '../enrollment/enrollment-repository';
 
@@ -14,6 +17,9 @@ export interface AreaPreview {
   unassigned: number;
   medicalDevice: { dependent: number; notRecorded: number };
 }
+
+/** The protected fields the counts are read from, never who anybody is (ADR-0010). */
+export const PREVIEW_FIELDS: readonly ProtectedField[] = ['residence', 'health', 'care'];
 
 /** Counts the people living in these villages, read from the registry a page at a time. */
 export async function previewArea(
@@ -32,13 +38,15 @@ export async function previewArea(
     });
     hasMore = page.hasMore;
     const batch = { personIds: page.personIds };
-    const [summaries, homes, units, enrolled] = await Promise.all([
-      registry.personSummaries(context, batch),
+    const [dependencies, homes, units, enrolled] = await Promise.all([
+      registry.medicalDeviceDependencies(context, batch),
       registry.dwellings(context, batch),
       registry.responsibleUnits(context, batch),
       enrolledAmong(db, page.personIds),
     ]);
-    const devices = summaries.map((summary) => summary.medicalDeviceDependency.state);
+    const devices = dependencies.map(
+      ({ medicalDeviceDependency }) => medicalDeviceDependency.state,
+    );
     counted.people += page.personIds.length;
     counted.enrolled += enrolled.size;
     counted.dependent += devices.filter((state) => state === 'recorded').length;

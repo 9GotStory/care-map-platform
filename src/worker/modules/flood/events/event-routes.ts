@@ -18,10 +18,10 @@ import {
   type ExpectedRefusal,
 } from '../../../platform/transactions';
 import { registryContractOf } from '../../registry/public-contract';
-import { FLOOD_ACTIONS, FLOOD_PERMISSIONS, mayCoordinate } from '../permissions';
-import { expandArea, type ExpandedArea } from './area';
-import { previewArea } from './area-preview';
-import { declarationStatements, listFloodEvents, openEventsOver } from './event-repository';
+import { COORDINATOR_SET, FLOOD_ACTIONS, FLOOD_PERMISSIONS, mayCoordinate } from '../permissions';
+import { expandArea, type SettledArea } from './area';
+import { PREVIEW_FIELDS, previewArea } from './area-preview';
+import { declarationStatements, listFloodEvents, openEventNamesOver } from './event-repository';
 
 const action = (name: string): AuditedAction => ({
   moduleId: FLOOD_MODULE.moduleId,
@@ -52,22 +52,19 @@ const OVERLAPPED_MEANWHILE: ExpectedRefusal = {
 };
 
 /** The chosen area as an event may hold it: its places known, and none in another open event. */
-async function settleArea(
-  c: Context<AppEnv>,
-  chosen: FloodArea,
-): Promise<{ area: ExpandedArea } | { refusal: Refusal }> {
+async function settleArea(c: Context<AppEnv>, chosen: FloodArea): Promise<SettledArea> {
   const expanded = expandArea(
     await registryContractOf(c).subdistricts(c.var.authorization),
     chosen,
   );
   if ('refusal' in expanded) return expanded;
-  const events = await openEventsOver(c.env.DB, expanded.area.villageCodes);
+  const events = await openEventNamesOver(c.env.DB, expanded.area.villageCodes);
   return events.length > 0 ? { refusal: { ...AREA_OVERLAPS, details: { events } } } : expanded;
 }
 
 /** Refused, and recorded, to anyone whose account does not hold the Event Coordinator permission set. */
 const requireCoordinator = requirePermissionSet(
-  'event_coordinator',
+  COORDINATOR_SET,
   DECLARE,
   'The Event Coordinator permission is required',
 );
@@ -84,8 +81,9 @@ export const eventRoutes = new Hono<AppEnv>()
     const viewOf = (closed: boolean) =>
       rows
         .filter((row) => (row.closedAt !== null) === closed)
-        .map(({ closedAt, declaredBy, ...event }) => ({
+        .map(({ closedAt, declaredBy, areaDescription, ...event }) => ({
           ...event,
+          area: areaDescription,
           declaredBy: names.get(declaredBy) ?? null,
           ...(closedAt === null ? {} : { closedAt }),
         }));
@@ -106,12 +104,7 @@ export const eventRoutes = new Hono<AppEnv>()
   // Counts name nobody, so only refusals are recorded.
   .post(
     '/preview',
-    requirePermission(FLOOD_PERMISSIONS, FLOOD_ACTIONS.declareEvent, DECLARE, [
-      'residence',
-      'identity',
-      'health',
-      'care',
-    ]),
+    requirePermission(FLOOD_PERMISSIONS, FLOOD_ACTIONS.declareEvent, DECLARE, PREVIEW_FIELDS),
     requireCoordinator,
     checkedBody(floodAreaSchema, DECLARE),
     zValidator('json', floodAreaSchema),
@@ -128,7 +121,7 @@ export const eventRoutes = new Hono<AppEnv>()
   )
   .post(
     '/',
-    requirePermission(FLOOD_PERMISSIONS, FLOOD_ACTIONS.declareEvent, DECLARE),
+    requirePermission(FLOOD_PERMISSIONS, FLOOD_ACTIONS.declareEvent, DECLARE, PREVIEW_FIELDS),
     requireCoordinator,
     checkedBody(declareFloodEventSchema, DECLARE),
     zValidator('json', declareFloodEventSchema),
@@ -140,6 +133,13 @@ export const eventRoutes = new Hono<AppEnv>()
       if ('refusal' in settled) return refuse(c, DECLARE, settled.refusal);
       const { area } = settled;
       const eventId = c.var.newId();
+      // Counted again as it is declared, so the history never rests on figures the browser sent.
+      const previewCounts = await previewArea(
+        c.env.DB,
+        registryContractOf(c),
+        c.var.authorization,
+        area.villageCodes,
+      );
       try {
         await commitChange(c.env.DB, {
           changes: declarationStatements(c.env.DB, {
@@ -147,6 +147,7 @@ export const eventRoutes = new Hono<AppEnv>()
             name,
             startedAt: new Date(startedAt).toISOString(),
             area,
+            previewCounts,
             declaredAt: new Date(declaredAt).toISOString(),
             declaredBy: c.var.account.userId,
           }),
@@ -165,7 +166,7 @@ export const eventRoutes = new Hono<AppEnv>()
       } catch (error) {
         if (!(error instanceof ChangeRefusedError)) throw error;
         // Already recorded as refused; the event that took the village is named here too.
-        const events = await openEventsOver(c.env.DB, area.villageCodes);
+        const events = await openEventNamesOver(c.env.DB, area.villageCodes);
         return c.json(errorBody(error.code, error.message, { events }), error.status);
       }
       return c.json({ eventId }, 201);

@@ -265,6 +265,20 @@ describe('what a Feature Module reads of a Person through the Public Contract (#
       201,
     );
 
+    const unasked = await register(UNIT_A, 'นางสมมติ สรุปยังไม่ถามอุปกรณ์');
+    // The same fact on its own, for a Module that needs no more of the Person (ADR-0010).
+    expect(await batch('device-dependencies', UNIT_A, [relying, none, unasked])).toEqual([
+      {
+        handle: relying,
+        medicalDeviceDependency: {
+          state: 'recorded',
+          devices: ['oxygen_concentrator', 'air_mattress'],
+        },
+      },
+      { handle: none, medicalDeviceDependency: { state: 'none' } },
+      { handle: unasked, medicalDeviceDependency: { state: 'not_recorded' } },
+    ]);
+
     expect(await batch('summaries', UNIT_A, [relying, none])).toEqual([
       expect.objectContaining({
         handle: relying,
@@ -569,6 +583,7 @@ const CALLS = {
   dwellings: 'contract.registry.dwellings',
   'responsible-units': 'contract.registry.responsible-units',
   memberships: 'contract.registry.memberships',
+  'device-dependencies': 'contract.registry.medical-device-dependencies',
   statuses: 'contract.registry.latest-statuses',
   'care-network-contact': 'contract.registry.care-network-contact',
   'subdistrict-names': 'contract.registry.subdistrict-names',

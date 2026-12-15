@@ -78,6 +78,10 @@ const CALLS: Record<
   dwellings: { field: 'residence', batched: (contract) => contract.dwellings },
   'responsible-units': { field: 'care', batched: (contract) => contract.responsibleUnits },
   memberships: { field: 'health', batched: (contract) => contract.memberships },
+  'device-dependencies': {
+    field: 'health',
+    batched: (contract) => contract.medicalDeviceDependencies,
+  },
   statuses: { field: 'identity', batched: (contract) => contract.latestStatuses },
   // Contact numbers are behind Field-level Access of their own (#16).
   'care-network-contact': {

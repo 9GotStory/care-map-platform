@@ -731,3 +731,81 @@ describe('while the Flood Module is not Activated (BEH-008)', () => {
     },
   );
 });
+
+describe('the area history of a Flood Event (Spec #2, Domain model)', () => {
+  beforeEach(async () => {
+    await closeAll();
+  });
+
+  const declareOver = async (villageCode: string) => {
+    const response = await send(EVENTS, COORDINATOR, declaration({ villageCodes: [villageCode] }));
+    expect(response.status).toBe(201);
+    return ((await response.json()) as { eventId: string }).eventId;
+  };
+
+  // Read from the table: nothing shows the area history until an area is changed.
+  it('keeps the preview counts with the first version of the area', async () => {
+    const seen = await send(`${EVENTS}/preview`, COORDINATOR, {
+      subdistrictCodes: [],
+      villageCodes: ['99012801'],
+    });
+    const { area, ...counts } = (await seen.json()) as Record<string, unknown>;
+    expect(area).toBe('ต.ทดสอบฝั่ง ม.1 บ้านฝั่งหนึ่ง');
+    expect(counts).toMatchObject({ people: 3, enrolled: { people: 1, dwellings: 1 } });
+
+    const eventId = await declareOver('99012801');
+
+    const kept = await env.DB.prepare(
+      'SELECT preview_counts AS counts FROM flood_event_area_version WHERE event_id = ?',
+    )
+      .bind(eventId)
+      .first<{ counts: string }>();
+    expect(JSON.parse(kept?.counts ?? 'null')).toEqual(counts);
+  });
+
+  it('keeps the names of its places as they were when it was declared', async () => {
+    await declareOver('99012702');
+
+    const renamed = await createApp(dependencies).request(
+      `${REGISTRY}/master-data/villages/99012702`,
+      {
+        method: 'PUT',
+        headers: {
+          ...ADMIN,
+          Origin: BASE,
+          'X-Care-Map-Request': '1',
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({ name: 'บ้านน้ำชื่อใหม่' }),
+      },
+      env,
+    );
+    expect(renamed.status).toBe(200);
+
+    expect((await listed()).open).toMatchObject([{ area: 'ต.ทดสอบน้ำ ม.2 บ้านน้ำสอง' }]);
+  });
+
+  it('is never rewritten or removed, and takes no new version once the event is closed', async () => {
+    const eventId = await declareOver('99012801');
+    for (const statement of [
+      "UPDATE flood_event_area_version SET description = 'x' WHERE event_id = ?",
+      'DELETE FROM flood_event_area_version WHERE event_id = ?',
+      "UPDATE flood_event_area_village SET village_code = '99012802' WHERE event_id = ?",
+      'DELETE FROM flood_event_area_village WHERE event_id = ?',
+    ]) {
+      await expect(env.DB.prepare(statement).bind(eventId).run()).rejects.toThrow(/append-only/);
+    }
+
+    const nextVersion = () =>
+      env.DB.prepare(
+        `INSERT INTO flood_event_area_version
+         SELECT event_id, version + 1, description, preview_counts, changed_at, changed_by
+           FROM flood_event_area_version WHERE event_id = ? ORDER BY version DESC LIMIT 1`,
+      )
+        .bind(eventId)
+        .run();
+    await nextVersion();
+    await closeAll();
+    await expect(nextVersion()).rejects.toThrow(/read-only/);
+  });
+});
