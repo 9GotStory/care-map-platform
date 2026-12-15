@@ -61,6 +61,8 @@ export const registryModule: BackendModuleManifest = {
       'registry_contact_number',
       'registry_contact_number_end',
       'registry_transfer_request',
+      'registry_supporting_care_unit',
+      'registry_supporting_care_unit_end',
     ],
   },
   routes: new Hono<AppEnv>()

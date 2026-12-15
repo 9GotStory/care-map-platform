@@ -2,9 +2,9 @@ import { env } from 'cloudflare:workers';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createApp, type AppDependencies } from './app';
 import { registryModule } from './modules/registry/manifest';
-import { seedAccount } from './test/accounts';
+import { moveToServiceUnit, seedAccount } from './test/accounts';
 import { activateModule } from './test/modules';
-import { recordStatus } from './test/registry';
+import { recordStatus, recordSupportingCareUnit } from './test/registry';
 
 /**
  * The person page as hub (#20; #1 stories 93, 95, 96), through the Worker HTTP API
@@ -23,6 +23,7 @@ const ADMIN_ID = '0b9f6a2e-0000-4000-8000-0000000020a1';
 const UNIT_A_STAFF_ID = '0b9f6a2e-0000-4000-8000-0000000020a2';
 const UNIT_B_STAFF_ID = '0b9f6a2e-0000-4000-8000-0000000020a3';
 const DHO_STAFF_ID = '0b9f6a2e-0000-4000-8000-0000000020a4';
+const MOVING_STAFF_ID = '0b9f6a2e-0000-4000-8000-0000000020a6';
 const AUDITOR_ID = '0b9f6a2e-0000-4000-8000-0000000020a5';
 
 const as = (subject: string, session = 'session-1') => ({
@@ -32,10 +33,12 @@ const as = (subject: string, session = 'session-1') => ({
 const ADMIN = as('hub-admin');
 const UNIT_A = as('hub-unit-a');
 const DHO = as('hub-dho');
+const MOVING = as('hub-moving');
 const AUDITOR = as('hub-auditor');
 
 const UNIT_A_ID = 'SU-T20-A';
 const UNIT_B_ID = 'SU-T20-B';
+const UNIT_C_ID = 'SU-T20-C';
 const SUBDISTRICT = '990120';
 const VILLAGE = '99012001';
 const BY_UNIT_A = 'เจ้าหน้าที่ hub-unit-a';
@@ -97,6 +100,7 @@ interface OpenItem {
 interface PersonPage {
   openItems: OpenItem[];
   canRequestTransfer: boolean;
+  supportingUnits: unknown;
   responsibleUnit: { kind: string; serviceUnitId?: string };
   sections: Record<string, { parts: { part: string; state: string }[]; confirmed: Stamp | null }>;
   devices: { state: string; entries?: { handle: string; device: string }[] };
@@ -128,10 +132,19 @@ async function refusalOf(response: Response) {
 }
 
 /** The District Health Office's own handle for the Person of this name, from its list. */
-async function officeHandleOf(fullName: string) {
-  const response = await read(`${REGISTRY}/people`, DHO);
-  const { people } = (await response.json()) as { people: { handle: string; fullName: string }[] };
-  return people.find((person) => person.fullName === fullName)!.handle;
+const officeHandleOf = async (fullName: string) => (await handleIn(fullName, DHO))!;
+
+/** The handle this caller's own people list gives for the Person of this name, if they are on it. */
+async function handleIn(fullName: string, headers: Record<string, string>) {
+  const response = await read(`${REGISTRY}/people`, headers);
+  expect(response.status).toBe(200);
+  const { people, hasMore } = (await response.json()) as {
+    people: { handle: string; fullName: string }[];
+    hasMore: boolean;
+  };
+  // One page holds every Person this file registers, so absent means not on the list.
+  expect(hasMore).toBe(false);
+  return people.find((person) => person.fullName === fullName)?.handle;
 }
 
 /** A section's parts as `part: state`, to read at a glance. */
@@ -143,6 +156,7 @@ beforeAll(async () => {
     [ADMIN_ID, 'hub-admin', [{ role: 'system_administrator' }], []],
     [UNIT_A_STAFF_ID, 'hub-unit-a', [{ role: 'service_unit_staff', serviceUnitId: UNIT_A_ID }], []],
     [UNIT_B_STAFF_ID, 'hub-unit-b', [{ role: 'service_unit_staff', serviceUnitId: UNIT_B_ID }], []],
+    [MOVING_STAFF_ID, 'hub-moving', [{ role: 'service_unit_staff', serviceUnitId: UNIT_A_ID }], []],
     [DHO_STAFF_ID, 'hub-dho', [{ role: 'district_health_office_staff' }], []],
     [AUDITOR_ID, 'hub-auditor', [], ['audit_viewer']],
   ] as const) {
@@ -173,6 +187,10 @@ beforeAll(async () => {
     [
       '/service-units',
       { serviceUnitId: UNIT_B_ID, name: 'สสช.ฮับบี', kind: 'community_health_station' },
+    ],
+    [
+      '/service-units',
+      { serviceUnitId: UNIT_C_ID, name: 'รพ.สต.ฮับซี', kind: 'health_promoting_hospital' },
     ],
   ] as const) {
     expect((await send(`${masterData}${path}`, ADMIN, body)).status).toBe(201);
@@ -378,5 +396,132 @@ describe('a Transfer is requested from the person page (#1 story 96; #4 story 10
     const entry = (await auditEntries('transfer.request')).find((e) => e.reason === reason);
     expect(entry).toMatchObject({ actorId: UNIT_A_STAFF_ID, outcome: 'granted' });
     expect(JSON.stringify(entry)).not.toContain(UNIT_B_ID);
+  });
+});
+
+describe('the open items about the Person are listed (#1 story 95)', () => {
+  it('lists a question about where they live and a pending Transfer, the one opened first first, each with when and by whom', async () => {
+    const handle = await register('นางทดสอบ เรื่องค้าง', {
+      dwelling: {
+        houseNumber: '21',
+        villageCode: VILLAGE,
+        // Falls in no configured subdistrict boundary, so the village is questioned.
+        location: { state: 'unverified', latitude: 10, longitude: 10 },
+      },
+    });
+    await post(handle, 'transfer-request', REQUEST, UNIT_A, LATER);
+
+    const { openItems } = await personPage(handle);
+
+    expect(openItems).toEqual([
+      {
+        kind: 'data_quality_review',
+        itemType: 'village_location_mismatch',
+        opened: { at: new Date(NOW).toISOString(), by: BY_UNIT_A },
+      },
+      expect.objectContaining({
+        kind: 'transfer_request',
+        opened: { at: new Date(LATER).toISOString(), by: BY_UNIT_A },
+      }),
+    ]);
+  });
+
+  it('lists a Person who waits for a unit, and no longer once they are Deceased', async () => {
+    const fullName = 'นางทดสอบ รอหน่วย';
+    const handle = await register(fullName, { responsibleUnit: { kind: 'unassigned' } }, DHO);
+    expect((await personPage(handle, DHO)).openItems).toEqual([
+      {
+        kind: 'unassigned',
+        opened: { at: new Date(NOW).toISOString(), by: 'เจ้าหน้าที่ hub-dho' },
+      },
+    ]);
+
+    await recordStatus(env.DB, fullName, { kind: 'vital', status: 'deceased' });
+
+    expect((await personPage(handle, DHO)).openItems).toEqual([]);
+  });
+});
+
+describe('Supporting Care Units are shown, and open no access (#1 story 96; ADR-0009)', () => {
+  it('shows the units that support the Person now and those that did, beside the Primary Responsible Unit', async () => {
+    const fullName = 'นางทดสอบ มีหน่วยร่วมดูแล';
+    const handle = await register(fullName);
+    expect((await personPage(handle)).supportingUnits).toEqual({ current: [], earlier: [] });
+    const by = UNIT_A_STAFF_ID;
+    await recordSupportingCareUnit(env.DB, fullName, {
+      serviceUnitId: UNIT_C_ID,
+      from: '2026-12-01T03:00:00.000Z',
+      to: '2026-12-08T03:00:00.000Z',
+      by,
+    });
+    await recordSupportingCareUnit(env.DB, fullName, {
+      serviceUnitId: UNIT_B_ID,
+      from: '2026-12-09T03:00:00.000Z',
+      by,
+    });
+
+    const page = await personPage(handle);
+
+    expect(page.supportingUnits).toEqual({
+      current: [
+        {
+          serviceUnitId: UNIT_B_ID,
+          name: 'สสช.ฮับบี',
+          from: '2026-12-09',
+          recorded: { at: '2026-12-09T03:00:00.000Z', by: BY_UNIT_A },
+        },
+      ],
+      earlier: [
+        {
+          serviceUnitId: UNIT_C_ID,
+          name: 'รพ.สต.ฮับซี',
+          from: '2026-12-01',
+          to: '2026-12-08',
+          recorded: { at: '2026-12-01T03:00:00.000Z', by: BY_UNIT_A },
+          ended: { at: '2026-12-08T03:00:00.000Z', by: BY_UNIT_A },
+        },
+      ],
+    });
+    expect(page.responsibleUnit).toMatchObject({ kind: 'unit', serviceUnitId: UNIT_A_ID });
+  });
+
+  // Characterization: Organization Scope reaches a Person only through the Primary
+  // Responsible Unit, inside the query (ADR-0009, BEH-002; 9GotStory/care-map#103).
+  it('keeps the Person off the supporting unit’s list and refuses its staff by handle, and the refusal is audited', async () => {
+    const fullName = 'นางทดสอบ หน่วยร่วมเข้าไม่ถึง';
+    await register(fullName);
+    await recordSupportingCareUnit(env.DB, fullName, {
+      serviceUnitId: UNIT_B_ID,
+      from: '2026-12-09T03:00:00.000Z',
+      by: UNIT_A_STAFF_ID,
+    });
+    // A handle given while the Person was in this member of staff's reach.
+    await moveToServiceUnit(env.DB, MOVING_STAFF_ID, UNIT_A_ID);
+    const handle = await handleIn(fullName, MOVING);
+    expect((await read(`${REGISTRY}/people/${handle}`, MOVING)).status).toBe(200);
+    await moveToServiceUnit(env.DB, MOVING_STAFF_ID, UNIT_B_ID);
+
+    const refused = await read(`${REGISTRY}/people/${handle}`, MOVING);
+
+    expect(await refusalOf(refused)).toMatchObject({
+      status: 404,
+      error: { code: 'PERSON_NOT_FOUND' },
+    });
+    expect((await refusalOf(await post(handle!, 'transfer-request', REQUEST, MOVING))).status).toBe(
+      404,
+    );
+    expect(await handleIn(fullName, MOVING)).toBeUndefined();
+    const [registered] = (await auditEntries('person.read')).filter(
+      (entry) => entry.actorId === MOVING_STAFF_ID && entry.outcome === 'granted',
+    );
+    expect(registered!.targetReference).not.toBeNull();
+    expect(await auditEntries('person.read')).toContainEqual(
+      expect.objectContaining({
+        actorId: MOVING_STAFF_ID,
+        outcome: 'refused',
+        reason: 'PERSON_NOT_FOUND',
+        targetReference: registered!.targetReference,
+      }),
+    );
   });
 });

@@ -30,6 +30,7 @@ import {
   type RecordedRow,
 } from './person-repository';
 import { endRecordOf, lastConfirmed, sectionStates, type SectionRecords } from './section-states';
+import { supportingUnits, type SupportingUnitRow } from './supporting-unit-repository';
 import { mayRequestTransfer } from './transfer';
 import { pendingTransferRequest, type TransferRequestRow } from './transfer-repository';
 
@@ -48,13 +49,65 @@ export const ageFrom = (row: PersonRow | ListedPersonRow, now: number) =>
     now,
   );
 
-/** What about the Person waits for a decision by the District Health Office (#1 story 95). */
-function openItemsOf(transfer: TransferRequestRow | null, names: Map<string, string>) {
+/** The units that support the Person now, and those that did with the days it lasted. */
+function supportingUnitsView(rows: readonly SupportingUnitRow[], names: Map<string, string>) {
+  const unit = (entry: SupportingUnitRow) => ({
+    serviceUnitId: entry.serviceUnitId,
+    name: entry.name,
+    from: thaiDateOf(entry.effectiveFrom),
+    recorded: { at: entry.recordedAt, by: names.get(entry.recordedBy) ?? null },
+  });
+  return {
+    current: rows.filter((entry) => entry.endedFrom === null).map(unit),
+    earlier: rows.flatMap((entry) => {
+      const end = endRecordOf(entry);
+      if (entry.endedFrom === null || end === null) return [];
+      return [
+        {
+          ...unit(entry),
+          to: thaiDateOf(entry.endedFrom),
+          ended: { at: end.recordedAt, by: names.get(end.recordedBy) ?? null },
+        },
+      ];
+    }),
+  };
+}
+
+/** Whether the Person is in the Unassigned queue: Active, not Deceased and with no unit (Spec #4 story 88). */
+const waitsForUnit = (row: PersonRow) =>
+  row.serviceUnitId === null &&
+  row.registrationStatus === 'active' &&
+  row.vitalStatus !== 'deceased';
+
+/**
+ * What about the Person waits for a decision by the District Health Office, the one
+ * opened first first (#1 story 95): that they are Unassigned, each question about
+ * the quality of their data, and a pending Transfer request.
+ */
+function openItemsOf(
+  row: PersonRow,
+  reviews: PersonDetailsRows['dwellingReviews'],
+  transfer: TransferRequestRow | null,
+  names: Map<string, string>,
+) {
   const opened = (recorded: RecordedRow) => ({
     at: recorded.recordedAt,
     by: names.get(recorded.recordedBy) ?? null,
   });
   return [
+    ...(waitsForUnit(row)
+      ? [
+          {
+            kind: 'unassigned' as const,
+            opened: opened({ recordedAt: row.careRecordedAt, recordedBy: row.careRecordedBy }),
+          },
+        ]
+      : []),
+    ...reviews.map((item) => ({
+      kind: 'data_quality_review' as const,
+      itemType: item.itemType,
+      opened: opened(item),
+    })),
     ...(transfer === null
       ? []
       : [
@@ -72,7 +125,7 @@ function openItemsOf(transfer: TransferRequestRow | null, names: Map<string, str
             opened: opened(transfer),
           },
         ]),
-  ];
+  ].sort((a, b) => a.opened.at.localeCompare(b.opened.at));
 }
 
 /** The mark that an ADL Assessment was recorded in error, as a record of its own. */
@@ -195,7 +248,7 @@ function detailsView(
             ...addressView(dwelling),
             // The day the Person began living here, in Thailand.
             residenceFrom: thaiDateOf(dwelling.residenceFrom),
-            dataQualityReviews: more.dwellingReviews,
+            dataQualityReviews: more.dwellingReviews.map(({ itemType }) => itemType),
           }
         : null,
     nationalId: more.nationalId && {
@@ -279,6 +332,7 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
     ...endedNumbers,
     ...endedNumbers.map((entry) => ({ ...endRecordOf(entry)!, memberId: entry.memberId })),
   ];
+  const supporting = await supportingUnits(c.env.DB, row.personId);
   const records: SectionRecords = {
     identity: [
       { recordedAt: row.identityRecordedAt, recordedBy: row.identityRecordedBy },
@@ -307,7 +361,11 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
       noDevice,
     ],
     memberships: adl.memberships,
-    responsible_units: [{ recordedAt: row.careRecordedAt, recordedBy: row.careRecordedBy }],
+    responsible_units: [
+      { recordedAt: row.careRecordedAt, recordedBy: row.careRecordedBy },
+      ...supporting,
+      ...supporting.map(endRecordOf),
+    ],
   };
   const transfer = await pendingTransferRequest(c.env.DB, row.personId);
   const names = await displayNamesOf(
@@ -318,6 +376,7 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
       ...(numberRows ?? []).map((entry) => entry.recordedBy),
       ...more.careHistory.map((entry) => entry.recordedBy),
       transfer?.recordedBy,
+      ...more.dwellingReviews.map((item) => item.recordedBy),
       ...adl.history.map((entry) => (entry.assessorKind === 'account' ? entry.assessor : null)),
     ].filter((userId): userId is string => typeof userId === 'string'),
   );
@@ -350,9 +409,10 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
     : [];
   return {
     ...personView(row, c.var.now()),
-    openItems: openItemsOf(transfer, names),
+    openItems: openItemsOf(row, more.dwellingReviews, transfer, names),
     // Whether the page offers the Transfer request to this reader (#20); the server decides again.
     canRequestTransfer: mayRequestTransfer(c.var.account, row, transfer !== null),
+    supportingUnits: supportingUnitsView(supporting, names),
     coResidents,
     ...detailsView(
       row,

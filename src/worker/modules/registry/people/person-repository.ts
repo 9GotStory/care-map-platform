@@ -180,8 +180,11 @@ export interface PersonDetailsRows {
         RecordedRow)
     | null;
   nationalId: ({ noNumberReason: NoNationalIdReason } & RecordedRow) | null;
-  /** The open Data Quality Review items about the Dwelling, by type (deciding them is #55). */
-  dwellingReviews: DataQualityItemType[];
+  /**
+   * The open Data Quality Review items about the Dwelling, one per type: the one opened
+   * first (deciding them is #55).
+   */
+  dwellingReviews: ({ itemType: DataQualityItemType } & RecordedRow)[];
   /** Every Care Responsibility version, newest first: who was responsible from when, and why. */
   careHistory: CareHistoryRow[];
 }
@@ -229,11 +232,13 @@ export async function personDetails(db: D1Database, personId: string): Promise<P
         .bind(personId),
       db
         .prepare(
-          `SELECT DISTINCT q.item_type AS itemType
+          `SELECT q.item_type AS itemType, MIN(q.opened_at) AS recordedAt,
+                q.opened_by AS recordedBy
            FROM registry_residence_version res
            JOIN registry_data_quality_review_item q
              ON q.subject_kind = 'dwelling' AND q.subject_id = res.dwelling_id
           WHERE res.person_id = ? AND ${latest('registry_residence_version', 'res')}
+          GROUP BY q.item_type
           ORDER BY q.item_type`,
         )
         .bind(personId),
@@ -257,9 +262,7 @@ export async function personDetails(db: D1Database, personId: string): Promise<P
     assessment: first(assessment),
     dwelling: first(dwelling),
     nationalId: first(nationalId),
-    dwellingReviews: (reviews?.results ?? []).map(
-      (row) => (row as { itemType: DataQualityItemType }).itemType,
-    ),
+    dwellingReviews: (reviews?.results ?? []) as unknown as PersonDetailsRows['dwellingReviews'],
     careHistory: (care?.results ?? []) as unknown as CareHistoryRow[],
   };
 }

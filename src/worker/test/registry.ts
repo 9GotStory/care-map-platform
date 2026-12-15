@@ -102,3 +102,36 @@ export async function insertPersonWithoutResidence(
       .bind(personId, ...stamp),
   ]);
 }
+
+/**
+ * Records a Service Unit as a Supporting Care Unit of the Person of this name, ended
+ * when `to` is given. Test arrangement only: the registry has no command for it until
+ * what a Supporting Care Unit may see is decided (OI-52). Synthetic Data only.
+ */
+export async function recordSupportingCareUnit(
+  db: D1Database,
+  fullName: string,
+  support: { serviceUnitId: string; from: string; to?: string; by: string },
+): Promise<void> {
+  const entryId = crypto.randomUUID();
+  await db.batch([
+    db
+      .prepare(
+        `INSERT INTO registry_supporting_care_unit (entry_id, person_id, service_unit_id,
+           effective_from, recorded_at, recorded_by)
+         SELECT ?, i.person_id, ?, ?, ?, ?
+           FROM registry_person_identity_version i WHERE i.full_name = ? AND i.version = 1`,
+      )
+      .bind(entryId, support.serviceUnitId, support.from, support.from, support.by, fullName),
+    ...(support.to === undefined
+      ? []
+      : [
+          db
+            .prepare(
+              `INSERT INTO registry_supporting_care_unit_end (entry_id, effective_from,
+                 recorded_at, recorded_by) VALUES (?, ?, ?, ?)`,
+            )
+            .bind(entryId, support.to, support.to, support.by),
+        ]),
+  ]);
+}
