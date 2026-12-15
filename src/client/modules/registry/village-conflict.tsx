@@ -10,10 +10,15 @@ type Conflict = Extract<ReviewView['conflict'], { kind: 'village_location' }>;
 type Side = Conflict['current'];
 
 /** The subdistrict a location falls in, as far as the system can tell. */
-function locatedText({ position, locatedIn }: Side['location']) {
-  if (!position) return 'ไม่มีพิกัด';
+function locatedText({ locatedIn }: Side['location']) {
   if (!locatedIn) return 'อยู่นอกเขตทุกตำบลที่ระบบรู้จัก';
   return locatedIn.name === null ? `ตำบลรหัส ${locatedIn.code}` : `ต.${locatedIn.name}`;
+}
+
+/** The same inside a sentence, where the location itself is the subject. */
+function wasLocatedText(location: Side['location']) {
+  if (!location.position) return 'ไม่มีพิกัด';
+  return `พิกัด${location.locatedIn ? 'อยู่ใน ' : ''}${locatedText(location)}`;
 }
 
 function verdictOf({ current, changedSinceRaised }: Conflict) {
@@ -43,23 +48,27 @@ export function VillageConflict({ conflict }: { conflict: Conflict }) {
         </Value>
         <Value
           label="ตำบลที่พิกัดอยู่"
-          value={locatedText(location)}
+          value={
+            location.position ? locatedText(location) : <DataQualityTag>ไม่มีพิกัด</DataQualityTag>
+          }
           source={location.source}
           recorded={location.recorded}
         >
           {location.position && (
-            <span className="select-text">
-              {location.position.latitude.toFixed(5)}, {location.position.longitude.toFixed(5)}
-            </span>
-          )}{' '}
-          <LocationText location={location} />
+            <>
+              <span className="select-text">
+                {location.position.latitude.toFixed(5)}, {location.position.longitude.toFixed(5)}
+              </span>{' '}
+              <LocationText location={location} />
+            </>
+          )}
         </Value>
       </div>
       <p className="text-pretty">{verdictOf(conflict)}</p>
       {conflict.changedSinceRaised && (
         <p className="text-sm text-pretty text-mute tabular-nums">
-          ตอนที่พบ: ที่อยู่ {addressLine(conflict.raised.address)} พิกัดอยู่ใน{' '}
-          {locatedText(conflict.raised.location)}
+          ตอนที่พบ: ที่อยู่ {addressLine(conflict.raised.address)} ·{' '}
+          {wasLocatedText(conflict.raised.location)}
         </p>
       )}
     </div>
@@ -74,7 +83,7 @@ function Value({
   children,
 }: {
   label: string;
-  value: string;
+  value: ReactNode;
   source: string;
   recorded: Recorded;
   children: ReactNode;

@@ -463,7 +463,9 @@ describe("an item's resolution view (Spec #4 stories 8, 41, 51)", () => {
 
     const view = await review('นางบัวเรียน สมมุติ');
     expect(view).toHaveTextContent('ตอนนี้ตรงกันแล้ว');
-    expect(view).toHaveTextContent('ตอนที่พบ: ที่อยู่ 12/1 บ้านทดสอบเหนือ ม.1 ต.สมมติหนึ่ง พิกัดอยู่ใน ต.สมมติสอง');
+    expect(view).toHaveTextContent(
+      'ตอนที่พบ: ที่อยู่ 12/1 บ้านทดสอบเหนือ ม.1 ต.สมมติหนึ่ง · พิกัดอยู่ใน ต.สมมติสอง',
+    );
     // Still the office's to close: the system never resolves an item itself.
     expect(within(view).getByRole('button', { name: 'ยืนยันตามเดิม' })).toBeVisible();
   });
@@ -489,6 +491,28 @@ describe("an item's resolution view (Spec #4 stories 8, 41, 51)", () => {
     const view = await review('นางบัวเรียน สมมุติ');
     expect(view).toHaveTextContent('ตอนนี้ไม่มีพิกัดให้เทียบ');
     expect(view).not.toHaveTextContent('ตรงกันแล้ว');
+    // Said once, in the data-quality language.
+    expect(within(view).getAllByText('ไม่มีพิกัด')).toHaveLength(1);
+  });
+
+  it('says where a location outside every subdistrict was, in words that read', async () => {
+    const outside = { ...SIDE, location: { ...SIDE.location, locatedIn: null } };
+    serveItems(undefined, {
+      'item-first': {
+        ...OPEN_VIEW,
+        conflict: {
+          kind: 'village_location',
+          raised: outside,
+          current: { ...SIDE, conflicts: false },
+          changedSinceRaised: true,
+        },
+      },
+    });
+    renderAt(`${TAB}#item-first`);
+
+    expect(await review('นางบัวเรียน สมมุติ')).toHaveTextContent(
+      'ต.สมมติหนึ่ง · พิกัดอยู่นอกเขตทุกตำบลที่ระบบรู้จัก',
+    );
   });
 
   it("says whose evidence it cannot show for another Module's item, and offers no correction of it", async () => {

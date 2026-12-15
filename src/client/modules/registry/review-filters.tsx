@@ -74,7 +74,7 @@ export function ReviewFilters({ address }: { address: ReviewAddress }) {
               aria-pressed={query.state === state}
               // Each list has its own order, so the one chosen for the other is let go.
               onClick={() => choose({ state: state === 'open' ? '' : state, sort: '' })}
-              className="h-10 rounded-[6px] px-3.5 text-control font-semibold text-ink hover:bg-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flood aria-pressed:bg-registry aria-pressed:text-white max-sm:flex-1 sm:h-8"
+              className="h-11 rounded-[6px] px-3.5 text-control font-semibold text-ink hover:bg-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flood aria-pressed:bg-registry aria-pressed:text-white max-sm:flex-1 sm:h-8"
             >
               {STATE_LABEL[state]}
             </button>

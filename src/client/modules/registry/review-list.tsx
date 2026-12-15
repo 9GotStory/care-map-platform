@@ -86,7 +86,10 @@ function ReviewRow({
         <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
           <ItemStateMark state={item.state} />{' '}
           {item.waitedDays !== null && <span>{waitedText(item.waitedDays)}</span>}{' '}
-          <span className="text-mute">เปิดเมื่อ {thaiDateOfInstant(item.openedAt)}</span>
+          <span className="text-mute">
+            {item.waitedDays === null ? 'เปิดเมื่อ ' : item.waitedDays > 0 ? 'ตั้งแต่ ' : ''}
+            {thaiDateOfInstant(item.openedAt)}
+          </span>
         </p>
       </div>
     </li>
