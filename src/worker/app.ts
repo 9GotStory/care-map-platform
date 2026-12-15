@@ -306,5 +306,6 @@ export type { MasterDataRoutes } from './modules/registry/master-data/master-dat
 export type { DwellingRoutes } from './modules/registry/people/dwelling-routes';
 export type { PersonRoutes } from './modules/registry/people/person-routes';
 export type { RegistrationOptionsRoutes } from './modules/registry/people/registration-options-routes';
+export type { WatchRoutes } from './modules/pm25/air-quality/watch-routes';
 export type { WorkQueueRoutes } from './modules/registry/work-queues/work-queue-routes';
 export const app = createApp();

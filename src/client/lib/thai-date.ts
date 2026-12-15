@@ -78,3 +78,9 @@ export function thaiCalendarDateAt(moment: number): string {
 export function thaiDateOfInstant(instant: string): string {
   return thaiDate(thaiCalendarDateAt(Date.parse(instant)));
 }
+
+/** A moment recorded as an ISO timestamp, in Thailand, as "15 ธ.ค. 2569 14:00 น.". */
+export function thaiDateTimeOfInstant(instant: string): string {
+  const time = new Date(Date.parse(instant) + THAILAND_OFFSET_MS).toISOString().slice(11, 16);
+  return `${thaiDateOfInstant(instant)} ${time}\u00a0น.`;
+}

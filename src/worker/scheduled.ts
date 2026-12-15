@@ -1,11 +1,15 @@
 import type { AppDependencies } from './app';
 import { MODULES } from './modules';
+import { readConfiguration } from './platform/configuration';
 import { d1ModuleStatusSource } from './platform/modules/module-status-repository';
+import { runScheduledJobs } from './platform/modules/scheduled-jobs';
+import { writeOperationalLog } from './platform/operational-log';
 import { dispatchDue } from './platform/outbox/dispatcher';
 
 /**
  * The scheduler port's Cloudflare adapter: the Worker's cron trigger runs the
- * outbox dispatcher (ADR-0012, ADR-0013). Tests build it with the example Module.
+ * outbox dispatcher, then the Modules' scheduled jobs (ADR-0012, ADR-0013). Tests
+ * build it with the example Module.
  */
 export function createScheduledHandler(
   overrides: AppDependencies = {},
@@ -13,7 +17,21 @@ export function createScheduledHandler(
   const modules = overrides.modules ?? MODULES;
   const statuses = overrides.moduleStatuses ?? d1ModuleStatusSource;
   const now = overrides.now ?? (() => Date.now());
+  const newId = overrides.newId ?? (() => crypto.randomUUID());
   return async (_controller, env) => {
     await dispatchDue({ db: env.DB, modules, statuses, now });
+    const read = readConfiguration(env as unknown as Record<string, unknown>);
+    if ('problem' in read) {
+      // No job runs on a configuration that is wrong, and the mistake is seen (ADR-0039).
+      writeOperationalLog({
+        level: 'error',
+        code: 'CONFIGURATION_ERROR',
+        message: read.problem,
+        correlationId: newId(),
+      });
+      return;
+    }
+    const context = { db: env.DB, configuration: read.configuration, now };
+    await runScheduledJobs(modules, statuses, context, newId);
   };
 }

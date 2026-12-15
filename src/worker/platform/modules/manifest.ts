@@ -4,6 +4,7 @@ import type { AppEnv } from '../http/app-env';
 import type { EventSubscription } from '../outbox/outbox';
 import type { OpenEvent, OpenEventSource } from './open-events';
 import type { PublicContractOffer } from './public-contract';
+import type { ScheduledJob } from './scheduled-jobs';
 
 /**
  * A Module's Processing Declaration (ADR-0010): why it uses personal data, on
@@ -51,7 +52,8 @@ export interface BackendModuleManifest {
   eventSubscriptions: readonly EventSubscription[];
   /** The Lifecycle Commands it handles; delivered by the Lifecycle Coordinator (#21). */
   lifecycleHandlers: readonly LifecycleCommandType[];
-  scheduledJobs: readonly { jobId: string; cron: string }[];
+  /** Run by the scheduler port, and only while the Module is Activated (BEH-008). */
+  scheduledJobs: readonly ScheduledJob[];
   /** The events it has open, for the open-event strip; asked only while it is Activated. */
   openEvents?: (source: OpenEventSource) => Promise<readonly OpenEvent[]>;
   processingDeclaration: ProcessingDeclaration;

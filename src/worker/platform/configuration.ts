@@ -1,3 +1,4 @@
+import { MOCK_SCRIPTS, type MockScript } from '@shared/schemas/air-quality';
 import { parseIdentity } from './authentication/test-adapter';
 import type { VerifiedIdentity } from './authentication/verified-identity';
 import {
@@ -27,7 +28,13 @@ export interface PlatformConfiguration {
   handleSecret: string;
   /** On unless a production deployment past the Real-Data Gate turns it off (ADR-0039, BEH-071). */
   syntheticDataLabel: boolean;
+  /** What the mock air-quality provider plays (#41): current readings, unless a local run says otherwise. */
+  airQualityMockScript: MockScript;
 }
+
+/** The subdistricts of the Geographic Scope, by code: those the deployment states a boundary for. */
+export const subdistrictsOf = (configuration: PlatformConfiguration): string[] =>
+  Object.keys(configuration.subdistrictBoundaries).sort();
 
 /** The shortest handle secret accepted: handles must not be forgeable (BEH-051). */
 const MIN_HANDLE_SECRET_LENGTH = 32;
@@ -56,6 +63,9 @@ export function readConfiguration(
       problem: `HANDLE_SECRET must be set, at least ${MIN_HANDLE_SECRET_LENGTH} characters`,
     };
   }
+  const mock = readAirQualityMockScript(appEnv, env);
+  if ('problem' in mock) return mock;
+  const { airQualityMockScript } = mock;
 
   if (env.AUTH_MODE === 'test') {
     // The test adapter exists for local runs and tests only (ADR-0020, BEH-027).
@@ -68,6 +78,7 @@ export function readConfiguration(
         geographicScope,
         subdistrictBoundaries,
         handleSecret,
+        airQualityMockScript,
         auth: { mode: 'test', defaultIdentity: parseIdentity(text(env.TEST_IDENTITY)) },
       },
     };
@@ -85,6 +96,7 @@ export function readConfiguration(
         geographicScope,
         subdistrictBoundaries,
         handleSecret,
+        airQualityMockScript,
         auth: { mode: 'access', teamDomain, audience },
       },
     };
@@ -107,6 +119,21 @@ function readSyntheticDataLabel(
   const problem = gateProblem(env.REAL_DATA_GATE);
   if (problem) return { problem: `SYNTHETIC_DATA_LABEL=off is refused: ${problem}` };
   return { syntheticDataLabel: false };
+}
+
+/** A local run may choose what the mock provider plays; anywhere else, setting it is a problem. */
+function readAirQualityMockScript(
+  appEnv: string,
+  env: Record<string, unknown>,
+): { airQualityMockScript: MockScript } | { problem: string } {
+  const chosen = text(env.AIR_QUALITY_MOCK_SCRIPT);
+  if (chosen === undefined) return { airQualityMockScript: 'current' };
+  if (appEnv !== 'local') return { problem: `AIR_QUALITY_MOCK_SCRIPT is refused in ${appEnv}` };
+  const script = MOCK_SCRIPTS.find((known) => known === chosen);
+  if (script === undefined) {
+    return { problem: `AIR_QUALITY_MOCK_SCRIPT must be one of ${MOCK_SCRIPTS.join(', ')}` };
+  }
+  return { airQualityMockScript: script };
 }
 
 /**

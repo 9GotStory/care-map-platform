@@ -28,7 +28,15 @@ const AUDIT_UNAVAILABLE = 'ระบบบันทึกการตรวจ�
  * A read that failed: a message (DESIGN.md's 8px control corner) with an ink outline on
  * white, never red, which DESIGN.md keeps for a save that did not happen. The retry keeps the focus of the user who pressed it.
  */
-function LoadFailure({ title, reason, read }: { title: string; reason: string; read: PageRead }) {
+export function LoadFailure({
+  title,
+  reason,
+  read,
+}: {
+  title: string;
+  reason: string;
+  read: Pick<PageRead, 'retry' | 'retrying'>;
+}) {
   return (
     <div
       role="alert"
