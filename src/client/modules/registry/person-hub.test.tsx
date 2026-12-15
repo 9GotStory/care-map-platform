@@ -383,3 +383,165 @@ describe('the responsible units (#1 story 96; 9GotStory/care-map#161)', () => {
     expect(within(units).queryByRole('button')).not.toBeInTheDocument();
   });
 });
+
+const PENDING_TRANSFER = {
+  kind: 'transfer_request',
+  requestingUnit: UNIT_ONE,
+  receivingUnit: UNIT_TWO,
+  reason: 'ย้ายไปอยู่กับลูก',
+  opened: LATER,
+};
+
+describe('what waits for the District Health Office (#1 story 95)', () => {
+  it('lists each open item with when it opened, a pending Transfer apart from data quality', async () => {
+    serve({
+      ...PERSON,
+      responsibleUnit: { kind: 'unassigned' },
+      openItems: [
+        { kind: 'unassigned', opened: RECORDED },
+        {
+          kind: 'data_quality_review',
+          itemType: 'village_location_mismatch',
+          opened: { at: '2026-12-14T03:00:00.000Z', by: 'สมศรี ทดสอบ' },
+        },
+        PENDING_TRANSFER,
+      ],
+    });
+    renderPage();
+
+    const panel = await screen.findByRole('region', { name: 'เรื่องที่รอ สสอ.' });
+    const items = within(panel).getAllByRole('listitem');
+    expect(items.map(textOf)).toEqual([
+      'ยังไม่มีหน่วยรับผิดชอบ ตั้งแต่ 13 ธ.ค. 2569',
+      'หมู่บ้านไม่ตรงกับพิกัด รอ สสอ. ทบทวน ตั้งแต่ 14 ธ.ค. 2569',
+      'ขอโอนไป สสช.ทดสอบสอง · รอ สสอ. ตัดสิน เหตุผล: ย้ายไปอยู่กับลูก ขอเมื่อ 15 ธ.ค. 2569 โดย สมชาย ทดสอบ',
+    ]);
+    // Dashed is what waits; violet is what is wrong with the data (DESIGN.md).
+    expect(within(items[2]!).getByText(/^ขอโอนไป/)).toHaveClass('border-dashed');
+    expect(within(items[0]!).getByText('ยังไม่มีหน่วยรับผิดชอบ')).toHaveClass('text-dq');
+  });
+
+  it('is absent when nothing waits', async () => {
+    serve();
+    renderPage();
+
+    await sectionTitled('ตัวตน');
+    expect(screen.queryByRole('region', { name: 'เรื่องที่รอ สสอ.' })).not.toBeInTheDocument();
+  });
+});
+
+const TRANSFER_PATH = `${PERSON_PATH}/transfer-request`;
+const OPTIONS = {
+  subdistricts: [],
+  serviceUnits: [
+    { ...UNIT_ONE, kind: 'health_promoting_hospital' },
+    { ...UNIT_TWO, kind: 'community_health_station' },
+  ],
+};
+const REQUESTABLE = { ...PERSON, canRequestTransfer: true };
+
+/** Serves the page with the Transfer request open to this reader. */
+const serveRequestable = (answer: () => Response, after: unknown = REQUESTABLE) => {
+  let sent = false;
+  return serve(REQUESTABLE, (call) => {
+    if (call.path === '/api/modules/registry/registration-options') return Response.json(OPTIONS);
+    if (call.path === TRANSFER_PATH) {
+      sent = true;
+      return answer();
+    }
+    if (call.path === PERSON_PATH && sent) return Response.json({ person: after });
+    return undefined;
+  });
+};
+
+async function openTransferForm() {
+  const units = await sectionTitled('หน่วยรับผิดชอบ');
+  await userEvent.click(within(units).getByRole('button', { name: 'ขอโอนความรับผิดชอบ…' }));
+  return within(units).findByRole('form', { name: 'ขอโอนความรับผิดชอบ' });
+}
+
+describe('requesting a Transfer (#1 story 96)', () => {
+  it('sends the receiving unit and the reason, then shows the request as waiting', async () => {
+    const calls = serveRequestable(() => Response.json({ requested: true }, { status: 201 }), {
+      ...PERSON,
+      openItems: [PENDING_TRANSFER],
+    });
+    renderPage();
+
+    const form = await openTransferForm();
+    // Said before it is sent: nothing changes until the office decides (GLOSSARY: Transfer).
+    expect(
+      within(form).getByText('ระหว่างรอ สสอ. ตัดสิน หน่วยบริการหลักที่รับผิดชอบยังเป็น รพ.สต.ทดสอบหนึ่ง'),
+    ).toBeVisible();
+    const receiving = await within(form).findByLabelText('หน่วยที่จะรับดูแลต่อ');
+    // The unit that has them already cannot receive them.
+    expect(within(receiving).getAllByRole('option').map(textOf)).toEqual([
+      'เลือกหน่วย',
+      'สสช.ทดสอบสอง',
+    ]);
+    await userEvent.selectOptions(receiving, 'สสช.ทดสอบสอง');
+    await userEvent.type(within(form).getByLabelText('เหตุผล'), ' ย้ายไปอยู่กับลูก ');
+    await userEvent.click(within(form).getByRole('button', { name: 'ส่งคำขอโอน' }));
+
+    const notice = (await screen.findByText('ส่งคำขอโอนให้ สสอ. แล้ว')).closest('[role="status"]');
+    expect(notice).toHaveFocus();
+    expect(calls.find((call) => call.method === 'POST')).toMatchObject({
+      path: TRANSFER_PATH,
+      body: { receivingUnitId: 'SU-SYN-02', reason: 'ย้ายไปอยู่กับลูก' },
+    });
+    expect(screen.getByRole('region', { name: 'เรื่องที่รอ สสอ.' })).toHaveTextContent(
+      'ขอโอนไป สสช.ทดสอบสอง',
+    );
+    expect(screen.queryByRole('button', { name: 'ขอโอนความรับผิดชอบ…' })).not.toBeInTheDocument();
+  });
+
+  it('names what is missing and sends nothing', async () => {
+    const calls = serveRequestable(() => Response.json({}));
+    renderPage();
+
+    const form = await openTransferForm();
+    const receiving = await within(form).findByLabelText('หน่วยที่จะรับดูแลต่อ');
+    await userEvent.click(within(form).getByRole('button', { name: 'ส่งคำขอโอน' }));
+
+    expect(receiving).toHaveAccessibleDescription('เลือกหน่วยที่จะรับดูแลต่อ');
+    expect(receiving).toHaveFocus();
+    expect(within(form).getByLabelText('เหตุผล')).toHaveAccessibleDescription('ระบุเหตุผลที่ขอโอน');
+    expect(calls.some((call) => call.method === 'POST')).toBe(false);
+  });
+
+  it('says plainly why it was refused, and keeps what was entered', async () => {
+    serveRequestable(() =>
+      Response.json({ error: { code: 'TRANSFER_PENDING', message: 'x' } }, { status: 409 }),
+    );
+    renderPage();
+
+    const form = await openTransferForm();
+    await userEvent.selectOptions(
+      await within(form).findByLabelText('หน่วยที่จะรับดูแลต่อ'),
+      'สสช.ทดสอบสอง',
+    );
+    await userEvent.type(within(form).getByLabelText('เหตุผล'), 'ย้ายไปอยู่กับลูก');
+    await userEvent.click(within(form).getByRole('button', { name: 'ส่งคำขอโอน' }));
+
+    expect(await within(form).findByRole('group', { name: 'ยังไม่ได้บันทึก' })).toHaveTextContent(
+      'มีคำขอโอนของคนนี้รอ สสอ. ตัดสินอยู่แล้ว',
+    );
+    expect(within(form).getByLabelText('เหตุผล')).toHaveValue('ย้ายไปอยู่กับลูก');
+  });
+
+  it('gives the keyboard back to its button when cancelled, and is absent for a reader who may not ask', async () => {
+    serveRequestable(() => Response.json({}));
+    const page = renderPage();
+
+    const form = await openTransferForm();
+    await userEvent.click(within(form).getByRole('button', { name: 'ยกเลิก' }));
+    expect(screen.getByRole('button', { name: 'ขอโอนความรับผิดชอบ…' })).toHaveFocus();
+
+    page.unmount();
+    vi.restoreAllMocks();
+    serve();
+    renderPage();
+    await sectionTitled('หน่วยรับผิดชอบ');
+    expect(screen.queryByRole('button', { name: /ขอโอน/ })).not.toBeInTheDocument();
+  });
+});

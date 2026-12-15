@@ -1,0 +1,70 @@
+import type { ReactNode } from 'react';
+import { DataQualityTag } from '@/components/shell/data-quality-tag';
+import { thaiDateOfInstant } from '@/lib/thai-date';
+import { DWELLING_REVIEW_LABEL } from './people-labels';
+import type { PersonView } from './people-queries';
+import { ResponsibleUnitText } from './responsible-unit-text';
+import { stampText } from './stamp-text';
+
+type OpenItem = PersonView['openItems'][number];
+
+/**
+ * What about the Person waits for the District Health Office, the oldest first (#1
+ * story 95). A question about the data is violet; a request that only waits is dashed
+ * (DESIGN.md: Third Language, Dashed Means Pending).
+ */
+export function OpenItems({ items }: { items: readonly OpenItem[] }) {
+  if (items.length === 0) return null;
+  return (
+    <section
+      aria-labelledby="open-items-title"
+      className="rounded-xl border border-line bg-card p-4"
+    >
+      <h2 id="open-items-title" className="mb-1 text-label font-semibold text-mute">
+        เรื่องที่รอ สสอ.
+      </h2>
+      <ul className="divide-y divide-rule">
+        {items.map((item, index) => (
+          <li key={index} className="space-y-1 py-2 break-words tabular-nums">
+            <OpenItemText item={item} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function OpenItemText({ item }: { item: OpenItem }) {
+  switch (item.kind) {
+    case 'unassigned':
+      return (
+        <DataQualityItem since={item.opened.at}>
+          <ResponsibleUnitText unit={{ kind: 'unassigned' }} />
+        </DataQualityItem>
+      );
+    case 'data_quality_review':
+      return (
+        <DataQualityItem since={item.opened.at}>
+          <DataQualityTag>{DWELLING_REVIEW_LABEL[item.itemType]}</DataQualityTag>
+        </DataQualityItem>
+      );
+    case 'transfer_request':
+      return (
+        <>
+          <p className="w-fit rounded-[4px] border-[1.5px] border-dashed border-ctl px-1.5 py-0.5 text-label font-semibold text-ink">
+            ขอโอนไป {item.receivingUnit.name} · รอ สสอ. ตัดสิน
+          </p>{' '}
+          <p className="text-sm text-pretty">เหตุผล: {item.reason}</p>{' '}
+          <p className="text-sm text-mute">ขอเมื่อ {stampText(item.opened)}</p>
+        </>
+      );
+  }
+}
+
+function DataQualityItem({ since, children }: { since: string; children: ReactNode }) {
+  return (
+    <>
+      <p>{children}</p> <p className="text-sm text-mute">ตั้งแต่ {thaiDateOfInstant(since)}</p>
+    </>
+  );
+}

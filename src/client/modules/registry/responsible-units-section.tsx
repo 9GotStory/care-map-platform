@@ -5,6 +5,7 @@ import { History, PastPeriod } from './person-history';
 import type { PersonView } from './people-queries';
 import { Section } from './person-section';
 import { stampText } from './stamp-text';
+import { TransferRequestAction } from './transfer-request';
 import { ResponsibleUnitText } from './responsible-unit-text';
 
 type CareEntry = PersonView['careHistory'][number];
@@ -14,7 +15,13 @@ type CareEntry = PersonView['careHistory'][number];
  * Supporting Care Units beside it, and who was before. A supporting unit is only shown:
  * it opens no access and cannot be added here yet (OI-52).
  */
-export function ResponsibleUnitsSection({ person }: { person: PersonView }) {
+export function ResponsibleUnitsSection({
+  handle,
+  person,
+}: {
+  handle: string;
+  person: PersonView;
+}) {
   const supportingId = useId();
   const [current, ...before] = person.careHistory;
   const supporting = person.supportingUnits;
@@ -30,6 +37,7 @@ export function ResponsibleUnitsSection({ person }: { person: PersonView }) {
           {assignedText(current)}
         </p>
       )}
+      <TransferRequestAction handle={handle} person={person} />
       <div className="space-y-1 pt-3">
         <h3 id={supportingId} className={subheadingClass}>
           หน่วยบริการร่วมดูแล

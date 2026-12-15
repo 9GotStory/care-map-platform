@@ -34,6 +34,7 @@ import { FactStamp, Missing, Section } from './person-section';
 import { stampText } from './stamp-text';
 import { ResponsibleUnitText } from './responsible-unit-text';
 import { ResponsibleUnitsSection } from './responsible-units-section';
+import { OpenItems } from './open-items';
 import { personQueryOptions, type PersonView } from './people-queries';
 
 /**
@@ -176,7 +177,10 @@ function PersonHub({
         </p>
       </header>
 
-      <ToComplete sections={person.toComplete} />
+      <div className="space-y-3 empty:hidden lg:col-start-2 lg:row-span-2 lg:row-start-1">
+        <OpenItems items={person.openItems} />
+        <ToComplete sections={person.toComplete} />
+      </div>
 
       <div className="space-y-3 lg:col-start-1">
         <Section title="ตัวตน" state={person.sections.identity}>
@@ -286,7 +290,7 @@ function PersonHub({
           <DeviceDependency handle={handle} person={person} />
         </Section>
         <MembershipsSection person={person} />
-        <ResponsibleUnitsSection person={person} />
+        <ResponsibleUnitsSection handle={handle} person={person} />
       </div>
     </div>
   );
@@ -329,7 +333,7 @@ function ToComplete({ sections }: { sections: readonly string[] }) {
   return (
     <section
       aria-labelledby="to-complete-title"
-      className="rounded-xl border border-dq-line bg-card p-4 lg:col-start-2 lg:row-span-2 lg:row-start-1"
+      className="rounded-xl border border-dq-line bg-card p-4"
     >
       <h2 id="to-complete-title" className="mb-2 text-label font-semibold text-dq">
         ยังต้องเพิ่ม
