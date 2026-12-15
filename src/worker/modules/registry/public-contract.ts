@@ -130,7 +130,15 @@ export interface PersonState {
   vitalStatus: VitalStatus;
 }
 
+/** A subdistrict of master data, by its six-digit code and its name now. */
+export interface SubdistrictName {
+  code: string;
+  name: string;
+}
+
 export interface RegistryContract {
+  /** Subdistrict names: registry master data, which says nothing of any Person (#41). */
+  subdistrictNames(context: AuthorizationContext): Promise<SubdistrictName[]>;
   /**
    * Person exists and is in an allowed state: the state of each Person in scope,
    * at most CONTRACT_LIMIT in one call. A Person outside the scope is left out,

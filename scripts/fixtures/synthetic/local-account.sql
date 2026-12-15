@@ -46,3 +46,9 @@ INSERT OR IGNORE INTO platform_module_status_change (module_id, sequence, from_s
 VALUES ('registry', 1, 'not_activated', 'activated', 'registry-draft-1',
   '["REVIEW-SYN-LOCAL-001","SECURITY-SYN-LOCAL-001"]', 'เปิดใช้สำหรับการพัฒนาในเครื่อง (ข้อมูลสมมติ)',
   '0b9f6a2e-0000-4000-8000-00000000d001', '2026-12-10T00:00:00.000Z');
+-- The PM2.5 Module too (#41), which reads only the mock air-quality provider.
+INSERT OR IGNORE INTO platform_module_status_change (module_id, sequence, from_status, to_status,
+  processing_declaration_version, review_references, reason, approved_by, changed_at)
+VALUES ('pm25', 1, 'not_activated', 'activated', 'pm25-draft-1',
+  '["REVIEW-SYN-LOCAL-002","SECURITY-SYN-LOCAL-002"]', 'เปิดใช้สำหรับการพัฒนาในเครื่อง (ข้อมูลสมมติ)',
+  '0b9f6a2e-0000-4000-8000-00000000d001', '2026-12-15T00:00:00.000Z');

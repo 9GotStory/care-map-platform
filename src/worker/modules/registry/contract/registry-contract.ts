@@ -9,6 +9,7 @@ import {
   type ContractRequest,
 } from '../../../platform/modules/public-contract';
 import type { MedicalDevice } from '@shared/schemas/medical-device';
+import { listSubdistricts } from '../master-data/master-data-repository';
 import { adlStateOf } from '../people/adl';
 import {
   careNetworkContactRows,
@@ -37,6 +38,8 @@ import {
 
 /** Each call, as the Audit Log records it, and the protected fields it reads (#24 Q4). */
 const CALL = {
+  // Master data, so no protected field of a Person is read (#41).
+  subdistrictNames: { action: 'contract.registry.subdistrict-names', fields: [] },
   // A Person's standing in the registry, read as identity until #116 settles it.
   personStates: { action: 'contract.registry.person-states', fields: ['identity'] },
   latestStatuses: { action: 'contract.registry.latest-statuses', fields: ['identity'] },
@@ -141,6 +144,10 @@ function careNetworkContactOf(row: CareNetworkContactRow): PersonCareNetworkCont
 /** The registry's Public Contract, built for one request of one calling Module. */
 export function registryContract(request: ContractRequest): RegistryContract {
   return {
+    async subdistrictNames(context) {
+      await checkedContext(request, CALL.subdistrictNames, context);
+      return (await listSubdistricts(request.db)).map(({ code, name }) => ({ code, name }));
+    },
     personStates: (context, query) =>
       batched(request, CALL.personStates, context, query, personStatesOf),
     latestStatuses: (context, query) =>

@@ -168,3 +168,26 @@ describe('the subdistrict boundaries a village is checked against (#17)', () => 
     expect(read).toEqual({ problem: expect.stringContaining('SUBDISTRICT_BOUNDARIES') });
   });
 });
+
+describe('the script the mock air-quality provider plays (#41)', () => {
+  it('may be chosen in a local run, and is current readings otherwise', () => {
+    expect(readConfiguration(local({ AIR_QUALITY_MOCK_SCRIPT: 'failure' }))).toMatchObject({
+      configuration: { airQualityMockScript: 'failure' },
+    });
+    expect(readConfiguration(local())).toMatchObject({
+      configuration: { airQualityMockScript: 'current' },
+    });
+  });
+
+  it('is refused when it is not one the mock knows', () => {
+    expect(readConfiguration(local({ AIR_QUALITY_MOCK_SCRIPT: 'clean-air' }))).toEqual({
+      problem: expect.stringContaining('AIR_QUALITY_MOCK_SCRIPT'),
+    });
+  });
+
+  it.each(['staging', 'production'])('is refused in %s, whatever it is', (appEnv) => {
+    expect(readConfiguration(remote(appEnv, { AIR_QUALITY_MOCK_SCRIPT: 'current' }))).toEqual({
+      problem: `AIR_QUALITY_MOCK_SCRIPT is refused in ${appEnv}`,
+    });
+  });
+});

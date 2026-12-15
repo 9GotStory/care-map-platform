@@ -557,6 +557,7 @@ const CALLS = {
   memberships: 'contract.registry.memberships',
   statuses: 'contract.registry.latest-statuses',
   'care-network-contact': 'contract.registry.care-network-contact',
+  'subdistrict-names': 'contract.registry.subdistrict-names',
 } as const;
 
 /**
@@ -574,31 +575,39 @@ describe('every contract call is refused, and recorded, unless its context fits 
     expect((await read(`${EXAMPLE}/keep-context`, DHO)).status).toBe(200);
   });
 
+  const REFUSED_CASES = [
+    ['without a context', 'without-context', 'NO_AUTHORIZATION_CONTEXT'],
+    ['with a context the Module made up', 'made-up-context', 'NO_AUTHORIZATION_CONTEXT'],
+    [
+      "with another user's context kept from an earlier request",
+      'kept-context',
+      'CONTEXT_FROM_ANOTHER_REQUEST',
+    ],
+    [
+      "with a context issued for the registry's own action",
+      'registry-context',
+      'CONTEXT_FOR_ANOTHER_MODULE',
+    ],
+    [
+      'with a context decided on permissions the manifest does not declare',
+      'undeclared-permissions',
+      'CONTEXT_FOR_ANOTHER_MODULE',
+    ],
+    [
+      'with a context that does not cover the fields it reads',
+      'uncovered-fields',
+      'FIELDS_NOT_COVERED',
+    ],
+  ] as const;
+  /** Master data holds no protected field, so no context can fail to cover one (#41). */
+  const READS_NO_FIELD: readonly string[] = ['subdistrict-names'];
+
   describe.each(Object.keys(CALLS) as (keyof typeof CALLS)[])('the %s call', (call) => {
-    it.each([
-      ['without a context', 'without-context', 'NO_AUTHORIZATION_CONTEXT'],
-      ['with a context the Module made up', 'made-up-context', 'NO_AUTHORIZATION_CONTEXT'],
-      [
-        "with another user's context kept from an earlier request",
-        'kept-context',
-        'CONTEXT_FROM_ANOTHER_REQUEST',
-      ],
-      [
-        "with a context issued for the registry's own action",
-        'registry-context',
-        'CONTEXT_FOR_ANOTHER_MODULE',
-      ],
-      [
-        'with a context decided on permissions the manifest does not declare',
-        'undeclared-permissions',
-        'CONTEXT_FOR_ANOTHER_MODULE',
-      ],
-      [
-        'with a context that does not cover the fields it reads',
-        'uncovered-fields',
-        'FIELDS_NOT_COVERED',
-      ],
-    ])('is refused whole %s', async (_label, refusedCase, reason) => {
+    it.each(
+      REFUSED_CASES.filter(
+        ([, refusedCase]) => refusedCase !== 'uncovered-fields' || !READS_NO_FIELD.includes(call),
+      ),
+    )('is refused whole %s', async (_label, refusedCase, reason) => {
       const before = await refusals(call, reason);
 
       const response = await read(`${EXAMPLE}/refused/${refusedCase}?call=${call}`, UNIT_A);

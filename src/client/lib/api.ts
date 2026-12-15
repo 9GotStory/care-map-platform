@@ -12,6 +12,7 @@ import {
   REGISTRY_REGISTRATION_OPTIONS_PATH,
   REGISTRY_WORK_QUEUES_PATH,
 } from '@shared/modules/registry';
+import { PM25_MODULE, PM25_WATCH_PATH } from '@shared/modules/pm25';
 import { hc } from 'hono/client';
 import type { SuccessStatusCode } from 'hono/utils/http-status';
 import type {
@@ -20,6 +21,7 @@ import type {
   MasterDataRoutes,
   PersonRoutes,
   RegistrationOptionsRoutes,
+  WatchRoutes,
   WorkQueueRoutes,
 } from '../../worker/app';
 
@@ -55,6 +57,12 @@ export const registrationOptionsClient = hc<RegistrationOptionsRoutes>(
 /** The District Health Office's work queues (Spec #4), reached only by session-bound handles. */
 export const workQueuesClient = hc<WorkQueueRoutes>(
   `/api/modules/${REGISTRY_MODULE.moduleId}${REGISTRY_WORK_QUEUES_PATH}`,
+  { headers: REQUEST_HEADERS },
+);
+
+/** The PM2.5 watch view (#41): the only place the browser gets an Air Quality Reading from. */
+export const watchClient = hc<WatchRoutes>(
+  `/api/modules/${PM25_MODULE.moduleId}${PM25_WATCH_PATH}`,
   { headers: REQUEST_HEADERS },
 );
 

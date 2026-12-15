@@ -17,3 +17,6 @@ HANDLE_SECRET=synthetic-local-handle-secret-not-for-deployment
 # squares in open sea off 0°N 0°E, far from any real place. A real device position
 # falls outside them, so a located Dwelling goes to Data Quality Review locally.
 SUBDISTRICT_BOUNDARIES='{"990101":[[[[0,0],[0.1,0],[0.1,0.1],[0,0.1],[0,0]]]],"990102":[[[[0.1,0],[0.2,0],[0.2,0.1],[0.1,0.1],[0.1,0]]]]}'
+# What the mock air-quality provider plays (#41), local runs only: current (when unset),
+# old, partial, absent, invalid, future, zero, repeated, rising, falling or failure.
+# AIR_QUALITY_MOCK_SCRIPT=failure
