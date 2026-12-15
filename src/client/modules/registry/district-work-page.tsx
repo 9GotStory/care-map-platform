@@ -2,8 +2,8 @@ import { useId, useRef, type KeyboardEvent } from 'react';
 import { useSearchParams } from 'react-router';
 import { DataQualityTag } from '@/components/shell/data-quality-tag';
 import { focusRing } from '@/components/shell/form-controls';
+import { pageTitleClass } from '@/components/shell/page-style';
 import { useDocumentTitle } from '@/lib/use-document-title';
-import { pageTitleClass } from './page-style';
 import { UnassignedQueue } from './unassigned-queue';
 import { useUnassignedFigure } from './work-queue-queries';
 

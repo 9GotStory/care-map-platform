@@ -1,4 +1,5 @@
-import { beYearOf, thaiCalendarDateAt, thaiDate } from '@/lib/thai-date';
+import { dateOf, todayDraft, type DateDraft } from '@/lib/date-draft';
+import { thaiDate } from '@/lib/thai-date';
 import type { Relocation } from '@shared/schemas/person';
 import {
   DWELLING_FIELD_LABEL,
@@ -6,7 +7,6 @@ import {
   EMPTY_DWELLING,
   type DwellingDraft,
 } from './dwelling-draft';
-import { dateOf, type DateDraft } from './registration-draft';
 
 /** The Relocation form as typed: the Dwelling moved to, and the day of the move. */
 export interface RelocationDraft extends DwellingDraft {
@@ -19,12 +19,6 @@ export const RELOCATION_FIELD_LABEL = {
 } as const;
 
 export type RelocationField = keyof typeof RELOCATION_FIELD_LABEL;
-
-/** Today in Thailand as the form holds a date: the Effective Time defaults to the moment of entry. */
-export function todayDraft(now: number): DateDraft {
-  const [year, month, day] = thaiCalendarDateAt(now).split('-').map(Number);
-  return { day: String(day), month: String(month), year: String(beYearOf(year ?? 0)) };
-}
 
 export const emptyRelocation = (now: number): RelocationDraft => ({
   ...EMPTY_DWELLING,

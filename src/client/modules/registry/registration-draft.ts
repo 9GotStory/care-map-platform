@@ -1,25 +1,17 @@
-import { calendarDateOf, ceYearOf } from '@/lib/thai-date';
-import {
-  DWELLING_FIELD_LABEL,
-  dwellingChoiceOf,
-  EMPTY_DWELLING,
-  type DwellingDraft,
-} from './dwelling-draft';
+import { dateOf, isBlank, NO_DATE, NOT_ENTERED, type DateDraft } from '@/lib/date-draft';
+import { ceYearOf } from '@/lib/thai-date';
 import type {
   NoNationalIdReason,
   RecordedAgeSource,
   RegisterPerson,
   Sex,
 } from '@shared/schemas/person';
-
-/** A date as the form holds it: day, month (1–12) and Buddhist Era year, as typed. */
-export interface DateDraft {
-  day: string;
-  month: string;
-  year: string;
-}
-
-export const NO_DATE: DateDraft = { day: '', month: '', year: '' };
+import {
+  DWELLING_FIELD_LABEL,
+  dwellingChoiceOf,
+  EMPTY_DWELLING,
+  type DwellingDraft,
+} from './dwelling-draft';
 
 export type BirthPrecision = 'date' | 'year' | 'unknown';
 
@@ -83,18 +75,7 @@ export interface Problem {
   message: string;
 }
 
-export const NOT_ENTERED = 'ยังไม่ได้กรอก';
 export const NOT_CHOSEN = 'ยังไม่ได้เลือก';
-
-const isBlank = (draft: DateDraft) => !draft.day && !draft.month && !draft.year;
-
-/** A date typed as day, month and Buddhist Era year: the calendar date, or what is wrong with it. */
-export function dateOf(draft: DateDraft): { date: string } | { problem: string } {
-  if (isBlank(draft)) return { problem: NOT_ENTERED };
-  if (!draft.day || !draft.month || !draft.year) return { problem: 'ยังกรอกไม่ครบทั้งวัน เดือน ปี' };
-  const date = calendarDateOf(Number(draft.day), Number(draft.month), Number(draft.year));
-  return date ? { date } : { problem: 'ไม่มีวันนี้ในปฏิทิน' };
-}
 
 /** A whole number typed into a field, or nothing. */
 const wholeNumber = (text: string) => (/^\d{1,4}$/.test(text.trim()) ? Number(text) : undefined);

@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { DataQualityTag } from '@/components/shell/data-quality-tag';
+import { focusField } from '@/components/shell/focus-field';
 import {
   controlClass,
   focusRing,
@@ -9,14 +10,14 @@ import {
   secondaryButtonClass,
   textareaClass,
 } from '@/components/shell/form-controls';
+import { Field, invalidControl } from '@/components/shell/form-fields';
 import { PageReadState } from '@/components/shell/page-read-state';
 import { SaveButton } from '@/components/shell/save-button';
 import { SaveFailure } from '@/components/shell/save-failure';
 import { SavedNotice } from '@/components/shell/saved-notice';
 import { usePageRead } from '@/lib/use-page-read';
 import { REASON_MAX_LENGTH, type UnitAssignment } from '@shared/schemas/work-queues';
-import { focusField } from './focus-field';
-import { Choice, Field, invalidControl } from './form-fields';
+import { Choice } from './choice';
 import { ASSIGNMENT_REFUSAL } from './people-labels';
 import { PEOPLE_KEY, PERSON_KEY, registrationOptionsQueryOptions } from './people-queries';
 import {

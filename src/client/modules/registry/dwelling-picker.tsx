@@ -2,8 +2,10 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { DataQualityTag } from '@/components/shell/data-quality-tag';
 import { controlClass, secondaryButtonClass } from '@/components/shell/form-controls';
+import { Field, invalidControl } from '@/components/shell/form-fields';
 import { PageReadState } from '@/components/shell/page-read-state';
 import { usePageRead } from '@/lib/use-page-read';
+import { Choice } from './choice';
 import { DeviceLocation } from './device-location';
 import {
   DWELLING_FIELD_LABEL,
@@ -12,7 +14,6 @@ import {
   type DwellingKind,
 } from './dwelling-draft';
 import { choiceOutline } from './choice-style';
-import { Choice, Field, invalidControl } from './form-fields';
 import {
   villageDwellingsQueryOptions,
   type RegistrationOptions,

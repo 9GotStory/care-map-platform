@@ -1,16 +1,26 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { CURRENT_ADL_CRITERIA } from '@shared/modules/adl-criteria';
-import { ADL_DATA_SOURCES, type RecordAdlAssessment } from '@shared/schemas/adl';
 import { controlClass, registryPrimaryButtonClass } from '@/components/shell/form-controls';
+import {
+  DateFields,
+  ErrorSummary,
+  Field,
+  invalidControl,
+  Part,
+} from '@/components/shell/form-fields';
 import { PageReadState } from '@/components/shell/page-read-state';
+import { pageTitleClass, smallLinkClass } from '@/components/shell/page-style';
 import { SaveButton } from '@/components/shell/save-button';
 import { SaveFailure } from '@/components/shell/save-failure';
+import { dateOf } from '@/lib/date-draft';
 import { failureCode } from '@/lib/failure-code';
 import { thaiCalendarDateAt, thaiDate } from '@/lib/thai-date';
 import { useDocumentTitle } from '@/lib/use-document-title';
 import { usePageRead } from '@/lib/use-page-read';
+import { CURRENT_ADL_CRITERIA } from '@shared/modules/adl-criteria';
+import { ADL_DATA_SOURCES, type RecordAdlAssessment } from '@shared/schemas/adl';
+import { Choice } from './choice';
 import {
   ADL_FIELD_LABEL,
   adlAssessmentOf,
@@ -21,8 +31,6 @@ import {
   type AdlField,
 } from './adl-draft';
 import { CannotOpen } from './cannot-open';
-import { Choice, DateFields, ErrorSummary, Field, invalidControl, Part } from './form-fields';
-import { pageTitleClass, smallLinkClass } from './page-style';
 import { ADL_DATA_SOURCE_LABEL, ADL_RECORD_REFUSAL, DEPENDENCY_LEVEL_LABEL } from './people-labels';
 import {
   PEOPLE_KEY,
@@ -30,7 +38,6 @@ import {
   recordAdlAssessment,
   type PersonView,
 } from './people-queries';
-import { dateOf } from './registration-draft';
 
 const fieldId = (field: AdlField) => `adl-${field}`;
 

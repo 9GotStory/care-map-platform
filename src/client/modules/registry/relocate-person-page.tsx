@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { CannotOpen } from './cannot-open';
-import { pageTitleClass, smallLinkClass } from './page-style';
 import { registryPrimaryButtonClass } from '@/components/shell/form-controls';
+import { DateFields, ErrorSummary, Part } from '@/components/shell/form-fields';
 import { PageReadState } from '@/components/shell/page-read-state';
+import { pageTitleClass, smallLinkClass } from '@/components/shell/page-style';
 import { SaveButton } from '@/components/shell/save-button';
 import { SaveFailure } from '@/components/shell/save-failure';
 import { failureCode } from '@/lib/failure-code';
@@ -12,8 +12,8 @@ import { thaiCalendarDateAt, thaiDate } from '@/lib/thai-date';
 import { useDocumentTitle } from '@/lib/use-document-title';
 import { usePageRead } from '@/lib/use-page-read';
 import type { Relocation } from '@shared/schemas/person';
+import { CannotOpen } from './cannot-open';
 import { DwellingPicker } from './dwelling-picker';
-import { DateFields, ErrorSummary, Part } from './form-fields';
 import { RELOCATION_REFUSAL } from './people-labels';
 import {
   DWELLINGS_KEY,

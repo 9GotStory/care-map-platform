@@ -1,9 +1,9 @@
 import { useId, useState } from 'react';
-import { MEDICAL_DEVICES, type MedicalDevice } from '@shared/schemas/medical-device';
+import { subheadingClass } from '@/components/shell/page-style';
 import { thaiDate } from '@/lib/thai-date';
+import { MEDICAL_DEVICES, type MedicalDevice } from '@shared/schemas/medical-device';
+import { Choice } from './choice';
 import { DatedAction } from './dated-action';
-import { Choice } from './form-fields';
-import { subheadingClass } from './page-style';
 import { DEVICE_REFUSAL, MEDICAL_DEVICE_LABEL } from './people-labels';
 import { NOT_CHOSEN } from './registration-draft';
 import { History, PastPeriod } from './person-history';

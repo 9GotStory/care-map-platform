@@ -1,38 +1,14 @@
 import type { MouseEvent, ReactNode, Ref } from 'react';
-import { controlClass } from '@/components/shell/form-controls';
+import type { DateDraft } from '@/lib/date-draft';
 import { THAI_MONTHS } from '@/lib/thai-date';
-import { choiceOutline } from './choice-style';
 import { focusField } from './focus-field';
-import type { DateDraft } from './registration-draft';
-
-/** A control's wiring: its id, and when invalid, the message that describes it. */
-export interface ControlProps {
-  id: string;
-  'aria-invalid'?: true;
-  'aria-describedby'?: string;
-}
-
-const errorIdOf = (id: string) => `${id}-error`;
-
-/** Props for a control that may be invalid, and the error line shown under it. */
-function wiring(id: string, error: string | undefined) {
-  return {
-    control: {
-      id,
-      ...(error ? { 'aria-invalid': true as const, 'aria-describedby': errorIdOf(id) } : {}),
-    },
-    message: error ? (
-      <p id={errorIdOf(id)} className="text-sm font-semibold text-crit-ink">
-        {error}
-      </p>
-    ) : null,
-  };
-}
+import { wiring, type ControlProps } from './field-wiring';
+import { controlClass } from './form-controls';
 
 /** A control's red outline while it is invalid (DESIGN.md: Critical for what blocks saving). */
 export const invalidControl = 'aria-invalid:border-[1.5px] aria-invalid:border-crit';
 
-/** One section of a registry form: a fieldset whose legend is its title, as a heading. */
+/** One section of a form: a fieldset whose legend is its title, as a heading. */
 export function Part({ title, children }: { title: string; children: ReactNode }) {
   return (
     <fieldset className="space-y-3 rounded-xl border border-line bg-card p-4">
@@ -67,58 +43,6 @@ export function Field({
       {children(control)}
       {message}
     </div>
-  );
-}
-
-/**
- * A radio group as DESIGN.md's options: 44px targets on a phone, label and radio
- * one target. The checked option takes the registry cover colour as its outline;
- * no registry wash is approved yet (#106), so it borrows none.
- */
-export function Choice<T extends string>({
-  id,
-  legend,
-  name,
-  value,
-  options,
-  error,
-  onChange,
-}: {
-  id: string;
-  legend: string;
-  name: string;
-  value: T | '';
-  options: readonly { value: T; label: string }[];
-  error?: string;
-  onChange: (value: T) => void;
-}) {
-  const { control, message } = wiring(id, error);
-  return (
-    <fieldset id={id} aria-describedby={control['aria-describedby']} className="space-y-1">
-      <legend className="mb-1 text-sm text-mute">{legend}</legend>
-      <div className="flex flex-wrap gap-2">
-        {options.map((option) => (
-          <label
-            key={option.value}
-            className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-lg bg-card px-3 text-control font-semibold text-ink has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-flood sm:min-h-[38px] ${choiceOutline(
-              value === option.value,
-              error !== undefined,
-            )}`}
-          >
-            <input
-              type="radio"
-              name={name}
-              value={option.value}
-              checked={value === option.value}
-              onChange={() => onChange(option.value)}
-              className="size-4 accent-registry"
-            />
-            {option.label}
-          </label>
-        ))}
-      </div>
-      {message}
-    </fieldset>
   );
 }
 
