@@ -20,6 +20,7 @@ interface MonitoringActionProps {
   onOpen: () => void;
   onSaved: () => Promise<void>;
   onFailed: (failure: unknown) => void;
+  onClose: () => void;
 }
 
 /** What is wrong with a day before the one something began on, if it is. */
@@ -37,7 +38,7 @@ const SHARED = {
 } as const;
 
 /** Enrols the Person, citing one of the facts the criteria accept (Spec #3 story 56). */
-export function StartMonitoring({
+export function StartMonitoringAction({
   handle,
   accepted,
   lastEnded,
@@ -50,8 +51,8 @@ export function StartMonitoring({
   const id = useId();
   // Held as the device, which is relied on once at a time: each read gives a reason a new handle.
   const [picked, setPicked] = useState<MedicalDevice | ''>('');
-  const only = accepted.length === 1 ? accepted[0] : undefined;
-  const chosen = accepted.find(({ device }) => device === picked) ?? only;
+  // One that is gone leaves nothing chosen, never another in its place.
+  const chosen = accepted.find(({ device }) => device === picked);
   return (
     <DatedAction
       {...SHARED}
@@ -63,7 +64,11 @@ export function StartMonitoring({
       dateProblem={(date) =>
         tooEarly(date, chosen?.since, 'วันที่เริ่มใช้อุปกรณ์') ?? tooEarly(date, lastEnded, 'วันที่ยุติครั้งก่อน')
       }
-      onClose={() => setPicked('')}
+      onOpen={() => {
+        // With one reason there is nothing to choose.
+        setPicked(accepted.length === 1 ? (accepted[0]?.device ?? '') : '');
+        after.onOpen();
+      }}
       fields={(tried) => (
         <Field
           id={`${id}-reason`}
@@ -81,7 +86,7 @@ export function StartMonitoring({
               }
               className={`${controlClass} ${invalidControl}`}
             >
-              {!only && <option value="">เลือกเหตุผล</option>}
+              {!(chosen && accepted.length === 1) && <option value="">เลือกเหตุผล</option>}
               {accepted.map(({ device, since }) => (
                 <option key={device} value={device}>
                   {MEDICAL_DEVICE_LABEL[device]} (ใช้ตั้งแต่ {thaiDateOfInstant(since)})
@@ -115,7 +120,10 @@ export function EndMonitoringAction({
       explanation="การติดตามครั้งนี้และบันทึกทั้งหมดจะอยู่ในประวัติ"
       value={missing ? null : reason.trim()}
       dateProblem={(date) => tooEarly(date, enrollment.started.effectiveAt, 'วันที่เริ่มติดตาม')}
-      onClose={() => setReason('')}
+      onClose={() => {
+        setReason('');
+        after.onClose();
+      }}
       fields={(tried) => (
         <Field
           id={`${id}-reason`}

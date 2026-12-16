@@ -7,12 +7,13 @@ import { FailureMessage } from '@/components/shell/failure-message';
 import { History } from '@/components/shell/history';
 import { PageSection } from '@/components/shell/page-section';
 import { RereadPage } from '@/components/shell/reread-page';
+import { SaveFailure } from '@/components/shell/save-failure';
 import { SavedNotice } from '@/components/shell/saved-notice';
-import { isRefused, saveOutcomeOf } from '@/lib/failure-code';
+import { isRefused } from '@/lib/failure-code';
 import { MEDICAL_DEVICE_LABEL } from '@/lib/person-labels';
 import { organizationText } from '@/lib/recorded-by';
 import { thaiDateOfInstant } from '@/lib/thai-date';
-import { EndMonitoringAction, StartMonitoring } from './monitoring-actions';
+import { EndMonitoringAction, StartMonitoringAction } from './monitoring-actions';
 import {
   monitoringQueryOptions,
   type CurrentEnrollment,
@@ -23,7 +24,7 @@ import {
   ENROLLING_CLOSED,
   MONITORING_REFUSAL,
   SECTION_REFUSAL,
-  SYNTHETIC,
+  SYNTHETIC_RULE_SHORT,
   SYNTHETIC_RULE,
 } from './pm25-labels';
 
@@ -37,10 +38,14 @@ export function MonitoringSection({ handle }: { handle: string }) {
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const reread = () => queryClient.invalidateQueries(monitoringQueryOptions(handle));
   /** What follows a save made from the form open on this offer. */
-  const after = (offer: string, saved: 'started' | 'ended') => ({
-    onOpen: () => setOutcome(null),
+  const after = (offer: Offer, saved: 'started' | 'ended') => ({
+    onOpen: () => setOutcome({ kind: 'open', offer }),
+    // What was saved is still to be said once the form has closed; a failure went with its form.
+    onClose: () =>
+      setOutcome((last) => (last?.kind === 'open' || last?.kind === 'failed' ? null : last)),
     onSaved: async () => {
       const at = Date.now();
+      setOutcome(null);
       await reread();
       setOutcome({ kind: saved, at });
     },
@@ -51,21 +56,19 @@ export function MonitoringSection({ handle }: { handle: string }) {
     },
   });
   // What was read before the last save is known to be wrong, so it is neither shown nor acted on.
-  const overtaken =
-    outcome !== null && outcome.kind !== 'failed' && query.dataUpdatedAt < outcome.at;
+  const overtaken = outcome !== null && 'at' in outcome && query.dataUpdatedAt < outcome.at;
   const monitoring = overtaken || isRefused(query.error, SECTION_REFUSAL) ? undefined : query.data;
-  const offer = monitoring && offerOf(monitoring);
   return (
     <PageSection
       title={PM25_MODULE.displayName}
       action={
         monitoring?.enrolling.open &&
         monitoring.eligibility.state === 'eligible' && (
-          <StartMonitoring
+          <StartMonitoringAction
             handle={handle}
             accepted={monitoring.eligibility.reasons}
             lastEnded={monitoring.earlier[0]?.ended.effectiveAt}
-            {...after(TO_START, 'started')}
+            {...after('start', 'started')}
           />
         )
       }
@@ -90,10 +93,10 @@ export function MonitoringSection({ handle }: { handle: string }) {
                 monitoring.enrollment && (
                   <EndMonitoringAction
                     // Another enrolment gets a form of its own: what was written was for this one.
-                    key={offer}
+                    key={offerOf(monitoring)}
                     handle={handle}
                     enrollment={monitoring.enrollment}
-                    {...after(offer ?? '', 'ended')}
+                    {...after(offerOf(monitoring), 'ended')}
                   />
                 )
               }
@@ -105,20 +108,25 @@ export function MonitoringSection({ handle }: { handle: string }) {
   );
 }
 
-const TO_START = 'start';
+/** What the section offers to do: start, end the enrolment entered at this time, or nothing. */
+type Offer = 'start' | `end ${string}` | 'nothing';
 
-/** What the section offers to do: start, end this very enrolment, or nothing. */
-const offerOf = ({ enrollment, enrolling }: Monitoring) =>
-  enrollment?.started.enteredAt ?? (enrolling.open ? TO_START : undefined);
+const offerOf = ({ enrollment, enrolling }: Monitoring): Offer => {
+  if (enrollment) return `end ${enrollment.started.enteredAt}`;
+  return enrolling.open ? 'start' : 'nothing';
+};
 
-/** How the last save made from the section ended. */
+/** What became of the form last opened from the section. */
 type Outcome =
-  | { kind: 'started' | 'ended'; /** When it was saved. */ at: number }
-  | { kind: 'failed'; offer: string; failure: unknown };
+  | { kind: 'open'; offer: Offer }
+  | { kind: 'failed'; offer: Offer; failure: unknown }
+  | { kind: 'started' | 'ended'; /** When it was saved. */ at: number };
+
+const SEE_STATE = 'ดูสถานะล่าสุดในส่วนนี้';
 
 /**
- * Says what was saved. A failed save is told by its own form, unless what it was about is no
- * longer offered: then the form is gone, and this says why.
+ * Says what was saved. A form tells its own failure, unless what it was about is no longer
+ * offered: then the form is gone, and this says why.
  */
 function OutcomeNotice({
   outcome,
@@ -127,26 +135,39 @@ function OutcomeNotice({
   outcome: Outcome;
   monitoring: Monitoring | undefined;
 }) {
-  if (outcome.kind !== 'failed') {
-    const endedAt = monitoring?.earlier[0]?.ended.effectiveAt;
+  if ('at' in outcome) {
+    const started = outcome.kind === 'started';
+    const day = started
+      ? monitoring?.enrollment?.started.effectiveAt
+      : monitoring?.earlier[0]?.ended.effectiveAt;
     return (
       <SavedNotice key={outcome.kind}>
-        <strong>
-          {outcome.kind === 'started' ? 'เริ่มการติดตามรายบุคคลแล้ว' : 'ยุติการติดตามรายบุคคลแล้ว'}
-        </strong>
-        {outcome.kind === 'ended' && endedAt !== undefined && (
-          <span className="text-sm tabular-nums"> ถึงวันที่ {thaiDateOfInstant(endedAt)}</span>
+        <strong>{started ? 'เริ่มการติดตามรายบุคคลแล้ว' : 'ยุติการติดตามรายบุคคลแล้ว'}</strong>
+        {day !== undefined && (
+          <span className="text-sm tabular-nums">
+            {' '}
+            {started ? 'ตั้งแต่วันที่' : 'ถึงวันที่'} {thaiDateOfInstant(day)}
+          </span>
         )}
       </SavedNotice>
     );
   }
   if (monitoring === undefined || outcome.offer === offerOf(monitoring)) return null;
-  const save = saveOutcomeOf(outcome.failure, MONITORING_REFUSAL);
+  if (outcome.kind === 'open') {
+    return (
+      <FailureMessage
+        tone="ink"
+        what="ฟอร์มปิดแล้ว เพราะสถานะเปลี่ยนไป"
+        details={['ยังไม่ได้บันทึกสิ่งที่กรอกไว้', SEE_STATE]}
+      />
+    );
+  }
   return (
-    <FailureMessage
-      tone="critical"
-      what={save.saved === 'no' ? 'ยังไม่ได้บันทึก' : 'ยังไม่แน่ใจว่าบันทึกแล้ว'}
-      details={[save.saved === 'no' ? save.reason : 'ไม่ได้รับคำตอบจากระบบ', 'ดูสถานะล่าสุดในส่วนนี้']}
+    <SaveFailure
+      failure={outcome.failure}
+      reasons={MONITORING_REFUSAL}
+      whenNotSaved={SEE_STATE}
+      whenUnsure={SEE_STATE}
     />
   );
 }
@@ -177,7 +198,7 @@ function MonitoringFacts({ monitoring, end }: { monitoring: Monitoring; end: Rea
               <NoCriteria /> จึงไม่แสดงระดับความเสี่ยง
             </p>
           ) : (
-            <p>ยังไม่ได้ประเมินความเสี่ยง</p>
+            <DataQualityTag>ยังไม่ได้ประเมินความเสี่ยง</DataQualityTag>
           )}
         </Fact>
         {/* Recording one comes with #47. */}
@@ -209,7 +230,7 @@ const stampOf = ({ enteredAt, by, organization }: RecordedStamp) =>
   `บันทึก ${thaiDateOfInstant(enteredAt)} โดย ${by ?? 'ไม่ทราบชื่อ'} (${organizationText(organization)})`;
 
 const criteriaText = ({ version, synthetic }: CurrentEnrollment['criteria']) =>
-  `เกณฑ์ ${version}${synthetic ? ` ${SYNTHETIC}` : ''}`;
+  `เกณฑ์ ${version}${synthetic ? ` ${SYNTHETIC_RULE_SHORT}` : ''}`;
 
 /** What cannot be worked out for want of approved criteria, in the data-quality language. */
 const NoCriteria = () => <DataQualityTag>ยังไม่มีเกณฑ์</DataQualityTag>;

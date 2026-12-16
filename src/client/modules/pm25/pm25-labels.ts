@@ -27,7 +27,7 @@ export const UNNAMED_EPISODE = 'ข้อเสนอเหตุการณ์
 export const SYNTHETIC_RULE = '(เกณฑ์สมมติ ใช้กับข้อมูลจำลองเท่านั้น)';
 
 /** The same, where the full words are already in view. */
-export const SYNTHETIC = '(เกณฑ์สมมติ)';
+export const SYNTHETIC_RULE_SHORT = '(เกณฑ์สมมติ)';
 
 /** Refusals of a PM2.5 page that trying again cannot mend. */
 export const PAGE_REFUSAL: Refusals = {
@@ -49,7 +49,7 @@ export const MONITORING_REFUSAL: RefusalReasons = {
   ALREADY_ENROLLED: 'คนนี้อยู่ในการติดตามแล้ว',
   ALREADY_ENDED: 'การติดตามครั้งนี้ยุติไปแล้ว',
   ENROLLMENT_NOT_FOUND: 'ไม่พบการติดตามครั้งนี้แล้ว',
-  REASON_NOT_ACCEPTED: 'เกณฑ์ไม่รับเหตุผลนี้แล้ว',
+  REASON_NOT_ACCEPTED: 'ใช้เหตุผลนี้ไม่ได้แล้ว อาจเลิกใช้อุปกรณ์ไปแล้ว หรือเกณฑ์เปลี่ยน',
   NO_APPROVED_CRITERIA: 'ยังไม่มีเกณฑ์ที่อนุมัติ',
   PERSON_NOT_ACTIVE: 'ทะเบียนของคนนี้ไม่ได้ใช้งานอยู่',
   PERSON_DECEASED: 'บันทึกว่าคนนี้เสียชีวิตแล้ว',

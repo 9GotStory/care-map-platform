@@ -292,7 +292,8 @@ export function usePersonReread(handle: string) {
   const queryClient = useQueryClient();
   return async () => {
     await queryClient.invalidateQueries({ queryKey: personQueryOptions(handle).queryKey });
-    await queryClient.invalidateQueries({ queryKey: personSectionsKey(handle) });
+    // Not waited for: a Module that is slow to answer never holds up a registry form.
+    void queryClient.invalidateQueries({ queryKey: personSectionsKey(handle) });
     await queryClient.invalidateQueries({ queryKey: PEOPLE_KEY });
   };
 }

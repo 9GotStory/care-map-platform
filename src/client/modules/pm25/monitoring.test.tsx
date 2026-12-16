@@ -1,4 +1,9 @@
-import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  focusManager,
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
@@ -152,7 +157,7 @@ function serve(
     if (posted) return await answer(call);
     if (path === PERSON_PATH) return Response.json({ person: PERSON });
     if (path === MONITORING) {
-      const view = read();
+      const view = await read();
       return view instanceof Response ? view : Response.json(view);
     }
     return refusal('NOT_FOUND', 404);
@@ -186,8 +191,18 @@ const textOf = (element: HTMLElement) => element.textContent?.replace(/\s+/g, ' 
 
 afterEach(() => {
   vi.restoreAllMocks();
-  act(() => onlineManager.setOnline(true));
+  act(() => {
+    onlineManager.setOnline(true);
+    focusManager.setFocused(undefined);
+  });
 });
+
+/** Comes back to the page, which reads the section again. */
+const comeBack = () =>
+  act(() => {
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+  });
 
 describe('what the section says (Spec #3 stories 57, 59, 61 and 62)', () => {
   it('keeps enrolment, eligibility and risk apart for someone not enrolled', async () => {
@@ -208,7 +223,9 @@ describe('what the section says (Spec #3 stories 57, 59, 61 and 62)', () => {
       approvedCriteria: { ...APPROVED, hazard_risk_assessment: 'risk-synthetic-1' },
     }));
     renderPage();
-    expect(textOf(await readSection())).toContain('ยังไม่ได้ประเมินความเสี่ยง');
+    await readSection();
+    // A gap in the data, so in the data-quality language (DESIGN.md).
+    expect(screen.getByText('ยังไม่ได้ประเมินความเสี่ยง')).toHaveClass('text-dq');
   });
 
   it('shows an enrolment with its day, reason, criteria and who recorded it', async () => {
@@ -347,7 +364,9 @@ describe('starting it (Spec #3 stories 56 and 58)', () => {
       path: MONITORING,
       body: { reason: 'reason-cylinder', effectiveDate: today },
     });
-    expect(textOf(await readSection())).toContain('อยู่ในการติดตามรายบุคคล ตั้งแต่');
+    const said = textOf(await readSection());
+    expect(said).toContain('เริ่มการติดตามรายบุคคลแล้ว ตั้งแต่วันที่ 10 ธ.ค. 2569');
+    expect(said).toContain('อยู่ในการติดตามรายบุคคล ตั้งแต่');
     expect(screen.queryByRole('button', { name: START })).not.toBeInTheDocument();
   });
 
@@ -427,6 +446,74 @@ describe('starting it (Spec #3 stories 56 and 58)', () => {
 
     expect(textOf(form)).toContain('ต้องไม่ก่อน 1 ธ.ค. 2569 ซึ่งเป็นวันที่เริ่มใช้อุปกรณ์');
     expect(calls.some(({ method }) => method === 'POST')).toBe(false);
+  });
+
+  it('never cites another reason than the one chosen, when that one is gone', async () => {
+    let reasons = [CYLINDER, VENTILATOR];
+    const calls = serve(() => ({ ...ELIGIBLE, eligibility: { state: 'eligible', reasons } }));
+    renderPage();
+
+    const form = await openStart();
+    const reason = within(form).getByLabelText('เหตุผลด้านสุขภาพ');
+    await userEvent.selectOptions(reason, 'home_ventilator');
+    reasons = [CYLINDER];
+    comeBack();
+    await waitFor(() => expect(reason).toHaveValue(''));
+
+    await userEvent.click(within(form).getByRole('button', { name: 'เริ่มการติดตาม' }));
+    expect(reason).toHaveAccessibleDescription('ยังไม่ได้เลือกเหตุผลด้านสุขภาพ');
+    expect(calls.some(({ method }) => method === 'POST')).toBe(false);
+  });
+
+  it('says why an open form closed, when a colleague acted before anything was sent', async () => {
+    let enrolled = false;
+    serve(() => (enrolled ? ENROLLED : ELIGIBLE));
+    renderPage();
+
+    const form = await openStart();
+    enrolled = true;
+    comeBack();
+    await waitFor(() => expect(form).not.toBeInTheDocument());
+    const told = screen.getByRole('group', { name: 'ฟอร์มปิดแล้ว เพราะสถานะเปลี่ยนไป' });
+    expect(told).toHaveTextContent('ยังไม่ได้บันทึกสิ่งที่กรอกไว้');
+    expect(told).toHaveFocus();
+  });
+
+  it('never brings back a failure whose form was cancelled', async () => {
+    let enrolled = false;
+    serve(
+      () => (enrolled ? ENROLLED : ELIGIBLE),
+      () => refusal('AUDIT_UNAVAILABLE', 503),
+    );
+    renderPage();
+
+    const form = await openStart();
+    await userEvent.click(within(form).getByRole('button', { name: 'เริ่มการติดตาม' }));
+    await within(form).findByRole('group', { name: 'ยังไม่ได้บันทึก' });
+    await userEvent.click(within(form).getByRole('button', { name: 'ยกเลิก' }));
+    enrolled = true;
+    comeBack();
+    await screen.findByRole('button', { name: END });
+    expect(screen.queryByRole('group', { name: 'ยังไม่ได้บันทึก' })).not.toBeInTheDocument();
+  });
+
+  it('never holds up a registry form while it is read again', async () => {
+    let added = false;
+    serve(
+      () => (added ? new Promise(() => undefined) : ELIGIBLE),
+      () => {
+        added = true;
+        return Response.json({}, { status: 201 });
+      },
+    );
+    renderPage();
+
+    await readSection();
+    await userEvent.click(screen.getByRole('button', { name: 'เพิ่มอุปกรณ์' }));
+    const form = screen.getByRole('form', { name: 'เพิ่มอุปกรณ์' });
+    await userEvent.click(within(form).getByRole('radio', { name: 'ถังออกซิเจน' }));
+    await userEvent.click(within(form).getByRole('button', { name: 'บันทึกอุปกรณ์' }));
+    await waitFor(() => expect(form).not.toBeInTheDocument());
   });
 
   it('never offers again what was saved when the newest state cannot be read', async () => {
