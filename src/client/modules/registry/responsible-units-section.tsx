@@ -33,7 +33,7 @@ export function ResponsibleUnitsSection({
       <p>
         <span className="text-mute">หน่วยบริการหลักที่รับผิดชอบ: </span>
         {person.vitalStatus === 'deceased' ? (
-          'ไม่มี สิ้นสุดเมื่อเสียชีวิต'
+          <span>ไม่มีหน่วยรับผิดชอบ</span>
         ) : (
           <ResponsibleUnitText unit={person.responsibleUnit} />
         )}

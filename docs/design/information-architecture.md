@@ -64,7 +64,7 @@ A section the user has no permission for is not shown at all (ADR-0009).
 **A death** (Product Owner, 2026-12-16, with `9GotStory/care-map#21`):
 
 - It is recorded from one link beside `Vital Status`, on a page that asks first whether it is confirmed. A confirmed death shows everything it will end before it can be confirmed.
-- The page of a `Deceased` person offers nothing more to record. The District Health Office, which alone can still open it, sees first which modules have ended their enrollments.
+- The page of a `Deceased` person offers nothing more to add to the registry; an ADL Assessment recorded in error can still be marked so. The District Health Office, which alone can still open it, sees first which modules have ended their enrollments.
 - After a mistaken death is corrected, the list of what it ended stands above every other section until each item is restored or replaced. Nothing is restored without its own press.
 
 Every section shows whether its data is recorded, not recorded or unknown, and when it was last confirmed. A new module adds a section without changing the page's structure (ADR-0013). A `Transfer` request starts from this page, and the District Health Office decides it in its work queues.

@@ -20,7 +20,7 @@ export function DeathConsequencesList({ consequences }: { consequences: DeathCon
             {memberships.map((group) => DEPENDENCY_LEVEL_LABEL[group]).join(', ')}
           </Ends>
         )}
-        {residence && <Ends what="ที่อยู่อาศัย">{addressLine(residence)}</Ends>}
+        {residence && <Ends what="ที่พักอาศัย">{addressLine(residence)}</Ends>}
         {responsibleUnit.kind === 'unit' && (
           <Ends what="หน่วยบริการหลักที่รับผิดชอบ">{responsibleUnit.name}</Ends>
         )}

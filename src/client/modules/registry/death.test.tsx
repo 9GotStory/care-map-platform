@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
@@ -156,6 +156,7 @@ beforeEach(() => {
   vi.useFakeTimers({ now: Date.parse('2026-12-16T03:00:00.000Z'), toFake: ['Date'] });
 });
 afterEach(() => {
+  focusManager.setFocused(undefined);
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
@@ -638,5 +639,164 @@ describe('restoring what a mistaken death ended, one item at a time (BEH-067)', 
     renderAt('/person#handle-one');
     expect(await screen.findByRole('region', { name: 'ที่อยู่อาศัย' })).toBeVisible();
     expect(screen.queryByRole('region', { name: 'ข้อมูลที่สิ้นสุดเพราะบันทึกผิด' })).toBeNull();
+  });
+});
+
+describe('when something else happens meanwhile', () => {
+  it('never says a confirmation was not saved when its first try got no answer', async () => {
+    let tries = 0;
+    serve(
+      UNIT_STAFF,
+      () => ALIVE,
+      (call) => {
+        if (!call.path.endsWith('/death')) return undefined;
+        tries += 1;
+        // Saved, its answer lost; the Person is then no longer the unit's to open.
+        if (tries === 1) throw new TypeError('network');
+        return refusal('PERSON_NOT_FOUND', 404);
+      },
+    );
+    renderAt('/person/death#handle-one');
+    await choose(/^ยืนยันแล้ว/);
+    await choose('ทะเบียนราษฎร');
+
+    await press('ยืนยันการเสียชีวิต');
+    expect(await screen.findByText('ยังไม่แน่ใจว่าบันทึกแล้ว')).toBeVisible();
+    expect(screen.getByText(/ถ้าไม่มีชื่อคนนี้ในคนในความดูแลแล้ว แปลว่าบันทึกแล้ว/)).toBeVisible();
+
+    await press('ยืนยันการเสียชีวิต');
+    await waitFor(() => expect(tries).toBe(2));
+    expect(await screen.findByText('ยังไม่แน่ใจว่าบันทึกแล้ว')).toBeVisible();
+    expect(screen.queryByText('ยังไม่ได้บันทึก')).toBeNull();
+  });
+
+  it('keeps the question of whether it is confirmed when a colleague reports the death first', async () => {
+    let person: unknown = ALIVE;
+    const calls = serve(
+      UNIT_STAFF,
+      () => person,
+      (call) => (call.path.endsWith('/death-report') ? refusal('ALREADY_REPORTED') : undefined),
+    );
+    renderAt('/person/death#handle-one');
+    await choose(/^เป็นข่าว/);
+    await choose('สถานพยาบาล');
+
+    person = REPORTED;
+    const reads = () => calls.filter(({ path }) => path === PERSON_PATH).length;
+    const before = reads();
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+    await waitFor(() => expect(reads()).toBeGreaterThan(before));
+    await press('บันทึกข่าว');
+
+    expect(await screen.findByText(/มีข่าวการเสียชีวิตของคนนี้บันทึกไว้แล้ว/)).toBeVisible();
+    await choose(/^ยืนยันแล้ว/);
+    expect(await screen.findByRole('button', { name: 'ยืนยันการเสียชีวิต' })).toBeVisible();
+  });
+
+  it('never shows the Person in the list that says they are gone, even if it cannot be read', async () => {
+    let confirmed = false;
+    const listed = {
+      handle: 'handle-one',
+      fullName: ALIVE.fullName,
+      age: ALIVE.age,
+      responsibleUnit: ALIVE.responsibleUnit,
+      village: ADDRESS.village,
+      location: 'none',
+      dataQualityReviews: [],
+    };
+    serve(
+      UNIT_STAFF,
+      () => ALIVE,
+      (call) => {
+        if (call.path.endsWith('/death')) {
+          confirmed = true;
+          return Response.json({ confirmed: true }, { status: 201 });
+        }
+        if (call.path !== '/api/modules/registry/people') return undefined;
+        return confirmed
+          ? refusal('X', 500)
+          : Response.json({ people: [listed], page: 1, pageSize: 50, hasMore: false });
+      },
+    );
+    renderAt('/people');
+    await userEvent.click(await screen.findByRole('link', { name: ALIVE.fullName }));
+    await userEvent.click(await screen.findByRole('link', { name: 'บันทึกการเสียชีวิต…' }));
+    await choose(/^ยืนยันแล้ว/);
+    await choose('ทะเบียนราษฎร');
+    await press('ยืนยันการเสียชีวิต');
+
+    expect(await screen.findByText('ยืนยันการเสียชีวิตแล้ว')).toBeVisible();
+    expect(screen.queryByRole('link', { name: ALIVE.fullName })).toBeNull();
+    expect(await screen.findByText('โหลดรายชื่อไม่สำเร็จ')).toBeVisible();
+    expect(screen.queryByRole('link', { name: ALIVE.fullName })).toBeNull();
+  });
+});
+
+describe('an irreversible confirmation (DESIGN.md, Irreversible action)', () => {
+  it('stands last, after the way out', async () => {
+    serve(UNIT_STAFF, () => ALIVE);
+    renderAt('/person/death#handle-one');
+    await choose(/^ยืนยันแล้ว/);
+
+    const confirm = await screen.findByRole('button', { name: 'ยืนยันการเสียชีวิต' });
+    const cancel = screen.getByRole('link', { name: 'ยกเลิก' });
+    expect(cancel.compareDocumentPosition(confirm)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+});
+
+describe('a Deceased Person reached another way', () => {
+  it.each([
+    ['/person/caregiver', 'เพิ่มผู้ดูแล'],
+    ['/person/relocation', 'ย้ายที่พักอาศัย'],
+    ['/person/adl-assessment', 'บันทึกการประเมิน ADL'],
+  ])('is told nothing more is recorded at %s, with no form', async (path, title) => {
+    serve(
+      OFFICE,
+      () => DECEASED,
+      (call) =>
+        call.path.endsWith('/registration-options')
+          ? Response.json({ subdistricts: [], serviceUnits: [] })
+          : undefined,
+    );
+    renderAt(`${path}#handle-one`);
+
+    expect(await screen.findByRole('heading', { name: title })).toBeVisible();
+    expect(await screen.findByText('คนนี้ยืนยันการเสียชีวิตแล้ว จึงบันทึกเพิ่มไม่ได้')).toBeVisible();
+    expect(screen.queryByRole('button', { name: /บันทึก|ยืนยัน|เพิ่ม/ })).toBeNull();
+  });
+
+  it('never claims a unit ended for someone who had none, nor asks for what is missing in violet', async () => {
+    serve(OFFICE, () => DECEASED);
+    renderAt('/person#handle-one');
+
+    const units = within(await screen.findByRole('region', { name: 'หน่วยรับผิดชอบ' }));
+    expect(units.getByText('ไม่มีหน่วยรับผิดชอบ')).toBeVisible();
+    expect(units.queryByText(/สิ้นสุดเมื่อเสียชีวิต/)).toBeNull();
+    expect(screen.getByText('ผู้ดูแลยังไม่บันทึก')).not.toHaveClass('text-dq');
+  });
+});
+
+describe('a new address instead of the one a mistaken death ended', () => {
+  it('is not dated before the old one ended, and says so without speaking of a current home', async () => {
+    const calls = serve(
+      OFFICE,
+      () => ({ ...CORRECTED, dwelling: null }),
+      (call) =>
+        call.path.endsWith('/registration-options')
+          ? Response.json({ subdistricts: [], serviceUnits: [] })
+          : undefined,
+    );
+    renderAt('/person/relocation#handle-one');
+
+    const day = await screen.findByRole('textbox', { name: 'วัน' });
+    await userEvent.clear(day);
+    await userEvent.type(day, '1');
+    await press('บันทึกการย้าย');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'ต้องไม่ก่อนวันที่ที่อยู่เดิมสิ้นสุด (15 ธ.ค. 2569)',
+    );
+    expect(saves(calls)).toEqual([]);
   });
 });

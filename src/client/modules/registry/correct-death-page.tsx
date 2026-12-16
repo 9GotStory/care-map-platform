@@ -20,6 +20,7 @@ import {
   type PersonView,
 } from './people-queries';
 import { ReasonField } from './reason-field';
+import { savedState } from './saved-state';
 
 const REASON_ID = 'death-correction-reason';
 
@@ -74,7 +75,10 @@ function CorrectionForm({ handle, person }: { handle: string; person: PersonView
     mutationFn: (why: string) => correctDeath(handle, { reason: why }),
     onSuccess: async () => {
       // Left first: once read again, there is no death left here to correct.
-      void navigate(`/person#${handle}`, { replace: true, state: { deathCorrected: true } });
+      void navigate(`/person#${handle}`, {
+        replace: true,
+        state: savedState({ kind: 'deathCorrected' }),
+      });
       await reread();
     },
   });

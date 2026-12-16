@@ -35,8 +35,12 @@ import {
   usePersonReread,
   type PersonView,
 } from './people-queries';
+import { savedState } from './saved-state';
 
 const fieldId = (field: DeathField) => `death-${field}`;
+
+/** What a confirmation is told when the death was confirmed already, perhaps by its own first try. */
+const SAVED_ALREADY: ReadonlySet<string> = new Set(['PERSON_NOT_FOUND', 'PERSON_DECEASED']);
 
 const SOURCES = DEATH_SOURCES.map((value) => ({ value, label: DEATH_SOURCE_LABEL[value] }));
 
@@ -84,7 +88,8 @@ function DeathForm({ handle, person }: { handle: string; person: PersonView }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const reread = usePersonReread(handle);
-  const reported = person.vitalStatus === 'unknown';
+  // As the form opened: a report a colleague makes meanwhile never takes the question away.
+  const [reported] = useState(person.vitalStatus === 'unknown');
   const [draft, setDraft] = useState<DeathDraft>(() => emptyDeath(Date.now(), reported));
   // Today as the form opened: a death is never dated after it.
   const [today] = useState(() => thaiCalendarDateAt(Date.now()));
@@ -95,33 +100,45 @@ function DeathForm({ handle, person }: { handle: string; person: PersonView }) {
   const consequencesRead = usePageRead(consequences);
   const shown = confirms && consequencesRead.status === 'ready' ? consequences.data : undefined;
 
+  const endsAccess = shown?.consequences.endsYourAccess === true;
+  // A confirmation that got no answer, which may have been saved.
+  const [unanswered, setUnanswered] = useState<Error | null>(null);
+
   const report = useMutation({
     mutationFn: (input: Parameters<typeof reportDeath>[1]) => reportDeath(handle, input),
     onSuccess: async () => {
       await reread();
-      void navigate(`/person#${handle}`, { replace: true, state: { deathReported: true } });
+      void navigate(`/person#${handle}`, {
+        replace: true,
+        state: savedState({ kind: 'deathReported' }),
+      });
     },
   });
   const confirm = useMutation({
     mutationFn: (input: DeathConfirmation) => confirmDeath(handle, input),
     onSuccess: async () => {
-      const state = { deathConfirmed: true };
-      if (shown?.consequences.endsYourAccess) {
-        // Their page is no longer this reader's to open, so it is left rather than read again.
+      const state = savedState({ kind: 'deathConfirmed' });
+      if (endsAccess) {
+        // Their page is no longer this reader's to open, so it is left rather than read again,
+        // for a list read afresh: one kept from before would still name them.
+        queryClient.removeQueries({ queryKey: PEOPLE_KEY });
         void navigate('/people', { replace: true, state });
-        await queryClient.invalidateQueries({ queryKey: PEOPLE_KEY });
         return;
       }
       await reread();
       void navigate(`/person#${handle}`, { replace: true, state });
     },
     onError: async (failure) => {
+      if (failureCode(failure) === undefined) setUnanswered(failure);
       // What would end is shown as it is now before anyone confirms again.
       if (failureCode(failure) === 'CONSEQUENCES_CHANGED') await consequences.refetch();
     },
   });
   const saving = report.isPending || confirm.isPending;
   const failure = report.error ?? confirm.error;
+  // Tried again, what only a saved death explains is no proof that nothing was saved.
+  const perhapsSaved =
+    unanswered !== null && SAVED_ALREADY.has(failureCode(failure) ?? '') ? unanswered : failure;
 
   const checked = deathOf(draft, today);
   const problems = attempts > 0 && 'problems' in checked ? checked.problems : [];
@@ -212,22 +229,17 @@ function DeathForm({ handle, person }: { handle: string; person: PersonView }) {
       )}
       {failure && (
         <SaveFailure
-          failure={failure}
+          failure={perhapsSaved}
           reasons={DEATH_REFUSAL}
-          whenUnsure="เปิดหน้าบุคคลเพื่อดูสถานะการมีชีวิตก่อนบันทึกอีกครั้ง"
+          whenUnsure={
+            confirms && endsAccess
+              ? 'ถ้าไม่มีชื่อคนนี้ในคนในความดูแลแล้ว แปลว่าบันทึกแล้ว ถ้ายังมี ให้บันทึกอีกครั้ง'
+              : 'เปิดหน้าบุคคลเพื่อดูสถานะการมีชีวิตก่อนบันทึกอีกครั้ง'
+          }
         />
       )}
       <div className="flex flex-wrap items-center gap-4 max-sm:flex-col max-sm:items-stretch">
-        {confirms ? (
-          // Nothing can be confirmed before what it ends is on the page.
-          shown && (
-            <SaveButton
-              label="ยืนยันการเสียชีวิต"
-              saving={saving}
-              className={`${irreversibleButtonClass} max-sm:w-full`}
-            />
-          )
-        ) : (
+        {!confirms && (
           <SaveButton
             label="บันทึกข่าว"
             saving={saving}
@@ -237,6 +249,18 @@ function DeathForm({ handle, person }: { handle: string; person: PersonView }) {
         <Link to={`/person#${handle}`} className={`${smallLinkClass} justify-center`}>
           ยกเลิก
         </Link>
+        {/* Nothing can be confirmed before what it ends is on the page. */}
+        {shown && (
+          <>
+            {/* It cannot simply be taken back, so it stands last, behind a line (DESIGN.md). */}
+            <span aria-hidden="true" className="mx-1.5 h-[30px] w-px bg-rule max-sm:hidden" />
+            <SaveButton
+              label="ยืนยันการเสียชีวิต"
+              saving={saving}
+              className={`${irreversibleButtonClass} max-sm:w-full`}
+            />
+          </>
+        )}
       </div>
     </form>
   );

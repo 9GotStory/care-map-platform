@@ -25,10 +25,14 @@ export const emptyRelocation = (now: number): RelocationDraft => ({
   movedOn: todayDraft(now),
 });
 
-/** The days a move may fall on: not after today, nor before the current Residence began. */
+/**
+ * The days a move may fall on: not after today, nor before the current Residence began, or
+ * where a mistaken death ended it and nothing took its place (#21), before it ended.
+ */
 export interface MoveDays {
   today: string;
   residenceFrom: string | undefined;
+  lastResidenceTo: string | undefined;
 }
 
 /** The Relocation a draft makes, or what stops each field from being saved; the server decides again. */
@@ -51,6 +55,8 @@ export function relocationOf(
       'movedOn',
       `ต้องไม่ก่อนวันที่เริ่มอยู่บ้านปัจจุบัน (${thaiDate(days.residenceFrom)})`,
     );
+  } else if (effectiveDate && days.lastResidenceTo && effectiveDate < days.lastResidenceTo) {
+    effectiveDate = problem('movedOn', `ต้องไม่ก่อนวันที่ที่อยู่เดิมสิ้นสุด (${thaiDate(days.lastResidenceTo)})`);
   }
   if (problems.length > 0 || !dwelling || !effectiveDate) return { problems };
   return { relocation: { dwelling, effectiveDate } };

@@ -14,6 +14,7 @@ import { usePageRead } from '@/lib/use-page-read';
 import { AgeText } from '@/components/shell/age-text';
 import { peoplePageQueryOptions } from './people-queries';
 import { PossibleDuplicateTag } from './possible-duplicate-tag';
+import { savedIn } from './saved-state';
 import { ResponsibleUnitText } from './responsible-unit-text';
 
 /**
@@ -26,9 +27,7 @@ export function PeopleListPage() {
   const location = useLocation();
   const navigate = useNavigate();
   // Said once, to whoever can no longer open the Person (#21): a reload never repeats it.
-  const [deathConfirmed] = useState(
-    () => (location.state as { deathConfirmed?: boolean } | null)?.deathConfirmed === true,
-  );
+  const [deathConfirmed] = useState(() => savedIn(location.state)?.kind === 'deathConfirmed');
   useEffect(() => {
     if (deathConfirmed) void navigate({ search: location.search }, { replace: true, state: null });
   }, [deathConfirmed, navigate, location.search]);

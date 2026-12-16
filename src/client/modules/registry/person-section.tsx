@@ -81,8 +81,9 @@ export function FactStamp({ recorded }: { recorded: Recorded | null }) {
   return <span className="text-sm text-mute tabular-nums">· บันทึก {stampText(recorded)}</span>;
 }
 
-/** Something not yet recorded, as its own line: never blank. */
+/** Something not yet recorded, as its own line: never blank. On a closed record it asks for nothing. */
 export function Missing({ children }: { children: ReactNode }) {
+  if (useRecordClosed()) return <p className="text-mute">{children}</p>;
   return (
     <p>
       <NotRecorded>{children}</NotRecorded>

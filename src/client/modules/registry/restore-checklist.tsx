@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { secondaryButtonClass } from '@/components/shell/form-controls';
+import { focusRing, secondaryButtonClass } from '@/components/shell/form-controls';
 import { smallLinkClass } from '@/components/shell/page-style';
 import { SaveButton } from '@/components/shell/save-button';
 import { SaveFailure } from '@/components/shell/save-failure';
@@ -10,13 +10,18 @@ import { DEPENDENCY_LEVEL_LABEL } from './people-labels';
 import { restoreItem, usePersonChange, type RestorableItem } from './people-queries';
 
 /** The items in the order they are checked: where they live, then why and by whom they are cared for. */
-const ORDER = ['residence', 'membership', 'responsible_unit', 'supporting_unit'] as const;
+const ORDER: Record<RestorableItem['kind'], number> = {
+  residence: 1,
+  membership: 2,
+  responsible_unit: 3,
+  supporting_unit: 4,
+};
 
 /** What each item is, what it says, and the words that restore it. */
 function wordsOf(item: RestorableItem): { what: string; value: string; restore: string } {
   switch (item.kind) {
     case 'residence':
-      return { what: 'ที่อยู่อาศัย', value: addressLine(item.address), restore: 'คืนที่อยู่' };
+      return { what: 'ที่พักอาศัย', value: addressLine(item.address), restore: 'คืนที่อยู่' };
     case 'membership':
       return {
         what: 'กลุ่มเปราะบาง',
@@ -51,7 +56,7 @@ export function RestoreChecklist({
   const [restoredHere, setRestoredHere] = useState(false);
   const waits = checklist.some(({ state }) => state === 'to_confirm');
   if (!waits && !restoredHere) return null;
-  const items = ORDER.flatMap((kind) => checklist.filter((item) => item.kind === kind));
+  const items = [...checklist].sort((a, b) => ORDER[a.kind] - ORDER[b.kind]);
   return (
     <section
       aria-labelledby={titleId}
@@ -61,7 +66,7 @@ export function RestoreChecklist({
         id={titleId}
         ref={title}
         tabIndex={-1}
-        className="rounded-[4px] text-title font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flood"
+        className={`rounded-[4px] text-title font-bold ${focusRing}`}
       >
         ข้อมูลที่สิ้นสุดเพราะบันทึกผิด
       </h2>

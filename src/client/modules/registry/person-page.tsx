@@ -5,7 +5,6 @@ import { DataQualityTag } from '@/components/shell/data-quality-tag';
 import { PageReadState } from '@/components/shell/page-read-state';
 import { pageTitleClass, smallLinkClass } from '@/components/shell/page-style';
 import { ReviewFlags } from '@/components/shell/review-flags';
-import { SavedNotice } from '@/components/shell/saved-notice';
 import { failureCode } from '@/lib/failure-code';
 import { wayBackOf } from '@/lib/way-back';
 import { usePageRead } from '@/lib/use-page-read';
@@ -37,7 +36,9 @@ import { stampText } from './stamp-text';
 import { ResponsibleUnitText } from './responsible-unit-text';
 import { ResponsibleUnitsSection } from './responsible-units-section';
 import { EndingEnrollments } from './ending-enrollments';
-import { RecordClosed } from './record-closed';
+import { RecordClosed, useRecordClosed } from './record-closed';
+import { SavedMessage } from './saved-message';
+import { savedIn, type Saved } from './saved-state';
 import { RestoreChecklist } from './restore-checklist';
 import { VitalStatusLines } from './vital-status-lines';
 import { OpenItems } from './open-items';
@@ -57,7 +58,7 @@ export function PersonPage() {
   const navigate = useNavigate();
   const handle = location.hash.slice(1);
   // Said once: the saved message is not kept in history, so a reload never repeats it.
-  const [saved] = useState<Saved | null>(() => savedOf(location.state));
+  const [saved] = useState<Saved | null>(() => savedIn(location.state));
   useEffect(() => {
     if (saved) void navigate({ hash: location.hash }, { replace: true, state: null });
   }, [saved, navigate, location.hash]);
@@ -83,41 +84,6 @@ export function PersonPage() {
   );
 }
 
-/** What was just saved, as the page that saved it says through navigation state. */
-type Saved =
-  | { kind: 'registered' }
-  | { kind: 'relocated' }
-  | { kind: 'corrected'; residents: number }
-  | { kind: 'assessed' }
-  | { kind: 'caregiverAdded' }
-  | { kind: 'deathReported' }
-  | { kind: 'deathConfirmed' }
-  | { kind: 'deathCorrected' };
-
-function savedOf(state: unknown): Saved | null {
-  const said = state as {
-    registered?: boolean;
-    relocated?: boolean;
-    correctedFor?: number;
-    assessed?: boolean;
-    caregiverAdded?: boolean;
-    deathReported?: boolean;
-    deathConfirmed?: boolean;
-    deathCorrected?: boolean;
-  } | null;
-  if (said?.registered === true) return { kind: 'registered' };
-  if (said?.relocated === true) return { kind: 'relocated' };
-  if (said?.assessed === true) return { kind: 'assessed' };
-  if (said?.caregiverAdded === true) return { kind: 'caregiverAdded' };
-  if (said?.deathReported === true) return { kind: 'deathReported' };
-  if (said?.deathConfirmed === true) return { kind: 'deathConfirmed' };
-  if (said?.deathCorrected === true) return { kind: 'deathCorrected' };
-  if (typeof said?.correctedFor === 'number') {
-    return { kind: 'corrected', residents: said.correctedFor };
-  }
-  return null;
-}
-
 function PersonHub({
   handle,
   person,
@@ -128,7 +94,7 @@ function PersonHub({
   saved: Saved | null;
 }) {
   const wayBack = wayBackOf(useLocation().state) ?? { path: '/people', label: 'คนในความดูแล' };
-  const deceased = person.vitalStatus === 'deceased';
+  const deceased = useRecordClosed();
   const moduleSections = usePersonPageSections();
   // A member's ended number is in the Care Network's history, where the number was.
   const endedOwnNumbers = (person.contactNumberHistory ?? []).filter(
@@ -141,56 +107,7 @@ function PersonHub({
           <Link to={wayBack.path} className={smallLinkClass}>
             ‹ {wayBack.label}
           </Link>
-          {saved && (
-            <SavedNotice>
-              {saved.kind === 'registered' ? (
-                <>
-                  <strong>ลงทะเบียนแล้ว</strong>
-                  <span className="text-sm">เพิ่มข้อมูลส่วนที่เหลือได้จากหน้านี้</span>
-                </>
-              ) : saved.kind === 'assessed' ? (
-                <>
-                  <strong>บันทึกการประเมิน ADL แล้ว</strong>
-                  <span className="text-sm tabular-nums">
-                    {person.adl.state === 'assessed'
-                      ? `ระดับภาวะพึ่งพิงตอนนี้: ${DEPENDENCY_LEVEL_LABEL[person.adl.level]}${person.adl.provisional ? ' (เกณฑ์ชั่วคราว)' : ''} ตามการประเมินวันที่ ${thaiDate(person.adl.carriedOutOn)}`
-                      : 'ยังไม่มีผลการประเมินที่ใช้ได้'}
-                  </span>
-                </>
-              ) : saved.kind === 'caregiverAdded' ? (
-                <strong>เพิ่มผู้ดูแลแล้ว</strong>
-              ) : saved.kind === 'deathReported' ? (
-                <>
-                  <strong>บันทึกข่าวแล้ว</strong>
-                  <span className="text-sm">ยังไม่มีอะไรสิ้นสุด จนกว่าจะยืนยันการเสียชีวิต</span>
-                </>
-              ) : saved.kind === 'deathConfirmed' ? (
-                <strong>ยืนยันการเสียชีวิตแล้ว</strong>
-              ) : saved.kind === 'deathCorrected' ? (
-                <strong>แก้ไขแล้ว สถานะการมีชีวิตเป็น “มีชีวิต”</strong>
-              ) : saved.kind === 'corrected' ? (
-                <>
-                  <strong>แก้ไขข้อมูลหลังคาเรือนแล้ว</strong>
-                  <span className="text-sm tabular-nums">
-                    มีผลกับทุกคนที่อยู่บ้านหลังนี้ {saved.residents} คน
-                  </span>
-                </>
-              ) : (
-                <>
-                  <strong>ย้ายที่พักอาศัยแล้ว</strong>
-                  <span className="text-sm">
-                    {person.responsibleUnit.kind === 'unit' ? (
-                      `หน่วยบริการหลักที่รับผิดชอบยังเป็น ${person.responsibleUnit.name} ถ้าหน่วยอื่นควรดูแลต่อ ให้ขอโอนความรับผิดชอบผ่าน สสอ.`
-                    ) : (
-                      <>
-                        <ResponsibleUnitText unit={person.responsibleUnit} /> สสอ. เป็นผู้กำหนดหน่วย
-                      </>
-                    )}
-                  </span>
-                </>
-              )}
-            </SavedNotice>
-          )}
+          {saved && <SavedMessage saved={saved} person={person} />}
           <h1 className={pageTitleClass}>{person.fullName}</h1>
           <p className="tabular-nums">
             <AgeText age={person.age} source={person.recordedAge?.source} explained /> ·{' '}

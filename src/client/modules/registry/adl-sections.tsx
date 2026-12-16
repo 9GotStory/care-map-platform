@@ -25,10 +25,11 @@ import { stampText } from './stamp-text';
  */
 export function MembershipsSection({ person }: { person: PersonView }) {
   const { memberships } = person;
+  const closed = useRecordClosed();
   const known = person.sections.memberships.parts.every(({ state }) => state === 'recorded');
   return (
     <Section title="กลุ่มเปราะบาง" state={person.sections.memberships}>
-      {!known ? (
+      {!known && !closed ? (
         // Bed-bound and Home-bound follow the ADL result: without one, "none" would be a guess.
         <Missing>ยังบอกไม่ได้ จนกว่าจะมีผลประเมิน ADL</Missing>
       ) : memberships.current.length === 0 ? (
@@ -185,6 +186,7 @@ function MarkInErrorForm({
   assessment: string;
   onDone: (saved: boolean) => void;
 }) {
+  const closed = useRecordClosed();
   const reread = usePersonReread(handle);
   const [reason, setReason] = useState('');
   const [tried, setTried] = useState(false);
@@ -217,7 +219,10 @@ function MarkInErrorForm({
         )}
       </Field>
       <p className="text-sm text-pretty text-mute">
-        การประเมินนี้จะไม่นับอีก ระดับภาวะพึ่งพิงและกลุ่มเปราะบางจะตามการประเมินครั้งก่อน
+        การประเมินนี้จะไม่นับอีก{' '}
+        {closed
+          ? 'ระดับภาวะพึ่งพิงจะตามการประเมินครั้งก่อน กลุ่มเปราะบางไม่เปลี่ยน'
+          : 'ระดับภาวะพึ่งพิงและกลุ่มเปราะบางจะตามการประเมินครั้งก่อน'}
       </p>
       {mark.isError && <SaveFailure failure={mark.error} reasons={ADL_MARK_REFUSAL} />}
       <div className="flex flex-wrap items-center gap-4 max-sm:flex-col max-sm:items-stretch">
