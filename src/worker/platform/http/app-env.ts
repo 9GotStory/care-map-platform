@@ -22,6 +22,8 @@ export interface AppEnv {
     authorization: AuthorizationContext;
     /** Set for a Module's routes: the Public Contracts of the Modules it depends on. */
     publicContracts: PublicContracts;
+    /** What each registered Module is called, by its ID, so no Module has to know another's name. */
+    moduleNames: ReadonlyMap<string, string>;
     now: () => number;
     newId: () => string;
   };

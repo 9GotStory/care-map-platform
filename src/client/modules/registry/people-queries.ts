@@ -9,6 +9,7 @@ import type {
   SetPrimaryCaregiver,
 } from '@shared/schemas/care-network';
 import type { AddContactNumber, EndContactNumber } from '@shared/schemas/contact-number';
+import type { DeathConfirmation, DeathCorrection, DeathReport } from '@shared/schemas/death';
 import type { AddDevice } from '@shared/schemas/medical-device';
 import {
   possibleDuplicatesSchema,
@@ -158,6 +159,76 @@ export async function correctDwelling(handle: string, correction: DwellingCorrec
   return unwrap(
     await dwellingsClient[':handle'].correction.$post({ param: { handle }, json: correction }),
   );
+}
+
+export type DeathConsequences = InferResponseType<
+  (typeof peopleClient)[':handle']['death-consequences']['$get'],
+  200
+>['consequences'];
+
+/** What confirming the Person's death would end (#21), and the token that says it was shown. */
+export const deathConsequencesQueryOptions = (handle: string) =>
+  queryOptions({
+    queryKey: ['death-consequences', handle] as const,
+    retry: false,
+    gcTime: 0,
+    // Each read is in the Audit Log, and the server refuses a confirmation of an older one.
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    queryFn: async () =>
+      unwrap(await peopleClient[':handle']['death-consequences'].$get({ param: { handle } })),
+  });
+
+/** Records an unconfirmed report of death (#21): the Vital Status becomes unknown, nothing ends. */
+export async function reportDeath(handle: string, report: DeathReport) {
+  return unwrap(
+    await peopleClient[':handle']['death-report'].$post({ param: { handle }, json: report }),
+  );
+}
+
+/** Confirms a death for the consequences it was shown with (#21). */
+export async function confirmDeath(handle: string, confirmation: DeathConfirmation) {
+  return unwrap(
+    await peopleClient[':handle'].death.$post({ param: { handle }, json: confirmation }),
+  );
+}
+
+/** Corrects a mistaken record of death, or a report that was not true (#21): nothing else comes back. */
+export async function correctDeath(handle: string, correction: DeathCorrection) {
+  return unwrap(
+    await peopleClient[':handle']['death-correction'].$post({
+      param: { handle },
+      json: correction,
+    }),
+  );
+}
+
+export type RestorableItem = NonNullable<PersonView['deathCorrection']>['checklist'][number];
+
+/** Restores one item a mistaken death ended, by the item's own operation (#21; BEH-067). */
+export async function restoreItem(handle: string, item: RestorableItem) {
+  const operations = peopleClient[':handle']['death-correction'];
+  const param = { handle };
+  switch (item.kind) {
+    case 'residence':
+      return unwrap(await operations.residence.$post({ param, json: {} }));
+    case 'responsible_unit':
+      return unwrap(await operations['responsible-unit'].$post({ param, json: {} }));
+    case 'membership':
+      return unwrap(
+        await operations.membership.$post({
+          param,
+          json: { vulnerabilityGroup: item.vulnerabilityGroup },
+        }),
+      );
+    case 'supporting_unit':
+      return unwrap(
+        await operations['supporting-unit'].$post({
+          param,
+          json: { serviceUnitId: item.unit.serviceUnitId },
+        }),
+      );
+  }
 }
 
 /** Records a new ADL Assessment (#15): the level and memberships follow it on the server. */

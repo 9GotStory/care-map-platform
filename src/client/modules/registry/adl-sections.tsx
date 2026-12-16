@@ -16,6 +16,7 @@ import { markAdlInError, usePersonReread, type PersonView } from './people-queri
 import { History } from '@/components/shell/history';
 import { PastPeriod } from './person-history';
 import { FactStamp, Missing, Section } from './person-section';
+import { useRecordClosed } from './record-closed';
 import { stampText } from './stamp-text';
 
 /**
@@ -74,6 +75,7 @@ export function AdlHistory({
   handle: string;
   history: PersonView['adlHistory'];
 }) {
+  const closed = useRecordClosed();
   // One mark at a time, so nothing typed into another is lost.
   const [marking, setMarking] = useState<string | null>(null);
   const [marked, setMarked] = useState(false);
@@ -84,9 +86,11 @@ export function AdlHistory({
         <SavedNotice>
           <strong>บันทึกว่าการประเมินผิดพลาดแล้ว</strong>
           <span className="text-sm">การประเมินนั้นไม่นับแล้ว</span>
-          <Link to={`/person/adl-assessment#${handle}`} className={smallLinkClass}>
-            บันทึกการประเมิน ADL ใหม่
-          </Link>
+          {!closed && (
+            <Link to={`/person/adl-assessment#${handle}`} className={smallLinkClass}>
+              บันทึกการประเมิน ADL ใหม่
+            </Link>
+          )}
         </SavedNotice>
       )}
       <History label="ประวัติการประเมิน ADL" count={history.length}>

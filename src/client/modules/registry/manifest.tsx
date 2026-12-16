@@ -1,11 +1,13 @@
 import { REGISTRY_MODULE } from '@shared/modules/registry';
 import type { Role } from '@shared/schemas/access';
 import type { FrontendModuleManifest } from '../manifest';
+import { CorrectDeathPage } from './correct-death-page';
 import { CorrectDwellingPage } from './correct-dwelling-page';
 import { DistrictWorkPage } from './district-work-page';
 import { MasterDataPage } from './master-data-page';
 import { PeopleListPage } from './people-list-page';
 import { PersonPage } from './person-page';
+import { RecordDeathPage } from './record-death-page';
 import { RecordAdlPage } from './record-adl-page';
 import { AddCaregiverPage } from './add-caregiver-page';
 import { RegisterPersonPage } from './register-person-page';
@@ -38,6 +40,8 @@ export const registryFrontend: FrontendModuleManifest = {
     { path: '/person/relocation', element: <RelocatePersonPage />, roles: PEOPLE_ROLES },
     { path: '/person/dwelling-correction', element: <CorrectDwellingPage />, roles: PEOPLE_ROLES },
     { path: '/person/adl-assessment', element: <RecordAdlPage />, roles: PEOPLE_ROLES },
+    { path: '/person/death', element: <RecordDeathPage />, roles: PEOPLE_ROLES },
+    { path: '/person/death-correction', element: <CorrectDeathPage />, roles: QUEUE_ROLES },
     { path: '/person/caregiver', element: <AddCaregiverPage />, roles: PEOPLE_ROLES },
     { path: '/district-work', element: <DistrictWorkPage />, roles: QUEUE_ROLES },
     { path: '/master-data', element: <MasterDataPage />, roles: ['system_administrator'] },

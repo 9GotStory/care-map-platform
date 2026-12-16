@@ -1,9 +1,11 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { DataQualityTag } from '@/components/shell/data-quality-tag';
 import { PageReadState } from '@/components/shell/page-read-state';
 import { focusRing, registryPrimaryButtonClass } from '@/components/shell/form-controls';
 import { ReviewFlags } from '@/components/shell/review-flags';
+import { SavedNotice } from '@/components/shell/saved-notice';
 import { Pager } from '@/components/shell/pager';
 import { sessionQueryOptions } from '@/features/session/queries';
 import { useDocumentTitle } from '@/lib/use-document-title';
@@ -21,6 +23,15 @@ import { ResponsibleUnitText } from './responsible-unit-text';
  */
 export function PeopleListPage() {
   useDocumentTitle('คนในความดูแล');
+  const location = useLocation();
+  const navigate = useNavigate();
+  // Said once, to whoever can no longer open the Person (#21): a reload never repeats it.
+  const [deathConfirmed] = useState(
+    () => (location.state as { deathConfirmed?: boolean } | null)?.deathConfirmed === true,
+  );
+  useEffect(() => {
+    if (deathConfirmed) void navigate({ search: location.search }, { replace: true, state: null });
+  }, [deathConfirmed, navigate, location.search]);
   const session = useQuery(sessionQueryOptions);
   // District Health Office Staff see many units' people, so each row says whose they are (ADR-0007).
   const showsUnit =
@@ -54,6 +65,13 @@ export function PeopleListPage() {
           ลงทะเบียนคนใหม่
         </Link>
       </div>
+
+      {deathConfirmed && (
+        <SavedNotice>
+          <strong>ยืนยันการเสียชีวิตแล้ว</strong>
+          <span className="text-sm">รายชื่อนี้ไม่แสดงคนดังกล่าวอีก ถ้าบันทึกผิด ให้ติดต่อ สสอ.</span>
+        </SavedNotice>
+      )}
 
       <PageReadState
         read={read}

@@ -4,6 +4,7 @@ import { NotRecorded } from '@/components/shell/data-quality-tag';
 import { PageSection } from '@/components/shell/page-section';
 import { SECTION_PART_LABEL } from './people-labels';
 import type { PersonView } from './people-queries';
+import { useRecordClosed } from './record-closed';
 import { stampText, type Recorded } from './stamp-text';
 
 type SectionState = PersonView['sections'][keyof PersonView['sections']];
@@ -40,9 +41,11 @@ function StateLines({ state }: { state: SectionState }) {
       .filter((part) => part.state === wanted)
       .map(({ part }) => SECTION_PART_LABEL[part])
       .join(', ');
+  // What a death ended is not missing, and nothing more is asked of the record (#21).
+  const closed = useRecordClosed();
   const recorded = labels('recorded');
-  const unknown = labels('unknown');
-  const notRecorded = labels('not_recorded');
+  const unknown = closed ? '' : labels('unknown');
+  const notRecorded = closed ? '' : labels('not_recorded');
   const stamp = state.confirmed && stampText(state.confirmed);
   return (
     <div className="space-y-0.5 pb-1 text-label font-medium tabular-nums">

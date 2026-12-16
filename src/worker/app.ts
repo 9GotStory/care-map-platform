@@ -131,6 +131,10 @@ const signedIn = (dependencies: Required<AppDependencies>) =>
     c.set('account', account);
     c.set('now', dependencies.now);
     c.set('newId', dependencies.newId);
+    c.set(
+      'moduleNames',
+      new Map(dependencies.modules.map(({ moduleId, displayName }) => [moduleId, displayName])),
+    );
     const correlationId = dependencies.newId();
     c.header('X-Correlation-Id', correlationId);
     c.set(
