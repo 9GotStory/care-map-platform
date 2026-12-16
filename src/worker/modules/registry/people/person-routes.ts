@@ -180,8 +180,9 @@ export const personRoutes = new Hono<AppEnv>()
               ...matches.map((match) =>
                 possibleDuplicateStatement(c.env.DB, {
                   itemId: c.var.newId(),
-                  personId,
-                  mayBe: match.personId,
+                  person: { personId, sourceRecord: null },
+                  mayBe: { personId: match.personId, sourceRecord: null },
+                  origin: 'registration',
                   opened: recorded,
                 }),
               ),

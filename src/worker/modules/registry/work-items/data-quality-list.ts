@@ -1,5 +1,13 @@
 import type { DataQualityListQuery, ItemOutcome } from '@shared/schemas/work-queues';
-import { latest } from '../people/person-repository';
+import { latest, type Condition } from '../people/person-repository';
+import {
+  inState,
+  orderOf,
+  placeInQueue,
+  QUEUE_ITEMS,
+  selectionOf,
+  type PlacedItem,
+} from './queue-list';
 import { PEOPLE_ABOUT, type WorkItemSubject } from './work-item-repository';
 
 /**
@@ -40,11 +48,12 @@ const PLACE = `
   LEFT JOIN registry_subdistrict_version sv
     ON sv.code = vi.subdistrict_code AND ${latest('registry_subdistrict_version', 'sv', 'code')}`;
 
-/** The filters the office asked for, as conditions on the item `w`, its place and its people. */
-function filtersOf({ state, type, subdistrict, village, unit }: DataQualityListQuery) {
+/** The items the office asked for: conditions on the item `w`, its place and its people. */
+function chosenOf({ state, type, subdistrict, village, unit }: DataQualityListQuery) {
   const [ownerModuleId, itemType] = type?.split('.') ?? [];
-  const conditions: { sql: string; binds: string[] }[] = [
-    { sql: `d.item_id IS ${state === 'open' ? 'NULL' : 'NOT NULL'}`, binds: [] },
+  const conditions: Condition[] = [
+    { sql: "w.queue = 'data_quality_review'", binds: [] },
+    inState(state),
   ];
   if (ownerModuleId !== undefined && itemType !== undefined) {
     conditions.push({
@@ -66,24 +75,8 @@ function filtersOf({ state, type, subdistrict, village, unit }: DataQualityListQ
       binds: [unit],
     });
   }
-  return {
-    sql: conditions.map((condition) => condition.sql).join(' AND '),
-    binds: conditions.flatMap((condition) => condition.binds),
-  };
+  return selectionOf(`${QUEUE_ITEMS} ${PLACE}`, conditions);
 }
-
-/** The longest waiting first, or the newest; decided items the latest decision first. */
-function orderOf({ state, sort }: DataQualityListQuery) {
-  if (sort === 'newest') return { by: 'opened_at', newestFirst: true } as const;
-  if (sort === 'longest_waiting' || state === 'open') {
-    return { by: 'opened_at', newestFirst: false } as const;
-  }
-  return { by: 'decided_at', newestFirst: true } as const;
-}
-
-/** The items with their decisions, as the list orders and filters them. */
-const QUEUE_ITEMS = `registry_work_item w
-                 LEFT JOIN registry_work_item_resolution d ON d.item_id = w.item_id`;
 
 /** One page of the queue: the page is chosen first, then who and where each item is about. */
 export async function listItems(
@@ -91,7 +84,7 @@ export async function listItems(
   query: DataQualityListQuery,
   size: number,
 ): Promise<{ rows: ListedItemRow[]; hasMore: boolean }> {
-  const filters = filtersOf(query);
+  const chosen = chosenOf(query);
   const { by, newestFirst } = orderOf(query);
   const { results } = await db
     .prepare(
@@ -107,41 +100,19 @@ export async function listItems(
          FROM (SELECT w.item_id, w.owner_module_id, w.item_type, w.subject_kind, w.subject_id,
                       w.opened_at, d.outcome, d.decided_at,
                       ROW_NUMBER() OVER (ORDER BY ${by}${newestFirst ? ' DESC' : ''}, w.item_id) AS place
-                 FROM ${QUEUE_ITEMS} ${PLACE}
-                WHERE w.queue = 'data_quality_review' AND ${filters.sql}
+                 FROM ${chosen.from}
+                WHERE ${chosen.where}
                 ORDER BY place LIMIT ? OFFSET ?) w ${PLACE}
         ORDER BY w.place`,
     )
-    .bind(...filters.binds, size + 1, (query.page - 1) * size)
+    .bind(...chosen.binds, size + 1, (query.page - 1) * size)
     .all<ListedItemRow>();
   return { rows: results.slice(0, size), hasMore: results.length > size };
 }
 
-/**
- * Where an item stands in the list these choices show: how many come before it, and
- * whether it is listed itself. Once it is decided it leaves the open list, and what then
- * stands there is the one that followed it (story 9).
- */
-export async function placeInList(
-  db: D1Database,
-  query: DataQualityListQuery,
-  item: { itemId: string; openedAt: string; decidedAt: string | null },
-): Promise<{ before: number; listed: boolean }> {
-  const filters = filtersOf(query);
-  const { by, newestFirst } = orderOf(query);
-  const key = by === 'opened_at' ? item.openedAt : item.decidedAt;
-  const row = await db
-    .prepare(
-      `SELECT COUNT(CASE WHEN ${by} ${newestFirst ? '>' : '<'} ?
-                           OR (${by} = ? AND w.item_id < ?) THEN 1 END) AS before,
-              COUNT(CASE WHEN w.item_id = ? THEN 1 END) AS listed
-         FROM ${QUEUE_ITEMS} ${PLACE}
-        WHERE w.queue = 'data_quality_review' AND ${filters.sql}`,
-    )
-    .bind(key, key, item.itemId, item.itemId, ...filters.binds)
-    .first<{ before: number; listed: number }>();
-  return { before: row?.before ?? 0, listed: (row?.listed ?? 0) > 0 };
-}
+/** Where an item stands in the list these choices show. */
+export const placeInList = (db: D1Database, query: DataQualityListQuery, item: PlacedItem) =>
+  placeInQueue(db, query, chosenOf(query), item);
 
 /** How many open items there are of each type (stories 2, 3). */
 export async function countOpenItems(

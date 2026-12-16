@@ -140,3 +140,13 @@ export const DATA_QUALITY_ITEM_RESOLVED = {
   eventType: 'registry.data-quality-item-resolved',
   schemaVersion: 1,
 };
+
+/**
+ * The Domain Event written when the office decides a pair of possible duplicates (#60): the
+ * item's ID as the aggregate, version 1, for a pair is decided once. Its payload is the
+ * outcome alone; never who the two Persons are, the reason or a value (BEH-063).
+ */
+export const POSSIBLE_DUPLICATE_RESOLVED = {
+  eventType: 'registry.possible-duplicate-resolved',
+  schemaVersion: 1,
+};

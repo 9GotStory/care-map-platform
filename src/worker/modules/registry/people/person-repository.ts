@@ -41,8 +41,14 @@ export interface Recorded {
   source: string;
 }
 
+/** A SQL condition on the rows a query names, with the values it binds. */
+export interface Condition {
+  sql: string;
+  binds: readonly unknown[];
+}
+
 /** The SQL condition that keeps a query to the Persons in scope, on the responsibility row `c`. */
-export function inScope(scope: OrganizationScope): { sql: string; binds: unknown[] } {
+export function inScope(scope: OrganizationScope): Condition {
   if (scope.kind === 'geographic-scope') return { sql: '1 = 1', binds: [] };
   return {
     sql: 'c.primary_service_unit_id IN (SELECT value FROM json_each(?))',

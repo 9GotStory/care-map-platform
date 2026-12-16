@@ -5,15 +5,15 @@ import { requirePermission } from '../../../platform/authorization/require-permi
 import type { AppEnv } from '../../../platform/http/app-env';
 import { checkedBody, checkedQuery, refuse } from '../../../platform/http/refusal';
 import { commitChange } from '../../../platform/transactions';
-import { calendarDaysSince } from '../../../platform/thai-calendar';
 import { registryAction } from '../people/person-operation';
 import { QUEUE_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
-import { QUEUE_PAGE_SIZE, whereFrom } from '../work-queues/queue-row';
+import { placeOf, QUEUE_PAGE_SIZE, whereFrom } from '../work-queues/queue-row';
 import { listItems, placeInList, type ListedItemRow } from './data-quality-list';
-import { DECIDE, ITEM_NOT_FOUND, itemResolvedEvent, itemToDecide } from './decision';
+import { DECIDE, itemBehind, itemResolvedEvent, itemToDecide } from './decision';
 import { itemView } from './item-view';
+import { standingOf } from './queue-list';
 import { currentVillageValues, isVillageItem } from './village-conflict';
-import { confirmationStatement, DECISION_REFUSALS, findItem } from './work-item-repository';
+import { confirmationStatement, DECISION_REFUSALS } from './work-item-repository';
 
 const READ = registryAction(QUEUE_ACTIONS.read);
 
@@ -32,14 +32,7 @@ function rowOf(row: ListedItemRow, now: number) {
       firstPerson: row.firstPerson,
       othersCount: Math.max(0, row.peopleCount - 1),
     },
-    state: row.decidedAt === null ? ('open' as const) : ('resolved' as const),
-    openedAt: row.openedAt,
-    // A decided item no longer waits.
-    waitedDays: row.decidedAt === null ? calendarDaysSince(row.openedAt, now) : null,
-    decided:
-      row.outcome === null || row.decidedAt === null
-        ? null
-        : { outcome: row.outcome, at: row.decidedAt },
+    ...standingOf(row, now),
   };
 }
 
@@ -76,9 +69,9 @@ export const dataQualityRoutes = new Hono<AppEnv>()
     '/:handle',
     requirePermission(REGISTRY_PERMISSIONS, QUEUE_ACTIONS.read, READ, VIEW_FIELDS),
     async (c) => {
-      const itemId = await c.var.handles.resolve('work-item', c.req.param('handle'));
-      const item = itemId ? await findItem(c.env.DB, itemId) : null;
-      if (!item) return refuse(c, READ, { ...ITEM_NOT_FOUND, target: itemId });
+      const found = await itemBehind(c, 'data_quality_review', c.req.param('handle'));
+      if ('refusal' in found) return refuse(c, READ, found.refusal);
+      const { item } = found;
       // The protected read is recorded before anything is returned (ADR-0029).
       await c.var.audit.record({ ...READ, outcome: 'granted', targetReference: item.itemId });
       c.header('Cache-Control', 'no-store');
@@ -93,16 +86,11 @@ export const dataQualityRoutes = new Hono<AppEnv>()
     checkedQuery(dataQualityListQuerySchema, READ),
     zValidator('query', dataQualityListQuerySchema),
     async (c) => {
-      const itemId = await c.var.handles.resolve('work-item', c.req.param('handle'));
-      const item = itemId ? await findItem(c.env.DB, itemId) : null;
-      if (!item) return refuse(c, READ, { ...ITEM_NOT_FOUND, target: itemId });
-      const { before, listed } = await placeInList(c.env.DB, c.req.valid('query'), item);
+      const found = await itemBehind(c, 'data_quality_review', c.req.param('handle'));
+      if ('refusal' in found) return refuse(c, READ, found.refusal);
+      const { item } = found;
       c.header('Cache-Control', 'no-store');
-      return c.json({
-        page: Math.floor(before / QUEUE_PAGE_SIZE) + 1,
-        index: before % QUEUE_PAGE_SIZE,
-        listed,
-      });
+      return c.json(placeOf(await placeInList(c.env.DB, c.req.valid('query'), item)));
     },
   )
   .post(
@@ -112,7 +100,12 @@ export const dataQualityRoutes = new Hono<AppEnv>()
     zValidator('json', itemConfirmationSchema),
     async (c) => {
       const { version, ...stated } = c.req.valid('json');
-      const decision = await itemToDecide(c, c.req.param('handle'), stated.reason);
+      const decision = await itemToDecide(
+        c,
+        'data_quality_review',
+        c.req.param('handle'),
+        stated.reason,
+      );
       if ('refusal' in decision) return refuse(c, DECIDE, decision.refusal);
       const { item, reason } = decision;
       const current = isVillageItem(item)

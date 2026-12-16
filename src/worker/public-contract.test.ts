@@ -696,6 +696,7 @@ const CALLS = {
   'service-unit-names': 'contract.registry.service-unit-names',
   'open-items': 'contract.registry.open-data-quality-items',
   'raise-items': 'contract.registry.raise-data-quality-items',
+  'raise-duplicates': 'contract.registry.raise-possible-duplicates',
 } as const;
 
 /**

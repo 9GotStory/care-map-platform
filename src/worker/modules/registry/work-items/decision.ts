@@ -6,7 +6,12 @@ import type { AppEnv } from '../../../platform/http/app-env';
 import type { Refusal } from '../../../platform/http/refusal';
 import { registryAction } from '../people/person-operation';
 import { QUEUE_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
-import { ALREADY_DECIDED, findItem, type WorkItemRow } from './work-item-repository';
+import {
+  ALREADY_DECIDED,
+  findItem,
+  type WorkItemQueue,
+  type WorkItemRow,
+} from './work-item-repository';
 
 /** How deciding an item is recorded, whichever operation resolves it. */
 export const DECIDE = registryAction(QUEUE_ACTIONS.decideItem);
@@ -25,19 +30,31 @@ export const mayDecide = (c: Context<AppEnv>): boolean =>
     action: QUEUE_ACTIONS.decideItem,
   }).allowed;
 
+/** The item of this queue behind a handle, or the refusal that says there is none. */
+export async function itemBehind<Q extends WorkItemQueue>(
+  c: Context<AppEnv>,
+  queue: Q,
+  handle: string,
+): Promise<{ item: WorkItemRow<Q> } | { refusal: Refusal }> {
+  const itemId = await c.var.handles.resolve('work-item', handle);
+  const item = itemId ? await findItem(c.env.DB, queue, itemId) : null;
+  return item ? { item } : { refusal: { ...ITEM_NOT_FOUND, target: itemId } };
+}
+
 /**
  * The item a decision is for, with its reason; or why it cannot be decided: no such item,
  * already decided (story 18), or no reason stated (story 10), refused here and not only
  * in the form. Two decisions at once are settled by the database.
  */
-export async function itemToDecide(
+export async function itemToDecide<Q extends WorkItemQueue>(
   c: Context<AppEnv>,
+  queue: Q,
   handle: string,
   stated: string,
-): Promise<{ item: WorkItemRow; reason: string } | { refusal: Refusal }> {
-  const itemId = await c.var.handles.resolve('work-item', handle);
-  const item = itemId ? await findItem(c.env.DB, itemId) : null;
-  if (!item) return { refusal: { ...ITEM_NOT_FOUND, target: itemId } };
+): Promise<{ item: WorkItemRow<Q>; reason: string } | { refusal: Refusal }> {
+  const found = await itemBehind(c, queue, handle);
+  if ('refusal' in found) return found;
+  const { item } = found;
   if (item.outcome !== null) {
     return { refusal: { ...ALREADY_DECIDED, status: 409, target: item.itemId } };
   }

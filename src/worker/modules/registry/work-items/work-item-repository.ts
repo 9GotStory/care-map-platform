@@ -1,7 +1,8 @@
 import { REGISTRY_MODULE } from '@shared/modules/registry';
 import { POSSIBLE_DUPLICATE_PERSON, type WorkItemOrigin } from '@shared/schemas/data-quality';
-import type { ItemOutcome } from '@shared/schemas/work-queues';
+import type { ItemOutcome, PairOutcome } from '@shared/schemas/work-queues';
 import type { ExpectedRefusal } from '../../../platform/transactions';
+import { pairInOrder } from '../duplicates/not-same-mark';
 import { CURRENT_FACTS, CURRENT_HOME, LIVES_THERE_NOW } from '../people/person-repository';
 
 /**
@@ -14,6 +15,9 @@ export const PEOPLE_ABOUT = `
                        UNION SELECT ever.person_id FROM registry_residence_version ever
                               WHERE ever.dwelling_id = w.subject_id)
    AND (w.subject_kind = 'person' OR (home.dwelling_id = w.subject_id AND ${LIVES_THERE_NOW}))`;
+
+/** The Person ID a possible duplicate `w` may be; the one who may be them is its subject. */
+export const MAY_BE = `json_extract(w.evidence, '$[0].reference.personId')`;
 
 /** What an item is about: a Person or a Dwelling, by its permanent ID. */
 export interface WorkItemSubject {
@@ -85,44 +89,79 @@ export function raiseItemStatement(db: D1Database, item: RaisedItem): D1Prepared
     );
 }
 
+/** One Person of a pair, with the record in another system they came from, where one exists. */
+export interface PairedPerson {
+  personId: string;
+  sourceRecord: SourceRecord | null;
+}
+
+/** A pair of Persons who may be the same individual, to raise for the office to decide. */
+export interface RaisedPair {
+  itemId: string;
+  /** The one it is about, who carries the flag until the office decides (Spec #4 story 60). */
+  person: PairedPerson;
+  mayBe: PairedPerson;
+  origin: WorkItemOrigin;
+  opened: RaisedItem['opened'];
+}
+
 /**
- * Raising a pair of Persons who may be the same individual (#14), about the one just
- * registered: one item for each Person they may be. It merges nothing (ADR-0006).
+ * Raising a pair of possible duplicates (#14, #60): one item for each Person someone may be.
+ * It merges nothing (ADR-0006). It writes nothing while the same two are open, whichever was
+ * named first, or once they were marked as not the same Person (Spec #4 story 58), so never
+ * put it last in a change whose event describes another statement.
  */
-export function possibleDuplicateStatement(
-  db: D1Database,
-  pair: {
-    itemId: string;
-    personId: string;
-    mayBe: string;
-    opened: RaisedItem['opened'];
-  },
-): D1PreparedStatement {
-  const { itemId, personId, mayBe, opened } = pair;
-  const evidence: WorkItemEvidence[] = [{ reference: { personId: mayBe }, sourceRecord: null }];
+export function possibleDuplicateStatement(db: D1Database, pair: RaisedPair): D1PreparedStatement {
+  const { itemId, person, mayBe, origin, opened } = pair;
+  // Who they may be first, where MAY_BE reads it.
+  const evidence: WorkItemEvidence[] = [mayBe, person].map(({ personId, sourceRecord }) => ({
+    reference: { personId },
+    sourceRecord,
+  }));
+  const inOrder = pairInOrder([person.personId, mayBe.personId]);
+  const valuesKey = inOrder.join('|');
   return db
     .prepare(
       `INSERT INTO registry_work_item (item_id, queue, item_type, item_type_version,
          owner_module_id, subject_kind, subject_id, origin, evidence, values_key,
          opened_at, opened_by)
-       VALUES (?, 'possible_duplicate', ?, ?, ?, 'person', ?, 'registration', ?, ?, ?, ?)`,
+       SELECT ?, 'possible_duplicate', ?, ?, ?, 'person', ?, ?, ?, ?, ?, ?
+        WHERE NOT EXISTS (
+                SELECT 1 FROM registry_work_item w
+                 WHERE w.queue = 'possible_duplicate' AND w.values_key = ?
+                   AND NOT EXISTS (SELECT 1 FROM registry_work_item_resolution d
+                                    WHERE d.item_id = w.item_id))
+          AND NOT EXISTS (
+                SELECT 1 FROM registry_not_same_mark
+                 WHERE subject_kind = 'person' AND first_id = ? AND second_id = ?)`,
     )
     .bind(
       itemId,
       POSSIBLE_DUPLICATE_PERSON.itemType,
       POSSIBLE_DUPLICATE_PERSON.version,
       REGISTRY_MODULE.moduleId,
-      personId,
+      person.personId,
+      origin,
       JSON.stringify(evidence),
-      // The pair, whichever of the two is named first.
-      [personId, mayBe].sort().join('|'),
+      valuesKey,
       opened.at,
       opened.by,
+      valuesKey,
+      ...inOrder,
     );
 }
 
+/** The queues an item can be decided in, and how an item of each is resolved. */
+interface OutcomeIn {
+  data_quality_review: ItemOutcome;
+  possible_duplicate: PairOutcome;
+}
+
+/** A queue decides its own items only. */
+export type WorkItemQueue = keyof OutcomeIn;
+
 /** An item as its resolution view is made from, with its decision if it has one. */
-export interface WorkItemRow {
+export interface WorkItemRow<Q extends WorkItemQueue = WorkItemQueue> {
   itemId: string;
   ownerModuleId: string;
   itemType: string;
@@ -133,14 +172,18 @@ export interface WorkItemRow {
   valuesKey: string;
   openedAt: string;
   openedBy: string;
-  outcome: ItemOutcome | null;
+  outcome: OutcomeIn[Q] | null;
   reason: string | null;
   operation: string | null;
   decidedAt: string | null;
   decidedBy: string | null;
 }
 
-export async function findItem(db: D1Database, itemId: string): Promise<WorkItemRow | null> {
+export async function findItem<Q extends WorkItemQueue>(
+  db: D1Database,
+  queue: Q,
+  itemId: string,
+): Promise<WorkItemRow<Q> | null> {
   return db
     .prepare(
       `SELECT w.item_id AS itemId, w.owner_module_id AS ownerModuleId, w.item_type AS itemType,
@@ -151,10 +194,10 @@ export async function findItem(db: D1Database, itemId: string): Promise<WorkItem
               d.decided_at AS decidedAt, d.decided_by AS decidedBy
          FROM registry_work_item w
          LEFT JOIN registry_work_item_resolution d ON d.item_id = w.item_id
-        WHERE w.item_id = ? AND w.queue = 'data_quality_review'`,
+        WHERE w.item_id = ? AND w.queue = ?`,
     )
-    .bind(itemId)
-    .first<WorkItemRow>();
+    .bind(itemId, queue)
+    .first<WorkItemRow<Q>>();
 }
 
 /** The Person IDs an item is about: the Person it names, or everyone living at its Dwelling now. */
@@ -208,7 +251,7 @@ export function resolvedByStatement(
   db: D1Database,
   resolution: {
     itemId: string;
-    outcome: Exclude<ItemOutcome, 'confirmed'>;
+    outcome: Exclude<ItemOutcome, 'confirmed'> | PairOutcome;
     operation: { action: string; reference: string };
     reason: string;
     at: string;
