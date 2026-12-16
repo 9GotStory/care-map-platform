@@ -6,6 +6,7 @@ import { smallLinkClass } from '@/components/shell/page-style';
 import { reviewFlag } from '@/lib/review-labels';
 import { REVIEW_QUEUE_PATH } from './review-address';
 import type { PersonView } from './people-queries';
+import { PossibleDuplicateTag } from './possible-duplicate-tag';
 import { ResponsibleUnitText } from './responsible-unit-text';
 import { raisedText, stampText, type Recorded } from './stamp-text';
 
@@ -67,6 +68,31 @@ function OpenItemText({ item }: { item: OpenItem }) {
               เปิดรายการนี้
             </Link>
           )}
+        </>
+      );
+    case 'possible_duplicate':
+      return (
+        <>
+          <p>
+            <PossibleDuplicateTag />
+          </p>{' '}
+          {item.mayBe.length === 0 ? (
+            <p className="text-sm text-pretty">อาจเป็นคนเดียวกับคนที่อยู่นอกความดูแลของบัญชีนี้</p>
+          ) : (
+            <>
+              <p className="text-sm">อาจเป็นคนเดียวกับ</p>{' '}
+              <ul>
+                {item.mayBe.map((person) => (
+                  <li key={person.handle}>
+                    <Link to={`/person#${person.handle}`} className={smallLinkClass}>
+                      {person.fullName}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}{' '}
+          <p className="text-sm text-mute">ตั้งแต่ {stampText(item.opened)}</p>
         </>
       );
     case 'transfer_request':

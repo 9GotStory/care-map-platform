@@ -14,6 +14,7 @@ export function SaveButton({
   blocked = saving,
   value,
   describedBy,
+  onPress,
   className,
 }: {
   label: string;
@@ -25,20 +26,23 @@ export function SaveButton({
   blocked?: boolean;
   /** Which choice this is, when a form has more than one save button. */
   value?: string;
-  /** The button's look from form-controls. */
   /** The id of what pressing it does, where its label alone does not say. */
   describedBy?: string;
+  /** What it does when it must never be what Enter in a field presses: it is then no submit button. */
+  onPress?: () => void;
+  /** The button's look from form-controls. */
   className: string;
 }) {
   return (
     <button
       aria-describedby={describedBy}
-      type="submit"
+      type={onPress ? 'button' : 'submit'}
       value={value}
       aria-disabled={blocked}
       // Pressing it, or Enter in a field, while a save is under way sends nothing.
       onClick={(event) => {
         if (blocked) event.preventDefault();
+        else onPress?.();
       }}
       className={`${className} inline-grid place-items-center aria-disabled:cursor-not-allowed aria-disabled:border-rule aria-disabled:bg-card aria-disabled:text-faint aria-disabled:hover:bg-card aria-disabled:hover:no-underline`}
     >

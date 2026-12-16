@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router';
 import { focusField } from '@/components/shell/focus-field';
 import {
   controlClass,
+  focusRing,
   linkClass,
   registryPrimaryButtonClass,
 } from '@/components/shell/form-controls';
@@ -26,7 +27,9 @@ import {
   RECORDED_AGE_SOURCES,
   SEXES,
   type NoNationalIdReason,
+  type PossibleDuplicates as PossibleDuplicatesShown,
   type RecordedAgeSource,
+  type RegisterPerson,
 } from '@shared/schemas/person';
 import { RECORDED_AGE_SOURCE_LABEL } from '@/lib/person-labels';
 import { Choice } from './choice';
@@ -37,7 +40,13 @@ import {
   REGISTRATION_REFUSAL,
   SEX_LABEL,
 } from './people-labels';
-import { registerPerson, registrationOptionsQueryOptions } from './people-queries';
+import { PeopleSearch } from './people-search';
+import {
+  possibleDuplicatesIn,
+  registerPerson,
+  registrationOptionsQueryOptions,
+} from './people-queries';
+import { PossibleDuplicates } from './possible-duplicates';
 import {
   adlScoreOf,
   EMPTY_DRAFT,
@@ -49,6 +58,7 @@ import {
   type DraftField,
   type Problem,
 } from './registration-draft';
+import { EMPTY_SEARCH, filledFrom } from './search-draft';
 
 const BIRTH_PRECISIONS: readonly { value: BirthPrecision; label: string }[] = [
   { value: 'date', label: 'วันเดือนปี' },
@@ -73,6 +83,14 @@ export function RegisterPersonPage() {
   const optionsRead = usePageRead(options);
   const navigate = useNavigate();
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
+  /** Registering begins with a search (#14): the form opens only from its answer. */
+  const [step, setStep] = useState<'search' | 'form'>('search');
+  const [search, setSearch] = useState(EMPTY_SEARCH);
+  /** What the form was last filled from. */
+  const [searched, setSearched] = useState(EMPTY_SEARCH);
+  /** Who the last attempt was stopped for, until the next one is answered. */
+  const [duplicates, setDuplicates] = useState<PossibleDuplicatesShown>();
+  const formHeading = useRef<HTMLHeadingElement>(null);
   /** How many times saving was tried: problems show once it has been, and the summary takes focus each time. */
   const [attempts, setAttempts] = useState(0);
   const summary = useRef<HTMLDivElement>(null);
@@ -81,6 +99,8 @@ export function RegisterPersonPage() {
     // Replace the form in history, so going back never offers a second registration.
     onSuccess: ({ handle }) =>
       navigate(`/person#${handle}`, { replace: true, state: { registered: true } }),
+    // Kept while registering anyway, so the button pressed stays under the keyboard.
+    onError: (failure) => setDuplicates(possibleDuplicatesIn(failure)),
   });
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
     setDraft((current) => ({ ...current, [key]: value }));
@@ -105,20 +125,29 @@ export function RegisterPersonPage() {
     if (attempts > 0) summary.current?.focus();
   }, [attempts]);
 
-  const onSubmit = (event: FormEvent) => {
-    event.preventDefault();
+  useEffect(() => {
+    if (step === 'form') formHeading.current?.focus();
+  }, [step]);
+
+  const save = (registerAnyway?: RegisterPerson['registerAnyway']) => {
     // A failure from an earlier save is not left beside this attempt's own message.
     register.reset();
     if ('problems' in checked) {
+      setDuplicates(undefined);
       setAttempts((count) => count + 1);
       return;
     }
     if (level === 'socially_active') {
+      setDuplicates(undefined);
       setAttempts((count) => count + 1);
       focusField(fieldId('adlScore'));
       return;
     }
-    register.mutate(checked.registration);
+    register.mutate({ ...checked.registration, ...(registerAnyway && { registerAnyway }) });
+  };
+  const onSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    if (!register.isPending) save();
   };
 
   return (
@@ -130,9 +159,6 @@ export function RegisterPersonPage() {
         <h1 className="text-xl leading-snug font-bold tracking-[-0.01em] text-balance sm:text-2xl">
           ลงทะเบียนคนใหม่
         </h1>
-        <p className="text-sm text-pretty text-mute">
-          กรอกข้อมูลขั้นต่ำให้ครบแล้วบันทึกครั้งเดียว ส่วนที่เหลือเพิ่มได้จากหน้าบุคคล
-        </p>
       </div>
 
       <PageReadState
@@ -140,8 +166,36 @@ export function RegisterPersonPage() {
         title="โหลดแบบฟอร์มลงทะเบียนไม่สำเร็จ"
         refusals={{ FORBIDDEN: 'บัญชีนี้ไม่มีสิทธิ์ลงทะเบียนคนในความดูแล' }}
       />
-      {options.data && (
+      {options.data && step === 'search' && (
+        <PeopleSearch
+          draft={search}
+          options={options.data}
+          showsUnit={choosesUnit}
+          onChange={(change) => setSearch((current) => ({ ...current, ...change }))}
+          onRegister={(found) => {
+            setDraft((current) => filledFrom(current, found, searched));
+            setSearched(found);
+            setStep('form');
+          }}
+        />
+      )}
+      {options.data && step === 'form' && (
         <form noValidate onSubmit={onSubmit} className="space-y-5">
+          <div className="space-y-1">
+            <button type="button" className={backLinkClass} onClick={() => setStep('search')}>
+              ‹ กลับไปค้นหา
+            </button>
+            <h2
+              ref={formHeading}
+              tabIndex={-1}
+              className={`w-fit scroll-my-6 rounded-[4px] text-title font-bold ${focusRing}`}
+            >
+              ข้อมูลของคนใหม่
+            </h2>
+            <p className="text-sm text-pretty text-mute">
+              กรอกข้อมูลขั้นต่ำให้ครบแล้วบันทึกครั้งเดียว ส่วนที่เหลือเพิ่มได้จากหน้าบุคคล
+            </p>
+          </div>
           <Part title="ตัวตน">
             <Field
               id={fieldId('fullName')}
@@ -373,7 +427,16 @@ export function RegisterPersonPage() {
               takesFocus={false}
             />
           )}
-          {register.isError && (
+          {duplicates && (
+            <PossibleDuplicates
+              key={duplicates.seen}
+              shown={duplicates}
+              showsUnit={choosesUnit}
+              saving={register.isPending}
+              onRegisterAnyway={() => save({ seen: duplicates.seen })}
+            />
+          )}
+          {register.isError && !duplicates && (
             <SaveFailure failure={register.error} reasons={REGISTRATION_REFUSAL} />
           )}
           <div className="flex flex-wrap items-center gap-4 max-sm:flex-col max-sm:items-stretch">

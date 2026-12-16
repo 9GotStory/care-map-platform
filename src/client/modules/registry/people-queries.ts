@@ -10,7 +10,14 @@ import type {
 } from '@shared/schemas/care-network';
 import type { AddContactNumber, EndContactNumber } from '@shared/schemas/contact-number';
 import type { AddDevice } from '@shared/schemas/medical-device';
-import type { DwellingCorrection, RegisterPerson, Relocation } from '@shared/schemas/person';
+import {
+  possibleDuplicatesSchema,
+  type DwellingCorrection,
+  type PeopleSearch,
+  type PossibleDuplicates,
+  type RegisterPerson,
+  type Relocation,
+} from '@shared/schemas/person';
 import type { TransferRequest } from '@shared/schemas/transfer';
 import { dwellingsClient, okBody, peopleClient, registrationOptionsClient } from '@/lib/api';
 
@@ -24,13 +31,24 @@ export type RegistrationOptions = InferResponseType<
 
 /** The server's refusal or failure code, so the screen can say what happened. */
 export class PeopleRequestError extends Error {
-  constructor(readonly code: string | undefined) {
+  constructor(
+    readonly code: string | undefined,
+    readonly details?: unknown,
+  ) {
     super(code ?? 'UNKNOWN');
   }
 }
 
 const unwrap = <R extends { ok: boolean; status: number; json(): Promise<unknown> }>(response: R) =>
-  okBody(response, (code) => new PeopleRequestError(code));
+  okBody(response, (code, details) => new PeopleRequestError(code, details));
+
+/** Who a refused registration may already be, when that is why it was refused (#14). */
+export function possibleDuplicatesIn(failure: unknown): PossibleDuplicates | undefined {
+  if (!(failure instanceof PeopleRequestError) || failure.code !== 'POSSIBLE_DUPLICATE') {
+    return undefined;
+  }
+  return possibleDuplicatesSchema.safeParse(failure.details).data;
+}
 
 /** The roots of the registry's query keys, so a save can invalidate what it changed. */
 export const PEOPLE_KEY = ['people'] as const;
@@ -89,6 +107,14 @@ export const registrationOptionsQueryOptions = queryOptions({
   retry: false,
   queryFn: async () => unwrap(await registrationOptionsClient.index.$get()),
 });
+
+export type PeopleFound = InferResponseType<(typeof peopleClient)['search']['$post'], 200>;
+export type FoundPerson = PeopleFound['people'][number];
+
+/** Looks for Persons in scope (#14). What is looked for goes in the body, never in an address. */
+export async function searchPeople(query: PeopleSearch) {
+  return unwrap(await peopleClient.search.$post({ json: query }));
+}
 
 export async function registerPerson(input: RegisterPerson) {
   return unwrap(await peopleClient.index.$post({ json: input }));
