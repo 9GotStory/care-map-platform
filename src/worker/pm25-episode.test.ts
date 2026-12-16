@@ -650,7 +650,7 @@ describe('one proposal has one decision', () => {
     const response = await decide(careMap);
 
     expect(response.status).toBe(503);
-    expect(await codeOf(response)).toBe('SAVE_FAILED');
+    expect(await codeOf(response)).toBe('AUDIT_UNAVAILABLE');
     expect(await careMap.strip(COORDINATOR)).toMatchObject([{ state: 'proposed' }]);
     expect(await at(7.5).delivered()).toEqual([]);
   });

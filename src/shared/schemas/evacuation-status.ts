@@ -1,15 +1,5 @@
 import { z } from 'zod';
 
-/** The five Evacuation Statuses (GLOSSARY), not yet contacted first (DESIGN.md, Unknown Is Counted). */
-export const EVACUATION_STATUSES = [
-  'not_contacted',
-  'awaiting',
-  'evacuated',
-  'staying_in_place',
-  'unreachable',
-] as const;
-export type EvacuationStatus = (typeof EVACUATION_STATUSES)[number];
-
 /** Why a Person stays where they are (Spec #2 story 41). */
 export const STAYING_REASONS = ['refused_to_move', 'judged_safe'] as const;
 export type StayingReason = (typeof STAYING_REASONS)[number];
@@ -48,6 +38,8 @@ export const recordEvacuationStatusSchema = z.discriminatedUnion('status', [
   z.strictObject({ ...UPDATE, status: z.literal('unreachable'), note: noteSchema.optional() }),
 ]);
 export type RecordEvacuationStatus = z.infer<typeof recordEvacuationStatusSchema>;
+/** The five Evacuation Statuses (GLOSSARY). */
+export type EvacuationStatus = RecordEvacuationStatus['status'];
 
 /** When a status took effect, when it was entered, and by whom: the person, and the unit the stamp shows. */
 const recordedStampSchema = z.object({

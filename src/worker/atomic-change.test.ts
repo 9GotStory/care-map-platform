@@ -82,7 +82,9 @@ describe('a state change and its audit entry commit together (BEH-048)', () => {
       env,
     );
     expect(response.status).toBe(503);
-    expect(((await response.json()) as { error: { code: string } }).error.code).toBe('SAVE_FAILED');
+    expect(((await response.json()) as { error: { code: string } }).error.code).toBe(
+      'AUDIT_UNAVAILABLE',
+    );
     expect(await displayName()).toBe('ชื่อเดิม ทดสอบ');
   });
 

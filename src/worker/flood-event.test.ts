@@ -432,6 +432,16 @@ describe('declaring a Flood Event', () => {
     expect((await listed()).open).toHaveLength(1);
   });
 
+  it('keeps the start to the minute, as it is entered, so no status of that minute comes before it', async () => {
+    const response = await send(
+      EVENTS,
+      COORDINATOR,
+      declaration({ villageCodes: ['99012701'] }, { startedAt: '2026-12-15T02:59:30.500Z' }),
+    );
+    expect(response.status).toBe(201);
+    expect((await listed()).open).toMatchObject([{ startedAt: '2026-12-15T02:59:00.000Z' }]);
+  });
+
   it.each([
     [
       'a subdistrict master data does not hold',
@@ -601,17 +611,15 @@ describe('a declaration is saved whole or not at all (BEH-048, BEH-047)', () => 
   it.each([
     [
       'cannot be reached',
-      'AUDIT_UNAVAILABLE',
       () => {
         throw new Error('unavailable');
       },
     ],
     [
       'fails as the change is written',
-      'SAVE_FAILED',
       (db: D1Database) => db.prepare('INSERT INTO no_such_audit_table VALUES (1)'),
     ],
-  ])('declares nothing when the Audit Log %s', async (_label, code, statementFor) => {
+  ])('declares nothing when the Audit Log %s', async (_label, statementFor) => {
     await delivered();
 
     const response = await send(
@@ -624,7 +632,7 @@ describe('a declaration is saved whole or not at all (BEH-048, BEH-047)', () => 
     );
 
     expect(response.status).toBe(503);
-    expect(await codeOf(response)).toBe(code);
+    expect(await codeOf(response)).toBe('AUDIT_UNAVAILABLE');
     expect((await listed()).open).toEqual([]);
     expect(await delivered()).toEqual([]);
   });

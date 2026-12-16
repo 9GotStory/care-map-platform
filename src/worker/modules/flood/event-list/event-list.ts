@@ -1,18 +1,15 @@
 import { itemTypeKey } from '@shared/schemas/data-quality';
-import type {
-  AuthorizationContext,
-  ProtectedField,
-} from '../../../platform/authorization/authorization';
+import type { ProtectedField } from '../../../platform/authorization/authorization';
 import {
   CONTRACT_LIMIT,
   type PersonCareNetworkContact,
   type PersonDwelling,
-  type RegistryContract,
 } from '../../registry/public-contract';
 import { isFloodEligible } from '../enrollment/enrollment-criteria';
 import { emergencyEnrolledIn, enrolledAmong } from '../enrollment/enrollment-repository';
 import { statusesOf } from '../evacuation-status/status-view';
 import { personsInArea } from '../events/area-persons';
+import type { ListReader } from '../list-reader';
 
 const byPerson = <T extends { personId: string }>(rows: readonly T[]) =>
   new Map(rows.map((row) => [row.personId, row]));
@@ -24,13 +21,6 @@ export interface ListMember {
   eligible: boolean;
   /** In this event only; an enrollment found during another one is an ordinary one here. */
   enrollment: 'emergency' | 'enrolled' | 'not_enrolled';
-}
-
-/** Who a list is read for, and from where: one request's reach, and no further. */
-export interface ListReader {
-  db: D1Database;
-  registry: RegistryContract;
-  context: AuthorizationContext;
 }
 
 /** The event a list belongs to: its ID, and the villages of its area as it stands. */

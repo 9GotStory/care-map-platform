@@ -61,7 +61,13 @@ type Headers = Record<string, string>;
 const read = (url: string, headers: Headers, extra: AppDependencies = {}) =>
   createApp({ ...dependencies, ...extra }).request(url, { headers }, env);
 
-function send(url: string, headers: Headers, body: unknown, extra: AppDependencies = {}) {
+function send(
+  url: string,
+  headers: Headers,
+  body: unknown,
+  extra: AppDependencies = {},
+  bindings = env,
+) {
   return createApp({ ...dependencies, ...extra }).request(
     url,
     {
@@ -74,7 +80,7 @@ function send(url: string, headers: Headers, body: unknown, extra: AppDependenci
       },
       body: JSON.stringify(body),
     },
-    env,
+    bindings,
   );
 }
 
@@ -664,17 +670,15 @@ describe('a status is saved whole or not at all (BEH-047, BEH-048; Spec #2 story
   it.each([
     [
       'cannot be reached',
-      'AUDIT_UNAVAILABLE',
       () => {
         throw new Error('unavailable');
       },
     ],
     [
       'fails as the change is written',
-      'SAVE_FAILED',
       (db: D1Database) => db.prepare('INSERT INTO no_such_audit_table VALUES (1)'),
     ],
-  ])('keeps the old status when the Audit Log %s', async (label, code, statementFor) => {
+  ])('keeps the old status when the Audit Log %s', async (label, statementFor) => {
     const fullName = `นายสมมติ บันทึกไม่ได้ ${label}`;
     await register(fullName);
     const { handle } = await rowOf(fullName);
@@ -683,7 +687,7 @@ describe('a status is saved whole or not at all (BEH-047, BEH-048; Spec #2 story
     const response = await recordFor(handle, UNIT_A, { auditSink: { statementFor } });
 
     expect(response.status).toBe(503);
-    expect(await codeOf(response)).toBe(code);
+    expect(await codeOf(response)).toBe('AUDIT_UNAVAILABLE');
     expect(await statusOf(fullName)).toMatchObject({ status: 'not_contacted', version: 0 });
     expect(await delivered()).toEqual([]);
   });
@@ -722,18 +726,11 @@ describe('an event that takes no more statuses', () => {
         };
       },
     });
-    const response = await createApp(dependencies).request(
+    const response = await send(
       `${EVENTS}/${eventId}/evacuation-status`,
-      {
-        method: 'POST',
-        headers: {
-          ...UNIT_A,
-          Origin: BASE,
-          'X-Care-Map-Request': '1',
-          'content-type': 'application/json',
-        },
-        body: JSON.stringify({ person: handle, seenVersion: 0, status: 'awaiting' }),
-      },
+      UNIT_A,
+      { person: handle, seenVersion: 0, status: 'awaiting' },
+      {},
       { ...env, DB },
     );
 

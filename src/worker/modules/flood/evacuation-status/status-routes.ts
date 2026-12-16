@@ -16,6 +16,7 @@ import { registryContractOf, type PrimaryResponsibleUnit } from '../../registry/
 import { standingOnList } from '../event-list/event-list';
 import { EVENT_NOT_FOUND, findFloodEvent } from '../events/event-repository';
 import { FLOOD_ACTIONS, FLOOD_PERMISSIONS } from '../permissions';
+import { toTheMinute } from '../to-the-minute';
 import { currentOf, type StatusRecord } from './evacuation-status';
 import { listEvacuationLocations, statusRecordsOf, statusStatement } from './status-repository';
 import { statusesFrom, statusesOf } from './status-view';
@@ -88,16 +89,12 @@ function statusAndDetails(
   };
 }
 
-const MINUTE = 60_000;
-/** To the minute: an Effective Time is entered without seconds, so none decides which is later. */
-const toTheMinute = (instant: number) => Math.floor(instant / MINUTE) * MINUTE;
-
 /** The unit an account records for: its own when it answers for the Person, else the District Health Office. */
 function recordingUnit(
   { roles }: Pick<SignedInAccount, 'roles'>,
-  unit: PrimaryResponsibleUnit | undefined,
+  unit: PrimaryResponsibleUnit,
 ): string | null {
-  if (unit?.kind !== 'unit') return null;
+  if (unit.kind !== 'unit') return null;
   return roles.some((role) => 'serviceUnitId' in role && role.serviceUnitId === unit.serviceUnitId)
     ? unit.serviceUnitId
     : null;
@@ -121,13 +118,18 @@ export const evacuationStatusRoutes = new Hono<AppEnv>().post(
     const reader = { db: c.env.DB, registry: registryContractOf(c), context: c.var.authorization };
     const personId = await c.var.handles.resolve('person', person);
     if (!personId) return refuse(c, RECORD_STATUS, PERSON_NOT_FOUND);
+    // Read first: whoever is out of reach has no row here, and is never taken for Unassigned.
+    const [responsible] = await reader.registry.responsibleUnits(reader.context, {
+      personIds: [personId],
+    });
+    if (!responsible) return refuse(c, RECORD_STATUS, { ...PERSON_NOT_FOUND, target: personId });
     const standing = await standingOnList(reader, event, personId);
     if (standing !== 'listed') {
       const refusal = standing === 'not_listed' ? PERSON_NOT_ON_LIST : PERSON_NOT_FOUND;
       return refuse(c, RECORD_STATUS, { ...refusal, target: personId });
     }
-    const details = statusAndDetails(update);
-    const { evacuationLocationId } = details;
+    const recorded = statusAndDetails(update);
+    const { evacuationLocationId } = recorded;
     if (
       evacuationLocationId !== null &&
       !(await listEvacuationLocations(c.env.DB)).some(
@@ -142,20 +144,17 @@ export const evacuationStatusRoutes = new Hono<AppEnv>().post(
     if (stated > now) {
       return refuse(c, RECORD_STATUS, { ...EFFECTIVE_IN_FUTURE, target: personId });
     }
-    if (effectiveAt < toTheMinute(Date.parse(event.startedAt))) {
+    if (effectiveAt < Date.parse(event.startedAt)) {
       return refuse(c, RECORD_STATUS, { ...EFFECTIVE_BEFORE_START, target: personId });
     }
-    const [responsible] = await reader.registry.responsibleUnits(reader.context, {
-      personIds: [personId],
-    });
     const record: StatusRecord = {
       personId,
       version: seenVersion + 1,
-      ...details,
+      ...recorded,
       effectiveAt: new Date(effectiveAt).toISOString(),
       enteredAt: new Date(now).toISOString(),
       enteredBy: c.var.account.userId,
-      serviceUnitId: recordingUnit(c.var.account, responsible?.responsibleUnit),
+      serviceUnitId: recordingUnit(c.var.account, responsible.responsibleUnit),
     };
     const currentStatus = async (): Promise<StatusChangedDetails> => ({
       current: (await statusesOf(reader, eventId, [personId]))(personId),

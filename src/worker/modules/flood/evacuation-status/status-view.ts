@@ -1,6 +1,6 @@
 import type { EvacuationStatusView, RecordedStamp } from '@shared/schemas/evacuation-status';
 import { displayNamesOf } from '../../../platform/accounts/account-repository';
-import type { ListReader } from '../event-list/event-list';
+import type { ListReader } from '../list-reader';
 import { currentOf, type StatusRecord } from './evacuation-status';
 import { listEvacuationLocations, statusRecordsOf } from './status-repository';
 
