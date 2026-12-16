@@ -31,6 +31,14 @@ export async function vitalStatusVersions(
   return results;
 }
 
+/** The version the Person's next Vital Status takes. */
+export const nextVitalStatusVersion = async (db: D1Database, personId: string) =>
+  ((await vitalStatusVersions(db, personId)).at(-1)?.version ?? 0) + 1;
+
+/** Whether a death confirmed for the Person still stands, and was not corrected since. */
+export const deathStands = async (db: D1Database, personId: string) =>
+  (await vitalStatusVersions(db, personId)).at(-1)?.status === 'deceased';
+
 /** The Person's next Vital Status. */
 export function vitalStatusStatement(
   db: D1Database,

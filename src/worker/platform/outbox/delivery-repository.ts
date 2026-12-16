@@ -2,7 +2,6 @@ import {
   commandEventType,
   LIFECYCLE_COMMANDS,
   type LifecycleCommandType,
-  type LifecycleProgress,
 } from '../lifecycle/lifecycle';
 import type { EventPayload, RecordedEvent } from './outbox';
 
@@ -226,40 +225,31 @@ export function markDelivered(
     .bind(at, outcome, key.eventId, key.subscriber);
 }
 
-/** Where each Module stands with the latest command of this type about this Person. */
-export async function commandProgress(
+/** A Lifecycle Command's delivery to one Module, as it stands. */
+export interface CommandDelivery {
+  moduleId: string;
+  state: DeliveryState;
+  outcome: CommandOutcome | null;
+  lastAttemptAt: string | null;
+}
+
+/** The deliveries of the command one version of a Person's record raised, by Module. */
+export async function commandDeliveries(
   db: D1Database,
   command: LifecycleCommandType,
-  personId: string,
-): Promise<LifecycleProgress[]> {
+  raisedBy: { personId: string; aggregateVersion: number },
+): Promise<CommandDelivery[]> {
   const { results } = await db
     .prepare(
       `SELECT d.subscriber AS moduleId, d.state, d.outcome, d.last_attempt_at AS lastAttemptAt
-         FROM platform_outbox_delivery d
-        WHERE d.event_id = (SELECT event_id FROM platform_outbox_event
-                             WHERE event_type = ? AND aggregate_id = ?
-                             ORDER BY aggregate_version DESC LIMIT 1)
+         FROM platform_outbox_event e
+         JOIN platform_outbox_delivery d ON d.event_id = e.event_id
+        WHERE e.event_type = ? AND e.aggregate_id = ? AND e.aggregate_version = ?
         ORDER BY d.subscriber`,
     )
-    .bind(commandEventType(command), personId)
-    .all<{
-      moduleId: string;
-      state: DeliveryState;
-      outcome: CommandOutcome | null;
-      lastAttemptAt: string | null;
-    }>();
-  return results.map(({ moduleId, state, outcome, lastAttemptAt }) => ({
-    moduleId,
-    state:
-      state === 'failed'
-        ? 'failed'
-        : state !== 'delivered'
-          ? 'waiting'
-          : outcome === 'withdrawn'
-            ? 'withdrawn'
-            : 'confirmed',
-    settledAt: state === 'delivered' ? lastAttemptAt : null,
-  }));
+    .bind(commandEventType(command), raisedBy.personId, raisedBy.aggregateVersion)
+    .all<CommandDelivery>();
+  return results;
 }
 
 /** Records a failed attempt, unless an overlapping run has delivered it meanwhile. */

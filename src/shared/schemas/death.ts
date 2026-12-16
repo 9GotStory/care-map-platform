@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { VULNERABILITY_GROUPS } from '../modules/adl-criteria';
 import { serviceUnitIdSchema } from './master-data';
 import { calendarDateSchema } from './person';
 import { REASON_MAX_LENGTH } from './work-queues';
@@ -38,7 +39,7 @@ export type DeathCorrection = z.infer<typeof deathCorrectionSchema>;
 export const restoreOneSchema = z.object({}).strict();
 /** Restoring one of the Vulnerability Memberships the death ended. */
 export const restoreMembershipSchema = z
-  .object({ vulnerabilityGroup: z.enum(['bed_bound', 'home_bound']) })
+  .object({ vulnerabilityGroup: z.enum(VULNERABILITY_GROUPS) })
   .strict();
 /** Restoring one of the Supporting Care Units the death ended. */
 export const restoreSupportingUnitSchema = z

@@ -39,7 +39,7 @@ import { createdDwellingStatements, settleDwelling } from './dwelling-choice';
 import { ageFrom } from './person-age';
 import {
   DECEASED_MEANWHILE,
-  PERSON_DECEASED,
+  livingPersonOf,
   PERSON_NOT_FOUND,
   registryAction,
 } from './person-operation';
@@ -317,15 +317,14 @@ export const personRoutes = new Hono<AppEnv>()
     checkedBody(relocationSchema, ACTION.relocate),
     zValidator('json', relocationSchema),
     async (c) => {
-      const personId = await c.var.handles.resolve('person', c.req.param('handle'));
-      const row = personId ? await findPerson(c.env.DB, personId, c.var.organizationScope) : null;
-      if (!row) return refuse(c, ACTION.relocate, { ...PERSON_NOT_FOUND, target: personId });
-      if (row.vitalStatus === 'deceased') {
-        return refuse(c, ACTION.relocate, { ...PERSON_DECEASED, target: personId });
-      }
+      const person = await livingPersonOf(c);
+      if ('refusal' in person) return refuse(c, ACTION.relocate, person.refusal);
+      const { row } = person;
       // The one it follows: where they live now, or the last one a mistaken death ended (#21).
       const residence = await lastResidence(c.env.DB, row.personId);
-      if (!residence) return refuse(c, ACTION.relocate, { ...PERSON_NOT_FOUND, target: personId });
+      if (!residence) {
+        return refuse(c, ACTION.relocate, { ...PERSON_NOT_FOUND, target: row.personId });
+      }
       const relocation = c.req.valid('json');
       const now = c.var.now();
       if (relocation.effectiveDate > todayInThailand(now)) {

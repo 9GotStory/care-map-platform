@@ -16,7 +16,7 @@ import {
 import { supportingUnits, type SupportingUnitRow } from './supporting-unit-repository';
 
 /** Everything a confirmed death ends that is in effect for a Person now (BEH-015). */
-export interface CareInEffect {
+export interface FactsInEffect {
   memberships: { vulnerabilityGroup: VulnerabilityGroup; version: number; since: string }[];
   residence: LastResidence | null;
   /** The Dwelling of that Residence, as a page shows it. */
@@ -31,7 +31,7 @@ export interface CareInEffect {
   supporting: SupportingUnitRow[];
 }
 
-export async function careInEffect(db: D1Database, personId: string): Promise<CareInEffect> {
+export async function factsInEffect(db: D1Database, personId: string): Promise<FactsInEffect> {
   const [{ dwelling, careHistory }, residence, memberships, supporting] = await Promise.all([
     personDetails(db, personId),
     lastResidence(db, personId),
@@ -63,12 +63,12 @@ export async function careInEffect(db: D1Database, personId: string): Promise<Ca
 }
 
 /** What someone was shown would end, as an opaque token: any change to it makes another. */
-export const careSeen = (care: CareInEffect): Promise<string> =>
+export const factsSeen = (facts: FactsInEffect): Promise<string> =>
   seenToken([
-    ...care.memberships.map((held) => `membership ${held.vulnerabilityGroup} ${held.version}`),
-    `residence ${care.residence?.version ?? 'none'}`,
-    `unit ${care.responsibility?.version ?? 'none'}`,
-    ...care.supporting.map(({ entryId }) => `supporting ${entryId}`),
+    ...facts.memberships.map((held) => `membership ${held.vulnerabilityGroup} ${held.version}`),
+    `residence ${facts.residence?.version ?? 'none'}`,
+    `unit ${facts.responsibility?.version ?? 'none'}`,
+    ...facts.supporting.map(({ entryId }) => `supporting ${entryId}`),
   ]);
 
 /**
@@ -76,16 +76,16 @@ export const careSeen = (care: CareInEffect): Promise<string> =>
  * change it is part of when anything else is in effect by then. `deathVersion` is the Vital
  * Status version that confirms the death.
  */
-export function endCareStatements(
+export function endFactsStatements(
   db: D1Database,
   personId: string,
-  care: CareInEffect,
+  facts: FactsInEffect,
   death: RecordedRow & { diedOn: string; now: number; deathVersion: number },
 ): D1PreparedStatement[] {
   const { recordedAt, recordedBy, deathVersion } = death;
   const endOf = (began: string) => effectiveTimeOn(death.diedOn, death.now, began);
   return [
-    ...care.memberships.map(({ vulnerabilityGroup, version, since }) =>
+    ...facts.memberships.map(({ vulnerabilityGroup, version, since }) =>
       db
         .prepare(
           `INSERT INTO registry_vulnerability_membership_version (person_id, vulnerability_group,
@@ -105,7 +105,7 @@ export function endCareStatements(
           version,
         ),
     ),
-    ...(care.residence === null
+    ...(facts.residence === null
       ? []
       : [
           db
@@ -115,14 +115,14 @@ export function endCareStatements(
             )
             .bind(
               personId,
-              care.residence.version,
-              endOf(care.residence.effectiveFrom),
+              facts.residence.version,
+              endOf(facts.residence.effectiveFrom),
               recordedAt,
               recordedBy,
               deathVersion,
             ),
         ]),
-    ...(care.responsibility === null
+    ...(facts.responsibility === null
       ? []
       : [
           db
@@ -134,14 +134,14 @@ export function endCareStatements(
             )
             .bind(
               personId,
-              care.responsibility.version + 1,
-              endOf(care.responsibility.effectiveFrom),
+              facts.responsibility.version + 1,
+              endOf(facts.responsibility.effectiveFrom),
               recordedAt,
               recordedBy,
               deathVersion,
             ),
         ]),
-    ...care.supporting.map(({ entryId, effectiveFrom }) =>
+    ...facts.supporting.map(({ entryId, effectiveFrom }) =>
       db
         .prepare(
           `INSERT INTO registry_supporting_care_unit_end (entry_id, effective_from, recorded_at,
@@ -154,7 +154,7 @@ export function endCareStatements(
 }
 
 /**
- * Refuses the change it is part of when any care is still in effect by then: it writes
+ * Refuses the change it is part of when anything of the kind is still in effect by then: it writes
  * nothing otherwise. The row it would write lacks what every Vital Status has, so the
  * database refuses it.
  */
@@ -183,7 +183,7 @@ const nothingElseInEffect = (db: D1Database, personId: string) =>
     .bind(personId);
 
 /** What was to end changed after it was shown: the rows it would end are not the ones in effect. */
-export const CARE_CHANGED: ExpectedRefusal = {
+export const FACTS_CHANGED: ExpectedRefusal = {
   matches:
     /(UNIQUE constraint failed: registry_(vulnerability_membership_version|residence_end|care_responsibility_version|supporting_care_unit_end)|NOT NULL constraint failed: registry_vital_status_version)\./,
   code: 'CONSEQUENCES_CHANGED',

@@ -24,7 +24,7 @@ import {
   membershipStatement,
   membershipVersions,
 } from './adl-repository';
-import { DECEASED_MEANWHILE, PERSON_DECEASED } from './person-operation';
+import { DECEASED_MEANWHILE, livingPersonOf } from './person-operation';
 import { membershipEvents } from './membership-events';
 import { findPerson } from './person-repository';
 
@@ -57,12 +57,9 @@ export const adlRoutes = new Hono<AppEnv>()
     checkedBody(recordAdlAssessmentSchema, ACTION.record),
     zValidator('json', recordAdlAssessmentSchema),
     async (c) => {
-      const personId = await c.var.handles.resolve('person', c.req.param('handle') ?? '');
-      const row = personId ? await findPerson(c.env.DB, personId, c.var.organizationScope) : null;
-      if (!row) return refuse(c, ACTION.record, { ...PERSON_NOT_FOUND, target: personId });
-      if (row.vitalStatus === 'deceased') {
-        return refuse(c, ACTION.record, { ...PERSON_DECEASED, target: personId });
-      }
+      const person = await livingPersonOf(c);
+      if ('refusal' in person) return refuse(c, ACTION.record, person.refusal);
+      const { row } = person;
       const input = c.req.valid('json');
       const now = c.var.now();
       if (input.carriedOutOn > todayInThailand(now)) {

@@ -20,7 +20,6 @@ import { checkedBody, refuse } from '../../../platform/http/refusal';
 import type { DomainEvent } from '../../../platform/outbox/outbox';
 import { commitChange } from '../../../platform/transactions';
 import { DEATH_CORRECTION_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
-import { addressView } from './address-view';
 import {
   correctedDeath,
   endedByDeath,
@@ -32,12 +31,14 @@ import {
   SETTLED_MEANWHILE,
   type EndedByDeath,
 } from './death-correction-repository';
+import { checklistView } from './death-correction-view';
 import {
   DECEASED_MEANWHILE,
-  PERSON_DECEASED,
+  livingPersonOf,
   personOf,
   recordedBy,
   registryAction,
+  STATUS_FORBIDS,
 } from './person-operation';
 import type { RecordedRow } from './person-repository';
 import {
@@ -54,44 +55,6 @@ const ACTION = {
   responsibleUnit: registryAction(DEATH_CORRECTION_ACTIONS.restoreResponsibleUnit),
   supportingUnit: registryAction(DEATH_CORRECTION_ACTIONS.restoreSupportingUnit),
 } satisfies Record<string, AuditedAction>;
-
-/** The checklist as a page shows it: what the death ended, and which of it waits to be confirmed. */
-export function checklistView(ended: EndedByDeath) {
-  const unitOf = ({ serviceUnitId, name }: { serviceUnitId: string; name: string }) => ({
-    serviceUnitId,
-    name,
-  });
-  return [
-    ...ended.memberships.map(({ vulnerabilityGroup, state }) => ({
-      kind: 'membership' as const,
-      vulnerabilityGroup,
-      state,
-    })),
-    ...(ended.residence === null
-      ? []
-      : [
-          {
-            kind: 'residence' as const,
-            address: addressView(ended.residence),
-            state: ended.residence.state,
-          },
-        ]),
-    ...(ended.responsibility === null
-      ? []
-      : [
-          {
-            kind: 'responsible_unit' as const,
-            unit: unitOf(ended.responsibility),
-            state: ended.responsibility.state,
-          },
-        ]),
-    ...ended.supporting.map((unit) => ({
-      kind: 'supporting_unit' as const,
-      unit: unitOf(unit),
-      state: unit.state,
-    })),
-  ];
-}
 
 /** What restoring one item writes: its statement, and the Domain Event that says it began. */
 interface Restoration {
@@ -114,17 +77,14 @@ async function restoreItem(
     reason: string | null,
   ) => Restoration | null,
 ) {
-  const person = await personOf(c);
+  const person = await livingPersonOf(c);
   if ('refusal' in person) return refuse(c, audited, person.refusal);
-  const { personId, vitalStatus } = person.row;
-  if (vitalStatus === 'deceased') {
-    return refuse(c, audited, { ...PERSON_DECEASED, target: personId });
-  }
+  const { personId } = person.row;
   const corrected = correctedDeath(await vitalStatusVersions(c.env.DB, personId));
   const restoration =
     corrected &&
     restorationOf(
-      await endedByDeath(c.env.DB, personId, corrected.death.version),
+      await endedByDeath(c.env.DB, personId, corrected.death),
       personId,
       recordedBy(c),
       corrected.correction.reason,
@@ -171,6 +131,7 @@ export const deathCorrectionRoutes = new Hono<AppEnv>()
           code: 'NOTHING_TO_CORRECT',
           message: 'No death is recorded or reported',
           status: 409,
+          auditedAs: STATUS_FORBIDS,
           target: personId,
         });
       }
@@ -211,7 +172,7 @@ export const deathCorrectionRoutes = new Hono<AppEnv>()
       });
       const checklist =
         mistaken.status === 'deceased'
-          ? checklistView(await endedByDeath(c.env.DB, personId, mistaken.version))
+          ? checklistView(await endedByDeath(c.env.DB, personId, mistaken))
           : [];
       c.header('Cache-Control', 'no-store');
       return c.json({ corrected: true as const, checklist }, 201);
@@ -233,7 +194,7 @@ export const deathCorrectionRoutes = new Hono<AppEnv>()
         return (
           item && {
             statement: restoreResidenceStatement(c.env.DB, personId, item, recorded),
-            event: { ...RESIDENCE_RESTORED, aggregateVersion: item.version },
+            event: { ...RESIDENCE_RESTORED, aggregateVersion: item.nextVersion },
           }
         );
       }),
@@ -259,7 +220,7 @@ export const deathCorrectionRoutes = new Hono<AppEnv>()
             statement: restoreMembershipStatement(c.env.DB, personId, item, recorded),
             event: {
               ...MEMBERSHIP_STARTED,
-              aggregateVersion: item.version,
+              aggregateVersion: item.nextVersion,
               payload: { vulnerabilityGroup },
             },
           }
@@ -283,7 +244,7 @@ export const deathCorrectionRoutes = new Hono<AppEnv>()
         return (
           item && {
             statement: restoreUnitStatement(c.env.DB, personId, item, reason, recorded),
-            event: { ...CARE_RESPONSIBILITY_CHANGED, aggregateVersion: item.version },
+            event: { ...CARE_RESPONSIBILITY_CHANGED, aggregateVersion: item.nextVersion },
           }
         );
       }),
@@ -311,7 +272,7 @@ export const deathCorrectionRoutes = new Hono<AppEnv>()
               item,
               recorded,
             ),
-            event: { ...SUPPORTING_CARE_UNIT_RESTORED, aggregateVersion: item.version },
+            event: { ...SUPPORTING_CARE_UNIT_RESTORED, aggregateVersion: item.nextVersion },
           }
         );
       });

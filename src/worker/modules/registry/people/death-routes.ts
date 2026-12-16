@@ -14,21 +14,21 @@ import { effectiveTimeOn } from '../../../platform/thai-calendar';
 import { commitChange } from '../../../platform/transactions';
 import { DEATH_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
 import { addressView } from './address-view';
-import { CARE_CHANGED, careInEffect, careSeen, endCareStatements } from './death-repository';
+import { FACTS_CHANGED, factsInEffect, factsSeen, endFactsStatements } from './death-repository';
 import { membershipEvents } from './membership-events';
 import {
   effectiveDateOf,
   FUTURE_DATE,
-  PERSON_DECEASED,
-  personOf,
+  livingPersonOf,
   recordedBy,
   registryAction,
+  STATUS_FORBIDS,
 } from './person-operation';
 import { responsibleUnitOf } from './person-repository';
 import {
+  nextVitalStatusVersion,
   VITAL_STATUS_CHANGED,
   vitalStatusStatement,
-  vitalStatusVersions,
 } from './vital-status-repository';
 
 /** The actions recording a death leaves in the Audit Log. */
@@ -46,6 +46,7 @@ const ALREADY_REPORTED = {
   code: 'ALREADY_REPORTED',
   message: 'The Vital Status is already unknown',
   status: 409,
+  auditedAs: STATUS_FORBIDS,
 } as const;
 
 /** Nobody dies before they were born: one of the two dates is wrong. */
@@ -56,7 +57,7 @@ const BEFORE_BIRTH = {
 } as const;
 
 /**
- * Recording and correcting a death (#21; ADR-0008), under the Person's session-bound
+ * Reporting and confirming a death (#21; ADR-0008), under the Person's session-bound
  * handle: each a named operation, saved whole with its audit entry and Domain Event.
  */
 export const deathRoutes = new Hono<AppEnv>()
@@ -66,17 +67,14 @@ export const deathRoutes = new Hono<AppEnv>()
     checkedBody(deathReportSchema, ACTION.report),
     zValidator('json', deathReportSchema),
     async (c) => {
-      const person = await personOf(c);
+      const person = await livingPersonOf(c);
       if ('refusal' in person) return refuse(c, ACTION.report, person.refusal);
       const { personId, vitalStatus } = person.row;
-      if (vitalStatus !== 'alive') {
-        return refuse(c, ACTION.report, {
-          ...(vitalStatus === 'deceased' ? PERSON_DECEASED : ALREADY_REPORTED),
-          target: personId,
-        });
+      if (vitalStatus === 'unknown') {
+        return refuse(c, ACTION.report, { ...ALREADY_REPORTED, target: personId });
       }
       const recorded = recordedBy(c);
-      const version = ((await vitalStatusVersions(c.env.DB, personId)).at(-1)?.version ?? 0) + 1;
+      const version = await nextVitalStatusVersion(c.env.DB, personId);
       await commitChange(c.env.DB, {
         changes: [
           vitalStatusStatement(c.env.DB, personId, {
@@ -108,13 +106,10 @@ export const deathRoutes = new Hono<AppEnv>()
     '/death-consequences',
     requirePermission(REGISTRY_PERMISSIONS, DEATH_ACTIONS.preview, ACTION.preview, CARE_FIELDS),
     async (c) => {
-      const person = await personOf(c);
+      const person = await livingPersonOf(c);
       if ('refusal' in person) return refuse(c, ACTION.preview, person.refusal);
-      const { personId, vitalStatus } = person.row;
-      if (vitalStatus === 'deceased') {
-        return refuse(c, ACTION.preview, { ...PERSON_DECEASED, target: personId });
-      }
-      const care = await careInEffect(c.env.DB, personId);
+      const { personId } = person.row;
+      const facts = await factsInEffect(c.env.DB, personId);
       await c.var.audit.record({
         ...ACTION.preview,
         outcome: 'granted',
@@ -123,18 +118,18 @@ export const deathRoutes = new Hono<AppEnv>()
       c.header('Cache-Control', 'no-store');
       return c.json({
         consequences: {
-          memberships: care.memberships.map(({ vulnerabilityGroup }) => vulnerabilityGroup),
-          residence: care.dwelling && addressView(care.dwelling),
+          memberships: facts.memberships.map(({ vulnerabilityGroup }) => vulnerabilityGroup),
+          residence: facts.dwelling && addressView(facts.dwelling),
           responsibleUnit: responsibleUnitOf({
-            serviceUnitId: care.responsibility?.serviceUnitId ?? null,
-            serviceUnitName: care.responsibility?.name ?? null,
+            serviceUnitId: facts.responsibility?.serviceUnitId ?? null,
+            serviceUnitName: facts.responsibility?.name ?? null,
           }),
-          supportingUnits: care.supporting.map(({ serviceUnitId, name }) => ({
+          supportingUnits: facts.supporting.map(({ serviceUnitId, name }) => ({
             serviceUnitId,
             name,
           })),
         },
-        seen: await careSeen(care),
+        seen: await factsSeen(facts),
       });
     },
   )
@@ -144,12 +139,9 @@ export const deathRoutes = new Hono<AppEnv>()
     checkedBody(deathConfirmationSchema, ACTION.confirm),
     zValidator('json', deathConfirmationSchema),
     async (c) => {
-      const person = await personOf(c);
+      const person = await livingPersonOf(c);
       if ('refusal' in person) return refuse(c, ACTION.confirm, person.refusal);
-      const { personId, vitalStatus, birthDate } = person.row;
-      if (vitalStatus === 'deceased') {
-        return refuse(c, ACTION.confirm, { ...PERSON_DECEASED, target: personId });
-      }
+      const { personId, birthDate } = person.row;
       const { diedOn, source, seen } = c.req.valid('json');
       if (effectiveDateOf(c, diedOn) === null) {
         return refuse(c, ACTION.confirm, { ...FUTURE_DATE, target: personId });
@@ -158,22 +150,22 @@ export const deathRoutes = new Hono<AppEnv>()
       if (birthDate !== null && diedOn.slice(0, birthDate.length) < birthDate) {
         return refuse(c, ACTION.confirm, { ...BEFORE_BIRTH, target: personId });
       }
-      const care = await careInEffect(c.env.DB, personId);
-      if (seen !== (await careSeen(care))) {
+      const facts = await factsInEffect(c.env.DB, personId);
+      if (seen !== (await factsSeen(facts))) {
         return refuse(c, ACTION.confirm, {
-          code: CARE_CHANGED.code,
-          message: CARE_CHANGED.message,
+          code: FACTS_CHANGED.code,
+          message: FACTS_CHANGED.message,
           status: 409,
           target: personId,
         });
       }
       const now = c.var.now();
       const recorded = recordedBy(c);
-      const version = ((await vitalStatusVersions(c.env.DB, personId)).at(-1)?.version ?? 0) + 1;
+      const version = await nextVitalStatusVersion(c.env.DB, personId);
       const outbox = c.var.outbox;
       await commitChange(c.env.DB, {
         changes: [
-          ...endCareStatements(c.env.DB, personId, care, {
+          ...endFactsStatements(c.env.DB, personId, facts, {
             ...recorded,
             diedOn,
             now,
@@ -193,19 +185,19 @@ export const deathRoutes = new Hono<AppEnv>()
           ...membershipEvents(
             c,
             personId,
-            care.memberships.map((held) => ({
+            facts.memberships.map((held) => ({
               ...held,
               version: held.version + 1,
               state: 'ended' as const,
             })),
           ),
-          ...(care.responsibility === null
+          ...(facts.responsibility === null
             ? []
             : [
                 outbox.event({
                   ...CARE_RESPONSIBILITY_CHANGED,
                   aggregateId: personId,
-                  aggregateVersion: care.responsibility.version + 1,
+                  aggregateVersion: facts.responsibility.version + 1,
                   payload: {},
                 }),
               ]),
@@ -218,7 +210,7 @@ export const deathRoutes = new Hono<AppEnv>()
         ],
         audit: c.var.audit,
         entry: { ...ACTION.confirm, outcome: 'granted', targetReference: personId },
-        refusals: [VITAL_STATUS_CHANGED, CARE_CHANGED],
+        refusals: [VITAL_STATUS_CHANGED, FACTS_CHANGED],
       });
       return c.json({ confirmed: true as const }, 201);
     },

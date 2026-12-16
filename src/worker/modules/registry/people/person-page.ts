@@ -4,7 +4,7 @@ import type { PersonSection } from '@shared/schemas/person';
 import { displayNamesOf } from '../../../platform/accounts/account-repository';
 import { authorize } from '../../../platform/authorization/authorization';
 import type { AppEnv } from '../../../platform/http/app-env';
-import { commandProgress } from '../../../platform/outbox/delivery-repository';
+import { lifecycleProgress } from '../../../platform/lifecycle/progress';
 import { thaiDateOf } from '../../../platform/thai-calendar';
 import { findPeople, foundPersonView } from '../duplicates/found-person';
 import {
@@ -32,7 +32,7 @@ import {
 } from './care-network-view';
 import { contactNumbersFor } from './contact-number-repository';
 import { correctedDeath, endedByDeath } from './death-correction-repository';
-import { checklistView } from './death-correction-routes';
+import { checklistView } from './death-correction-view';
 import { deviceEntries } from './device-repository';
 import { coResidentsOf } from './dwelling-repository';
 import { endingOf } from './history';
@@ -345,7 +345,7 @@ async function deathCorrectionView(
   const corrected = correctedDeath(versions);
   return (
     corrected && {
-      checklist: checklistView(await endedByDeath(c.env.DB, personId, corrected.death.version)),
+      checklist: checklistView(await endedByDeath(c.env.DB, personId, corrected.death)),
     }
   );
 }
@@ -523,7 +523,13 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
     deathCorrection: await deathCorrectionView(c, row.personId, vitalStatuses),
     // Which Modules have ended their enrollment since the death, for the office that follows it up (#21).
     endingEnrollments: worksTheQueue
-      ? await commandProgress(c.env.DB, 'end-active-enrollments', row.personId)
+      ? await lifecycleProgress(c.env.DB, 'end-active-enrollments', {
+          personId: row.personId,
+          // Of the latest death alone: what an earlier one was confirmed for says nothing of it.
+          aggregateVersion: vitalStatuses.findLast(
+            ({ operation }) => operation === 'death_confirmation',
+          )?.version,
+        })
       : [],
     // Where the Person lived before, and what each Dwelling Correction replaced.
     residenceHistory: {

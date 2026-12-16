@@ -1,5 +1,6 @@
 import type { BackendModuleManifest } from '../modules/manifest';
-import { commandOf, type LifecycleCommandType } from '../lifecycle/lifecycle';
+import { carryOut, commandsRaisedBy, reachableObligations } from '../lifecycle/coordinator';
+import { commandOf } from '../lifecycle/lifecycle';
 import {
   currentStatuses,
   type KnownOrUnknownStatus,
@@ -55,13 +56,7 @@ export async function dispatchDue(context: DispatchContext): Promise<void> {
     recipients: {
       // Deliveries to a Module that is not Activated stay as they are, unattempted, until it is.
       events: [...statuses].filter(([, status]) => status === 'activated').map(([id]) => id),
-      // A command is a Lifecycle Obligation, met in any status but Retired (BEH-009, BEH-066).
-      // One whose Module has no handler yet stays outstanding, and has not failed.
-      commands: modules
-        .filter(({ moduleId }) => meetsObligations(statuses.get(moduleId)))
-        .flatMap(({ moduleId, lifecycleHandlers }) =>
-          lifecycleHandlers.map(({ command }) => ({ moduleId, command })),
-        ),
+      commands: reachableObligations(modules, statuses),
     },
     limit: BATCH_LIMIT,
   });
@@ -69,7 +64,12 @@ export async function dispatchDue(context: DispatchContext): Promise<void> {
     try {
       const command = commandOf(delivery.event.eventType);
       if (command) {
-        await carryOut(context, delivery, command, at);
+        const { effect, outcome } = await carryOut(
+          modules,
+          { command, moduleId: delivery.key.subscriber, event: delivery.event },
+          { db },
+        );
+        await deliver(db, delivery, effect, at, outcome);
         continue;
       }
       const handler = handlerFor(modules, delivery.key.subscriber, delivery.event.eventType);
@@ -85,44 +85,6 @@ export async function dispatchDue(context: DispatchContext): Promise<void> {
       await failAttempt(db, delivery, errorCode(error), now());
     }
   }
-}
-
-/** A status that cannot be told holds a command back, as it does everything else (BEH-008). */
-const meetsObligations = (status: KnownOrUnknownStatus | undefined) =>
-  status !== undefined && status !== 'retired' && status !== 'unknown';
-
-/**
- * Hands one Module its Lifecycle Command, if what it was sent for still stands: a command
- * whose cause was corrected meanwhile is withdrawn, and the Module changes nothing (BEH-014).
- */
-async function carryOut(
-  { db, modules }: DispatchContext,
-  delivery: DueDelivery,
-  command: LifecycleCommandType,
-  at: string,
-): Promise<void> {
-  const { eventId, occurredAt, aggregateId, payload } = delivery.event;
-  const cause = modules
-    .flatMap(({ lifecycleCauses = [] }) => lifecycleCauses)
-    .find((one) => one.command === command && one.eventType === payload.cause);
-  const handler = modules
-    .find(({ moduleId }) => moduleId === delivery.key.subscriber)
-    ?.lifecycleHandlers.find((one) => one.command === command);
-  if (!cause || !handler) throw new UnknownCause();
-  if (!(await cause.stillStands(delivery.event, { db }))) {
-    await deliver(db, delivery, [], at, 'withdrawn');
-    return;
-  }
-  const effect = await handler.handle(
-    { commandId: eventId, command, personId: aggregateId, issuedAt: occurredAt },
-    { db },
-  );
-  await deliver(db, delivery, effect, at, 'carried_out');
-}
-
-/** No registered Module declares what the command was sent for, so nobody can say it still stands. */
-class UnknownCause extends Error {
-  readonly code = 'UNKNOWN_CAUSE';
 }
 
 /** The code a handler raised, or a generic one; an error's message may carry data and is never kept. */
@@ -163,14 +125,6 @@ async function fanOut(
   { db, modules, now }: DispatchContext,
   statuses: ReadonlyMap<string, KnownOrUnknownStatus>,
 ): Promise<void> {
-  // Every Module that declares Person data, in any status but Retired (Spec #1, Lifecycle
-  // Coordinator); one whose status cannot be told is concerned until it can.
-  const concerned = modules
-    .filter(
-      ({ moduleId, processingDeclaration }) =>
-        processingDeclaration.requiredData.length > 0 && statuses.get(moduleId) !== 'retired',
-    )
-    .map(({ moduleId }) => moduleId);
   const at = new Date(now()).toISOString();
   for (const event of await eventsToFanOut(db, BATCH_LIMIT)) {
     const subscribers = modules
@@ -180,10 +134,7 @@ async function fanOut(
         ),
       )
       .map((manifest) => manifest.moduleId);
-    const commands = modules
-      .flatMap(({ lifecycleCauses = [] }) => lifecycleCauses)
-      .filter(({ eventType }) => eventType === event.eventType)
-      .map(({ command }) => ({ command, concerned }));
+    const commands = commandsRaisedBy(event.eventType, modules, statuses);
     await openDeliveries(db, event.eventId, subscribers, commands, at);
   }
 }

@@ -32,14 +32,17 @@ export const FUTURE_DATE: Refusal = {
 };
 
 /**
- * Nothing begins for a Person whose death is confirmed (BEH-014, BEH-015). The Audit Log
- * says only that a status forbade it: its readers are not told that someone died (BEH-050).
+ * What the Audit Log holds when a Person's status refuses something: only that it did. A
+ * refusal never tells a reader of the log what the status is (BEH-050).
  */
+export const STATUS_FORBIDS = 'STATUS_FORBIDS';
+
+/** Nothing begins for a Person whose death is confirmed (BEH-014, BEH-015). */
 export const PERSON_DECEASED = {
   code: 'PERSON_DECEASED',
   message: 'The Person is Deceased',
   status: 409,
-  auditedAs: 'STATUS_FORBIDS',
+  auditedAs: STATUS_FORBIDS,
 } as const;
 
 /** The death was confirmed while something that cannot begin after it was being saved. */
@@ -102,6 +105,16 @@ export async function personOf(
   const personId = await c.var.handles.resolve('person', c.req.param('handle') ?? '');
   const row = personId ? await findPerson(c.env.DB, personId, c.var.organizationScope) : null;
   return row ? { row } : { refusal: { ...PERSON_NOT_FOUND, target: personId } };
+}
+
+/** The same Person, for something a death rules out: refused once theirs is confirmed. */
+export async function livingPersonOf(
+  c: Context<AppEnv>,
+): Promise<{ row: PersonRow } | { refusal: Refusal }> {
+  const person = await personOf(c);
+  return 'row' in person && person.row.vitalStatus === 'deceased'
+    ? { refusal: { ...PERSON_DECEASED, target: person.row.personId } }
+    : person;
 }
 
 /** The day a change took effect: today when left out; never after today (#1 story 111). */

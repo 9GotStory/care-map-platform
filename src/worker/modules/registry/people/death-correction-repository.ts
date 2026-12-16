@@ -1,8 +1,9 @@
-import type { VulnerabilityGroup } from '@shared/modules/adl-criteria';
+import { VULNERABILITY_GROUPS, type VulnerabilityGroup } from '@shared/modules/adl-criteria';
 import type { RestorableState } from '@shared/schemas/death';
 import type { ExpectedRefusal } from '../../../platform/transactions';
-import { adlStateOf } from './adl';
-import { currentAssessment } from './adl-repository';
+import { thaiDateOf } from '../../../platform/thai-calendar';
+import { adlStateOf, type AdlState, type MembershipVersion } from './adl';
+import { currentAssessment, currentAssessmentIdOf } from './adl-repository';
 import {
   ADDRESS_COLUMNS,
   ADDRESS_NAMES,
@@ -21,12 +22,13 @@ import type { VitalStatusVersion } from './vital-status-repository';
 
 interface Restorable {
   state: RestorableState;
-  /** The version it begins with again, and from when. */
-  version: number;
+  /** The version it begins again with, and from when. */
+  nextVersion: number;
   endedFrom: string;
 }
 
 export interface EndedByDeath {
+  /** Those the death ended, and the one the Current Assessment places them in now, if another. */
   memberships: (Restorable & { vulnerabilityGroup: VulnerabilityGroup })[];
   residence: (Restorable & AddressRow) | null;
   responsibility: (Restorable & { serviceUnitId: string; name: string }) | null;
@@ -50,24 +52,19 @@ export function correctedDeath(
 export async function endedByDeath(
   db: D1Database,
   personId: string,
-  deathVersion: number,
+  death: Pick<VitalStatusVersion, 'version' | 'effectiveFrom'>,
 ): Promise<EndedByDeath> {
   const [memberships, residence, responsibility, supporting] = await db.batch([
     db
       .prepare(
-        `SELECT m.vulnerability_group AS vulnerabilityGroup, m.version + 1 AS version,
-                m.effective_from AS endedFrom,
-                m.version = (SELECT MAX(version) FROM registry_vulnerability_membership_version
-                              WHERE person_id = m.person_id
-                                AND vulnerability_group = m.vulnerability_group) AS isLast
-           FROM registry_vulnerability_membership_version m
-          WHERE m.person_id = ? AND m.ended_by_death = ?
-          ORDER BY m.vulnerability_group`,
+        `SELECT vulnerability_group AS vulnerabilityGroup, version, state,
+                effective_from AS effectiveFrom, ended_by_death AS endedByDeath
+           FROM registry_vulnerability_membership_version WHERE person_id = ? ORDER BY version`,
       )
-      .bind(personId, deathVersion),
+      .bind(personId),
     db
       .prepare(
-        `SELECT ended.version + 1 AS version, ended.effective_from AS endedFrom, ${ADDRESS_COLUMNS},
+        `SELECT ended.version + 1 AS nextVersion, ended.effective_from AS endedFrom, ${ADDRESS_COLUMNS},
                 ${latest('registry_residence_version', 'res')} AS isLast
            FROM registry_residence_end ended
            JOIN registry_residence_version res
@@ -78,10 +75,10 @@ export async function endedByDeath(
            ${ADDRESS_NAMES}
           WHERE ended.person_id = ? AND ended.ended_by_death = ?`,
       )
-      .bind(personId, deathVersion),
+      .bind(personId, death.version),
     db
       .prepare(
-        `SELECT c.version + 1 AS version, c.effective_from AS endedFrom,
+        `SELECT c.version + 1 AS nextVersion, c.effective_from AS endedFrom,
                 before.primary_service_unit_id AS serviceUnitId, u.name,
                 ${latest('registry_care_responsibility_version', 'c')} AS isLast
            FROM registry_care_responsibility_version c
@@ -92,12 +89,12 @@ export async function endedByDeath(
             AND ${latest('registry_service_unit_version', 'u', 'service_unit_id')}
           WHERE c.person_id = ? AND c.ended_by_death = ?`,
       )
-      .bind(personId, deathVersion),
+      .bind(personId, death.version),
     db
       .prepare(
         `SELECT s.service_unit_id AS serviceUnitId, u.name, e.effective_from AS endedFrom,
                 (SELECT COUNT(*) FROM registry_supporting_care_unit
-                  WHERE person_id = s.person_id) + 1 AS version,
+                  WHERE person_id = s.person_id) + 1 AS nextVersion,
                 NOT EXISTS (SELECT 1 FROM registry_supporting_care_unit again
                              WHERE again.person_id = s.person_id
                                AND again.service_unit_id = s.service_unit_id
@@ -110,18 +107,18 @@ export async function endedByDeath(
           WHERE s.person_id = ? AND e.ended_by_death = ?
           ORDER BY u.name, s.service_unit_id`,
       )
-      .bind(personId, deathVersion),
+      .bind(personId, death.version),
   ]);
-  // Memberships follow the Current Assessment: one it no longer places them in is not restored.
   const adl = adlStateOf(await currentAssessment(db, personId));
-  const level = adl.state === 'assessed' ? adl.level : null;
   const rows = <T>(result: D1Result | undefined) =>
     ((result?.results ?? []) as (Omit<T, 'state'> & { isLast: number })[]).map(
       ({ isLast, ...row }) => ({ ...row, state: isLast === 1 ? 'to_confirm' : 'settled' }) as T,
     );
   return {
-    memberships: rows<EndedByDeath['memberships'][number]>(memberships).map((held) =>
-      held.vulnerabilityGroup === level ? held : { ...held, state: 'settled' },
+    memberships: restorableMemberships(
+      (memberships?.results ?? []) as unknown as StoredMembership[],
+      adl,
+      death,
     ),
     residence: rows<NonNullable<EndedByDeath['residence']>>(residence)[0] ?? null,
     responsibility: rows<NonNullable<EndedByDeath['responsibility']>>(responsibility)[0] ?? null,
@@ -129,11 +126,43 @@ export async function endedByDeath(
   };
 }
 
+type StoredMembership = MembershipVersion & { endedByDeath: number | null };
+
+/**
+ * Memberships follow the Current Assessment (ADR-0005), which may have changed while nothing
+ * could begin: one it no longer places the Person in is settled, and one it places them in
+ * that is not in effect waits to be confirmed, whether or not the death ended it.
+ */
+function restorableMemberships(
+  versions: readonly StoredMembership[],
+  adl: AdlState,
+  death: Pick<VitalStatusVersion, 'version' | 'effectiveFrom'>,
+): EndedByDeath['memberships'] {
+  return VULNERABILITY_GROUPS.flatMap((vulnerabilityGroup) => {
+    const ofGroup = versions.filter((one) => one.vulnerabilityGroup === vulnerabilityGroup);
+    const ended = ofGroup.find(({ endedByDeath }) => endedByDeath === death.version);
+    const last = ofGroup.at(-1);
+    const waits =
+      adl.state === 'assessed' && adl.level === vulnerabilityGroup && last?.state !== 'member';
+    if (!ended && !waits) return [];
+    const diedOn = thaiDateOf(death.effectiveFrom);
+    return [
+      {
+        vulnerabilityGroup,
+        state: waits ? ('to_confirm' as const) : ('settled' as const),
+        nextVersion: (last?.version ?? 0) + 1,
+        // Never before the group's last change.
+        endedFrom: last && last.effectiveFrom > diedOn ? last.effectiveFrom : diedOn,
+      },
+    ];
+  });
+}
+
 /** Begins the Residence the death ended again, at the same Dwelling. */
 export const restoreResidenceStatement = (
   db: D1Database,
   personId: string,
-  { version, endedFrom }: Restorable,
+  { nextVersion, endedFrom }: Restorable,
   { recordedAt, recordedBy }: RecordedRow,
 ) =>
   db
@@ -143,9 +172,9 @@ export const restoreResidenceStatement = (
        SELECT person_id, version + 1, dwelling_id, ?, ?, ?, 'death_correction'
          FROM registry_residence_version WHERE person_id = ? AND version = ?`,
     )
-    .bind(endedFrom, recordedAt, recordedBy, personId, version - 1);
+    .bind(endedFrom, recordedAt, recordedBy, personId, nextVersion - 1);
 
-/** Begins a membership the death ended again, with the Current Assessment as its source. */
+/** Begins a membership again, with the Current Assessment as its source. */
 export const restoreMembershipStatement = (
   db: D1Database,
   personId: string,
@@ -156,17 +185,15 @@ export const restoreMembershipStatement = (
     .prepare(
       `INSERT INTO registry_vulnerability_membership_version (person_id, vulnerability_group,
          version, state, assessment_id, effective_from, recorded_at, recorded_by)
-       SELECT person_id, vulnerability_group, version + 1, 'member', assessment_id, ?, ?, ?
-         FROM registry_vulnerability_membership_version
-        WHERE person_id = ? AND vulnerability_group = ? AND version = ?`,
+       VALUES (?1, ?2, ?3, 'member', ${currentAssessmentIdOf('?1')}, ?4, ?5, ?6)`,
     )
     .bind(
+      personId,
+      held.vulnerabilityGroup,
+      held.nextVersion,
       held.endedFrom,
       recordedAt,
       recordedBy,
-      personId,
-      held.vulnerabilityGroup,
-      held.version - 1,
     );
 
 /** Makes the unit the death ended responsible again, for the reason the death was corrected. */
@@ -185,7 +212,7 @@ export const restoreUnitStatement = (
     )
     .bind(
       personId,
-      unit.version,
+      unit.nextVersion,
       unit.serviceUnitId,
       unit.endedFrom,
       recordedAt,

@@ -773,9 +773,11 @@ export interface SummaryRow extends DeviceDependencyRow {
   birthDate: string | null;
   recordedAgeYears: number | null;
   recordedAgeAsOf: string | null;
-  villageCode: string;
-  villageNumber: number;
-  villageName: string;
+  villageCode: string | null;
+  villageNumber: number | null;
+  villageName: string | null;
+  subdistrictCode: string | null;
+  subdistrictName: string | null;
   totalScore: number | null;
   criteriaVersion: string | null;
   carriedOutOn: string | null;
@@ -801,12 +803,13 @@ export async function summariesOf(
               i.birth_date_precision AS birthDatePrecision, i.birth_date AS birthDate,
               ra.age_years AS recordedAgeYears, ra.as_of AS recordedAgeAsOf,
               a.village_code AS villageCode, vi.village_number AS villageNumber,
-              vv.name AS villageName,
+              vv.name AS villageName, vi.subdistrict_code AS subdistrictCode,
+              sv.name AS subdistrictName,
               ca.total_score AS totalScore, ca.criteria_version AS criteriaVersion,
               ca.carried_out_on AS carriedOutOn,
               r.status AS registrationStatus, v.status AS vitalStatus,
               ${DEVICE_COLUMNS}
-         FROM registry_person p ${CURRENT_FACTS} ${PRIMARY_DWELLING}
+         FROM registry_person p ${CURRENT_FACTS} ${VILLAGE_IF_ANY}
          LEFT JOIN registry_adl_assessment ca
            ON ca.assessment_id = ${currentAssessmentIdOf('p.person_id')}
         WHERE ${batch.sql}`,

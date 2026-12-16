@@ -972,4 +972,85 @@ describe('a mistaken death is corrected, reopening nothing (#1 story 114; BEH-06
       expect.objectContaining({ vulnerabilityGroup: 'home_bound' }),
     ]);
   });
+
+  it('still answers a Module with their summary, with no village while no Residence is in effect', async () => {
+    const fullName = 'นางสมมติ สรุปไม่มีบ้าน';
+    const handle = await deceasedByMistake(fullName);
+    await correct(handle);
+
+    const response = await read(
+      `${BASE}/api/modules/example/people/batch/summaries?handles=${handle}`,
+      DHO,
+    );
+
+    expect(response.status).toBe(200);
+    expect(((await response.json()) as { results: unknown[] }).results).toEqual([
+      expect.objectContaining({ handle, fullName, vitalStatus: 'alive', village: null }),
+    ]);
+  });
+
+  it('offers the membership the Current Assessment gives now, when the one it ended was recorded in error', async () => {
+    const fullName = 'นางสมมติ ประเมินผิดระหว่างนั้น';
+    const alive = await register(fullName);
+    await post(person(alive, '/adl-assessments'), UNIT_A, {
+      totalScore: 8,
+      carriedOutOn: '2026-12-01',
+      criteriaVersion: 'adl-provisional-1',
+      assessor: { kind: 'account' },
+      dataSource: 'existing_record',
+    });
+    await confirmDeath(alive);
+    const handle = await handleFor(fullName, DHO);
+    const [latest] = (await pageOf(handle, DHO)).adlHistory;
+    await post(person(handle, `/adl-assessments/${latest?.handle}/error`), DHO, {
+      reason: 'กรอกคะแนนผิดคน',
+    });
+
+    await correct(handle);
+
+    expect((await pageOf(handle, DHO)).deathCorrection?.checklist).toEqual(
+      expect.arrayContaining([
+        { kind: 'membership', vulnerabilityGroup: 'bed_bound', state: 'settled' },
+        { kind: 'membership', vulnerabilityGroup: 'home_bound', state: 'to_confirm' },
+      ]),
+    );
+    const response = await restore(handle, 'membership', { vulnerabilityGroup: 'home_bound' });
+    expect(response.status).toBe(201);
+    expect((await pageOf(handle, DHO)).memberships.current).toEqual([
+      expect.objectContaining({ vulnerabilityGroup: 'home_bound' }),
+    ]);
+  });
+
+  it('shows no confirmation of an earlier death as one of the latest', async () => {
+    const handle = await deceasedByMistake('นางสมมติ เสียครั้งที่สอง');
+    await tick();
+    await correct(handle);
+    expect((await confirmDeath(handle, DHO)).status).toBe(201);
+
+    expect((await pageOf(handle, DHO)).endingEnrollments).toEqual([]);
+
+    await tick();
+    expect((await pageOf(handle, DHO)).endingEnrollments).toContainEqual(
+      expect.objectContaining({ moduleId: 'active_care', state: 'confirmed' }),
+    );
+  });
+
+  it('never tells a reader of the Audit Log, in a refusal, what the Vital Status is (BEH-050)', async () => {
+    const handle = await register('นางสมมติ ไม่บอกสถานะ');
+    await correct(await handleFor('นางสมมติ ไม่บอกสถานะ', DHO));
+    for (let time = 0; time < 2; time += 1) {
+      await post(person(handle, '/death-report'), UNIT_A, { source: 'health_facility' });
+    }
+
+    const reasons = [
+      ...(await auditEntries('death.report')),
+      ...(await auditEntries('death.correct')),
+    ]
+      .filter(({ outcome }) => outcome === 'refused')
+      .map(({ reason }) => reason);
+
+    expect(reasons).toContain('STATUS_FORBIDS');
+    expect(reasons).not.toContain('ALREADY_REPORTED');
+    expect(reasons).not.toContain('NOTHING_TO_CORRECT');
+  });
 });
