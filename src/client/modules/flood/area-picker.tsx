@@ -82,7 +82,7 @@ function SubdistrictChoice({
               if (box) box.indeterminate = partly;
             }}
             onChange={(event) => choose(codes, event.target.checked)}
-            className={checkboxClass}
+            className={`${checkboxClass} accent-flood`}
           />
           <span>
             <b className="font-semibold">ต.{name}</b> ทั้งตำบล
@@ -125,7 +125,7 @@ function SubdistrictChoice({
                   type="checkbox"
                   checked={chosen.has(village.code)}
                   onChange={(event) => choose([village.code], event.target.checked)}
-                  className={checkboxClass}
+                  className={`${checkboxClass} accent-flood`}
                 />
                 <span className="tabular-nums">
                   ม.{village.villageNumber} {village.name}

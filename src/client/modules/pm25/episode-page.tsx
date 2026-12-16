@@ -7,7 +7,8 @@ import { pageTitleClass, smallLinkClass } from '@/components/shell/page-style';
 import { RereadPage } from '@/components/shell/reread-page';
 import { thaiDateTimeOfInstant } from '@/lib/thai-date';
 import { useDocumentTitle } from '@/lib/use-document-title';
-import { DecisionNotice, EpisodeDecision, type DecisionOutcome } from './episode-decision';
+import { outcomeOf, useDecision } from './decision-save';
+import { DecisionNotice, EpisodeDecision } from './episode-decision';
 import { episodeQueryOptions, type Episode } from './episode-queries';
 import { EpisodeCapsule } from './episode-status';
 import { PAGE_REFUSAL, UNNAMED_EPISODE } from './pm25-labels';
@@ -22,7 +23,12 @@ export function EpisodePage() {
 
 function EpisodeRecord({ episodeId }: { episodeId: string }) {
   const episode = useQuery(episodeQueryOptions(episodeId));
-  const [outcome, setOutcome] = useState<DecisionOutcome>();
+  const save = useDecision(episodeId);
+  // What this reader was offered, kept after the server stops offering it: a form that was
+  // open must say why it went.
+  const [offered, setOffered] = useState<Episode['decision']>(null);
+  const offeredNow = episode.data?.decision ?? null;
+  if (offered === null && offeredNow !== null) setOffered(offeredNow);
   useDocumentTitle(episode.data?.name ?? UNNAMED_EPISODE);
   return (
     <section className="max-w-3xl space-y-5">
@@ -35,17 +41,24 @@ function EpisodeRecord({ episodeId }: { episodeId: string }) {
         refusals={PAGE_REFUSAL}
         outdated={(readAt) => `หน้านี้อ่านเมื่อ ${readAt} สถานะอาจเปลี่ยนไปแล้ว`}
       >
-        {(read) => (
-          <>
-            <EpisodeHeading episode={read} />
-            {outcome && <DecisionNotice outcome={outcome} />}
-            <EpisodeFacts episode={read} />
-            <TriggeringReadings triggers={read.triggers} rules={read.rules} />
-            {read.decision && !outcome && (
-              <EpisodeDecision episode={read} offered={read.decision} onDecided={setOutcome} />
-            )}
-          </>
-        )}
+        {(read) => {
+          const outcome = offered ? outcomeOf(save, read.status) : undefined;
+          return (
+            <>
+              <EpisodeHeading episode={read} />
+              {outcome && <DecisionNotice outcome={outcome} />}
+              <EpisodeFacts episode={read} />
+              <TriggeringReadings triggers={read.triggers} rules={read.rules} />
+              {offered && !outcome && (
+                <EpisodeDecision
+                  proposedCodes={read.subdistrictCodes}
+                  offered={offered}
+                  save={save}
+                />
+              )}
+            </>
+          );
+        }}
       </RereadPage>
     </section>
   );

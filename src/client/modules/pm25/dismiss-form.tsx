@@ -1,4 +1,4 @@
-import { MAX_REASON_LENGTH } from '@shared/schemas/access';
+import { MAX_DISMISSAL_REASON_LENGTH } from '@shared/schemas/pm25-episode';
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
 import { focusField } from '@/components/shell/focus-field';
 import { secondaryButtonClass, textareaClass } from '@/components/shell/form-controls';
@@ -8,12 +8,16 @@ import { SaveButton } from '@/components/shell/save-button';
 
 /** Dismissing a proposal, with the reason it is kept under (Spec #3 story 18). */
 export function DismissForm({
+  reason,
+  setReason,
   saving,
   failure,
   clearFailure,
   onDismiss,
   onBack,
 }: {
+  reason: string;
+  setReason: (reason: string) => void;
   saving: boolean;
   failure: ReactNode;
   clearFailure: () => void;
@@ -22,7 +26,6 @@ export function DismissForm({
 }) {
   const id = useId();
   const reasonId = `${id}-reason`;
-  const [reason, setReason] = useState('');
   const [tried, setTried] = useState(false);
   // Opened in place of the button that was pressed, so it takes the keyboard.
   useEffect(() => focusField(reasonId), [reasonId]);
@@ -54,7 +57,7 @@ export function DismissForm({
           <textarea
             {...control}
             value={reason}
-            maxLength={MAX_REASON_LENGTH}
+            maxLength={MAX_DISMISSAL_REASON_LENGTH}
             onChange={(event) => setReason(event.target.value)}
             className={`${textareaClass} ${invalidControl}`}
           />

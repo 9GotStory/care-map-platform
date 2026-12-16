@@ -1,74 +1,31 @@
-import { PM25_MODULE } from '@shared/modules/pm25';
-import type { ConfirmEpisode } from '@shared/schemas/pm25-episode';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { FailureMessage } from '@/components/shell/failure-message';
 import { SaveFailure } from '@/components/shell/save-failure';
 import { SavedNotice } from '@/components/shell/saved-notice';
-import { openEventsQueryOptions } from '@/features/open-events/queries';
 import { failureCode } from '@/lib/failure-code';
 import { ConfirmForm, type ConfirmDraft } from './confirm-form';
 import { DismissForm } from './dismiss-form';
-import {
-  confirmEpisode,
-  dismissEpisode,
-  episodeQueryOptions,
-  type Episode,
-} from './episode-queries';
+import type { DecisionOutcome, DecisionSave } from './decision-save';
+import type { Episode } from './episode-queries';
 import { DECISION_REFUSAL } from './pm25-labels';
-
-type Decision =
-  { kind: 'confirmed'; confirmation: ConfirmEpisode } | { kind: 'dismissed'; reason: string };
-
-/** How a decision ended, once the page shows the episode as it now stands. */
-export type DecisionOutcome =
-  | Decision
-  /** Another decision came first, so this one was not saved. */
-  | { kind: 'overtaken' }
-  /** No answer came, and the episode turned out to be decided. */
-  | { kind: 'unanswered' };
 
 /** Confirming or dismissing a proposal, for an Event Coordinator (Spec #3 stories 17, 18, 21). */
 export function EpisodeDecision({
-  episode: { episodeId, subdistrictCodes },
+  proposedCodes,
   offered,
-  onDecided,
+  save,
 }: {
-  episode: Episode;
+  proposedCodes: readonly string[];
   offered: NonNullable<Episode['decision']>;
-  onDecided: (outcome: DecisionOutcome) => void;
+  save: DecisionSave;
 }) {
-  const queryClient = useQueryClient();
   const [dismissing, setDismissing] = useState(false);
-  // Kept here, so that turning to dismiss and back loses nothing.
+  // Both kept here, so that turning from one form to the other loses nothing.
   const [draft, setDraft] = useState<ConfirmDraft>(() => ({
     name: '',
-    chosen: new Set(subdistrictCodes),
+    chosen: new Set(proposedCodes),
   }));
-
-  const readAgain = () =>
-    Promise.all([
-      queryClient.invalidateQueries({ queryKey: [PM25_MODULE.moduleId] }),
-      queryClient.invalidateQueries({ queryKey: openEventsQueryOptions.queryKey }),
-    ]);
-  const decide = useMutation({
-    mutationFn: async (decision: Decision) => {
-      if (decision.kind === 'confirmed') await confirmEpisode(episodeId, decision.confirmation);
-      else await dismissEpisode(episodeId, decision.reason);
-    },
-    onSuccess: async (_answer, decision) => {
-      await readAgain();
-      onDecided(decision);
-    },
-    onError: async (failure) => {
-      const code = failureCode(failure);
-      if (code !== undefined && code !== 'EPISODE_ALREADY_DECIDED') return;
-      await readAgain();
-      const now = queryClient.getQueryData(episodeQueryOptions(episodeId).queryKey);
-      if (now === undefined || now.status === 'proposed') return;
-      onDecided({ kind: code === undefined ? 'unanswered' : 'overtaken' });
-    },
-  });
+  const [reason, setReason] = useState('');
 
   // Back from dismissing, the keyboard is on the button that opened it.
   const dismissButton = useRef<HTMLButtonElement>(null);
@@ -80,21 +37,21 @@ export function EpisodeDecision({
   }, [dismissing]);
 
   const form = {
-    saving: decide.isPending,
-    clearFailure: decide.reset,
-    failure: decide.isError && (
-      <SaveFailure key={decide.submittedAt} failure={decide.error} reasons={DECISION_REFUSAL} />
-    ),
+    saving: save.isPending,
+    clearFailure: save.reset,
+    failure: save.isError && <NotDecided key={save.submittedAt} failure={save.error} />,
   };
   const turnTo = (toDismiss: boolean) => {
-    decide.reset();
+    save.reset();
     wentBack.current = !toDismiss;
     setDismissing(toDismiss);
   };
   return dismissing ? (
     <DismissForm
       {...form}
-      onDismiss={(reason) => decide.mutate({ kind: 'dismissed', reason })}
+      reason={reason}
+      setReason={setReason}
+      onDismiss={(stated) => save.mutate({ kind: 'dismissed', reason: stated })}
       onBack={() => turnTo(false)}
     />
   ) : (
@@ -103,10 +60,23 @@ export function EpisodeDecision({
       draft={draft}
       setDraft={setDraft}
       subdistricts={offered.subdistricts}
-      onConfirm={(confirmation) => decide.mutate({ kind: 'confirmed', confirmation })}
+      onConfirm={(confirmation) => save.mutate({ kind: 'confirmed', confirmation })}
       onDismiss={() => turnTo(true)}
       dismissButton={dismissButton}
     />
+  );
+}
+
+/** A decision that failed while the proposal still waits. One proposal takes one decision, so trying again is safe. */
+function NotDecided({ failure }: { failure: unknown }) {
+  return failureCode(failure) === undefined ? (
+    <FailureMessage
+      tone="critical"
+      what="ยังไม่แน่ใจว่าบันทึกแล้ว"
+      details={['ไม่ได้รับคำตอบจากระบบ', 'ลองอีกครั้งได้ ถ้าบันทึกไปแล้ว ระบบจะไม่บันทึกซ้ำ']}
+    />
+  ) : (
+    <SaveFailure failure={failure} reasons={DECISION_REFUSAL} />
   );
 }
 
@@ -122,7 +92,9 @@ export function DecisionNotice({ outcome }: { outcome: DecisionOutcome }) {
         <FailureMessage
           tone="critical"
           what="ข้อเสนอนี้ตัดสินไปก่อนแล้ว"
-          details={['สิ่งที่เพิ่งกดจึงไม่ได้บันทึก หน้านี้แสดงผลล่าสุดแล้ว']}
+          details={[
+            `สิ่งที่คุณกรอกไว้ไม่ได้บันทึก ${outcome.resultShown ? 'หน้านี้แสดงผลล่าสุดแล้ว' : 'แต่ยังอ่านผลล่าสุดไม่ได้'}`,
+          ]}
         />
       );
     case 'unanswered':

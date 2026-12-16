@@ -1,5 +1,10 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import {
+  focusManager,
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -126,7 +131,11 @@ function renderEpisode() {
   );
 }
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  focusManager.setFocused(undefined);
+  onlineManager.setOnline(true);
+  vi.restoreAllMocks();
+});
 
 describe('A PM2.5 Episode', () => {
   it('names a confirmed episode, its area, and who confirmed it when', async () => {
@@ -169,6 +178,16 @@ describe('A PM2.5 Episode', () => {
       /ไม่ยืนยันเมื่อ\s*15\s*ธ\.ค\.\s*2569 11:30 น\. โดย สมหญิง ทดสอบ/,
     );
     expect(screen.getByText('เผาไร่ช่วงสั้น ๆ')).toBeVisible();
+  });
+
+  it('says a subdistrict has no name recorded, in place of passing its code for one', async () => {
+    const [trigger] = PROPOSED.triggers;
+    serve(UNIT, () => ({ ...CONFIRMED, triggers: [{ ...trigger, subdistrict: THREE }] }));
+    renderEpisode();
+
+    expect(await screen.findByRole('row', { name: /990103/ })).toHaveTextContent(
+      '990103 ยังไม่บันทึกชื่อตำบล',
+    );
   });
 
   it('says an episode is not found, the same whether it is hidden or never was', async () => {
@@ -273,16 +292,19 @@ describe('Deciding a proposed PM2.5 Episode', () => {
     expect(screen.getByText('ไม่ยืนยัน')).toBeVisible();
   });
 
-  it('goes back from dismissing with what was entered to confirm still there', async () => {
+  it('turns between confirming and dismissing without losing what was entered', async () => {
     serve(DHO, () => PROPOSED);
     renderEpisode();
 
     await userEvent.type(await nameField(), 'ฝุ่นสมมติ');
     await press('ไม่ยืนยัน…');
+    await userEvent.type(screen.getByRole('textbox', { name: 'เหตุผล' }), 'ค่าลดลงแล้ว');
     await press('กลับไปยืนยัน');
 
     expect(await nameField()).toHaveValue('ฝุ่นสมมติ');
     expect(screen.getByRole('button', { name: 'ไม่ยืนยัน…' })).toHaveFocus();
+    await press('ไม่ยืนยัน…');
+    expect(screen.getByRole('textbox', { name: 'เหตุผล' })).toHaveValue('ค่าลดลงแล้ว');
   });
 
   it('says so when the proposal was already decided, and shows how it now stands', async () => {
@@ -301,11 +323,67 @@ describe('Deciding a proposed PM2.5 Episode', () => {
     await press('ยืนยันเหตุการณ์');
 
     const notice = await screen.findByRole('group', { name: 'ข้อเสนอนี้ตัดสินไปก่อนแล้ว' });
-    expect(notice).toHaveTextContent('สิ่งที่เพิ่งกดจึงไม่ได้บันทึก หน้านี้แสดงผลล่าสุดแล้ว');
+    expect(notice).toHaveTextContent('สิ่งที่คุณกรอกไว้ไม่ได้บันทึก หน้านี้แสดงผลล่าสุดแล้ว');
     await waitFor(() => expect(notice).toHaveFocus());
     expect(screen.getByText('ไม่ยืนยัน')).toBeVisible();
     expect(screen.getByRole('main')).toHaveTextContent('โดย สมหญิง ทดสอบ');
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  });
+
+  it('says so when someone decided while the form was open, and nothing was pressed', async () => {
+    let standing: unknown = PROPOSED;
+    serve(DHO, () => standing);
+    renderEpisode();
+
+    await userEvent.type(await nameField(), 'ฝุ่นสมมติ');
+    standing = DISMISSED;
+    // Back to the window, where the episode is read again.
+    act(() => focusManager.setFocused(false));
+    act(() => focusManager.setFocused(true));
+
+    const notice = await screen.findByRole('group', { name: 'ข้อเสนอนี้ตัดสินไปก่อนแล้ว' });
+    expect(notice).toHaveTextContent('สิ่งที่คุณกรอกไว้ไม่ได้บันทึก');
+    await waitFor(() => expect(notice).toHaveFocus());
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  });
+
+  it('never offers to save again once decided, even when the result cannot be read', async () => {
+    let decided = false;
+    serve(
+      DHO,
+      () => (decided ? refusal('INTERNAL_SERVER_ERROR', 500) : PROPOSED),
+      () => {
+        decided = true;
+        return refusal('EPISODE_ALREADY_DECIDED', 409);
+      },
+    );
+    renderEpisode();
+
+    await userEvent.type(await nameField(), 'ฝุ่นสมมติ');
+    await press('ยืนยันเหตุการณ์');
+
+    const notice = await screen.findByRole('group', { name: 'ข้อเสนอนี้ตัดสินไปก่อนแล้ว' });
+    expect(notice).toHaveTextContent('ยังอ่านผลล่าสุดไม่ได้');
+    expect(screen.queryByRole('button', { name: 'ยืนยันเหตุการณ์' })).not.toBeInTheDocument();
+  });
+
+  it('says at once that an offline decision got no answer, and that trying again is safe', async () => {
+    serve(
+      DHO,
+      () => PROPOSED,
+      () => {
+        throw new TypeError('offline');
+      },
+    );
+    renderEpisode();
+
+    await userEvent.type(await nameField(), 'ฝุ่นสมมติ');
+    act(() => onlineManager.setOnline(false));
+    await press('ยืนยันเหตุการณ์');
+
+    const failure = await screen.findByRole('group', { name: 'ยังไม่แน่ใจว่าบันทึกแล้ว' });
+    expect(failure).toHaveTextContent('ถ้าบันทึกไปแล้ว ระบบจะไม่บันทึกซ้ำ');
+    expect(await nameField()).toHaveValue('ฝุ่นสมมติ');
   });
 
   it('keeps what was entered when nothing was saved', async () => {

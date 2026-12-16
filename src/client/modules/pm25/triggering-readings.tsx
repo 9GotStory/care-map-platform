@@ -3,6 +3,7 @@ import { NotRecorded } from '@/components/shell/data-quality-tag';
 import { thaiDateTimeOfInstant } from '@/lib/thai-date';
 import type { Episode, TriggeringReading } from './episode-queries';
 import { figureOf, NATURE_LABEL, PERIOD_LABEL, SYNTHETIC_RULE, UNIT } from './pm25-labels';
+import { SubdistrictName } from './subdistrict-name';
 
 /** The readings an episode was proposed on, and the rule they met (Spec #3 story 14). */
 export function TriggeringReadings({ triggers, rules }: Pick<Episode, 'triggers' | 'rules'>) {
@@ -46,7 +47,7 @@ function TriggerRow({ trigger }: { trigger: TriggeringReading }) {
   return (
     <tr className="border-rule align-top max-sm:block max-sm:space-y-1 max-sm:rounded-xl max-sm:border max-sm:border-line max-sm:bg-card max-sm:px-3.5 max-sm:py-3 sm:border-t">
       <th scope="row" className={`${cellClass} text-left font-semibold max-sm:text-title`}>
-        ต.{subdistrict.name ?? subdistrict.code}
+        <SubdistrictName subdistrict={subdistrict} />
       </th>
       <td className={cellClass}>
         <b className="font-bold">{figureOf(value)}</b> {UNIT}{' '}

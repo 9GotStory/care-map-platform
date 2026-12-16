@@ -8,7 +8,6 @@ import {
   type ReactNode,
   type Ref,
 } from 'react';
-import { NotRecorded } from '@/components/shell/data-quality-tag';
 import { wiring } from '@/components/shell/field-wiring';
 import {
   checkboxClass,
@@ -20,6 +19,7 @@ import { ErrorSummary, Field, invalidControl } from '@/components/shell/form-fie
 import { SaveButton } from '@/components/shell/save-button';
 import { NOT_ENTERED } from '@/lib/date-draft';
 import type { Episode } from './episode-queries';
+import { SubdistrictName } from './subdistrict-name';
 
 type Subdistrict = NonNullable<Episode['decision']>['subdistricts'][number];
 
@@ -132,7 +132,7 @@ export function ConfirmForm({
           saving={saving}
           className={`${pm25PrimaryButtonClass} max-sm:w-full`}
         />
-        {/* Set apart, as DESIGN.md sets an action that cannot be undone. */}
+        {/* Neither answer can be taken back, so a line stands between them. */}
         <span aria-hidden="true" className="mx-2.5 h-[30px] w-px bg-line max-sm:hidden" />
         <button
           ref={dismissButton}
@@ -181,16 +181,10 @@ function SubdistrictChoices({
                   else next.delete(code);
                   onChange(next);
                 }}
-                className={checkboxClass}
+                className={`${checkboxClass} accent-haze`}
               />
               <span>
-                {name === null ? (
-                  <>
-                    {code} <NotRecorded>ยังไม่บันทึกชื่อตำบล</NotRecorded>
-                  </>
-                ) : (
-                  `ต.${name}`
-                )}
+                <SubdistrictName subdistrict={{ code, name }} />
               </span>
             </label>
           </li>

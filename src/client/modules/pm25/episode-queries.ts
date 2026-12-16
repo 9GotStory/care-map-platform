@@ -3,33 +3,30 @@ import type { ConfirmEpisode } from '@shared/schemas/pm25-episode';
 import { queryOptions } from '@tanstack/react-query';
 import type { InferResponseType } from 'hono/client';
 import { okBody, pm25EpisodesClient } from '@/lib/api';
+import { pm25Error } from './pm25-error';
 
 export type Episode = InferResponseType<(typeof pm25EpisodesClient)[':episodeId']['$get'], 200>;
 export type EpisodeStatus = Episode['status'];
 export type TriggeringReading = Episode['triggers'][number];
 
-/** The server's failure code, when there was one: without one, nobody knows what became of the request. */
-export class EpisodeError extends Error {
-  constructor(readonly code: string | undefined) {
-    super(code ?? 'UNKNOWN');
-  }
-}
-
-const episodeError = (code: string | undefined) => new EpisodeError(code);
-
-/** One episode as the server gives it to this reader. */
+/**
+ * One episode as the server gives it to this reader. A colleague may decide it while the page
+ * is open, so it is read again as often as the strip above it; offline, the read says so.
+ */
 export const episodeQueryOptions = (episodeId: string) =>
   queryOptions({
     queryKey: [PM25_MODULE.moduleId, 'episode', episodeId] as const,
+    refetchInterval: 60_000,
     refetchOnWindowFocus: true,
+    networkMode: 'always',
     queryFn: async () =>
-      okBody(await pm25EpisodesClient[':episodeId'].$get({ param: { episodeId } }), episodeError),
+      okBody(await pm25EpisodesClient[':episodeId'].$get({ param: { episodeId } }), pm25Error),
   });
 
 export const confirmEpisode = async (episodeId: string, json: ConfirmEpisode) =>
   okBody(
     await pm25EpisodesClient[':episodeId'].confirm.$post({ param: { episodeId }, json }),
-    episodeError,
+    pm25Error,
   );
 
 export const dismissEpisode = async (episodeId: string, reason: string) =>
@@ -38,5 +35,5 @@ export const dismissEpisode = async (episodeId: string, reason: string) =>
       param: { episodeId },
       json: { reason },
     }),
-    episodeError,
+    pm25Error,
   );

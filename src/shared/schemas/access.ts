@@ -70,5 +70,4 @@ export const authorizationContextSchema = z.object({
 export type AuthorizationContext = z.infer<typeof authorizationContextSchema>;
 
 /** Every account change is recorded with who, when and why, so a reason is required. */
-export const MAX_REASON_LENGTH = 500;
-export const reasonSchema = z.string().trim().min(1).max(MAX_REASON_LENGTH);
+export const reasonSchema = z.string().trim().min(1).max(500);

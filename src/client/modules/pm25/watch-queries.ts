@@ -2,17 +2,11 @@ import { PM25_MODULE } from '@shared/modules/pm25';
 import { queryOptions } from '@tanstack/react-query';
 import type { InferResponseType } from 'hono/client';
 import { okBody, watchClient } from '@/lib/api';
+import { pm25Error } from './pm25-error';
 
 export type WatchView = InferResponseType<typeof watchClient.index.$get, 200>;
 export type WatchedSubdistrict = WatchView['subdistricts'][number];
 export type WatchedReading = WatchedSubdistrict['readings'][number];
-
-/** The server's failure code, when the watch view cannot be read. */
-export class WatchError extends Error {
-  constructor(readonly code: string) {
-    super(code);
-  }
-}
 
 /**
  * The readings as the server states them. A reading grows Stale while the page is
@@ -25,6 +19,5 @@ export const watchQueryOptions = queryOptions({
   refetchInterval: 60_000,
   refetchOnWindowFocus: true,
   networkMode: 'always',
-  queryFn: async () =>
-    okBody(await watchClient.index.$get(), (code) => new WatchError(code ?? 'UNKNOWN')),
+  queryFn: async () => okBody(await watchClient.index.$get(), pm25Error),
 });

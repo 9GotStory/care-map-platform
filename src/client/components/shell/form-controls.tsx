@@ -24,8 +24,9 @@ export const pm25PrimaryButtonClass = `${buttonClass} border border-transparent 
 
 export const secondaryButtonClass = `${buttonClass} border border-ctl bg-card text-ink enabled:hover:bg-soft`;
 
+/** A checkbox; its tick takes the Module's cover colour from an `accent-` class beside this. */
 export const checkboxClass =
-  'size-5 shrink-0 accent-flood focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flood disabled:cursor-not-allowed';
+  'size-5 shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flood disabled:cursor-not-allowed';
 
 export const linkClass =
   'rounded-[4px] font-semibold text-flood hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flood';

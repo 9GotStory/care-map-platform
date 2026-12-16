@@ -17,6 +17,7 @@ import {
   UNIT,
   UNNAMED_EPISODE,
 } from './pm25-labels';
+import { SubdistrictName } from './subdistrict-name';
 import {
   watchQueryOptions,
   type WatchedReading,
@@ -164,11 +165,7 @@ function ReadingTable({
               scope="row"
               className="px-4 py-[9px] text-left font-semibold max-sm:block max-sm:p-0 max-sm:text-title max-sm:font-bold"
             >
-              {subdistrict.name ?? (
-                <>
-                  {subdistrict.code} <NotRecorded>ยังไม่บันทึกชื่อตำบล</NotRecorded>
-                </>
-              )}
+              <SubdistrictName subdistrict={subdistrict} prefix="" />
               {subdistrict.meetsStartRule === true && statesKnown && (
                 <span className="block text-label font-semibold text-haze">ค่าถึงเกณฑ์เริ่มเหตุการณ์</span>
               )}
