@@ -596,6 +596,15 @@ describe('restoring what a mistaken death ended, one item at a time (BEH-067)', 
     ]);
   });
 
+  it('comes before whatever else the page asks for, on a phone too', async () => {
+    serve(OFFICE, () => ({ ...CORRECTED, toComplete: ['caregiver'] }));
+    renderAt('/person#handle-one');
+
+    const list = await screen.findByRole('region', { name: 'ข้อมูลที่สิ้นสุดเพราะบันทึกผิด' });
+    const others = screen.getByRole('region', { name: 'ยังต้องเพิ่ม' });
+    expect(list.compareDocumentPosition(others)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
   it('says why an item was not restored', async () => {
     serve(
       OFFICE,

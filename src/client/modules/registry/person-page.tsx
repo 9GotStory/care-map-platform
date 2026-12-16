@@ -136,78 +136,87 @@ function PersonHub({
   );
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_288px] lg:items-start">
-      <header className="space-y-2">
-        <Link to={wayBack.path} className={smallLinkClass}>
-          ‹ {wayBack.label}
-        </Link>
-        {saved && (
-          <SavedNotice>
-            {saved.kind === 'registered' ? (
-              <>
-                <strong>ลงทะเบียนแล้ว</strong>
-                <span className="text-sm">เพิ่มข้อมูลส่วนที่เหลือได้จากหน้านี้</span>
-              </>
-            ) : saved.kind === 'assessed' ? (
-              <>
-                <strong>บันทึกการประเมิน ADL แล้ว</strong>
-                <span className="text-sm tabular-nums">
-                  {person.adl.state === 'assessed'
-                    ? `ระดับภาวะพึ่งพิงตอนนี้: ${DEPENDENCY_LEVEL_LABEL[person.adl.level]}${person.adl.provisional ? ' (เกณฑ์ชั่วคราว)' : ''} ตามการประเมินวันที่ ${thaiDate(person.adl.carriedOutOn)}`
-                    : 'ยังไม่มีผลการประเมินที่ใช้ได้'}
-                </span>
-              </>
-            ) : saved.kind === 'caregiverAdded' ? (
-              <strong>เพิ่มผู้ดูแลแล้ว</strong>
-            ) : saved.kind === 'deathReported' ? (
-              <>
-                <strong>บันทึกข่าวแล้ว</strong>
-                <span className="text-sm">ยังไม่มีอะไรสิ้นสุด จนกว่าจะยืนยันการเสียชีวิต</span>
-              </>
-            ) : saved.kind === 'deathConfirmed' ? (
-              <strong>ยืนยันการเสียชีวิตแล้ว</strong>
-            ) : saved.kind === 'deathCorrected' ? (
-              <strong>แก้ไขแล้ว สถานะการมีชีวิตเป็น “มีชีวิต”</strong>
-            ) : saved.kind === 'corrected' ? (
-              <>
-                <strong>แก้ไขข้อมูลหลังคาเรือนแล้ว</strong>
-                <span className="text-sm tabular-nums">
-                  มีผลกับทุกคนที่อยู่บ้านหลังนี้ {saved.residents} คน
-                </span>
-              </>
-            ) : (
-              <>
-                <strong>ย้ายที่พักอาศัยแล้ว</strong>
-                <span className="text-sm">
-                  {person.responsibleUnit.kind === 'unit' ? (
-                    `หน่วยบริการหลักที่รับผิดชอบยังเป็น ${person.responsibleUnit.name} ถ้าหน่วยอื่นควรดูแลต่อ ให้ขอโอนความรับผิดชอบผ่าน สสอ.`
-                  ) : (
-                    <>
-                      <ResponsibleUnitText unit={person.responsibleUnit} /> สสอ. เป็นผู้กำหนดหน่วย
-                    </>
-                  )}
-                </span>
-              </>
-            )}
-          </SavedNotice>
-        )}
-        <h1 className={pageTitleClass}>{person.fullName}</h1>
-        <p className="tabular-nums">
-          <AgeText age={person.age} source={person.recordedAge?.source} explained /> ·{' '}
-          {person.sex === 'unknown' ? (
-            <DataQualityTag>ไม่ทราบเพศ</DataQualityTag>
-          ) : (
-            SEX_LABEL[person.sex]
+      <div className="space-y-4">
+        <header className="space-y-2">
+          <Link to={wayBack.path} className={smallLinkClass}>
+            ‹ {wayBack.label}
+          </Link>
+          {saved && (
+            <SavedNotice>
+              {saved.kind === 'registered' ? (
+                <>
+                  <strong>ลงทะเบียนแล้ว</strong>
+                  <span className="text-sm">เพิ่มข้อมูลส่วนที่เหลือได้จากหน้านี้</span>
+                </>
+              ) : saved.kind === 'assessed' ? (
+                <>
+                  <strong>บันทึกการประเมิน ADL แล้ว</strong>
+                  <span className="text-sm tabular-nums">
+                    {person.adl.state === 'assessed'
+                      ? `ระดับภาวะพึ่งพิงตอนนี้: ${DEPENDENCY_LEVEL_LABEL[person.adl.level]}${person.adl.provisional ? ' (เกณฑ์ชั่วคราว)' : ''} ตามการประเมินวันที่ ${thaiDate(person.adl.carriedOutOn)}`
+                      : 'ยังไม่มีผลการประเมินที่ใช้ได้'}
+                  </span>
+                </>
+              ) : saved.kind === 'caregiverAdded' ? (
+                <strong>เพิ่มผู้ดูแลแล้ว</strong>
+              ) : saved.kind === 'deathReported' ? (
+                <>
+                  <strong>บันทึกข่าวแล้ว</strong>
+                  <span className="text-sm">ยังไม่มีอะไรสิ้นสุด จนกว่าจะยืนยันการเสียชีวิต</span>
+                </>
+              ) : saved.kind === 'deathConfirmed' ? (
+                <strong>ยืนยันการเสียชีวิตแล้ว</strong>
+              ) : saved.kind === 'deathCorrected' ? (
+                <strong>แก้ไขแล้ว สถานะการมีชีวิตเป็น “มีชีวิต”</strong>
+              ) : saved.kind === 'corrected' ? (
+                <>
+                  <strong>แก้ไขข้อมูลหลังคาเรือนแล้ว</strong>
+                  <span className="text-sm tabular-nums">
+                    มีผลกับทุกคนที่อยู่บ้านหลังนี้ {saved.residents} คน
+                  </span>
+                </>
+              ) : (
+                <>
+                  <strong>ย้ายที่พักอาศัยแล้ว</strong>
+                  <span className="text-sm">
+                    {person.responsibleUnit.kind === 'unit' ? (
+                      `หน่วยบริการหลักที่รับผิดชอบยังเป็น ${person.responsibleUnit.name} ถ้าหน่วยอื่นควรดูแลต่อ ให้ขอโอนความรับผิดชอบผ่าน สสอ.`
+                    ) : (
+                      <>
+                        <ResponsibleUnitText unit={person.responsibleUnit} /> สสอ. เป็นผู้กำหนดหน่วย
+                      </>
+                    )}
+                  </span>
+                </>
+              )}
+            </SavedNotice>
           )}
-        </p>
-        {!deceased && (
-          <p>
-            <span className="text-mute">หน่วยบริการหลักที่รับผิดชอบ: </span>
-            <ResponsibleUnitText unit={person.responsibleUnit} />
+          <h1 className={pageTitleClass}>{person.fullName}</h1>
+          <p className="tabular-nums">
+            <AgeText age={person.age} source={person.recordedAge?.source} explained /> ·{' '}
+            {person.sex === 'unknown' ? (
+              <DataQualityTag>ไม่ทราบเพศ</DataQualityTag>
+            ) : (
+              SEX_LABEL[person.sex]
+            )}
           </p>
+          {!deceased && (
+            <p>
+              <span className="text-mute">หน่วยบริการหลักที่รับผิดชอบ: </span>
+              <ResponsibleUnitText unit={person.responsibleUnit} />
+            </p>
+          )}
+          <p>สถานะการขึ้นทะเบียน: {REGISTRATION_STATUS_LABEL[person.registrationStatus]}</p>
+          <VitalStatusLines handle={handle} person={person} />
+        </header>
+        {/* What follows a death or its correction comes before anything else, on a phone too (#21). */}
+        {deceased && person.canCorrectDeath && (
+          <EndingEnrollments endings={person.endingEnrollments} />
         )}
-        <p>สถานะการขึ้นทะเบียน: {REGISTRATION_STATUS_LABEL[person.registrationStatus]}</p>
-        <VitalStatusLines handle={handle} person={person} />
-      </header>
+        {person.deathCorrection && !deceased && (
+          <RestoreChecklist handle={handle} checklist={person.deathCorrection.checklist} />
+        )}
+      </div>
 
       <div className="space-y-3 empty:hidden lg:col-start-2 lg:row-span-2 lg:row-start-1">
         <OpenItems items={person.openItems} />
@@ -215,12 +224,6 @@ function PersonHub({
       </div>
 
       <div className="space-y-3 lg:col-start-1">
-        {deceased && person.canCorrectDeath && (
-          <EndingEnrollments endings={person.endingEnrollments} />
-        )}
-        {person.deathCorrection && !deceased && (
-          <RestoreChecklist handle={handle} checklist={person.deathCorrection.checklist} />
-        )}
         <Section title="ตัวตน" state={person.sections.identity}>
           <p className="tabular-nums">
             <BirthText dateOfBirth={person.dateOfBirth} />{' '}
