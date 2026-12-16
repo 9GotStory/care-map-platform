@@ -11,6 +11,7 @@ import {
 } from '../../registry/public-contract';
 import { isFloodEligible } from '../enrollment/enrollment-criteria';
 import { emergencyEnrolledIn, enrolledAmong } from '../enrollment/enrollment-repository';
+import { statusesOf } from '../evacuation-status/status-view';
 import { personsInArea } from '../events/area-persons';
 
 const byPerson = <T extends { personId: string }>(rows: readonly T[]) =>
@@ -148,6 +149,34 @@ export async function membersOf(
   return { members: members.sort(byPlace), dwellingsNotAssessed: homes.size };
 }
 
+/**
+ * Whether this Person is on the event's list as it stands, by the rules membersOf reads it
+ * with; `out_of_reach` for one this reader may not know of, as for one who never existed.
+ */
+export async function standingOnList(
+  reader: ListReader,
+  { eventId, villageCodes }: ListedEvent,
+  personId: string,
+): Promise<'listed' | 'not_listed' | 'out_of_reach'> {
+  const { db, registry, context } = reader;
+  const batch = { personIds: [personId] };
+  const [state] = await registry.personStates(context, batch);
+  if (!state) return 'out_of_reach';
+  const emergency = new Set(await emergencyEnrolledIn(db, eventId));
+  // "Persons by area" answers for the Active, not Deceased; anyone else is there by enrollment.
+  const counted = state.registrationStatus === 'active' && state.vitalStatus !== 'deceased';
+  const dwellings = counted
+    ? (await registry.dwellings(context, batch)).filter(({ villageCode }) =>
+        villageCodes.includes(villageCode),
+      )
+    : await dwellingsByEnrollment(
+        reader,
+        villageCodes,
+        emergency.has(personId) ? batch.personIds : [],
+      );
+  return (await membersAmong(reader, dwellings, emergency)).length > 0 ? 'listed' : 'not_listed';
+}
+
 /** The fields it takes to say whether an event holds anyone: where people live and whether they are still there. */
 export const HOLDS_FIELDS: readonly ProtectedField[] = ['identity', 'residence'];
 
@@ -182,14 +211,16 @@ function caregiverOf({ caregiver, primaryCaregiver }: PersonCareNetworkContact) 
 }
 
 /** The rows of these members: what is needed to act, and every gap as what it is (Spec #2 story 19). */
-export async function rowsOf({ registry, context }: ListReader, members: readonly ListMember[]) {
+export async function rowsOf(reader: ListReader, eventId: string, members: readonly ListMember[]) {
+  const { registry, context } = reader;
   const batch = { personIds: members.map(({ personId }) => personId) };
-  const [summaries, locations, units, contacts, reviews] = await Promise.all([
+  const [summaries, locations, units, contacts, reviews, statusOf] = await Promise.all([
     registry.personSummaries(context, batch).then(byPerson),
     registry.dwellingLocations(context, batch).then(byPerson),
     registry.responsibleUnits(context, batch).then(byPerson),
     registry.careNetworkContact(context, batch).then(byPerson),
     registry.openDataQualityItems(context, batch).then(byPerson),
+    statusesOf(reader, eventId, batch.personIds),
   ]);
   return members.flatMap(({ personId, dwelling, eligible, enrollment }) => {
     const summary = summaries.get(personId);
@@ -217,9 +248,9 @@ export async function rowsOf({ registry, context }: ListReader, members: readonl
         dwellingAssessment: 'not_assessed' as const,
         // No Evacuation Priority criteria exist yet (#31, OI-25): never shown as low.
         priority: { state: 'not_calculable' as const, reasons: ['no_criteria' as const] },
-        // No Evacuation Plan (#40) and no Evacuation Status (#29) can be recorded yet.
+        // No Evacuation Plan can be recorded yet (#40).
         plannedEvacuationLocation: null,
-        evacuationStatus: { status: 'not_contacted' as const, recorded: null },
+        evacuationStatus: statusOf(personId),
         // What about them waits for the office to review: flagged, never hiding anyone (#55).
         dataQualityReviews: (reviews.get(personId)?.items ?? []).map(itemTypeKey),
       },

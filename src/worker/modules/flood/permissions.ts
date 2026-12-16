@@ -9,20 +9,24 @@ import { isEventCoordinatorFor } from '../../platform/authorization/event-coordi
 export const FLOOD_ACTIONS = {
   viewEvents: 'event.view',
   viewList: 'event.view-list',
+  recordStatus: 'evacuation-status.record',
   declareEvent: 'event.declare',
 } as const;
 
 const VIEWING = [FLOOD_ACTIONS.viewEvents, FLOOD_ACTIONS.viewList];
+
+/** Following people through an event: a unit its own, the District Health Office anyone (Spec #2 story 52). */
+const FOLLOWING = [...VIEWING, FLOOD_ACTIONS.recordStatus];
 
 /** District Health Office Staff's, and only with the Event Coordinator permission set besides (OI-52). */
 const COORDINATING = [FLOOD_ACTIONS.declareEvent];
 
 export const FLOOD_PERMISSIONS: ModulePermissions = {
   namespace: 'flood',
-  actions: [...VIEWING, ...COORDINATING],
+  actions: [...FOLLOWING, ...COORDINATING],
   roleGrants: {
-    service_unit_staff: VIEWING,
-    district_health_office_staff: [...VIEWING, ...COORDINATING],
+    service_unit_staff: FOLLOWING,
+    district_health_office_staff: [...FOLLOWING, ...COORDINATING],
   },
 };
 

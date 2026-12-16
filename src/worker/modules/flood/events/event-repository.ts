@@ -37,6 +37,7 @@ export interface ListedEventRow {
   eventId: string;
   name: string;
   areaDescription: string;
+  startedAt: string;
   declaredAt: string;
   closedAt: string | null;
   villageCodes: string[];
@@ -44,7 +45,7 @@ export interface ListedEventRow {
 
 const LISTED_EVENTS = `
   SELECT e.event_id AS eventId, e.name, a.description AS areaDescription,
-         e.declared_at AS declaredAt, e.closed_at AS closedAt,
+         e.started_at AS startedAt, e.declared_at AS declaredAt, e.closed_at AS closedAt,
          (SELECT json_group_array(v.village_code) FROM flood_event_area_village v
            WHERE v.event_id = a.event_id AND v.version = a.version) AS villagesJson
     FROM flood_event e
@@ -58,6 +59,12 @@ const listedEvent = ({ villagesJson, ...event }: ListedEventColumns): ListedEven
   ...event,
   villageCodes: JSON.parse(villagesJson) as string[],
 });
+
+export const EVENT_NOT_FOUND = {
+  code: 'EVENT_NOT_FOUND',
+  message: 'There is no such Flood Event',
+  status: 404,
+} as const;
 
 /** The Flood Event of this ID, open or closed. */
 export async function findFloodEvent(

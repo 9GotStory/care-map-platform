@@ -160,6 +160,7 @@ async function callWith(c: Context<AppEnv>, context: AuthorizationContext) {
   if (call === 'subdistrict-names') return contract.subdistrictNames(context);
   if (call === 'raise-items') return contract.raiseDataQualityItems(context, []);
   if (call === 'subdistricts') return contract.subdistricts(context);
+  if (call === 'service-unit-names') return contract.serviceUnitNames(context);
   const query = CALLS[call]?.batched;
   if (!query) throw new Error(`The example Module makes no ${call} call`);
   return query(contract)(context, { personIds: [] });
