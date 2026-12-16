@@ -1,0 +1,156 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
+import { vi } from 'vitest';
+import { App } from '@/App';
+import { Address } from './address';
+
+/**
+ * A Flood Event's list with the API faked at the fetch boundary, for the tests of its
+ * screens. Synthetic Data only (ADR-0018): positions are in open sea.
+ */
+
+export const LIST = '/api/modules/flood/events/e-1/people';
+const SAVE = '/api/modules/flood/events/e-1/evacuation-status';
+
+export const me = (role: string) => ({
+  user: { userId: 'u-flood', displayName: 'สมชาย ทดสอบ' },
+  roles: [role === 'service_unit_staff' ? { role, serviceUnitId: 'SU-SYN-01' } : { role }],
+  permissionSets: [],
+  syntheticDataLabel: true,
+  activatedModules: ['registry', 'flood'],
+});
+export const DHO = me('district_health_office_staff');
+export const UNIT = me('service_unit_staff');
+
+export const EVENT = {
+  eventId: 'e-1',
+  name: 'น้ำท่วมสมมติ ธันวาคม',
+  area: 'ต.สมมติหนึ่ง ทั้งตำบล',
+  // 06:00 in Thailand.
+  startedAt: '2026-12-14T23:00:00.000Z',
+};
+
+/** Someone with everything recorded that can be. */
+export const RECORDED = {
+  handle: 'h-recorded',
+  fullName: 'นางบัวเรียน สมมุติ',
+  age: { years: 82, basis: 'date' },
+  houseNumber: '28/1',
+  village: { code: '99010101', villageNumber: 1, name: 'บ้านสมมติเหนือ' },
+  subdistrictName: 'สมมติหนึ่ง',
+  location: { state: 'verified', latitude: 0.05, longitude: 0.0625, accuracyMeters: 8 },
+  responsibleUnit: { kind: 'unit', serviceUnitId: 'SU-SYN-01', name: 'รพ.สต.สมมติ' },
+  medicalDeviceDependency: { state: 'recorded', devices: ['oxygen_concentrator', 'air_mattress'] },
+  caregiver: { state: 'recorded', primary: { role: 'child', contactNumbers: ['0810000101'] } },
+  eligible: true,
+  enrollment: 'not_enrolled',
+  dwellingAssessment: 'not_assessed',
+  dataQualityReviews: [],
+  priority: { state: 'not_calculable', reasons: ['no_criteria'] },
+  plannedEvacuationLocation: null,
+  evacuationStatus: { status: 'not_contacted', version: 0, recorded: null },
+};
+
+/** Someone about whom nothing more than a registration is recorded. */
+export const BARE = {
+  ...RECORDED,
+  handle: 'h-bare',
+  fullName: 'นายแก้ว สมมุติ',
+  age: null,
+  location: { state: 'none' },
+  responsibleUnit: { kind: 'unassigned' },
+  medicalDeviceDependency: { state: 'not_recorded' },
+  caregiver: { state: 'not_recorded' },
+};
+
+export const listing = (over: object = {}) => ({
+  event: EVENT,
+  people: [RECORDED],
+  page: 1,
+  pageSize: 50,
+  total: 1,
+  dwellingsNotAssessed: 1,
+  evacuationLocations: [
+    {
+      locationId: 'el-temple',
+      name: 'วัดสมมติ',
+      village: { villageNumber: 1, name: 'บ้านสมมติเหนือ', subdistrictName: 'สมมติหนึ่ง' },
+    },
+    { locationId: 'el-school', name: 'โรงเรียนสมมติ', village: null },
+  ],
+  // 10:00 in Thailand.
+  loadedAt: '2026-12-15T03:00:00.000Z',
+  ...over,
+});
+
+export const OPEN_EVENT = {
+  moduleId: 'flood',
+  key: 'e-1',
+  name: EVENT.name,
+  area: EVENT.area,
+  state: 'open',
+  declaredAt: '2026-12-15T01:10:00.000Z',
+  link: '/flood/events/e-1',
+  becomesHome: true,
+};
+
+export type Answer = (url: URL) => Response | Promise<Response>;
+/** The answer to saving an Evacuation Status, by what was sent. */
+export type SaveAnswer = (update: Record<string, unknown>) => Response | Promise<Response>;
+export const failure =
+  (status: number, code: string): Answer =>
+  () =>
+    Response.json({ error: { code, message: 'x' } }, { status });
+export const answerWith =
+  (over: object = {}): Answer =>
+  () =>
+    Response.json(listing(over));
+
+/** Fakes the API, and keeps every address asked for. */
+export function serve(
+  session: unknown,
+  list: Answer,
+  openEvents: unknown[] = [],
+  save?: SaveAnswer,
+) {
+  const asked: string[] = [];
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const url = new URL(
+      input instanceof Request ? input.url : String(input),
+      'https://caremap.test',
+    );
+    asked.push(url.pathname + url.search);
+    if (url.pathname === '/api/me') return Response.json(session);
+    if (url.pathname === '/api/open-events') {
+      return Response.json({ entries: openEvents, incomplete: false });
+    }
+    if (url.pathname === LIST) return list(url);
+    if (save && url.pathname === SAVE && init?.method === 'POST') {
+      return save(JSON.parse(String(init.body)) as Record<string, unknown>);
+    }
+    return Response.json({ error: { code: 'NOT_FOUND', message: 'x' } }, { status: 404 });
+  });
+  return asked;
+}
+
+export function renderAt(path = '/flood/events/e-1') {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={[path]}>
+        <App />
+        <Address />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  return queryClient;
+}
+
+export const rowOf = (name: string) => screen.findByRole('row', { name: new RegExp(name) });
+/** The cell under this column heading, in the row of this person. */
+export async function cellOf(name: string, column: string) {
+  const row = await rowOf(name);
+  const headings = screen.getAllByRole('columnheader').map((heading) => heading.textContent);
+  return within(row).getAllByRole('cell')[headings.indexOf(column)]!;
+}

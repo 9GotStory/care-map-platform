@@ -1,26 +1,67 @@
+import type { EvacuationStatus } from '@shared/schemas/evacuation-status';
+import { focusRing } from '@/components/shell/form-controls';
+import type { ListedPerson } from './flood-queries';
+import { StatusGlyph } from './status-glyph';
+import { stampLine, STATUS_WORD } from './status-labels';
+import { STATUS_COLOUR } from './status-style';
+
+/** The outline that tells each status apart in greyscale (DESIGN.md, Status Stamp). */
+const OUTLINE: Record<EvacuationStatus, string> = {
+  not_contacted: 'rounded-[3px] border-dotted',
+  awaiting: 'rounded-lg border-dashed bg-card',
+  evacuated: 'rounded-lg bg-card shadow-[inset_0_0_0_2px_#fff,inset_0_0_0_3px_rgba(31,90,70,.4)]',
+  staying_in_place: 'rounded-lg bg-card [border-right-style:dotted]',
+  unreachable: 'rounded-lg bg-card',
+};
+
 /**
- * DESIGN.md's Status Stamp in the one state there is until an Evacuation Status can be
- * recorded (#29): not yet contacted, a dotted empty box told by its form before any colour.
- * It records nothing yet, so it is neither a button nor drawn with the edit pencil.
+ * DESIGN.md's Status Stamp: how far one person's evacuation has come, when that took effect
+ * and who recorded it, and the button that records the next.
  */
-export function NotContactedStamp() {
+export function StatusStamp({
+  person: { fullName, evacuationStatus },
+  readAt,
+  onPress,
+}: {
+  person: ListedPerson;
+  /** When the list was read: a status from another day says which. */
+  readAt: string;
+  onPress: () => void;
+}) {
+  const { status } = evacuationStatus;
+  const word = STATUS_WORD[status];
+  const line = stampLine(evacuationStatus, Date.parse(readAt));
   return (
-    <span className="flex min-h-11 w-full items-center gap-2 rounded-[3px] border-[1.5px] border-dotted border-ink px-[9px] py-[5px] leading-[1.3] text-ink sm:w-[188px]">
+    <button
+      type="button"
+      onClick={onPress}
+      aria-haspopup="dialog"
+      aria-label={`อัปเดตสถานะของ ${fullName} (ตอนนี้: ${word} ${line})`}
+      title={line}
+      // Above the row's own link to the person page.
+      className={`group relative z-10 flex min-h-11 w-full cursor-pointer items-center gap-2 border-[1.5px] border-current px-[9px] py-[5px] text-left leading-[1.3] sm:w-[188px] ${STATUS_COLOUR[status]} ${OUTLINE[status]} ${focusRing}`}
+    >
+      <StatusGlyph status={status} />
+      <span className="min-w-0 flex-1">
+        <b className="block font-bold">{word}</b>{' '}
+        <small
+          className={`block truncate text-label font-medium text-mute ${evacuationStatus.recorded ? '' : 'italic'}`}
+        >
+          {line}
+        </small>
+      </span>
       <svg
         aria-hidden="true"
         viewBox="0 0 16 16"
-        className="size-4 shrink-0"
+        className="size-4 shrink-0 text-faint group-hover:text-ink"
         fill="none"
         stroke="currentColor"
-        strokeWidth="1.7"
+        strokeWidth="1.6"
         strokeLinecap="round"
+        strokeLinejoin="round"
       >
-        <rect x="1.8" y="1.8" width="12.4" height="12.4" rx="1.5" strokeDasharray="0.1 2.6" />
+        <path d="M10.5 2.5l3 3L6 13H3v-3z" />
       </svg>
-      <span className="min-w-0">
-        <b className="block font-bold">ยังไม่ได้ติดต่อ</b>{' '}
-        <small className="block text-label font-medium text-mute italic">ยังไม่มีบันทึก</small>
-      </span>
-    </span>
+    </button>
   );
 }

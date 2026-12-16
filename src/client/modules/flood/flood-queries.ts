@@ -1,12 +1,17 @@
 import { FLOOD_MODULE } from '@shared/modules/flood';
 import {
+  statusChangedDetailsSchema,
+  type EvacuationStatusView,
+  type RecordEvacuationStatus,
+} from '@shared/schemas/evacuation-status';
+import {
   overlapDetailsSchema,
   type DeclareFloodEvent,
   type FloodArea,
 } from '@shared/schemas/flood-event';
 import { queryOptions } from '@tanstack/react-query';
 import type { InferResponseType } from 'hono/client';
-import { floodEventListClient, floodEventsClient, okBody } from '@/lib/api';
+import { evacuationStatusClient, floodEventListClient, floodEventsClient, okBody } from '@/lib/api';
 
 export type FloodEvents = InferResponseType<typeof floodEventsClient.index.$get, 200>;
 export type FloodEvent = FloodEvents['open'][number];
@@ -17,6 +22,8 @@ export class FloodError extends Error {
     readonly code: string | undefined,
     /** The open events in the way, when the area overlaps them. */
     readonly overlapping: readonly string[] = [],
+    /** The newer Evacuation Status, when the one an update was made on has changed. */
+    readonly newerStatus?: EvacuationStatusView,
   ) {
     super(code ?? 'UNKNOWN');
   }
@@ -24,7 +31,12 @@ export class FloodError extends Error {
 
 function floodError(code: string | undefined, details?: unknown) {
   const overlap = overlapDetailsSchema.safeParse(details);
-  return new FloodError(code, overlap.success ? overlap.data.events : []);
+  const changed = statusChangedDetailsSchema.safeParse(details);
+  return new FloodError(
+    code,
+    overlap.success ? overlap.data.events : [],
+    changed.success ? changed.data.current : undefined,
+  );
 }
 
 /** The Flood Events as the server lists them, and whether this account may declare one. */
@@ -78,3 +90,21 @@ export const eventListQueryOptions = (eventId: string, page: number) =>
         floodError,
       ),
   });
+
+/** The answer to a saved status: how the person stands now, and whether by this record. */
+export type RecordedStatus = InferResponseType<
+  (typeof evacuationStatusClient)[':eventId']['evacuation-status']['$post'],
+  201
+>;
+
+/** A save with no answer after this long is told as one, rather than waited for in a dead spot. */
+const SAVE_TIMEOUT_MS = 20_000;
+
+export const recordEvacuationStatus = async (eventId: string, update: RecordEvacuationStatus) =>
+  okBody(
+    await evacuationStatusClient[':eventId']['evacuation-status'].$post(
+      { param: { eventId }, json: update },
+      { init: { signal: AbortSignal.timeout(SAVE_TIMEOUT_MS) } },
+    ),
+    floodError,
+  );

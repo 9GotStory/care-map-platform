@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { AgeText } from '@/components/shell/age-text';
 import { DataQualityTag, NotRecorded } from '@/components/shell/data-quality-tag';
@@ -10,7 +10,7 @@ import { CAREGIVER_ROLE_LABEL, MEDICAL_DEVICE_LABEL } from '@/lib/person-labels'
 import { LIST_COLUMNS } from './flood-labels';
 import { wayBackState, type WayBack } from '@/lib/way-back';
 import type { ListedPerson } from './flood-queries';
-import { NotContactedStamp } from './status-stamp';
+import { StatusStamp } from './status-stamp';
 
 const PRIORITY_GAP: Record<ListedPerson['priority']['reasons'][number], string> = {
   no_criteria: 'ยังไม่มีเกณฑ์',
@@ -24,9 +24,17 @@ export function EventListRow({
   person,
   showsUnit,
   wayBack,
+  readAt,
+  saved,
+  onUpdate,
 }: {
   person: ListedPerson;
   showsUnit: boolean;
+  readAt: string;
+  /** What the save just made of their status did. */
+  saved: string | undefined;
+  /** The stamp was pressed: their status is to be recorded. */
+  onUpdate: (person: ListedPerson) => void;
   /** Where the person page leads back to. */
   wayBack: WayBack;
 }) {
@@ -57,9 +65,26 @@ export function EventListRow({
         <NotRecorded>จุดอพยพยังไม่บันทึก</NotRecorded>
       </LabelledCell>
       <td className={cellClass}>
-        <NotContactedStamp />
+        <StatusStamp person={person} readAt={readAt} onPress={() => onUpdate(person)} />
+        {saved && <SavedStatusNotice>{saved}</SavedStatusNotice>}
       </td>
     </tr>
+  );
+}
+
+/** What the save did, beside the stamp it changed. The keyboard is on the stamp, so this only comes into view. */
+function SavedStatusNotice({ children }: { children: string }) {
+  const notice = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    notice.current?.scrollIntoView({ block: 'nearest' });
+  }, [children]);
+  return (
+    <p
+      ref={notice}
+      className="mt-1.5 scroll-my-4 rounded-lg border-[1.5px] border-ok bg-ok-tint px-2.5 py-1.5 text-sm text-pretty text-ok-ink sm:w-[188px]"
+    >
+      {children}
+    </p>
   );
 }
 

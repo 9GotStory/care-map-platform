@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useRef, type Ref } from 'react';
+import { useEffect, useId, useRef, useState, type Ref } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { DataQualityTag, NotRecorded } from '@/components/shell/data-quality-tag';
 import { focusRing, linkClass, secondaryButtonClass } from '@/components/shell/form-controls';
@@ -14,9 +14,18 @@ import { useDocumentTitle } from '@/lib/use-document-title';
 import { usePageInAddress } from '@/lib/use-page-in-address';
 import type { WayBack } from '@/lib/way-back';
 import { FLOOD_SECTION_PATH } from '@shared/modules/flood';
+import type { EvacuationStatusView } from '@shared/schemas/evacuation-status';
 import { EventListRow } from './event-list-row';
 import { LIST_COLUMNS, LIST_REFUSAL } from './flood-labels';
-import { eventListKey, eventListQueryOptions, type EventListPage } from './flood-queries';
+import {
+  eventListKey,
+  eventListQueryOptions,
+  type EventListPage,
+  type ListedPerson,
+  type RecordedStatus,
+} from './flood-queries';
+import { savedText } from './status-labels';
+import { UpdatePanel } from './update-panel';
 
 const countFormat = new Intl.NumberFormat('th-TH');
 
@@ -30,6 +39,13 @@ export function FloodEventPage() {
 export const EventListHome = ({ eventId }: { eventId: string }) => (
   <EventList key={eventId} eventId={eventId} atHome />
 );
+
+/** The last status saved from this list, said beside the stamp it changed. */
+interface SavedStatus {
+  handle: string;
+  fullName: string;
+  text: string;
+}
 
 /** A unit's own people in the event's area, or everyone there for the district (Spec #2 stories 13–25). */
 function EventList({ eventId, atHome = false }: { eventId: string; atHome?: boolean }) {
@@ -68,6 +84,47 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
     turning.current = true;
     setPage(next);
   };
+
+  const [updating, setUpdating] = useState<ListedPerson>();
+  const [saved, setSaved] = useState<SavedStatus>();
+  const openUpdate = (person: ListedPerson) => {
+    setSaved(undefined);
+    setUpdating(person);
+  };
+  const showStatus = ({ handle }: ListedPerson, current: EvacuationStatusView) => {
+    const queryKey = eventListKey(eventId);
+    // A read still on its way may hold the status from before this one.
+    void queryClient.cancelQueries({ queryKey });
+    let shown = false;
+    queryClient.setQueriesData<EventListPage>({ queryKey }, (read) => {
+      if (!read?.people.some((row) => row.handle === handle)) return read;
+      shown = true;
+      const people = read.people.map((row) =>
+        row.handle === handle ? { ...row, evacuationStatus: current } : row,
+      );
+      return { ...read, people };
+    });
+    // Read anew while the panel was open, the list has new handles and no row to change.
+    if (!shown) void queryClient.invalidateQueries({ queryKey });
+  };
+  const onSaved = (person: ListedPerson, text: string, { current }: RecordedStatus) => {
+    showStatus(person, current);
+    setSaved({ handle: person.handle, fullName: person.fullName, text });
+    setUpdating(undefined);
+  };
+  const onNewer = (person: ListedPerson, evacuationStatus: EvacuationStatusView) => {
+    showStatus(person, evacuationStatus);
+    setUpdating({ ...person, evacuationStatus });
+  };
+  // Whoever closes the panel goes on from its stamp, or from the list if that row was read anew.
+  const open = updating !== undefined;
+  useEffect(() => {
+    if (!open) return;
+    const list = table.current;
+    return () => {
+      if (document.activeElement === document.body) list?.focus({ preventScroll: true });
+    };
+  }, [open]);
 
   // Once refused, not even the event's name stays.
   const event = refused ? undefined : list.data?.event;
@@ -115,13 +172,32 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
                   people={read.people}
                   showsUnit={showsUnit}
                   wayBack={{ path: pathname + search, label: 'รายชื่อในเหตุการณ์น้ำท่วม' }}
+                  readAt={read.loadedAt}
+                  saved={saved}
+                  onUpdate={openUpdate}
                 />
                 <Pages read={read} turning={list.isPlaceholderData} turnTo={turnTo} />
               </>
             )}
+            {updating && (
+              <UpdatePanel
+                event={read.event}
+                locations={read.evacuationLocations}
+                person={updating}
+                readAt={read.loadedAt}
+                onSaved={(update, answer) =>
+                  onSaved(updating, savedText(update, answer, Date.parse(read.loadedAt)), answer)
+                }
+                onNewer={(status) => onNewer(updating, status)}
+                onClose={() => setUpdating(undefined)}
+              />
+            )}
           </>
         )}
       </RereadPage>
+      <p role="status" className="sr-only">
+        {saved && !refused && `${saved.fullName} ${saved.text}`}
+      </p>
       {list.isError && !list.data && !refused && page > 1 && toFirstPage}
       {(code === 'EVENT_CLOSED' || code === 'EVENT_NOT_FOUND') && (
         <Link to={FLOOD_SECTION_PATH} className={`inline-flex min-h-11 items-center ${linkClass}`}>
@@ -211,11 +287,17 @@ function PeopleTable({
   people,
   showsUnit,
   wayBack,
+  readAt,
+  saved,
+  onUpdate,
 }: {
   ref: Ref<HTMLTableElement>;
   people: EventListPage['people'];
   showsUnit: boolean;
   wayBack: WayBack;
+  readAt: string;
+  saved: SavedStatus | undefined;
+  onUpdate: (person: ListedPerson) => void;
 }) {
   return (
     <table
@@ -244,6 +326,9 @@ function PeopleTable({
             person={person}
             showsUnit={showsUnit}
             wayBack={wayBack}
+            readAt={readAt}
+            saved={saved?.handle === person.handle ? saved.text : undefined}
+            onUpdate={onUpdate}
           />
         ))}
       </tbody>

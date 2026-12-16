@@ -69,6 +69,10 @@ export function thaiDate(calendarDate: string): string {
   );
 }
 
+/** A calendar date as "12 ธ.ค.", where the year goes without saying. */
+export const thaiDayMonth = (calendarDate: string) =>
+  thaiDate(calendarDate).split('\u00a0').slice(0, 2).join('\u00a0');
+
 /** The calendar date (YYYY-MM-DD) in Thailand at a moment in milliseconds, such as now. */
 export function thaiCalendarDateAt(moment: number): string {
   return new Date(moment + THAILAND_OFFSET_MS).toISOString().slice(0, 10);

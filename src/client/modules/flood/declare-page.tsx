@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { FailureMessage } from '@/components/shell/failure-message';
 import { controlClass, primaryButtonClass } from '@/components/shell/form-controls';
-import { DateFields, ErrorSummary, Field, invalidControl } from '@/components/shell/form-fields';
+import { ErrorSummary, Field, invalidControl } from '@/components/shell/form-fields';
 import { LOADING } from '@/components/shell/loading-placeholder';
 import { PageReadState } from '@/components/shell/page-read-state';
 import { pageTitleClass, smallLinkClass } from '@/components/shell/page-style';
@@ -34,6 +34,7 @@ import {
   previewArea,
   type AreaSubdistrict,
 } from './flood-queries';
+import { MomentFields } from './moment-fields';
 import { PreviewCounts } from './preview-counts';
 
 const fieldId = (field: DeclareField) => `declare-${field}`;
@@ -139,41 +140,13 @@ function DeclareForm({ subdistricts }: { subdistricts: readonly AreaSubdistrict[
           />
         )}
       </Field>
-      <div className="flex flex-wrap gap-x-3 gap-y-3">
-        <DateFields
-          id={fieldId('startedOn')}
-          legend={DECLARE_FIELD_LABEL.startedOn}
-          value={draft.startedOn}
-          error={errorOf('startedOn')}
-          onChange={(startedOn) => change({ startedOn })}
-        />
-        {/* Beside the date, level with its fields, which have a second line of labels. */}
-        <div className="sm:pt-6">
-          <Field
-            id={fieldId('startedTime')}
-            label={DECLARE_FIELD_LABEL.startedTime}
-            error={errorOf('startedTime')}
-            narrow
-          >
-            {(control) => (
-              <span className="flex items-center gap-2">
-                <input
-                  {...control}
-                  inputMode="numeric"
-                  autoComplete="off"
-                  maxLength={5}
-                  className={`${controlClass} ${invalidControl} w-20 tabular-nums`}
-                  value={draft.startedTime}
-                  onChange={(event) => change({ startedTime: event.target.value })}
-                />
-                <span aria-hidden="true" className="text-mute">
-                  น.
-                </span>
-              </span>
-            )}
-          </Field>
-        </div>
-      </div>
+      <MomentFields
+        ids={{ on: fieldId('startedOn'), time: fieldId('startedTime') }}
+        labels={{ on: DECLARE_FIELD_LABEL.startedOn, time: DECLARE_FIELD_LABEL.startedTime }}
+        value={draft.started}
+        errors={{ on: errorOf('startedOn'), time: errorOf('startedTime') }}
+        onChange={(started) => change({ started })}
+      />
       <AreaPicker
         id={fieldId('area')}
         subdistricts={subdistricts}

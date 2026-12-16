@@ -42,3 +42,17 @@ export const reasonsFor = (failure: unknown): RefusalReasons =>
         AREA_OVERLAPS: `พื้นที่ทับกับเหตุการณ์ที่เปิดอยู่ ${failure.overlapping.map((name) => `“${name}”`).join(', ')} เอาหมู่บ้านที่ซ้ำออกก่อน`,
       }
     : DECLARE_REFUSAL;
+
+/** Why the server refused a status, by its code. The same code can mean another thing to a list. */
+export const STATUS_REFUSAL: RefusalReasons = {
+  EVENT_NOT_FOUND: 'ไม่พบเหตุการณ์น้ำท่วมนี้',
+  EVENT_CLOSED: 'เหตุการณ์นี้ปิดแล้ว จึงบันทึกสถานะไม่ได้',
+  PERSON_NOT_FOUND: 'ไม่พบคนนี้ในความดูแลของคุณแล้ว โหลดรายชื่อใหม่',
+  PERSON_NOT_ON_LIST: 'คนนี้ไม่อยู่ในรายชื่อของเหตุการณ์แล้ว',
+  EVACUATION_LOCATION_NOT_FOUND: 'จุดอพยพที่เลือกไม่อยู่ในรายการแล้ว',
+  EFFECTIVE_IN_FUTURE: 'เวลาที่กรอกเลยเวลาปัจจุบันของระบบ',
+  EFFECTIVE_BEFORE_START: 'เวลาที่กรอกอยู่ก่อนเหตุการณ์เริ่ม',
+  VALIDATION_ERROR: 'ข้อมูลที่กรอกไม่ถูกต้อง',
+  FORBIDDEN: 'บัญชีนี้ไม่มีสิทธิ์บันทึกสถานะ',
+  MODULE_NOT_ACTIVATED: 'โมดูลน้ำท่วมยังไม่ได้เปิดใช้',
+};

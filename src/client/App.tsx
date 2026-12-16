@@ -21,7 +21,7 @@ import { linkClass, primaryButtonClass } from '@/components/shell/form-controls'
 import { homeRoleOf, type RoleAssignment } from '@shared/schemas/access';
 import { useOpenEvents, type OpenEvents } from '@/features/open-events/queries';
 import { sessionQueryOptions, type Session } from '@/features/session/queries';
-import { SessionEndedError } from '@/lib/api';
+import { SessionEndedError, type SessionEnd } from '@/lib/api';
 import { FRONTEND_MODULES } from '@/modules';
 import { PersonPageSections } from '@/modules/person-page-sections';
 import { activatedManifests, isForRoles, type FrontendModuleManifest } from '@/modules/manifest';
@@ -37,7 +37,11 @@ function useSessionEnd() {
       if (event.type !== 'updated' || event.action.type !== 'error') return;
       const { error } = event.action;
       if (!(error instanceof SessionEndedError)) return;
-      queryClient.setQueryData(sessionQueryOptions.queryKey, error.end);
+      const end: SessionEnd =
+        error.end.kind === 'session-expired' && 'mutation' in event
+          ? { ...error.end, unsaved: true }
+          : error.end;
+      queryClient.setQueryData(sessionQueryOptions.queryKey, end);
       // Nothing read under the ended session is shown again without a fresh, audited read.
       queryClient.removeQueries({
         predicate: (query) => query.queryKey[0] !== sessionQueryOptions.queryKey[0],
@@ -139,6 +143,7 @@ function SessionView({
     case 'session-expired':
       return (
         <Notice title="การเข้าสู่ระบบหมดอายุแล้ว">
+          {session.unsaved && <p className="font-semibold">สิ่งที่เพิ่งกดบันทึกยังไม่ได้บันทึก</p>}
           <p>เข้าสู่ระบบอีกครั้งเพื่อกลับมาที่หน้านี้</p>
           <button
             type="button"
