@@ -1,203 +1,49 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
-import { Pager } from '@/components/shell/pager';
-import { smallLinkClass } from '@/components/shell/page-style';
-import { RereadPage } from '@/components/shell/reread-page';
-import { SavedNotice } from '@/components/shell/saved-notice';
-import { usePageInAddress } from '@/lib/use-page-in-address';
+import { DataQualityTag } from '@/components/shell/data-quality-tag';
+import { itemTypeName } from '@/lib/review-labels';
+import { itemTypeKey } from '@shared/schemas/data-quality';
 import { ItemReview } from './item-review';
-import { ITEM_OUTCOME_WORD } from './item-text';
-import { DWELLINGS_KEY, PEOPLE_KEY, PERSON_KEY } from './people-queries';
-import { useReviewAddress, type ReviewAddress } from './review-address';
-import { ClearFilters, ReviewFilters } from './review-filters';
-import type { Decided } from './review-decision';
-import { ReviewList } from './review-list';
-import {
-  itemAfter,
-  placeQueryOptions,
-  reviewPageQueryOptions,
-  type ReviewPage,
-} from './review-queries';
-import { queueCountsQueryOptions } from './work-queue-queries';
+import { aboutWhom, placeText } from './item-text';
+import { RowLink, RowStanding } from './queue-rows';
+import { useReviewAddress } from './review-address';
+import { reviewLists } from './review-queries';
+import { WorkQueue } from './work-queue';
 
-/** Said when the corrected values still disagree: the count does not drop, and why. */
-const RAISED_AGAIN = 'พิกัดยังไม่ตรงกับตำบล บ้านหลังนี้จึงกลับเข้าคิวเป็นรายการใหม่';
+const WORDS = {
+  list: { open: 'รายการที่รอตัดสิน', resolved: 'รายการที่ตัดสินแล้ว' },
+  unread: 'โหลดรายการทบทวนไม่สำเร็จ',
+  empty: {
+    open: ['ไม่มีรายการที่รอตัดสิน', 'เมื่อพบข้อมูลที่ขัดกัน รายการจะปรากฏที่นี่'],
+    resolved: ['ยังไม่มีรายการที่ตัดสินแล้ว', 'รายการที่ยืนยันหรือแก้ไขแล้วจะปรากฏที่นี่'],
+  },
+} as const;
 
-/**
- * The Data Quality Review queue (Spec #4 stories 2, 5–16; #55): the items to decide, one
- * after another. An open item stands beside the list on a desktop and in its place on a
- * phone; deciding it opens the one that followed it.
- */
+/** The Data Quality Review queue (Spec #4 stories 2, 5–16; #55). */
 export function ReviewQueue() {
   const address = useReviewAddress();
-  const { selected } = address;
-  const [page, setPage] = usePageInAddress({ replace: true });
-  const asked = reviewPageQueryOptions(address.query);
-  const list = useQuery({
-    ...asked,
-    placeholderData: (before, query) =>
-      query?.queryKey[3] === asked.queryKey[3] ? before : undefined,
-  });
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const [saved, setSaved] = useState<{ key: number; text: string } | null>(null);
-
-  const rows = useRef<HTMLUListElement>(null);
-  const listed = list.data?.items.findIndex((item) => item.handle === selected) ?? -1;
-  // Opened from a list read before this one: the server says which row it is.
-  const place = useQuery({
-    ...placeQueryOptions(selected, address.query),
-    enabled: selected !== '' && list.isSuccess && !list.isPlaceholderData && listed === -1,
-  });
-  const placed = place.data?.listed && place.data.page === page ? place.data.index : -1;
-  const position = listed === -1 ? placed : listed;
-  // The row last open: the keyboard returns to it when its item is closed.
-  const cameFrom = useRef<number | null>(null);
-  useEffect(() => {
-    const row = () => rows.current?.querySelectorAll('a')[cameFrom.current ?? position];
-    if (selected !== '') {
-      if (position === -1) return;
-      cameFrom.current = position;
-      // The list scrolls within its own column, and starts where the open row is.
-      const [column, item] = [rows.current?.parentElement, row()?.closest('li')];
-      if (column && item) column.scrollTop = item.offsetTop - column.clientHeight / 3;
-    } else if (cameFrom.current !== null) {
-      if (saved === null) row()?.focus();
-      cameFrom.current = null;
-    }
-  }, [selected, position, saved]);
-
-  /** Opens the item that followed the open one; back to the list when none is left or it cannot be read. */
-  const openNext = async () => {
-    const next = await itemAfter(queryClient, selected, address.query).catch(async () => {
-      await list.refetch();
-      return null;
-    });
-    void navigate(address.addressOf(next?.handle, next?.page), { replace: true });
-  };
-  const onDecided = async ({ outcome, raisedAgain }: Decided, about: string) => {
-    await Promise.all(
-      [queueCountsQueryOptions.queryKey, PEOPLE_KEY, PERSON_KEY, DWELLINGS_KEY].map((queryKey) =>
-        queryClient.invalidateQueries({ queryKey }),
-      ),
-    );
-    await openNext();
-    setSaved({
-      key: Date.now(),
-      text: `${ITEM_OUTCOME_WORD[outcome]}แล้ว: ${about}${raisedAgain ? ` ${RAISED_AGAIN}` : ''}`,
-    });
-  };
-
-  const notice = saved && (
-    <SavedNotice key={saved.key}>
-      <span className="min-w-0 flex-1 text-pretty break-words">{saved.text}</span>
-    </SavedNotice>
-  );
-  const listedButton = useRef<HTMLButtonElement>(null);
-  // The button pressed leaves with the filters, so the keyboard goes to what stays.
-  const clearFilters = () => {
-    address.choose({ type: '', subdistrict: '', village: '', unit: '' });
-    listedButton.current?.focus();
-  };
-  const isOpen = selected !== '';
   return (
-    <div className="space-y-3">
-      <div className={isOpen ? 'max-lg:hidden' : undefined}>
-        <ReviewFilters address={address} listedRef={listedButton} onClear={clearFilters} />
-      </div>
-      <p role="status" className="sr-only">
-        {list.isSuccess && !list.isPlaceholderData && listedText(list.data)}
-      </p>
-      {!isOpen && notice}
-      <div
-        className={
-          isOpen ? 'grid gap-4 lg:grid-cols-[19rem_minmax(0,1fr)] lg:items-start' : undefined
-        }
-      >
-        <div
-          className={`space-y-3 ${
-            isOpen
-              ? 'relative max-lg:hidden lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto'
-              : ''
-          }`}
-        >
-          <RereadPage
-            query={list}
-            title="โหลดรายการทบทวนไม่สำเร็จ"
-            refusals={{ FORBIDDEN: 'บัญชีนี้ไม่มีสิทธิ์ทำงานของ สสอ.' }}
-            outdated={(readAt) => `รายการนี้อ่านเมื่อ ${readAt} อาจมีรายการที่ตัดสินไปแล้ว`}
-          >
-            {({ items, hasMore }) => (
-              <>
-                {items.length === 0 ? (
-                  <NothingListed address={address} onClear={clearFilters} />
-                ) : (
-                  <ReviewList
-                    ref={rows}
-                    items={items}
-                    openIndex={position}
-                    address={address}
-                    onOpen={() => setSaved(null)}
-                  />
-                )}
-                <Pager
-                  page={page}
-                  hasMore={hasMore}
-                  turning={list.isPlaceholderData}
-                  turnTo={setPage}
-                />
-              </>
-            )}
-          </RereadPage>
-        </div>
-        {isOpen && (
-          <div className="min-w-0 space-y-3">
-            <Link
-              to={address.addressOf()}
-              onClick={() => setSaved(null)}
-              className={smallLinkClass}
-            >
-              <span aria-hidden="true">‹&nbsp;</span>กลับไปที่รายการ
-            </Link>
-            {notice}
-            <ItemReview
-              key={selected}
-              handle={selected}
-              path={address.addressOf(selected)}
-              takesFocus={saved === null}
-              onDecided={onDecided}
-              onNext={openNext}
-            />
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-/** How many a choice lists, for whoever does not see the list change. */
-const listedText = ({ items, hasMore }: ReviewPage) =>
-  items.length === 0
-    ? 'ไม่มีรายการในหน้านี้'
-    : `แสดง ${items.length} รายการ${hasMore ? ' และมีหน้าถัดไป' : ''}`;
-
-/** An empty list, said so that a filter never reads as a queue worked through. */
-function NothingListed({ address, onClear }: { address: ReviewAddress; onClear: () => void }) {
-  const { state, page } = address.query;
-  const [what, why] =
-    page > 1
-      ? ['หน้านี้ไม่มีรายการแล้ว', 'กลับไปหน้าก่อนเพื่อดูรายการที่เหลือ']
-      : address.filtered
-        ? ['ไม่มีรายการที่ตรงกับตัวกรอง', 'อาจยังมีรายการอื่นที่ตัวกรองซ่อนไว้']
-        : state === 'open'
-          ? ['ไม่มีรายการที่รอตัดสิน', 'เมื่อพบข้อมูลที่ขัดกัน รายการจะปรากฏที่นี่']
-          : ['ยังไม่มีรายการที่ตัดสินแล้ว', 'รายการที่ยืนยันหรือแก้ไขแล้วจะปรากฏที่นี่'];
-  return (
-    <div className="max-w-xl rounded-xl border border-line bg-card p-6">
-      <p className="font-semibold">{what}</p>
-      <p className="mt-1 text-sm text-mute">{why}</p>
-      {address.filtered && <ClearFilters onClear={onClear} />}
-    </div>
+    <WorkQueue
+      address={address}
+      lists={reviewLists}
+      words={WORDS}
+      row={(item, opening) => {
+        const { subject } = item;
+        return (
+          <>
+            <div className="min-w-0">
+              <RowLink {...opening}>
+                {aboutWhom(subject.kind, subject.firstPerson, subject.othersCount)}
+              </RowLink>
+              <p className="text-sm break-words text-mute">
+                {placeText(subject) ?? <DataQualityTag>ยังไม่บันทึกที่อยู่</DataQualityTag>}
+              </p>
+            </div>
+            <p className="text-sm text-pretty @3xl:text-body">{itemTypeName(itemTypeKey(item))}</p>
+            <RowStanding item={item} />
+          </>
+        );
+      }}
+    >
+      {(opened) => <ItemReview {...opened} />}
+    </WorkQueue>
   );
 }

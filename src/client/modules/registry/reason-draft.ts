@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { WORK_QUEUES_KEY } from './work-queue-queries';
 
-const DRAFTS_KEY = [...WORK_QUEUES_KEY, 'data-quality', 'reason'] as const;
+const DRAFTS_KEY = [...WORK_QUEUES_KEY, 'reason'] as const;
 
 /**
  * The reason typed for an item, kept while another item or a Person's page is looked at.

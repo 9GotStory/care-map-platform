@@ -825,7 +825,7 @@ describe('a Person registered despite a possible duplicate (#1 story 72)', () =>
                 {
                   kind: 'possible_duplicate',
                   opened: { at: '2026-12-16T03:00:00.000Z', by: 'สมศรี ทดสอบ' },
-                  mayBe,
+                  mayBe: mayBe.map((person) => ({ ...person, review: null })),
                   outOfReach,
                 },
               ],

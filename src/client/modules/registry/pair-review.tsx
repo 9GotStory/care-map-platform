@@ -1,0 +1,50 @@
+import { useState } from 'react';
+import { pairQueryOptions, type PairView } from './duplicate-queries';
+import { pairText } from './item-text';
+import { ItemView, ReadItem, Resolution } from './opened-item';
+import { PairComparison } from './pair-comparison';
+import { PairDecision } from './pair-decision';
+import type { OpenedItem } from './work-queue';
+
+/** One pair's resolution view (Spec #4 stories 57, 58; #60): both records, then the decision. */
+export function PairReview(opened: OpenedItem) {
+  return (
+    <ReadItem query={pairQueryOptions(opened.handle)}>
+      {(view, readAgain) => <ReviewedPair {...opened} view={view} readAgain={readAgain} />}
+    </ReadItem>
+  );
+}
+
+function ReviewedPair({
+  handle,
+  path,
+  takesFocus,
+  onDecided,
+  onNext,
+  view,
+  readAgain,
+}: OpenedItem & { view: PairView; readAgain: () => Promise<void> }) {
+  const { item, people } = view;
+  const [overtaken, setOvertaken] = useState(false);
+  const [first, second] = people;
+  const about = pairText(people.map(({ person }) => person));
+  return (
+    <ItemView about={about} asks="อาจซ้ำกัน" item={item} takesFocus={takesFocus}>
+      {first && second && (
+        <PairComparison sides={[first, second]} wayBack={{ path, label: 'คู่ที่อาจซ้ำกัน' }} />
+      )}
+      {item.resolution ? (
+        <Resolution resolution={item.resolution} overtaken={overtaken} onNext={onNext} />
+      ) : (
+        <PairDecision
+          pairHandle={handle}
+          onDecided={() => onDecided(`บันทึกว่าไม่ใช่คนเดียวกันแล้ว: ${about}`)}
+          onOvertaken={async () => {
+            await readAgain();
+            setOvertaken(true);
+          }}
+        />
+      )}
+    </ItemView>
+  );
+}

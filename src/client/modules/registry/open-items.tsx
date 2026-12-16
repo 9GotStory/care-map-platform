@@ -4,7 +4,7 @@ import { itemTypeKey } from '@shared/schemas/data-quality';
 import { DataQualityTag } from '@/components/shell/data-quality-tag';
 import { smallLinkClass } from '@/components/shell/page-style';
 import { reviewFlag } from '@/lib/review-labels';
-import { REVIEW_QUEUE_PATH } from './review-address';
+import { DUPLICATE_QUEUE_PATH, REVIEW_QUEUE_PATH } from './review-address';
 import { FoundPeople } from './found-people';
 import type { PersonView } from './people-queries';
 import { PossibleDuplicateTag } from './possible-duplicate-tag';
@@ -80,7 +80,22 @@ function OpenItemText({ item }: { item: OpenItem }) {
           {item.mayBe.length > 0 && (
             <>
               <p className="text-sm">อาจเป็นคนเดียวกับ</p>{' '}
-              <FoundPeople people={item.mayBe} showsUnit={false} />
+              <FoundPeople
+                people={item.mayBe}
+                showsUnit={false}
+                // Each is a pair of its own to decide; a unit, which decides none, has no way in.
+                action={({ review, fullName }) =>
+                  review !== null && (
+                    <Link
+                      to={`${DUPLICATE_QUEUE_PATH}#${review}`}
+                      aria-label={`เปิดรายการนี้ เทียบกับ ${fullName}`}
+                      className={smallLinkClass}
+                    >
+                      เปิดรายการนี้
+                    </Link>
+                  )
+                }
+              />
             </>
           )}{' '}
           {item.outOfReach && (
