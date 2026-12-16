@@ -1,5 +1,11 @@
 import type { BackendModuleManifest } from '../modules/manifest';
-import { currentStatuses, type ModuleStatusSource } from '../modules/module-status';
+import { carryOut, commandsRaisedBy, reachableObligations } from '../lifecycle/coordinator';
+import { commandOf } from '../lifecycle/lifecycle';
+import {
+  currentStatuses,
+  type KnownOrUnknownStatus,
+  type ModuleStatusSource,
+} from '../modules/module-status';
 import {
   ALREADY_HANDLED,
   dueDeliveries,
@@ -8,6 +14,7 @@ import {
   markDelivered,
   openDeliveries,
   recordFailedAttempt,
+  type CommandOutcome,
   type DueDelivery,
 } from './delivery-repository';
 import type { EventHandler } from './outbox';
@@ -31,31 +38,47 @@ export const MAX_ATTEMPTS = 5;
 const FIRST_BACKOFF_MS = 60_000;
 
 /**
- * One run of the dispatcher (ADR-0013), started by the scheduler: opens a
- * delivery for every subscriber of each new event, then attempts those due.
+ * One run of the dispatcher (ADR-0013), started by the scheduler: opens a delivery for
+ * every subscriber of each new event, issues the Lifecycle Commands it raises to every
+ * Module concerned (the Lifecycle Coordinator's part, #21), then attempts those due.
  */
 export async function dispatchDue(context: DispatchContext): Promise<void> {
-  await fanOut(context);
-  const { db, now } = context;
-  const at = new Date(now()).toISOString();
-  // Deliveries to a Module that is not Activated stay as they are, unattempted, until it is.
+  const { db, modules, now } = context;
   const statuses = await currentStatuses(
     context.statuses,
     db,
-    context.modules.map((manifest) => manifest.moduleId),
+    modules.map((manifest) => manifest.moduleId),
   );
-  const activated = [...statuses].filter(([, status]) => status === 'activated').map(([id]) => id);
-  if (activated.length === 0) return;
-  const due = await dueDeliveries(db, { at, subscribers: activated, limit: BATCH_LIMIT });
+  await fanOut(context, statuses);
+  const at = new Date(now()).toISOString();
+  const due = await dueDeliveries(db, {
+    at,
+    recipients: {
+      // Deliveries to a Module that is not Activated stay as they are, unattempted, until it is.
+      events: [...statuses].filter(([, status]) => status === 'activated').map(([id]) => id),
+      commands: reachableObligations(modules, statuses),
+    },
+    limit: BATCH_LIMIT,
+  });
   for (const delivery of due) {
-    const handler = handlerFor(context.modules, delivery.key.subscriber, delivery.event.eventType);
-    if (!handler) {
-      // Its Module no longer subscribes: no retry can help, so it goes to review at once.
-      await failAttempt(db, delivery, 'NO_SUBSCRIPTION', now(), { final: true });
-      continue;
-    }
     try {
-      await deliver(db, delivery, handler, at);
+      const command = commandOf(delivery.event.eventType);
+      if (command) {
+        const { effect, outcome } = await carryOut(
+          modules,
+          { command, moduleId: delivery.key.subscriber, event: delivery.event },
+          { db },
+        );
+        await deliver(db, delivery, effect, at, outcome);
+        continue;
+      }
+      const handler = handlerFor(modules, delivery.key.subscriber, delivery.event.eventType);
+      if (!handler) {
+        // Its Module no longer subscribes: no retry can help, so it goes to review at once.
+        await failAttempt(db, delivery, 'NO_SUBSCRIPTION', now(), { final: true });
+        continue;
+      }
+      await deliver(db, delivery, await handler(delivery.event, { db }), at, null);
     } catch (error) {
       // A failed attempt stays with this delivery: the change that raised the
       // event and every other delivery are untouched (BEH-012).
@@ -98,7 +121,10 @@ function handlerFor(
     ?.eventSubscriptions.find((subscription) => subscription.eventType === eventType)?.handle;
 }
 
-async function fanOut({ db, modules, now }: DispatchContext): Promise<void> {
+async function fanOut(
+  { db, modules, now }: DispatchContext,
+  statuses: ReadonlyMap<string, KnownOrUnknownStatus>,
+): Promise<void> {
   const at = new Date(now()).toISOString();
   for (const event of await eventsToFanOut(db, BATCH_LIMIT)) {
     const subscribers = modules
@@ -108,7 +134,8 @@ async function fanOut({ db, modules, now }: DispatchContext): Promise<void> {
         ),
       )
       .map((manifest) => manifest.moduleId);
-    await openDeliveries(db, event.eventId, subscribers, at);
+    const commands = commandsRaisedBy(event.eventType, modules, statuses);
+    await openDeliveries(db, event.eventId, subscribers, commands, at);
   }
 }
 
@@ -116,15 +143,15 @@ async function fanOut({ db, modules, now }: DispatchContext): Promise<void> {
 async function deliver(
   db: D1Database,
   delivery: DueDelivery,
-  handler: EventHandler,
+  effect: readonly D1PreparedStatement[],
   at: string,
+  outcome: CommandOutcome | null,
 ): Promise<void> {
-  const effect = await handler(delivery.event, { db });
   await db
     .batch([
       idempotencyRecord(db, delivery.key, at),
       ...effect,
-      markDelivered(db, delivery.key, at),
+      markDelivered(db, delivery.key, at, outcome),
     ])
     .catch((error: unknown) => {
       // Another run handled it first: the effect is not written again, and it stays delivered.

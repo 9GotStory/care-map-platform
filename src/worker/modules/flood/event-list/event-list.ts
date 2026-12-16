@@ -225,7 +225,12 @@ export async function rowsOf(reader: ListReader, eventId: string, members: reado
         fullName: summary.fullName,
         age: summary.age,
         houseNumber: dwelling.houseNumber,
-        village: summary.village,
+        // Of the Dwelling that put them on the list, which a summary may have none of.
+        village: {
+          code: dwelling.villageCode,
+          villageNumber: dwelling.villageNumber,
+          name: dwelling.villageName,
+        },
         subdistrictName: dwelling.subdistrictName,
         location,
         responsibleUnit,

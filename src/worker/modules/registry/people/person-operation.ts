@@ -3,7 +3,7 @@ import { REGISTRY_MODULE } from '@shared/modules/registry';
 import type { AuditedAction } from '../../../platform/audit/audit-log';
 import type { AppEnv } from '../../../platform/http/app-env';
 import { refuse, type Refusal } from '../../../platform/http/refusal';
-import { commitChange } from '../../../platform/transactions';
+import { commitChange, type ExpectedRefusal } from '../../../platform/transactions';
 import { effectiveTimeOn, thaiDateOf, todayInThailand } from '../../../platform/thai-calendar';
 import { latestNoneFact, noneFactStatement, type NoneSubject } from './fact-repository';
 import { findPerson, type PersonRow } from './person-repository';
@@ -29,6 +29,28 @@ export const FUTURE_DATE: Refusal = {
   code: 'FUTURE_DATE',
   message: 'Nothing is recorded as happening after today',
   status: 422,
+};
+
+/**
+ * What the Audit Log holds when a Person's status refuses something: only that it did. A
+ * refusal never tells a reader of the log what the status is (BEH-050).
+ */
+export const STATUS_FORBIDS = 'STATUS_FORBIDS';
+
+/** Nothing begins for a Person whose death is confirmed (BEH-014, BEH-015). */
+export const PERSON_DECEASED = {
+  code: 'PERSON_DECEASED',
+  message: 'The Person is Deceased',
+  status: 409,
+  auditedAs: STATUS_FORBIDS,
+} as const;
+
+/** The death was confirmed while something that cannot begin after it was being saved. */
+export const DECEASED_MEANWHILE: ExpectedRefusal = {
+  matches: /nothing begins for a deceased person/,
+  code: PERSON_DECEASED.code,
+  message: PERSON_DECEASED.message,
+  auditedAs: PERSON_DECEASED.auditedAs,
 };
 
 /** A fact already stated, until something ends or withdraws it. */
@@ -83,6 +105,16 @@ export async function personOf(
   const personId = await c.var.handles.resolve('person', c.req.param('handle') ?? '');
   const row = personId ? await findPerson(c.env.DB, personId, c.var.organizationScope) : null;
   return row ? { row } : { refusal: { ...PERSON_NOT_FOUND, target: personId } };
+}
+
+/** The same Person, for something a death rules out: refused once theirs is confirmed. */
+export async function livingPersonOf(
+  c: Context<AppEnv>,
+): Promise<{ row: PersonRow } | { refusal: Refusal }> {
+  const person = await personOf(c);
+  return 'row' in person && person.row.vitalStatus === 'deceased'
+    ? { refusal: { ...PERSON_DECEASED, target: person.row.personId } }
+    : person;
 }
 
 /** The day a change took effect: today when left out; never after today (#1 story 111). */

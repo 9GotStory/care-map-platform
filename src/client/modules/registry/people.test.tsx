@@ -668,6 +668,22 @@ describe('a Dwelling location (#17)', () => {
     expect(within(rows[1]!).queryByText('ไม่มีพิกัด')).toBeNull();
   });
 
+  it('keeps a Person with no Residence in the list, with their place marked as not recorded (#21)', async () => {
+    serve(UNIT_STAFF_ME, (call) =>
+      call.path === '/api/modules/registry/people'
+        ? Response.json({
+            ...PAGE_ONE,
+            people: [{ ...PAGE_ONE.people[0], village: null, location: 'none' }],
+          })
+        : undefined,
+    );
+    renderAt('/people');
+
+    const rows = within(await screen.findByRole('table')).getAllByRole('row');
+    expect(within(rows[1]!).getByText('ยังไม่บันทึกที่อยู่')).toBeVisible();
+    expect(within(rows[1]!).queryByText('ไม่มีพิกัด')).toBeNull();
+  });
+
   it('flags a Person whose data waits for the office in the list, and nobody else (Spec #4 story 46)', async () => {
     serve(UNIT_STAFF_ME);
     renderAt('/people');

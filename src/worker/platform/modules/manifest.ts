@@ -2,6 +2,7 @@ import type { DataQualityItemType } from '@shared/schemas/data-quality';
 import type { Hono } from 'hono';
 import type { ModulePermissions } from '../authorization/authorization';
 import type { AppEnv } from '../http/app-env';
+import type { LifecycleCause, LifecycleHandler } from '../lifecycle/lifecycle';
 import type { EventSubscription } from '../outbox/outbox';
 import type { OpenEvent, OpenEventSource } from './open-events';
 import type { PublicContractOffer } from './public-contract';
@@ -27,9 +28,6 @@ export interface PendingReview {
   pending: string;
 }
 
-/** The Lifecycle Commands a Module may declare a handler for (ADR-0013, ADR-0015). */
-export type LifecycleCommandType = 'end-active-enrollments' | 'data-disposition';
-
 /**
  * A Module's backend Module Manifest (ADR-0015): a declaration only, with no
  * business logic, secrets or personal data. It agrees with the frontend
@@ -51,8 +49,10 @@ export interface BackendModuleManifest {
   permissions: ModulePermissions;
   /** The Domain Event types it listens to, each with its handler; delivered by the outbox. */
   eventSubscriptions: readonly EventSubscription[];
-  /** The Lifecycle Commands it handles; delivered by the Lifecycle Coordinator (#21). */
-  lifecycleHandlers: readonly LifecycleCommandType[];
+  /** The Lifecycle Commands it handles, each with its handler; sent by the Lifecycle Coordinator (#21). */
+  lifecycleHandlers: readonly LifecycleHandler[];
+  /** Its Domain Events that put every Module concerned under a Lifecycle Command (ADR-0013). */
+  lifecycleCauses?: readonly LifecycleCause[];
   /** The Data Quality Review item types it raises, each with its version (ADR-0015, #55). */
   dataQualityItemTypes?: readonly DataQualityItemType[];
   /** Run by the scheduler port, and only while the Module is Activated (BEH-008). */

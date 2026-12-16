@@ -61,6 +61,15 @@ export function inScope(scope: OrganizationScope): Condition {
 export const latest = (table: string, alias: string, key = 'person_id') =>
   `${alias}.version = (SELECT MAX(version) FROM ${table} WHERE ${key} = ${alias}.${key})`;
 
+/**
+ * The Residence row `alias` is the one the Person lives at now: their latest, unless it
+ * ended with no other beginning, as a confirmed death ends it (#21).
+ */
+export const residenceInEffect = (alias: string) =>
+  `${latest('registry_residence_version', alias)}
+   AND NOT EXISTS (SELECT 1 FROM registry_residence_end ended
+                    WHERE ended.person_id = ${alias}.person_id AND ended.version = ${alias}.version)`;
+
 /** The current Care Responsibility `c` of the Person `p`: the Organization Scope is applied on it. */
 const CURRENT_RESPONSIBILITY = `
   JOIN registry_care_responsibility_version c
@@ -102,7 +111,7 @@ export const dwellingOfResidence = (residence: string) =>
  */
 export const PRIMARY_DWELLING = `
   JOIN registry_residence_version res
-    ON res.person_id = p.person_id AND ${latest('registry_residence_version', 'res')}
+    ON res.person_id = p.person_id AND ${residenceInEffect('res')}
   JOIN registry_dwelling_address_version a
     ON a.dwelling_id = ${dwellingOfResidence('res')}
    AND ${latest('registry_dwelling_address_version', 'a', 'dwelling_id')}
@@ -110,13 +119,10 @@ export const PRIMARY_DWELLING = `
   JOIN registry_village_version vv
     ON vv.code = a.village_code AND ${latest('registry_village_version', 'vv', 'code')}`;
 
-/**
- * Where the Person `p` lives now, if anywhere: their Dwelling's address `a`, its village
- * `vi` and its subdistrict `sv`.
- */
-export const VILLAGE_IF_ANY = `
+/** The Person `p`'s Residence `res` that meets a condition, if any: its address `a`, village `vi` and subdistrict `sv`. */
+const villageOfResidence = (condition: string) => `
   LEFT JOIN registry_residence_version res
-    ON res.person_id = p.person_id AND ${latest('registry_residence_version', 'res')}
+    ON res.person_id = p.person_id AND ${condition}
   LEFT JOIN registry_dwelling_address_version a
     ON a.dwelling_id = ${dwellingOfResidence('res')}
    AND ${latest('registry_dwelling_address_version', 'a', 'dwelling_id')}
@@ -125,6 +131,18 @@ export const VILLAGE_IF_ANY = `
     ON vv.code = vi.code AND ${latest('registry_village_version', 'vv', 'code')}
   LEFT JOIN registry_subdistrict_version sv
     ON sv.code = vi.subdistrict_code AND ${latest('registry_subdistrict_version', 'sv', 'code')}`;
+
+/**
+ * Where the Person `p` lives now, if anywhere: their Dwelling's address `a`, its village
+ * `vi` and its subdistrict `sv`.
+ */
+export const VILLAGE_IF_ANY = villageOfResidence(residenceInEffect('res'));
+
+/**
+ * The same of where the Person `p` lives or last lived: to tell who someone is, one who
+ * died included (#14), never to say where they are.
+ */
+export const LAST_VILLAGE_IF_ANY = villageOfResidence(latest('registry_residence_version', 'res'));
 
 /** The names a Dwelling's latest address `a` is shown with: its village and subdistrict. */
 export const ADDRESS_NAMES = `
@@ -217,7 +235,7 @@ export async function findPersons(
 /** The Person `p`'s current Residence `home`, if they have one. */
 export const CURRENT_HOME = `
   LEFT JOIN registry_residence_version home
-    ON home.person_id = p.person_id AND ${latest('registry_residence_version', 'home')}`;
+    ON home.person_id = p.person_id AND ${residenceInEffect('home')}`;
 
 /** When a fact was recorded, and by whose User ID. */
 export interface RecordedRow {
@@ -273,7 +291,7 @@ export async function personDetails(db: D1Database, personId: string): Promise<P
              ON a.dwelling_id = ${dwellingOfResidence('res')}
             AND ${latest('registry_dwelling_address_version', 'a', 'dwelling_id')}
            ${ADDRESS_NAMES}
-          WHERE res.person_id = ? AND ${latest('registry_residence_version', 'res')}`,
+          WHERE res.person_id = ? AND ${residenceInEffect('res')}`,
       )
       .bind(personId),
     db
@@ -307,28 +325,33 @@ export async function personDetails(db: D1Database, personId: string): Promise<P
   };
 }
 
-/** A Person's current Residence: which version, at which Dwelling, since when. */
-export interface CurrentResidence {
+/** A Person's Residence: which version, at which Dwelling, since when, and until when if it ended. */
+export interface LastResidence {
   version: number;
   dwellingId: string;
   effectiveFrom: string;
+  endedFrom: string | null;
 }
 
-export async function currentResidence(
+/** The Residence the Person lives at, or lived at last. */
+export async function lastResidence(
   db: D1Database,
   personId: string,
-): Promise<CurrentResidence | null> {
+): Promise<LastResidence | null> {
   return db
     .prepare(
-      `SELECT res.version, ${dwellingOfResidence('res')} AS dwellingId, res.effective_from AS effectiveFrom
+      `SELECT res.version, ${dwellingOfResidence('res')} AS dwellingId,
+              res.effective_from AS effectiveFrom, ended.effective_from AS endedFrom
          FROM registry_residence_version res
+         LEFT JOIN registry_residence_end ended
+           ON ended.person_id = res.person_id AND ended.version = res.version
         WHERE res.person_id = ? AND ${latest('registry_residence_version', 'res')}`,
     )
     .bind(personId)
-    .first<CurrentResidence>();
+    .first<LastResidence>();
 }
 
-/** A row of a people list: who, born when, and the village of their Primary Residence. */
+/** A row of a people list: who, born when, and the village of their Primary Residence, if any. */
 export interface ListedPersonRow {
   personId: string;
   fullName: string;
@@ -338,16 +361,18 @@ export interface ListedPersonRow {
   recordedAgeAsOf: string | null;
   serviceUnitId: string | null;
   serviceUnitName: string | null;
-  villageCode: string;
-  villageNumber: number;
-  villageName: string;
-  locationState: LocationState;
+  villageCode: string | null;
+  villageNumber: number | null;
+  villageName: string | null;
+  subdistrictCode: string | null;
+  subdistrictName: string | null;
+  locationState: LocationState | null;
 }
 
 /**
  * One page of the Active, not Deceased Persons in scope (Spec #1, People list),
- * in one query with the scope inside it, by name. One more row than the page is
- * read to tell whether another page follows.
+ * in one query with the scope inside it, by name; one with no Residence is listed too, with
+ * no village. One more row than the page is read to tell whether another page follows.
  */
 export async function listPeople(
   db: D1Database,
@@ -362,8 +387,9 @@ export async function listPeople(
               ra.age_years AS recordedAgeYears, ra.as_of AS recordedAgeAsOf,
               c.primary_service_unit_id AS serviceUnitId, u.name AS serviceUnitName,
               a.village_code AS villageCode, vi.village_number AS villageNumber,
-              vv.name AS villageName, a.location_state AS locationState
-         FROM registry_person p ${CURRENT_FACTS} ${PRIMARY_DWELLING}
+              vv.name AS villageName, vi.subdistrict_code AS subdistrictCode,
+              sv.name AS subdistrictName, a.location_state AS locationState
+         FROM registry_person p ${CURRENT_FACTS} ${VILLAGE_IF_ANY}
         WHERE ${LIVES_THERE_NOW} AND ${condition.sql}
         ORDER BY i.full_name, p.person_id
         LIMIT ? OFFSET ?`,
@@ -747,9 +773,11 @@ export interface SummaryRow extends DeviceDependencyRow {
   birthDate: string | null;
   recordedAgeYears: number | null;
   recordedAgeAsOf: string | null;
-  villageCode: string;
-  villageNumber: number;
-  villageName: string;
+  villageCode: string | null;
+  villageNumber: number | null;
+  villageName: string | null;
+  subdistrictCode: string | null;
+  subdistrictName: string | null;
   totalScore: number | null;
   criteriaVersion: string | null;
   carriedOutOn: string | null;
@@ -775,12 +803,13 @@ export async function summariesOf(
               i.birth_date_precision AS birthDatePrecision, i.birth_date AS birthDate,
               ra.age_years AS recordedAgeYears, ra.as_of AS recordedAgeAsOf,
               a.village_code AS villageCode, vi.village_number AS villageNumber,
-              vv.name AS villageName,
+              vv.name AS villageName, vi.subdistrict_code AS subdistrictCode,
+              sv.name AS subdistrictName,
               ca.total_score AS totalScore, ca.criteria_version AS criteriaVersion,
               ca.carried_out_on AS carriedOutOn,
               r.status AS registrationStatus, v.status AS vitalStatus,
               ${DEVICE_COLUMNS}
-         FROM registry_person p ${CURRENT_FACTS} ${PRIMARY_DWELLING}
+         FROM registry_person p ${CURRENT_FACTS} ${VILLAGE_IF_ANY}
          LEFT JOIN registry_adl_assessment ca
            ON ca.assessment_id = ${currentAssessmentIdOf('p.person_id')}
         WHERE ${batch.sql}`,

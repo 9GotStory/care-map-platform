@@ -73,8 +73,8 @@ export interface PersonSummary extends MaybeAlias {
   fullName: string;
   /** As of today, and what it rests on; null when neither a birth date nor an age is known. */
   age: Age | null;
-  /** The village of the Primary Residence. */
-  village: { code: string; villageNumber: number; name: string };
+  /** The village of the Primary Residence; null while no Residence is in effect (#21). */
+  village: { code: string; villageNumber: number; name: string } | null;
   /**
    * From the Current Assessment: Not Assessed, Assessment Unknown, or the Dependency
    * Level, provisional while its criteria are (OI-24). Never one passed off as another.

@@ -32,19 +32,27 @@ import { possibleDuplicateStatement } from '../work-items/work-item-repository';
 import { adlRoutes } from './adl-routes';
 import { careNetworkRoutes } from './care-network-routes';
 import { contactNumberRoutes } from './contact-number-routes';
+import { deathCorrectionRoutes } from './death-correction-routes';
+import { deathRoutes } from './death-routes';
 import { deviceRoutes } from './device-routes';
 import { createdDwellingStatements, settleDwelling } from './dwelling-choice';
 import { ageFrom } from './person-age';
-import { PERSON_NOT_FOUND, registryAction } from './person-operation';
+import {
+  DECEASED_MEANWHILE,
+  livingPersonOf,
+  PERSON_NOT_FOUND,
+  registryAction,
+} from './person-operation';
 import { personPageOf } from './person-page';
 import {
-  currentResidence,
   findPerson,
+  lastResidence,
   listPeople,
   registrationStatements,
   residenceStatement,
   responsibleUnitOf,
 } from './person-repository';
+import { whereFrom } from '../work-queues/queue-row';
 import { transferRoutes } from './transfer-routes';
 
 /** How many Persons one page of a people list holds. */
@@ -268,13 +276,10 @@ export const personRoutes = new Hono<AppEnv>()
           fullName: row.fullName,
           age: ageFrom(row, now),
           responsibleUnit: responsibleUnitOf(row),
-          village: {
-            code: row.villageCode,
-            villageNumber: row.villageNumber,
-            name: row.villageName,
-          },
+          // Null for someone with no Residence, as one whose mistaken death was corrected (#21).
+          village: whereFrom(row).village,
           // A Dwelling with no location stays in the list, marked (#1 story 70).
-          location: row.locationState,
+          location: row.locationState ?? 'none',
           // What about them waits for the office to review, flagged and never hidden (#55).
           dataQualityReviews: (reviews.get(row.personId) ?? []).map(itemTypeKey),
           // Registered despite a possible duplicate, until the office decides (#14).
@@ -312,11 +317,14 @@ export const personRoutes = new Hono<AppEnv>()
     checkedBody(relocationSchema, ACTION.relocate),
     zValidator('json', relocationSchema),
     async (c) => {
-      const personId = await c.var.handles.resolve('person', c.req.param('handle'));
-      const row = personId ? await findPerson(c.env.DB, personId, c.var.organizationScope) : null;
-      if (!row) return refuse(c, ACTION.relocate, { ...PERSON_NOT_FOUND, target: personId });
-      const residence = await currentResidence(c.env.DB, row.personId);
-      if (!residence) return refuse(c, ACTION.relocate, { ...PERSON_NOT_FOUND, target: personId });
+      const person = await livingPersonOf(c);
+      if ('refusal' in person) return refuse(c, ACTION.relocate, person.refusal);
+      const { row } = person;
+      // The one it follows: where they live now, or the last one a mistaken death ended (#21).
+      const residence = await lastResidence(c.env.DB, row.personId);
+      if (!residence) {
+        return refuse(c, ACTION.relocate, { ...PERSON_NOT_FOUND, target: row.personId });
+      }
       const relocation = c.req.valid('json');
       const now = c.var.now();
       if (relocation.effectiveDate > todayInThailand(now)) {
@@ -327,7 +335,7 @@ export const personRoutes = new Hono<AppEnv>()
         });
       }
       // A Residence cannot end before it began.
-      if (relocation.effectiveDate < thaiDateOf(residence.effectiveFrom)) {
+      if (relocation.effectiveDate < thaiDateOf(residence.endedFrom ?? residence.effectiveFrom)) {
         return refuse(c, ACTION.relocate, {
           code: 'BEFORE_CURRENT_RESIDENCE',
           message: 'A Relocation is dated on or after the current Residence began',
@@ -336,7 +344,7 @@ export const personRoutes = new Hono<AppEnv>()
       }
       const dwelling = await settleDwelling(c, relocation.dwelling);
       if ('refusal' in dwelling) return refuse(c, ACTION.relocate, dwelling.refusal);
-      if (dwelling.dwellingId === residence.dwellingId) {
+      if (residence.endedFrom === null && dwelling.dwellingId === residence.dwellingId) {
         return refuse(c, ACTION.relocate, {
           code: 'ALREADY_LIVES_THERE',
           message: 'The Person already lives at this Dwelling',
@@ -355,7 +363,11 @@ export const personRoutes = new Hono<AppEnv>()
           // The next Residence ends the one before it; the Dwellings themselves do not change.
           residenceStatement(c.env.DB, row.personId, version, dwelling.dwellingId, {
             ...recorded,
-            effectiveFrom: effectiveTimeOn(relocation.effectiveDate, now, residence.effectiveFrom),
+            effectiveFrom: effectiveTimeOn(
+              relocation.effectiveDate,
+              now,
+              residence.endedFrom ?? residence.effectiveFrom,
+            ),
           }),
         ],
         events: [
@@ -368,6 +380,7 @@ export const personRoutes = new Hono<AppEnv>()
         ],
         audit: c.var.audit,
         entry: { ...ACTION.relocate, outcome: 'granted', targetReference: row.personId },
+        refusals: [DECEASED_MEANWHILE],
       });
       return c.json({ relocated: true as const });
     },
@@ -377,7 +390,9 @@ export const personRoutes = new Hono<AppEnv>()
   .route('/:handle', transferRoutes)
   .route('/:handle', careNetworkRoutes)
   .route('/:handle', deviceRoutes)
-  .route('/:handle', contactNumberRoutes);
+  .route('/:handle', contactNumberRoutes)
+  .route('/:handle', deathRoutes)
+  .route('/:handle/death-correction', deathCorrectionRoutes);
 
 /** The routes' type, for the client's Hono RPC client (codegen-free). */
 export type PersonRoutes = typeof personRoutes;

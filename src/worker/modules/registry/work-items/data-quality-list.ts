@@ -34,7 +34,10 @@ export interface ListedItemRow {
   decidedAt: string | null;
 }
 
-/** Where an item `w` is about: its Dwelling, or the one its Person lives at, if any. */
+/**
+ * Where an item `w` is about: its Dwelling, or the one its Person lives or last lived at, if
+ * any, so that the office still finds an item about someone who died by its place (#21).
+ */
 const PLACE = `
   LEFT JOIN registry_residence_version res
     ON w.subject_kind = 'person' AND res.person_id = w.subject_id

@@ -4,9 +4,15 @@ import type { PersonSection } from '@shared/schemas/person';
 import { displayNamesOf } from '../../../platform/accounts/account-repository';
 import { authorize } from '../../../platform/authorization/authorization';
 import type { AppEnv } from '../../../platform/http/app-env';
+import { lifecycleProgress } from '../../../platform/lifecycle/progress';
 import { thaiDateOf } from '../../../platform/thai-calendar';
 import { findPeople, foundPersonView } from '../duplicates/found-person';
-import { PERSON_ACTIONS, QUEUE_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
+import {
+  DEATH_CORRECTION_ACTIONS,
+  PERSON_ACTIONS,
+  QUEUE_ACTIONS,
+  REGISTRY_PERMISSIONS,
+} from '../permissions';
 import {
   openItemsAbout,
   openPossibleDuplicates,
@@ -25,6 +31,8 @@ import {
   type DevicesView,
 } from './care-network-view';
 import { contactNumbersFor } from './contact-number-repository';
+import { correctedDeath, endedByDeath } from './death-correction-repository';
+import { checklistView } from './death-correction-view';
 import { deviceEntries } from './device-repository';
 import { coResidentsOf } from './dwelling-repository';
 import { endingOf } from './history';
@@ -48,6 +56,7 @@ import { sectionStates } from './section-states';
 import { stampOf } from './stamp';
 import { supportingUnits, type SupportingUnitRow } from './supporting-unit-repository';
 import { mayRequestTransfer } from './transfer';
+import { vitalStatusVersions, type VitalStatusVersion } from './vital-status-repository';
 import { pendingTransferRequest, type TransferRequestRow } from './transfer-repository';
 
 /**
@@ -192,6 +201,8 @@ function toComplete(
   care: CareNetworkView,
   devices: DevicesView,
 ): PersonSection[] {
+  // Nothing is left to complete about someone who died (#21).
+  if (row.vitalStatus === 'deceased') return [];
   return [
     row.birthDatePrecision === 'unknown' && 'date_of_birth',
     more.nationalId !== null && 'national_id',
@@ -320,6 +331,25 @@ function detailsView(
   };
 }
 
+/** The checklist of the death corrected last, for a reader who may restore what it ended; else null. */
+async function deathCorrectionView(
+  c: Context<AppEnv>,
+  personId: string,
+  versions: readonly VitalStatusVersion[],
+) {
+  const { allowed } = authorize(c.var.account, {
+    permissions: REGISTRY_PERMISSIONS,
+    action: DEATH_CORRECTION_ACTIONS.correct,
+  });
+  if (!allowed) return null;
+  const corrected = correctedDeath(versions);
+  return (
+    corrected && {
+      checklist: checklistView(await endedByDeath(c.env.DB, personId, corrected.death)),
+    }
+  );
+}
+
 /**
  * The person page of a Person found in the caller's scope, whose protected read is
  * already recorded (ADR-0029). Every person, Dwelling or fact it names carries a
@@ -426,6 +456,8 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
     };
   }
   const transfer = await pendingTransferRequest(c.env.DB, row.personId);
+  const vitalStatuses = await vitalStatusVersions(c.env.DB, row.personId);
+  const vitalStatus = vitalStatuses.at(-1);
   const names = await displayNamesOf(
     c.env.DB,
     [
@@ -434,6 +466,7 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
       ...(numberRows ?? []).map((entry) => entry.recordedBy),
       ...more.careHistory.map((entry) => entry.recordedBy),
       transfer?.recordedBy,
+      vitalStatus?.recordedBy,
       duplicate?.openedBy,
       ...reviews.map((item) => item.openedBy),
       ...residences.map((entry) => entry.recordedBy),
@@ -475,6 +508,29 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
     // Whether the page offers the Transfer request to this reader (#20); the server decides again.
     canRequestTransfer: mayRequestTransfer(c.var.account, row, transfer !== null),
     supportingUnits: supportingUnitsView(supporting, names),
+    // The report, confirmation or correction behind the Vital Status; null while none was made (#21).
+    vitalStatusRecord:
+      vitalStatus && vitalStatus.operation !== null
+        ? {
+            operation: vitalStatus.operation,
+            effectiveOn: thaiDateOf(vitalStatus.effectiveFrom),
+            source: vitalStatus.source,
+            reason: vitalStatus.reason,
+            recorded: stamp(vitalStatus),
+          }
+        : null,
+    // What a corrected death ended, for the office to restore item by item (#21).
+    deathCorrection: await deathCorrectionView(c, row.personId, vitalStatuses),
+    // Which Modules have ended their enrollment since the death, for the office that follows it up (#21).
+    endingEnrollments: worksTheQueue
+      ? await lifecycleProgress(c.env.DB, 'end-active-enrollments', {
+          personId: row.personId,
+          // Of the latest death alone: what an earlier one was confirmed for says nothing of it.
+          aggregateVersion: vitalStatuses.findLast(
+            ({ operation }) => operation === 'death_confirmation',
+          )?.version,
+        })
+      : [],
     // Where the Person lived before, and what each Dwelling Correction replaced.
     residenceHistory: {
       earlier: residences.map((entry) => ({

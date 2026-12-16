@@ -1,11 +1,9 @@
 import { zValidator } from '@hono/zod-validator';
-import { Hono, type Context } from 'hono';
+import { Hono } from 'hono';
 import { ADL_CRITERIA_BY_VERSION } from '@shared/modules/adl-criteria';
 import {
   ADL_ASSESSMENT_MARKED_IN_ERROR,
   ADL_ASSESSMENT_RECORDED,
-  MEMBERSHIP_ENDED,
-  MEMBERSHIP_STARTED,
   REGISTRY_MODULE,
 } from '@shared/modules/registry';
 import { markAdlInErrorSchema, recordAdlAssessmentSchema } from '@shared/schemas/adl';
@@ -16,7 +14,7 @@ import { checkedBody, refuse } from '../../../platform/http/refusal';
 import { commitChange } from '../../../platform/transactions';
 import { todayInThailand } from '../../../platform/thai-calendar';
 import { ADL_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
-import { adlStateOf, mayMarkInError, membershipChanges, type MembershipChange } from './adl';
+import { adlStateOf, mayMarkInError, membershipChanges } from './adl';
 import {
   assessmentCount,
   assessmentHistory,
@@ -26,6 +24,8 @@ import {
   membershipStatement,
   membershipVersions,
 } from './adl-repository';
+import { DECEASED_MEANWHILE, livingPersonOf } from './person-operation';
+import { membershipEvents } from './membership-events';
 import { findPerson } from './person-repository';
 
 const action = (name: string): AuditedAction => ({
@@ -57,9 +57,9 @@ export const adlRoutes = new Hono<AppEnv>()
     checkedBody(recordAdlAssessmentSchema, ACTION.record),
     zValidator('json', recordAdlAssessmentSchema),
     async (c) => {
-      const personId = await c.var.handles.resolve('person', c.req.param('handle') ?? '');
-      const row = personId ? await findPerson(c.env.DB, personId, c.var.organizationScope) : null;
-      if (!row) return refuse(c, ACTION.record, { ...PERSON_NOT_FOUND, target: personId });
+      const person = await livingPersonOf(c);
+      if ('refusal' in person) return refuse(c, ACTION.record, person.refusal);
+      const { row } = person;
       const input = c.req.valid('json');
       const now = c.var.now();
       if (input.carriedOutOn > todayInThailand(now)) {
@@ -116,6 +116,7 @@ export const adlRoutes = new Hono<AppEnv>()
         ],
         audit: c.var.audit,
         entry: { ...ACTION.record, outcome: 'granted', targetReference: row.personId },
+        refusals: [DECEASED_MEANWHILE],
       });
       return c.json({ recorded: true as const }, 201);
     },
@@ -168,11 +169,15 @@ export const adlRoutes = new Hono<AppEnv>()
       const next = history.find((entry) => entry.errorReason === null && entry !== marked) ?? null;
       // What it brought about is undone from the day it took effect, never from the
       // day it is marked: an assessment in error shapes no membership.
-      const changes = membershipChanges(
-        await membershipVersions(c.env.DB, row.personId),
-        adlStateOf(next),
-        marked.carriedOutOn,
-      );
+      // For someone Deceased it ends nothing more, and none begins (#21).
+      const changes =
+        row.vitalStatus === 'deceased'
+          ? []
+          : membershipChanges(
+              await membershipVersions(c.env.DB, row.personId),
+              adlStateOf(next),
+              marked.carriedOutOn,
+            );
       await commitChange(c.env.DB, {
         changes: [
           errorStatement(c.env.DB, marked.assessmentId, reason, recorded),
@@ -204,6 +209,7 @@ export const adlRoutes = new Hono<AppEnv>()
         },
         // Two marks at once: the second finds the first already written.
         refusals: [
+          DECEASED_MEANWHILE,
           {
             matches: /UNIQUE constraint failed: registry_adl_assessment_error\./,
             ...ALREADY_IN_ERROR,
@@ -227,19 +233,3 @@ const ASSESSMENT_NOT_FOUND = {
   message: 'No such ADL Assessment of this Person',
   status: 404,
 } as const;
-
-/** The events that say which memberships began and ended, one for each version written. */
-function membershipEvents(
-  c: Context<AppEnv>,
-  personId: string,
-  changes: readonly MembershipChange[],
-): D1PreparedStatement[] {
-  return changes.map((change) =>
-    c.var.outbox.event({
-      ...(change.state === 'member' ? MEMBERSHIP_STARTED : MEMBERSHIP_ENDED),
-      aggregateId: personId,
-      aggregateVersion: change.version,
-      payload: { vulnerabilityGroup: change.vulnerabilityGroup },
-    }),
-  );
-}

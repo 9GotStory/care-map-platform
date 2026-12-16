@@ -63,6 +63,28 @@ export const CONTACT_NUMBER_ACTIONS = {
  */
 export const TRANSFER_ACTIONS = { request: 'transfer.request' } as const;
 
+/**
+ * Recording a death (#21; ADR-0008): an unconfirmed report, or the death confirmed once its
+ * consequences were seen, by the Primary Responsible Unit or the District Health Office.
+ */
+export const DEATH_ACTIONS = {
+  report: 'death.report',
+  preview: 'death.preview',
+  confirm: 'death.confirm',
+} as const;
+
+/**
+ * Correcting a mistaken record of death and restoring what it ended, item by item (#21; #1
+ * story 114): District Health Office Staff, as proposed while the holder is open (OI-52).
+ */
+export const DEATH_CORRECTION_ACTIONS = {
+  correct: 'death.correct',
+  restoreResidence: 'residence.restore',
+  restoreMembership: 'membership.restore',
+  restoreResponsibleUnit: 'responsible-unit.restore',
+  restoreSupportingUnit: 'supporting-unit.restore',
+} as const;
+
 const PERSON_WORK = [
   ...Object.values(PERSON_ACTIONS),
   ...Object.values(DWELLING_ACTIONS),
@@ -70,6 +92,7 @@ const PERSON_WORK = [
   ...Object.values(CARE_NETWORK_ACTIONS),
   ...Object.values(DEVICE_ACTIONS),
   ...Object.values(CONTACT_NUMBER_ACTIONS),
+  ...Object.values(DEATH_ACTIONS),
 ];
 
 /**
@@ -86,13 +109,13 @@ export const QUEUE_ACTIONS = {
 
 const UNIT_WORK = Object.values(TRANSFER_ACTIONS);
 
-const QUEUE_WORK = Object.values(QUEUE_ACTIONS);
+const OFFICE_WORK = [...Object.values(QUEUE_ACTIONS), ...Object.values(DEATH_CORRECTION_ACTIONS)];
 
 export const REGISTRY_PERMISSIONS: ModulePermissions = {
   namespace: 'registry',
-  actions: [...PERSON_WORK, ...UNIT_WORK, ...QUEUE_WORK],
+  actions: [...PERSON_WORK, ...UNIT_WORK, ...OFFICE_WORK],
   roleGrants: {
     service_unit_staff: [...PERSON_WORK, ...UNIT_WORK],
-    district_health_office_staff: [...PERSON_WORK, ...QUEUE_WORK],
+    district_health_office_staff: [...PERSON_WORK, ...OFFICE_WORK],
   },
 };

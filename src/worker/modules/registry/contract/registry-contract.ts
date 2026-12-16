@@ -2,6 +2,7 @@ import type {
   AuthorizationContext,
   OrganizationScope,
 } from '../../../platform/authorization/authorization';
+import { whereFrom } from '../work-queues/queue-row';
 import {
   checkedContext,
   refuseQuery,
@@ -158,7 +159,7 @@ function summaryOf(row: SummaryRow, now: number): PersonSummary {
         : { years: row.recordedAgeYears, asOf: row.recordedAgeAsOf },
       now,
     ),
-    village: { code: row.villageCode, villageNumber: row.villageNumber, name: row.villageName },
+    village: whereFrom(row).village,
     adl:
       adl.state === 'assessed'
         ? { state: 'assessed', level: adl.level, provisional: adl.provisional }
