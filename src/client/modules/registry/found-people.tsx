@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { AgeText } from '@/components/shell/age-text';
 import { DataQualityTag } from '@/components/shell/data-quality-tag';
@@ -15,19 +16,22 @@ const THEN = ' ·\u00a0';
  * Registered Persons who may be the one meant, each with what tells them from another of
  * the same name: age, house, village and status, for nobody is left out by status (#14).
  */
-export function FoundPeople({
+export function FoundPeople<Person extends FoundPerson>({
   people,
   showsUnit,
   inNewTab = false,
   dividers = 'divide-rule',
+  action,
 }: {
-  people: readonly FoundPerson[];
+  people: readonly Person[];
   /** For whoever sees many units' people. */
   showsUnit: boolean;
   /** Beside a search or a form still to save, so that opening a Person loses neither. */
   inNewTab?: boolean;
   /** The hairline between two of them, where Ruled Line would not show on the ground. */
   dividers?: string;
+  /** What can be done about one of them, under what is said of them. */
+  action?: (person: Person) => ReactNode;
 }) {
   return (
     <ul className={`divide-y ${dividers}`}>
@@ -78,6 +82,7 @@ export function FoundPeople({
               เปิดดูในแท็บใหม่
             </a>
           )}
+          {action?.(person)}
         </li>
       ))}
     </ul>

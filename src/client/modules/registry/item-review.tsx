@@ -1,59 +1,32 @@
-import { useQuery } from '@tanstack/react-query';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useState } from 'react';
 import { Link } from 'react-router';
 import { AgeText } from '@/components/shell/age-text';
-import { focusRing, linkClass, secondaryButtonClass } from '@/components/shell/form-controls';
-import { PageReadState } from '@/components/shell/page-read-state';
-import { FailureMessage } from '@/components/shell/failure-message';
-import { failureCode } from '@/lib/failure-code';
+import { linkClass } from '@/components/shell/form-controls';
 import { itemTypeName } from '@/lib/review-labels';
-import { usePageRead } from '@/lib/use-page-read';
 import { wayBackState, type WayBack } from '@/lib/way-back';
 import { itemTypeKey } from '@shared/schemas/data-quality';
-import { ItemStateMark } from './item-state';
-import { aboutWhom, ITEM_OUTCOME_WORD, waitedText } from './item-text';
+import { aboutWhom, ITEM_OUTCOME_WORD } from './item-text';
+import { ItemView, ReadItem, Resolution } from './opened-item';
 import { REGISTRATION_STATUS_LABEL } from './people-labels';
 import { ResponsibleUnitText } from './responsible-unit-text';
 import { VitalStatusText } from './vital-status-text';
 import { Decision, type Decided } from './review-decision';
 import { reviewQueryOptions, type ReviewView } from './review-queries';
-import { raisedText, stampText } from './stamp-text';
 import { VillageConflict } from './village-conflict';
+import type { OpenedItem } from './work-queue';
 
-interface ItemReviewProps {
-  handle: string;
-  /** The address of this item, for the way back from a Person's page. */
-  path: string;
-  /** Whether opening it moves the keyboard to it: not when a saved decision is being said. */
-  takesFocus: boolean;
-  onDecided: (decided: Decided, about: string) => Promise<void>;
-  onNext: () => Promise<void>;
-}
+/** Said when the corrected values still disagree: the count does not drop, and why. */
+const RAISED_AGAIN = 'พิกัดยังไม่ตรงกับตำบล บ้านหลังนี้จึงกลับเข้าคิวเป็นรายการใหม่';
+
+const decidedText = ({ outcome, raisedAgain }: Decided, about: string) =>
+  `${ITEM_OUTCOME_WORD[outcome]}แล้ว: ${about}${raisedAgain ? ` ${RAISED_AGAIN}` : ''}`;
 
 /** One item's resolution view (Spec #4 stories 8–16): what conflicts, who it is about, and the decision. */
-export function ItemReview(props: ItemReviewProps) {
-  const review = useQuery(reviewQueryOptions(props.handle));
-  const read = usePageRead(review);
-  const code = failureCode(read.failure);
-  if (code === 'ITEM_NOT_FOUND') {
-    return (
-      <div className="max-w-xl rounded-xl border border-line bg-card p-6">
-        <p className="font-semibold">เปิดรายการนี้ไม่ได้</p>
-        <p className="mt-1 text-sm text-mute">รายการเปิดได้จากคิวหรือหน้าบุคคลในการเข้าใช้ครั้งนี้เท่านั้น</p>
-      </div>
-    );
-  }
-  if (read.status !== 'ready' || review.data === undefined) {
-    return <PageReadState read={read} title="โหลดรายการนี้ไม่สำเร็จ" />;
-  }
+export function ItemReview(opened: OpenedItem) {
   return (
-    <ReviewedItem
-      {...props}
-      view={review.data}
-      readAgain={async () => {
-        await review.refetch();
-      }}
-    />
+    <ReadItem query={reviewQueryOptions(opened.handle)}>
+      {(view, readAgain) => <ReviewedItem {...opened} view={view} readAgain={readAgain} />}
+    </ReadItem>
   );
 }
 
@@ -65,39 +38,19 @@ function ReviewedItem({
   onNext,
   view,
   readAgain,
-}: ItemReviewProps & { view: ReviewView; readAgain: () => Promise<void> }) {
+}: OpenedItem & { view: ReviewView; readAgain: () => Promise<void> }) {
   const { item, subject, conflict, people } = view;
-  const id = useId();
   const [correcting, setCorrecting] = useState(false);
   const [overtaken, setOvertaken] = useState(false);
-  const heading = useRef<HTMLHeadingElement>(null);
-  // Once, as it opens: reading it again never moves the reader.
-  const focusOnOpen = useRef(takesFocus);
-  useEffect(() => {
-    if (focusOnOpen.current) heading.current?.focus();
-  }, []);
   const about = aboutWhom(subject.kind, people[0]?.fullName, people.length - 1);
   const isVillage = conflict?.kind === 'village_location';
   return (
-    <section aria-labelledby={id} className="min-w-0 space-y-4">
-      <header className="space-y-1">
-        <h2
-          id={id}
-          ref={heading}
-          tabIndex={-1}
-          className={`scroll-mt-4 rounded-[4px] text-title font-bold break-words tabular-nums ${focusRing}`}
-        >
-          {about}
-        </h2>
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 tabular-nums">
-          <span className="font-semibold">{itemTypeName(itemTypeKey(item))}</span>{' '}
-          <ItemStateMark state={item.state} />{' '}
-          {item.waitedDays !== null && (
-            <span className="text-sm">{waitedText(item.waitedDays)}</span>
-          )}
-        </p>
-        <p className="text-sm text-pretty text-mute tabular-nums">{raisedText(item)}</p>
-      </header>
+    <ItemView
+      about={about}
+      asks={itemTypeName(itemTypeKey(item))}
+      item={item}
+      takesFocus={takesFocus}
+    >
       {isVillage ? (
         <VillageConflict conflict={conflict} />
       ) : (
@@ -109,22 +62,8 @@ function ReviewedItem({
       {!correcting && (
         <PeopleAbout kind={subject.kind} people={people} wayBack={{ path, label: 'รายการทบทวน' }} />
       )}
-      {overtaken && (
-        <FailureMessage
-          tone="critical"
-          what="ยังไม่ได้บันทึก"
-          details={['มีผู้อื่นตัดสินรายการนี้ไปก่อนแล้ว', 'ผลการตัดสินอยู่ด้านล่าง ไม่ต้องบันทึกซ้ำ']}
-        />
-      )}
       {item.resolution ? (
-        <>
-          <Resolution resolution={item.resolution} />
-          {overtaken && (
-            <button type="button" onClick={() => void onNext()} className={secondaryButtonClass}>
-              ไปรายการถัดไป
-            </button>
-          )}
-        </>
+        <Resolution resolution={item.resolution} overtaken={overtaken} onNext={onNext} />
       ) : (
         <Decision
           itemHandle={handle}
@@ -132,7 +71,7 @@ function ReviewedItem({
           dwellingHandle={isVillage ? subject.handle : null}
           correcting={correcting}
           setCorrecting={setCorrecting}
-          onDecided={(decided) => onDecided(decided, about)}
+          onDecided={(decided) => onDecided(decidedText(decided, about))}
           onOvertaken={async () => {
             await readAgain();
             setCorrecting(false);
@@ -141,7 +80,7 @@ function ReviewedItem({
           readAgain={readAgain}
         />
       )}
-    </section>
+    </ItemView>
   );
 }
 
@@ -186,25 +125,6 @@ function PeopleAbout({
           ))}
         </ul>
       )}
-    </div>
-  );
-}
-
-/** How an item was decided, kept to read (Spec #4 story 12). */
-function Resolution({ resolution }: { resolution: NonNullable<ReviewView['item']['resolution']> }) {
-  const id = useId();
-  return (
-    <div
-      role="group"
-      aria-labelledby={id}
-      className="space-y-1 rounded-xl border border-line bg-card p-4 tabular-nums"
-    >
-      <h3 id={id} className="text-label font-semibold text-mute">
-        ผลการตัดสิน
-      </h3>
-      <p className="text-title font-bold">{ITEM_OUTCOME_WORD[resolution.outcome]}</p>
-      <p className="text-pretty break-words whitespace-pre-line">เหตุผล: {resolution.reason}</p>
-      <p className="text-sm text-mute">{stampText(resolution.decided)}</p>
     </div>
   );
 }

@@ -100,19 +100,21 @@ export function ReviewFilters({
         </button>
       </div>
       <div id={id} className={`flex-wrap items-center gap-2 sm:flex ${shown ? 'flex' : 'hidden'}`}>
-        <FilterSelect
-          label="ประเภท"
-          value={query.type ?? ''}
-          onChange={(type) => choose({ type })}
-          all="ทุกประเภท"
-        >
-          {[...types].map((type) => (
-            <option key={type} value={type}>
-              {itemTypeName(type)}
-              {countOf(type)}
-            </option>
-          ))}
-        </FilterSelect>
+        {address.byType && (
+          <FilterSelect
+            label="ประเภท"
+            value={query.type ?? ''}
+            onChange={(type) => choose({ type })}
+            all="ทุกประเภท"
+          >
+            {[...types].map((type) => (
+              <option key={type} value={type}>
+                {itemTypeName(type)}
+                {countOf(type)}
+              </option>
+            ))}
+          </FilterSelect>
+        )}
         <FilterSelect
           label="ตำบล"
           value={query.subdistrict ?? ''}

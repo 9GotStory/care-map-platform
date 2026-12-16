@@ -6,8 +6,13 @@ import { pageTitleClass } from '@/components/shell/page-style';
 import type { FigureReading } from '@/modules/manifest';
 import { useDocumentTitle } from '@/lib/use-document-title';
 import { UnassignedQueue } from './unassigned-queue';
+import { DuplicateQueue } from './duplicate-queue';
 import { ReviewQueue } from './review-queue';
-import { useDataQualityFigure, useUnassignedFigure } from './work-queue-queries';
+import {
+  useDataQualityFigure,
+  usePossibleDuplicatesFigure,
+  useUnassignedFigure,
+} from './work-queue-queries';
 
 /** The five queues, in the order the information architecture names them (§8; Spec #4 story 1). */
 const QUEUES = [
@@ -24,6 +29,7 @@ type QueueKey = (typeof QUEUES)[number]['key'];
 const BUILT: Partial<Record<QueueKey, ReactNode>> = {
   unassigned: <UnassignedQueue />,
   'data-quality': <ReviewQueue />,
+  duplicates: <DuplicateQueue />,
 };
 
 const isQueue = (value: string | null): value is QueueKey =>
@@ -44,6 +50,7 @@ export function DistrictWorkPage() {
   const figures: Partial<Record<QueueKey, FigureReading>> = {
     unassigned: useUnassignedFigure(),
     'data-quality': useDataQualityFigure(),
+    duplicates: usePossibleDuplicatesFigure(),
   };
   const id = useId();
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);

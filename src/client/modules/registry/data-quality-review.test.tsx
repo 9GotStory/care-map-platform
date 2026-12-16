@@ -100,6 +100,7 @@ function serve(items: () => Listed[], handler: Handler = () => undefined) {
       return Response.json({
         unassigned: { open: 3 },
         dataQuality: { open, byType: [{ ...TYPE, open }] },
+        possibleDuplicates: { open: 0 },
       });
     }
     if (call.path === LIST) {

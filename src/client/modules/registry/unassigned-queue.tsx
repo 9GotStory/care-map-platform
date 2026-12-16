@@ -22,6 +22,7 @@ import type { UnitAssignment } from '@shared/schemas/work-queues';
 import { Choice } from './choice';
 import { ASSIGNMENT_REFUSAL } from './people-labels';
 import { PEOPLE_KEY, PERSON_KEY, registrationOptionsQueryOptions } from './people-queries';
+import { PossibleDuplicateTag } from './possible-duplicate-tag';
 import { ReasonField } from './reason-field';
 import {
   assignUnit,
@@ -129,9 +130,10 @@ export function UnassignedQueue() {
               >
                 {person.fullName}
               </Link>
-              {person.dataQualityReviews.length > 0 && (
+              {(person.dataQualityReviews.length > 0 || person.possibleDuplicate) && (
                 <p className="flex flex-wrap gap-1">
                   <ReviewFlags reviews={person.dataQualityReviews} />
+                  {person.possibleDuplicate && <PossibleDuplicateTag />}
                 </p>
               )}
             </div>

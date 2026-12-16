@@ -56,3 +56,5 @@ function useQueueFigure(sizeOf: (counts: QueueCounts) => number): FigureReading 
 
 export const useUnassignedFigure = () => useQueueFigure((counts) => counts.unassigned.open);
 export const useDataQualityFigure = () => useQueueFigure((counts) => counts.dataQuality.open);
+export const usePossibleDuplicatesFigure = () =>
+  useQueueFigure((counts) => counts.possibleDuplicates.open);

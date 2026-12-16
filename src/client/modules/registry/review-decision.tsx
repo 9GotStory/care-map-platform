@@ -1,15 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { focusField } from '@/components/shell/focus-field';
+import { useEffect, useRef } from 'react';
 import { focusRing, secondaryButtonClass } from '@/components/shell/form-controls';
 import { PageReadState } from '@/components/shell/page-read-state';
-import { SaveButton } from '@/components/shell/save-button';
 import { SaveFailure } from '@/components/shell/save-failure';
 import { failureCode } from '@/lib/failure-code';
 import { usePageRead } from '@/lib/use-page-read';
 import type { DwellingCorrection } from '@shared/schemas/person';
 import type { ItemOutcome } from '@shared/schemas/work-queues';
 import { CorrectionForm } from './correction-form';
+import { DecisionForm } from './decision-form';
 import { DECISION_REFUSAL } from './people-labels';
 import {
   correctDwelling,
@@ -17,7 +16,6 @@ import {
   DWELLINGS_KEY,
   registrationOptionsQueryOptions,
 } from './people-queries';
-import { DECISION_REASON_MISSING, ReasonField } from './reason-field';
 import { useReasonDraft } from './reason-draft';
 import { confirmItem } from './review-queries';
 
@@ -59,9 +57,6 @@ export function Decision({
 }) {
   const queryClient = useQueryClient();
   const { reason, setReason, forget } = useReasonDraft(itemHandle);
-  const [checked, setChecked] = useState(false);
-  const id = useId();
-  const reasonId = `${id}-reason`;
   const decide = useMutation({
     mutationFn: async (correction: DwellingCorrection | null): Promise<Decided> => {
       const stated = reason.trim();
@@ -121,61 +116,38 @@ export function Decision({
     );
   }
 
-  const onSubmit = (event: FormEvent) => {
-    event.preventDefault();
-    if (decide.isPending) return;
-    setChecked(true);
-    if (reason.trim() === '') {
-      decide.reset();
-      focusField(reasonId);
-      return;
-    }
-    decide.mutate(null);
-  };
   return (
-    <form
-      noValidate
-      onSubmit={onSubmit}
-      aria-labelledby={`${id}-title`}
-      className="space-y-3 rounded-xl border border-line bg-card p-4"
+    <DecisionForm
+      title="ตัดสินรายการนี้"
+      reason={reason}
+      setReason={setReason}
+      action="ยืนยันตามเดิม"
+      effect={
+        <>
+          ยืนยันตามเดิมจะปิดรายการนี้โดยไม่แก้ข้อมูล
+          {dwellingHandle !== null && ' และจะไม่ถามอีกจนกว่าหมู่บ้านหรือพิกัดจะเปลี่ยน'}
+        </>
+      }
+      saving={decide.isPending}
+      failure={failure}
+      clearFailure={decide.reset}
+      onDecide={() => decide.mutate(null)}
     >
-      <h3 id={`${id}-title`} className="text-title font-bold">
-        ตัดสินรายการนี้
-      </h3>
-      <ReasonField
-        id={reasonId}
-        value={reason}
-        error={checked && reason.trim() === '' ? DECISION_REASON_MISSING : undefined}
-        onChange={setReason}
-      />
-      {failure}
-      <p id={`${id}-confirming`} className="text-sm text-pretty text-mute">
-        ยืนยันตามเดิมจะปิดรายการนี้โดยไม่แก้ข้อมูล
-        {dwellingHandle !== null && ' และจะไม่ถามอีกจนกว่าหมู่บ้านหรือพิกัดจะเปลี่ยน'}
-      </p>
-      <div className="flex flex-wrap items-center gap-3 max-sm:flex-col max-sm:items-stretch">
-        <SaveButton
-          label="ยืนยันตามเดิม"
-          saving={decide.isPending}
-          describedBy={`${id}-confirming`}
+      {dwellingHandle !== null && (
+        <button
+          ref={correctButton}
+          type="button"
+          disabled={decide.isPending}
+          onClick={() => {
+            decide.reset();
+            setCorrecting(true);
+          }}
           className={`${secondaryButtonClass} max-sm:w-full`}
-        />
-        {dwellingHandle !== null && (
-          <button
-            ref={correctButton}
-            type="button"
-            disabled={decide.isPending}
-            onClick={() => {
-              decide.reset();
-              setCorrecting(true);
-            }}
-            className={`${secondaryButtonClass} max-sm:w-full`}
-          >
-            แก้ไขข้อมูลบ้าน
-          </button>
-        )}
-      </div>
-    </form>
+        >
+          แก้ไขข้อมูลบ้าน
+        </button>
+      )}
+    </DecisionForm>
   );
 }
 

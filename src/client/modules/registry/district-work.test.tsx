@@ -51,6 +51,7 @@ const UNASSIGNED = {
         units: [{ serviceUnitId: 'SU-SYN-01', name: 'รพ.สต.ทดสอบหนึ่ง' }],
       },
       dataQualityReviews: ['registry.village_location_mismatch'],
+      possibleDuplicate: true,
     },
     {
       handle: 'handle-thotsop',
@@ -59,6 +60,7 @@ const UNASSIGNED = {
       subdistrict: { code: '990101', name: 'ตำบลสมมติหนึ่ง' },
       suggestion: { kind: 'none' },
       dataQualityReviews: [],
+      possibleDuplicate: false,
     },
     {
       handle: 'handle-no-village',
@@ -67,6 +69,7 @@ const UNASSIGNED = {
       subdistrict: null,
       suggestion: { kind: 'none' },
       dataQualityReviews: [],
+      possibleDuplicate: false,
     },
   ],
   page: 1,
@@ -108,6 +111,7 @@ function serve(me: unknown, handler: Handler = () => undefined) {
       return Response.json({
         unassigned: { open: UNASSIGNED.people.length },
         dataQuality: { open: 0, byType: [] },
+        possibleDuplicates: { open: 0 },
       });
     }
     if (url.pathname === `${QUEUES}/unassigned`) return Response.json(UNASSIGNED);
@@ -149,7 +153,7 @@ describe('the งานของ สสอ. section (Spec #4 stories 1, 4)', () 
       expect.stringContaining('ยังไม่มีหน่วยรับผิดชอบ'),
       expect.stringContaining('ทบทวนคุณภาพข้อมูล'),
       'ทบทวนเหตุผลการขึ้นทะเบียน',
-      'อาจซ้ำกัน',
+      expect.stringContaining('อาจซ้ำกัน'),
       'คำขอโอน',
     ]);
     expect(screen.getByRole('tab', { name: /ยังไม่มีหน่วยรับผิดชอบ/ })).toHaveAttribute(
@@ -215,6 +219,9 @@ describe('a Person in the Unassigned queue whose data also waits for review (Spe
 
     expect(flagged.getByText('พิกัดไม่ตรงตำบล รอ สสอ. ทบทวน')).toBeInTheDocument();
     expect(other.queryByText(/รอ สสอ\. ทบทวน/)).not.toBeInTheDocument();
+    // That they may be registered twice is another question, said beside it (#60; story 14).
+    expect(flagged.getByText('อาจซ้ำกัน')).toBeInTheDocument();
+    expect(other.queryByText('อาจซ้ำกัน')).not.toBeInTheDocument();
   });
 });
 
@@ -271,9 +278,9 @@ describe('the queues not yet built (#53)', () => {
     serve(DHO_ME);
     renderAt('/district-work');
 
-    await userEvent.click(await screen.findByRole('tab', { name: 'อาจซ้ำกัน' }));
+    await userEvent.click(await screen.findByRole('tab', { name: 'คำขอโอน' }));
 
-    const panel = screen.getByRole('tabpanel', { name: 'อาจซ้ำกัน' });
+    const panel = screen.getByRole('tabpanel', { name: 'คำขอโอน' });
     expect(within(panel).getByText('คิวนี้ยังไม่เปิดใช้งาน')).toBeInTheDocument();
     expect(within(panel).queryByText(/^0|ไม่มีรายการ/)).not.toBeInTheDocument();
   });
