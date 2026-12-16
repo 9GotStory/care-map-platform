@@ -274,12 +274,12 @@ export function registryContract(request: ContractRequest): RegistryContract {
       const { organizationScope } = await checkedContext(request, call, context);
       if (
         pairs.length > CONTRACT_LIMIT ||
-        pairs.some(({ personId, mayBe }) => personId === mayBe) ||
+        pairs.some(({ person, mayBe }) => person.personId === mayBe.personId) ||
         !(await reachesEach(
           request.db,
           organizationScope,
-          pairs.flatMap(({ personId, mayBe }) =>
-            [personId, mayBe].map((id) => ({ kind: 'person' as const, id })),
+          pairs.flatMap(({ person, mayBe }) =>
+            [person, mayBe].map(({ personId }) => ({ kind: 'person' as const, id: personId })),
           ),
         ))
       ) {

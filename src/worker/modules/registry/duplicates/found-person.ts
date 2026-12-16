@@ -8,6 +8,7 @@ import {
   inScope,
   responsibleUnitOf,
   VILLAGE_IF_ANY,
+  type Condition,
   type ListedPersonRow,
   type PersonRow,
 } from '../people/person-repository';
@@ -20,12 +21,6 @@ export type FoundPersonRow = Omit<
 > &
   Pick<PersonRow, 'registrationStatus' | 'vitalStatus'> &
   QueuePlaceRow & { houseNumber: string | null; inScope: number };
-
-/** A condition over a Person `p`, their current facts and where they live, with its values. */
-export interface Condition {
-  sql: string;
-  binds: unknown[];
-}
 
 const FOUND_AMONG = `FROM registry_person p ${CURRENT_FACTS} ${VILLAGE_IF_ANY}`;
 

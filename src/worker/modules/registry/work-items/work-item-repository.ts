@@ -2,6 +2,7 @@ import { REGISTRY_MODULE } from '@shared/modules/registry';
 import { POSSIBLE_DUPLICATE_PERSON, type WorkItemOrigin } from '@shared/schemas/data-quality';
 import type { ItemOutcome } from '@shared/schemas/work-queues';
 import type { ExpectedRefusal } from '../../../platform/transactions';
+import { pairInOrder } from '../duplicates/not-same-mark';
 import { CURRENT_FACTS, CURRENT_HOME, LIVES_THERE_NOW } from '../people/person-repository';
 
 /**
@@ -88,15 +89,19 @@ export function raiseItemStatement(db: D1Database, item: RaisedItem): D1Prepared
     );
 }
 
+/** One Person of a pair, with the record in another system they came from, where one exists. */
+export interface PairedPerson {
+  personId: string;
+  sourceRecord: SourceRecord | null;
+}
+
 /** A pair of Persons who may be the same individual, to raise for the office to decide. */
 export interface RaisedPair {
   itemId: string;
   /** The one it is about, who carries the flag until the office decides (Spec #4 story 60). */
-  personId: string;
-  mayBe: string;
+  person: PairedPerson;
+  mayBe: PairedPerson;
   origin: WorkItemOrigin;
-  /** The record in another system that `personId` came from, where one exists. */
-  sourceRecord: SourceRecord | null;
   opened: RaisedItem['opened'];
 }
 
@@ -107,9 +112,13 @@ export interface RaisedPair {
  * put it last in a change whose event describes another statement.
  */
 export function possibleDuplicateStatement(db: D1Database, pair: RaisedPair): D1PreparedStatement {
-  const { itemId, personId, mayBe, origin, sourceRecord, opened } = pair;
-  const evidence: WorkItemEvidence[] = [{ reference: { personId: mayBe }, sourceRecord }];
-  const inOrder = [personId, mayBe].sort();
+  const { itemId, person, mayBe, origin, opened } = pair;
+  // Who they may be first, where MAY_BE reads it.
+  const evidence: WorkItemEvidence[] = [mayBe, person].map(({ personId, sourceRecord }) => ({
+    reference: { personId },
+    sourceRecord,
+  }));
+  const inOrder = pairInOrder([person.personId, mayBe.personId]);
   const valuesKey = inOrder.join('|');
   return db
     .prepare(
@@ -131,7 +140,7 @@ export function possibleDuplicateStatement(db: D1Database, pair: RaisedPair): D1
       POSSIBLE_DUPLICATE_PERSON.itemType,
       POSSIBLE_DUPLICATE_PERSON.version,
       REGISTRY_MODULE.moduleId,
-      personId,
+      person.personId,
       origin,
       JSON.stringify(evidence),
       valuesKey,

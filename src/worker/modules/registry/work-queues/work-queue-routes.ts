@@ -13,7 +13,11 @@ import { duplicateRoutes } from '../duplicates/duplicate-routes';
 import { exists, SERVICE_UNIT_NOT_FOUND } from '../master-data/master-data-repository';
 import { QUEUE_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
 import { countOpenItems } from '../work-items/data-quality-list';
-import { countOpenPossibleDuplicates, openItemsAbout } from '../work-items/open-items';
+import {
+  countOpenPossibleDuplicates,
+  openItemsAbout,
+  openPossibleDuplicates,
+} from '../work-items/open-items';
 import { dataQualityRoutes } from '../work-items/data-quality-routes';
 import {
   assignmentStatement,
@@ -112,6 +116,11 @@ export const workQueueRoutes = new Hono<AppEnv>()
         c.var.organizationScope,
         rows.map((row) => row.personId),
       );
+      const duplicates = await openPossibleDuplicates(
+        c.env.DB,
+        c.var.organizationScope,
+        rows.map((row) => row.personId),
+      );
       const people = await Promise.all(
         rows.map(async (row) => ({
           handle: await c.var.handles.issue('person', row.personId),
@@ -120,6 +129,7 @@ export const workQueueRoutes = new Hono<AppEnv>()
           suggestion: suggestionFor(row.villageCode, covering),
           // What else about them waits for the office, flagged (story 46).
           dataQualityReviews: (reviews.get(row.personId) ?? []).map(itemTypeKey),
+          possibleDuplicate: duplicates.has(row.personId),
         })),
       );
       c.header('Cache-Control', 'no-store');

@@ -528,10 +528,12 @@ const importer: BackendModuleManifest = {
         const raising = await registryContractOf(c).raisePossibleDuplicates(c.var.authorization, [
           {
             itemId: c.var.newId(),
-            personId: await idOf(person),
-            mayBe: await idOf(mayBe),
+            person: {
+              personId: await idOf(person),
+              sourceRecord: { system: 'ระบบสมมติ', recordId: 'SR-60' },
+            },
+            mayBe: { personId: await idOf(mayBe), sourceRecord: null },
             origin,
-            sourceRecord: { system: 'ระบบสมมติ', recordId: 'SR-60' },
             opened: { at: new Date(c.var.now()).toISOString(), by: c.var.account.userId },
           },
         ]);
@@ -628,6 +630,11 @@ describe('pairs an import or the migration raises through the Public Contract (S
         origin,
         opened: { by: 'เจ้าหน้าที่ pair-dho' },
       });
+      // The record in another system is said of the Person it came from, and of no other.
+      expect((await view(pair!.handle)).people).toMatchObject([
+        { sourceRecord: { system: 'ระบบสมมติ', recordId: 'SR-60' } },
+        { sourceRecord: null },
+      ]);
     },
   );
 
@@ -752,5 +759,70 @@ describe('a pair opens from the person page (Spec #4 story 13)', () => {
     expect((await duplicatesOn('นางบุญมา หน่วยเดียว', UNIT_A))?.mayBe).toMatchObject([
       { fullName: 'นางบุญมี หน่วยเดียว', review: null },
     ]);
+  });
+});
+
+describe('a Person in two queues at once (Spec #4 story 14)', () => {
+  it('carries the possible-duplicate flag in the Unassigned queue too, until it is decided', async () => {
+    const registerUnassigned = async (fullName: string) =>
+      bodyOf(
+        registeringAnyway((body) => send(`${REGISTRY}/people`, DHO, body), {
+          fullName,
+          sex: 'female',
+          dateOfBirth: { precision: 'year', year: 1911 },
+          dwelling: { houseNumber: '5', villageCode: VILLAGE },
+          nationalId: { answer: 'reason', reason: 'no_card' },
+          adl: { totalScore: 5, carriedOutOn: '2026-12-01' },
+          responsibleUnit: { kind: 'unassigned' },
+        }),
+        201,
+      );
+    const flags = async () =>
+      (
+        await bodyOf<{ people: { fullName: string; possibleDuplicate: boolean }[] }>(
+          read(`${REGISTRY}/work-queues/unassigned`, DHO),
+        )
+      ).people.map(({ fullName, possibleDuplicate }) => [fullName, possibleDuplicate]);
+    await registerUnassigned('นางสายใจ สองคิว');
+    await registerUnassigned('นางสายใย สองคิว');
+
+    expect(await flags()).toEqual(
+      expect.arrayContaining([
+        ['นางสายใจ สองคิว', false],
+        ['นางสายใย สองคิว', true],
+      ]),
+    );
+    await mark(await pairOf('นางสายใย สองคิว'));
+    expect(await flags()).toContainEqual(['นางสายใย สองคิว', false]);
+  });
+});
+
+describe('a permission taken away (Spec #4 story 123)', () => {
+  it('refuses the decision on the next request, and the pair stays open', async () => {
+    const userId = '0b9f6a2e-0000-4000-8000-0000000060a6';
+    await seedAccount(env.DB, {
+      userId,
+      displayName: 'เจ้าหน้าที่ สสอ. ถูกถอนสิทธิ์',
+      status: 'approved',
+      issuer: 'test',
+      subject: 'pair-revoked',
+      roles: [{ role: 'district_health_office_staff' }],
+    });
+    const revoked = as('pair-revoked');
+    await raised('ถอนสิทธิ์');
+    const { items } = await bodyOf<{ items: ListedPair[] }>(
+      read(`${QUEUE}?sort=newest&village=${OTHER_VILLAGE}`, revoked),
+    );
+    const { handle } = items.find(({ people }) => people[0]?.fullName === 'นางจันตี ถอนสิทธิ์')!;
+
+    await env.DB.prepare('DELETE FROM platform_role_assignment WHERE user_id = ?')
+      .bind(userId)
+      .run();
+
+    expect(await codeOf(await mark(handle, { headers: revoked }))).toEqual({
+      status: 403,
+      code: 'FORBIDDEN',
+    });
+    expect(await flagOf('นางจันตี ถอนสิทธิ์', UNIT_A)).toBe(true);
   });
 });

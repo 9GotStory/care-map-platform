@@ -1,5 +1,7 @@
 import type { ItemOutcome, QueueOrder } from '@shared/schemas/work-queues';
 import { calendarDaysSince } from '../../../platform/thai-calendar';
+import type { Condition } from '../people/person-repository';
+import type { WorkItemRow } from './work-item-repository';
 
 /** What every queue of Work Items shares: how its list is ordered, and where an item stands in it. */
 
@@ -23,27 +25,21 @@ export interface QueueSelection {
   binds: readonly unknown[];
 }
 
-/** A condition on a list's rows, with the values it binds. */
-export interface QueueCondition {
-  sql: string;
-  binds: readonly unknown[];
-}
-
 /** These conditions together, over `from`. */
-export const selectionOf = (
-  from: string,
-  conditions: readonly QueueCondition[],
-): QueueSelection => ({
+export const selectionOf = (from: string, conditions: readonly Condition[]): QueueSelection => ({
   from,
   where: conditions.map(({ sql }) => sql).join(' AND '),
   binds: conditions.flatMap(({ binds }) => binds),
 });
 
 /** Whether the item is still to be decided. */
-export const inState = (state: QueueOrder['state']): QueueCondition => ({
+export const inState = (state: QueueOrder['state']): Condition => ({
   sql: `d.item_id IS ${state === 'open' ? 'NULL' : 'NOT NULL'}`,
   binds: [],
 });
+
+/** What an item's place in a list depends on. */
+export type PlacedItem = Pick<WorkItemRow, 'itemId' | 'openedAt' | 'decidedAt'>;
 
 /**
  * Where an item stands in the list these choices show: how many come before it, and
@@ -54,7 +50,7 @@ export async function placeInQueue(
   db: D1Database,
   order: QueueOrder,
   { from, where, binds }: QueueSelection,
-  item: { itemId: string; openedAt: string; decidedAt: string | null },
+  item: PlacedItem,
 ): Promise<{ before: number; listed: boolean }> {
   const { by, newestFirst } = orderOf(order);
   const key = by === 'opened_at' ? item.openedAt : item.decidedAt;

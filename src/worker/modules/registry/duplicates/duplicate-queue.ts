@@ -1,14 +1,14 @@
 import type { WorkItemOrigin } from '@shared/schemas/data-quality';
 import type { DuplicateListQuery, ItemOutcome } from '@shared/schemas/work-queues';
 import type { OrganizationScope } from '../../../platform/authorization/authorization';
-import { CURRENT_FACTS, VILLAGE_IF_ANY } from '../people/person-repository';
+import { CURRENT_FACTS, VILLAGE_IF_ANY, type Condition } from '../people/person-repository';
 import {
   inState,
   orderOf,
   placeInQueue,
   QUEUE_ITEMS,
   selectionOf,
-  type QueueCondition,
+  type PlacedItem,
 } from '../work-items/queue-list';
 import { MAY_BE } from '../work-items/work-item-repository';
 import { findPeople, type FoundPersonRow } from './found-person';
@@ -30,11 +30,11 @@ export interface ListedPair {
 
 /** The pairs the office asked for: those where one of the two Persons meets every filter. */
 function chosenOf({ state, subdistrict, village, unit }: DuplicateListQuery) {
-  const conditions: QueueCondition[] = [
+  const conditions: Condition[] = [
     { sql: "w.queue = 'possible_duplicate'", binds: [] },
     inState(state),
   ];
-  const person: QueueCondition[] = [];
+  const person: Condition[] = [];
   if (subdistrict) person.push({ sql: 'vi.subdistrict_code = ?', binds: [subdistrict] });
   if (village) person.push({ sql: 'vi.code = ?', binds: [village] });
   if (unit === 'unassigned') {
@@ -53,11 +53,8 @@ function chosenOf({ state, subdistrict, village, unit }: DuplicateListQuery) {
 }
 
 /** Where a pair stands in the list these choices show. */
-export const placeOfPair = (
-  db: D1Database,
-  query: DuplicateListQuery,
-  item: Parameters<typeof placeInQueue>[3],
-) => placeInQueue(db, query, chosenOf(query), item);
+export const placeOfPair = (db: D1Database, query: DuplicateListQuery, item: PlacedItem) =>
+  placeInQueue(db, query, chosenOf(query), item);
 
 /** One page of the pairs: the page is chosen first, then who is in it, in one query. */
 export async function listPairs(

@@ -1,12 +1,12 @@
 import type { DataQualityListQuery, ItemOutcome } from '@shared/schemas/work-queues';
-import { latest } from '../people/person-repository';
+import { latest, type Condition } from '../people/person-repository';
 import {
   inState,
   orderOf,
   placeInQueue,
   QUEUE_ITEMS,
   selectionOf,
-  type QueueCondition,
+  type PlacedItem,
 } from './queue-list';
 import { PEOPLE_ABOUT, type WorkItemSubject } from './work-item-repository';
 
@@ -51,7 +51,7 @@ const PLACE = `
 /** The items the office asked for: conditions on the item `w`, its place and its people. */
 function chosenOf({ state, type, subdistrict, village, unit }: DataQualityListQuery) {
   const [ownerModuleId, itemType] = type?.split('.') ?? [];
-  const conditions: QueueCondition[] = [
+  const conditions: Condition[] = [
     { sql: "w.queue = 'data_quality_review'", binds: [] },
     inState(state),
   ];
@@ -111,11 +111,8 @@ export async function listItems(
 }
 
 /** Where an item stands in the list these choices show. */
-export const placeInList = (
-  db: D1Database,
-  query: DataQualityListQuery,
-  item: Parameters<typeof placeInQueue>[3],
-) => placeInQueue(db, query, chosenOf(query), item);
+export const placeInList = (db: D1Database, query: DataQualityListQuery, item: PlacedItem) =>
+  placeInQueue(db, query, chosenOf(query), item);
 
 /** How many open items there are of each type (stories 2, 3). */
 export async function countOpenItems(

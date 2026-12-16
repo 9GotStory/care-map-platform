@@ -3,7 +3,8 @@
 -- Synthetic Data only until the Real-Data Gate (ADR-0018, ADR-0034).
 
 -- A pair is unordered and marked once: its two IDs are kept in order, whichever of the two
--- was registered first. Every duplicate check consults it, so a marked pair is never raised again.
+-- was registered first. Like a Work Item's subject, they name a Person or a Dwelling by
+-- `subject_kind`, so no foreign key fits both. Every duplicate check consults it, so a marked pair is never raised again.
 CREATE TABLE registry_not_same_mark (
   subject_kind TEXT NOT NULL CHECK (subject_kind IN ('person', 'dwelling')),
   first_id TEXT NOT NULL,

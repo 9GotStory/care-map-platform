@@ -30,6 +30,17 @@ export const mayDecide = (c: Context<AppEnv>): boolean =>
     action: QUEUE_ACTIONS.decideItem,
   }).allowed;
 
+/** The item of this queue behind a handle, or the refusal that says there is none. */
+export async function itemBehind(
+  c: Context<AppEnv>,
+  queue: WorkItemQueue,
+  handle: string,
+): Promise<{ item: WorkItemRow } | { refusal: Refusal }> {
+  const itemId = await c.var.handles.resolve('work-item', handle);
+  const item = itemId ? await findItem(c.env.DB, queue, itemId) : null;
+  return item ? { item } : { refusal: { ...ITEM_NOT_FOUND, target: itemId } };
+}
+
 /**
  * The item a decision is for, with its reason; or why it cannot be decided: no such item,
  * already decided (story 18), or no reason stated (story 10), refused here and not only
@@ -41,9 +52,9 @@ export async function itemToDecide(
   handle: string,
   stated: string,
 ): Promise<{ item: WorkItemRow; reason: string } | { refusal: Refusal }> {
-  const itemId = await c.var.handles.resolve('work-item', handle);
-  const item = itemId ? await findItem(c.env.DB, queue, itemId) : null;
-  if (!item) return { refusal: { ...ITEM_NOT_FOUND, target: itemId } };
+  const found = await itemBehind(c, queue, handle);
+  if ('refusal' in found) return found;
+  const { item } = found;
   if (item.outcome !== null) {
     return { refusal: { ...ALREADY_DECIDED, status: 409, target: item.itemId } };
   }

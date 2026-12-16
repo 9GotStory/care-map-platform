@@ -7,11 +7,13 @@ import { findPersons, type PersonRow } from '../people/person-repository';
 import { itemStanding } from '../work-items/item-view';
 import type { WorkItemEvidence, WorkItemRow } from '../work-items/work-item-repository';
 
+const evidenceOf = (item: WorkItemRow) => JSON.parse(item.evidenceJson) as WorkItemEvidence[];
+
 /** The two Person IDs of a pair: the one it was raised about, then the one they may be. */
-export function personIdsOf(item: Pick<WorkItemRow, 'subjectId' | 'evidenceJson'>): string[] {
-  const [evidence] = JSON.parse(item.evidenceJson) as WorkItemEvidence[];
-  return [item.subjectId, String(evidence?.reference.personId)];
-}
+export const personIdsOf = (item: WorkItemRow): string[] => [
+  item.subjectId,
+  String(evidenceOf(item)[0]?.reference.personId),
+];
 
 /** Both Persons of a pair as they stand now, in the pair's order. */
 export async function pairRows(
@@ -34,12 +36,17 @@ export async function pairView(c: Context<AppEnv>, item: WorkItemRow, rows: read
     c.env.DB,
     [item.openedBy, item.decidedBy].filter((userId) => userId !== null),
   );
+  const evidence = evidenceOf(item);
   return {
     item: itemStanding(item, names, c.var.now()),
     people: await Promise.all(
       rows.map(async (row) => ({
         handle: await c.var.handles.issue('person', row.personId),
         person: await personPageOf(c, row),
+        // The record in another system they came from, as whoever raised the pair stated it.
+        sourceRecord:
+          evidence.find(({ reference }) => reference.personId === row.personId)?.sourceRecord ??
+          null,
       })),
     ),
   };

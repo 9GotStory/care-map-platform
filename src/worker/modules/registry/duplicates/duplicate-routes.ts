@@ -9,9 +9,9 @@ import { commitChange, type ExpectedRefusal } from '../../../platform/transactio
 import { registryAction } from '../people/person-operation';
 import { responsibleUnitOf } from '../people/person-repository';
 import { PERSON_ACTIONS, QUEUE_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
-import { ITEM_NOT_FOUND, itemToDecide } from '../work-items/decision';
+import { itemBehind, itemToDecide } from '../work-items/decision';
 import { standingOf } from '../work-items/queue-list';
-import { ALREADY_DECIDED, findItem, resolvedByStatement } from '../work-items/work-item-repository';
+import { ALREADY_DECIDED, resolvedByStatement } from '../work-items/work-item-repository';
 import { placeOf, QUEUE_PAGE_SIZE, whereFrom } from '../work-queues/queue-row';
 import { listPairs, placeOfPair, type ListedPair } from './duplicate-queue';
 import { notSameStatement } from './not-same-mark';
@@ -81,11 +81,13 @@ export const duplicateRoutes = new Hono<AppEnv>()
   )
   .get(
     '/:handle',
+    // Each record is shown whole, so reading a Person is decided too, not only the queue.
+    requirePermission(REGISTRY_PERMISSIONS, PERSON_ACTIONS.read, READ_PERSON, VIEW_FIELDS),
     requirePermission(REGISTRY_PERMISSIONS, QUEUE_ACTIONS.read, READ, VIEW_FIELDS),
     async (c) => {
-      const itemId = await c.var.handles.resolve('work-item', c.req.param('handle'));
-      const item = itemId ? await findItem(c.env.DB, 'possible_duplicate', itemId) : null;
-      if (!item) return refuse(c, READ, { ...ITEM_NOT_FOUND, target: itemId });
+      const found = await itemBehind(c, 'possible_duplicate', c.req.param('handle'));
+      if ('refusal' in found) return refuse(c, READ, found.refusal);
+      const { item } = found;
       const people = await pairRows(c.env.DB, c.var.organizationScope, item);
       // The protected reads are recorded before anything is returned (ADR-0029): the pair's, and
       // each Person's, for their record is shown whole.
@@ -105,9 +107,9 @@ export const duplicateRoutes = new Hono<AppEnv>()
     checkedQuery(duplicateListQuerySchema, READ),
     zValidator('query', duplicateListQuerySchema),
     async (c) => {
-      const itemId = await c.var.handles.resolve('work-item', c.req.param('handle'));
-      const item = itemId ? await findItem(c.env.DB, 'possible_duplicate', itemId) : null;
-      if (!item) return refuse(c, READ, { ...ITEM_NOT_FOUND, target: itemId });
+      const found = await itemBehind(c, 'possible_duplicate', c.req.param('handle'));
+      if ('refusal' in found) return refuse(c, READ, found.refusal);
+      const { item } = found;
       c.header('Cache-Control', 'no-store');
       return c.json(placeOf(await placeOfPair(c.env.DB, c.req.valid('query'), item)));
     },
