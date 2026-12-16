@@ -53,8 +53,9 @@ export type FigureReading =
 
 /**
  * A section a Module adds to the person page (#1 story 94). It reads the Module's own
- * route with the page's handle and draws nothing for a Person not enrolled in the
- * Module; one that cannot be read says so itself, and the rest of the page stands. Like
+ * route with the page's handle, under a query key that begins with `personSectionsKey`. For a
+ * Person not enrolled in the Module it draws nothing, unless enrolling starts there, as for
+ * PM2.5 (#44). One that cannot be read says so itself, and the rest of the page stands. Like
  * every section of the page, it says whether its data is recorded, not recorded or
  * unknown, and when it was last confirmed (information architecture §5).
  */

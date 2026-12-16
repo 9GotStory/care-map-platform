@@ -1,10 +1,11 @@
 import type {
   EvacuationStatus,
   EvacuationStatusView,
-  RecordedStamp,
   RecordEvacuationStatus,
   StayingReason,
 } from '@shared/schemas/evacuation-status';
+import type { RecordedStamp } from '@shared/schemas/recorded-stamp';
+import { organizationText } from '@/lib/recorded-by';
 import { thaiCalendarDateAt, thaiDayMonth, thaiTimeAt } from '@/lib/thai-date';
 import type { RecordedStatus } from './flood-queries';
 
@@ -30,9 +31,6 @@ export function effectiveText(effectiveAt: string, now: number): string {
   const time = thaiTimeAt(at);
   return day === thaiCalendarDateAt(now) ? time : `${thaiDayMonth(day)} ${time}`;
 }
-
-const organizationText = (organization: RecordedStamp['organization']) =>
-  organization.kind === 'unit' ? (organization.name ?? 'ไม่ทราบชื่อหน่วย') : 'สสอ.สอง';
 
 /** The stamp's second line: when, and by whom, or that nothing is recorded (The Dated Stamp Rule). */
 export const stampLine = ({ recorded }: EvacuationStatusView, now: number) =>

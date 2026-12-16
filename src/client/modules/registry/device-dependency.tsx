@@ -7,7 +7,8 @@ import { Choice } from './choice';
 import { DatedAction } from './dated-action';
 import { DEVICE_REFUSAL } from './people-labels';
 import { NOT_CHOSEN } from './registration-draft';
-import { History, PastPeriod } from './person-history';
+import { History } from '@/components/shell/history';
+import { PastPeriod } from './person-history';
 import { FactStamp, Missing } from './person-section';
 import { addDevice, endDevice, recordNoDevice, type PersonView } from './people-queries';
 

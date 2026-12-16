@@ -19,7 +19,8 @@ import {
   setPrimaryCaregiver,
   type PersonView,
 } from './people-queries';
-import { History, PastPeriod } from './person-history';
+import { History } from '@/components/shell/history';
+import { PastPeriod } from './person-history';
 import { FactStamp, Missing, Section } from './person-section';
 
 type Caregiver = PersonView['caregivers'][number];

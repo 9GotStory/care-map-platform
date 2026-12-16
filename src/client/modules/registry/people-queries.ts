@@ -27,6 +27,7 @@ import {
   registrationOptionsClient,
 } from '@/lib/api';
 import type { SearchDraft } from './search-draft';
+import { personSectionsKey } from '../person-page-sections';
 
 export type PeoplePage = InferResponseType<(typeof peopleClient)['index']['$get'], 200>;
 export type ListedPerson = PeoplePage['people'][number];
@@ -284,20 +285,29 @@ export async function endContactNumber(handle: string, number: string, end: EndC
 }
 
 /**
- * A change to one Person's facts (#16): once saved, their page and every list that
- * shows them are read again, then `onSaved` runs.
+ * Reads a Person's page again once their facts changed, with the sections Modules add to it,
+ * which rest on those facts, and every list that shows them.
  */
+export function usePersonReread(handle: string) {
+  const queryClient = useQueryClient();
+  return async () => {
+    await queryClient.invalidateQueries({ queryKey: personQueryOptions(handle).queryKey });
+    await queryClient.invalidateQueries({ queryKey: personSectionsKey(handle) });
+    await queryClient.invalidateQueries({ queryKey: PEOPLE_KEY });
+  };
+}
+
+/** A change to one Person's facts (#16): what shows them is read again, then `onSaved` runs. */
 export function usePersonChange<T>(
   handle: string,
   change: (input: T) => Promise<unknown>,
   onSaved?: () => void,
 ) {
-  const queryClient = useQueryClient();
+  const reread = usePersonReread(handle);
   return useMutation({
     mutationFn: change,
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: personQueryOptions(handle).queryKey });
-      await queryClient.invalidateQueries({ queryKey: PEOPLE_KEY });
+      await reread();
       onSaved?.();
     },
   });

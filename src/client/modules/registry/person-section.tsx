@@ -1,6 +1,7 @@
-import { useId, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import type { PartState } from '@shared/schemas/person';
 import { NotRecorded } from '@/components/shell/data-quality-tag';
+import { PageSection } from '@/components/shell/page-section';
 import { SECTION_PART_LABEL } from './people-labels';
 import type { PersonView } from './people-queries';
 import { stampText, type Recorded } from './stamp-text';
@@ -20,18 +21,11 @@ export function Section({
   action?: ReactNode;
   children: ReactNode;
 }) {
-  const id = useId();
   return (
-    <section aria-labelledby={id} className="space-y-1.5 rounded-xl border border-line bg-card p-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-        <h2 id={id} className="text-title font-bold">
-          {title}
-        </h2>
-        {action}
-      </div>
+    <PageSection title={title} action={action}>
       <StateLines state={state} />
       {children}
-    </section>
+    </PageSection>
   );
 }
 
