@@ -8,6 +8,7 @@ import { requirePermission } from '../../../platform/authorization/require-permi
 import type { AppEnv } from '../../../platform/http/app-env';
 import { checkedBody, refuse } from '../../../platform/http/refusal';
 import { commitChange } from '../../../platform/transactions';
+import { effectiveTimeOn, thaiDateOf } from '../../../platform/thai-calendar';
 import { DEVICE_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
 import {
   deviceEndStatement,
@@ -15,7 +16,6 @@ import {
   deviceFactCount,
   deviceStatement,
 } from './device-repository';
-import { effectiveTimeOn, thaiDateOf } from './person-age';
 import {
   ALREADY_ENDED,
   BEFORE_START,

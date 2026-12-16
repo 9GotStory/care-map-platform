@@ -6,13 +6,13 @@ import {
   type StatusChangedDetails,
 } from '@shared/schemas/evacuation-status';
 import { Hono } from 'hono';
-import type { SignedInAccount } from '../../../platform/accounts/account-repository';
+import { recordingUnit } from '../../../platform/accounts/recording-unit';
 import type { ProtectedField } from '../../../platform/authorization/authorization';
 import { requirePermission } from '../../../platform/authorization/require-permission';
 import { errorBody, type AppEnv } from '../../../platform/http/app-env';
 import { checkedBody, refuse, type Refusal } from '../../../platform/http/refusal';
 import { ChangeRefusedError, commitChange } from '../../../platform/transactions';
-import { registryContractOf, type PrimaryResponsibleUnit } from '../../registry/public-contract';
+import { registryContractOf } from '../../registry/public-contract';
 import { standingOnList } from '../event-list/event-list';
 import { EVENT_NOT_FOUND, findFloodEvent } from '../events/event-repository';
 import { FLOOD_ACTIONS, FLOOD_PERMISSIONS } from '../permissions';
@@ -87,17 +87,6 @@ function statusAndDetails(
     stayingReason: update.status === 'staying_in_place' ? update.reason : null,
     unreachableNote: (update.status === 'unreachable' && update.note) || null,
   };
-}
-
-/** The unit an account records for: its own when it answers for the Person, else the District Health Office. */
-function recordingUnit(
-  { roles }: Pick<SignedInAccount, 'roles'>,
-  unit: PrimaryResponsibleUnit,
-): string | null {
-  if (unit.kind !== 'unit') return null;
-  return roles.some((role) => 'serviceUnitId' in role && role.serviceUnitId === unit.serviceUnitId)
-    ? unit.serviceUnitId
-    : null;
 }
 
 /** Recording a Person's Evacuation Status within a Flood Event (Spec #2 stories 39–52). */

@@ -5,8 +5,8 @@ import { requirePermission } from '../../../platform/authorization/require-permi
 import type { AppEnv } from '../../../platform/http/app-env';
 import { checkedBody, checkedQuery, refuse } from '../../../platform/http/refusal';
 import { commitChange } from '../../../platform/transactions';
+import { calendarDaysSince } from '../../../platform/thai-calendar';
 import { registryAction } from '../people/person-operation';
-import { calendarDaysSince } from '../people/person-age';
 import { QUEUE_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
 import { QUEUE_PAGE_SIZE, whereFrom } from '../work-queues/queue-row';
 import { listItems, placeInList, type ListedItemRow } from './data-quality-list';

@@ -4,6 +4,7 @@ import type { PersonSection } from '@shared/schemas/person';
 import { displayNamesOf } from '../../../platform/accounts/account-repository';
 import { authorize } from '../../../platform/authorization/authorization';
 import type { AppEnv } from '../../../platform/http/app-env';
+import { thaiDateOf } from '../../../platform/thai-calendar';
 import { findPeople, foundPersonView } from '../duplicates/found-person';
 import { PERSON_ACTIONS, QUEUE_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
 import {
@@ -34,7 +35,7 @@ import {
   noneFactVersions,
   primaryCaregiverVersions,
 } from './history-repository';
-import { ageFrom, dateOfBirthFrom, thaiDateOf } from './person-age';
+import { ageFrom, dateOfBirthFrom } from './person-age';
 import {
   personDetails,
   responsibleUnitOf,

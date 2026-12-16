@@ -20,6 +20,7 @@ import { factStateOf, medicalDeviceDependencyOf, type FactState } from '../peopl
 import { ageOf, dateOfBirthFrom } from '../people/person-age';
 import {
   deviceDependenciesOf,
+  deviceEntriesOf,
   dwellingLocationsOf,
   dwellingsOf,
   latestStatusesOf,
@@ -63,6 +64,10 @@ const CALL = {
   memberships: { action: 'contract.registry.memberships', fields: ['health'] },
   medicalDeviceDependencies: {
     action: 'contract.registry.medical-device-dependencies',
+    fields: ['health'],
+  },
+  medicalDeviceEntries: {
+    action: 'contract.registry.medical-device-entries',
     fields: ['health'],
   },
   personsByArea: { action: 'contract.registry.persons-by-area', fields: ['residence'] },
@@ -213,6 +218,8 @@ export function registryContract(request: ContractRequest): RegistryContract {
           medicalDeviceDependency: deviceDependencyFrom(row),
         })),
       ),
+    medicalDeviceEntries: (context, query) =>
+      batched(request, CALL.medicalDeviceEntries, context, query, deviceEntriesOf),
     memberships: (context, query) =>
       batched(request, CALL.memberships, context, query, membershipsOf),
     careNetworkContact: (context, query) =>

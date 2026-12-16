@@ -1,4 +1,9 @@
-import { PM25_EPISODES_PATH, PM25_MODULE, PM25_WATCH_PATH } from '@shared/modules/pm25';
+import {
+  PM25_EPISODES_PATH,
+  PM25_MODULE,
+  PM25_PEOPLE_PATH,
+  PM25_WATCH_PATH,
+} from '@shared/modules/pm25';
 import { REGISTRY_MODULE } from '@shared/modules/registry';
 import { Hono } from 'hono';
 import type { AppEnv } from '../../platform/http/app-env';
@@ -9,6 +14,7 @@ import { retrieveReadings } from './air-quality/retrieval';
 import { watchRoutes } from './watch/watch-routes';
 import { DECLARED_CRITERIA, type DeclaredCriteria } from './criteria/criteria';
 import { proposeEpisode } from './episodes/detection';
+import { monitoringRoutes } from './enrollment/monitoring-routes';
 import { episodeRoutes } from './episodes/episode-routes';
 import { openPm25Episodes } from './episodes/open-episodes';
 import { PM25_PERMISSIONS } from './permissions';
@@ -34,13 +40,16 @@ export const createPm25Module = (
       'pm25_episode_trigger_reading',
       'pm25_episode_area_version',
       'pm25_episode_area_subdistrict',
+      'pm25_enrollment',
     ],
   },
   routes: new Hono<AppEnv>()
     .route(PM25_WATCH_PATH, watchRoutes(providerFor, criteria))
-    .route(PM25_EPISODES_PATH, episodeRoutes(providerFor, criteria)),
+    .route(PM25_EPISODES_PATH, episodeRoutes(providerFor, criteria))
+    .route(PM25_PEOPLE_PATH, monitoringRoutes(criteria)),
   permissions: PM25_PERMISSIONS,
   eventSubscriptions: [],
+  // DEC-008: a confirmed death and Data Disposition are handled with #52, once #21 and #25 deliver them.
   lifecycleHandlers: [],
   scheduledJobs: [
     {
@@ -57,12 +66,13 @@ export const createPm25Module = (
   openEvents: openPm25Episodes,
   processingDeclaration: {
     // A draft until the Purpose and Legal Basis Review (OI-18); Synthetic Data only.
-    version: 'pm25-draft-2',
+    version: 'pm25-draft-3',
     purpose:
-      'เฝ้าระวังคุณภาพอากาศรายตำบล เสนอช่วงสถานการณ์ฝุ่นให้ผู้ประสานเหตุการณ์ตัดสิน โดยยังไม่ใช้ข้อมูลส่วนบุคคลของประชาชน',
+      'เฝ้าระวังคุณภาพอากาศรายตำบล เสนอช่วงสถานการณ์ฝุ่นให้ผู้ประสานเหตุการณ์ตัดสิน และติดตามรายบุคคลเฉพาะคนที่มีเหตุผลด้านสุขภาพที่ยืนยันแล้วตามเกณฑ์ที่อนุมัติ',
     legalBasis: { pending: 'OI-18' },
-    requiredData: [],
-    recipients: [],
+    // Every field its calls on the registry's Public Contract read (#44).
+    requiredData: ['การพึ่งพาอุปกรณ์ทางการแพทย์', 'สถานะทะเบียนและสถานะการมีชีวิต', 'หน่วยรับผิดชอบหลัก'],
+    recipients: ['เจ้าหน้าที่ตามสิทธิ์ของตน'],
     retention: { pending: 'OI-12' },
   },
 });

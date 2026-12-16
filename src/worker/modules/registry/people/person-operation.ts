@@ -4,8 +4,8 @@ import type { AuditedAction } from '../../../platform/audit/audit-log';
 import type { AppEnv } from '../../../platform/http/app-env';
 import { refuse, type Refusal } from '../../../platform/http/refusal';
 import { commitChange } from '../../../platform/transactions';
+import { effectiveTimeOn, thaiDateOf, todayInThailand } from '../../../platform/thai-calendar';
 import { latestNoneFact, noneFactStatement, type NoneSubject } from './fact-repository';
-import { effectiveTimeOn, thaiDateOf, todayInThailand } from './person-age';
 import { findPerson, type PersonRow } from './person-repository';
 
 /**

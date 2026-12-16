@@ -1,6 +1,8 @@
 import { CRITERIA_KINDS, type CriteriaKind } from '@shared/modules/pm25';
+import type { MedicalDevice } from '@shared/schemas/medical-device';
 import type { PlatformConfiguration } from '../../../platform/configuration';
 import type { StoredReading } from '../air-quality/reading-repository';
+import { SYNTHETIC_ENROLLMENT_CRITERIA_1 } from './synthetic-enrollment-criteria';
 import { SYNTHETIC_EPISODE_RULES_1 } from './synthetic-episode-rules';
 
 /**
@@ -41,16 +43,34 @@ export type EpisodeRules = CriteriaVersion & {
   hoursBeforeProposingAgain: number;
 };
 
-/** Every version of each kind. A kind whose content nothing reads yet declares only its versions. */
+/**
+ * Whom the Module may follow one by one (GLOSSARY: Enrollment Criteria): a Person one of the
+ * registry's facts gives a confirmed health reason for. A version names the facts it accepts,
+ * so age or pregnancy alone is never one (BEH-043).
+ */
+export type EnrollmentCriteria = CriteriaVersion & {
+  /** The criteria in words, for staff. */
+  statement: string;
+  /** Relying on any of these now is a confirmed health reason. */
+  acceptedDevices: readonly MedicalDevice[];
+};
+
+/** The kinds whose content the Module reads; the others declare only their versions so far. */
+interface CriteriaContent {
+  enrollment: EnrollmentCriteria;
+  episode_rules: EpisodeRules;
+}
+
+/** Every version of each kind. */
 export type DeclaredCriteria = {
-  readonly [Kind in CriteriaKind]: readonly (Kind extends 'episode_rules'
-    ? EpisodeRules
+  readonly [Kind in CriteriaKind]: readonly (Kind extends keyof CriteriaContent
+    ? CriteriaContent[Kind]
     : CriteriaVersion)[];
 };
 
-/** The criteria this Module is deployed with: only made-up episode rules, until OI-26 is settled. */
+/** The criteria this Module is deployed with: only made-up ones, until OI-26 is settled. */
 export const DECLARED_CRITERIA: DeclaredCriteria = {
-  enrollment: [],
+  enrollment: [SYNTHETIC_ENROLLMENT_CRITERIA_1],
   episode_rules: [SYNTHETIC_EPISODE_RULES_1],
   level_bands: [],
   warning_sign_screening: [],

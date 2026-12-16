@@ -83,6 +83,7 @@ const CALLS: Record<
     field: 'health',
     batched: (contract) => contract.medicalDeviceDependencies,
   },
+  'device-entries': { field: 'health', batched: (contract) => contract.medicalDeviceEntries },
   statuses: { field: 'identity', batched: (contract) => contract.latestStatuses },
   // Contact numbers are behind Field-level Access of their own (#16).
   'care-network-contact': {

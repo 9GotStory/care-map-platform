@@ -119,6 +119,23 @@ export interface PersonDeviceDependency {
   medicalDeviceDependency: MedicalDeviceDependency;
 }
 
+/**
+ * One device a Person relies on, or relied on, as the registry recorded it (#44): entryId
+ * never changes, so a Module may cite the entry and keep no health data of its own.
+ */
+export interface MedicalDeviceEntry {
+  entryId: string;
+  device: MedicalDevice;
+  since: string;
+  /** When it was ended, or null while it is relied on. */
+  until: string | null;
+}
+
+export interface PersonDeviceEntries {
+  personId: string;
+  entries: MedicalDeviceEntry[];
+}
+
 export interface PersonMemberships {
   personId: string;
   memberships: CurrentMembership[];
@@ -224,6 +241,11 @@ export interface RegistryContract {
     context: AuthorizationContext,
     query: PersonBatch,
   ): Promise<PersonDeviceDependency[]>;
+  /** Medical Device Dependency entries of each Person in scope, ended ones too, to cite one (#44). */
+  medicalDeviceEntries(
+    context: AuthorizationContext,
+    query: PersonBatch,
+  ): Promise<PersonDeviceEntries[]>;
   /** Memberships: the Vulnerability Memberships each Person in scope holds now, if any. */
   memberships(context: AuthorizationContext, query: PersonBatch): Promise<PersonMemberships[]>;
   /** Care Network contact: who to call about each Person in scope (#16). */

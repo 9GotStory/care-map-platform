@@ -680,7 +680,11 @@ describe('the watch view', () => {
     expect(without.episodeRules).toBeNull();
 
     const under = await at(7).watch(COORDINATOR);
-    expect(under.approvedCriteria).toEqual({ ...NONE, episode_rules: 'episode-rules-synthetic-1' });
+    expect(under.approvedCriteria).toEqual({
+      ...NONE,
+      enrollment: 'enrollment-synthetic-1',
+      episode_rules: 'episode-rules-synthetic-1',
+    });
     expect(under.episodeRules).toEqual({
       version: 'episode-rules-synthetic-1',
       synthetic: true,

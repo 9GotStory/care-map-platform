@@ -1,4 +1,5 @@
-import type { EvacuationStatusView, RecordedStamp } from '@shared/schemas/evacuation-status';
+import type { EvacuationStatusView } from '@shared/schemas/evacuation-status';
+import type { RecordedStamp } from '@shared/schemas/recorded-stamp';
 import { displayNamesOf } from '../../../platform/accounts/account-repository';
 import type { ListReader } from '../list-reader';
 import { currentOf, type StatusRecord } from './evacuation-status';

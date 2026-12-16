@@ -17,17 +17,30 @@ export const EPISODE_ACTIONS = {
   decide: 'episode.decide',
 } as const;
 
+/**
+ * Individual Monitoring (#44): seeing a Person's PM2.5 section, enrolling them and ending it. A
+ * unit for its own people, the District Health Office for anyone; provisional until OI-52
+ * names the holders (Product Owner, 2026-12-16).
+ */
+export const MONITORING_ACTIONS = {
+  view: 'monitoring.view',
+  enroll: 'monitoring.enroll',
+  end: 'monitoring.end',
+} as const;
+
 const WATCHING = [READING_ACTIONS.view, EPISODE_ACTIONS.view];
+
+const MONITORING = Object.values(MONITORING_ACTIONS);
 
 /** District Health Office Staff's; deciding needs the Event Coordinator permission set besides (OI-52). */
 const COORDINATING = [EPISODE_ACTIONS.viewDismissed, EPISODE_ACTIONS.decide];
 
 export const PM25_PERMISSIONS: ModulePermissions = {
   namespace: 'pm25',
-  actions: [...WATCHING, ...COORDINATING],
+  actions: [...WATCHING, ...MONITORING, ...COORDINATING],
   roleGrants: {
-    service_unit_staff: WATCHING,
-    district_health_office_staff: [...WATCHING, ...COORDINATING],
+    service_unit_staff: [...WATCHING, ...MONITORING],
+    district_health_office_staff: [...WATCHING, ...MONITORING, ...COORDINATING],
   },
 };
 

@@ -14,6 +14,7 @@ import { requirePermission } from '../../../platform/authorization/require-permi
 import type { AppEnv } from '../../../platform/http/app-env';
 import { checkedBody, refuse, type Refusal } from '../../../platform/http/refusal';
 import { commitChange } from '../../../platform/transactions';
+import { effectiveTimeOn, thaiDateOf } from '../../../platform/thai-calendar';
 import { CARE_NETWORK_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
 import {
   careNetworkFactCount,
@@ -24,7 +25,6 @@ import {
   primaryCaregiverStatement,
   type MemberRow,
 } from './care-network-repository';
-import { effectiveTimeOn, thaiDateOf } from './person-age';
 import {
   ALREADY_ENDED,
   ALREADY_RECORDED,

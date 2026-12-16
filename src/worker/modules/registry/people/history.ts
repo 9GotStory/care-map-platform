@@ -1,7 +1,7 @@
 import type { MemberRow } from './care-network-repository';
 import type { NoneFactRow, RecordedFact } from './fact-repository';
 import type { Ending, PrimaryCaregiverRow } from './history-repository';
-import { thaiDateOf } from './person-age';
+import { thaiDateOf } from '../../../platform/thai-calendar';
 import type { RecordedRow } from './person-repository';
 
 /**
