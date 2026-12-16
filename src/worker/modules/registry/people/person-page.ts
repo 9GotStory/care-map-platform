@@ -5,7 +5,12 @@ import { displayNamesOf } from '../../../platform/accounts/account-repository';
 import { authorize } from '../../../platform/authorization/authorization';
 import type { AppEnv } from '../../../platform/http/app-env';
 import { PERSON_ACTIONS, QUEUE_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
-import { openItemsAbout, type OpenItemRow } from '../work-items/open-items';
+import {
+  openItemsAbout,
+  openPossibleDuplicates,
+  type OpenItemRow,
+  type PossibleDuplicateRow,
+} from '../work-items/open-items';
 import { addressView } from './address-view';
 import { adlStateOf, mayMarkInError, membershipHistoryOf, type MembershipVersion } from './adl';
 import { assessmentHistory, membershipVersions, type HistoryRow } from './adl-repository';
@@ -32,7 +37,6 @@ import { ageOf, dateOfBirthFrom, thaiDateOf } from './person-age';
 import {
   personDetails,
   responsibleUnitOf,
-  type ListedPersonRow,
   type PersonDetailsRows,
   type PersonRow,
   type RecordedRow,
@@ -50,7 +54,10 @@ import { pendingTransferRequest, type TransferRequestRow } from './transfer-repo
  */
 
 /** The age a row's recorded facts give, as of now. */
-export const ageFrom = (row: PersonRow | ListedPersonRow, now: number) =>
+export const ageFrom = (
+  row: Pick<PersonRow, 'birthDatePrecision' | 'birthDate' | 'recordedAgeYears' | 'recordedAgeAsOf'>,
+  now: number,
+) =>
   ageOf(
     dateOfBirthFrom(row.birthDatePrecision, row.birthDate),
     row.recordedAgeYears === null || row.recordedAgeAsOf === null
@@ -83,6 +90,11 @@ function supportingUnitsView(rows: readonly SupportingUnitRow[], names: Map<stri
   };
 }
 
+/** Who in scope the Person may be the same individual as, each opened by its own handle. */
+type PossibleDuplicateView = Omit<PossibleDuplicateRow, 'mayBe'> & {
+  mayBe: { handle: string; fullName: string }[];
+};
+
 /** Whether the Person is in the Unassigned queue: Active, not Deceased and with no unit (Spec #4 story 88). */
 const waitsForUnit = (row: PersonRow) =>
   row.serviceUnitId === null &&
@@ -92,11 +104,12 @@ const waitsForUnit = (row: PersonRow) =>
 /**
  * What about the Person waits for a decision by the District Health Office, the one
  * opened first first (#1 story 95): that they are Unassigned, each question about
- * the quality of their data, and a pending Transfer request.
+ * the quality of their data, that they may be someone already registered, and a pending Transfer request.
  */
 function openItemsOf(
   row: PersonRow,
   reviews: readonly (OpenItemRow & { handle: string | null })[],
+  duplicate: PossibleDuplicateView | null,
   transfer: TransferRequestRow | null,
   names: Map<string, string>,
 ) {
@@ -120,6 +133,16 @@ function openItemsOf(
       // The item's own handle, for a reader who works the queue; null for anyone else (#55).
       handle: item.handle,
     })),
+    ...(duplicate === null
+      ? []
+      : [
+          {
+            kind: 'possible_duplicate' as const,
+            opened: opened({ recordedAt: duplicate.openedAt, recordedBy: duplicate.openedBy }),
+            // Only those in the reader's scope; another unit's Person is not mentioned (#14).
+            mayBe: duplicate.mayBe,
+          },
+        ]),
     ...(transfer === null
       ? []
       : [
@@ -383,6 +406,20 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
       handle: worksTheQueue ? await c.var.handles.issue('work-item', item.itemId) : null,
     })),
   );
+  const open = (
+    await openPossibleDuplicates(c.env.DB, c.var.organizationScope, [row.personId])
+  ).get(row.personId);
+  const duplicate = open
+    ? {
+        ...open,
+        mayBe: await Promise.all(
+          open.mayBe.map(async ({ personId, fullName }) => ({
+            handle: await c.var.handles.issue('person', personId),
+            fullName,
+          })),
+        ),
+      }
+    : null;
   const transfer = await pendingTransferRequest(c.env.DB, row.personId);
   const names = await displayNamesOf(
     c.env.DB,
@@ -392,6 +429,7 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
       ...(numberRows ?? []).map((entry) => entry.recordedBy),
       ...more.careHistory.map((entry) => entry.recordedBy),
       transfer?.recordedBy,
+      duplicate?.openedBy,
       ...reviews.map((item) => item.openedBy),
       ...residences.map((entry) => entry.recordedBy),
       ...corrections.map((entry) => entry.recordedBy),
@@ -428,7 +466,7 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
     : [];
   return {
     ...personView(row, c.var.now()),
-    openItems: openItemsOf(row, reviews, transfer, names),
+    openItems: openItemsOf(row, reviews, duplicate, transfer, names),
     // Whether the page offers the Transfer request to this reader (#20); the server decides again.
     canRequestTransfer: mayRequestTransfer(c.var.account, row, transfer !== null),
     supportingUnits: supportingUnitsView(supporting, names),

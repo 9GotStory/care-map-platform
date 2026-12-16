@@ -6,7 +6,7 @@ import { registryModule } from './modules/registry/manifest';
 import { moveToServiceUnit, seedAccount } from './test/accounts';
 import { exampleModule } from './test/example-module';
 import { activateModule } from './test/modules';
-import { recordStatus, recordSupportingCareUnit } from './test/registry';
+import { recordStatus, recordSupportingCareUnit, registeringAnyway } from './test/registry';
 
 /**
  * The person page as hub (#20; #1 stories 93, 95, 96), through the Worker HTTP API
@@ -74,7 +74,7 @@ const read = (url: string, headers: Record<string, string>, now = NOW) =>
 
 /** The minimum registration (ADL 5/20, Home-bound), with what a test changes. */
 async function register(fullName: string, change: object = {}, headers = UNIT_A) {
-  const response = await send(`${REGISTRY}/people`, headers, {
+  const response = await registeringAnyway((body) => send(`${REGISTRY}/people`, headers, body), {
     fullName,
     sex: 'female',
     dateOfBirth: { precision: 'year', year: 1940 },
@@ -348,13 +348,15 @@ describe('a Transfer is requested from the person page (#1 story 96; #4 story 10
       422,
       'SERVICE_UNIT_NOT_FOUND',
     ],
-  ])('is refused with %s, and nothing waits', async (_case, change, status, code) => {
+  ])('is refused with %s, and no request waits', async (_case, change, status, code) => {
     const handle = await register('นางทดสอบ ขอโอนไม่ได้');
 
     const response = await post(handle, 'transfer-request', { ...REQUEST, ...change });
 
     expect(await refusalOf(response)).toMatchObject({ status, error: { code } });
-    expect((await personPage(handle)).openItems).toEqual([]);
+    expect((await personPage(handle)).openItems.map((item) => item.kind)).not.toContain(
+      'transfer_request',
+    );
   });
 
   it('is refused while another request is pending, also when two are sent at once, and keeps the first', async () => {

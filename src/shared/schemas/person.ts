@@ -141,10 +141,13 @@ export const relocationSchema = z
   .strict();
 export type Relocation = z.infer<typeof relocationSchema>;
 
+/** A year of birth, in the Common Era. */
+const birthYearSchema = z.number().int().min(1880).max(2200);
+
 /** A Date of Birth: a full date, a year only, or unknown. Never invented (ADR-0006). */
 export const dateOfBirthSchema = z.discriminatedUnion('precision', [
   z.object({ precision: z.literal('date'), date: calendarDateSchema }).strict(),
-  z.object({ precision: z.literal('year'), year: z.number().int().min(1880).max(2200) }).strict(),
+  z.object({ precision: z.literal('year'), year: birthYearSchema }).strict(),
   z.object({ precision: z.literal('unknown') }).strict(),
 ]);
 export type DateOfBirth = z.infer<typeof dateOfBirthSchema>;
@@ -187,12 +190,39 @@ export const registerPersonSchema = z
       })
       .strict(),
     responsibleUnit: responsibleUnitSchema.optional(),
+    /**
+     * Register despite the possible duplicates shown (#14): the opaque `seen` they were
+     * answered with, so that one found since is shown too before anything is saved.
+     */
+    registerAnyway: z
+      .object({ seen: z.string().min(1).max(100) })
+      .strict()
+      .optional(),
   })
   .strict();
 export type RegisterPerson = z.infer<typeof registerPersonSchema>;
 
 /** The Dwellings of one village, to choose from (#17): a list filter, so it may sit in the query string. */
 export const dwellingsQuerySchema = z.object({ village: villageCodeSchema }).strict();
+
+/** How many Persons a search shows; more than that asks for a narrower search. */
+export const PEOPLE_SEARCH_SIZE = 20;
+
+/**
+ * Looking for a Person before registering one (#14; #1 story 71): by name, birth year or
+ * village, at least one. It travels in the body, so that no name is ever in an address.
+ */
+export const peopleSearchSchema = z
+  .object({
+    name: z.string().trim().min(1).max(200).optional(),
+    birthYear: birthYearSchema.optional(),
+    village: villageCodeSchema.optional(),
+  })
+  .strict()
+  .refine((query) => Object.values(query).some((value) => value !== undefined), {
+    message: 'Nothing to look for',
+  });
+export type PeopleSearch = z.infer<typeof peopleSearchSchema>;
 
 /** A page of a people list (#12): pages are numbered from 1. */
 export const peopleListQuerySchema = z

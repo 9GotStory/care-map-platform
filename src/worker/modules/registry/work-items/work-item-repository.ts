@@ -1,4 +1,5 @@
-import type { WorkItemOrigin } from '@shared/schemas/data-quality';
+import { REGISTRY_MODULE } from '@shared/modules/registry';
+import { POSSIBLE_DUPLICATE_PERSON, type WorkItemOrigin } from '@shared/schemas/data-quality';
 import type { ItemOutcome } from '@shared/schemas/work-queues';
 import type { ExpectedRefusal } from '../../../platform/transactions';
 import { CURRENT_FACTS, CURRENT_HOME, LIVES_THERE_NOW } from '../people/person-repository';
@@ -81,6 +82,42 @@ export function raiseItemStatement(db: D1Database, item: RaisedItem): D1Prepared
       item.subject.kind,
       item.subject.id,
       item.valuesKey,
+    );
+}
+
+/**
+ * Raising a pair of Persons who may be the same individual (#14), about the one just
+ * registered: one item for each Person they may be. It merges nothing (ADR-0006).
+ */
+export function possibleDuplicateStatement(
+  db: D1Database,
+  pair: {
+    itemId: string;
+    personId: string;
+    mayBe: string;
+    opened: RaisedItem['opened'];
+  },
+): D1PreparedStatement {
+  const { itemId, personId, mayBe, opened } = pair;
+  const evidence: WorkItemEvidence[] = [{ reference: { personId: mayBe }, sourceRecord: null }];
+  return db
+    .prepare(
+      `INSERT INTO registry_work_item (item_id, queue, item_type, item_type_version,
+         owner_module_id, subject_kind, subject_id, origin, evidence, values_key,
+         opened_at, opened_by)
+       VALUES (?, 'possible_duplicate', ?, ?, ?, 'person', ?, 'registration', ?, ?, ?, ?)`,
+    )
+    .bind(
+      itemId,
+      POSSIBLE_DUPLICATE_PERSON.itemType,
+      POSSIBLE_DUPLICATE_PERSON.version,
+      REGISTRY_MODULE.moduleId,
+      personId,
+      JSON.stringify(evidence),
+      // The pair, whichever of the two is named first.
+      [personId, mayBe].sort().join('|'),
+      opened.at,
+      opened.by,
     );
 }
 

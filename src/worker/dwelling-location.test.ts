@@ -4,6 +4,7 @@ import { createApp, type AppDependencies } from './app';
 import { registryModule } from './modules/registry/manifest';
 import { seedAccount } from './test/accounts';
 import { activateModule } from './test/modules';
+import { registeringAnyway } from './test/registry';
 
 /**
  * A Dwelling's location and the village check (#17), through the Worker HTTP API
@@ -77,8 +78,11 @@ const registration = (fullName: string, villageCode: string, location?: unknown)
   adl: { totalScore: 4, carriedOutOn: '2026-12-13' },
 });
 
-async function register(body: unknown) {
-  const response = await send('POST', `${REGISTRY}/people`, UNIT, body);
+async function register(registered: object) {
+  const response = await registeringAnyway(
+    (body) => send('POST', `${REGISTRY}/people`, UNIT, body),
+    registered,
+  );
   expect(response.status).toBe(201);
   return (await response.json()) as { handle: string };
 }

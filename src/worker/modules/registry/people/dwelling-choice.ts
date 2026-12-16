@@ -3,13 +3,14 @@ import type { DwellingChoice, NewDwelling } from '@shared/schemas/person';
 import type { AppEnv } from '../../../platform/http/app-env';
 import type { Refusal } from '../../../platform/http/refusal';
 import { exists } from '../master-data/master-data-repository';
-import { dwellingInReach } from './dwelling-repository';
+import { dwellingInReach, villageCodeOf } from './dwelling-repository';
 import { FIRST_ADDRESS_VERSION, newDwellingStatements, type Recorded } from './person-repository';
 import { villageCheckStatements } from './village-check';
 
-/** Where a Person will live: a Dwelling ID, and the new Dwelling when one is to be created. */
+/** Where a Person will live: a Dwelling ID, its village, and the new Dwelling when one is to be created. */
 export interface SettledDwelling {
   dwellingId: string;
+  villageCode: string;
   created: NewDwelling | null;
 }
 
@@ -31,10 +32,14 @@ export async function settleDwelling(
 ): Promise<SettledDwelling | { refusal: Refusal }> {
   if ('handle' in choice) {
     const dwellingId = await c.var.handles.resolve('dwelling', choice.handle);
-    if (!dwellingId || !(await dwellingInReach(c.env.DB, c.var.organizationScope, dwellingId))) {
+    const villageCode =
+      dwellingId && (await dwellingInReach(c.env.DB, c.var.organizationScope, dwellingId))
+        ? await villageCodeOf(c.env.DB, dwellingId)
+        : null;
+    if (!dwellingId || !villageCode) {
       return { refusal: { ...DWELLING_NOT_FOUND, target: dwellingId } };
     }
-    return { dwellingId, created: null };
+    return { dwellingId, villageCode, created: null };
   }
   if (!(await exists(c.env.DB, 'village', choice.villageCode))) {
     return {
@@ -45,7 +50,7 @@ export async function settleDwelling(
       },
     };
   }
-  return { dwellingId: c.var.newId(), created: choice };
+  return { dwellingId: c.var.newId(), villageCode: choice.villageCode, created: choice };
 }
 
 /**

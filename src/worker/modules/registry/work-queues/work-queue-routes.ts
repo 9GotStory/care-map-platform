@@ -12,7 +12,7 @@ import { commitChange, type ExpectedRefusal } from '../../../platform/transactio
 import { exists, SERVICE_UNIT_NOT_FOUND } from '../master-data/master-data-repository';
 import { QUEUE_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
 import { countOpenItems } from '../work-items/data-quality-list';
-import { openItemsAbout } from '../work-items/open-items';
+import { countOpenPossibleDuplicates, openItemsAbout } from '../work-items/open-items';
 import { dataQualityRoutes } from '../work-items/data-quality-routes';
 import {
   assignmentStatement,
@@ -77,6 +77,8 @@ export const workQueueRoutes = new Hono<AppEnv>()
       const byType = await countOpenItems(c.env.DB);
       return c.json({
         unassigned: { open: await countUnassigned(c.env.DB) },
+        // Raised at registration; the queue that decides them is #60.
+        possibleDuplicates: { open: await countOpenPossibleDuplicates(c.env.DB) },
         dataQuality: { open: byType.reduce((sum, { open }) => sum + open, 0), byType },
       });
     },

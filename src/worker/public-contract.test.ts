@@ -5,7 +5,7 @@ import { registryModule } from './modules/registry/manifest';
 import { exampleModule } from './test/example-module';
 import { moveToServiceUnit, seedAccount } from './test/accounts';
 import { activateModule } from './test/modules';
-import { recordMembership, recordStatus } from './test/registry';
+import { recordMembership, recordStatus, registeringAnyway } from './test/registry';
 import { MODULES } from './modules';
 
 /**
@@ -73,15 +73,18 @@ async function register(
   responsibleUnit?: unknown,
   location?: unknown,
 ) {
-  const response = await send('POST', `${REGISTRY}/people`, headers, {
-    fullName,
-    sex: 'female',
-    dateOfBirth: { precision: 'year', year: 1950 },
-    dwelling: { houseNumber: '24/1', villageCode: VILLAGE, ...(location ? { location } : {}) },
-    nationalId: { answer: 'reason', reason: 'no_card' },
-    adl: { totalScore: 3, carriedOutOn: '2026-12-13' },
-    ...(responsibleUnit ? { responsibleUnit } : {}),
-  });
+  const response = await registeringAnyway(
+    (body) => send('POST', `${REGISTRY}/people`, headers, body),
+    {
+      fullName,
+      sex: 'female',
+      dateOfBirth: { precision: 'year', year: 1950 },
+      dwelling: { houseNumber: '24/1', villageCode: VILLAGE, ...(location ? { location } : {}) },
+      nationalId: { answer: 'reason', reason: 'no_card' },
+      adl: { totalScore: 3, carriedOutOn: '2026-12-13' },
+      ...(responsibleUnit ? { responsibleUnit } : {}),
+    },
+  );
   expect(response.status).toBe(201);
   return ((await response.json()) as { handle: string }).handle;
 }

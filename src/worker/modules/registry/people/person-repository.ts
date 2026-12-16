@@ -89,6 +89,22 @@ export const PRIMARY_DWELLING = `
   JOIN registry_village_version vv
     ON vv.code = a.village_code AND ${latest('registry_village_version', 'vv', 'code')}`;
 
+/**
+ * Where the Person `p` lives now, if anywhere: their Dwelling's address `a`, its village
+ * `vi` and its subdistrict `sv`.
+ */
+export const VILLAGE_IF_ANY = `
+  LEFT JOIN registry_residence_version res
+    ON res.person_id = p.person_id AND ${latest('registry_residence_version', 'res')}
+  LEFT JOIN registry_dwelling_address_version a
+    ON a.dwelling_id = res.dwelling_id
+   AND ${latest('registry_dwelling_address_version', 'a', 'dwelling_id')}
+  LEFT JOIN registry_village vi ON vi.code = a.village_code
+  LEFT JOIN registry_village_version vv
+    ON vv.code = vi.code AND ${latest('registry_village_version', 'vv', 'code')}
+  LEFT JOIN registry_subdistrict_version sv
+    ON sv.code = vi.subdistrict_code AND ${latest('registry_subdistrict_version', 'sv', 'code')}`;
+
 /** The names a Dwelling's latest address `a` is shown with: its village and subdistrict. */
 export const ADDRESS_NAMES = `
   JOIN registry_village vi ON vi.code = a.village_code

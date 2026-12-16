@@ -10,6 +10,7 @@ import { createScheduledHandler } from './scheduled';
 import { exampleModule } from './test/example-module';
 import { seedAccount } from './test/accounts';
 import { activateModule } from './test/modules';
+import { registeringAnyway } from './test/registry';
 
 /**
  * The Care Network, Medical Device Dependency and contact numbers (#16; #1 stories
@@ -73,7 +74,7 @@ function read(url: string, headers: Record<string, string>, now = NOW) {
 
 /** Registers a Home-bound Person (ADL 5/20) for the unit of `headers`. */
 async function register(fullName: string, headers = UNIT_A, houseNumber = '16', unit = UNIT_A_ID) {
-  const response = await send(`${REGISTRY}/people`, headers, {
+  const response = await registeringAnyway((body) => send(`${REGISTRY}/people`, headers, body), {
     fullName,
     sex: 'female',
     dateOfBirth: { precision: 'year', year: 1940 },
@@ -93,7 +94,7 @@ async function registerWith(fullName: string, housemate: string) {
       person: { dwelling: { handle: string } };
     }
   ).person;
-  const response = await send(`${REGISTRY}/people`, UNIT_A, {
+  const response = await registeringAnyway((body) => send(`${REGISTRY}/people`, UNIT_A, body), {
     fullName,
     sex: 'male',
     dateOfBirth: { precision: 'year', year: 1950 },

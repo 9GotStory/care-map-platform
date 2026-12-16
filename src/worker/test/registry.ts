@@ -144,3 +144,21 @@ export async function recordSupportingCareUnit(
         ]),
   ]);
 }
+
+/**
+ * Registers a Person, and registers them anyway when they are stopped as a possible
+ * duplicate (#14): synthetic names are alike, and most tests are about something else.
+ */
+export async function registeringAnyway(
+  attempt: (body: object) => Response | Promise<Response>,
+  registration: object,
+): Promise<Response> {
+  const response = await attempt(registration);
+  if (response.status !== 409) return response;
+  const { error } = (await response.clone().json()) as {
+    error: { code: string; details?: { seen: string } };
+  };
+  return error.code === 'POSSIBLE_DUPLICATE' && error.details
+    ? attempt({ ...registration, registerAnyway: { seen: error.details.seen } })
+    : response;
+}

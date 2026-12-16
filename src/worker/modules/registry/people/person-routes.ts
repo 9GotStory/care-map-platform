@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import { itemTypeKey } from '@shared/schemas/data-quality';
 import { CURRENT_ADL_CRITERIA } from '@shared/modules/adl-criteria';
 import { MEMBERSHIP_STARTED, PERSON_REGISTERED, PERSON_RELOCATED } from '@shared/modules/registry';
+import { subdistrictCodeOf } from '@shared/schemas/master-data';
 import {
   peopleListQuerySchema,
   registerPersonSchema,
@@ -15,10 +16,18 @@ import type { OrganizationScope } from '../../../platform/authorization/authoriz
 import { requirePermission } from '../../../platform/authorization/require-permission';
 import type { AppEnv } from '../../../platform/http/app-env';
 import { checkedBody, checkedQuery, refuse, type Refusal } from '../../../platform/http/refusal';
-import { commitChange } from '../../../platform/transactions';
+import { ChangeRefusedError, commitChange } from '../../../platform/transactions';
+import {
+  checkForDuplicates,
+  refuseAsPossibleDuplicate,
+  wereShown,
+} from '../duplicates/duplicate-detection';
+import { REGISTERED_SINCE } from '../duplicates/found-person';
+import { peopleSearchRoutes } from '../duplicates/people-search-routes';
 import { exists, SERVICE_UNIT_NOT_FOUND } from '../master-data/master-data-repository';
 import { PERSON_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
-import { openItemsAbout } from '../work-items/open-items';
+import { openItemsAbout, openPossibleDuplicates } from '../work-items/open-items';
+import { possibleDuplicateStatement } from '../work-items/work-item-repository';
 import { adlRoutes } from './adl-routes';
 import { careNetworkRoutes } from './care-network-routes';
 import { contactNumberRoutes } from './contact-number-routes';
@@ -39,6 +48,9 @@ import { transferRoutes } from './transfer-routes';
 
 /** How many Persons one page of a people list holds. */
 export const PEOPLE_PAGE_SIZE = 50;
+
+/** How often a registration looks again when others are registered as it is saved. */
+const REGISTRATION_TRIES = 3;
 
 /** The actions Person work records in the Audit Log. */
 const ACTION = {
@@ -142,45 +154,79 @@ export const personRoutes = new Hono<AppEnv>()
       }
       const dwelling = await settleDwelling(c, person.dwelling);
       if ('refusal' in dwelling) return refuse(c, ACTION.register, dwelling.refusal);
-      const personId = c.var.newId();
-      const recorded = {
-        at: new Date(c.var.now()).toISOString(),
-        by: c.var.account.userId,
-        source: 'registration',
+      const candidate = {
+        fullName: person.fullName,
+        dateOfBirth: person.dateOfBirth,
+        subdistrictCode: subdistrictCodeOf(dwelling.villageCode),
       };
-      await commitChange(c.env.DB, {
-        changes: [
-          ...createdDwellingStatements(c, dwelling, recorded),
-          ...registrationStatements(c.env.DB, {
-            personId,
-            dwellingId: dwelling.dwellingId,
-            assessmentId: c.var.newId(),
-            person,
-            serviceUnitId,
-            criteriaVersion: CURRENT_ADL_CRITERIA.version,
-            vulnerabilityGroup: level,
-            recorded,
-          }),
-        ],
-        events: [
-          c.var.outbox.event({
-            ...PERSON_REGISTERED,
-            aggregateId: personId,
-            aggregateVersion: 1,
-            payload: {},
-          }),
-          // The registration's ADL Assessment begins its first membership (Spec #1, Domain Events).
-          c.var.outbox.event({
-            ...MEMBERSHIP_STARTED,
-            aggregateId: personId,
-            aggregateVersion: 1,
-            payload: { vulnerabilityGroup: level },
-          }),
-        ],
-        audit: c.var.audit,
-        entry: { ...ACTION.register, outcome: 'granted', targetReference: personId },
-      });
-      return c.json({ handle: await c.var.handles.issue('person', personId) }, 201);
+      for (let tries = 1; ; tries += 1) {
+        // Duplicate Detection only warns: the one registering decides, and nothing is merged (ADR-0006).
+        const { matches, nobodyElse } = await checkForDuplicates(c, candidate);
+        if (matches.length > 0 && !(await wereShown(c, matches, person.registerAnyway?.seen))) {
+          return refuseAsPossibleDuplicate(c, matches);
+        }
+        const personId = c.var.newId();
+        const recorded = {
+          at: new Date(c.var.now()).toISOString(),
+          by: c.var.account.userId,
+          source: 'registration',
+        };
+        try {
+          await commitChange(c.env.DB, {
+            changes: [
+              nobodyElse,
+              ...createdDwellingStatements(c, dwelling, recorded),
+              ...matches.map((match) =>
+                possibleDuplicateStatement(c.env.DB, {
+                  itemId: c.var.newId(),
+                  personId,
+                  mayBe: match.personId,
+                  opened: recorded,
+                }),
+              ),
+              ...registrationStatements(c.env.DB, {
+                personId,
+                dwellingId: dwelling.dwellingId,
+                assessmentId: c.var.newId(),
+                person,
+                serviceUnitId,
+                criteriaVersion: CURRENT_ADL_CRITERIA.version,
+                vulnerabilityGroup: level,
+                recorded,
+              }),
+            ],
+            events: [
+              c.var.outbox.event({
+                ...PERSON_REGISTERED,
+                aggregateId: personId,
+                aggregateVersion: 1,
+                payload: {},
+              }),
+              // The registration's ADL Assessment begins its first membership (Spec #1, Domain Events).
+              c.var.outbox.event({
+                ...MEMBERSHIP_STARTED,
+                aggregateId: personId,
+                aggregateVersion: 1,
+                payload: { vulnerabilityGroup: level },
+              }),
+            ],
+            audit: c.var.audit,
+            entry: { ...ACTION.register, outcome: 'granted', targetReference: personId },
+            refusals: [REGISTERED_SINCE],
+          });
+        } catch (error) {
+          // Someone was registered meanwhile: look again, for they may be the same individual.
+          if (
+            error instanceof ChangeRefusedError &&
+            error.code === REGISTERED_SINCE.code &&
+            tries < REGISTRATION_TRIES
+          ) {
+            continue;
+          }
+          throw error;
+        }
+        return c.json({ handle: await c.var.handles.issue('person', personId) }, 201);
+      }
     },
   )
   .get(
@@ -209,6 +255,11 @@ export const personRoutes = new Hono<AppEnv>()
         c.var.organizationScope,
         rows.map((row) => row.personId),
       );
+      const duplicates = await openPossibleDuplicates(
+        c.env.DB,
+        c.var.organizationScope,
+        rows.map((row) => row.personId),
+      );
       const people = await Promise.all(
         rows.map(async (row) => ({
           handle: await c.var.handles.issue('person', row.personId),
@@ -224,6 +275,8 @@ export const personRoutes = new Hono<AppEnv>()
           location: row.locationState,
           // What about them waits for the office to review, flagged and never hidden (#55).
           dataQualityReviews: (reviews.get(row.personId) ?? []).map(itemTypeKey),
+          // Registered despite a possible duplicate, until the office decides (#14).
+          possibleDuplicate: duplicates.has(row.personId),
         })),
       );
       c.header('Cache-Control', 'no-store');
@@ -317,6 +370,7 @@ export const personRoutes = new Hono<AppEnv>()
       return c.json({ relocated: true as const });
     },
   )
+  .route('/', peopleSearchRoutes)
   .route('/:handle/adl-assessments', adlRoutes)
   .route('/:handle', transferRoutes)
   .route('/:handle', careNetworkRoutes)
