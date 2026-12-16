@@ -45,6 +45,11 @@ export interface PlatformConfiguration {
   syntheticDataLabel: boolean;
   /** What the mock air-quality provider plays (#41): current readings, unless a local run says otherwise. */
   airQualityMockScript: MockScript;
+  /**
+   * Whether criteria versions marked synthetic may be in force (#43): off unless a local run
+   * or staging turns them on, and never in production (OI-26, in the manner of BEH-038).
+   */
+  syntheticCriteria: boolean;
 }
 
 /** The subdistricts of the Geographic Scope, by code: those the deployment states a boundary for. */
@@ -81,6 +86,9 @@ export function readConfiguration(
   const mock = readAirQualityMockScript(appEnv, env);
   if ('problem' in mock) return mock;
   const { airQualityMockScript } = mock;
+  const criteria = readSyntheticCriteria(appEnv, env);
+  if ('problem' in criteria) return criteria;
+  const { syntheticCriteria } = criteria;
 
   if (env.AUTH_MODE === 'test') {
     // The test adapter exists for local runs and tests only (ADR-0020, BEH-027).
@@ -94,6 +102,7 @@ export function readConfiguration(
         subdistrictBoundaries,
         handleSecret,
         airQualityMockScript,
+        syntheticCriteria,
         auth: { mode: 'test', defaultIdentity: parseIdentity(text(env.TEST_IDENTITY)) },
       },
     };
@@ -112,6 +121,7 @@ export function readConfiguration(
         subdistrictBoundaries,
         handleSecret,
         airQualityMockScript,
+        syntheticCriteria,
         auth: { mode: 'access', teamDomain, audience },
       },
     };
@@ -149,6 +159,23 @@ function readAirQualityMockScript(
     return { problem: `AIR_QUALITY_MOCK_SCRIPT must be one of ${MOCK_SCRIPTS.join(', ')}` };
   }
   return { airQualityMockScript: script };
+}
+
+/** Where made-up criteria may be in force: nowhere a decision could touch a real person. */
+const SYNTHETIC_CRITERIA_ENVIRONMENTS = ['local', 'staging'];
+
+/** Criteria marked synthetic are for local runs and staging; a production deployment is refused with them. */
+function readSyntheticCriteria(
+  appEnv: string,
+  env: Record<string, unknown>,
+): { syntheticCriteria: boolean } | { problem: string } {
+  const set = text(env.SYNTHETIC_CRITERIA) ?? 'off';
+  if (set === 'off') return { syntheticCriteria: false };
+  if (set !== 'on') return { problem: 'SYNTHETIC_CRITERIA must be "on" or "off"' };
+  if (!SYNTHETIC_CRITERIA_ENVIRONMENTS.includes(appEnv)) {
+    return { problem: `SYNTHETIC_CRITERIA=on is refused in ${appEnv}` };
+  }
+  return { syntheticCriteria: true };
 }
 
 /**

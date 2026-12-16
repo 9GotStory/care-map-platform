@@ -1,4 +1,7 @@
-import type { ModulePermissions } from '../../platform/authorization/authorization';
+import type { SignedInAccount } from '../../platform/accounts/account-repository';
+import { authorize, type ModulePermissions } from '../../platform/authorization/authorization';
+import { isEventCoordinatorFor } from '../../platform/authorization/event-coordinator';
+import type { EpisodeStatus } from './episodes/episode-repository';
 
 /**
  * The PM2.5 Module's permissions (ADR-0009, ADR-0015). Service Unit Staff and
@@ -6,13 +9,35 @@ import type { ModulePermissions } from '../../platform/authorization/authorizati
  */
 export const READING_ACTIONS = { view: 'reading.view' } as const;
 
-const WATCHING = Object.values(READING_ACTIONS);
+/** PM2.5 Episodes (#43): seen by the staff who watch the air, decided by an Event Coordinator. */
+export const EPISODE_ACTIONS = {
+  view: 'episode.view',
+  /** Seeing a proposal that was dismissed, and why: the District Health Office's (Spec #3 story 82). */
+  viewDismissed: 'episode.view-dismissed',
+  decide: 'episode.decide',
+} as const;
+
+const WATCHING = [READING_ACTIONS.view, EPISODE_ACTIONS.view];
+
+/** District Health Office Staff's; deciding needs the Event Coordinator permission set besides (OI-52). */
+const COORDINATING = [EPISODE_ACTIONS.viewDismissed, EPISODE_ACTIONS.decide];
 
 export const PM25_PERMISSIONS: ModulePermissions = {
   namespace: 'pm25',
-  actions: WATCHING,
+  actions: [...WATCHING, ...COORDINATING],
   roleGrants: {
     service_unit_staff: WATCHING,
-    district_health_office_staff: WATCHING,
+    district_health_office_staff: [...WATCHING, ...COORDINATING],
   },
 };
+
+/** Whether this account is an Event Coordinator here. */
+export const mayCoordinate = (account: SignedInAccount): boolean =>
+  isEventCoordinatorFor(account, PM25_PERMISSIONS, EPISODE_ACTIONS.decide);
+
+/** Whether this account may see an episode in this state (Spec #3 stories 15, 16 and 82). */
+export function maySee(account: SignedInAccount, status: EpisodeStatus): boolean {
+  if (status === 'proposed') return mayCoordinate(account);
+  const action = status === 'dismissed' ? EPISODE_ACTIONS.viewDismissed : EPISODE_ACTIONS.view;
+  return authorize(account, { permissions: PM25_PERMISSIONS, action }).allowed;
+}

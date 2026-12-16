@@ -9,3 +9,41 @@ export const PM25_MODULE = {
 
 /** Where the Module serves its watch view, under its Module path (#41). */
 export const PM25_WATCH_PATH = '/watch';
+
+/** The PM2.5 section in the shell, which opens to the watch view (information architecture §7). */
+export const PM25_SECTION_PATH = '/pm25';
+
+/** A PM2.5 Episode's own page (#43): where the open-event strip leads. The episode ID names no Person. */
+export const PM25_EPISODE_PATH = `${PM25_SECTION_PATH}/episodes/:episodeId`;
+export const pm25EpisodePath = (episodeId: string) =>
+  PM25_EPISODE_PATH.replace(':episodeId', encodeURIComponent(episodeId));
+
+/**
+ * The kinds of PM2.5 criteria the health officer approves (OI-26), each declared in
+ * versions. What depends on a kind is off while no version of it is approved (#43).
+ */
+export const CRITERIA_KINDS = [
+  'enrollment',
+  'episode_rules',
+  'level_bands',
+  'warning_sign_screening',
+  'follow_up_guidance',
+  'hazard_risk_assessment',
+] as const;
+export type CriteriaKind = (typeof CRITERIA_KINDS)[number];
+
+/**
+ * The Domain Event written when an episode is proposed: the episode ID as the aggregate, its
+ * status and its subdistrict codes, and no personal data (BEH-063). It enrols nobody,
+ * contacts nobody and grants nothing (BEH-046).
+ */
+export const PM25_EPISODE_PROPOSED = { eventType: 'pm25.episode-proposed', schemaVersion: 1 };
+
+/** Where the Module serves its episodes, under its Module path (#43). */
+export const PM25_EPISODES_PATH = '/episodes';
+
+/** The Domain Event written when an Event Coordinator confirms an episode; it carries what a proposal's does. */
+export const PM25_EPISODE_CONFIRMED = { eventType: 'pm25.episode-confirmed', schemaVersion: 1 };
+
+/** The Domain Event written when an Event Coordinator dismisses a proposal; the reason stays in the Module. */
+export const PM25_EPISODE_DISMISSED = { eventType: 'pm25.episode-dismissed', schemaVersion: 1 };

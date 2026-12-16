@@ -11,7 +11,7 @@ import { displayNamesOf } from '../../../platform/accounts/account-repository';
 import type { AuditedAction } from '../../../platform/audit/audit-log';
 import { requirePermission } from '../../../platform/authorization/require-permission';
 import { errorBody, type AppEnv } from '../../../platform/http/app-env';
-import { requirePermissionSet } from '../../../platform/http/permission-guard';
+import { requireEventCoordinator } from '../../../platform/http/permission-guard';
 import { checkedBody, refuse, type Refusal } from '../../../platform/http/refusal';
 import {
   ChangeRefusedError,
@@ -19,7 +19,7 @@ import {
   type ExpectedRefusal,
 } from '../../../platform/transactions';
 import { registryContractOf } from '../../registry/public-contract';
-import { COORDINATOR_SET, FLOOD_ACTIONS, FLOOD_PERMISSIONS, mayCoordinate } from '../permissions';
+import { FLOOD_ACTIONS, FLOOD_PERMISSIONS, mayCoordinate } from '../permissions';
 import { expandArea, type SettledArea } from './area';
 import { PREVIEW_FIELDS, previewArea } from './area-preview';
 import { declarationStatements, listFloodEvents, openEventNamesOver } from './event-repository';
@@ -65,12 +65,7 @@ async function settleArea(c: Context<AppEnv>, chosen: FloodArea): Promise<Settle
     : expanded;
 }
 
-/** Refused, and recorded, to anyone whose account does not hold the Event Coordinator permission set. */
-const requireCoordinator = requirePermissionSet(
-  COORDINATOR_SET,
-  DECLARE,
-  'The Event Coordinator permission is required',
-);
+const requireCoordinator = requireEventCoordinator(DECLARE);
 
 /** Flood Events (Spec #2 stories 1–7 and 11): listed for staff, declared by an Event Coordinator. */
 export const eventRoutes = new Hono<AppEnv>()
