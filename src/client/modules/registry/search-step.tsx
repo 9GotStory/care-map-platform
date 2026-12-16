@@ -29,6 +29,7 @@ export function SearchStep({
   options,
   showsUnit,
   formBegun,
+  formUnsaved,
   onChange,
   onRegister,
   onReturn,
@@ -39,6 +40,8 @@ export function SearchStep({
   showsUnit: boolean;
   /** The form was opened before, so there is something to go back to. */
   formBegun: boolean;
+  /** Saving the form was tried and did not succeed, which nobody on this step would see. */
+  formUnsaved: boolean;
   onChange: (change: Partial<SearchDraft>) => void;
   onRegister: (searched: SearchDraft) => void;
   onReturn: () => void;
@@ -69,7 +72,7 @@ export function SearchStep({
       return;
     }
     setProblem(undefined);
-    search.mutate({ searched: draft, query: checked.query });
+    search.mutate(checked);
   };
 
   return (
@@ -107,6 +110,7 @@ export function SearchStep({
             subdistrictCode={draft.subdistrictCode}
             villageCode={draft.villageCode}
             options={options}
+            error={errorOf('villageCode')}
             onChange={change}
           />
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -122,6 +126,9 @@ export function SearchStep({
               </button>
             )}
           </div>
+          <p role="status" className="text-sm font-semibold empty:hidden">
+            {formUnsaved && 'แบบฟอร์มที่กรอกไว้ยังไม่ได้บันทึก'}
+          </p>
         </Part>
       </form>
       {search.isError && (

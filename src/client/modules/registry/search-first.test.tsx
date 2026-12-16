@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
-import { MemoryRouter, useNavigate } from 'react-router';
+import { MemoryRouter, useNavigate, type InitialEntry } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/App';
 import { HUB } from '@/test/person-hub';
@@ -152,12 +152,12 @@ function BrowserBack() {
   );
 }
 
-function renderAt(path: string) {
+function renderAt(...history: InitialEntry[]) {
   return render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      <MemoryRouter initialEntries={[path]}>
+      <MemoryRouter initialEntries={history}>
         <App />
         <BrowserBack />
       </MemoryRouter>
@@ -312,17 +312,22 @@ describe('registering begins with a search (#1 story 71)', () => {
     await user.click(screen.getByRole('button', { name: 'ค้นหา' }));
     await user.click(await screen.findByRole('button', { name: 'ลงทะเบียนคนใหม่' }));
   };
-  const aHouse = (call: Call) =>
-    call.path === '/api/modules/registry/dwellings'
-      ? Response.json({
-          dwellings: [
-            { handle: 'house-7', houseNumber: '7', residents: ['นายสมมุติ'], location: 'none' },
-          ],
-        })
-      : undefined;
+  /** One house, under another handle each time the village is read, as the server gives it. */
+  const aHouse = () => {
+    let reads = 0;
+    return (call: Call) => {
+      if (call.path !== '/api/modules/registry/dwellings') return undefined;
+      reads += 1;
+      // The other village answers with the handle chosen before: only a reset unchooses it.
+      const handle = call.search.includes('99010102') ? 'house-1' : `house-${reads}`;
+      return Response.json({
+        dwellings: [{ handle, houseNumber: '7', residents: ['นายสมมุติ'], location: 'none' }],
+      });
+    };
+  };
 
   it('keeps a house chosen in the form, unless another village is looked in', async () => {
-    serve(UNIT_STAFF, aHouse);
+    serve(UNIT_STAFF, aHouse());
     const user = userEvent.setup();
     renderAt('/people/new');
     await lookFor(user);
@@ -356,6 +361,82 @@ describe('registering begins with a search (#1 story 71)', () => {
     await user.click(await screen.findByRole('button', { name: 'ลงทะเบียนคนใหม่' }));
 
     expect(screen.getByLabelText('หมู่บ้าน')).toHaveValue('99010101');
+  });
+
+  it('keeps a subdistrict chosen in the form over one looked in later', async () => {
+    serve(UNIT_STAFF, (call) =>
+      call.path === '/api/modules/registry/registration-options'
+        ? Response.json({
+            ...OPTIONS,
+            subdistricts: [
+              ...OPTIONS.subdistricts,
+              { code: '990102', name: 'ตำบลสมมติสอง', villages: [] },
+            ],
+          })
+        : undefined,
+    );
+    const user = userEvent.setup();
+    renderAt('/people/new');
+    await lookForNameOnly(user, 'นางบัวเรียม สมมุติ');
+    await user.click(await screen.findByRole('button', { name: 'ลงทะเบียนคนใหม่' }));
+    await user.selectOptions(screen.getByLabelText('ตำบล'), 'ตำบลสมมติสอง');
+
+    await user.click(screen.getByRole('button', { name: '‹ กลับไปค้นหา' }));
+    const step = within(await searchStep());
+    await user.selectOptions(step.getByLabelText('ตำบล'), 'ตำบลสมมติหนึ่ง');
+    await user.selectOptions(step.getByLabelText('หมู่บ้าน'), 'ม.1 บ้านทดสอบเหนือ');
+    await user.click(screen.getByRole('button', { name: 'ค้นหา' }));
+    await user.click(await screen.findByRole('button', { name: 'ลงทะเบียนคนใหม่' }));
+
+    expect(screen.getByLabelText('ตำบล')).toHaveValue('990102');
+  });
+
+  it('takes a name of spaces for none, and does not empty the one in the form', async () => {
+    serve(UNIT_STAFF);
+    const user = userEvent.setup();
+    renderAt('/people/new');
+    await lookFor(user);
+    await user.click(await screen.findByRole('button', { name: 'ลงทะเบียนคนใหม่' }));
+    await user.click(screen.getByRole('button', { name: '‹ กลับไปค้นหา' }));
+    const step = within(await searchStep());
+    await user.clear(step.getByLabelText('ชื่อ-สกุล'));
+    await user.type(step.getByLabelText('ชื่อ-สกุล'), ' ');
+    await user.click(screen.getByRole('button', { name: 'ค้นหา' }));
+
+    await user.click(await screen.findByRole('button', { name: 'ลงทะเบียนคนใหม่' }));
+
+    expect(screen.getByLabelText('ชื่อ-สกุล')).toHaveValue('นางบัวเรียม สมมุติ');
+  });
+
+  it('asks for the village of a subdistrict, rather than search past it unsaid', async () => {
+    const calls = serve(UNIT_STAFF);
+    const user = userEvent.setup();
+    renderAt('/people/new');
+    const step = within(await searchStep());
+    await user.type(step.getByLabelText('ชื่อ-สกุล'), 'นางบัวเรียม');
+    await user.selectOptions(step.getByLabelText('ตำบล'), 'ตำบลสมมติหนึ่ง');
+
+    await user.click(screen.getByRole('button', { name: 'ค้นหา' }));
+
+    expect(step.getByLabelText('หมู่บ้าน')).toHaveFocus();
+    expect(step.getByLabelText('หมู่บ้าน')).toHaveAccessibleDescription(
+      'เลือกหมู่บ้านด้วย หรือเปลี่ยนตำบลกลับเป็น “เลือกตำบล”',
+    );
+    expect(calls.some((call) => call.path === `${PEOPLE}/search`)).toBe(false);
+  });
+
+  it('still leads back to the search when the page was loaded again on the form', async () => {
+    serve(UNIT_STAFF);
+    const user = userEvent.setup();
+    renderAt('/people/new', { pathname: '/people/new', state: 'form' });
+    await lookFor(user);
+    await user.click(await screen.findByRole('button', { name: 'ลงทะเบียนคนใหม่' }));
+    expect(screen.getByRole('button', { name: 'บันทึกการลงทะเบียน' })).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: '‹ กลับไปค้นหา' }));
+
+    expect(await searchStep()).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'บันทึกการลงทะเบียน' })).not.toBeInTheDocument();
   });
 
   it("returns to the search on the browser's own Back, not out of the registration", async () => {
@@ -649,6 +730,49 @@ describe('a registration that meets a possible duplicate (#1 stories 72, 73)', (
     );
     expect(screen.queryByRole('button', { name: ANYWAY })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: SAVE })).toBeVisible();
+  });
+
+  /** Presses save, and gives what answers it when the test says so. */
+  const savePending = async (user: UserEvent) => {
+    let answer: (response: Response) => void = () => undefined;
+    const answered = new Promise<Response>((resolve) => (answer = resolve));
+    serve(UNIT_STAFF);
+    const fetched = vi.mocked(globalThis.fetch).getMockImplementation()!;
+    vi.mocked(globalThis.fetch).mockImplementation((input, init) => {
+      const href = input instanceof Request ? input.url : String(input);
+      const method = input instanceof Request ? input.method : init?.method;
+      return method === 'POST' && href.endsWith(PEOPLE) ? answered : fetched(input, init);
+    });
+    renderAt('/people/new');
+    await fillForm(user);
+    await user.click(screen.getByRole('button', { name: SAVE }));
+    return answer;
+  };
+
+  it('does not warn of one name over another typed while it was being saved', async () => {
+    const user = userEvent.setup();
+    const answer = await savePending(user);
+    await user.type(screen.getByLabelText('ชื่อ-สกุล'), 'ก');
+
+    answer(possibleDuplicate({ seen: 'seen-1', people: [found()], elsewhere: [] }));
+
+    expect(await screen.findByRole('group', { name: 'ยังไม่ได้บันทึก' })).toHaveTextContent(
+      'ข้อมูลเปลี่ยนไประหว่างบันทึก',
+    );
+    expect(screen.queryByRole('button', { name: ANYWAY })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: SAVE })).toBeVisible();
+  });
+
+  it('says beside the search that a save failed once the form was left', async () => {
+    const user = userEvent.setup();
+    const answer = await savePending(user);
+    await user.click(screen.getByRole('button', { name: 'ย้อนกลับของเบราว์เซอร์' }));
+    await searchStep();
+    expect(screen.queryByText('แบบฟอร์มที่กรอกไว้ยังไม่ได้บันทึก')).not.toBeInTheDocument();
+
+    answer(Response.json({ error: { code: 'AUDIT_UNAVAILABLE', message: 'x' } }, { status: 503 }));
+
+    expect(await screen.findByText('แบบฟอร์มที่กรอกไว้ยังไม่ได้บันทึก')).toBeVisible();
   });
 
   it('is not left on the form of someone else looked for since', async () => {

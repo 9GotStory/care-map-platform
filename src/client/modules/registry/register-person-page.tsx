@@ -80,6 +80,9 @@ const COMPARED = [
   'villageCode',
 ] as const satisfies readonly (keyof Draft)[];
 
+/** What of a draft is compared, to tell whether an answer is still about it. */
+const comparedIn = (draft: Draft) => JSON.stringify(COMPARED.map((field) => draft[field]));
+
 /** The id of a field's control (or group), which the error summary links to. */
 const fieldId = (field: DraftField) => `register-${field}`;
 
@@ -105,6 +108,11 @@ export function RegisterPersonPage() {
   // The form is a step in history, so the browser's Back leads to the search, not away. A
   // page loaded afresh has nothing typed, and begins with the search whatever history says.
   const onForm = searched !== undefined && location.state === FORM_STEP;
+  const formGone = !searched && location.state === FORM_STEP;
+  useEffect(() => {
+    // Else the form would open on a second such step, and Back would lead to it again.
+    if (formGone) void navigate('/people/new', { replace: true, state: null });
+  }, [formGone, navigate]);
   const openForm = () => void navigate('/people/new', { state: FORM_STEP });
   /** Who the last attempt was stopped for, until the next one is answered. */
   const [duplicates, setDuplicates] = useState<PossibleDuplicates>();
@@ -113,13 +121,24 @@ export function RegisterPersonPage() {
   const [attempts, setAttempts] = useState(0);
   const summary = useRef<HTMLDivElement>(null);
   const register = useMutation({
-    mutationFn: registerPerson,
+    mutationFn: ({ registration }: { registration: RegisterPerson; compared: string }) =>
+      registerPerson(registration),
     // Replace the form in history, so going back never offers a second registration.
     onSuccess: ({ handle }) =>
       navigate(`/person#${handle}`, { replace: true, state: { registered: true } }),
     // Kept while registering anyway, so the button pressed stays under the keyboard.
-    onError: (failure) => setDuplicates(possibleDuplicatesIn(failure)),
+    // Someone else typed meanwhile was not compared, so the answer is not shown as theirs.
+    onError: (failure, { compared }) =>
+      setDuplicates(
+        compared === comparedIn(latestDraft.current) ? possibleDuplicatesIn(failure) : undefined,
+      ),
   });
+  const latestDraft = useRef(draft);
+  useEffect(() => {
+    latestDraft.current = draft;
+  }, [draft]);
+  const changedWhileSaving =
+    register.isError && !duplicates && possibleDuplicatesIn(register.error) !== undefined;
   const change = (changed: Partial<Draft>) => {
     setDraft((current) => ({ ...current, ...changed }));
     // The warning is about who was typed then: it goes once someone else may be meant.
@@ -168,7 +187,10 @@ export function RegisterPersonPage() {
       focusField(fieldId('adlScore'));
       return;
     }
-    register.mutate({ ...checked.registration, ...(registerAnyway && { registerAnyway }) });
+    register.mutate({
+      registration: { ...checked.registration, ...(registerAnyway && { registerAnyway }) },
+      compared: comparedIn(draft),
+    });
   };
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -198,6 +220,7 @@ export function RegisterPersonPage() {
           options={options.data}
           showsUnit={choosesUnit}
           formBegun={searched !== undefined}
+          formUnsaved={register.isError}
           onChange={(changed) => setSearchDraft((current) => ({ ...current, ...changed }))}
           onRegister={(asked) => {
             const earlier = searched ?? EMPTY_SEARCH;
@@ -475,9 +498,13 @@ export function RegisterPersonPage() {
               onRegisterAnyway={() => save({ seen: duplicates.seen })}
             />
           )}
-          {register.isError && !duplicates && (
-            <SaveFailure failure={register.error} reasons={REGISTRATION_REFUSAL} />
-          )}
+          {register.isError &&
+            !duplicates &&
+            (changedWhileSaving ? (
+              <SaveFailure reason="ข้อมูลเปลี่ยนไประหว่างบันทึก ตรวจแล้วกดบันทึกอีกครั้ง" />
+            ) : (
+              <SaveFailure failure={register.error} reasons={REGISTRATION_REFUSAL} />
+            ))}
           <div className="flex flex-wrap items-center gap-4 max-sm:flex-col max-sm:items-stretch">
             {!duplicates && (
               <SaveButton

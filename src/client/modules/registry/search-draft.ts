@@ -10,7 +10,7 @@ export interface SearchDraft {
   villageCode: string;
 }
 
-export type SearchField = 'name' | 'birthYear';
+export type SearchField = 'name' | 'birthYear' | 'villageCode';
 
 export const EMPTY_SEARCH: SearchDraft = {
   name: '',
@@ -19,12 +19,23 @@ export const EMPTY_SEARCH: SearchDraft = {
   villageCode: '',
 };
 
-/** The search a draft makes, or the one thing that stops it. */
+/** The search a draft makes and what it looks for, or the one thing that stops it. */
 export function searchOf(
   draft: SearchDraft,
-): { query: PeopleSearch } | { problem: { field: SearchField; message: string } } {
+):
+  | { searched: SearchDraft; query: PeopleSearch }
+  | { problem: { field: SearchField; message: string } } {
   const name = draft.name.trim();
   const typedYear = draft.birthYear.trim();
+  // Only a village can be looked in: a subdistrict alone would be left out without a word.
+  if (draft.subdistrictCode && !draft.villageCode) {
+    return {
+      problem: {
+        field: 'villageCode',
+        message: 'เลือกหมู่บ้านด้วย หรือเปลี่ยนตำบลกลับเป็น “เลือกตำบล”',
+      },
+    };
+  }
   if (!name && !typedYear && !draft.villageCode) {
     return {
       problem: { field: 'name', message: 'กรอกชื่อ ปีเกิด หรือหมู่บ้านอย่างน้อยหนึ่งอย่าง' },
@@ -35,6 +46,7 @@ export function searchOf(
     return { problem: { field: 'birthYear', message: NOT_A_BIRTH_YEAR } };
   }
   return {
+    searched: { ...draft, name, birthYear: typedYear },
     query: {
       ...(name && { name }),
       ...(birthYear !== undefined && { birthYear: ceYearOf(birthYear) }),
@@ -61,7 +73,9 @@ export function searchedSoFar(earlier: SearchDraft, later: SearchDraft): SearchD
 export function filledFrom(draft: Draft, searched: SearchDraft, earlier: SearchDraft): Draft {
   const yearUntouched = draft.birthYear === earlier.birthYear;
   const placeMoves =
-    draft.villageCode === earlier.villageCode && searched.villageCode !== earlier.villageCode;
+    draft.subdistrictCode === earlier.subdistrictCode &&
+    draft.villageCode === earlier.villageCode &&
+    searched.villageCode !== earlier.villageCode;
   return {
     ...draft,
     ...(draft.fullName === earlier.name && { fullName: searched.name }),
