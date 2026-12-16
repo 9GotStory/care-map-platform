@@ -43,8 +43,7 @@ export const watchRoutes = (providerFor: ProviderSource, criteria: DeclaredCrite
       rules !== undefined && (episode?.status === 'confirmed' || mayCoordinate(c.var.account));
     const nameOf = namingOf(names);
     return c.json({
-      // No level bands are approved (OI-26), so no reading is given a level.
-      criteria: 'not_approved' as const,
+      // While no level bands are approved (OI-26), no reading is given a level.
       approvedCriteria: versionsInForce(criteria, configuration),
       /** The rules an episode is proposed under; null means the system proposes none (story 20). */
       episodeRules: rules

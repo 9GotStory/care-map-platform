@@ -1,12 +1,10 @@
 import { useState } from 'react';
 import { NotRecorded } from '@/components/shell/data-quality-tag';
+import { checkboxClass } from '@/components/shell/form-controls';
 import { wiring } from '@/components/shell/field-wiring';
 import { smallLinkClass } from '@/components/shell/page-style';
 import { isWhole } from './declare-draft';
 import type { AreaSubdistrict } from './flood-queries';
-
-const checkboxClass =
-  'size-5 shrink-0 accent-flood focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flood disabled:cursor-not-allowed';
 
 /** The area of a Flood Event: whole subdistricts, or villages one by one, from master data. */
 export function AreaPicker({
@@ -84,7 +82,7 @@ function SubdistrictChoice({
               if (box) box.indeterminate = partly;
             }}
             onChange={(event) => choose(codes, event.target.checked)}
-            className={checkboxClass}
+            className={`${checkboxClass} accent-flood`}
           />
           <span>
             <b className="font-semibold">ต.{name}</b> ทั้งตำบล
@@ -127,7 +125,7 @@ function SubdistrictChoice({
                   type="checkbox"
                   checked={chosen.has(village.code)}
                   onChange={(event) => choose([village.code], event.target.checked)}
-                  className={checkboxClass}
+                  className={`${checkboxClass} accent-flood`}
                 />
                 <span className="tabular-nums">
                   ม.{village.villageNumber} {village.name}

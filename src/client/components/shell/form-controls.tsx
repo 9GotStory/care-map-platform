@@ -19,7 +19,14 @@ export const primaryButtonClass = `${buttonClass} border border-transparent bg-f
  */
 export const registryPrimaryButtonClass = `${buttonClass} border border-transparent bg-registry text-white enabled:hover:underline enabled:hover:underline-offset-4`;
 
+/** The PM2.5 Module's primary action, in its cover colour, Haze Ochre; hover as the registry's. */
+export const pm25PrimaryButtonClass = `${buttonClass} border border-transparent bg-haze text-white enabled:hover:underline enabled:hover:underline-offset-4`;
+
 export const secondaryButtonClass = `${buttonClass} border border-ctl bg-card text-ink enabled:hover:bg-soft`;
+
+/** A checkbox; its tick takes the Module's cover colour from an `accent-` class beside this. */
+export const checkboxClass =
+  'size-5 shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flood disabled:cursor-not-allowed';
 
 export const linkClass =
   'rounded-[4px] font-semibold text-flood hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flood';

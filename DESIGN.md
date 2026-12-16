@@ -397,7 +397,7 @@ The system is flat. Depth is tonal: Booklet Paper ground, Card White panels, Hea
 
 ## Shapes
 
-Corners are gently rounded and consistent: 8px on controls, stamps and status options; 12px on panels, the map and phone person cards; 4px on small outlined tags, the Synthetic Data label and the focus outline; 16px on the bottom sheet's top corners. Fully round shapes are kept for things that are round in the world: order pins, the live-event dot and the proposed-episode chip. The rail's current tab is squared on its right edge (8px on the left only), so it reads as a page tab opening into the paper.
+Corners are gently rounded and consistent: 8px on controls, stamps and status options; 12px on panels, the map and phone person cards; 4px on small outlined tags, the Synthetic Data label and the focus outline; 16px on the bottom sheet's top corners. Fully round shapes are kept for things that are round in the world: order pins, the live-event dot, the proposed-episode chip and the Episode Capsule. The rail's current tab is squared on its right edge (8px on the left only), so it reads as a page tab opening into the paper.
 
 Borders do the work shadows do elsewhere. Hairlines are 1px. State outlines are 1.5px (stamps, pins, the proposed chip, the outlined destructive action, messages), and the line style itself carries meaning: solid is settled, dashed is pending, dotted is missing or not yet done. The not-contacted stamp is the one squared form (3px): an empty box, not a ring.
 
@@ -422,6 +422,15 @@ The same five glyphs label the status count group and the options in the update 
 **The Stamp Before Colour Rule.** Every Evacuation Status must be identifiable in greyscale by its glyph and outline style alone. Colour is a second signal, never the first.
 
 **The Dated Stamp Rule.** A recorded status always shows when it took effect and who recorded it (for example "10:12 · รพ.สต.ห้วยหม้าย"). The effective time is entered by the person recording, separately from the time of saving.
+
+### Episode Capsule
+Where a PM2.5 Episode stands, beside its name on its own page and on the watch view (Product Owner, 2026-12-16). A fully round capsule, at least 28px tall, 13px/600 text and a 1.5px outline, in Haze Ochre while the episode is live. It is never a button. Its form says the state before its colour:
+- **รอยืนยัน (proposed):** dashed outline, as the strip's proposed chip.
+- **ยืนยันแล้ว (confirmed):** solid outline with a filled dot before the word.
+- **ไม่ยืนยัน (dismissed):** solid Control Hairline outline, a struck ring before the Pencil Grey word. The word itself is never struck: a line across Thai letters hides their marks.
+- **ปิดแล้ว (closed):** no outline, Header Band fill, Pencil Grey word.
+
+It looks like neither a reading, which is a figure with violet data-quality tags, nor a follow-up's stamp. It is never red, and no state of it says that the air is good.
 
 ### Priority Mark
 Priority is three ascending bars (7, 11 and 15px tall, 4px wide, 2px apart) followed by the Thai word. High fills all three bars and the word in Critical Red; mid fills two bars in ink with an ink word; low fills one bar in Pencil Grey with a Pencil Grey word at 600. Unfilled bars are Empty Bar. A district override shows as a 13px Pencil Grey line beneath ("ปรับโดย สสอ."). When priority cannot be calculated, no bars are drawn at all: the cell shows a data-quality tag ("ยังคำนวณไม่ได้") and the reason with a dotted underline. It never falls back to low.

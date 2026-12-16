@@ -29,8 +29,24 @@ const reading = (averagingPeriod: string, value: number, state = 'current') => (
   nature: 'satellite_derived',
 });
 
+const NO_CRITERIA = {
+  enrollment: null,
+  episode_rules: null,
+  level_bands: null,
+  warning_sign_screening: null,
+  follow_up_guidance: null,
+  hazard_risk_assessment: null,
+};
+const RULES = {
+  version: 'episode-rules-synthetic-1',
+  synthetic: true,
+  startStatement: 'ค่าเฉลี่ย 1 ชั่วโมงล่าสุดถึง 33.3 มคก./ลบ.ม.',
+};
+
 const VIEW = {
-  criteria: 'not_approved',
+  approvedCriteria: NO_CRITERIA,
+  episodeRules: null,
+  episode: null,
   lastRetrieval: {
     at: '2026-12-15T07:02:00.000Z',
     withoutValue: [{ code: '990103', reason: 'missing_from_response' }],
@@ -38,16 +54,19 @@ const VIEW = {
   subdistricts: [
     {
       code: '990101',
+      meetsStartRule: null,
       name: 'ตำบลสมมติหนึ่ง',
       readings: [reading('1h', 24.74), reading('24h', 23)],
     },
     {
       code: '990102',
+      meetsStartRule: null,
       name: 'ตำบลสมมติสอง',
       readings: [reading('1h', 31.2, 'stale'), { averagingPeriod: '24h', state: 'unavailable' }],
     },
     {
       code: '990103',
+      meetsStartRule: null,
       name: null,
       readings: [
         { averagingPeriod: '1h', state: 'unavailable' },
@@ -258,5 +277,91 @@ describe('The PM2.5 section', () => {
     await screen.findByRole('navigation', { name: 'เมนู' });
     expect(screen.queryByRole('link', { name: 'ฝุ่น PM2.5' })).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'ฝุ่น PM2.5' })).not.toBeInTheDocument();
+  });
+});
+
+describe('PM2.5 Episodes on the watch view', () => {
+  const withRules = (over: object = {}) => ({
+    ...VIEW,
+    approvedCriteria: { ...NO_CRITERIA, episode_rules: RULES.version },
+    episodeRules: RULES,
+    ...over,
+  });
+
+  it('says the system proposes no episode while no episode rules are approved', async () => {
+    serve(me('district_health_office_staff'), () => Response.json(VIEW));
+    renderWatch();
+
+    expect(
+      await screen.findByText('ยังไม่มีเกณฑ์เริ่มเหตุการณ์ที่อนุมัติ ระบบจึงไม่เสนอเหตุการณ์ฝุ่น PM2.5'),
+    ).toBeVisible();
+  });
+
+  it('states the rule in force and that it is made up, and says nothing of proposing none', async () => {
+    serve(me('district_health_office_staff'), () => Response.json(withRules()));
+    renderWatch();
+
+    expect(
+      await screen.findByText(
+        /เกณฑ์เริ่มเหตุการณ์: ค่าเฉลี่ย 1 ชั่วโมงล่าสุดถึง 33\.3 มคก\.\/ลบ\.ม\. \(เกณฑ์สมมติ/,
+      ),
+    ).toBeVisible();
+    expect(screen.queryByText(/ระบบจึงไม่เสนอ/)).not.toBeInTheDocument();
+    expect(screen.getByText('ยังไม่มีเกณฑ์')).toBeVisible();
+  });
+
+  it('says nothing of the rule to a reader the server does not tell it', async () => {
+    serve(me('service_unit_staff'), () =>
+      Response.json(withRules({ episodeRules: { ...RULES, startStatement: null } })),
+    );
+    renderWatch();
+
+    await rowOf(/ตำบลสมมติหนึ่ง/);
+    expect(screen.queryByText(/เกณฑ์เริ่มเหตุการณ์/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/ระบบจึงไม่เสนอ/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['proposed', null, 'ข้อเสนอเหตุการณ์ฝุ่น PM2.5', 'รอยืนยัน'],
+    ['confirmed', 'ฝุ่นสมมติ ธันวาคม', 'ฝุ่นสมมติ ธันวาคม', 'ยืนยันแล้ว'],
+  ])('links to the %s episode, with its area and status', async (status, name, shown, word) => {
+    serve(me('district_health_office_staff'), () =>
+      Response.json(
+        withRules({
+          episode: {
+            episodeId: 'ep-1',
+            status,
+            name,
+            area: 'ต.สมมติหนึ่ง',
+            subdistrictCodes: ['990101'],
+          },
+        }),
+      ),
+    );
+    renderWatch();
+
+    const link = await screen.findByRole('link', { name: shown });
+    expect(link).toHaveAttribute('href', '/pm25/episodes/ep-1');
+    expect(screen.getByText(word)).toBeVisible();
+    expect(screen.getByText('ต.สมมติหนึ่ง')).toBeVisible();
+  });
+
+  it('marks in words only the subdistricts that meet the start rule', async () => {
+    const [one, two, three] = VIEW.subdistricts;
+    serve(me('district_health_office_staff'), () =>
+      Response.json(
+        withRules({
+          subdistricts: [
+            { ...one, meetsStartRule: true },
+            { ...two, meetsStartRule: false },
+            { ...three, meetsStartRule: false },
+          ],
+        }),
+      ),
+    );
+    renderWatch();
+
+    expect(await rowOf(/ตำบลสมมติหนึ่ง/)).toHaveTextContent('ค่าถึงเกณฑ์เริ่มเหตุการณ์');
+    expect(screen.getAllByText('ค่าถึงเกณฑ์เริ่มเหตุการณ์')).toHaveLength(1);
   });
 });
