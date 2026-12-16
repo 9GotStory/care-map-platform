@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { contactNumberText } from '@/lib/contact-number';
 import type { PersonView } from './people-queries';
+import { stampText, type Recorded } from './stamp-text';
 
 /** What is said under a fact, about it. */
 export const Quiet = ({ children }: { children: ReactNode }) => (
@@ -17,3 +18,7 @@ export const NumbersOf = ({ contactNumbers }: Pick<Member, 'contactNumbers'>) =>
   contactNumbers.length > 0 && (
     <Quiet>โทร {contactNumbers.map(({ number }) => contactNumberText(number)).join(', ')}</Quiet>
   );
+
+/** When a fact was recorded and by whom, on a line of its own so that the two values compare at a glance. */
+export const RecordedOn = ({ recorded }: { recorded: Recorded | null }) =>
+  recorded && <Quiet>บันทึก {stampText(recorded)}</Quiet>;

@@ -14,8 +14,8 @@ import {
   SEX_LABEL,
 } from './people-labels';
 import type { PersonView } from './people-queries';
-import { NothingRecorded, NumbersOf, Quiet } from './fact-parts';
-import { FactStamp, Missing } from './person-section';
+import { NothingRecorded, NumbersOf, Quiet, RecordedOn } from './fact-parts';
+import { Missing } from './person-section';
 import { ResponsibleUnitText } from './responsible-unit-text';
 import { VitalStatusText } from './vital-status-text';
 
@@ -58,8 +58,8 @@ function birth({ dateOfBirth, recorded }: PersonView): Fact {
     value: text,
     shown: (
       <>
-        {text ?? <DataQualityTag>ไม่ทราบวันเกิด</DataQualityTag>}{' '}
-        <FactStamp recorded={recorded.identity} />
+        {text ?? <DataQualityTag>ไม่ทราบวันเกิด</DataQualityTag>}
+        <RecordedOn recorded={recorded.identity} />
       </>
     ),
   };
@@ -73,8 +73,8 @@ function nationalId({ nationalId: answer, recorded }: PersonView): Fact {
     value: toComplete ? null : label,
     shown: (
       <>
-        {toComplete ? <DataQualityTag>{label}</DataQualityTag> : label}{' '}
-        <FactStamp recorded={recorded.nationalId} />
+        {toComplete ? <DataQualityTag>{label}</DataQualityTag> : label}
+        <RecordedOn recorded={recorded.nationalId} />
       </>
     ),
   };
@@ -94,7 +94,8 @@ function ownNumbers({ contactNumbers }: PersonView): Fact | null {
             key: entry.handle,
             shown: (
               <>
-                {contactNumberText(entry.number)} <FactStamp recorded={entry.recorded} />
+                {contactNumberText(entry.number)}
+                <RecordedOn recorded={entry.recorded} />
               </>
             ),
           })),
@@ -109,7 +110,8 @@ function address({ dwelling, recorded }: PersonView): Fact {
     value: addressLine(dwelling),
     shown: (
       <>
-        {addressLine(dwelling)} <FactStamp recorded={recorded.dwelling} />
+        {addressLine(dwelling)}
+        <RecordedOn recorded={recorded.dwelling} />
         <Quiet>อยู่ที่นี่ตั้งแต่ {thaiDate(dwelling.residenceFrom)}</Quiet>
       </>
     ),
@@ -154,7 +156,8 @@ function caregivers({ caregiver, caregivers: members }: PersonView): Fact {
       value: 'none',
       shown: (
         <>
-          ไม่มีผู้ดูแล <FactStamp recorded={caregiver.recorded} />
+          ไม่มีผู้ดูแล
+          <RecordedOn recorded={caregiver.recorded} />
         </>
       ),
     };
@@ -168,7 +171,8 @@ function caregivers({ caregiver, caregivers: members }: PersonView): Fact {
           <>
             {member.name}
             {member.role && ` · ${CAREGIVER_ROLE_LABEL[member.role]}`}
-            {member.primary && ' · ผู้ดูแลหลัก'} <FactStamp recorded={member.recorded} />
+            {member.primary && ' · ผู้ดูแลหลัก'}
+            <RecordedOn recorded={member.recorded} />
             <NumbersOf contactNumbers={member.contactNumbers} />
           </>
         ),
@@ -188,7 +192,8 @@ const volunteers = ({ healthVolunteers }: PersonView): Fact => ({
           key: member.handle,
           shown: (
             <>
-              {member.name} <FactStamp recorded={member.recorded} />
+              {member.name}
+              <RecordedOn recorded={member.recorded} />
               <NumbersOf contactNumbers={member.contactNumbers} />
             </>
           ),
@@ -213,7 +218,8 @@ function adl({ adl: result, recorded }: PersonView): Fact {
     value: text,
     shown: (
       <>
-        {text} <FactStamp recorded={recorded.health} />
+        {text}
+        <RecordedOn recorded={recorded.health} />
         <Quiet>
           ประเมินเมื่อ {thaiDate(result.carriedOutOn)}
           {/* Never taken for an endorsed result (#1 story 102). */}
@@ -233,7 +239,7 @@ function devices({ devices: relied }: PersonView): Fact {
       value: 'none',
       shown: (
         <>
-          ไม่พึ่งพาอุปกรณ์การแพทย์ <FactStamp recorded={relied.recorded} />
+          ไม่พึ่งพาอุปกรณ์การแพทย์ <RecordedOn recorded={relied.recorded} />
         </>
       ),
     };
@@ -245,7 +251,8 @@ function devices({ devices: relied }: PersonView): Fact {
         key: entry.handle,
         shown: (
           <>
-            {MEDICAL_DEVICE_LABEL[entry.device]} <FactStamp recorded={entry.recorded} />
+            {MEDICAL_DEVICE_LABEL[entry.device]}
+            <RecordedOn recorded={entry.recorded} />
           </>
         ),
       })),

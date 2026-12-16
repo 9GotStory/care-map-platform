@@ -43,6 +43,7 @@ export function WorkQueue<Item extends QueueItem>({
   lists,
   words,
   wide = false,
+  columns,
   row,
   children,
 }: {
@@ -51,6 +52,7 @@ export function WorkQueue<Item extends QueueItem>({
   words: QueueWords;
   /** Whether an open item needs the whole width, and so always takes the list's place. */
   wide?: boolean;
+  columns: string;
   row: (item: Item, opening: RowOpening) => ReactNode;
   /** The view of the open item. */
   children: (opened: OpenedItem) => ReactNode;
@@ -165,6 +167,7 @@ export function WorkQueue<Item extends QueueItem>({
                     openIndex={position}
                     address={address}
                     onOpen={() => setSaved(null)}
+                    columns={columns}
                     row={row}
                   />
                 )}

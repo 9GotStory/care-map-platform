@@ -109,10 +109,8 @@ export function PairComparison({
                   scope="row"
                   className="block pb-1 text-left align-top text-sm font-semibold text-mute sm:table-cell sm:border-b sm:border-rule sm:px-4 sm:py-2.5"
                 >
-                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    {label}{' '}
-                    {difference && <DataQualityTag>{DIFFERENCE_WORD[difference]}</DataQualityTag>}
-                  </span>
+                  {label}{' '}
+                  {difference && <DataQualityTag>{DIFFERENCE_WORD[difference]}</DataQualityTag>}
                 </th>
                 {values.map(({ shown }, index) => (
                   <td

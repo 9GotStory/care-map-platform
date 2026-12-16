@@ -26,6 +26,7 @@ export function DuplicateQueue() {
       lists={duplicateLists}
       words={WORDS}
       wide
+      columns="@3xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.9fr)]"
       row={(pair, opening) => {
         const [first, second] = pair.people;
         return (
@@ -39,7 +40,8 @@ export function DuplicateQueue() {
               </div>
             )}
             {second && (
-              <div className="min-w-0">
+              // One above the other, a hairline tells where the second Person begins.
+              <div className="min-w-0 @max-3xl:my-1 @max-3xl:border-t @max-3xl:border-rule @max-3xl:pt-2">
                 <p className="font-semibold break-words max-sm:text-title">{second.fullName}</p>
                 <WhereAndWhose person={second} />
               </div>

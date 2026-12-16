@@ -35,6 +35,7 @@ export function QueueRows<Item extends QueueItem>({
   openIndex,
   address,
   onOpen,
+  columns,
   row,
 }: {
   ref: Ref<HTMLUListElement>;
@@ -44,6 +45,8 @@ export function QueueRows<Item extends QueueItem>({
   openIndex: number;
   address: ReviewAddress;
   onOpen: () => void;
+  /** How a row's cells share its width on a desktop, as a grid template. */
+  columns: string;
   /** What one row says, its `RowLink` among it. */
   row: (item: Item, opening: RowOpening) => ReactNode;
 }) {
@@ -61,7 +64,9 @@ export function QueueRows<Item extends QueueItem>({
             index === openIndex ? 'bg-soft ring-2 ring-registry ring-inset' : 'hover:bg-row-hover'
           }`}
         >
-          <div className="grid gap-x-4 gap-y-1 px-3.5 py-3 @3xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1.3fr)_minmax(0,1.1fr)] @3xl:items-center @3xl:px-4 @3xl:py-[9px]">
+          <div
+            className={`grid gap-x-4 gap-y-1 px-3.5 py-3 @3xl:items-center @3xl:px-4 @3xl:py-[9px] ${columns}`}
+          >
             {row(item, { to: address.addressOf(item.handle), open: index === openIndex, onOpen })}
           </div>
         </li>

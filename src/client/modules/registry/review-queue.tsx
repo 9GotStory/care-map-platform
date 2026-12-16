@@ -25,6 +25,7 @@ export function ReviewQueue() {
       address={address}
       lists={reviewLists}
       words={WORDS}
+      columns="@3xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1.3fr)_minmax(0,1.1fr)]"
       row={(item, opening) => {
         const { subject } = item;
         return (
