@@ -35,14 +35,15 @@ export const FollowUpGlyph = ({ state }: { state: FollowUpState }) => (
 
 /**
  * DESIGN.md's Follow-up Stamp: where following one Person up stands in this episode. Not a
- * button until a follow-up can be recorded from it (#47), so it carries no pencil and no hover.
+ * button until a follow-up can be recorded from it (#47), so it carries no pencil and no hover,
+ * and on a phone card it is only as wide as its words.
  */
 export function FollowUpStamp({ state, of }: { state: FollowUpState; of: string }) {
   return (
     <span
       role="img"
       aria-label={`การติดตามของ${of}: ${FOLLOW_UP_WORD[state]}`}
-      className={`inline-flex min-h-9 items-center gap-2 border-[1.5px] border-current px-[9px] py-1 leading-[1.3] font-bold whitespace-nowrap max-lg:w-full max-lg:min-h-11 lg:w-[164px] ${COLOUR[state]} ${OUTLINE[state]}`}
+      className={`inline-flex min-h-9 items-center gap-2 border-[1.5px] border-current px-[9px] py-1 leading-[1.3] font-bold whitespace-nowrap lg:w-[164px] ${COLOUR[state]} ${OUTLINE[state]}`}
     >
       <FollowUpGlyph state={state} />
       {FOLLOW_UP_WORD[state]}

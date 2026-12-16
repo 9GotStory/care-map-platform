@@ -56,7 +56,8 @@ function EpisodeRecord({ episodeId }: { episodeId: string }) {
               </div>
               {outcome && <DecisionNotice outcome={outcome} />}
               {open && <FollowUpList episodeId={episodeId} />}
-              <div className="max-w-3xl space-y-5">
+              <div className={`max-w-3xl space-y-5 ${open ? 'pt-3' : ''}`}>
+                {open && <h2 className="text-title font-bold">ที่มาของเหตุการณ์</h2>}
                 <EpisodeFacts episode={read} />
                 <TriggeringReadings triggers={read.triggers} rules={read.rules} />
                 {offered && !outcome && (

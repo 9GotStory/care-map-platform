@@ -44,20 +44,21 @@ export function FollowUpRow({
         <Devices dependency={person.medicalDeviceDependency} />
       </LabelledCell>
       <LabelledCell label={LIST_COLUMNS.contact}>
-        <div className="space-y-1">
-          <div>
+        {/* Whose number it is stands before it, so that two people to call take two lines. */}
+        <div className="max-lg:space-y-1">
+          <div className={contactClass}>
+            เจ้าตัว{' '}
             {contactNumbers.length === 0 ? (
-              <NotRecorded>เบอร์ของเจ้าตัวยังไม่บันทึก</NotRecorded>
+              <NotRecorded>เบอร์ยังไม่บันทึก</NotRecorded>
             ) : (
-              <>
-                เจ้าตัว{' '}
+              <div>
                 {contactNumbers.map((number) => (
                   <CallLink key={number} number={number} whose={fullName} />
                 ))}
-              </>
+              </div>
             )}
           </div>{' '}
-          <div>
+          <div className={contactClass}>
             <CaregiverContact caregiver={person.caregiver} of={fullName} />
           </div>
         </div>
@@ -72,6 +73,9 @@ export function FollowUpRow({
   );
 }
 
+const contactClass =
+  'flex flex-wrap items-baseline gap-x-2 lg:min-h-7 lg:flex-nowrap lg:whitespace-nowrap';
+
 /** When, by whom, how and with what result: what dates the stamp beside it. */
 function LastFollowUp({
   last,
@@ -85,11 +89,13 @@ function LastFollowUp({
   const { result, channel, recorded } = last;
   return (
     <>
-      <span className="block font-semibold">
+      <span className="block font-semibold whitespace-nowrap">
         {CHANNEL_WORD[channel]} {RESULT_WORD[result]}
       </span>{' '}
+      <span className="block text-sm text-mute">
+        {effectiveText(recorded.effectiveAt, Date.parse(readAt))}
+      </span>{' '}
       <span className="block text-sm break-words text-mute">
-        {effectiveText(recorded.effectiveAt, Date.parse(readAt))} ·{' '}
         {organizationText(recorded.organization)}
       </span>
     </>

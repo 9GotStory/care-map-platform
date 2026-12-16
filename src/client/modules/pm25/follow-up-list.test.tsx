@@ -190,7 +190,7 @@ describe("a row of an episode's follow-up list", () => {
     expect(name).toHaveTextContent('พิกัดไม่ตรงตำบล รอ สสอ. ทบทวน');
     expect(await cellOf(RECORDED.fullName, 'อุปกรณ์การแพทย์')).toHaveTextContent('เครื่องผลิตออกซิเจน');
     const last = await cellOf(RECORDED.fullName, 'ติดตามล่าสุด');
-    expect(last).toHaveTextContent('10:12 · รพ.สต.สมมติเอ');
+    expect(last).toHaveTextContent('10:12 รพ.สต.สมมติเอ');
     expect(last).toHaveTextContent('โทรศัพท์ ติดต่อได้');
   });
 
@@ -219,7 +219,7 @@ describe("a row of an episode's follow-up list", () => {
     }
     expect(await cellOf(BARE.fullName, 'อุปกรณ์การแพทย์')).toHaveTextContent('อุปกรณ์ยังไม่บันทึก');
     const contact = await cellOf(BARE.fullName, 'ติดต่อ');
-    expect(contact).toHaveTextContent('เบอร์ของเจ้าตัวยังไม่บันทึก');
+    expect(contact).toHaveTextContent('เจ้าตัว เบอร์ยังไม่บันทึก');
     expect(contact).toHaveTextContent('ผู้ดูแลยังไม่บันทึก');
     expect(await cellOf(BARE.fullName, 'ติดตามล่าสุด')).toHaveTextContent('ยังไม่มีบันทึก');
   });
@@ -427,6 +427,7 @@ describe('progress (stories 29 and 30)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'ดูทุกหน่วย' }));
     expect(await rowOf(RECORDED.fullName)).toBeVisible();
     expect(address()).toBe('/pm25/episodes/ep-1');
+    expect(screen.getByRole('heading', { name: 'รายชื่อติดตามรายบุคคล' })).toHaveFocus();
   });
 });
 
@@ -451,6 +452,8 @@ describe('the order of the list', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'เรียงตามที่อยู่' }));
     await waitFor(() => expect(address()).toBe('/pm25/episodes/ep-1'));
+    // The button goes with the order it undid, so the keyboard goes on from the list's heading.
+    expect(screen.getByRole('heading', { name: 'รายชื่อติดตามรายบุคคล' })).toHaveFocus();
   });
 
   it('is the ordinary one when the address asks for one there is not', async () => {

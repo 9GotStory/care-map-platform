@@ -165,9 +165,11 @@ export function CaregiverContact({ caregiver, of }: { caregiver: ListedCaregiver
           <NotRecorded>เบอร์ยังไม่บันทึก</NotRecorded>
         </span>
       ) : (
-        contactNumbers.map((number) => (
-          <CallLink key={number} number={number} whose={`ผู้ดูแลของ${of}`} />
-        ))
+        <div>
+          {contactNumbers.map((number) => (
+            <CallLink key={number} number={number} whose={`ผู้ดูแลของ${of}`} />
+          ))}
+        </div>
       )}
     </>
   );

@@ -1,6 +1,6 @@
 import type { FollowUpSort } from '@shared/schemas/pm25-follow-up';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode, type Ref } from 'react';
 import { useLocation } from 'react-router';
 import { DataQualityTag, NotRecorded } from '@/components/shell/data-quality-tag';
 import { FilterSelect } from '@/components/shell/filter-select';
@@ -53,6 +53,12 @@ export function FollowUpList({ episodeId }: { episodeId: string }) {
       queryClient.removeQueries({ queryKey: followUpListKey(episodeId), type: 'inactive' });
     }
   }, [refused, queryClient, episodeId]);
+  // What undoes a choice goes away with it, so the keyboard goes on from the list's heading.
+  const heading = useRef<HTMLHeadingElement>(null);
+  const undo = (choice: Parameters<typeof choose>[0]) => {
+    choose(choice);
+    heading.current?.focus();
+  };
   const { table, turnTo } = usePageTurn(query.page, list.data?.page, setPage);
 
   return (
@@ -71,11 +77,12 @@ export function FollowUpList({ episodeId }: { episodeId: string }) {
               <FollowUpProgress progress={read.progress} byUnit={ofDistrict} />
             )}
             <ListSection
+              headingRef={heading}
               about={
                 <AboutList
                   read={read}
                   sort={query.sort}
-                  byPlace={() => choose({ sort: 'place' })}
+                  byPlace={() => undo({ sort: 'place' })}
                   reading={list.isFetching}
                   readAgain={() => void list.refetch()}
                 />
@@ -97,7 +104,7 @@ export function FollowUpList({ episodeId }: { episodeId: string }) {
                     <button
                       type="button"
                       className={secondaryButtonClass}
-                      onClick={() => choose({ unit: '' })}
+                      onClick={() => undo({ unit: '' })}
                     >
                       ดูทุกหน่วย
                     </button>
@@ -166,18 +173,25 @@ function Guidance({ guidance }: { guidance: NonNullable<ListRead['guidance']> })
 }
 
 function ListSection({
+  headingRef,
   about,
   filter,
   children,
 }: {
+  headingRef: Ref<HTMLHeadingElement>;
   about: ReactNode;
   filter: ReactNode;
   children: ReactNode;
 }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className="space-y-3">
-      <h2 id={id} className="text-title font-bold">
+    <section aria-labelledby={id} className="space-y-3 pt-2">
+      <h2
+        ref={headingRef}
+        id={id}
+        tabIndex={-1}
+        className={`w-fit text-title font-bold ${focusRing}`}
+      >
         รายชื่อติดตามรายบุคคล
       </h2>
       {filter}
@@ -288,8 +302,8 @@ const columnsOf = (sort: FollowUpSort, sortBy: (sort: FollowUpSort) => void) =>
                 {label}
                 <SortGlyph sort={sort} />
               </button>
-              {/* A heading out of sight holds nothing to press. */}
-              <span aria-hidden="true" className="lg:hidden" />
+              {/* Out of sight on a phone, where it names the column and holds nothing to press. */}
+              <span className="lg:hidden">{label}</span>
             </>
           ),
         }
