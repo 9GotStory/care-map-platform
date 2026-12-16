@@ -1,5 +1,5 @@
 import type { Context } from 'hono';
-import type { DateOfBirth } from '@shared/schemas/person';
+import type { DateOfBirth, PossibleDuplicates } from '@shared/schemas/person';
 import type { AppEnv } from '../../../platform/http/app-env';
 import { refuse } from '../../../platform/http/refusal';
 import { registryAction } from '../people/person-operation';
@@ -97,6 +97,6 @@ export async function refuseAsPossibleDuplicate(
       elsewhere: [...units.values()],
       // Sealed, so that another unit's Person is never recognised by it on another page.
       seen: await c.var.handles.issue('possible-duplicates', await digestOf(matches)),
-    },
+    } satisfies PossibleDuplicates,
   });
 }

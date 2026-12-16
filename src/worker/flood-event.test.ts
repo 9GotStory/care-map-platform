@@ -196,11 +196,12 @@ describe('choosing and previewing an area before declaring', () => {
     fullName: string,
     dwelling: Record<string, unknown>,
     responsibleUnit: unknown = { kind: 'unit', serviceUnitId: UNIT_A_ID },
+    birthYear = 1950,
   ): Promise<string> {
     const response = await registeringAnyway((body) => send(`${REGISTRY}/people`, DHO, body), {
       fullName,
       sex: 'female',
-      dateOfBirth: { precision: 'year', year: 1950 },
+      dateOfBirth: { precision: 'year', year: birthYear },
       dwelling,
       nationalId: { answer: 'reason', reason: 'no_card' },
       adl: { totalScore: 3, carriedOutOn: '2026-12-13' },
@@ -342,8 +343,10 @@ describe('choosing and previewing an area before declaring', () => {
 
   it('counts an area with more people than one page of the registry holds', async () => {
     const homes = Array.from({ length: 101 }, (_, index) => `28/2-${index + 1}`);
-    for (const houseNumber of homes) {
-      await register('นายสมมติ ฝั่งหลายคน', { houseNumber, villageCode: '99012802' });
+    for (const [index, houseNumber] of homes.entries()) {
+      // Born in different years, so none is stopped as a possible duplicate of the rest.
+      const dwelling = { houseNumber, villageCode: '99012802' };
+      await register('นายสมมติ ฝั่งหลายคน', dwelling, undefined, 1901 + index);
     }
 
     const response = await preview({ villageCodes: ['99012802'] });

@@ -80,6 +80,15 @@ export const NOT_CHOSEN = 'ยังไม่ได้เลือก';
 /** A whole number typed into a field, or nothing. */
 const wholeNumber = (text: string) => (/^\d{1,4}$/.test(text.trim()) ? Number(text) : undefined);
 
+/** What is wrong with a year of birth that is not one. */
+export const NOT_A_BIRTH_YEAR = 'ต้องเป็นปี พ.ศ. 4 หลัก เช่น 2491';
+
+/** The Buddhist Era year of birth typed, when it can be one. */
+export function birthYearOf(text: string) {
+  const year = wholeNumber(text);
+  return year !== undefined && year >= 2400 ? year : undefined;
+}
+
 /** The ADL total typed, when it is one (0–20). */
 export function adlScoreOf(text: string) {
   const score = wholeNumber(text);
@@ -113,11 +122,9 @@ export function registrationOf(
     draft.birthPrecision === 'date' ? dated('birthDate', draft.birthDate) : undefined;
   let birthYear: number | undefined;
   if (draft.birthPrecision === 'year') {
-    birthYear = wholeNumber(draft.birthYear);
-    if (draft.birthYear.trim() === '') problem('birthYear', NOT_ENTERED);
-    else if (birthYear === undefined || birthYear < 2400) {
-      birthYear = problem('birthYear', 'ต้องเป็นปี พ.ศ. 4 หลัก เช่น 2491');
-    }
+    birthYear =
+      birthYearOf(draft.birthYear) ??
+      problem('birthYear', draft.birthYear.trim() === '' ? NOT_ENTERED : NOT_A_BIRTH_YEAR);
   }
   const ageGiven =
     draft.recordedAgeYears !== '' || !isBlank(draft.recordedAgeAsOf) || draft.recordedAgeSource;

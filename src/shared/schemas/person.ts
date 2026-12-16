@@ -262,3 +262,36 @@ export type SectionPart =
 
 /** Whether one part is recorded, asked and not known, or not recorded (#1 story 93). */
 export type PartState = 'recorded' | 'unknown' | 'not_recorded';
+
+const holdingUnitSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('unit'), serviceUnitId: z.string(), name: z.string() }),
+  z.object({ kind: z.literal('unassigned') }),
+]);
+
+/** A registered Person as a search or Duplicate Detection shows them. */
+const foundPersonSchema = z.object({
+  handle: z.string(),
+  fullName: z.string(),
+  age: z
+    .discriminatedUnion('basis', [
+      z.object({ basis: z.enum(['date', 'year']), years: z.number() }),
+      z.object({ basis: z.literal('recorded'), years: z.number(), asOf: z.string() }),
+    ])
+    .nullable(),
+  houseNumber: z.string().nullable(),
+  village: z.object({ code: z.string(), villageNumber: z.number(), name: z.string() }).nullable(),
+  responsibleUnit: holdingUnitSchema,
+  registrationStatus: z.enum(REGISTRATION_STATUSES),
+  vitalStatus: z.enum(VITAL_STATUSES),
+});
+
+/**
+ * What a registration that meets possible duplicates is refused with (#14): those in scope,
+ * the units that hold any others, and the opaque `seen` to register anyway with.
+ */
+export const possibleDuplicatesSchema = z.object({
+  people: z.array(foundPersonSchema),
+  elsewhere: z.array(holdingUnitSchema),
+  seen: z.string(),
+});
+export type PossibleDuplicates = z.infer<typeof possibleDuplicatesSchema>;

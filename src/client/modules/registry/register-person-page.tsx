@@ -1,9 +1,10 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { focusField } from '@/components/shell/focus-field';
 import {
   controlClass,
+  focusRing,
   linkClass,
   registryPrimaryButtonClass,
 } from '@/components/shell/form-controls';
@@ -26,10 +27,13 @@ import {
   RECORDED_AGE_SOURCES,
   SEXES,
   type NoNationalIdReason,
+  type PossibleDuplicates,
   type RecordedAgeSource,
+  type RegisterPerson,
 } from '@shared/schemas/person';
 import { RECORDED_AGE_SOURCE_LABEL } from '@/lib/person-labels';
 import { Choice } from './choice';
+import { DuplicateWarning } from './duplicate-warning';
 import { DwellingPicker } from './dwelling-picker';
 import {
   DEPENDENCY_LEVEL_LABEL,
@@ -37,7 +41,12 @@ import {
   REGISTRATION_REFUSAL,
   SEX_LABEL,
 } from './people-labels';
-import { registerPerson, registrationOptionsQueryOptions } from './people-queries';
+import {
+  possibleDuplicatesIn,
+  registerPerson,
+  registrationOptionsQueryOptions,
+  usePeopleSearch,
+} from './people-queries';
 import {
   adlScoreOf,
   EMPTY_DRAFT,
@@ -49,12 +58,30 @@ import {
   type DraftField,
   type Problem,
 } from './registration-draft';
+import { EMPTY_SEARCH, filledFrom, searchedSoFar, type SearchDraft } from './search-draft';
+import { SearchStep } from './search-step';
 
 const BIRTH_PRECISIONS: readonly { value: BirthPrecision; label: string }[] = [
   { value: 'date', label: 'วันเดือนปี' },
   { value: 'year', label: 'ปีเกิดเท่านั้น' },
   { value: 'unknown', label: 'ไม่ทราบ' },
 ];
+
+/** The history entry the form stands on. It says nothing of who is being registered. */
+const FORM_STEP = 'form';
+
+/** What Duplicate Detection compares: a change to any of them asks the question anew. */
+const COMPARED = [
+  'fullName',
+  'birthPrecision',
+  'birthDate',
+  'birthYear',
+  'subdistrictCode',
+  'villageCode',
+] as const satisfies readonly (keyof Draft)[];
+
+/** What of a draft is compared, to tell whether an answer is still about it. */
+const comparedIn = (draft: Draft) => JSON.stringify(COMPARED.map((field) => draft[field]));
 
 /** The id of a field's control (or group), which the error summary links to. */
 const fieldId = (field: DraftField) => `register-${field}`;
@@ -73,17 +100,54 @@ export function RegisterPersonPage() {
   const optionsRead = usePageRead(options);
   const navigate = useNavigate();
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
+  const [searchDraft, setSearchDraft] = useState(EMPTY_SEARCH);
+  const search = usePeopleSearch();
+  /** What the form was filled from; nothing until a search's answer has opened it (#14). */
+  const [searched, setSearched] = useState<SearchDraft>();
+  const location = useLocation();
+  // The form is a step in history, so the browser's Back leads to the search, not away. A
+  // page loaded afresh has nothing typed, and begins with the search whatever history says.
+  const onForm = searched !== undefined && location.state === FORM_STEP;
+  const formGone = !searched && location.state === FORM_STEP;
+  useEffect(() => {
+    // Else the form would open on a second such step, and Back would lead to it again.
+    if (formGone) void navigate('/people/new', { replace: true, state: null });
+  }, [formGone, navigate]);
+  const openForm = () => void navigate('/people/new', { state: FORM_STEP });
+  /** Who the last attempt was stopped for, until the next one is answered. */
+  const [duplicates, setDuplicates] = useState<PossibleDuplicates>();
+  const formHeading = useRef<HTMLHeadingElement>(null);
   /** How many times saving was tried: problems show once it has been, and the summary takes focus each time. */
   const [attempts, setAttempts] = useState(0);
   const summary = useRef<HTMLDivElement>(null);
   const register = useMutation({
-    mutationFn: registerPerson,
+    mutationFn: ({ registration }: { registration: RegisterPerson; compared: string }) =>
+      registerPerson(registration),
     // Replace the form in history, so going back never offers a second registration.
     onSuccess: ({ handle }) =>
       navigate(`/person#${handle}`, { replace: true, state: { registered: true } }),
+    // Kept while registering anyway, so the button pressed stays under the keyboard.
+    // Someone else typed meanwhile was not compared, so the answer is not shown as theirs.
+    onError: (failure, { compared }) =>
+      setDuplicates(
+        compared === comparedIn(latestDraft.current) ? possibleDuplicatesIn(failure) : undefined,
+      ),
   });
-  const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
-    setDraft((current) => ({ ...current, [key]: value }));
+  const latestDraft = useRef(draft);
+  useEffect(() => {
+    latestDraft.current = draft;
+  }, [draft]);
+  const changedWhileSaving =
+    register.isError && !duplicates && possibleDuplicatesIn(register.error) !== undefined;
+  const change = (changed: Partial<Draft>) => {
+    setDraft((current) => ({ ...current, ...changed }));
+    // The warning is about who was typed then: it goes once someone else may be meant.
+    if (duplicates && !register.isPending && COMPARED.some((field) => field in changed)) {
+      setDuplicates(undefined);
+      register.reset();
+    }
+  };
+  const set = <K extends keyof Draft>(key: K, value: Draft[K]) => change({ [key]: value });
 
   const roles = session.data?.kind === 'signed-in' ? session.data.roles : [];
   const choosesUnit = roles.some((role) => role.role === 'district_health_office_staff');
@@ -105,20 +169,32 @@ export function RegisterPersonPage() {
     if (attempts > 0) summary.current?.focus();
   }, [attempts]);
 
-  const onSubmit = (event: FormEvent) => {
-    event.preventDefault();
+  useEffect(() => {
+    if (onForm) formHeading.current?.focus();
+  }, [onForm]);
+
+  const save = (registerAnyway?: RegisterPerson['registerAnyway']) => {
     // A failure from an earlier save is not left beside this attempt's own message.
     register.reset();
     if ('problems' in checked) {
+      setDuplicates(undefined);
       setAttempts((count) => count + 1);
       return;
     }
     if (level === 'socially_active') {
+      setDuplicates(undefined);
       setAttempts((count) => count + 1);
       focusField(fieldId('adlScore'));
       return;
     }
-    register.mutate(checked.registration);
+    register.mutate({
+      registration: { ...checked.registration, ...(registerAnyway && { registerAnyway }) },
+      compared: comparedIn(draft),
+    });
+  };
+  const onSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    if (!register.isPending) save();
   };
 
   return (
@@ -130,9 +206,6 @@ export function RegisterPersonPage() {
         <h1 className="text-xl leading-snug font-bold tracking-[-0.01em] text-balance sm:text-2xl">
           ลงทะเบียนคนใหม่
         </h1>
-        <p className="text-sm text-pretty text-mute">
-          กรอกข้อมูลขั้นต่ำให้ครบแล้วบันทึกครั้งเดียว ส่วนที่เหลือเพิ่มได้จากหน้าบุคคล
-        </p>
       </div>
 
       <PageReadState
@@ -140,8 +213,51 @@ export function RegisterPersonPage() {
         title="โหลดแบบฟอร์มลงทะเบียนไม่สำเร็จ"
         refusals={{ FORBIDDEN: 'บัญชีนี้ไม่มีสิทธิ์ลงทะเบียนคนในความดูแล' }}
       />
-      {options.data && (
-        <form noValidate onSubmit={onSubmit} className="space-y-5">
+      {options.data && !onForm && (
+        <SearchStep
+          draft={searchDraft}
+          search={search}
+          options={options.data}
+          showsUnit={choosesUnit}
+          formBegun={searched !== undefined}
+          formUnsaved={register.isError}
+          onChange={(changed) => setSearchDraft((current) => ({ ...current, ...changed }))}
+          onRegister={(asked) => {
+            const earlier = searched ?? EMPTY_SEARCH;
+            const soFar = searchedSoFar(earlier, asked);
+            const filled = filledFrom(draft, soFar, earlier);
+            if (COMPARED.some((field) => filled[field] !== draft[field])) change(filled);
+            setSearched(soFar);
+            openForm();
+          }}
+          onReturn={openForm}
+        />
+      )}
+      {options.data && searched && (
+        // Kept behind the search, so that going back to look again loses nothing typed or chosen.
+        <form noValidate hidden={!onForm} onSubmit={onSubmit} className="space-y-5">
+          <div className="space-y-1">
+            <button
+              type="button"
+              className={backLinkClass}
+              aria-disabled={register.isPending}
+              onClick={() => {
+                if (!register.isPending) void navigate(-1);
+              }}
+            >
+              ‹ กลับไปค้นหา
+            </button>
+            <h2
+              ref={formHeading}
+              tabIndex={-1}
+              className={`w-fit scroll-my-6 rounded-[4px] text-title font-bold ${focusRing}`}
+            >
+              ข้อมูลของคนใหม่
+            </h2>
+            <p className="text-sm text-pretty text-mute">
+              กรอกข้อมูลขั้นต่ำให้ครบแล้วบันทึกครั้งเดียว ส่วนที่เหลือเพิ่มได้จากหน้าบุคคล
+            </p>
+          </div>
           <Part title="ตัวตน">
             <Field
               id={fieldId('fullName')}
@@ -295,7 +411,7 @@ export function RegisterPersonPage() {
               idPrefix="register"
               draft={draft}
               options={options.data}
-              onChange={(change) => setDraft((current) => ({ ...current, ...change }))}
+              onChange={change}
               errorOf={errorOf}
             />
           </Part>
@@ -373,15 +489,30 @@ export function RegisterPersonPage() {
               takesFocus={false}
             />
           )}
-          {register.isError && (
-            <SaveFailure failure={register.error} reasons={REGISTRATION_REFUSAL} />
-          )}
-          <div className="flex flex-wrap items-center gap-4 max-sm:flex-col max-sm:items-stretch">
-            <SaveButton
-              label="บันทึกการลงทะเบียน"
+          {duplicates && (
+            <DuplicateWarning
+              key={duplicates.seen}
+              shown={duplicates}
+              showsUnit={choosesUnit}
               saving={register.isPending}
-              className={`${registryPrimaryButtonClass} max-sm:w-full`}
+              onRegisterAnyway={() => save({ seen: duplicates.seen })}
             />
+          )}
+          {register.isError &&
+            !duplicates &&
+            (changedWhileSaving ? (
+              <SaveFailure reason="ข้อมูลเปลี่ยนไประหว่างบันทึก ตรวจแล้วกดบันทึกอีกครั้ง" />
+            ) : (
+              <SaveFailure failure={register.error} reasons={REGISTRATION_REFUSAL} />
+            ))}
+          <div className="flex flex-wrap items-center gap-4 max-sm:flex-col max-sm:items-stretch">
+            {!duplicates && (
+              <SaveButton
+                label="บันทึกการลงทะเบียน"
+                saving={register.isPending}
+                className={`${registryPrimaryButtonClass} max-sm:w-full`}
+              />
+            )}
             <Link to="/people" className={`${backLinkClass} justify-center`}>
               ยกเลิก
             </Link>

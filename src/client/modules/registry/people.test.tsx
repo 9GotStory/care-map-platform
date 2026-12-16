@@ -137,6 +137,9 @@ interface Call {
   body: unknown;
 }
 
+/** A request to save something: a search is a POST too, but saves nothing (#14). */
+const isSave = (call: Call) => call.method === 'POST' && !call.path.endsWith('/search');
+
 type Handler = (call: Call) => Response | undefined;
 
 /** Fakes the API; a handler may answer a registry call, otherwise the defaults above do. */
@@ -155,6 +158,9 @@ function serve(me: unknown, handler: Handler = () => undefined) {
     if (answered) return answered;
     if (url.pathname === '/api/modules/registry/registration-options') {
       return Response.json(OPTIONS);
+    }
+    if (url.pathname === '/api/modules/registry/people/search') {
+      return Response.json({ people: [], hasMore: false });
     }
     if (url.pathname === '/api/modules/registry/people') {
       return method === 'POST'
@@ -272,9 +278,19 @@ describe("my unit's people (#12)", () => {
   });
 });
 
+/** Opens the registration form, by way of a search that found nobody (#14). */
+async function openForm() {
+  const user = userEvent.setup();
+  await user.type(await screen.findByLabelText('ชื่อ-สกุล'), 'น');
+  await user.click(screen.getByRole('button', { name: 'ค้นหา' }));
+  await user.click(await screen.findByRole('button', { name: 'ลงทะเบียนคนใหม่' }));
+  await user.clear(screen.getByLabelText('ชื่อ-สกุล'));
+  return user;
+}
+
 /** Fills the minimum registration with a year of birth and an ADL total. */
 async function fillMinimum(score = '3') {
-  const user = userEvent.setup();
+  const user = await openForm();
   await user.type(await screen.findByLabelText('ชื่อ-สกุล'), 'นางสมมติ ลงทะเบียน');
   await user.click(screen.getByRole('radio', { name: 'หญิง' }));
   await user.click(screen.getByRole('radio', { name: 'ปีเกิดเท่านั้น' }));
@@ -305,14 +321,14 @@ describe('registering a Person (#12)', () => {
     const calls = serve(UNIT_STAFF_ME);
     renderAt('/people/new');
 
-    expect(await screen.findByText('รพ.สต.ทดสอบหนึ่ง (หน่วยของคุณ)')).toBeVisible();
     const user = await fillMinimum();
+    expect(screen.getByText('รพ.สต.ทดสอบหนึ่ง (หน่วยของคุณ)')).toBeVisible();
     expect(screen.getByText('ติดเตียง')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'บันทึกการลงทะเบียน' }));
 
     expect(await screen.findByText('ลงทะเบียนแล้ว')).toBeVisible();
     expect(screen.getByRole('heading', { name: 'นางสมมติ ทดสอบ' })).toBeVisible();
-    const post = calls.find((call) => call.method === 'POST');
+    const post = calls.find(isSave);
     expect(post?.body).toEqual(MINIMUM_BODY);
     expect(calls.some((call) => call.path === '/api/modules/registry/people/handle-new')).toBe(
       true,
@@ -338,7 +354,7 @@ describe('registering a Person (#12)', () => {
     await user.click(screen.getByRole('button', { name: 'บันทึกการลงทะเบียน' }));
 
     await screen.findByText('ลงทะเบียนแล้ว');
-    expect(calls.find((call) => call.method === 'POST')?.body).toMatchObject({
+    expect(calls.find(isSave)?.body).toMatchObject({
       dateOfBirth: { precision: 'date', date: '1950-03-05' },
       recordedAge: { years: 76, asOf: '2026-06-01', source: 'a_relative' },
     });
@@ -359,14 +375,15 @@ describe('registering a Person (#12)', () => {
       within(message).getByText('คะแนน ADL นี้อยู่ในระดับติดสังคม จึงยังไม่มีเหตุให้อยู่ในทะเบียน ตรวจคะแนนอีกครั้ง'),
     ).toBeInTheDocument();
     expect(screen.getByLabelText('คะแนน ADL รวม')).toHaveFocus();
-    expect(calls.some((call) => call.method === 'POST')).toBe(false);
+    expect(calls.some(isSave)).toBe(false);
   });
 
   it('names what is still missing instead of sending an incomplete registration', async () => {
     const calls = serve(UNIT_STAFF_ME);
     renderAt('/people/new');
 
-    await userEvent.click(await screen.findByRole('button', { name: 'บันทึกการลงทะเบียน' }));
+    const user = await openForm();
+    await user.click(screen.getByRole('button', { name: 'บันทึกการลงทะเบียน' }));
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('ยังบันทึกไม่ได้');
@@ -375,7 +392,7 @@ describe('registering a Person (#12)', () => {
     const name = screen.getByLabelText('ชื่อ-สกุล');
     expect(name).toHaveAttribute('aria-invalid', 'true');
     expect(name).toHaveAccessibleDescription('ยังไม่ได้กรอก');
-    expect(calls.some((call) => call.method === 'POST')).toBe(false);
+    expect(calls.some(isSave)).toBe(false);
   });
 
   it('tells a value that is not valid apart from one that is missing, beside the field', async () => {
@@ -396,7 +413,7 @@ describe('registering a Person (#12)', () => {
     expect(within(alert).getByRole('link', { name: 'วันที่ประเมิน: ไม่มีวันนี้ในปฏิทิน' })).toBeVisible();
     expect(screen.getByLabelText('คะแนน ADL รวม')).toHaveAccessibleDescription('ต้องเป็นตัวเลข 0–20');
     expect(within(assessed).getByText('ไม่มีวันนี้ในปฏิทิน')).toBeVisible();
-    expect(calls.some((call) => call.method === 'POST')).toBe(false);
+    expect(calls.some(isSave)).toBe(false);
   });
 
   it('lets District Health Office Staff choose a unit or Unassigned', async () => {
@@ -408,14 +425,14 @@ describe('registering a Person (#12)', () => {
     await user.click(screen.getByRole('button', { name: 'บันทึกการลงทะเบียน' }));
 
     await screen.findByText('ลงทะเบียนแล้ว');
-    expect(calls.find((call) => call.method === 'POST')?.body).toMatchObject({
+    expect(calls.find(isSave)?.body).toMatchObject({
       responsibleUnit: { kind: 'unassigned' },
     });
   });
 
   it('states a refused registration plainly and keeps what was entered', async () => {
     serve(UNIT_STAFF_ME, (call) =>
-      call.method === 'POST'
+      isSave(call)
         ? Response.json({ error: { code: 'FUTURE_DATE', message: 'x' } }, { status: 422 })
         : undefined,
     );
@@ -693,7 +710,7 @@ describe('a Dwelling location (#17)', () => {
     await user.click(screen.getByRole('button', { name: 'บันทึกการลงทะเบียน' }));
 
     await screen.findByText('ลงทะเบียนแล้ว');
-    const post = calls.find((call) => call.method === 'POST');
+    const post = calls.find(isSave);
     expect(post?.body).toEqual({
       ...MINIMUM_BODY,
       dwelling: {
@@ -738,6 +755,7 @@ describe('a Dwelling location (#17)', () => {
   it("offers the control as the house's optional location, described by what it does", async () => {
     serve(UNIT_STAFF_ME);
     renderAt('/people/new');
+    await openForm();
 
     const group = await screen.findByRole('group', { name: 'พิกัดบ้าน (ไม่บังคับ)' });
     expect(
@@ -770,7 +788,7 @@ describe('a Dwelling location (#17)', () => {
     await user.click(screen.getByRole('button', { name: 'บันทึกการลงทะเบียน' }));
 
     await screen.findByText('ลงทะเบียนแล้ว');
-    expect(calls.find((call) => call.method === 'POST')?.body).toEqual(MINIMUM_BODY);
+    expect(calls.find(isSave)?.body).toEqual(MINIMUM_BODY);
   });
 
   it('lets a location taken in the wrong place be dropped before saving', async () => {
@@ -784,7 +802,7 @@ describe('a Dwelling location (#17)', () => {
     await user.click(screen.getByRole('button', { name: 'บันทึกการลงทะเบียน' }));
 
     await screen.findByText('ลงทะเบียนแล้ว');
-    expect(calls.find((call) => call.method === 'POST')?.body).toEqual(MINIMUM_BODY);
+    expect(calls.find(isSave)?.body).toEqual(MINIMUM_BODY);
   });
 
   it.each([
@@ -804,7 +822,7 @@ describe('a Dwelling location (#17)', () => {
       await user.click(screen.getByRole('button', { name: 'บันทึกการลงทะเบียน' }));
 
       await screen.findByText('ลงทะเบียนแล้ว');
-      expect(calls.find((call) => call.method === 'POST')?.body).toEqual(MINIMUM_BODY);
+      expect(calls.find(isSave)?.body).toEqual(MINIMUM_BODY);
     },
   );
 });
@@ -848,7 +866,7 @@ describe('choosing a Dwelling someone already lives at (#17)', () => {
     await user.click(screen.getByRole('button', { name: 'บันทึกการลงทะเบียน' }));
 
     await screen.findByText('ลงทะเบียนแล้ว');
-    expect(calls.find((call) => call.method === 'POST')?.body).toEqual({
+    expect(calls.find(isSave)?.body).toEqual({
       ...MINIMUM_BODY,
       dwelling: { handle: 'dwelling-seven' },
     });
@@ -898,7 +916,7 @@ describe('a Relocation (#17)', () => {
     expect(notice).toHaveFocus();
     // The matcher's text is compared with the page's text after its no-break spaces collapse.
     expect(screen.getByText(/^อยู่ที่นี่ตั้งแต่ 13 ธ.ค. 2569/)).toBeVisible();
-    expect(calls.find((call) => call.method === 'POST')).toMatchObject({
+    expect(calls.find(isSave)).toMatchObject({
       path: RELOCATION_PATH,
       body: {
         dwelling: { houseNumber: '3', villageCode: '99010102' },
@@ -924,14 +942,14 @@ describe('choosing a Dwelling, when it cannot go on (#17)', () => {
         name: 'บ้านที่มีคนในความดูแลอยู่แล้ว: ยังไม่ได้เลือกบ้าน',
       }),
     ).toBeVisible();
-    expect(calls.some((call) => call.method === 'POST')).toBe(false);
+    expect(calls.some(isSave)).toBe(false);
   });
 
   it('says when no house of the village has someone in my scope, and points to a new house', async () => {
     serve(UNIT_STAFF_ME, villageDwellings);
     renderAt('/people/new');
-    const user = userEvent.setup();
-    await user.selectOptions(await screen.findByLabelText('ตำบล'), 'ตำบลสมมติหนึ่ง');
+    const user = await openForm();
+    await user.selectOptions(screen.getByLabelText('ตำบล'), 'ตำบลสมมติหนึ่ง');
     await user.selectOptions(screen.getByLabelText('หมู่บ้าน'), 'ม.1 บ้านทดสอบเหนือ');
 
     await user.click(screen.getByRole('radio', { name: 'บ้านที่มีคนในความดูแลอยู่แล้ว' }));
@@ -964,7 +982,7 @@ describe('choosing a Dwelling, when it cannot go on (#17)', () => {
       within(message).getByText('วันที่ย้ายต้องไม่ก่อนวันที่เริ่มอยู่บ้านปัจจุบัน', { exact: false }),
     ).toBeInTheDocument();
     expect(message).toHaveFocus();
-    expect(calls.find((call) => call.method === 'POST')?.body).toMatchObject({
+    expect(calls.find(isSave)?.body).toMatchObject({
       dwelling: { handle: 'dwelling-nine' },
     });
   });
@@ -990,7 +1008,7 @@ describe('choosing a house, kept from going wrong (#17, design critique)', () =>
     expect(screen.getByText('บ้านที่มีแต่คนของหน่วยอื่นจะไม่แสดงในรายการนี้')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'บันทึกการลงทะเบียน' }));
     await screen.findByText('ลงทะเบียนแล้ว');
-    expect(calls.find((call) => call.method === 'POST')?.body).toMatchObject({
+    expect(calls.find(isSave)?.body).toMatchObject({
       dwelling: { handle: 'dwelling-seven' },
     });
   });
@@ -1018,7 +1036,7 @@ describe('choosing a house, kept from going wrong (#17, design critique)', () =>
       expect(
         within(await screen.findByRole('alert')).getByRole('link', { name: `วันที่ย้าย: ${why}` }),
       ).toBeVisible();
-      expect(calls.some((call) => call.method === 'POST')).toBe(false);
+      expect(calls.some(isSave)).toBe(false);
       vi.useRealTimers();
     },
   );
@@ -1068,7 +1086,7 @@ describe('a Dwelling Correction (#17; #1 story 105)', () => {
 
     const notice = (await screen.findByText('แก้ไขข้อมูลหลังคาเรือนแล้ว')).closest('[role="status"]');
     expect(within(notice as HTMLElement).getByText('มีผลกับทุกคนที่อยู่บ้านหลังนี้ 3 คน')).toBeVisible();
-    expect(calls.find((call) => call.method === 'POST')).toMatchObject({
+    expect(calls.find(isSave)).toMatchObject({
       path: `${DWELLING_PATH}/correction`,
       body: { houseNumber: '12/2', villageCode: '99010101', residentsSeen: 'seen-three' },
     });
@@ -1118,7 +1136,7 @@ describe('a Dwelling Correction (#17; #1 story 105)', () => {
     await user.click(screen.getByRole('button', { name: 'บันทึกการแก้ไขสำหรับ 3 คน' }));
 
     await screen.findByText('แก้ไขข้อมูลหลังคาเรือนแล้ว');
-    expect(calls.find((call) => call.method === 'POST')?.body).toEqual({
+    expect(calls.find(isSave)?.body).toEqual({
       houseNumber: '12/1',
       villageCode: '99010101',
       location: { state: 'none' },
@@ -1153,6 +1171,6 @@ describe('a Dwelling Correction (#17; #1 story 105)', () => {
 
     expect(screen.getByRole('region', { name: 'สิ่งที่จะเปลี่ยน' })).toHaveFocus();
     expect(screen.getByText(/ยังไม่ได้แก้อะไร/)).toBeVisible();
-    expect(calls.filter((call) => call.method === 'POST')).toEqual([]);
+    expect(calls.filter(isSave)).toEqual([]);
   });
 });

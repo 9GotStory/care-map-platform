@@ -506,6 +506,8 @@ describe('the list as it is read (Spec #2 stories 28 and 31)', () => {
       await register(UNIT_A, `นายสมมติ ยาว ${house}`, {
         houseNumber: String(house),
         villageCode: LONG_VILLAGE,
+        // Born in different years, so none is stopped as a possible duplicate of the rest.
+        dateOfBirth: { precision: 'year', year: 1900 + house },
       });
     }
     const eventId = await declare([LONG_VILLAGE]);

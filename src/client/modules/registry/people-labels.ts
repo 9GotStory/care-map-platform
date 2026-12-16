@@ -94,7 +94,15 @@ export const REGISTRATION_REFUSAL: RefusalReasons = {
   NOT_YOUR_UNIT: 'บัญชีนี้ลงทะเบียนให้หน่วยนี้ไม่ได้',
   DWELLING_NOT_FOUND: 'ไม่พบบ้านที่เลือกแล้ว เลือกบ้านอีกครั้ง',
   FORBIDDEN: 'บัญชีนี้ลงทะเบียนให้หน่วยนี้ไม่ได้',
+  POSSIBLE_DUPLICATE: 'อาจมีคนนี้ในทะเบียนแล้ว',
+  REGISTERED_SINCE: 'มีการลงทะเบียนคนอื่นพร้อมกัน',
   VALIDATION_ERROR: 'ข้อมูลบางช่องไม่ถูกต้อง',
+};
+
+/** Why a search for a Person was refused. */
+export const SEARCH_REFUSAL: RefusalReasons = {
+  VALIDATION_ERROR: 'ข้อมูลที่ใช้ค้นไม่ถูกต้อง',
+  FORBIDDEN: 'บัญชีนี้ไม่มีสิทธิ์ค้นหาคนในความดูแล',
 };
 
 /** Why a Relocation was refused, as the one save-failure message says it. */

@@ -11,6 +11,7 @@ import { usePageInAddress } from '@/lib/use-page-in-address';
 import { usePageRead } from '@/lib/use-page-read';
 import { AgeText } from '@/components/shell/age-text';
 import { peoplePageQueryOptions } from './people-queries';
+import { PossibleDuplicateTag } from './possible-duplicate-tag';
 import { ResponsibleUnitText } from './responsible-unit-text';
 
 /**
@@ -99,8 +100,9 @@ export function PeopleListPage() {
                     >
                       {person.fullName}
                     </Link>
-                    {person.dataQualityReviews.length > 0 && (
+                    {(person.possibleDuplicate || person.dataQualityReviews.length > 0) && (
                       <p className="flex flex-wrap gap-1 pt-0.5">
+                        {person.possibleDuplicate && <PossibleDuplicateTag />}
                         <ReviewFlags reviews={person.dataQualityReviews} />
                       </p>
                     )}

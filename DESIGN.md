@@ -440,6 +440,9 @@ Priority is three ascending bars (7, 11 and 15px tall, 4px wide, 2px apart) foll
 - **Dotted underline:** a 1.5px dotted violet underline on inline text that names something missing ("ผู้ดูแลยังไม่บันทึก", "จุดอพยพยังไม่บันทึก").
 - **No-coordinates pin:** the order pin with a dotted violet outline and violet number. The person stays in the list; the map footer says how many dwellings could not be placed.
 
+### Possible-Duplicate Warning
+A registration stopped because the Person may already be registered (9GotStory/care-map#14; Product Owner, 2026-12-16) is a question about the data, not a failure, so it is violet: a solid 1.5px Data-Quality Violet outline on Violet Wash, 8px corners, the first line 700 in violet, rows divided by Violet Hairline. It says that nothing was saved, takes the focus, and stands in the place of the save button until who is compared changes. The Person registered anyway carries the dotted "อาจซ้ำกัน" tag until the office decides. A save that failed keeps Critical Wash.
+
 ### Count Groups
 Counts sit in white grouped strips with hairline dividers, each cell a label (glyph plus word, 14px/600 Pencil Grey) over a Figure. The status group always begins with not yet contacted, then awaiting, evacuated, staying and unreachable, then the total on a Header Band cell. Data-quality counts are a separate group with a Violet Hairline border, violet labels and dotted underlines. On a phone each group becomes a two-column grid.
 

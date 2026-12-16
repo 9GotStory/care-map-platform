@@ -217,6 +217,7 @@ interface OpenItem {
   kind: string;
   opened?: { at: string; by: string | null };
   mayBe?: { handle: string; fullName: string }[];
+  outOfReach?: boolean;
 }
 
 async function openItems(handle: string, headers: Record<string, string>) {
@@ -243,7 +244,15 @@ describe('registering anyway (#1 story 72)', () => {
       {
         kind: 'possible_duplicate',
         opened: { at: new Date(NOW).toISOString(), by: 'บัญชีสมมติ duplicates-unit-a' },
-        mayBe: [{ handle: expect.any(String) as string, fullName: 'นางจันตี ทดสอบธง' }],
+        mayBe: [
+          expect.objectContaining({
+            handle: expect.any(String) as string,
+            fullName: 'นางจันตี ทดสอบธง',
+            houseNumber: '12/1',
+            age: { years: 85, basis: 'year' },
+          }) as unknown,
+        ],
+        outOfReach: false,
       },
     ]);
   });
@@ -277,7 +286,7 @@ describe('a possible duplicate held by another unit (#1 story 73)', () => {
     const page = await read(`${REGISTRY}/people/${handle}`, UNIT_A);
     expect(await page.text()).not.toContain('คำปัน');
     expect(await openItems(handle, UNIT_A)).toMatchObject([
-      { kind: 'possible_duplicate', mayBe: [] },
+      { kind: 'possible_duplicate', mayBe: [], outOfReach: true },
     ]);
   });
 
