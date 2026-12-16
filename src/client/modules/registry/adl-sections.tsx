@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { useId, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { DataQualityTag } from '@/components/shell/data-quality-tag';
@@ -12,8 +12,9 @@ import { NOT_ENTERED } from '@/lib/date-draft';
 import { thaiDate } from '@/lib/thai-date';
 import { ADL_ERROR_REASON_MAX_LENGTH } from '@shared/schemas/adl';
 import { ADL_DATA_SOURCE_LABEL, ADL_MARK_REFUSAL, DEPENDENCY_LEVEL_LABEL } from './people-labels';
-import { markAdlInError, PEOPLE_KEY, personQueryOptions, type PersonView } from './people-queries';
-import { History, PastPeriod } from './person-history';
+import { markAdlInError, usePersonReread, type PersonView } from './people-queries';
+import { History } from '@/components/shell/history';
+import { PastPeriod } from './person-history';
 import { FactStamp, Missing, Section } from './person-section';
 import { stampText } from './stamp-text';
 
@@ -180,15 +181,14 @@ function MarkInErrorForm({
   assessment: string;
   onDone: (saved: boolean) => void;
 }) {
-  const queryClient = useQueryClient();
+  const reread = usePersonReread(handle);
   const [reason, setReason] = useState('');
   const [tried, setTried] = useState(false);
   const id = useId();
   const mark = useMutation({
     mutationFn: () => markAdlInError(handle, assessment, { reason: reason.trim() }),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: personQueryOptions(handle).queryKey });
-      await queryClient.invalidateQueries({ queryKey: PEOPLE_KEY });
+      await reread();
       onDone(true);
     },
   });

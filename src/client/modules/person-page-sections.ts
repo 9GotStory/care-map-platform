@@ -8,4 +8,10 @@ import type { PersonPageSection } from './manifest';
  */
 export const PersonPageSections = createContext<readonly PersonPageSection[]>([]);
 
+/**
+ * What the query key of every Module's section begins with. A section rests on registry facts,
+ * so the page reads them all again when one of the Person's facts changes (#44).
+ */
+export const personSectionsKey = (handle: string) => ['person-page-section', handle] as const;
+
 export const usePersonPageSections = () => useContext(PersonPageSections);

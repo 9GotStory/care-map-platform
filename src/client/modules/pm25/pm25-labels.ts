@@ -26,11 +26,48 @@ export const UNNAMED_EPISODE = 'ข้อเสนอเหตุการณ์
 /** Said beside a rule that is made up, so that nobody takes it for the health officer's. */
 export const SYNTHETIC_RULE = '(เกณฑ์สมมติ ใช้กับข้อมูลจำลองเท่านั้น)';
 
+/** The same, where the full words are already in view. */
+export const SYNTHETIC_RULE_SHORT = '(เกณฑ์สมมติ)';
+
 /** Refusals of a PM2.5 page that trying again cannot mend. */
 export const PAGE_REFUSAL: Refusals = {
   FORBIDDEN: 'บัญชีนี้ไม่มีสิทธิ์ดูค่าฝุ่น PM2.5',
   MODULE_NOT_ACTIVATED: 'โมดูลฝุ่น PM2.5 ยังไม่ได้เปิดใช้',
   EPISODE_NOT_FOUND: 'ไม่พบเหตุการณ์ฝุ่น PM2.5 นี้',
+};
+
+/** Why nobody can enrol this Person now, where the section does not already say it. */
+export const ENROLLING_CLOSED = {
+  no_approved_criteria: 'เริ่มการติดตามไม่ได้ เพราะยังไม่มีเกณฑ์ที่อนุมัติ',
+  not_eligible: 'เริ่มการติดตามได้เมื่อมีเหตุผลตามเกณฑ์ อายุหรือการตั้งครรภ์อย่างเดียวไม่ใช่เหตุผล',
+  person_not_active: 'เริ่มการติดตามไม่ได้ เพราะทะเบียนของคนนี้ไม่ได้ใช้งานอยู่',
+  person_deceased: 'เริ่มการติดตามไม่ได้ เพราะบันทึกว่าเสียชีวิตแล้ว',
+} as const;
+
+/** Why the server refused to start or end Individual Monitoring, by its code. */
+export const MONITORING_REFUSAL: RefusalReasons = {
+  ALREADY_ENROLLED: 'คนนี้อยู่ในการติดตามแล้ว',
+  ALREADY_ENDED: 'การติดตามครั้งนี้ยุติไปแล้ว',
+  ENROLLMENT_NOT_FOUND: 'ไม่พบการติดตามครั้งนี้แล้ว',
+  REASON_NOT_ACCEPTED: 'ใช้เหตุผลนี้ไม่ได้แล้ว อาจเลิกใช้อุปกรณ์ไปแล้ว หรือเกณฑ์เปลี่ยน',
+  NO_APPROVED_CRITERIA: 'ยังไม่มีเกณฑ์ที่อนุมัติ',
+  PERSON_NOT_ACTIVE: 'ทะเบียนของคนนี้ไม่ได้ใช้งานอยู่',
+  PERSON_DECEASED: 'บันทึกว่าคนนี้เสียชีวิตแล้ว',
+  PERSON_NOT_FOUND: 'ไม่พบข้อมูลของคนนี้ หรือบัญชีนี้ไม่มีสิทธิ์ดู',
+  BEFORE_REASON: 'วันที่เริ่มต้องไม่ก่อนวันที่เริ่มใช้อุปกรณ์ที่อ้างเป็นเหตุผล',
+  BEFORE_LAST_END: 'วันที่เริ่มต้องไม่ก่อนวันที่ยุติครั้งก่อน',
+  BEFORE_START: 'วันที่ยุติต้องไม่ก่อนวันที่เริ่มติดตาม',
+  FUTURE_DATE: 'วันที่ต้องไม่เลยวันนี้',
+  VALIDATION_ERROR: 'ข้อมูลที่กรอกไม่ถูกต้อง',
+  FORBIDDEN: 'บัญชีนี้ไม่มีสิทธิ์ทำรายการนี้',
+  MODULE_NOT_ACTIVATED: 'โมดูลฝุ่น PM2.5 ยังไม่ได้เปิดใช้',
+};
+
+/** Refusals of the section's read that trying again cannot mend. */
+export const SECTION_REFUSAL: Refusals = {
+  FORBIDDEN: 'บัญชีนี้ไม่มีสิทธิ์ดูการติดตามรายบุคคล',
+  MODULE_NOT_ACTIVATED: 'โมดูลฝุ่น PM2.5 ยังไม่ได้เปิดใช้',
+  PERSON_NOT_FOUND: 'ไม่พบข้อมูลของคนนี้ หรือบัญชีนี้ไม่มีสิทธิ์ดู',
 };
 
 /** Why the server refused a decision on a proposal, by its code. */
