@@ -14,7 +14,7 @@ import { createScheduledHandler } from './scheduled';
 import { moveToServiceUnit, seedAccount } from './test/accounts';
 import { exampleModule } from './test/example-module';
 import { activateModule } from './test/modules';
-import { recordStatus } from './test/registry';
+import { recordStatus, registeringAnyway } from './test/registry';
 
 /**
  * Work Items and Data Quality Review (#55; Spec #4 stories 5–16, 18–22, 41–46, 51),
@@ -126,7 +126,10 @@ async function register(
   now = NOW,
 ): Promise<string> {
   const { handle } = await bodyOf<{ handle: string }>(
-    send(`${REGISTRY}/people`, DHO, registration(fullName, options), at(now)),
+    registeringAnyway(
+      (body) => send(`${REGISTRY}/people`, DHO, body, at(now)),
+      registration(fullName, options),
+    ),
     201,
   );
   return handle;

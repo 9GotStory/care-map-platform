@@ -10,6 +10,7 @@ export const PERSON_ACTIONS = {
   register: 'person.register',
   list: 'person.list',
   read: 'person.read',
+  search: 'person.search',
   relocate: 'person.relocate',
 } as const;
 

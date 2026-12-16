@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import { itemTypeKey } from '@shared/schemas/data-quality';
 import { CURRENT_ADL_CRITERIA } from '@shared/modules/adl-criteria';
 import { MEMBERSHIP_STARTED, PERSON_REGISTERED, PERSON_RELOCATED } from '@shared/modules/registry';
+import { subdistrictCodeOf } from '@shared/schemas/master-data';
 import {
   peopleListQuerySchema,
   registerPersonSchema,
@@ -16,9 +17,13 @@ import { requirePermission } from '../../../platform/authorization/require-permi
 import type { AppEnv } from '../../../platform/http/app-env';
 import { checkedBody, checkedQuery, refuse, type Refusal } from '../../../platform/http/refusal';
 import { commitChange } from '../../../platform/transactions';
+import { possibleDuplicateRefusal, possibleDuplicatesOf } from '../duplicates/duplicate-detection';
+import { peopleSearchRoutes } from '../duplicates/people-search-routes';
 import { exists, SERVICE_UNIT_NOT_FOUND } from '../master-data/master-data-repository';
 import { PERSON_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
-import { openItemsAbout } from '../work-items/open-items';
+import { seenToken } from '../seen-token';
+import { openItemsAbout, openPossibleDuplicates } from '../work-items/open-items';
+import { possibleDuplicateStatement } from '../work-items/work-item-repository';
 import { adlRoutes } from './adl-routes';
 import { careNetworkRoutes } from './care-network-routes';
 import { contactNumberRoutes } from './contact-number-routes';
@@ -142,6 +147,18 @@ export const personRoutes = new Hono<AppEnv>()
       }
       const dwelling = await settleDwelling(c, person.dwelling);
       if ('refusal' in dwelling) return refuse(c, ACTION.register, dwelling.refusal);
+      // Duplicate Detection only warns: the one registering decides, and nothing is merged (ADR-0006).
+      const matches = await possibleDuplicatesOf(c, {
+        fullName: person.fullName,
+        dateOfBirth: person.dateOfBirth,
+        subdistrictCode: subdistrictCodeOf(dwelling.villageCode),
+      });
+      const confirmed =
+        person.registerAnyway?.seen === (await seenToken(matches.map((row) => row.personId)));
+      if (matches.length > 0 && !confirmed) {
+        c.header('Cache-Control', 'no-store');
+        return refuse(c, ACTION.register, await possibleDuplicateRefusal(c, matches));
+      }
       const personId = c.var.newId();
       const recorded = {
         at: new Date(c.var.now()).toISOString(),
@@ -151,6 +168,14 @@ export const personRoutes = new Hono<AppEnv>()
       await commitChange(c.env.DB, {
         changes: [
           ...createdDwellingStatements(c, dwelling, recorded),
+          ...matches.map((match) =>
+            possibleDuplicateStatement(c.env.DB, {
+              itemId: c.var.newId(),
+              personId,
+              mayBe: match.personId,
+              opened: recorded,
+            }),
+          ),
           ...registrationStatements(c.env.DB, {
             personId,
             dwellingId: dwelling.dwellingId,
@@ -209,6 +234,11 @@ export const personRoutes = new Hono<AppEnv>()
         c.var.organizationScope,
         rows.map((row) => row.personId),
       );
+      const duplicates = await openPossibleDuplicates(
+        c.env.DB,
+        c.var.organizationScope,
+        rows.map((row) => row.personId),
+      );
       const people = await Promise.all(
         rows.map(async (row) => ({
           handle: await c.var.handles.issue('person', row.personId),
@@ -224,6 +254,8 @@ export const personRoutes = new Hono<AppEnv>()
           location: row.locationState,
           // What about them waits for the office to review, flagged and never hidden (#55).
           dataQualityReviews: (reviews.get(row.personId) ?? []).map(itemTypeKey),
+          // Registered despite a possible duplicate, until the office decides (#14).
+          possibleDuplicate: duplicates.has(row.personId),
         })),
       );
       c.header('Cache-Control', 'no-store');
@@ -317,6 +349,7 @@ export const personRoutes = new Hono<AppEnv>()
       return c.json({ relocated: true as const });
     },
   )
+  .route('/', peopleSearchRoutes)
   .route('/:handle/adl-assessments', adlRoutes)
   .route('/:handle', transferRoutes)
   .route('/:handle', careNetworkRoutes)

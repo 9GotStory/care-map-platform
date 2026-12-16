@@ -20,6 +20,12 @@ export const VILLAGE_LOCATION_MISMATCH = {
   version: 1,
 } as const satisfies DataQualityItemType;
 
+/** Two Persons who may be the same individual (#14; GLOSSARY: Duplicate Detection). */
+export const POSSIBLE_DUPLICATE_PERSON = {
+  itemType: 'possible_duplicate_person',
+  version: 1,
+} as const satisfies DataQualityItemType;
+
 /** Where an item came from (Spec #4 story 41). */
 export const WORK_ITEM_ORIGINS = [
   'migration',

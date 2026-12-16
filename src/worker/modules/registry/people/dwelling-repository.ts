@@ -84,6 +84,17 @@ export const dwellingInReach = async (
   dwellingId: string,
 ): Promise<boolean> => (await dwellingsInReach(db, scope, [dwellingId])).length > 0;
 
+/** The village named in a Dwelling's latest address. */
+export async function villageCodeOf(db: D1Database, dwellingId: string): Promise<string | null> {
+  return db
+    .prepare(
+      `SELECT village_code FROM registry_dwelling_address_version
+        WHERE dwelling_id = ? ORDER BY version DESC LIMIT 1`,
+    )
+    .bind(dwellingId)
+    .first<string>('village_code');
+}
+
 /** A Dwelling's latest address, with the names it is shown with and where it stands. */
 export interface DwellingAddressRow extends AddressRow {
   version: number;

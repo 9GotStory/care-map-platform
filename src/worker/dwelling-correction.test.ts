@@ -10,6 +10,7 @@ import { createScheduledHandler } from './scheduled';
 import { exampleModule } from './test/example-module';
 import { seedAccount } from './test/accounts';
 import { activateModule } from './test/modules';
+import { registeringAnyway } from './test/registry';
 
 /**
  * Dwelling Correction (#17; #1 story 105), through the Worker HTTP API
@@ -84,10 +85,8 @@ const newHouse = (houseNumber: string, villageCode = WEST_VILLAGE) => ({
 });
 
 async function register(headers: Record<string, string>, fullName: string, dwelling: unknown) {
-  const response = await send(
-    'POST',
-    `${REGISTRY}/people`,
-    headers,
+  const response = await registeringAnyway(
+    (body) => send('POST', `${REGISTRY}/people`, headers, body),
     registration(fullName, dwelling),
   );
   expect(response.status).toBe(201);

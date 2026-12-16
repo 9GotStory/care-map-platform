@@ -10,6 +10,7 @@ import { createScheduledHandler } from './scheduled';
 import { exampleModule } from './test/example-module';
 import { seedAccount } from './test/accounts';
 import { activateModule } from './test/modules';
+import { registeringAnyway } from './test/registry';
 
 /**
  * ADL history, Dependency Level and memberships (#15), through the Worker HTTP API
@@ -74,7 +75,7 @@ function read(url: string, headers: Record<string, string>, now = NOW) {
 
 /** Registers a Person whose registration ADL total places them Home-bound (5/20). */
 async function register(fullName: string, headers = UNIT_A, totalScore = 5) {
-  const response = await send(`${REGISTRY}/people`, headers, {
+  const response = await registeringAnyway((body) => send(`${REGISTRY}/people`, headers, body), {
     fullName,
     sex: 'female',
     dateOfBirth: { precision: 'year', year: 1944 },

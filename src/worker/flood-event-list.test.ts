@@ -5,7 +5,7 @@ import { createApp, type AppDependencies } from './app';
 import { MODULES } from './modules';
 import { seedAccount } from './test/accounts';
 import { recordEnrollment } from './test/flood';
-import { recordMembership, recordStatus } from './test/registry';
+import { recordMembership, recordStatus, registeringAnyway } from './test/registry';
 
 /**
  * A Flood Event's list (#28; Spec #2), through the Worker HTTP API against Local D1.
@@ -126,7 +126,7 @@ async function register(
   over: { houseNumber: string; villageCode?: string; location?: unknown } & Record<string, unknown>,
 ): Promise<string> {
   const { houseNumber, villageCode = VILLAGE_1, location, ...rest } = over;
-  const response = await send(`${REGISTRY}/people`, headers, {
+  const response = await registeringAnyway((body) => send(`${REGISTRY}/people`, headers, body), {
     fullName,
     sex: 'female',
     dateOfBirth: { precision: 'date', date: '1944-12-01' },

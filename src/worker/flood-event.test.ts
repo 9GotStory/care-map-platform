@@ -9,7 +9,7 @@ import { createScheduledHandler } from './scheduled';
 import { seedAccount } from './test/accounts';
 import { exampleModule, setExampleOpenEvents } from './test/example-module';
 import { recordEnrollment } from './test/flood';
-import { recordStatus } from './test/registry';
+import { recordStatus, registeringAnyway } from './test/registry';
 
 /**
  * Declaring a Flood Event (#27; Spec #2), through the Worker HTTP API against Local
@@ -197,7 +197,7 @@ describe('choosing and previewing an area before declaring', () => {
     dwelling: Record<string, unknown>,
     responsibleUnit: unknown = { kind: 'unit', serviceUnitId: UNIT_A_ID },
   ): Promise<string> {
-    const response = await send(`${REGISTRY}/people`, DHO, {
+    const response = await registeringAnyway((body) => send(`${REGISTRY}/people`, DHO, body), {
       fullName,
       sex: 'female',
       dateOfBirth: { precision: 'year', year: 1950 },

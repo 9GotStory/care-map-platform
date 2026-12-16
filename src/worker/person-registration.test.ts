@@ -12,6 +12,7 @@ import { createScheduledHandler } from './scheduled';
 import { exampleModule } from './test/example-module';
 import { moveToServiceUnit, seedAccount } from './test/accounts';
 import { activateModule } from './test/modules';
+import { registeringAnyway } from './test/registry';
 
 /**
  * Registering a Person and finding them again (#12), through the Worker HTTP API
@@ -87,8 +88,11 @@ const minimum = (fullName: string) => ({
   adl: { totalScore: 3, carriedOutOn: '2026-12-12' },
 });
 
-async function register(headers: Record<string, string>, body: unknown) {
-  const response = await send('POST', `${REGISTRY}/people`, headers, body);
+async function register(headers: Record<string, string>, registered: object) {
+  const response = await registeringAnyway(
+    (body) => send('POST', `${REGISTRY}/people`, headers, body),
+    registered,
+  );
   expect(response.status).toBe(201);
   return ((await response.json()) as { handle: string }).handle;
 }

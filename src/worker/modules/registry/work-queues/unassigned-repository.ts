@@ -1,4 +1,9 @@
-import { CURRENT_FACTS, LIVES_THERE_NOW, latest } from '../people/person-repository';
+import {
+  CURRENT_FACTS,
+  LIVES_THERE_NOW,
+  latest,
+  VILLAGE_IF_ANY,
+} from '../people/person-repository';
 
 /**
  * The Unassigned queue (Spec #4 story 88), derived from registry state and never
@@ -8,19 +13,6 @@ import { CURRENT_FACTS, LIVES_THERE_NOW, latest } from '../people/person-reposit
 
 /** The current Care Responsibility `c` names no unit: the Person is Unassigned. */
 const UNASSIGNED = `${LIVES_THERE_NOW} AND c.primary_service_unit_id IS NULL`;
-
-/** Where the Person `p` lives now, if anywhere: the village `vi` and subdistrict `sv` of their Dwelling. */
-const VILLAGE_IF_ANY = `
-  LEFT JOIN registry_residence_version res
-    ON res.person_id = p.person_id AND ${latest('registry_residence_version', 'res')}
-  LEFT JOIN registry_dwelling_address_version a
-    ON a.dwelling_id = res.dwelling_id
-   AND ${latest('registry_dwelling_address_version', 'a', 'dwelling_id')}
-  LEFT JOIN registry_village vi ON vi.code = a.village_code
-  LEFT JOIN registry_village_version vv
-    ON vv.code = vi.code AND ${latest('registry_village_version', 'vv', 'code')}
-  LEFT JOIN registry_subdistrict_version sv
-    ON sv.code = vi.subdistrict_code AND ${latest('registry_subdistrict_version', 'sv', 'code')}`;
 
 export interface UnassignedRow {
   personId: string;

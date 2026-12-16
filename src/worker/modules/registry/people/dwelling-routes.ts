@@ -14,6 +14,7 @@ import { checkedBody, checkedQuery, refuse } from '../../../platform/http/refusa
 import { commitChange } from '../../../platform/transactions';
 import { exists } from '../master-data/master-data-repository';
 import { DWELLING_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
+import { seenToken } from '../seen-token';
 import { addressView } from './address-view';
 import { DWELLING_NOT_FOUND } from './dwelling-choice';
 import { dwellingDetails, dwellingInReach, dwellingsInVillage } from './dwelling-repository';
@@ -44,22 +45,6 @@ function sameLocation(a: DwellingLocation, b: DwellingLocation): boolean {
     (a.state === 'verified' ? a.accuracyMeters : null) ===
       (b.state === 'verified' ? b.accuracyMeters : null)
   );
-}
-
-/**
- * Who lives at the Dwelling now, as an opaque token: a digest of their Person IDs,
- * so a correction confirmed for one set of residents is never saved for another,
- * even of the same size, and no Person ID reaches the browser.
- */
-async function residentsSeenOf(livingIds: string[]): Promise<string> {
-  const digest = await crypto.subtle.digest(
-    'SHA-256',
-    new TextEncoder().encode([...livingIds].sort().join('\n')),
-  );
-  return btoa(String.fromCharCode(...new Uint8Array(digest)))
-    .replaceAll('+', '-')
-    .replaceAll('/', '_')
-    .replace(/=+$/, '');
 }
 
 /**
@@ -131,7 +116,7 @@ export const dwellingRoutes = new Hono<AppEnv>()
           ...addressView(details.address),
           residents: details.residents,
           othersCount: details.othersCount,
-          residentsSeen: await residentsSeenOf(details.livingIds),
+          residentsSeen: await seenToken(details.livingIds),
         },
       });
     },
@@ -161,7 +146,7 @@ export const dwellingRoutes = new Hono<AppEnv>()
         ));
       if (decision && 'refusal' in decision) return refuse(c, DECIDE, decision.refusal);
       // Shown one set of residents and confirmed for them: a change since then is said, not passed over.
-      if (correction.residentsSeen !== (await residentsSeenOf(details.livingIds))) {
+      if (correction.residentsSeen !== (await seenToken(details.livingIds))) {
         return refuse(c, ACTION.correct, {
           code: 'RESIDENTS_CHANGED',
           message: 'Who lives at the Dwelling changed since it was shown',
