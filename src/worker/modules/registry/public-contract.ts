@@ -11,7 +11,7 @@ import type {
 } from '@shared/schemas/person';
 import type { AuthorizationContext } from '../../platform/authorization/authorization';
 import type { Age } from './people/person-age';
-import type { RaisedItem, RaisedPair } from './work-items/work-item-repository';
+import type { RaisedItem, RaisedPair, WorkItemSubject } from './work-items/work-item-repository';
 import type { AppEnv } from '../../platform/http/app-env';
 import type { PublicContracts } from '../../platform/modules/public-contract';
 
@@ -46,6 +46,16 @@ export interface PersonBatch {
 }
 
 /**
+ * What a batched query says when the Person ID it was asked by was merged away (BEH-018,
+ * #113): the row is the Canonical Person ID's, under the ID asked, so that a Module finds it
+ * by the ID it recorded. Asked by both IDs, it answers both. Absent for an ID that stands.
+ */
+export interface MaybeAlias {
+  /** The Canonical Person ID. */
+  aliasOf?: string;
+}
+
+/**
  * A Person's Medical Device Dependency (#16): not recorded, No Device, or the
  * devices in effect from the declared list. Never one passed off as another.
  */
@@ -57,7 +67,7 @@ export type MedicalDeviceDependency =
  * (Product Owner, 2026-12-14), devices included (#16). Care Network contact are
  * read through careNetworkContact, behind Field-level Access to contact numbers.
  */
-export interface PersonSummary {
+export interface PersonSummary extends MaybeAlias {
   personId: string;
   fullName: string;
   /** As of today, and what it rests on; null when neither a birth date nor an age is known. */
@@ -78,7 +88,7 @@ export interface PersonSummary {
 }
 
 /** The Dwelling of a Person's Primary Residence: its address, and whether its location is known. */
-export interface PersonDwelling {
+export interface PersonDwelling extends MaybeAlias {
   personId: string;
   dwellingId: string;
   houseNumber: string;
@@ -94,7 +104,7 @@ export interface PersonDwelling {
  * Where the Dwelling of a Person's Primary Residence is (#28), and how far to trust it:
  * apart from PersonDwelling, so that only a call that needs the position reads it.
  */
-export interface PersonDwellingLocation {
+export interface PersonDwellingLocation extends MaybeAlias {
   personId: string;
   location: DwellingLocation;
 }
@@ -103,7 +113,7 @@ export interface PersonDwellingLocation {
 export type PrimaryResponsibleUnit =
   { kind: 'unit'; serviceUnitId: string; name: string } | { kind: 'unassigned' };
 
-export interface PersonResponsibleUnit {
+export interface PersonResponsibleUnit extends MaybeAlias {
   personId: string;
   responsibleUnit: PrimaryResponsibleUnit;
 }
@@ -114,7 +124,7 @@ export interface CurrentMembership {
   since: string;
 }
 
-export interface PersonDeviceDependency {
+export interface PersonDeviceDependency extends MaybeAlias {
   personId: string;
   medicalDeviceDependency: MedicalDeviceDependency;
 }
@@ -131,12 +141,12 @@ export interface MedicalDeviceEntry {
   until: string | null;
 }
 
-export interface PersonDeviceEntries {
+export interface PersonDeviceEntries extends MaybeAlias {
   personId: string;
   entries: MedicalDeviceEntry[];
 }
 
-export interface PersonMemberships {
+export interface PersonMemberships extends MaybeAlias {
   personId: string;
   memberships: CurrentMembership[];
 }
@@ -147,7 +157,7 @@ export interface PersonMemberships {
  * recorded, never one passed off as another; and the Primary Caregiver, if one is
  * set, with their numbers. Numbers are digits only.
  */
-export interface PersonCareNetworkContact {
+export interface PersonCareNetworkContact extends MaybeAlias {
   personId: string;
   contactNumbers: string[];
   caregiver: { state: 'not_recorded' } | { state: 'no_caregiver' } | { state: 'recorded' };
@@ -159,17 +169,34 @@ export interface PersonCareNetworkContact {
  * effect. The reason for a Registration Status is not given: it is free text and may hold
  * health details (Product Owner, 2026-12-15, #116).
  */
-export interface PersonStatuses {
+export interface PersonStatuses extends MaybeAlias {
   personId: string;
   registrationStatus: { status: RegistrationStatus; effectiveFrom: string };
   vitalStatus: { status: VitalStatus; effectiveFrom: string };
 }
 
 /** A Person's standing in the registry, as a Feature Module checks it before it acts. */
-export interface PersonState {
+export interface PersonState extends MaybeAlias {
   personId: string;
   registrationStatus: RegistrationStatus;
   vitalStatus: VitalStatus;
+}
+
+/** Which Person ID stands for the one asked about: that ID itself, unless it was merged away. */
+export interface CanonicalPerson {
+  personId: string;
+  canonicalPersonId: string;
+}
+
+/** The Dwellings one query is about, at most CONTRACT_LIMIT of them. */
+export interface DwellingBatch {
+  dwellingIds: readonly string[];
+}
+
+/** Which Dwelling ID stands for the one asked about: that ID itself, unless it was merged away. */
+export interface StandingDwelling {
+  dwellingId: string;
+  standingDwellingId: string;
 }
 
 /** A subdistrict of master data, by its six-digit code and its name now. */
@@ -196,7 +223,7 @@ export interface OpenDataQualityItem {
   openedAt: string;
 }
 
-export interface PersonDataQualityItems {
+export interface PersonDataQualityItems extends MaybeAlias {
   personId: string;
   items: OpenDataQualityItem[];
 }
@@ -208,6 +235,21 @@ export interface PersonDataQualityItems {
  * questioned as the Module writes them, is one already confirmed, nothing is raised.
  */
 export type DataQualityItemToRaise = Omit<RaisedItem, 'ownerModuleId' | 'itemTypeVersion'>;
+
+/** An ID a Module gave a command that was merged away, and the one that stands for it. */
+export interface GivenAlias extends WorkItemSubject {
+  aliasOf: string;
+}
+
+/**
+ * What a command answers with: the statements for the Module's own change, so that they commit
+ * with it or not at all, and which of the IDs it was given were aliases (#113). The statements
+ * are about the IDs that stand.
+ */
+export interface RaisedStatements {
+  statements: D1PreparedStatement[];
+  aliases: GivenAlias[];
+}
 
 export interface RegistryContract {
   /** Subdistrict names: registry master data, which says nothing of any Person (#41). */
@@ -222,6 +264,19 @@ export interface RegistryContract {
    * as one who never existed is.
    */
   personStates(context: AuthorizationContext, query: PersonBatch): Promise<PersonState[]>;
+  /**
+   * Alias resolution (#113): the Canonical Person ID of each Person in scope, for a Module that
+   * holds IDs recorded before a Person Merge.
+   */
+  canonicalPersons(context: AuthorizationContext, query: PersonBatch): Promise<CanonicalPerson[]>;
+  /**
+   * The same for Dwellings (#113): the one that stands for each, of those in reach through
+   * someone in scope who lives there now.
+   */
+  standingDwellings(
+    context: AuthorizationContext,
+    query: DwellingBatch,
+  ): Promise<StandingDwelling[]>;
   /** Person summary: who each Person in scope is. Batched, and scoped, as personStates is. */
   personSummaries(context: AuthorizationContext, query: PersonBatch): Promise<PersonSummary[]>;
   /** Dwelling and location: the Dwelling each Person in scope mainly lives in. */
@@ -262,24 +317,22 @@ export interface RegistryContract {
   ): Promise<PersonDataQualityItems[]>;
   /**
    * Raises items, at most CONTRACT_LIMIT in one call, each about a Person or a Dwelling in
-   * reach (#55). Answers with the statements for the Module's own change, so that they commit
-   * with it or not at all; one writes nothing while such an item is open, so it goes
-   * before the statement an outbox event describes. Deciding the item is the office's.
+   * reach (#55). A statement writes nothing while such an item is open, so it goes before the
+   * statement an outbox event describes. Deciding the item is the office's.
    */
   raiseDataQualityItems(
     context: AuthorizationContext,
     items: readonly DataQualityItemToRaise[],
-  ): Promise<D1PreparedStatement[]>;
+  ): Promise<RaisedStatements>;
   /**
    * Raises pairs of Persons in reach who may be the same individual, at most CONTRACT_LIMIT in
    * one call (#60), for the office to decide; nothing is merged. A pair still open, or already
-   * marked as not the same Person, is not raised again. Answers with the statements for the
-   * Module's own change, as raiseDataQualityItems does.
+   * marked as not the same Person, is not raised again. Two IDs of one individual are no pair.
    */
   raisePossibleDuplicates(
     context: AuthorizationContext,
     pairs: readonly RaisedPair[],
-  ): Promise<D1PreparedStatement[]>;
+  ): Promise<RaisedStatements>;
   /**
    * Persons by area: one page of the Active, not Deceased Persons in scope whose
    * Primary Residence is in the villages, as the People list counts them.

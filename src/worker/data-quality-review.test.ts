@@ -14,7 +14,7 @@ import { createScheduledHandler } from './scheduled';
 import { moveToServiceUnit, seedAccount } from './test/accounts';
 import { exampleModule } from './test/example-module';
 import { activateModule } from './test/modules';
-import { recordStatus, registeringAnyway } from './test/registry';
+import { mergeAway, recordedIdOf, recordStatus, registeringAnyway } from './test/registry';
 
 /**
  * Work Items and Data Quality Review (#55; Spec #4 stories 5–16, 18–22, 41–46, 51),
@@ -1051,9 +1051,11 @@ const reporter: BackendModuleManifest = {
     '/reports',
     requirePermission(REPORTER_PERMISSIONS, 'report', REPORT, ['identity', 'residence']),
     async (c) => {
-      const { person, about, itemType, value } = await c.req.json<{
+      const { person, about, dwelling, itemType, value } = await c.req.json<{
         person: string;
         about: 'person' | 'dwelling';
+        /** A Dwelling by its own handle, as a Module that recorded its ID would name it. */
+        dwelling?: string;
         itemType: string;
         value: string;
       }>();
@@ -1061,14 +1063,17 @@ const reporter: BackendModuleManifest = {
       const context = c.var.authorization;
       const personId = (await c.var.handles.resolve('person', person)) ?? 'nobody';
       const [home] = await registry.dwellings(context, { personIds: [personId] });
-      const raising = await registry.raiseDataQualityItems(context, [
+      const dwellingId = dwelling
+        ? await c.var.handles.resolve('dwelling', dwelling)
+        : home?.dwellingId;
+      const { statements, aliases } = await registry.raiseDataQualityItems(context, [
         {
           itemId: c.var.newId(),
           itemType,
           subject:
             about === 'person'
               ? { kind: 'person', id: personId }
-              : { kind: 'dwelling', id: home?.dwellingId ?? 'nowhere' },
+              : { kind: 'dwelling', id: dwellingId ?? 'nowhere' },
           origin: 'import_batch',
           evidence: [
             {
@@ -1081,11 +1086,11 @@ const reporter: BackendModuleManifest = {
         },
       ]);
       await commitChange(c.env.DB, {
-        changes: raising,
+        changes: statements,
         audit: c.var.audit,
         entry: { ...REPORT, outcome: 'granted' },
       });
-      return c.json({ reported: true });
+      return c.json({ reported: true, aliases });
     },
   ),
 };
@@ -1194,6 +1199,69 @@ describe('items another Module raises through the Public Contract (ADR-0013, ADR
       kind: 'dwelling',
       houseNumber: '94',
     });
+  });
+});
+
+describe('an item raised by a merged-away ID is about the one that stands (BEH-018, #113)', () => {
+  const AT_HOME = { location: { state: 'unverified', ...IN_WEST } };
+
+  it('for a Person: raised about the Canonical Person ID, and the Module is told it used an alias', async () => {
+    const mergedAway = await register('นางสมมติ แจ้งถูกรวม', { houseNumber: '95', ...AT_HOME });
+    const canonical = await register('นางสมมติ แจ้งยืนอยู่', { houseNumber: '96', ...AT_HOME });
+    const id = await recordedIdOf(env.DB, 'person', 'นางสมมติ แจ้งถูกรวม');
+    const aliasOf = await mergeAway(env.DB, 'person', 'นางสมมติ แจ้งถูกรวม', 'นางสมมติ แจ้งยืนอยู่');
+
+    expect(await bodyOf(report(mergedAway))).toEqual({
+      reported: true,
+      aliases: [{ kind: 'person', id, aliasOf }],
+    });
+
+    expect(await openCountOf('นางสมมติ แจ้งยืนอยู่')).toBe(1);
+    expect(await openCountOf('นางสมมติ แจ้งถูกรวม')).toBe(0);
+    expect(await bodyOf(report(canonical))).toEqual({ reported: true, aliases: [] });
+  });
+
+  it('for a Dwelling: raised about the Dwelling that stands', async () => {
+    const person = await register('นางสมมติ แจ้งบ้านถูกรวม', { houseNumber: '97', ...AT_HOME });
+    await register('นางสมมติ แจ้งบ้านยืนอยู่', { houseNumber: '98', ...AT_HOME });
+    const { dwelling } = (
+      await bodyOf<{ person: { dwelling: { handle: string } } }>(
+        read(`${REGISTRY}/people/${person}`, DHO),
+      )
+    ).person;
+    const id = await recordedIdOf(env.DB, 'dwelling', 'นางสมมติ แจ้งบ้านถูกรวม');
+    const aliasOf = await mergeAway(
+      env.DB,
+      'dwelling',
+      'นางสมมติ แจ้งบ้านถูกรวม',
+      'นางสมมติ แจ้งบ้านยืนอยู่',
+    );
+
+    expect(await bodyOf(report(person, { about: 'dwelling', dwelling: dwelling.handle }))).toEqual({
+      reported: true,
+      aliases: [{ kind: 'dwelling', id, aliasOf }],
+    });
+
+    expect((await itemOf('นางสมมติ แจ้งบ้านยืนอยู่')).subject).toMatchObject({
+      kind: 'dwelling',
+      houseNumber: '98',
+    });
+  });
+
+  it('not again while one raised before the merge is open, nor once those values were confirmed', async () => {
+    const mergedAway = await register('นางสมมติ แจ้งก่อนรวม', { houseNumber: '99', ...AT_HOME });
+    const canonical = await register('นางสมมติ แจ้งหลังรวม', { houseNumber: '101', ...AT_HOME });
+    await report(mergedAway);
+    await mergeAway(env.DB, 'person', 'นางสมมติ แจ้งก่อนรวม', 'นางสมมติ แจ้งหลังรวม');
+
+    for (const person of [mergedAway, canonical]) await report(person);
+    expect(await openCountOf('นางสมมติ แจ้งหลังรวม')).toBe(0);
+
+    await confirm((await itemOf('นางสมมติ แจ้งก่อนรวม')).handle);
+    for (const person of [mergedAway, canonical]) await report(person);
+    expect(await openCountOf('นางสมมติ แจ้งหลังรวม')).toBe(0);
+    await report(mergedAway, { value: 'ค่าสอง' });
+    expect(await openCountOf('นางสมมติ แจ้งหลังรวม')).toBe(1);
   });
 });
 

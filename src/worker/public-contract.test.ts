@@ -616,6 +616,7 @@ describe('open Data Quality Review items through the Public Contract (#55, Spec 
 /** The batched queries of the contract, by the name the example Module's route takes. */
 const BATCHED = [
   'states',
+  'canonical-persons',
   'summaries',
   'dwellings',
   'dwelling-locations',
@@ -682,6 +683,7 @@ async function auditEntries(filters: Record<string, string>): Promise<Entry[]> {
 const CALLS = {
   area: 'contract.registry.persons-by-area',
   states: 'contract.registry.person-states',
+  'canonical-persons': 'contract.registry.canonical-persons',
   summaries: 'contract.registry.person-summaries',
   dwellings: 'contract.registry.dwellings',
   'dwelling-locations': 'contract.registry.dwelling-locations',
@@ -692,6 +694,7 @@ const CALLS = {
   statuses: 'contract.registry.latest-statuses',
   'care-network-contact': 'contract.registry.care-network-contact',
   'subdistrict-names': 'contract.registry.subdistrict-names',
+  'standing-dwellings': 'contract.registry.standing-dwellings',
   subdistricts: 'contract.registry.subdistricts',
   'service-unit-names': 'contract.registry.service-unit-names',
   'open-items': 'contract.registry.open-data-quality-items',

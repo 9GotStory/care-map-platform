@@ -1,10 +1,14 @@
 import type { OrganizationScope } from '../../../platform/authorization/authorization';
+import { idsLeadingTo, standingIdOf } from '../aliases/alias-repository';
 import { CURRENT_FACTS, CURRENT_HOME, inBatch } from '../people/person-repository';
 import type { WorkItemOrigin } from '@shared/schemas/data-quality';
 import { MAY_BE, type WorkItemSubject } from './work-item-repository';
 
 /** The item `w` has no decision yet. */
 const UNDECIDED = `NOT EXISTS (SELECT 1 FROM registry_work_item_resolution d WHERE d.item_id = w.item_id)`;
+
+/** The Dwelling a Person lives at now, or the one that stands for it once merged away (#113). */
+const STANDING_HOME = standingIdOf('dwelling', 'home.dwelling_id');
 
 /** An open Data Quality Review item, as a page or list about a Person flags it (story 46). */
 export interface OpenItemRow {
@@ -19,7 +23,8 @@ export interface OpenItemRow {
 
 /**
  * The open items about each of these Persons in scope, or about the Dwelling they live at,
- * the one opened first first, in one query. A Person with none is still in the answer.
+ * the one opened first first, in one query. An item raised about an ID since merged away is
+ * about the one that stands. A Person with none is still in the answer.
  */
 export async function openItemsAbout(
   db: D1Database,
@@ -35,8 +40,8 @@ export async function openItemsAbout(
               w.opened_by AS openedBy
          FROM registry_person p ${CURRENT_FACTS} ${CURRENT_HOME}
          LEFT JOIN registry_work_item w
-           ON ((w.subject_kind = 'person' AND w.subject_id = p.person_id)
-               OR (w.subject_kind = 'dwelling' AND w.subject_id = home.dwelling_id))
+           ON ((w.subject_kind = 'person' AND w.subject_id IN ${idsLeadingTo('person', 'p.person_id')})
+               OR (w.subject_kind = 'dwelling' AND w.subject_id IN ${idsLeadingTo('dwelling', STANDING_HOME)}))
           AND w.queue = 'data_quality_review'
           AND ${UNDECIDED}
         WHERE ${batch.sql}

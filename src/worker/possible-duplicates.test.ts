@@ -14,7 +14,7 @@ import { createScheduledHandler } from './scheduled';
 import { seedAccount } from './test/accounts';
 import { exampleModule } from './test/example-module';
 import { activateModule } from './test/modules';
-import { registeringAnyway } from './test/registry';
+import { mergeAway, recordedIdOf, registeringAnyway } from './test/registry';
 
 /**
  * Possible duplicate Persons and "not the same Person" (#60; Spec #4 stories 10–22, 56–58,
@@ -525,24 +525,27 @@ const importer: BackendModuleManifest = {
         }>();
         const idOf = async (handle: string) =>
           (await c.var.handles.resolve('person', handle)) ?? 'nobody';
-        const raising = await registryContractOf(c).raisePossibleDuplicates(c.var.authorization, [
-          {
-            itemId: c.var.newId(),
-            person: {
-              personId: await idOf(person),
-              sourceRecord: { system: 'ระบบสมมติ', recordId: 'SR-60' },
+        const { statements, aliases } = await registryContractOf(c).raisePossibleDuplicates(
+          c.var.authorization,
+          [
+            {
+              itemId: c.var.newId(),
+              person: {
+                personId: await idOf(person),
+                sourceRecord: { system: 'ระบบสมมติ', recordId: 'SR-60' },
+              },
+              mayBe: { personId: await idOf(mayBe), sourceRecord: null },
+              origin,
+              opened: { at: new Date(c.var.now()).toISOString(), by: c.var.account.userId },
             },
-            mayBe: { personId: await idOf(mayBe), sourceRecord: null },
-            origin,
-            opened: { at: new Date(c.var.now()).toISOString(), by: c.var.account.userId },
-          },
-        ]);
+          ],
+        );
         await commitChange(c.env.DB, {
-          changes: raising,
+          changes: statements,
           audit: c.var.audit,
           entry: { ...IMPORT, outcome: 'granted' },
         });
-        return c.json({ raised: true });
+        return c.json({ raised: true, aliases });
       },
     )
     .get('/heard', async (c) => {
@@ -675,6 +678,55 @@ describe('pairs an import or the migration raises through the Public Contract (S
     expect(await codeOf(await raise(mine, mine, { headers: UNIT_A }))).toEqual(refused);
 
     expect(await openCount()).toBe(before);
+  });
+});
+
+describe('pairs raised by a merged-away Person ID (BEH-018, #113)', () => {
+  it('are about the Canonical Person ID, and the Module is told it used an alias', async () => {
+    const { one } = await apart('คู่ถูกรวม');
+    await register(DHO, 'นางสาวสาม คู่ยืนอยู่', { year: 1945 });
+    const third = await register(DHO, 'นางสาวสี่ คู่ใหม่', { year: 1995 });
+    const id = await recordedIdOf(env.DB, 'person', 'นางสาวหนึ่ง คู่ถูกรวม');
+    const aliasOf = await mergeAway(env.DB, 'person', 'นางสาวหนึ่ง คู่ถูกรวม', 'นางสาวสาม คู่ยืนอยู่');
+
+    expect(await bodyOf(raise(third, one))).toEqual({
+      raised: true,
+      aliases: [{ kind: 'person', id, aliasOf }],
+    });
+
+    expect((await view(await pairOf('นางสาวสี่ คู่ใหม่'))).people).toMatchObject([
+      { person: { fullName: 'นางสาวสี่ คู่ใหม่' } },
+      { person: { fullName: 'นางสาวสาม คู่ยืนอยู่' } },
+    ]);
+  });
+
+  it('are refused for a Person and their own alias: they are one individual already', async () => {
+    const { one, other } = await apart('คู่ตัวเอง');
+    await mergeAway(env.DB, 'person', 'นางสาวหนึ่ง คู่ตัวเอง', 'นางสาวสอง คู่ตัวเอง');
+    const before = await openCount();
+
+    expect(await codeOf(await raise(one, other))).toEqual({
+      status: 400,
+      code: 'INVALID_CONTRACT_QUERY',
+    });
+    expect(await openCount()).toBe(before);
+  });
+
+  it('are not raised again while open, or once marked not the same, under either ID', async () => {
+    const { one, other } = await apart('คู่ก่อนรวม');
+    const canonical = await register(DHO, 'นางสาวสาม คู่หลังรวม', { year: 1945 });
+    await raise(one, other);
+    await mergeAway(env.DB, 'person', 'นางสาวหนึ่ง คู่ก่อนรวม', 'นางสาวสาม คู่หลังรวม');
+    const before = await openCount();
+
+    await raise(one, other);
+    await raise(other, canonical);
+    expect(await openCount()).toBe(before);
+
+    await mark(await pairOf('นางสาวหนึ่ง คู่ก่อนรวม'));
+    await raise(one, other);
+    await raise(other, canonical);
+    expect(await openCount()).toBe(before - 1);
   });
 });
 
