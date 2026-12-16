@@ -81,7 +81,10 @@ function supportingUnitsView(rows: readonly SupportingUnitRow[], names: Map<stri
 
 /** Who in scope the Person may be the same individual as, each opened by its own handle. */
 type PossibleDuplicateView = Omit<PossibleDuplicateRow, 'mayBe'> & {
-  mayBe: Awaited<ReturnType<typeof foundPersonView>>[];
+  mayBe: (Awaited<ReturnType<typeof foundPersonView>> & {
+    /** The pair's own handle, for a reader who works the queue; null for anyone else (#60). */
+    review: string | null;
+  })[];
   /** Whether another they may be is outside the reader's scope: nothing more is said of them. */
   outOfReach: boolean;
 };
@@ -403,13 +406,22 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
   ).get(row.personId);
   let duplicate: PossibleDuplicateView | null = null;
   if (open) {
+    const itemIds = new Map(open.mayBe.map(({ personId, itemId }) => [personId, itemId]));
     const inReach = await findPeople(c.env.DB, c.var.organizationScope, {
       sql: 'p.person_id IN (SELECT value FROM json_each(?))',
-      binds: [JSON.stringify(open.mayBe)],
+      binds: [JSON.stringify([...itemIds.keys()])],
     });
     duplicate = {
       ...open,
-      mayBe: await Promise.all(inReach.map((person) => foundPersonView(c, person))),
+      mayBe: await Promise.all(
+        inReach.map(async (person) => {
+          const itemId = itemIds.get(person.personId);
+          return {
+            ...(await foundPersonView(c, person)),
+            review: worksTheQueue && itemId ? await c.var.handles.issue('work-item', itemId) : null,
+          };
+        }),
+      ),
       outOfReach: inReach.length < open.mayBe.length,
     };
   }

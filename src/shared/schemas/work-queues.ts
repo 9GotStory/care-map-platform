@@ -20,8 +20,11 @@ export type UnitAssignment = z.infer<typeof unitAssignmentSchema>;
 export const ITEM_STATES = ['open', 'resolved'] as const;
 export type ItemState = (typeof ITEM_STATES)[number];
 
-/** How an item was resolved: the record confirmed as it stands, or corrected by a named operation. */
-export const ITEM_OUTCOMES = ['confirmed', 'corrected'] as const;
+/**
+ * How an item was resolved: the record confirmed as it stands or corrected by a named
+ * operation, or a pair of possible duplicates marked as not the same Person.
+ */
+export const ITEM_OUTCOMES = ['confirmed', 'corrected', 'not_same'] as const;
 export type ItemOutcome = (typeof ITEM_OUTCOMES)[number];
 
 export const ITEM_SORTS = ['longest_waiting', 'newest'] as const;
@@ -46,6 +49,23 @@ export const dataQualityListQuerySchema = z
   })
   .strict();
 export type DataQualityListQuery = z.infer<typeof dataQualityListQuerySchema>;
+
+/** Which items a queue lists, and in what order, whichever queue it is. */
+export type QueueOrder = Pick<DataQualityListQuery, 'state' | 'sort'>;
+
+/**
+ * A page of the possible duplicates (Spec #4 story 56), filtered and sorted as the Data
+ * Quality Review queue is: a pair is listed when either Person meets every filter.
+ */
+export const duplicateListQuerySchema = dataQualityListQuerySchema.omit({ type: true });
+export type DuplicateListQuery = z.infer<typeof duplicateListQuerySchema>;
+
+/**
+ * Marking a pair as not the same Person (story 58): why. An empty reason is refused by the
+ * server as its own refusal (story 10).
+ */
+export const notTheSameSchema = z.object({ reason: z.string().max(REASON_MAX_LENGTH) }).strict();
+export type NotTheSame = z.infer<typeof notTheSameSchema>;
 
 /**
  * Confirming a record as it stands (story 43): why, and the version of the Dwelling's

@@ -216,7 +216,7 @@ export const dwellingRoutes = new Hono<AppEnv>()
         refusals: DECISION_REFUSALS,
       });
       // Raised again while the corrected values still disagree, unless they were confirmed before.
-      const raisedAgain = (await findItem(c.env.DB, raisedId)) !== null;
+      const raisedAgain = (await findItem(c.env.DB, 'data_quality_review', raisedId)) !== null;
       return c.json({ corrected: true as const, raisedAgain });
     },
   );

@@ -20,4 +20,5 @@ export const ITEM_STATE_WORD: Record<ItemState, string> = {
 export const ITEM_OUTCOME_WORD: Record<ItemOutcome, string> = {
   confirmed: 'ยืนยันตามเดิม',
   corrected: 'แก้ไขข้อมูลบ้าน',
+  not_same: 'ไม่ใช่คนเดียวกัน',
 };

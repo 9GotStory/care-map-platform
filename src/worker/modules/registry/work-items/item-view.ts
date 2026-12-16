@@ -20,6 +20,18 @@ function resolutionOf(item: WorkItemRow, names: Map<string, string>) {
   };
 }
 
+/** An item itself, whichever queue holds it: where it came from, its state and its decision. */
+export function itemStanding(item: WorkItemRow, names: Map<string, string>, now: number) {
+  const resolution = resolutionOf(item, names);
+  return {
+    origin: item.origin,
+    state: resolution ? ('resolved' as const) : ('open' as const),
+    opened: stampOf({ recordedAt: item.openedAt, recordedBy: item.openedBy }, names),
+    waitedDays: resolution ? null : calendarDaysSince(item.openedAt, now),
+    resolution,
+  };
+}
+
 /**
  * An item's resolution view (Spec #4 stories 8, 41): why it exists, the values that
  * disagree with where each came from, and everyone it is about as they stand now. No
@@ -36,16 +48,11 @@ export async function itemView(c: Context<AppEnv>, item: WorkItemRow) {
       (userId) => userId !== null,
     ),
   );
-  const resolution = resolutionOf(item, names);
   return {
     item: {
       ownerModuleId: item.ownerModuleId,
       itemType: item.itemType,
-      origin: item.origin,
-      state: resolution ? ('resolved' as const) : ('open' as const),
-      opened: stampOf({ recordedAt: item.openedAt, recordedBy: item.openedBy }, names),
-      waitedDays: resolution ? null : calendarDaysSince(item.openedAt, c.var.now()),
-      resolution,
+      ...itemStanding(item, names, c.var.now()),
     },
     // What a confirmation is made for: the Dwelling's address as it is shown here.
     version: versions.at(-1)?.version ?? null,

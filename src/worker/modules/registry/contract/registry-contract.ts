@@ -33,7 +33,11 @@ import {
   type SummaryRow,
 } from '../people/person-repository';
 import { openItemsAbout } from '../work-items/open-items';
-import { raiseItemStatement, type WorkItemSubject } from '../work-items/work-item-repository';
+import {
+  possibleDuplicateStatement,
+  raiseItemStatement,
+  type WorkItemSubject,
+} from '../work-items/work-item-repository';
 import {
   CONTRACT_LIMIT,
   type PageRequest,
@@ -84,6 +88,10 @@ const CALL = {
   raiseDataQualityItems: {
     action: 'contract.registry.raise-data-quality-items',
     fields: ['identity', 'residence'],
+  },
+  raisePossibleDuplicates: {
+    action: 'contract.registry.raise-possible-duplicates',
+    fields: ['identity'],
   },
 } as const satisfies Record<string, ContractCall>;
 
@@ -260,6 +268,24 @@ export function registryContract(request: ContractRequest): RegistryContract {
         const ownerModuleId = request.callerModuleId;
         return [raiseItemStatement(request.db, { ...item, ownerModuleId, itemTypeVersion })];
       });
+    },
+    async raisePossibleDuplicates(context, pairs) {
+      const call = CALL.raisePossibleDuplicates;
+      const { organizationScope } = await checkedContext(request, call, context);
+      if (
+        pairs.length > CONTRACT_LIMIT ||
+        pairs.some(({ personId, mayBe }) => personId === mayBe) ||
+        !(await reachesEach(
+          request.db,
+          organizationScope,
+          pairs.flatMap(({ personId, mayBe }) =>
+            [personId, mayBe].map((id) => ({ kind: 'person' as const, id })),
+          ),
+        ))
+      ) {
+        return refuseQuery(request, call);
+      }
+      return pairs.map((pair) => possibleDuplicateStatement(request.db, pair));
     },
     async personsByArea(context, query) {
       const authorization = await checkedContext(request, CALL.personsByArea, context);

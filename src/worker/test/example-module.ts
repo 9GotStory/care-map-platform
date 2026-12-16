@@ -92,6 +92,7 @@ const CALLS: Record<
   },
   'open-items': { field: 'identity', batched: (contract) => contract.openDataQualityItems },
   'raise-items': { field: 'identity' },
+  'raise-duplicates': { field: 'identity' },
 };
 
 /** For each call, a check that issues a context with every field but one that call reads. */
@@ -160,6 +161,7 @@ async function callWith(c: Context<AppEnv>, context: AuthorizationContext) {
   if (call === 'area') return contract.personsByArea(context, NOTHING);
   if (call === 'subdistrict-names') return contract.subdistrictNames(context);
   if (call === 'raise-items') return contract.raiseDataQualityItems(context, []);
+  if (call === 'raise-duplicates') return contract.raisePossibleDuplicates(context, []);
   if (call === 'subdistricts') return contract.subdistricts(context);
   if (call === 'service-unit-names') return contract.serviceUnitNames(context);
   const query = CALLS[call]?.batched;

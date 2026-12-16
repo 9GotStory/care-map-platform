@@ -9,6 +9,7 @@ import { requirePermission } from '../../../platform/authorization/require-permi
 import type { AppEnv } from '../../../platform/http/app-env';
 import { checkedBody, checkedQuery, refuse } from '../../../platform/http/refusal';
 import { commitChange, type ExpectedRefusal } from '../../../platform/transactions';
+import { duplicateRoutes } from '../duplicates/duplicate-routes';
 import { exists, SERVICE_UNIT_NOT_FOUND } from '../master-data/master-data-repository';
 import { QUEUE_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
 import { countOpenItems } from '../work-items/data-quality-list';
@@ -77,7 +78,6 @@ export const workQueueRoutes = new Hono<AppEnv>()
       const byType = await countOpenItems(c.env.DB);
       return c.json({
         unassigned: { open: await countUnassigned(c.env.DB) },
-        // Raised at registration; the queue that decides them is #60.
         possibleDuplicates: { open: await countOpenPossibleDuplicates(c.env.DB) },
         dataQuality: { open: byType.reduce((sum, { open }) => sum + open, 0), byType },
       });
@@ -190,7 +190,8 @@ export const workQueueRoutes = new Hono<AppEnv>()
       return c.json({ assigned: true as const });
     },
   )
-  .route('/data-quality', dataQualityRoutes);
+  .route('/data-quality', dataQualityRoutes)
+  .route('/duplicates', duplicateRoutes);
 
 /** The routes' type, for the client's Hono RPC client (codegen-free). */
 export type WorkQueueRoutes = typeof workQueueRoutes;

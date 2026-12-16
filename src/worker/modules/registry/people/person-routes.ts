@@ -182,6 +182,8 @@ export const personRoutes = new Hono<AppEnv>()
                   itemId: c.var.newId(),
                   personId,
                   mayBe: match.personId,
+                  origin: 'registration',
+                  sourceRecord: null,
                   opened: recorded,
                 }),
               ),

@@ -6,7 +6,12 @@ import type { AppEnv } from '../../../platform/http/app-env';
 import type { Refusal } from '../../../platform/http/refusal';
 import { registryAction } from '../people/person-operation';
 import { QUEUE_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
-import { ALREADY_DECIDED, findItem, type WorkItemRow } from './work-item-repository';
+import {
+  ALREADY_DECIDED,
+  findItem,
+  type WorkItemQueue,
+  type WorkItemRow,
+} from './work-item-repository';
 
 /** How deciding an item is recorded, whichever operation resolves it. */
 export const DECIDE = registryAction(QUEUE_ACTIONS.decideItem);
@@ -32,11 +37,12 @@ export const mayDecide = (c: Context<AppEnv>): boolean =>
  */
 export async function itemToDecide(
   c: Context<AppEnv>,
+  queue: WorkItemQueue,
   handle: string,
   stated: string,
 ): Promise<{ item: WorkItemRow; reason: string } | { refusal: Refusal }> {
   const itemId = await c.var.handles.resolve('work-item', handle);
-  const item = itemId ? await findItem(c.env.DB, itemId) : null;
+  const item = itemId ? await findItem(c.env.DB, queue, itemId) : null;
   if (!item) return { refusal: { ...ITEM_NOT_FOUND, target: itemId } };
   if (item.outcome !== null) {
     return { refusal: { ...ALREADY_DECIDED, status: 409, target: item.itemId } };

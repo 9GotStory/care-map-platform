@@ -11,7 +11,7 @@ import type {
 } from '@shared/schemas/person';
 import type { AuthorizationContext } from '../../platform/authorization/authorization';
 import type { Age } from './people/person-age';
-import type { RaisedItem } from './work-items/work-item-repository';
+import type { RaisedItem, RaisedPair } from './work-items/work-item-repository';
 import type { AppEnv } from '../../platform/http/app-env';
 import type { PublicContracts } from '../../platform/modules/public-contract';
 
@@ -269,6 +269,16 @@ export interface RegistryContract {
   raiseDataQualityItems(
     context: AuthorizationContext,
     items: readonly DataQualityItemToRaise[],
+  ): Promise<D1PreparedStatement[]>;
+  /**
+   * Raises pairs of Persons in reach who may be the same individual, at most CONTRACT_LIMIT in
+   * one call (#60), for the office to decide; nothing is merged. A pair still open, or already
+   * marked as not the same Person, is not raised again. Answers with the statements for the
+   * Module's own change, as raiseDataQualityItems does.
+   */
+  raisePossibleDuplicates(
+    context: AuthorizationContext,
+    pairs: readonly RaisedPair[],
   ): Promise<D1PreparedStatement[]>;
   /**
    * Persons by area: one page of the Active, not Deceased Persons in scope whose

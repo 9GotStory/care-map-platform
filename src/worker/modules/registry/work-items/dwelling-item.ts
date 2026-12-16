@@ -35,7 +35,7 @@ export async function dwellingItemResolved(
       },
     };
   }
-  const decision = await itemToDecide(c, resolves.item, resolves.reason);
+  const decision = await itemToDecide(c, 'data_quality_review', resolves.item, resolves.reason);
   if ('refusal' in decision) return decision;
   const { item, reason } = decision;
   if (item.subjectKind !== 'dwelling' || item.subjectId !== dwelling.id || !isVillageItem(item)) {

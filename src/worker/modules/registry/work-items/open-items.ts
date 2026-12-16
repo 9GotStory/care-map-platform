@@ -1,7 +1,7 @@
 import type { OrganizationScope } from '../../../platform/authorization/authorization';
 import { CURRENT_FACTS, CURRENT_HOME, inBatch } from '../people/person-repository';
 import type { WorkItemOrigin } from '@shared/schemas/data-quality';
-import type { WorkItemSubject } from './work-item-repository';
+import { MAY_BE, type WorkItemSubject } from './work-item-repository';
 
 /** The item `w` has no decision yet. */
 const UNDECIDED = `NOT EXISTS (SELECT 1 FROM registry_work_item_resolution d WHERE d.item_id = w.item_id)`;
@@ -64,11 +64,11 @@ export async function countOpenPossibleDuplicates(db: D1Database): Promise<numbe
   return row?.open ?? 0;
 }
 
-/** That a Person was registered despite a possible duplicate, and the Person IDs they may be. */
+/** That a Person may be someone already registered: who they may be, each with the pair's item. */
 export interface PossibleDuplicateRow {
   openedAt: string;
   openedBy: string;
-  mayBe: string[];
+  mayBe: { personId: string; itemId: string }[];
 }
 
 /**
@@ -86,7 +86,7 @@ export async function openPossibleDuplicates(
   const { results } = await db
     .prepare(
       `SELECT p.person_id AS personId, w.opened_at AS openedAt, w.opened_by AS openedBy,
-              json_extract(w.evidence, '$[0].reference.personId') AS mayBe
+              w.item_id AS itemId, ${MAY_BE} AS mayBe
          FROM registry_person p ${CURRENT_FACTS}
          JOIN registry_work_item w
            ON w.queue = 'possible_duplicate' AND w.subject_kind = 'person'
@@ -96,11 +96,11 @@ export async function openPossibleDuplicates(
         ORDER BY w.opened_at, w.item_id`,
     )
     .bind(...batch.binds)
-    .all<{ personId: string; openedAt: string; openedBy: string; mayBe: string }>();
+    .all<{ personId: string; openedAt: string; openedBy: string; itemId: string; mayBe: string }>();
   const found = new Map<string, PossibleDuplicateRow>();
-  for (const { personId, openedAt, openedBy, mayBe } of results) {
+  for (const { personId, openedAt, openedBy, itemId, mayBe } of results) {
     const row = found.get(personId) ?? { openedAt, openedBy, mayBe: [] };
-    row.mayBe.push(mayBe);
+    row.mayBe.push({ personId: mayBe, itemId });
     found.set(personId, row);
   }
   return found;
