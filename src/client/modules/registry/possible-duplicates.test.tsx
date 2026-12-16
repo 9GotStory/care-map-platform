@@ -411,6 +411,168 @@ describe('a pair compared side by side (Spec #4 story 57)', () => {
     expect(view).toHaveTextContent('ต่างกัน 2 เรื่อง · มีข้างเดียว 4 เรื่อง');
   });
 
+  const openPair = async (first: object, second: object) => {
+    servePairs({
+      ...OPEN_PAIR,
+      people: [
+        { handle: 'person-one', person: { ...PERSON, ...first }, sourceRecord: null },
+        { handle: 'person-two', person: { ...PERSON, ...second }, sourceRecord: null },
+      ],
+    });
+    renderAt(`${TAB}#pair-first`);
+    return compared(`${BUA} กับ ${BUA}`);
+  };
+  const recordedAge = (years: number, asOf: string) => ({
+    dateOfBirth: { precision: 'unknown' },
+    age: { years, basis: 'recorded', asOf },
+    recordedAge: { years, asOf, source: 'a_relative' },
+  });
+  const numbers = (...of: string[]) => ({
+    contactNumbers: of.map((number) => ({
+      handle: `number-${number}`,
+      number,
+      from: '2026-12-13',
+      recorded: RECORDED,
+    })),
+  });
+  const caregiver = (over: object) => ({
+    caregiver: { state: 'recorded' },
+    caregivers: [
+      {
+        handle: 'care-one',
+        name: 'นางสาวมาลี ทดสอบ',
+        role: 'child',
+        primary: false,
+        linked: false,
+        from: '2026-12-13',
+        recorded: RECORDED,
+        contactNumbers: [],
+        ...over,
+      },
+    ],
+  });
+
+  it.each([
+    [
+      'a year of birth never contradicts a full date in it',
+      'วันเกิด',
+      {},
+      { dateOfBirth: { precision: 'year', year: 1946 }, age: { years: 80, basis: 'year' } },
+      null,
+    ],
+    [
+      'a year of birth contradicts a full date in another',
+      'วันเกิด',
+      {},
+      { dateOfBirth: { precision: 'year', year: 1947 }, age: { years: 79, basis: 'year' } },
+      'ต่างกัน',
+    ],
+    [
+      'the same age stated ten years apart is not the same age',
+      'อายุ',
+      recordedAge(70, '2016-12-01'),
+      recordedAge(70, '2026-12-01'),
+      'ต่างกัน',
+    ],
+    [
+      'an age stated then agrees with the age the birth date gives now',
+      'อายุ',
+      {},
+      recordedAge(70, '2016-12-01'),
+      null,
+    ],
+    [
+      'a shared number is never hidden by another that is not',
+      'เบอร์ติดต่อ',
+      numbers('0800000001', '0800000002'),
+      numbers('0800000001'),
+      'ตรงกันบางส่วน',
+    ],
+    [
+      'who the Primary Caregiver is tells two records apart',
+      'ผู้ดูแล',
+      caregiver({ primary: true }),
+      caregiver({}),
+      'ต่างกัน',
+    ],
+    [
+      'no responsible unit is a recorded state, not a gap (ADR-0007)',
+      'หน่วยบริการหลัก',
+      {},
+      { responsibleUnit: { kind: 'unassigned' } },
+      'ต่างกัน',
+    ],
+    [
+      'a number known but not yet entered contradicts having no card',
+      'เลขประจำตัวประชาชน',
+      {},
+      { nationalId: { answer: 'reason', reason: 'number_pending_entry' } },
+      'ต่างกัน',
+    ],
+  ])('marks a difference for what it is: %s', async (_why, name, first, second, mark) => {
+    const row = fact(await openPair(first, second), name);
+    const tag = within(row).getByRole('rowheader').textContent!.replace(name, '').trim();
+    expect(tag).toBe(mark ?? '');
+  });
+
+  it("compares the Caregivers' numbers too, and numbers no longer in use", async () => {
+    const number = (value: string) => caregiver({ contactNumbers: numbers(value).contactNumbers });
+    const ended = {
+      contactNumberHistory: [
+        {
+          number: '0800000009',
+          memberName: null,
+          from: '2026-12-01',
+          to: '2026-12-10',
+          recorded: RECORDED,
+        },
+      ],
+    };
+    const view = await openPair({ ...number('0800000003'), ...ended }, number('0800000004'));
+
+    expect(fact(view, 'เบอร์ของผู้ดูแล')).toHaveTextContent('ต่างกัน');
+    expect(fact(view, 'เบอร์ของผู้ดูแล')).toHaveTextContent('080-000-0003');
+    expect(fact(view, 'เบอร์ที่เลิกใช้')).toHaveTextContent('080-000-0009');
+  });
+
+  it('never says that two records agree on what it did not compare', async () => {
+    const view = await openPair({}, {});
+
+    expect(view).toHaveTextContent('ไม่พบเรื่องที่ต่างกันในข้อมูลที่เทียบได้');
+    // Where the two houses are is not read here, so it is said not to be compared.
+    expect(fact(view, 'พิกัด')).toHaveTextContent('ไม่ได้เทียบตำแหน่ง');
+  });
+
+  it('flags what else waits about either Person (story 14)', async () => {
+    const view = await openPair(
+      {
+        openItems: [
+          {
+            kind: 'data_quality_review',
+            ownerModuleId: 'registry',
+            itemType: 'village_location_mismatch',
+            subjectKind: 'dwelling',
+            origin: 'automatic_check',
+            opened: RECORDED,
+            handle: 'item-1',
+          },
+        ],
+      },
+      {},
+    );
+    const [first, second] = within(view).getAllByRole('columnheader').slice(-2);
+    expect(first).toHaveTextContent('พิกัดไม่ตรงตำบล รอ สสอ. ทบทวน');
+    expect(second).not.toHaveTextContent('รอ สสอ. ทบทวน');
+  });
+
+  it('offers no decision on a pair it cannot show whole', async () => {
+    servePairs({ ...OPEN_PAIR, people: OPEN_PAIR.people.slice(0, 1) });
+    renderAt(`${TAB}#pair-first`);
+
+    expect(await screen.findByText('แสดงข้อมูลของคู่นี้ได้ไม่ครบ จึงยังตัดสินไม่ได้')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'ไม่ใช่คนเดียวกัน' })).toBeNull();
+  });
+
   it('opens each Person on their own page, with a way back to the pair', async () => {
     servePairs();
     renderAt(`${TAB}#pair-first`);

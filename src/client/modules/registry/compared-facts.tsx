@@ -3,7 +3,11 @@ import { AgeText } from '@/components/shell/age-text';
 import { DataQualityTag } from '@/components/shell/data-quality-tag';
 import { LocationText } from '@/components/shell/location-text';
 import { contactNumberText } from '@/lib/contact-number';
-import { CAREGIVER_ROLE_LABEL, MEDICAL_DEVICE_LABEL } from '@/lib/person-labels';
+import {
+  CAREGIVER_ROLE_LABEL,
+  MEDICAL_DEVICE_LABEL,
+  RECORDED_AGE_SOURCE_LABEL,
+} from '@/lib/person-labels';
 import { beYearOf, thaiDate } from '@/lib/thai-date';
 import { addressLine } from './address-line';
 import {
@@ -14,20 +18,33 @@ import {
   SEX_LABEL,
 } from './people-labels';
 import type { PersonView } from './people-queries';
-import { NothingRecorded, NumbersOf, Quiet, RecordedOn } from './fact-parts';
+import { NothingRecorded, Quiet, RecordedOn } from './fact-parts';
 import { Missing } from './person-section';
 import { ResponsibleUnitText } from './responsible-unit-text';
+import { stampText } from './stamp-text';
 import { VitalStatusText } from './vital-status-text';
+
+/** The days someone may have been born on, as far as a record says: first and last, YYYY-MM-DD. */
+interface Born {
+  from: string;
+  to: string;
+}
 
 /** One fact of one record. */
 interface Fact {
-  /** What is compared with the other record's: never a date it was recorded on; null when not known. */
-  value: string | null;
+  /**
+   * What is compared with the other record's, never the date it was recorded on: one value,
+   * several in any order, or the days a birth may fall on. Null when the record does not say.
+   */
+  value: string | readonly string[] | Born | null;
   shown: ReactNode;
 }
 
-/** How the two records stand on one fact: they disagree, only one holds it, or neither is so. */
-export type Difference = 'different' | 'one_sided' | null;
+/**
+ * How the two records stand on one fact: they disagree, they share some of several values,
+ * or only one of them says; null where nothing tells them apart.
+ */
+export type Difference = 'different' | 'partly' | 'one_sided' | null;
 
 interface ComparedFact {
   label: string;
@@ -35,9 +52,8 @@ interface ComparedFact {
   difference: Difference;
 }
 
-/** Several values as one, whatever order each record keeps them in; none of them is not known. */
-const together = (values: readonly string[]) =>
-  values.length === 0 ? null : [...values].sort().join('\n');
+/** Several values; none of them says nothing. */
+const several = (values: readonly string[]) => (values.length === 0 ? null : values);
 
 const each = (entries: readonly { key: string; shown: ReactNode }[]) => (
   <ul className="space-y-1">
@@ -47,19 +63,48 @@ const each = (entries: readonly { key: string; shown: ReactNode }[]) => (
   </ul>
 );
 
+function bornOf(dateOfBirth: PersonView['dateOfBirth']): Born | null {
+  if (dateOfBirth.precision === 'date') return { from: dateOfBirth.date, to: dateOfBirth.date };
+  if (dateOfBirth.precision === 'unknown') return null;
+  return { from: `${dateOfBirth.year}-01-01`, to: `${dateOfBirth.year}-12-31` };
+}
+
 function birth({ dateOfBirth, recorded }: PersonView): Fact {
-  const text =
-    dateOfBirth.precision === 'date'
-      ? thaiDate(dateOfBirth.date)
-      : dateOfBirth.precision === 'year'
-        ? `ปี พ.ศ. ${beYearOf(dateOfBirth.year)}`
-        : null;
   return {
-    value: text,
+    value: bornOf(dateOfBirth),
     shown: (
       <>
-        {text ?? <DataQualityTag>ไม่ทราบวันเกิด</DataQualityTag>}
+        {dateOfBirth.precision === 'date' ? (
+          thaiDate(dateOfBirth.date)
+        ) : dateOfBirth.precision === 'year' ? (
+          `ปี พ.ศ. ${beYearOf(dateOfBirth.year)}`
+        ) : (
+          <DataQualityTag>ไม่ทราบวันเกิด</DataQualityTag>
+        )}
         <RecordedOn recorded={recorded.identity} />
+      </>
+    ),
+  };
+}
+
+/** An age stated years ago is not the age now, so ages are compared by when each was born. */
+function ageFact({ age, recordedAge, dateOfBirth }: PersonView): Fact {
+  const stated = recordedAge && {
+    from: `${Number(recordedAge.asOf.slice(0, 4)) - recordedAge.years - 1}${recordedAge.asOf.slice(4)}`,
+    to: `${Number(recordedAge.asOf.slice(0, 4)) - recordedAge.years}${recordedAge.asOf.slice(4)}`,
+  };
+  return {
+    value: bornOf(dateOfBirth) ?? stated,
+    shown: (
+      <>
+        <AgeText age={age} source={recordedAge?.source} explained />
+        {/* Stated beside a birth date, it is still the record's own. */}
+        {recordedAge && age?.basis !== 'recorded' && (
+          <Quiet>
+            อายุที่บันทึก {recordedAge.years} ปี เมื่อ {thaiDate(recordedAge.asOf)} จาก
+            {RECORDED_AGE_SOURCE_LABEL[recordedAge.source]}
+          </Quiet>
+        )}
       </>
     ),
   };
@@ -70,7 +115,8 @@ function nationalId({ nationalId: answer, recorded }: PersonView): Fact {
   const label = NO_NATIONAL_ID_REASON_LABEL[answer.reason];
   const toComplete = NUMBER_STILL_TO_COMPLETE.has(answer.reason);
   return {
-    value: toComplete ? null : label,
+    // Only "not yet known" says nothing: a number waiting to be entered is there.
+    value: answer.reason === 'not_yet_known' ? null : label,
     shown: (
       <>
         {toComplete ? <DataQualityTag>{label}</DataQualityTag> : label}
@@ -84,7 +130,7 @@ function ownNumbers({ contactNumbers }: PersonView): Fact | null {
   // Absent for a reader without Field-level Access to contact numbers (ADR-0009).
   if (contactNumbers === null) return null;
   return {
-    value: together(contactNumbers.map(({ number }) => number)),
+    value: several(contactNumbers.map(({ number }) => number)),
     shown:
       contactNumbers.length === 0 ? (
         <Missing>ยังไม่บันทึก</Missing>
@@ -104,6 +150,27 @@ function ownNumbers({ contactNumbers }: PersonView): Fact | null {
   };
 }
 
+function endedNumbers({ contactNumberHistory }: PersonView): Fact | null {
+  const own = (contactNumberHistory ?? []).filter(({ memberName }) => memberName === null);
+  if (own.length === 0) return null;
+  return {
+    value: several(own.map(({ number }) => number)),
+    shown: each(
+      own.map(({ number, from, to }, index) => ({
+        key: String(index),
+        shown: (
+          <>
+            {contactNumberText(number)}
+            <Quiet>
+              {thaiDate(from)} – {thaiDate(to)}
+            </Quiet>
+          </>
+        ),
+      })),
+    ),
+  };
+}
+
 function address({ dwelling, recorded }: PersonView): Fact {
   if (!dwelling) return { value: null, shown: <Missing>ยังไม่บันทึก</Missing> };
   return {
@@ -112,7 +179,10 @@ function address({ dwelling, recorded }: PersonView): Fact {
       <>
         {addressLine(dwelling)}
         <RecordedOn recorded={recorded.dwelling} />
-        <Quiet>อยู่ที่นี่ตั้งแต่ {thaiDate(dwelling.residenceFrom)}</Quiet>
+        <Quiet>
+          อยู่ที่นี่ตั้งแต่ {thaiDate(dwelling.residenceFrom)}
+          {recorded.residence && ` · บันทึก ${stampText(recorded.residence)}`}
+        </Quiet>
       </>
     ),
   };
@@ -120,7 +190,7 @@ function address({ dwelling, recorded }: PersonView): Fact {
 
 function location({ dwelling }: PersonView): Fact {
   const at = dwelling?.location ?? { state: 'none' as const, accuracyMeters: null };
-  // The positions are not read here, so two located houses are never said to differ.
+  // The positions are not read here, so two located houses are never said to differ or agree.
   return {
     value: at.state === 'none' ? null : 'located',
     shown: <LocationText location={at} />,
@@ -130,7 +200,7 @@ function location({ dwelling }: PersonView): Fact {
 function earlierAddresses({ residenceHistory: { earlier } }: PersonView): Fact | null {
   if (earlier.length === 0) return null;
   return {
-    value: together(earlier.map((entry) => addressLine(entry.address))),
+    value: several(earlier.map((entry) => addressLine(entry.address))),
     shown: each(
       earlier.map((entry, index) => ({
         key: String(index),
@@ -140,6 +210,30 @@ function earlierAddresses({ residenceHistory: { earlier } }: PersonView): Fact |
             <Quiet>
               {thaiDate(entry.from)} – {thaiDate(entry.to)}
             </Quiet>
+          </>
+        ),
+      })),
+    ),
+  };
+}
+
+type Member = PersonView['caregivers'][number] | PersonView['healthVolunteers'][number];
+
+/** The numbers of those around the Person, apart from who they are: one may agree where the other does not. */
+function numbersOf(members: readonly Member[]): Fact | null {
+  const all = members.flatMap(({ name, contactNumbers }) =>
+    (contactNumbers ?? []).map((entry) => ({ ...entry, name })),
+  );
+  if (all.length === 0) return null;
+  return {
+    value: several(all.map(({ number }) => number)),
+    shown: each(
+      all.map(({ handle, number, name, recorded }) => ({
+        key: handle,
+        shown: (
+          <>
+            {contactNumberText(number)} · {name}
+            <RecordedOn recorded={recorded} />
           </>
         ),
       })),
@@ -163,7 +257,9 @@ function caregivers({ caregiver, caregivers: members }: PersonView): Fact {
     };
   }
   return {
-    value: together(members.map(({ name, role }) => `${name} ${role ?? ''}`)),
+    value: several(
+      members.map(({ name, role, primary }) => [name, role, primary && 'primary'].join('|')),
+    ),
     shown: each(
       members.map((member) => ({
         key: member.handle,
@@ -173,7 +269,6 @@ function caregivers({ caregiver, caregivers: members }: PersonView): Fact {
             {member.role && ` · ${CAREGIVER_ROLE_LABEL[member.role]}`}
             {member.primary && ' · ผู้ดูแลหลัก'}
             <RecordedOn recorded={member.recorded} />
-            <NumbersOf contactNumbers={member.contactNumbers} />
           </>
         ),
       })),
@@ -182,7 +277,7 @@ function caregivers({ caregiver, caregivers: members }: PersonView): Fact {
 }
 
 const volunteers = ({ healthVolunteers }: PersonView): Fact => ({
-  value: together(healthVolunteers.map(({ name }) => name)),
+  value: several(healthVolunteers.map(({ name }) => name)),
   shown:
     healthVolunteers.length === 0 ? (
       <NothingRecorded />
@@ -194,7 +289,6 @@ const volunteers = ({ healthVolunteers }: PersonView): Fact => ({
             <>
               {member.name}
               <RecordedOn recorded={member.recorded} />
-              <NumbersOf contactNumbers={member.contactNumbers} />
             </>
           ),
         })),
@@ -207,9 +301,12 @@ function adl({ adl: result, recorded }: PersonView): Fact {
     return {
       value: null,
       shown: (
-        <DataQualityTag>
-          {result.state === 'unknown' ? 'ไม่ทราบผลประเมิน ADL' : 'ยังไม่ได้ประเมิน ADL'}
-        </DataQualityTag>
+        <>
+          <DataQualityTag>
+            {result.state === 'unknown' ? 'ไม่ทราบผลประเมิน ADL' : 'ยังไม่ได้ประเมิน ADL'}
+          </DataQualityTag>
+          <RecordedOn recorded={recorded.health} />
+        </>
       ),
     };
   }
@@ -245,7 +342,7 @@ function devices({ devices: relied }: PersonView): Fact {
     };
   }
   return {
-    value: together(relied.entries.map(({ device }) => device)),
+    value: several(relied.entries.map(({ device }) => device)),
     shown: each(
       relied.entries.map((entry) => ({
         key: entry.handle,
@@ -267,14 +364,15 @@ function memberships({ memberships: { current }, sections }: PersonView): Fact {
   }
   if (current.length === 0) return { value: 'none', shown: 'ไม่มีกลุ่มเปราะบางที่มีผลอยู่' };
   return {
-    value: together(current.map(({ vulnerabilityGroup }) => vulnerabilityGroup)),
+    value: several(current.map(({ vulnerabilityGroup }) => vulnerabilityGroup)),
     shown: each(
-      current.map(({ vulnerabilityGroup, since }) => ({
+      current.map(({ vulnerabilityGroup, since, recorded }) => ({
         key: vulnerabilityGroup,
         shown: (
           <>
             {DEPENDENCY_LEVEL_LABEL[vulnerabilityGroup]}
             <Quiet>ตั้งแต่ {thaiDate(since)}</Quiet>
+            <RecordedOn recorded={recorded} />
           </>
         ),
       })),
@@ -283,12 +381,23 @@ function memberships({ memberships: { current }, sections }: PersonView): Fact {
 }
 
 const supportingUnits = ({ supportingUnits: { current } }: PersonView): Fact => ({
-  value: together(current.map(({ serviceUnitId }) => serviceUnitId)),
+  value: several(current.map(({ serviceUnitId }) => serviceUnitId)),
   shown:
     current.length === 0 ? (
       <NothingRecorded />
     ) : (
-      each(current.map(({ serviceUnitId, name }) => ({ key: serviceUnitId, shown: name })))
+      each(
+        current.map(({ serviceUnitId, name, from, recorded }) => ({
+          key: serviceUnitId,
+          shown: (
+            <>
+              {name}
+              <Quiet>ตั้งแต่ {thaiDate(from)}</Quiet>
+              <RecordedOn recorded={recorded} />
+            </>
+          ),
+        })),
+      )
     ),
 });
 
@@ -313,15 +422,10 @@ const SECTIONS: readonly {
             : { value: sex, shown: SEX_LABEL[sex] },
       ],
       ['วันเกิด', birth],
-      [
-        'อายุ',
-        ({ age, recordedAge }) => ({
-          value: age && String(age.years),
-          shown: <AgeText age={age} source={recordedAge?.source} explained />,
-        }),
-      ],
+      ['อายุ', ageFact],
       ['เลขประจำตัวประชาชน', nationalId],
       ['เบอร์ติดต่อ', ownNumbers],
+      ['เบอร์ที่เลิกใช้', endedNumbers],
       [
         'สถานะการขึ้นทะเบียน',
         ({ registrationStatus }) => ({
@@ -342,7 +446,7 @@ const SECTIONS: readonly {
     title: 'ที่อยู่อาศัย',
     facts: [
       ['ที่อยู่ปัจจุบัน', address],
-      ['พิกัด', location],
+      ['พิกัด (ไม่ได้เทียบตำแหน่ง)', location],
       ['ที่อยู่ก่อนหน้า', earlierAddresses],
     ],
   },
@@ -350,7 +454,9 @@ const SECTIONS: readonly {
     title: 'เครือข่ายผู้ดูแล',
     facts: [
       ['ผู้ดูแล', caregivers],
+      ['เบอร์ของผู้ดูแล', ({ caregivers: members }) => numbersOf(members)],
       ['อสม.', volunteers],
+      ['เบอร์ของ อสม.', ({ healthVolunteers }) => numbersOf(healthVolunteers)],
     ],
   },
   {
@@ -366,9 +472,15 @@ const SECTIONS: readonly {
     facts: [
       [
         'หน่วยบริการหลัก',
-        ({ responsibleUnit }) => ({
-          value: responsibleUnit.kind === 'unit' ? responsibleUnit.serviceUnitId : null,
-          shown: <ResponsibleUnitText unit={responsibleUnit} />,
+        ({ responsibleUnit, recorded }) => ({
+          // Unassigned is a recorded state of its own, never a gap (ADR-0007).
+          value: responsibleUnit.kind === 'unit' ? responsibleUnit.serviceUnitId : 'unassigned',
+          shown: (
+            <>
+              <ResponsibleUnitText unit={responsibleUnit} />
+              <RecordedOn recorded={recorded.responsibleUnit} />
+            </>
+          ),
         }),
       ],
       ['หน่วยร่วมดูแล', supportingUnits],
@@ -378,13 +490,24 @@ const SECTIONS: readonly {
 
 const NOTHING: Fact = { value: null, shown: <NothingRecorded /> };
 
+const isSeveral = (value: Fact['value']): value is readonly string[] => Array.isArray(value);
+const isBorn = (value: Fact['value']): value is Born =>
+  typeof value === 'object' && value !== null && !isSeveral(value);
+
 /**
- * A value one record lacks does not contradict the other's, so it is never said to differ:
- * it is said to be held by one of them only.
+ * What is said of two values. One that a record lacks does not contradict the other's, nor
+ * does a year of birth a full date in it, and several that share one are not simply
+ * different: each of these may be what shows the two to be one Person.
  */
-function differenceOf(a: Fact, b: Fact): Difference {
-  if (a.value === b.value) return null;
-  return a.value === null || b.value === null ? 'one_sided' : 'different';
+function differenceOf({ value: a }: Fact, { value: b }: Fact): Difference {
+  if (a === null || b === null) return a === b ? null : 'one_sided';
+  if (isBorn(a) && isBorn(b)) return a.from <= b.to && b.from <= a.to ? null : 'different';
+  if (isSeveral(a) && isSeveral(b)) {
+    const shared = a.filter((one) => b.includes(one));
+    if (shared.length === a.length && shared.length === b.length) return null;
+    return shared.length > 0 ? 'partly' : 'different';
+  }
+  return a === b ? null : 'different';
 }
 
 export const comparedSections = (first: PersonView, second: PersonView) =>

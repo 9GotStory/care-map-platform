@@ -3,6 +3,7 @@ import { SaveFailure } from '@/components/shell/save-failure';
 import { failureCode } from '@/lib/failure-code';
 import { DecisionForm } from './decision-form';
 import { markNotSame } from './duplicate-queries';
+import { ITEM_OUTCOME_WORD } from './item-text';
 import { DECISION_REFUSAL } from './people-labels';
 import { useReasonDraft } from './reason-draft';
 
@@ -33,7 +34,7 @@ export function PairDecision({
       title="ตัดสินคู่นี้"
       reason={reason}
       setReason={setReason}
-      action="ไม่ใช่คนเดียวกัน"
+      action={ITEM_OUTCOME_WORD.not_same}
       effect="จะปิดคู่นี้โดยไม่แก้ข้อมูลของทั้งสองคน และระบบจะไม่ถามเรื่องคู่นี้อีก"
       saving={mark.isPending}
       failure={

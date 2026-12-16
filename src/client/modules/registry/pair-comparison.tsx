@@ -1,15 +1,18 @@
 import { Link } from 'react-router';
 import { DataQualityTag } from '@/components/shell/data-quality-tag';
 import { smallLinkClass } from '@/components/shell/page-style';
+import { ReviewFlags } from '@/components/shell/review-flags';
 import { wayBackState, type WayBack } from '@/lib/way-back';
 import { comparedSections, type Difference } from './compared-facts';
 import type { PairView } from './duplicate-queries';
+import { itemTypeKey } from '@shared/schemas/data-quality';
 
 type Side = PairView['people'][number];
 
 /** What a fact the two records do not share is marked with, in words (DESIGN.md: never colour alone). */
 const DIFFERENCE_WORD: Record<NonNullable<Difference>, string> = {
   different: 'ต่างกัน',
+  partly: 'ตรงกันบางส่วน',
   one_sided: 'มีข้างเดียว',
 };
 
@@ -29,20 +32,14 @@ export function PairComparison({
 }) {
   const sections = comparedSections(sides[0].person, sides[1].person);
   const all = sections.flatMap(({ facts }) => facts);
-  const count = (difference: Difference) =>
-    all.filter((fact) => fact.difference === difference).length;
-  const [different, oneSided] = [count('different'), count('one_sided')];
+  const said = (['different', 'partly', 'one_sided'] as const).flatMap((difference) => {
+    const count = all.filter((fact) => fact.difference === difference).length;
+    return count > 0 ? [`${DIFFERENCE_WORD[difference]} ${count} เรื่อง`] : [];
+  });
   return (
     <div className="space-y-2">
       <p className="text-pretty tabular-nums">
-        {different + oneSided === 0
-          ? 'ข้อมูลที่บันทึกไว้ของสองคนนี้ไม่ต่างกัน'
-          : [
-              different > 0 && `ต่างกัน ${different} เรื่อง`,
-              oneSided > 0 && `มีข้างเดียว ${oneSided} เรื่อง`,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
+        {said.length > 0 ? said.join(' · ') : 'ไม่พบเรื่องที่ต่างกันในข้อมูลที่เทียบได้'}
       </p>
       <table
         role="table"
@@ -80,6 +77,14 @@ export function PairComparison({
                 >
                   เปิดหน้าบุคคล
                 </Link>
+                {/* What else waits about them: a disputed fact never looks settled (story 14). */}
+                <span className="flex flex-wrap gap-1 empty:hidden">
+                  <ReviewFlags
+                    reviews={person.openItems.flatMap((item) =>
+                      item.kind === 'data_quality_review' ? [itemTypeKey(item)] : [],
+                    )}
+                  />
+                </span>
               </th>
             ))}
           </tr>

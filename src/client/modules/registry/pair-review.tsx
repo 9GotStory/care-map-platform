@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { pairQueryOptions, type PairView } from './duplicate-queries';
-import { pairText } from './item-text';
+import { ITEM_OUTCOME_WORD, pairText } from './item-text';
 import { ItemView, ReadItem, Resolution } from './opened-item';
 import { PairComparison } from './pair-comparison';
 import { PairDecision } from './pair-decision';
@@ -27,18 +27,23 @@ function ReviewedPair({
   const { item, people } = view;
   const [overtaken, setOvertaken] = useState(false);
   const [first, second] = people;
+  if (!first || !second) {
+    return (
+      <p className="max-w-xl rounded-xl border border-line bg-card p-6">
+        แสดงข้อมูลของคู่นี้ได้ไม่ครบ จึงยังตัดสินไม่ได้
+      </p>
+    );
+  }
   const about = pairText(people.map(({ person }) => person));
   return (
     <ItemView about={about} asks="อาจซ้ำกัน" item={item} takesFocus={takesFocus}>
-      {first && second && (
-        <PairComparison sides={[first, second]} wayBack={{ path, label: 'คู่ที่อาจซ้ำกัน' }} />
-      )}
+      <PairComparison sides={[first, second]} wayBack={{ path, label: 'คู่ที่อาจซ้ำกัน' }} />
       {item.resolution ? (
         <Resolution resolution={item.resolution} overtaken={overtaken} onNext={onNext} />
       ) : (
         <PairDecision
           pairHandle={handle}
-          onDecided={() => onDecided(`บันทึกว่าไม่ใช่คนเดียวกันแล้ว: ${about}`)}
+          onDecided={() => onDecided(`บันทึกว่า${ITEM_OUTCOME_WORD.not_same}แล้ว: ${about}`)}
           onOvertaken={async () => {
             await readAgain();
             setOvertaken(true);

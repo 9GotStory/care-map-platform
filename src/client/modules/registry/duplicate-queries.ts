@@ -2,7 +2,7 @@ import { queryOptions } from '@tanstack/react-query';
 import type { InferResponseType } from 'hono/client';
 import type { NotTheSame } from '@shared/schemas/work-queues';
 import { workQueuesClient } from '@/lib/api';
-import { queueLists, READ_WHEN_ASKED } from './review-queries';
+import { queueLists, READ_WHEN_ASKED } from './queue-lists';
 import { unwrap, WORK_QUEUES_KEY } from './work-queue-queries';
 
 const pairs = workQueuesClient.duplicates;

@@ -8,10 +8,10 @@ import { SavedNotice } from '@/components/shell/saved-notice';
 import { usePageInAddress } from '@/lib/use-page-in-address';
 import type { ItemState } from '@shared/schemas/work-queues';
 import { DWELLINGS_KEY, PEOPLE_KEY, PERSON_KEY } from './people-queries';
+import { itemAfter, sameList, type QueueLists, type QueuePage } from './queue-lists';
 import { QueueRows, type QueueItem, type RowOpening } from './queue-rows';
 import type { ReviewAddress } from './review-address';
 import { ClearFilters, ReviewFilters } from './review-filters';
-import { itemAfter, type QueueLists, type QueuePage } from './review-queries';
 import { queueCountsQueryOptions } from './work-queue-queries';
 
 /** What opening an item gives its view. */
@@ -63,7 +63,7 @@ export function WorkQueue<Item extends QueueItem>({
   const list = useQuery({
     ...asked,
     placeholderData: (before, query) =>
-      query?.queryKey[3] === asked.queryKey[3] ? before : undefined,
+      query && sameList(query.queryKey, asked.queryKey) ? before : undefined,
   });
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -81,7 +81,7 @@ export function WorkQueue<Item extends QueueItem>({
   // The row last open: the keyboard returns to it when its item is closed.
   const cameFrom = useRef<number | null>(null);
   useEffect(() => {
-    const row = () => rows.current?.querySelectorAll('a')[cameFrom.current ?? position];
+    const row = () => rows.current?.children[cameFrom.current ?? position]?.querySelector('a');
     if (selected !== '') {
       if (position === -1) return;
       cameFrom.current = position;
