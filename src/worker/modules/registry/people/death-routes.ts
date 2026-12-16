@@ -11,7 +11,7 @@ import { requirePermission } from '../../../platform/authorization/require-permi
 import type { AppEnv } from '../../../platform/http/app-env';
 import { checkedBody, refuse } from '../../../platform/http/refusal';
 import { effectiveTimeOn } from '../../../platform/thai-calendar';
-import { commitChange, type ExpectedRefusal } from '../../../platform/transactions';
+import { commitChange } from '../../../platform/transactions';
 import { DEATH_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
 import { addressView } from './address-view';
 import { CARE_CHANGED, careInEffect, careSeen, endCareStatements } from './death-repository';
@@ -25,7 +25,11 @@ import {
   registryAction,
 } from './person-operation';
 import { responsibleUnitOf } from './person-repository';
-import { vitalStatusStatement, vitalStatusVersions } from './vital-status-repository';
+import {
+  VITAL_STATUS_CHANGED,
+  vitalStatusStatement,
+  vitalStatusVersions,
+} from './vital-status-repository';
 
 /** The actions recording a death leaves in the Audit Log. */
 const ACTION = {
@@ -50,13 +54,6 @@ const BEFORE_BIRTH = {
   message: 'A death is dated on or after the Date of Birth',
   status: 422,
 } as const;
-
-/** Another operation wrote the Person's Vital Status first; this one is not saved. */
-const VITAL_STATUS_CHANGED: ExpectedRefusal = {
-  matches: /UNIQUE constraint failed: registry_vital_status_version\./,
-  code: 'VITAL_STATUS_CHANGED',
-  message: 'The Vital Status changed while this was being recorded',
-};
 
 /**
  * Recording and correcting a death (#21; ADR-0008), under the Person's session-bound

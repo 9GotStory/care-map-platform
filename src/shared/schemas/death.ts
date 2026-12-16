@@ -1,5 +1,7 @@
 import { z } from 'zod';
+import { serviceUnitIdSchema } from './master-data';
 import { calendarDateSchema } from './person';
+import { REASON_MAX_LENGTH } from './work-queues';
 
 /** Where word of a death came from (#1 story 112): the declared list, stored by these stable codes. */
 export const DEATH_SOURCES = [
@@ -25,3 +27,26 @@ export const deathConfirmationSchema = z
   })
   .strict();
 export type DeathConfirmation = z.infer<typeof deathConfirmationSchema>;
+
+/** Correcting a mistaken record of death, or a report that proved untrue (#1 story 114): why. */
+export const deathCorrectionSchema = z
+  .object({ reason: z.string().max(REASON_MAX_LENGTH) })
+  .strict();
+export type DeathCorrection = z.infer<typeof deathCorrectionSchema>;
+
+/** Restoring something there is only one of: the checklist says what, so nothing else is stated. */
+export const restoreOneSchema = z.object({}).strict();
+/** Restoring one of the Vulnerability Memberships the death ended. */
+export const restoreMembershipSchema = z
+  .object({ vulnerabilityGroup: z.enum(['bed_bound', 'home_bound']) })
+  .strict();
+/** Restoring one of the Supporting Care Units the death ended. */
+export const restoreSupportingUnitSchema = z
+  .object({ serviceUnitId: serviceUnitIdSchema })
+  .strict();
+
+/**
+ * Where an item of the checklist stands: waiting for someone to confirm it, or settled,
+ * because it was restored or something else has taken its place since.
+ */
+export type RestorableState = 'to_confirm' | 'settled';

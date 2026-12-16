@@ -137,14 +137,17 @@ async function register(fullName: string, more: Record<string, unknown> = {}, he
 interface PersonPage {
   fullName: string;
   vitalStatus: string;
+  vitalStatusRecord: unknown;
   responsibleUnit: { kind: string; serviceUnitId?: string };
   memberships: { current: { vulnerabilityGroup: string }[]; earlier: unknown[] };
   dwelling: { houseNumber: string } | null;
+  adlHistory: { handle: string }[];
   residenceHistory: { earlier: unknown[] };
   supportingUnits: { current: unknown[]; earlier: unknown[] };
   openItems: unknown[];
   endingEnrollments: { moduleId: string; state: string }[];
   toComplete: string[];
+  deathCorrection: { checklist: ChecklistItem[] } | null;
 }
 
 async function pageOf(handle: string, headers: Headers = UNIT_A) {
@@ -476,6 +479,39 @@ describe('a confirmed death (#1 story 112; BEH-015)', () => {
   });
 });
 
+describe('the page says how the Vital Status came to be what it is (ADR-0008)', () => {
+  it('shows the date, source, reason and recorder of the last report, death or correction', async () => {
+    const fullName = 'นางสมมติ ที่มาของสถานะ';
+    const handle = await register(fullName);
+    expect((await pageOf(handle)).vitalStatusRecord).toBeNull();
+
+    await post(person(handle, '/death-report'), UNIT_A, { source: 'family_or_health_volunteer' });
+    expect((await pageOf(handle)).vitalStatusRecord).toEqual({
+      operation: 'death_report',
+      effectiveOn: '2026-12-16',
+      source: 'family_or_health_volunteer',
+      reason: null,
+      recorded: { at: new Date(NOW).toISOString(), by: 'เจ้าหน้าที่ death-unit-a' },
+    });
+
+    await confirmDeath(handle);
+    const office = await handleFor(fullName, DHO);
+    expect((await pageOf(office, DHO)).vitalStatusRecord).toMatchObject({
+      operation: 'death_confirmation',
+      effectiveOn: YESTERDAY,
+      source: 'civil_registration',
+    });
+
+    const reason = 'บันทึกผิดคน';
+    await post(person(office, '/death-correction'), DHO, { reason });
+    expect((await pageOf(office, DHO)).vitalStatusRecord).toMatchObject({
+      operation: 'death_correction',
+      reason,
+      recorded: { by: 'เจ้าหน้าที่ death-dho' },
+    });
+  });
+});
+
 describe('nothing begins for a Person whose death is confirmed (BEH-014, BEH-015)', () => {
   const deceased = async (fullName: string) => {
     expect((await confirmDeath(await register(fullName))).status).toBe(201);
@@ -525,6 +561,29 @@ describe('nothing begins for a Person whose death is confirmed (BEH-014, BEH-015
 
     expect(refused.length).toBeGreaterThan(0);
     expect(refused.map(({ reason }) => reason)).not.toContain('PERSON_DECEASED');
+  });
+
+  it('still lets the office mark an assessment recorded in error, beginning no membership', async () => {
+    const fullName = 'นายสมมติ ประเมินผิดก่อนเสีย';
+    const alive = await register(fullName);
+    // Bed-bound by the later assessment; without it, Home-bound by the earlier one.
+    await post(person(alive, '/adl-assessments'), UNIT_A, {
+      totalScore: 8,
+      carriedOutOn: '2026-12-01',
+      criteriaVersion: 'adl-provisional-1',
+      assessor: { kind: 'account' },
+      dataSource: 'existing_record',
+    });
+    expect((await confirmDeath(alive)).status).toBe(201);
+    const handle = await handleFor(fullName, DHO);
+    const [latest] = (await pageOf(handle, DHO)).adlHistory;
+
+    const response = await post(person(handle, `/adl-assessments/${latest?.handle}/error`), DHO, {
+      reason: 'กรอกคะแนนผิดคน',
+    });
+
+    expect(response.status).toBe(200);
+    expect((await pageOf(handle, DHO)).memberships.current).toEqual([]);
   });
 
   it('is never put in the Unassigned queue, nor given a unit', async () => {
@@ -686,5 +745,231 @@ describe('every Module concerned ends its active enrollments (#1 stories 45, 50;
     );
     // A Module that declares no Person data is not concerned.
     expect(endingEnrollments.map(({ moduleId }) => moduleId)).not.toContain('example');
+  });
+});
+
+interface ChecklistItem {
+  kind: string;
+  state: 'to_confirm' | 'settled';
+}
+
+const CORRECTION = { reason: 'บันทึกผิดคน ยืนยันกับครอบครัวแล้วว่ายังมีชีวิต' };
+
+const correct = (handle: string, headers: Headers = DHO, body: unknown = CORRECTION) =>
+  post(person(handle, '/death-correction'), headers, body);
+
+describe('a mistaken death is corrected, reopening nothing (#1 story 114; BEH-067)', () => {
+  /** A Person with every kind of care, whose death is confirmed: the office's handle. */
+  async function deceasedByMistake(fullName: string) {
+    const handle = await register(fullName);
+    await recordSupportingCareUnit(env.DB, fullName, {
+      serviceUnitId: UNIT_C_ID,
+      from: '2026-12-12T03:00:00.000Z',
+      by: UNIT_A_STAFF_ID,
+    });
+    await post(enrollment('active_care', handle), UNIT_A, {});
+    expect((await confirmDeath(handle)).status).toBe(201);
+    return handleFor(fullName, DHO);
+  }
+
+  const checklistOf = async (handle: string) =>
+    (await pageOf(handle, DHO)).deathCorrection?.checklist.map(({ kind, state }) => [kind, state]);
+
+  const restore = (handle: string, item: string, body: unknown = {}, headers: Headers = DHO) =>
+    post(person(handle, `/death-correction/${item}`), headers, body);
+
+  it('restores the Vital Status alone, and returns a checklist of what the death ended', async () => {
+    const fullName = 'นางสมมติ ยังมีชีวิต';
+    const handle = await deceasedByMistake(fullName);
+
+    const response = await correct(handle);
+
+    expect(response.status).toBe(201);
+    expect(((await response.json()) as { checklist: ChecklistItem[] }).checklist).toEqual([
+      { kind: 'membership', vulnerabilityGroup: 'bed_bound', state: 'to_confirm' },
+      {
+        kind: 'residence',
+        address: expect.objectContaining({ houseNumber: '21' }) as unknown,
+        state: 'to_confirm',
+      },
+      {
+        kind: 'responsible_unit',
+        unit: { serviceUnitId: UNIT_A_ID, name: `รพ.สต.สมมติ ${UNIT_A_ID}` },
+        state: 'to_confirm',
+      },
+      {
+        kind: 'supporting_unit',
+        unit: { serviceUnitId: UNIT_C_ID, name: `รพ.สต.สมมติ ${UNIT_C_ID}` },
+        state: 'to_confirm',
+      },
+    ]);
+    expect(await pageOf(handle, DHO)).toMatchObject({
+      vitalStatus: 'alive',
+      dwelling: null,
+      responsibleUnit: { kind: 'unassigned' },
+      memberships: { current: [] },
+      supportingUnits: { current: [] },
+    });
+    // Alive with nowhere to live recorded and no unit: in plain sight, never lost.
+    expect(await listed(DHO)).toContain(fullName);
+    expect(await (await read(`${REGISTRY}/work-queues/unassigned`, DHO)).text()).toContain(
+      fullName,
+    );
+  });
+
+  it('restores only what a person confirms, each by its own operation, from the day it ended', async () => {
+    const fullName = 'นางสมมติ คืนทีละอย่าง';
+    const handle = await deceasedByMistake(fullName);
+    await correct(handle);
+
+    expect((await restore(handle, 'residence')).status).toBe(201);
+
+    expect(await checklistOf(handle)).toEqual([
+      ['membership', 'to_confirm'],
+      ['residence', 'settled'],
+      ['responsible_unit', 'to_confirm'],
+      ['supporting_unit', 'to_confirm'],
+    ]);
+    expect(await pageOf(handle, DHO)).toMatchObject({
+      dwelling: { houseNumber: '21' },
+      responsibleUnit: { kind: 'unassigned' },
+      memberships: { current: [] },
+    });
+
+    expect((await restore(handle, 'membership', { vulnerabilityGroup: 'bed_bound' })).status).toBe(
+      201,
+    );
+    expect((await restore(handle, 'responsible-unit')).status).toBe(201);
+    expect((await restore(handle, 'supporting-unit', { serviceUnitId: UNIT_C_ID })).status).toBe(
+      201,
+    );
+
+    // Back in unit A's hands, with no day on which it was not.
+    expect(await pageOf(await handleFor(fullName, UNIT_A))).toMatchObject({
+      vitalStatus: 'alive',
+      memberships: { current: [{ vulnerabilityGroup: 'bed_bound', since: YESTERDAY }] },
+      supportingUnits: { current: [{ serviceUnitId: UNIT_C_ID }] },
+      dwelling: { houseNumber: '21' },
+    });
+    for (const action of ['residence', 'membership', 'responsible-unit', 'supporting-unit']) {
+      expect(await auditEntries(`${action}.restore`)).toContainEqual(
+        expect.objectContaining({ actorId: DHO_STAFF_ID, outcome: 'granted' }),
+      );
+    }
+  });
+
+  it('never reopens an enrollment the death ended', async () => {
+    const handle = await deceasedByMistake('นางสมมติ ไม่เปิดการติดตาม');
+    await tick();
+
+    await correct(handle);
+    await tick(NOW + 60 * 60_000);
+
+    const response = await read(enrollment('active_care', handle), DHO);
+    expect(await response.json()).toEqual({ enrollments: ['ended'] });
+    expect((await pageOf(handle, DHO)).endingEnrollments).toContainEqual(
+      expect.objectContaining({ moduleId: 'active_care', state: 'confirmed' }),
+    );
+  });
+
+  it('withdraws the command from a Module that had not acted yet', async () => {
+    const handle = await deceasedByMistake('นางสมมติ แก้ก่อนคำสั่งถึง');
+
+    await correct(handle);
+    await tick();
+
+    const response = await read(enrollment('active_care', handle), DHO);
+    expect(await response.json()).toEqual({ enrollments: ['active'] });
+    expect((await pageOf(handle, DHO)).endingEnrollments).toContainEqual(
+      expect.objectContaining({ moduleId: 'active_care', state: 'withdrawn' }),
+    );
+  });
+
+  it('is for the District Health Office alone, with a reason, and only where there is one to correct', async () => {
+    const fullName = 'นางสมมติ แก้ไม่ได้';
+    const alive = await register(fullName);
+    const office = await handleFor(fullName, DHO);
+
+    expect((await correct(alive, UNIT_A)).status).toBe(403);
+    expect(await refusalOf(await correct(office))).toEqual([409, 'NOTHING_TO_CORRECT']);
+
+    await confirmDeath(alive);
+    expect(await refusalOf(await correct(office, DHO, { reason: '  ' }))).toEqual([
+      422,
+      'REASON_REQUIRED',
+    ]);
+    expect(await refusalOf(await restore(office, 'residence'))).toEqual([409, 'PERSON_DECEASED']);
+    expect((await pageOf(office, DHO)).vitalStatus).toBe('deceased');
+  });
+
+  it('puts right a report that proved untrue, with nothing to restore', async () => {
+    const fullName = 'นางสมมติ ข่าวลือ';
+    const handle = await register(fullName);
+    await post(person(handle, '/death-report'), UNIT_A, { source: 'family_or_health_volunteer' });
+
+    const response = await correct(await handleFor(fullName, DHO));
+
+    expect(response.status).toBe(201);
+    expect(await response.json()).toMatchObject({ checklist: [] });
+    expect((await pageOf(handle)).vitalStatus).toBe('alive');
+  });
+
+  it('restores each thing once, also when asked twice at once', async () => {
+    const handle = await deceasedByMistake('นางสมมติ คืนซ้ำ');
+    await correct(handle);
+
+    for (const [item, body] of [
+      ['residence', {}],
+      ['membership', { vulnerabilityGroup: 'bed_bound' }],
+      ['responsible-unit', {}],
+      ['supporting-unit', { serviceUnitId: UNIT_C_ID }],
+    ] as const) {
+      const responses = await Promise.all([
+        restore(handle, item, body),
+        restore(handle, item, body),
+      ]);
+      expect([item, responses.map(({ status }) => status).sort()]).toEqual([item, [201, 409]]);
+      expect(await refusalOf(await restore(handle, item, body))).toEqual([
+        409,
+        'NOTHING_TO_RESTORE',
+      ]);
+    }
+  });
+
+  it('leaves an item to the operation that replaced it: a new home instead of the old one', async () => {
+    const handle = await deceasedByMistake('นางสมมติ ไปอยู่บ้านใหม่');
+    await correct(handle);
+
+    const moved = await post(person(handle, '/relocation'), DHO, {
+      dwelling: { houseNumber: '40', villageCode: VILLAGE },
+      effectiveDate: '2026-12-16',
+    });
+
+    expect(moved.status).toBe(200);
+    expect(await checklistOf(handle)).toContainEqual(['residence', 'settled']);
+    expect(await refusalOf(await restore(handle, 'residence'))).toEqual([
+      409,
+      'NOTHING_TO_RESTORE',
+    ]);
+    expect((await pageOf(handle, DHO)).dwelling).toMatchObject({ houseNumber: '40' });
+  });
+
+  it('does not restore a membership the Current Assessment no longer places them in', async () => {
+    const handle = await deceasedByMistake('นางสมมติ ประเมินใหม่');
+    await correct(handle);
+    await post(person(handle, '/adl-assessments'), DHO, {
+      totalScore: 8,
+      carriedOutOn: '2026-12-16',
+      criteriaVersion: 'adl-provisional-1',
+      assessor: { kind: 'account' },
+      dataSource: 'home_visit',
+    });
+
+    const response = await restore(handle, 'membership', { vulnerabilityGroup: 'bed_bound' });
+
+    expect(await refusalOf(response)).toEqual([409, 'NOTHING_TO_RESTORE']);
+    expect((await pageOf(handle, DHO)).memberships.current).toEqual([
+      expect.objectContaining({ vulnerabilityGroup: 'home_bound' }),
+    ]);
   });
 });

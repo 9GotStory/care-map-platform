@@ -1,4 +1,5 @@
 import type { VitalStatus } from '@shared/schemas/person';
+import type { ExpectedRefusal } from '../../../platform/transactions';
 import type { RecordedRow } from './person-repository';
 
 /** The operation that changed a Vital Status; null for the one a registration began with. */
@@ -54,3 +55,10 @@ export function vitalStatusStatement(
       next.reason,
     );
 }
+
+/** Another operation wrote the Person's Vital Status first; this one is not saved. */
+export const VITAL_STATUS_CHANGED: ExpectedRefusal = {
+  matches: /UNIQUE constraint failed: registry_vital_status_version\./,
+  code: 'VITAL_STATUS_CHANGED',
+  message: 'The Vital Status changed while this was being recorded',
+};

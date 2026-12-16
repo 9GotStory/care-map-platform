@@ -114,11 +114,16 @@ export function PeopleListPage() {
                     <span aria-hidden="true" className="sm:hidden">
                       {' · '}
                     </span>
-                    <span>
-                      {person.village.name} ม.{person.village.villageNumber}
-                    </span>
+                    {person.village === null ? (
+                      // Nowhere to live on record, as after a corrected death (#21): still listed.
+                      <DataQualityTag>ยังไม่บันทึกที่อยู่</DataQualityTag>
+                    ) : (
+                      <span>
+                        {person.village.name} ม.{person.village.villageNumber}
+                      </span>
+                    )}
                     {/* The list works without the map: no location is marked, never dropped (#17). */}
-                    {person.location === 'none' && (
+                    {person.village !== null && person.location === 'none' && (
                       <>
                         {' '}
                         <DataQualityTag>ไม่มีพิกัด</DataQualityTag>

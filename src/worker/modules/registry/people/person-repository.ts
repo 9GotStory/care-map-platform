@@ -325,28 +325,33 @@ export async function personDetails(db: D1Database, personId: string): Promise<P
   };
 }
 
-/** A Person's current Residence: which version, at which Dwelling, since when. */
-export interface CurrentResidence {
+/** A Person's Residence: which version, at which Dwelling, since when, and until when if it ended. */
+export interface LastResidence {
   version: number;
   dwellingId: string;
   effectiveFrom: string;
+  endedFrom: string | null;
 }
 
-export async function currentResidence(
+/** The Residence the Person lives at, or lived at last. */
+export async function lastResidence(
   db: D1Database,
   personId: string,
-): Promise<CurrentResidence | null> {
+): Promise<LastResidence | null> {
   return db
     .prepare(
-      `SELECT res.version, ${dwellingOfResidence('res')} AS dwellingId, res.effective_from AS effectiveFrom
+      `SELECT res.version, ${dwellingOfResidence('res')} AS dwellingId,
+              res.effective_from AS effectiveFrom, ended.effective_from AS endedFrom
          FROM registry_residence_version res
-        WHERE res.person_id = ? AND ${residenceInEffect('res')}`,
+         LEFT JOIN registry_residence_end ended
+           ON ended.person_id = res.person_id AND ended.version = res.version
+        WHERE res.person_id = ? AND ${latest('registry_residence_version', 'res')}`,
     )
     .bind(personId)
-    .first<CurrentResidence>();
+    .first<LastResidence>();
 }
 
-/** A row of a people list: who, born when, and the village of their Primary Residence. */
+/** A row of a people list: who, born when, and the village of their Primary Residence, if any. */
 export interface ListedPersonRow {
   personId: string;
   fullName: string;
@@ -356,16 +361,18 @@ export interface ListedPersonRow {
   recordedAgeAsOf: string | null;
   serviceUnitId: string | null;
   serviceUnitName: string | null;
-  villageCode: string;
-  villageNumber: number;
-  villageName: string;
-  locationState: LocationState;
+  villageCode: string | null;
+  villageNumber: number | null;
+  villageName: string | null;
+  subdistrictCode: string | null;
+  subdistrictName: string | null;
+  locationState: LocationState | null;
 }
 
 /**
  * One page of the Active, not Deceased Persons in scope (Spec #1, People list),
- * in one query with the scope inside it, by name. One more row than the page is
- * read to tell whether another page follows.
+ * in one query with the scope inside it, by name; one with no Residence is listed too, with
+ * no village. One more row than the page is read to tell whether another page follows.
  */
 export async function listPeople(
   db: D1Database,
@@ -380,8 +387,9 @@ export async function listPeople(
               ra.age_years AS recordedAgeYears, ra.as_of AS recordedAgeAsOf,
               c.primary_service_unit_id AS serviceUnitId, u.name AS serviceUnitName,
               a.village_code AS villageCode, vi.village_number AS villageNumber,
-              vv.name AS villageName, a.location_state AS locationState
-         FROM registry_person p ${CURRENT_FACTS} ${PRIMARY_DWELLING}
+              vv.name AS villageName, vi.subdistrict_code AS subdistrictCode,
+              sv.name AS subdistrictName, a.location_state AS locationState
+         FROM registry_person p ${CURRENT_FACTS} ${VILLAGE_IF_ANY}
         WHERE ${LIVES_THERE_NOW} AND ${condition.sql}
         ORDER BY i.full_name, p.person_id
         LIMIT ? OFFSET ?`,

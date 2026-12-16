@@ -5,11 +5,11 @@ import { seenToken } from '../seen-token';
 import { membershipHistoryOf } from './adl';
 import { membershipVersions } from './adl-repository';
 import {
-  currentResidence,
+  lastResidence,
   personDetails,
   residenceInEffect,
   latest,
-  type CurrentResidence,
+  type LastResidence,
   type PersonDetailsRows,
   type RecordedRow,
 } from './person-repository';
@@ -18,7 +18,7 @@ import { supportingUnits, type SupportingUnitRow } from './supporting-unit-repos
 /** Everything a confirmed death ends that is in effect for a Person now (BEH-015). */
 export interface CareInEffect {
   memberships: { vulnerabilityGroup: VulnerabilityGroup; version: number; since: string }[];
-  residence: CurrentResidence | null;
+  residence: LastResidence | null;
   /** The Dwelling of that Residence, as a page shows it. */
   dwelling: PersonDetailsRows['dwelling'];
   /** The Primary Responsible Unit; null while Unassigned, when there is none to end. */
@@ -34,7 +34,7 @@ export interface CareInEffect {
 export async function careInEffect(db: D1Database, personId: string): Promise<CareInEffect> {
   const [{ dwelling, careHistory }, residence, memberships, supporting] = await Promise.all([
     personDetails(db, personId),
-    currentResidence(db, personId),
+    lastResidence(db, personId),
     membershipVersions(db, personId),
     supportingUnits(db, personId),
   ]);
@@ -47,7 +47,7 @@ export async function careInEffect(db: D1Database, personId: string): Promise<Ca
         since,
       }),
     ),
-    residence,
+    residence: residence?.endedFrom === null ? residence : null,
     dwelling,
     responsibility:
       unit === undefined || unit.serviceUnitId === null
