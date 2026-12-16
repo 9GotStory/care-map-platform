@@ -1,17 +1,12 @@
-import { FOLLOW_UP_STATES, type FollowUpState } from '@shared/schemas/pm25-follow-up';
+import { FOLLOW_UP_STATES } from '@shared/schemas/pm25-follow-up';
 import { useId, useState, type ReactNode } from 'react';
 import { DataQualityTag, NotRecorded } from '@/components/shell/data-quality-tag';
 import { secondaryButtonClass } from '@/components/shell/form-controls';
 import { FOLLOW_UP_WORD, NO_UNIT } from './follow-up-labels';
-import type { UnitProgress } from './follow-up-queries';
+import { totalOf, unitKeyOf, type Counts, type UnitProgress } from './follow-up-queries';
 import { FollowUpGlyph } from './follow-up-stamp';
 
 const countFormat = new Intl.NumberFormat('th-TH');
-
-type Counts = Record<FollowUpState, number>;
-
-const totalOf = (counts: Counts) =>
-  FOLLOW_UP_STATES.reduce((total, state) => total + counts[state], 0);
 
 /**
  * How far following up has come, of everyone this reader reaches in the area (Spec #3
@@ -125,7 +120,7 @@ function UnitTable({ progress }: { progress: readonly UnitProgress[] }) {
       <tbody className="max-sm:block max-sm:space-y-2.5">
         {progress.map(({ unit, inArea, withoutResidence }) => (
           <tr
-            key={unit.kind === 'unit' ? unit.serviceUnitId : unit.kind}
+            key={unitKeyOf(unit)}
             className="border-rule align-baseline max-sm:block max-sm:rounded-xl max-sm:border max-sm:border-line max-sm:bg-card max-sm:px-3.5 max-sm:py-3 sm:border-t"
           >
             <th

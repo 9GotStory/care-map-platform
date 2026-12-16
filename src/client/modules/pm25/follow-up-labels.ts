@@ -24,11 +24,11 @@ export const RESULT_WORD: Record<FollowUpResult, string> = {
   unreachable: 'ติดต่อไม่ได้',
 };
 
-/** What the list's order is, so that it is never taken for one of urgency (story 35). */
+/** What the list's order is, so that none is ever taken for one of urgency (story 35). */
 export const ORDER_TEXT: Record<FollowUpSort, string> = {
   place: 'เรียงตามตำบล หมู่บ้าน และชื่อ ไม่ใช่ลำดับความเร่งด่วน',
-  longest_ago: 'เรียงตามติดตามล่าสุด นานที่สุดก่อน คนที่ยังไม่ได้ติดตามอยู่บนสุด',
-  latest: 'เรียงตามติดตามล่าสุด ใหม่ที่สุดก่อน คนที่ยังไม่ได้ติดตามอยู่ท้ายสุด',
+  longest_ago: 'คนที่ยังไม่ได้ติดตามก่อน แล้วเรียงจากที่ติดตามไว้นานที่สุด ไม่ใช่ลำดับความเร่งด่วน',
+  latest: 'เรียงจากที่เพิ่งติดตามล่าสุด แล้วตามด้วยคนที่ยังไม่ได้ติดตาม ไม่ใช่ลำดับความเร่งด่วน',
 };
 
 export const NO_UNIT = 'ไม่มีหน่วยรับผิดชอบ';

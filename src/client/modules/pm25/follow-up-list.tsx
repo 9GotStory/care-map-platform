@@ -5,6 +5,7 @@ import { useLocation } from 'react-router';
 import { DataQualityTag, NotRecorded } from '@/components/shell/data-quality-tag';
 import { FilterSelect } from '@/components/shell/filter-select';
 import { focusRing, linkClass, secondaryButtonClass } from '@/components/shell/form-controls';
+import { LOADING } from '@/components/shell/loading-placeholder';
 import { RereadButton } from '@/components/shell/page-read-state';
 import { ListPages, listBodyClass, PeopleTable } from '@/components/shell/people-list';
 import { RereadPage } from '@/components/shell/reread-page';
@@ -18,6 +19,8 @@ import { FollowUpProgress } from './follow-up-progress';
 import {
   followUpListKey,
   followUpListQueryOptions,
+  totalOf,
+  unitKeyOf,
   useFollowUpAddress,
   type FollowedPerson,
   type FollowUpList as ListRead,
@@ -37,7 +40,9 @@ export function FollowUpList({ episodeId }: { episodeId: string }) {
     session.data?.kind === 'signed-in' &&
     session.data.roles.some((role) => role.role === 'district_health_office_staff');
   const { pathname, search } = useLocation();
-  const { query, choose } = useFollowUpAddress();
+  const { query: asked, choose } = useFollowUpAddress();
+  // A unit has only its own people to list, whatever an address it was given names.
+  const query = ofDistrict ? asked : { ...asked, unit: undefined };
   const [, setPage] = usePageInAddress();
   const list = useQuery({
     ...followUpListQueryOptions(episodeId, query),
@@ -70,6 +75,7 @@ export function FollowUpList({ episodeId }: { episodeId: string }) {
     >
       {(read) => {
         const listed = read.total + read.withoutResidence;
+        const nobodyInArea = read.progress.every(({ inArea }) => totalOf(inArea) === 0);
         return (
           <>
             {read.guidance && <Guidance guidance={read.guidance} />}
@@ -82,7 +88,7 @@ export function FollowUpList({ episodeId }: { episodeId: string }) {
                 <AboutList
                   read={read}
                   sort={query.sort}
-                  byPlace={() => undo({ sort: 'place' })}
+                  byPlace={() => undo({ sort: '' })}
                   reading={list.isFetching}
                   readAgain={() => void list.refetch()}
                 />
@@ -98,8 +104,17 @@ export function FollowUpList({ episodeId }: { episodeId: string }) {
                 )
               }
             >
+              {nobodyInArea && (
+                <NobodyMonitored
+                  ofDistrict={ofDistrict}
+                  someUnplaced={read.progress.some(({ withoutResidence }) => withoutResidence > 0)}
+                />
+              )}
               {listed === 0 ? (
-                query.unit !== undefined ? (
+                // The list of one unit, standing in for the next one, says nothing of that.
+                list.isPlaceholderData ? (
+                  <p>{LOADING}</p>
+                ) : read.progress.length > 0 ? (
                   <Notice title="ไม่มีคนของหน่วยที่เลือกในรายชื่อนี้">
                     <button
                       type="button"
@@ -109,9 +124,7 @@ export function FollowUpList({ episodeId }: { episodeId: string }) {
                       ดูทุกหน่วย
                     </button>
                   </Notice>
-                ) : (
-                  <NobodyMonitored ofDistrict={ofDistrict} />
-                )
+                ) : null
               ) : read.people.length === 0 ? (
                 <Notice title="หน้านี้ไม่มีรายชื่อแล้ว">
                   <button type="button" className={secondaryButtonClass} onClick={() => turnTo(1)}>
@@ -211,9 +224,10 @@ function UnitFilter({
   unit: string | undefined;
   choose: (unit: string) => void;
 }) {
-  const units = progress.map(({ unit: of }) =>
-    of.kind === 'unit' ? { key: of.serviceUnitId, name: of.name } : { key: of.kind, name: NO_UNIT },
-  );
+  const units = progress.map(({ unit: of }) => ({
+    key: unitKeyOf(of),
+    name: of.kind === 'unit' ? of.name : NO_UNIT,
+  }));
   return (
     <FilterSelect label="หน่วย" value={unit ?? ''} onChange={choose} all="ทุกหน่วย">
       {units.map(({ key, name }) => (
@@ -287,8 +301,8 @@ const SORTED = { longest_ago: 'ascending', latest: 'descending' } as const;
 
 /** The columns, of which the last follow-up sorts the list: a desktop job (DESIGN.md). */
 const columnsOf = (sort: FollowUpSort, sortBy: (sort: FollowUpSort) => void) =>
-  Object.values(LIST_COLUMNS).map((label) =>
-    label === LIST_COLUMNS.last
+  Object.entries(LIST_COLUMNS).map(([column, label]) =>
+    column === 'last'
       ? {
           label,
           sorted: sort === 'place' ? undefined : SORTED[sort],
@@ -297,7 +311,7 @@ const columnsOf = (sort: FollowUpSort, sortBy: (sort: FollowUpSort) => void) =>
               <button
                 type="button"
                 onClick={() => sortBy(sort === 'longest_ago' ? 'latest' : 'longest_ago')}
-                className={`-mx-1 inline-flex h-8 items-center gap-1 rounded-[4px] px-1 font-semibold hover:text-ink max-lg:hidden ${sort === 'place' ? '' : 'text-ink'} ${focusRing}`}
+                className={`-mx-1 inline-flex h-[38px] items-center gap-1 rounded-[4px] px-1 font-semibold hover:text-ink max-lg:hidden ${sort === 'place' ? '' : 'text-ink'} ${focusRing}`}
               >
                 {label}
                 <SortGlyph sort={sort} />
@@ -367,17 +381,25 @@ function PeopleByPlace({
 
 /**
  * An area with nobody to follow up, said so that it never reads as "nobody at risk": the
- * wider public there is cared for by Area-based Protection (Spec #3).
+ * wider public there is cared for by Area-based Protection (Spec #3). Those who may live
+ * there unrecorded are listed below it.
  */
-const NobodyMonitored = ({ ofDistrict }: { ofDistrict: boolean }) => (
-  <Notice
-    title={
-      ofDistrict ? 'ไม่มีคนที่อยู่ในการติดตามรายบุคคลในพื้นที่นี้' : 'หน่วยของคุณไม่มีคนที่อยู่ในการติดตามรายบุคคลในพื้นที่นี้'
-    }
-  >
-    <p className="text-pretty">มาตรการป้องกันระดับพื้นที่ยังใช้อยู่</p>
-  </Notice>
-);
+function NobodyMonitored({
+  ofDistrict,
+  someUnplaced,
+}: {
+  ofDistrict: boolean;
+  someUnplaced: boolean;
+}) {
+  const title = ofDistrict
+    ? 'ไม่มีคนที่อยู่ในการติดตามรายบุคคลในพื้นที่นี้'
+    : 'หน่วยของคุณไม่มีคนที่อยู่ในการติดตามรายบุคคลในพื้นที่นี้';
+  return (
+    <Notice title={someUnplaced ? 'ยังไม่พบคนที่บันทึกว่าอยู่ในพื้นที่นี้และอยู่ในการติดตามรายบุคคล' : title}>
+      <p className="text-pretty">มาตรการป้องกันระดับพื้นที่ยังใช้อยู่</p>
+    </Notice>
+  );
+}
 
 const Notice = ({ title, children }: { title: string; children: ReactNode }) => (
   <div className="max-w-xl space-y-3 rounded-xl border border-line bg-card p-6">

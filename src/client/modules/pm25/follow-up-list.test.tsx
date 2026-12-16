@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -136,8 +136,9 @@ function serve(
       asked.push(url.search);
       return list(url.searchParams);
     };
-    const body = answer();
-    return Promise.resolve(body instanceof Response ? body : Response.json(body));
+    return Promise.resolve(answer()).then((body) =>
+      body instanceof Response ? body : Response.json(body),
+    );
   });
   return asked;
 }
@@ -259,6 +260,31 @@ describe("a row of an episode's follow-up list", () => {
     serve(DHO);
     renderEpisode();
     expect(await cellOf(RECORDED.fullName, 'ชื่อและที่อยู่')).toHaveTextContent('รพ.สต.สมมติเอ');
+    cleanup();
+
+    serve(UNIT);
+    renderEpisode();
+    const name = await cellOf(RECORDED.fullName, 'ชื่อและที่อยู่');
+    expect(name).not.toHaveTextContent('รพ.สต.สมมติเอ');
+    // Nothing about them waits for review, and nothing says it does.
+    expect(name).not.toHaveTextContent('ทบทวน');
+  });
+
+  it('says the day of a follow-up made on another day', async () => {
+    const followUp = followedUp('followed_up', {
+      channel: 'home_visit',
+      recorded: {
+        effectiveAt: '2026-12-15T03:12:00.000Z',
+        enteredAt: '2026-12-15T03:20:00.000Z',
+        by: null,
+        organization: { kind: 'district_health_office' },
+      },
+    });
+    serve(UNIT, () => listing({ people: [{ ...RECORDED, followUp }] }));
+    renderEpisode();
+
+    const last = await cellOf(RECORDED.fullName, 'ติดตามล่าสุด');
+    expect(last).toHaveTextContent(/เยี่ยมบ้าน ติดต่อได้ 15\s*ธ\.ค\. 10:12 สสอ\.สอง/);
   });
 });
 
@@ -294,6 +320,38 @@ describe('who is on the list', () => {
     expect(screen.getByText(/มาตรการป้องกันระดับพื้นที่ยังใช้อยู่/)).toBeVisible();
   });
 
+  it('says so too when the only ones who may live there have no recorded address', async () => {
+    serve(DHO, () =>
+      listing({
+        people: [BARE],
+        total: 0,
+        withoutResidence: 1,
+        progress: [{ unit: UNASSIGNED, inArea: counts(0, 0, 0, 0), withoutResidence: 1 }],
+      }),
+    );
+    renderEpisode();
+
+    expect(await screen.findByText('ยังไม่พบคนที่บันทึกว่าอยู่ในพื้นที่นี้และอยู่ในการติดตามรายบุคคล')).toBeVisible();
+    expect(screen.getByText(/มาตรการป้องกันระดับพื้นที่ยังใช้อยู่/)).toBeVisible();
+    expect(await rowOf(BARE.fullName)).toBeVisible();
+  });
+
+  it('says the whole area has nobody, whichever unit is chosen', async () => {
+    serve(DHO, () => listing({ people: [], total: 0, progress: [] }));
+    renderEpisode('?unit=SU-SYN-01');
+
+    expect(await screen.findByText('ไม่มีคนที่อยู่ในการติดตามรายบุคคลในพื้นที่นี้')).toBeVisible();
+    expect(screen.queryByText('ไม่มีคนของหน่วยที่เลือกในรายชื่อนี้')).not.toBeInTheDocument();
+  });
+
+  it('never asks for another unit on behalf of a unit', async () => {
+    const asked = serve(UNIT);
+    renderEpisode('?unit=SU-SYN-09');
+
+    await people();
+    expect(asked).toEqual(['?page=1&sort=place']);
+  });
+
   it.each(['proposed', 'dismissed', 'closed'])('is not read for a %s episode', async (status) => {
     const asked = serve(DHO, undefined, { ...CONFIRMED, status });
     renderEpisode();
@@ -315,6 +373,32 @@ describe('who is on the list', () => {
     expect(await rowOf(RECORDED.fullName)).toBeVisible();
   });
 
+  it('keeps a list that could not be read again, and says when it was read', async () => {
+    let up = true;
+    serve(UNIT, () => (up ? listing() : refusal('INTERNAL_SERVER_ERROR', 500)));
+    renderEpisode();
+    await people();
+
+    up = false;
+    await userEvent.click(screen.getByRole('button', { name: 'โหลดใหม่' }));
+
+    expect(await screen.findByText(/รายชื่อนี้อ่านเมื่อ .* อาจมีคนหรือข้อมูลเปลี่ยนไปแล้ว/)).toBeVisible();
+    expect(await rowOf(RECORDED.fullName)).toBeVisible();
+  });
+
+  it('takes the list away once reading it is refused', async () => {
+    let allowed = true;
+    serve(UNIT, () => (allowed ? listing() : refusal('FORBIDDEN', 403)));
+    renderEpisode();
+    await people();
+
+    allowed = false;
+    await userEvent.click(screen.getByRole('button', { name: 'โหลดใหม่' }));
+
+    expect(await screen.findByText('บัญชีนี้ไม่มีสิทธิ์ดูรายชื่อติดตาม')).toBeVisible();
+    expect(screen.queryByText(RECORDED.fullName)).not.toBeInTheDocument();
+  });
+
   it('says why there is none, once the episode was closed', async () => {
     serve(UNIT, () => refusal('EPISODE_NOT_OPEN', 409));
     renderEpisode();
@@ -333,6 +417,16 @@ describe("the health officer's guidance (story 36)", () => {
     const guidance = await screen.findByRole('region', { name: 'คำแนะนำการติดตาม' });
     expect(guidance).toHaveTextContent(text);
     expect(guidance).toHaveTextContent('คำแนะนำสมมติ ใช้กับข้อมูลจำลองเท่านั้น');
+  });
+
+  it("is not said to be made up where it is the health officer's own", async () => {
+    const text = 'ข้อความแนะนำ';
+    serve(UNIT, () => listing({ guidance: { version: 'g-1', synthetic: false, text } }));
+    renderEpisode();
+
+    const guidance = await screen.findByRole('region', { name: 'คำแนะนำการติดตาม' });
+    expect(guidance).toHaveTextContent(text);
+    expect(guidance).not.toHaveTextContent('สมมติ');
   });
 
   it('leaves no room for it while none is approved', async () => {
@@ -416,6 +510,29 @@ describe('progress (stories 29 and 30)', () => {
     expect(asked.at(-1)).toContain('page=1');
   });
 
+  it('offers the district no filter while one unit has everyone', async () => {
+    serve(DHO);
+    renderEpisode();
+    await people();
+    expect(screen.queryByRole('combobox', { name: 'หน่วย' })).not.toBeInTheDocument();
+  });
+
+  it('never says nobody lives there while the list of every unit is still being read', async () => {
+    let arrive: (response: Response) => void = () => undefined;
+    serve(DHO, (asked) =>
+      asked.has('unit')
+        ? listing({ people: [], total: 0, progress })
+        : new Promise<Response>((resolve) => (arrive = resolve)),
+    );
+    renderEpisode('?unit=SU-SYN-09');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'ดูทุกหน่วย' }));
+
+    expect(screen.queryByText(/ไม่มีคน/)).not.toBeInTheDocument();
+    arrive(Response.json(listing({ progress })));
+    expect(await rowOf(RECORDED.fullName)).toBeVisible();
+  });
+
   it('never says nobody lives there when only the chosen unit has nobody', async () => {
     serve(DHO, (asked) =>
       asked.has('unit') ? listing({ people: [], total: 0, progress }) : listing({ progress }),
@@ -444,7 +561,7 @@ describe('the order of the list', () => {
     await waitFor(() => expect(column()).toHaveAttribute('aria-sort', 'ascending'));
     expect(asked.at(-1)).toContain('sort=longest_ago');
     expect(address()).toBe('/pm25/episodes/ep-1?sort=longest_ago');
-    expect(await screen.findByText(/เรียงตามติดตามล่าสุด นานที่สุดก่อน/)).toBeVisible();
+    expect(await screen.findByText(/คนที่ยังไม่ได้ติดตามก่อน .* ไม่ใช่ลำดับความเร่งด่วน/)).toBeVisible();
 
     await userEvent.click(within(column()).getByRole('button'));
     await waitFor(() => expect(column()).toHaveAttribute('aria-sort', 'descending'));

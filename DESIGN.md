@@ -446,7 +446,7 @@ Where following one Person up stands in a PM2.5 Episode, on its follow-up list (
 - **ติดตามแล้ว (followed up):** solid ring with a check; solid outline; Haze Ochre. Never green, which means evacuated to safety: a follow-up does not say that the person is safe.
 - **ติดต่อไม่ได้ (unreachable):** struck ring; solid outline; ink, never red.
 
-**The Nobody Is Due Rule.** No stamp, count or order says that a follow-up is due or overdue. The list is in order of place and says so; sorting by the last follow-up is an order the reader asks for. The health officer's guidance is shown as text only.
+**The Nobody Is Due Rule.** No stamp, count or order says that a follow-up is due or overdue. The list is in order of place and says so; sorting by the last follow-up is an order the reader asks for. The health officer's guidance is shown as text only. Sorting is a desktop job: on a phone or a tablet the column's heading is not a button.
 
 ### Episode Capsule
 Where a PM2.5 Episode stands, beside its name on its own page and on the watch view (Product Owner, 2026-12-16). A fully round capsule, at least 28px tall, 13px/600 text and a 1.5px outline, in Haze Ochre while the episode is live. It is never a button. Its form says the state before its colour:
@@ -498,7 +498,7 @@ Counts sit in white grouped strips with hairline dividers, each cell a label (gl
 - **Open-event strip:** under the shell on every page while an event is open: the live dot, the event name in River Blue 700, when it was declared and for how long. A proposed episode in another module shows as a dashed chip in that module's cover colour with "รอยืนยัน". The Synthetic Data label sits at the far right.
 
 ### Priority List and Person Cards
-A white panel with 12px corners. The header band is 40px of 13px/600 Pencil Grey labels; sortable headers carry a small sort glyph that strengthens when that column is sorted. Rows have 9px vertical padding, a Row Rule between them, Row Hover on hover and River Wash when selected. The first column is the order pin: a 28px white circle with a 1.5px ink outline and the order number in 14px/700. Missing values show a Faint Grey dash. On a phone each row becomes a card (12px corners, 12px by 14px padding) with a River Blue outline when selected.
+A white panel with 12px corners. The header band is 40px of 13px/600 Pencil Grey labels; sortable headers carry a small sort glyph that strengthens when that column is sorted. Rows have 9px vertical padding, a Row Rule between them, Row Hover on hover and River Wash when selected. The first column is the order pin: a 28px white circle with a 1.5px ink outline and the order number in 14px/700. Missing values show a Faint Grey dash. People who are listed though a fact the list goes by is not recorded, such as a Primary Residence, stand last as a group of their own, under a Violet Wash band that counts them and says why they are there. On a phone each row becomes a card (12px corners, 12px by 14px padding) with a River Blue outline when selected.
 
 ### Map Companion
 A white panel with a Header Band header ("แผนที่ · 7 จาก 8 หลัง") and 30px zoom buttons. The map shows sub-districts as white shapes on Header Band ground with Map Boundary outlines, the river in River Blue at low opacity, and place names in Sarabun. Pins repeat the list's order numbers. The map provider is not yet decided (ADR-0031); the specimen's map is a schematic drawing.

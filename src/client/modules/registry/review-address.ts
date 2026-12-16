@@ -1,4 +1,5 @@
 import { useLocation, useSearchParams } from 'react-router';
+import { askedIn, choosing } from '@/lib/list-address';
 import {
   dataQualityListQuerySchema,
   type DataQualityListQuery,
@@ -16,18 +17,10 @@ type ListSchema = typeof dataQualityListQuerySchema | typeof duplicateListQueryS
 type ListChoice = Omit<DataQualityListQuery, 'page'>;
 
 const FILTERS = ['type', 'subdistrict', 'village', 'unit'] as const;
-const CHOICES = ['state', ...FILTERS, 'sort'] as const;
 
 /** What the address asks of the list; a value that means nothing is left out, not sent. */
 function queryIn(search: URLSearchParams, schema: ListSchema): DataQualityListQuery {
-  const shape: Partial<typeof dataQualityListQuerySchema.shape> = schema.shape;
-  const asked = Object.fromEntries(
-    (['page', ...CHOICES] as const).flatMap((key) => {
-      const value = search.get(key);
-      return value !== null && shape[key]?.safeParse(value).success ? [[key, value]] : [];
-    }),
-  );
-  return schema.parse(asked);
+  return schema.parse(askedIn(search, schema.shape));
 }
 
 /**
@@ -56,13 +49,7 @@ export function useReviewAddress(schema: ListSchema = dataQualityListQuerySchema
     },
     /** Chooses what to list: from its first page, with no item open. */
     choose(choice: { [K in keyof ListChoice]?: ListChoice[K] | '' }) {
-      const params = new URLSearchParams(search);
-      for (const [key, value] of Object.entries(choice)) {
-        if (value === '' || value === undefined) params.delete(key);
-        else params.set(key, value);
-      }
-      params.delete('page');
-      setSearch(params, { replace: true });
+      setSearch(choosing(search, choice), { replace: true });
     },
   };
 }
