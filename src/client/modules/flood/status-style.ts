@@ -9,9 +9,6 @@ export const STATUS_COLOUR: Record<EvacuationStatus, string> = {
   unreachable: 'text-ink',
 };
 
-/** DESIGN.md's status option: a 46px row, with a River Blue outline and wash once chosen. */
-export const optionClass = (invalid: boolean) =>
-  `flex min-h-[46px] cursor-pointer items-center gap-2.5 rounded-lg border bg-card px-3 text-control font-semibold has-checked:border-flood has-checked:bg-flood-tint has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-flood ${
-    invalid ? 'border-crit' : 'border-line hover:border-mute'
-  }`;
-export const radioClass = 'size-[18px] shrink-0 accent-flood outline-none';
+/** DESIGN.md's message-saved: Saved Wash, an Evacuated Green outline, Saved Ink. */
+export const savedStatusClass =
+  'rounded-[8px] border-[1.5px] border-ok bg-ok-tint px-3 py-2.5 text-sm text-pretty text-ok-ink';

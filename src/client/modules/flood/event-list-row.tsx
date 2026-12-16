@@ -11,10 +11,22 @@ import { LIST_COLUMNS } from './flood-labels';
 import { wayBackState, type WayBack } from '@/lib/way-back';
 import type { ListedPerson } from './flood-queries';
 import { StatusStamp } from './status-stamp';
+import { savedStatusClass } from './status-style';
 
 const PRIORITY_GAP: Record<ListedPerson['priority']['reasons'][number], string> = {
   no_criteria: 'ยังไม่มีเกณฑ์',
 };
+
+/** What every row of one list is shown with. */
+export interface RowContext {
+  showsUnit: boolean;
+  /** Where the person page leads back to. */
+  wayBack: WayBack;
+  /** When the list was read. */
+  readAt: string;
+  /** The stamp was pressed: their status is to be recorded. */
+  onUpdate: (person: ListedPerson) => void;
+}
 
 /**
  * One person on a Flood Event's list: what is needed to act, and each gap named as a gap
@@ -22,21 +34,15 @@ const PRIORITY_GAP: Record<ListedPerson['priority']['reasons'][number], string> 
  */
 export function EventListRow({
   person,
+  saved,
   showsUnit,
   wayBack,
   readAt,
-  saved,
   onUpdate,
-}: {
+}: RowContext & {
   person: ListedPerson;
-  showsUnit: boolean;
-  readAt: string;
   /** What the save just made of their status did. */
   saved: string | undefined;
-  /** The stamp was pressed: their status is to be recorded. */
-  onUpdate: (person: ListedPerson) => void;
-  /** Where the person page leads back to. */
-  wayBack: WayBack;
 }) {
   return (
     <tr className="relative border-rule align-top hover:bg-row-hover max-lg:block max-lg:space-y-2 max-lg:rounded-xl max-lg:border max-lg:border-line max-lg:bg-card max-lg:px-3.5 max-lg:py-3 lg:border-t">
@@ -79,10 +85,7 @@ function SavedStatusNotice({ children }: { children: string }) {
     notice.current?.scrollIntoView({ block: 'nearest' });
   }, [children]);
   return (
-    <p
-      ref={notice}
-      className="mt-1.5 scroll-my-4 rounded-lg border-[1.5px] border-ok bg-ok-tint px-2.5 py-1.5 text-sm text-pretty text-ok-ink sm:w-[188px]"
-    >
+    <p ref={notice} className={`mt-1.5 scroll-my-4 sm:w-[188px] ${savedStatusClass}`}>
       {children}
     </p>
   );

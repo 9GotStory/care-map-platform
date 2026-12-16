@@ -489,6 +489,83 @@ describe('an update made on a status that has since changed (Spec #2 story 49; A
   });
 });
 
+describe('a save repeated because its answer was lost (Spec #2 story 48)', () => {
+  const MINUTES_LATER: AppDependencies = { now: () => NOW + 4 * 60_000 };
+  const repeat = (handle: string, headers: Headers, body: object) =>
+    send(
+      `${EVENTS}/${eventId}/evacuation-status`,
+      headers,
+      { person: handle, seenVersion: 0, ...body },
+      MINUTES_LATER,
+    );
+
+  it.each([
+    ['with no time given', { status: 'unreachable', note: 'โทร 2 ครั้ง' }],
+    [
+      'with its time given',
+      {
+        status: 'staying_in_place',
+        reason: 'judged_safe',
+        effectiveAt: '2026-12-16T03:00:00.000Z',
+      },
+    ],
+  ])('is answered as the save it was, %s, and records nothing more', async (label, body) => {
+    const fullName = `นางสมมติ คำตอบหาย ${label}`;
+    await register(fullName);
+    const { handle } = await rowOf(fullName);
+    const first = await repeat(handle, UNIT_A, body);
+    expect(first.status).toBe(201);
+
+    const again = await repeat(handle, UNIT_A, body);
+
+    expect(again.status).toBe(201);
+    expect(await again.json()).toEqual(await first.json());
+    expect(await statusOf(fullName)).toMatchObject({ version: 1 });
+    const personId = await personIdOf(fullName);
+    expect(
+      (await audited('granted'))
+        .filter(({ targetReference }) => targetReference === personId)
+        .map(({ reason }) => reason ?? null)
+        .sort(),
+    ).toEqual(['ALREADY_RECORDED', null]);
+  });
+
+  it.each([
+    ['of another choice', UNIT_A, { status: 'unreachable' }],
+    ['of another time', UNIT_A, { status: 'awaiting', effectiveAt: '2026-12-16T03:00:00.000Z' }],
+    ['by someone else', DHO, { status: 'awaiting' }],
+  ])('is refused as any other when it is %s', async (label, headers, body) => {
+    const fullName = `นายสมมติ ไม่ใช่ครั้งเดิม ${label}`;
+    await register(fullName);
+    const { handle } = await rowOf(fullName);
+    expect((await recordFor(handle, UNIT_A)).status).toBe(201);
+    const own = headers === UNIT_A ? handle : (await rowOf(fullName, headers)).handle;
+
+    const response = await repeat(own, headers, body);
+
+    expect(response.status).toBe(409);
+    expect(await codeOf(response)).toBe('STATUS_CHANGED');
+    expect(await statusOf(fullName)).toMatchObject({ status: 'awaiting', version: 1 });
+  });
+
+  it('still says which status is current when a colleague recorded one since', async () => {
+    const fullName = 'นางสมมติ มีคนบันทึกต่อ';
+    await register(fullName);
+    const { handle } = await rowOf(fullName);
+    const body = { status: 'awaiting', effectiveAt: '2026-12-16T03:00:00.000Z' };
+    expect((await repeat(handle, UNIT_A, body)).status).toBe(201);
+    expect((await record(fullName, { status: 'unreachable' }, { headers: DHO })).status).toBe(201);
+
+    const again = await repeat(handle, UNIT_A, body);
+
+    expect(again.status).toBe(201);
+    expect(await again.json()).toMatchObject({
+      becameCurrent: false,
+      current: { status: 'unreachable', version: 2 },
+    });
+  });
+});
+
 /** Records "awaiting" for a Person by a handle from anywhere, never having seen a status. */
 const recordFor = (handle: string, headers: Headers, extra: AppDependencies = {}) =>
   send(

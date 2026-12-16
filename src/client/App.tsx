@@ -20,7 +20,11 @@ import { ModuleActivationPage } from '@/features/modules/module-activation-page'
 import { linkClass, primaryButtonClass } from '@/components/shell/form-controls';
 import { homeRoleOf, type RoleAssignment } from '@shared/schemas/access';
 import { useOpenEvents, type OpenEvents } from '@/features/open-events/queries';
-import { sessionQueryOptions, type Session } from '@/features/session/queries';
+import {
+  sessionQueryOptions,
+  showsSyntheticDataLabel,
+  type Session,
+} from '@/features/session/queries';
 import { SessionEndedError, type SessionEnd } from '@/lib/api';
 import { FRONTEND_MODULES } from '@/modules';
 import { PersonPageSections } from '@/modules/person-page-sections';
@@ -37,10 +41,8 @@ function useSessionEnd() {
       if (event.type !== 'updated' || event.action.type !== 'error') return;
       const { error } = event.action;
       if (!(error instanceof SessionEndedError)) return;
-      const end: SessionEnd =
-        error.end.kind === 'session-expired' && 'mutation' in event
-          ? { ...error.end, unsaved: true }
-          : error.end;
+      const unsaved = 'mutation' in event && !event.mutation.meta?.readsOnly;
+      const end: SessionEnd = unsaved ? { ...error.end, unsaved } : error.end;
       queryClient.setQueryData(sessionQueryOptions.queryKey, end);
       // Nothing read under the ended session is shown again without a fresh, audited read.
       queryClient.removeQueries({
@@ -64,8 +66,7 @@ export function App({
   useSessionEnd();
   const session = useQuery(sessionQueryOptions);
   const data = session.data;
-  // The label is shown unless the deployment has explicitly turned it off.
-  const showLabel = !(data && data.kind !== 'session-expired' && data.syntheticDataLabel === false);
+  const showLabel = showsSyntheticDataLabel(data);
   // Only a signed-in user is told of open events.
   const signedIn = data?.kind === 'signed-in';
   const openEvents = useOpenEvents({ enabled: signedIn });
@@ -113,6 +114,9 @@ export function App({
   );
 }
 
+/** The sign-in ended as something was being saved: the screen that held it is gone, so it is said here. */
+const NotSaved = () => <p className="font-semibold">สิ่งที่เพิ่งกดบันทึกยังไม่ได้บันทึก</p>;
+
 function SessionView({
   session,
   modules,
@@ -135,6 +139,7 @@ function SessionView({
     case 'not-approved':
       return (
         <Notice title="บัญชีนี้ยังใช้ Care Map ไม่ได้">
+          {session.unsaved && <NotSaved />}
           <p>กรุณาติดต่อสำนักงานสาธารณสุขอำเภอสอง และแจ้งรหัสอ้างอิงนี้ เพื่อให้ผู้ดูแลระบบเปิดบัญชีให้</p>
           <p className="mt-4 text-label text-mute">รหัสอ้างอิงการเข้าสู่ระบบ</p>
           <p className="text-2xl font-bold tabular-nums">{session.signInReference}</p>
@@ -143,7 +148,7 @@ function SessionView({
     case 'session-expired':
       return (
         <Notice title="การเข้าสู่ระบบหมดอายุแล้ว">
-          {session.unsaved && <p className="font-semibold">สิ่งที่เพิ่งกดบันทึกยังไม่ได้บันทึก</p>}
+          {session.unsaved && <NotSaved />}
           <p>เข้าสู่ระบบอีกครั้งเพื่อกลับมาที่หน้านี้</p>
           <button
             type="button"

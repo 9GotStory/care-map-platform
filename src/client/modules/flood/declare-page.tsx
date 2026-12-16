@@ -12,6 +12,7 @@ import { pageTitleClass, smallLinkClass } from '@/components/shell/page-style';
 import { SaveButton } from '@/components/shell/save-button';
 import { SaveFailure } from '@/components/shell/save-failure';
 import { openEventsQueryOptions } from '@/features/open-events/queries';
+import { READS_ONLY } from '@/lib/api';
 import { saveOutcomeOf } from '@/lib/failure-code';
 import { useDocumentTitle } from '@/lib/use-document-title';
 import { usePageRead } from '@/lib/use-page-read';
@@ -68,7 +69,7 @@ function DeclareForm({ subdistricts }: { subdistricts: readonly AreaSubdistrict[
   const [problems, setProblems] = useState<readonly DeclareProblem[]>([]);
   const [attempts, setAttempts] = useState(0);
   const summary = useRef<HTMLDivElement>(null);
-  const preview = useMutation({ mutationFn: previewArea });
+  const preview = useMutation({ mutationFn: previewArea, meta: READS_ONLY });
   const declare = useMutation({
     mutationFn: declareFloodEvent,
     onSuccess: async (_answer, { name }) => {

@@ -474,6 +474,18 @@ describe('declaring a Flood Event', () => {
     expect(screen.queryByRole('button', { name: 'ยืนยันประกาศ' })).toBeNull();
   });
 
+  it('claims no lost save when the sign-in expires at the preview, which saves nothing', async () => {
+    serve(DHO, answers({ [`POST ${EVENTS}/preview`]: failure(401, 'SESSION_EXPIRED') }));
+    const user = userEvent.setup();
+    renderAt('/flood/declare');
+    await typeName(user);
+    await user.click(await whole('สมมติหนึ่ง'));
+    await user.click(await previewButton());
+
+    expect(await screen.findByText('การเข้าสู่ระบบหมดอายุแล้ว')).toBeVisible();
+    expect(screen.queryByText(/ยังไม่ได้บันทึก/)).toBeNull();
+  });
+
   it('can ask again for a preview that got no answer', async () => {
     let answer: Answer = () => Promise.reject(new TypeError('network'));
     serve(DHO, answers({ [`POST ${EVENTS}/preview`]: () => answer() }));

@@ -12,10 +12,9 @@ import { failureCode, isRefused } from '@/lib/failure-code';
 import { thaiDateTimeOfInstant } from '@/lib/thai-date';
 import { useDocumentTitle } from '@/lib/use-document-title';
 import { usePageInAddress } from '@/lib/use-page-in-address';
-import type { WayBack } from '@/lib/way-back';
 import { FLOOD_SECTION_PATH } from '@shared/modules/flood';
 import type { EvacuationStatusView } from '@shared/schemas/evacuation-status';
-import { EventListRow } from './event-list-row';
+import { EventListRow, type RowContext } from './event-list-row';
 import { LIST_COLUMNS, LIST_REFUSAL } from './flood-labels';
 import {
   eventListKey,
@@ -25,6 +24,7 @@ import {
   type RecordedStatus,
 } from './flood-queries';
 import { savedText } from './status-labels';
+import { savedStatusClass } from './status-style';
 import { UpdatePanel } from './update-panel';
 
 const countFormat = new Intl.NumberFormat('th-TH');
@@ -57,8 +57,14 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
     session.data.roles.some((role) => role.role === 'district_health_office_staff');
   const { pathname, search } = useLocation();
   const [page, setPage] = usePageInAddress();
+  const [updating, setUpdating] = useState<ListedPerson>();
+  const [saved, setSaved] = useState<SavedStatus>();
+  const open = updating !== undefined;
   const list = useQuery({
     ...eventListQueryOptions(eventId, page),
+    // Every reading names people by new handles, so none is made of itself while one is updated.
+    refetchOnWindowFocus: !open,
+    refetchOnReconnect: !open,
     // The page before stands in while the next one is read, unless it was refused since.
     placeholderData: (previous, query) =>
       isRefused(query?.state.error, LIST_REFUSAL) ? undefined : previous,
@@ -85,16 +91,12 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
     setPage(next);
   };
 
-  const [updating, setUpdating] = useState<ListedPerson>();
-  const [saved, setSaved] = useState<SavedStatus>();
   const openUpdate = (person: ListedPerson) => {
     setSaved(undefined);
     setUpdating(person);
   };
   const showStatus = ({ handle }: ListedPerson, current: EvacuationStatusView) => {
     const queryKey = eventListKey(eventId);
-    // A read still on its way may hold the status from before this one.
-    void queryClient.cancelQueries({ queryKey });
     let shown = false;
     queryClient.setQueriesData<EventListPage>({ queryKey }, (read) => {
       if (!read?.people.some((row) => row.handle === handle)) return read;
@@ -104,8 +106,11 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
       );
       return { ...read, people };
     });
-    // Read anew while the panel was open, the list has new handles and no row to change.
-    if (!shown) void queryClient.invalidateQueries({ queryKey });
+    // Read anew since, the list has new handles and no row to change; a read still on its way
+    // may hold the status from before this one. Either way it is read once more.
+    if (!shown || queryClient.isFetching({ queryKey }) > 0) {
+      void queryClient.invalidateQueries({ queryKey });
+    }
   };
   const onSaved = (person: ListedPerson, text: string, { current }: RecordedStatus) => {
     showStatus(person, current);
@@ -117,12 +122,11 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
     setUpdating({ ...person, evacuationStatus });
   };
   // Whoever closes the panel goes on from its stamp, or from the list if that row was read anew.
-  const open = updating !== undefined;
   useEffect(() => {
     if (!open) return;
     const list = table.current;
     return () => {
-      if (document.activeElement === document.body) list?.focus({ preventScroll: true });
+      if (document.activeElement === document.body) list?.focus();
     };
   }, [open]);
 
@@ -155,6 +159,17 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
               reading={list.isFetching}
               readAgain={() => void list.refetch()}
             />
+            {/* Said beside the stamp it changed, and here only to be heard, while that row is on screen. */}
+            <p
+              role="status"
+              className={
+                saved && !read.people.some(({ handle }) => handle === saved.handle)
+                  ? savedStatusClass
+                  : 'sr-only'
+              }
+            >
+              {saved && `${saved.fullName} ${saved.text}`}
+            </p>
             {read.total === 0 ? (
               <NobodyListed
                 dwellingsNotAssessed={read.dwellingsNotAssessed}
@@ -170,11 +185,13 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
                 <PeopleTable
                   ref={table}
                   people={read.people}
-                  showsUnit={showsUnit}
-                  wayBack={{ path: pathname + search, label: 'รายชื่อในเหตุการณ์น้ำท่วม' }}
-                  readAt={read.loadedAt}
                   saved={saved}
-                  onUpdate={openUpdate}
+                  row={{
+                    showsUnit,
+                    wayBack: { path: pathname + search, label: 'รายชื่อในเหตุการณ์น้ำท่วม' },
+                    readAt: read.loadedAt,
+                    onUpdate: openUpdate,
+                  }}
                 />
                 <Pages read={read} turning={list.isPlaceholderData} turnTo={turnTo} />
               </>
@@ -184,7 +201,6 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
                 event={read.event}
                 locations={read.evacuationLocations}
                 person={updating}
-                readAt={read.loadedAt}
                 onSaved={(update, answer) =>
                   onSaved(updating, savedText(update, answer, Date.parse(read.loadedAt)), answer)
                 }
@@ -195,9 +211,6 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
           </>
         )}
       </RereadPage>
-      <p role="status" className="sr-only">
-        {saved && !refused && `${saved.fullName} ${saved.text}`}
-      </p>
       {list.isError && !list.data && !refused && page > 1 && toFirstPage}
       {(code === 'EVENT_CLOSED' || code === 'EVENT_NOT_FOUND') && (
         <Link to={FLOOD_SECTION_PATH} className={`inline-flex min-h-11 items-center ${linkClass}`}>
@@ -285,19 +298,13 @@ function NobodyListed({
 function PeopleTable({
   ref,
   people,
-  showsUnit,
-  wayBack,
-  readAt,
   saved,
-  onUpdate,
+  row,
 }: {
   ref: Ref<HTMLTableElement>;
   people: EventListPage['people'];
-  showsUnit: boolean;
-  wayBack: WayBack;
-  readAt: string;
   saved: SavedStatus | undefined;
-  onUpdate: (person: ListedPerson) => void;
+  row: RowContext;
 }) {
   return (
     <table
@@ -324,11 +331,8 @@ function PeopleTable({
           <EventListRow
             key={person.handle}
             person={person}
-            showsUnit={showsUnit}
-            wayBack={wayBack}
-            readAt={readAt}
             saved={saved?.handle === person.handle ? saved.text : undefined}
-            onUpdate={onUpdate}
+            {...row}
           />
         ))}
       </tbody>

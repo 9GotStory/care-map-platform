@@ -150,6 +150,22 @@ describe('the update panel', () => {
     expect(within(panel()).getByText('ข้อมูลสมมติ')).toBeVisible();
   });
 
+  it('gives the day of a status from yesterday, though the list was read before midnight', async () => {
+    // 00:05 in Thailand on 16 December; the list says it was read at 10:00 on the 15th.
+    vi.setSystemTime(Date.parse('2026-12-15T17:05:00.000Z'));
+    await opened(AWAITING);
+    expect(panel()).toHaveTextContent(/15 ธ\.ค\. 10:12 · รพ\.สต\.สมมติ/);
+  });
+
+  it.each([
+    [{ status: 'evacuated', destination: { kind: 'location', name: null } }, 'ไม่ทราบจุดอพยพ'],
+    [{ status: 'staying_in_place', reason: null }, 'ไม่ทราบเหตุผล'],
+  ])('names what a record cannot say as missing: %o', async (status, said) => {
+    await opened({ ...status, ...stamped({ organization: { kind: 'unit', name: null } }) });
+    expect(panel()).toHaveTextContent(said);
+    expect(panel()).toHaveTextContent('ไม่ทราบชื่อหน่วย');
+  });
+
   it('saves in a few taps, closes, and says the status and the time', async () => {
     const { user, sent } = await opened(NOTHING, saved(AWAITING));
 
@@ -474,15 +490,68 @@ describe('a save that did not happen', () => {
     expect(sent[1]).toMatchObject({ status: 'awaiting', seenVersion: 1 });
   });
 
-  it('says the status was not saved when the sign-in has expired', async () => {
-    const { user } = await opened(NOTHING, refusal(401, 'SESSION_EXPIRED'));
-    await user.click(choose('รออพยพ'));
+  it('says it was a late entry, and not a newer status, that came between', async () => {
+    const { user } = await opened(
+      AWAITING,
+      refusal(409, 'STATUS_CHANGED', { current: { ...AWAITING, version: 2 } }),
+    );
+    await user.click(choose('ติดต่อไม่ได้'));
     await user.click(saveButton());
 
-    expect(await screen.findByText('การเข้าสู่ระบบหมดอายุแล้ว')).toBeVisible();
-    expect(screen.getByText(/สิ่งที่เพิ่งกดบันทึกยังไม่ได้บันทึก/)).toBeVisible();
-    expect(screen.queryByText(RECORDED.fullName)).toBeNull();
+    expect(await within(panel()).findByText('ยังไม่ได้บันทึก มีคนเพิ่มบันทึกย้อนหลังของคนนี้')).toBeVisible();
+    expect(panel()).toHaveTextContent('สถานะปัจจุบันยังเป็น รออพยพ');
+    expect(panel()).not.toHaveTextContent('สถานะใหม่กว่า');
   });
+
+  it('finishes turning the page when a save comes first', async () => {
+    const user = userEvent.setup();
+    let arrive = () => {};
+    const arrived = new Promise<void>((resolve) => (arrive = resolve));
+    const second = { ...RECORDED, handle: 'h-51', fullName: 'นายสมมติ หน้าสอง' };
+    serve(
+      UNIT,
+      async (url) => {
+        if (url.searchParams.get('page') === '1') return Response.json(listing({ total: 51 }));
+        await arrived;
+        return Response.json(listing({ people: [second], page: 2, total: 51 }));
+      },
+      [],
+      saved(AWAITING),
+    );
+    renderAt();
+    await stampOf(RECORDED.fullName);
+    await user.click(screen.getByRole('button', { name: 'หน้าถัดไป' }));
+    await user.click(await stampOf(RECORDED.fullName));
+    await user.click(choose('รออพยพ'));
+    await user.click(saveButton());
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    arrive();
+
+    expect(await stampOf(second.fullName)).toBeVisible();
+  });
+
+  it.each([
+    ['has expired', 401, 'SESSION_EXPIRED', undefined, 'การเข้าสู่ระบบหมดอายุแล้ว'],
+    [
+      'is no longer approved',
+      403,
+      'NOT_APPROVED',
+      { signInReference: 'SYN-0001', syntheticDataLabel: true },
+      'บัญชีนี้ยังใช้ Care Map ไม่ได้',
+    ],
+  ])(
+    'says the status was not saved when the sign-in %s',
+    async (_l, status, code, details, title) => {
+      const { user } = await opened(NOTHING, refusal(status, code, details));
+      await user.click(choose('รออพยพ'));
+      await user.click(saveButton());
+
+      expect(await screen.findByText(title)).toBeVisible();
+      expect(screen.getByText(/สิ่งที่เพิ่งกดบันทึกยังไม่ได้บันทึก/)).toBeVisible();
+      expect(screen.queryByText(RECORDED.fullName)).toBeNull();
+    },
+  );
 
   it('reads the list again when it was read anew while the panel was open', async () => {
     const user = userEvent.setup();
@@ -503,6 +572,9 @@ describe('a save that did not happen', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await waitFor(async () => expect(await stampOf(RECORDED.fullName)).toHaveTextContent('รออพยพ'));
     expect(document.body).not.toHaveFocus();
+    // No row is known to be theirs now, so it is said above the list, for everyone to see.
+    const said = screen.getByText(`${RECORDED.fullName} บันทึกแล้ว: รออพยพ เมื่อ 10:12 น.`);
+    expect(said).not.toHaveClass('sr-only');
   });
 
   it('goes with the list once that is refused', async () => {

@@ -123,13 +123,15 @@ type OkBody<R> = R extends { status: infer S; json(): Promise<infer T> }
   : never;
 
 /** How a session can end while a screen is open. */
-export type SessionEnd =
-  | {
-      kind: 'session-expired';
-      /** It was a save that found it out: what was to be saved was not. */
-      unsaved?: boolean;
-    }
-  | ({ kind: 'not-approved' } & NotApprovedDetails);
+export type SessionEnd = (
+  { kind: 'session-expired' } | ({ kind: 'not-approved' } & NotApprovedDetails)
+) & {
+  /** It was a save that found it out: what was to be saved was not. */
+  unsaved?: boolean;
+};
+
+/** The `meta` of a mutation that only reads, so that its failure is never told as a lost save. */
+export const READS_ONLY = { readsOnly: true } as const;
 
 /** The session end an error reports, if it reports one. */
 export function sessionEndOf(error: ApiErrorResponse['error'] | undefined): SessionEnd | undefined {

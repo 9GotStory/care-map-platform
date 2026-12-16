@@ -8,10 +8,11 @@ import { STATUS_COLOUR } from './status-style';
 /** The outline that tells each status apart in greyscale (DESIGN.md, Status Stamp). */
 const OUTLINE: Record<EvacuationStatus, string> = {
   not_contacted: 'rounded-[3px] border-dotted',
-  awaiting: 'rounded-lg border-dashed bg-card',
-  evacuated: 'rounded-lg bg-card shadow-[inset_0_0_0_2px_#fff,inset_0_0_0_3px_rgba(31,90,70,.4)]',
-  staying_in_place: 'rounded-lg bg-card [border-right-style:dotted]',
-  unreachable: 'rounded-lg bg-card',
+  awaiting: 'rounded-[8px] border-dashed bg-card',
+  evacuated:
+    'rounded-[8px] bg-card shadow-[inset_0_0_0_2px_#fff,inset_0_0_0_3px_rgba(31,90,70,.4)]',
+  staying_in_place: 'rounded-[8px] bg-card [border-right-style:dotted]',
+  unreachable: 'rounded-[8px] bg-card',
 };
 
 /**
