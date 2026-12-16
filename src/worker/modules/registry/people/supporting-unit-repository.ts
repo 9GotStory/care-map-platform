@@ -8,6 +8,7 @@ import { latest } from './person-repository';
  */
 
 export interface SupportingUnitRow extends RecordedFact, Ending {
+  entryId: string;
   serviceUnitId: string;
   name: string;
 }
@@ -19,7 +20,7 @@ export async function supportingUnits(
 ): Promise<SupportingUnitRow[]> {
   const { results } = await db
     .prepare(
-      `SELECT s.service_unit_id AS serviceUnitId, u.name, s.effective_from AS effectiveFrom,
+      `SELECT s.entry_id AS entryId, s.service_unit_id AS serviceUnitId, u.name, s.effective_from AS effectiveFrom,
               s.recorded_at AS recordedAt, s.recorded_by AS recordedBy,
               e.effective_from AS endedFrom, e.recorded_at AS endRecordedAt,
               e.recorded_by AS endRecordedBy

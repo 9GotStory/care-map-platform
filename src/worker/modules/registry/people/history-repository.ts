@@ -86,7 +86,7 @@ export async function noneFactVersions(
   return results;
 }
 
-/** A Dwelling the Person lived at before: its address as it is now known, and the Relocation that ended it. */
+/** A Dwelling the Person lived at before: its address as it is now known, and what ended it: a Relocation or their death. */
 export interface EarlierResidenceRow extends AddressRow, RecordedRow {
   from: string;
   to: string;
@@ -99,16 +99,20 @@ export async function earlierResidences(
 ): Promise<EarlierResidenceRow[]> {
   const { results } = await db
     .prepare(
-      `SELECT ${ADDRESS_COLUMNS}, res.effective_from AS "from", moved.effective_from AS "to",
-              moved.recorded_at AS recordedAt, moved.recorded_by AS recordedBy
+      `SELECT ${ADDRESS_COLUMNS}, res.effective_from AS "from",
+              COALESCE(ended.effective_from, moved.effective_from) AS "to",
+              COALESCE(ended.recorded_at, moved.recorded_at) AS recordedAt,
+              COALESCE(ended.recorded_by, moved.recorded_by) AS recordedBy
          FROM registry_residence_version res
-         JOIN registry_residence_version moved
+         LEFT JOIN registry_residence_end ended
+           ON ended.person_id = res.person_id AND ended.version = res.version
+         LEFT JOIN registry_residence_version moved
            ON moved.person_id = res.person_id AND moved.version = res.version + 1
          JOIN registry_dwelling_address_version a
            ON a.dwelling_id = res.dwelling_id
           AND ${latest('registry_dwelling_address_version', 'a', 'dwelling_id')}
          ${ADDRESS_NAMES}
-        WHERE res.person_id = ?
+        WHERE res.person_id = ? AND (ended.version IS NOT NULL OR moved.version IS NOT NULL)
         ORDER BY res.version DESC`,
     )
     .bind(personId)

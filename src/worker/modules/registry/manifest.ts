@@ -46,6 +46,7 @@ export const registryModule: BackendModuleManifest = {
       'registry_dwelling',
       'registry_dwelling_address_version',
       'registry_residence_version',
+      'registry_residence_end',
       'registry_adl_assessment',
       'registry_adl_assessment_error',
       'registry_vulnerability_membership_version',

@@ -32,10 +32,16 @@ import { possibleDuplicateStatement } from '../work-items/work-item-repository';
 import { adlRoutes } from './adl-routes';
 import { careNetworkRoutes } from './care-network-routes';
 import { contactNumberRoutes } from './contact-number-routes';
+import { deathRoutes } from './death-routes';
 import { deviceRoutes } from './device-routes';
 import { createdDwellingStatements, settleDwelling } from './dwelling-choice';
 import { ageFrom } from './person-age';
-import { PERSON_NOT_FOUND, registryAction } from './person-operation';
+import {
+  DECEASED_MEANWHILE,
+  PERSON_DECEASED,
+  PERSON_NOT_FOUND,
+  registryAction,
+} from './person-operation';
 import { personPageOf } from './person-page';
 import {
   currentResidence,
@@ -315,6 +321,9 @@ export const personRoutes = new Hono<AppEnv>()
       const personId = await c.var.handles.resolve('person', c.req.param('handle'));
       const row = personId ? await findPerson(c.env.DB, personId, c.var.organizationScope) : null;
       if (!row) return refuse(c, ACTION.relocate, { ...PERSON_NOT_FOUND, target: personId });
+      if (row.vitalStatus === 'deceased') {
+        return refuse(c, ACTION.relocate, { ...PERSON_DECEASED, target: personId });
+      }
       const residence = await currentResidence(c.env.DB, row.personId);
       if (!residence) return refuse(c, ACTION.relocate, { ...PERSON_NOT_FOUND, target: personId });
       const relocation = c.req.valid('json');
@@ -368,6 +377,7 @@ export const personRoutes = new Hono<AppEnv>()
         ],
         audit: c.var.audit,
         entry: { ...ACTION.relocate, outcome: 'granted', targetReference: row.personId },
+        refusals: [DECEASED_MEANWHILE],
       });
       return c.json({ relocated: true as const });
     },
@@ -377,7 +387,8 @@ export const personRoutes = new Hono<AppEnv>()
   .route('/:handle', transferRoutes)
   .route('/:handle', careNetworkRoutes)
   .route('/:handle', deviceRoutes)
-  .route('/:handle', contactNumberRoutes);
+  .route('/:handle', contactNumberRoutes)
+  .route('/:handle', deathRoutes);
 
 /** The routes' type, for the client's Hono RPC client (codegen-free). */
 export type PersonRoutes = typeof personRoutes;

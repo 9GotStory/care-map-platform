@@ -25,6 +25,8 @@ export interface ExpectedRefusal {
   matches: RegExp;
   code: string;
   message: string;
+  /** What the Audit Log holds in place of the code, as for any refusal (BEH-050). */
+  auditedAs?: string;
 }
 
 export interface Change {
@@ -58,7 +60,7 @@ export async function commitChange(db: D1Database, change: Change): Promise<void
     const message = error instanceof Error ? error.message : String(error);
     const refusal = change.refusals?.find((expected) => expected.matches.test(message));
     if (refusal) {
-      await recordAll({ outcome: 'refused', reason: refusal.code });
+      await recordAll({ outcome: 'refused', reason: refusal.auditedAs ?? refusal.code });
       throw new ChangeRefusedError(refusal.code, refusal.message, error);
     }
     // The attempt is recorded as failed while the Audit Log can still be written. When it

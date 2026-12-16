@@ -192,6 +192,8 @@ function toComplete(
   care: CareNetworkView,
   devices: DevicesView,
 ): PersonSection[] {
+  // Nothing is left to complete about someone who died (#21).
+  if (row.vitalStatus === 'deceased') return [];
   return [
     row.birthDatePrecision === 'unknown' && 'date_of_birth',
     more.nationalId !== null && 'national_id',

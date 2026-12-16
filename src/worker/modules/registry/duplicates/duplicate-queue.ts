@@ -1,7 +1,7 @@
 import type { WorkItemOrigin } from '@shared/schemas/data-quality';
 import type { DuplicateListQuery, PairOutcome } from '@shared/schemas/work-queues';
 import type { OrganizationScope } from '../../../platform/authorization/authorization';
-import { CURRENT_FACTS, VILLAGE_IF_ANY, type Condition } from '../people/person-repository';
+import { CURRENT_FACTS, LAST_VILLAGE_IF_ANY, type Condition } from '../people/person-repository';
 import {
   inState,
   orderOf,
@@ -44,7 +44,7 @@ function chosenOf({ state, subdistrict, village, unit }: DuplicateListQuery) {
   }
   if (person.length > 0) {
     const { from, where, binds } = selectionOf(
-      `registry_person p ${CURRENT_FACTS} ${VILLAGE_IF_ANY}`,
+      `registry_person p ${CURRENT_FACTS} ${LAST_VILLAGE_IF_ANY}`,
       [{ sql: `p.person_id IN (w.subject_id, ${MAY_BE})`, binds: [] }, ...person],
     );
     conditions.push({ sql: `EXISTS (SELECT 1 FROM ${from} WHERE ${where})`, binds });

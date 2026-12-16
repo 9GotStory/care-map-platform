@@ -63,6 +63,16 @@ export const CONTACT_NUMBER_ACTIONS = {
  */
 export const TRANSFER_ACTIONS = { request: 'transfer.request' } as const;
 
+/**
+ * Recording a death (#21; ADR-0008): an unconfirmed report, or the death confirmed once its
+ * consequences were seen, by the Primary Responsible Unit or the District Health Office.
+ */
+export const DEATH_ACTIONS = {
+  report: 'death.report',
+  preview: 'death.preview',
+  confirm: 'death.confirm',
+} as const;
+
 const PERSON_WORK = [
   ...Object.values(PERSON_ACTIONS),
   ...Object.values(DWELLING_ACTIONS),
@@ -70,6 +80,7 @@ const PERSON_WORK = [
   ...Object.values(CARE_NETWORK_ACTIONS),
   ...Object.values(DEVICE_ACTIONS),
   ...Object.values(CONTACT_NUMBER_ACTIONS),
+  ...Object.values(DEATH_ACTIONS),
 ];
 
 /**

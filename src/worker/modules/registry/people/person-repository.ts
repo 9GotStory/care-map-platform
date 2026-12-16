@@ -61,6 +61,15 @@ export function inScope(scope: OrganizationScope): Condition {
 export const latest = (table: string, alias: string, key = 'person_id') =>
   `${alias}.version = (SELECT MAX(version) FROM ${table} WHERE ${key} = ${alias}.${key})`;
 
+/**
+ * The Residence row `alias` is the one the Person lives at now: their latest, unless it
+ * ended with no other beginning, as a confirmed death ends it (#21).
+ */
+export const residenceInEffect = (alias: string) =>
+  `${latest('registry_residence_version', alias)}
+   AND NOT EXISTS (SELECT 1 FROM registry_residence_end ended
+                    WHERE ended.person_id = ${alias}.person_id AND ended.version = ${alias}.version)`;
+
 /** The current Care Responsibility `c` of the Person `p`: the Organization Scope is applied on it. */
 const CURRENT_RESPONSIBILITY = `
   JOIN registry_care_responsibility_version c
@@ -102,7 +111,7 @@ export const dwellingOfResidence = (residence: string) =>
  */
 export const PRIMARY_DWELLING = `
   JOIN registry_residence_version res
-    ON res.person_id = p.person_id AND ${latest('registry_residence_version', 'res')}
+    ON res.person_id = p.person_id AND ${residenceInEffect('res')}
   JOIN registry_dwelling_address_version a
     ON a.dwelling_id = ${dwellingOfResidence('res')}
    AND ${latest('registry_dwelling_address_version', 'a', 'dwelling_id')}
@@ -110,13 +119,10 @@ export const PRIMARY_DWELLING = `
   JOIN registry_village_version vv
     ON vv.code = a.village_code AND ${latest('registry_village_version', 'vv', 'code')}`;
 
-/**
- * Where the Person `p` lives now, if anywhere: their Dwelling's address `a`, its village
- * `vi` and its subdistrict `sv`.
- */
-export const VILLAGE_IF_ANY = `
+/** The Person `p`'s Residence `res` that meets a condition, if any: its address `a`, village `vi` and subdistrict `sv`. */
+const villageOfResidence = (condition: string) => `
   LEFT JOIN registry_residence_version res
-    ON res.person_id = p.person_id AND ${latest('registry_residence_version', 'res')}
+    ON res.person_id = p.person_id AND ${condition}
   LEFT JOIN registry_dwelling_address_version a
     ON a.dwelling_id = ${dwellingOfResidence('res')}
    AND ${latest('registry_dwelling_address_version', 'a', 'dwelling_id')}
@@ -125,6 +131,18 @@ export const VILLAGE_IF_ANY = `
     ON vv.code = vi.code AND ${latest('registry_village_version', 'vv', 'code')}
   LEFT JOIN registry_subdistrict_version sv
     ON sv.code = vi.subdistrict_code AND ${latest('registry_subdistrict_version', 'sv', 'code')}`;
+
+/**
+ * Where the Person `p` lives now, if anywhere: their Dwelling's address `a`, its village
+ * `vi` and its subdistrict `sv`.
+ */
+export const VILLAGE_IF_ANY = villageOfResidence(residenceInEffect('res'));
+
+/**
+ * The same of where the Person `p` lives or last lived: to tell who someone is, one who
+ * died included (#14), never to say where they are.
+ */
+export const LAST_VILLAGE_IF_ANY = villageOfResidence(latest('registry_residence_version', 'res'));
 
 /** The names a Dwelling's latest address `a` is shown with: its village and subdistrict. */
 export const ADDRESS_NAMES = `
@@ -217,7 +235,7 @@ export async function findPersons(
 /** The Person `p`'s current Residence `home`, if they have one. */
 export const CURRENT_HOME = `
   LEFT JOIN registry_residence_version home
-    ON home.person_id = p.person_id AND ${latest('registry_residence_version', 'home')}`;
+    ON home.person_id = p.person_id AND ${residenceInEffect('home')}`;
 
 /** When a fact was recorded, and by whose User ID. */
 export interface RecordedRow {
@@ -273,7 +291,7 @@ export async function personDetails(db: D1Database, personId: string): Promise<P
              ON a.dwelling_id = ${dwellingOfResidence('res')}
             AND ${latest('registry_dwelling_address_version', 'a', 'dwelling_id')}
            ${ADDRESS_NAMES}
-          WHERE res.person_id = ? AND ${latest('registry_residence_version', 'res')}`,
+          WHERE res.person_id = ? AND ${residenceInEffect('res')}`,
       )
       .bind(personId),
     db
@@ -322,7 +340,7 @@ export async function currentResidence(
     .prepare(
       `SELECT res.version, ${dwellingOfResidence('res')} AS dwellingId, res.effective_from AS effectiveFrom
          FROM registry_residence_version res
-        WHERE res.person_id = ? AND ${latest('registry_residence_version', 'res')}`,
+        WHERE res.person_id = ? AND ${residenceInEffect('res')}`,
     )
     .bind(personId)
     .first<CurrentResidence>();

@@ -150,3 +150,17 @@ export const POSSIBLE_DUPLICATE_RESOLVED = {
   eventType: 'registry.possible-duplicate-resolved',
   schemaVersion: 1,
 };
+
+/**
+ * The Domain Event written when an unconfirmed report of death is recorded (#21): the
+ * Person ID as the aggregate, the Vital Status version it writes as the version, and
+ * nothing else (BEH-063). Nothing about the Person has ended.
+ */
+export const DEATH_REPORTED = { eventType: 'registry.death-reported', schemaVersion: 1 };
+
+/**
+ * The Domain Event written when a death is confirmed (#21; ADR-0008): the Person ID as the
+ * aggregate, the Vital Status version it writes as the version, and nothing else (BEH-063).
+ * The Lifecycle Coordinator follows it with a command to every Module concerned (ADR-0013).
+ */
+export const DEATH_CONFIRMED = { eventType: 'registry.death-confirmed', schemaVersion: 1 };

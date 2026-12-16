@@ -7,7 +7,7 @@ import {
   CURRENT_FACTS,
   inScope,
   responsibleUnitOf,
-  VILLAGE_IF_ANY,
+  LAST_VILLAGE_IF_ANY,
   type Condition,
   type ListedPersonRow,
   type PersonRow,
@@ -22,7 +22,7 @@ export type FoundPersonRow = Omit<
   Pick<PersonRow, 'registrationStatus' | 'vitalStatus'> &
   QueuePlaceRow & { houseNumber: string | null; inScope: number };
 
-const FOUND_AMONG = `FROM registry_person p ${CURRENT_FACTS} ${VILLAGE_IF_ANY}`;
+const FOUND_AMONG = `FROM registry_person p ${CURRENT_FACTS} ${LAST_VILLAGE_IF_ANY}`;
 
 /** The Persons in scope who meet a condition, by name, whatever their statuses. */
 export function findPeople(db: D1Database, scope: OrganizationScope, condition: Condition) {

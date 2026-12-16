@@ -1,0 +1,516 @@
+import { env } from 'cloudflare:workers';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { createApp, type AppDependencies } from './app';
+import { MODULES } from './modules';
+import { registryModule } from './modules/registry/manifest';
+import { exampleModule } from './test/example-module';
+import { seedAccount } from './test/accounts';
+import { activateModule } from './test/modules';
+import { recordSupportingCareUnit } from './test/registry';
+
+/**
+ * Recording and correcting a death (#21; Spec #1 stories 45, 50, 51 and 112 to 114),
+ * through the Worker HTTP API and the scheduler against Local D1. Synthetic Data only
+ * (ADR-0018): every name, code and date is made up.
+ */
+
+const BASE = 'https://caremap.test';
+const REGISTRY = `${BASE}/api/modules/registry`;
+const NOW = Date.parse('2026-12-16T03:00:00.000Z');
+const YESTERDAY = '2026-12-15';
+
+const ADMIN_ID = '0b9f6a2e-0000-4000-8000-0000000021a1';
+const DHO_STAFF_ID = '0b9f6a2e-0000-4000-8000-0000000021a2';
+const UNIT_A_STAFF_ID = '0b9f6a2e-0000-4000-8000-0000000021a3';
+const UNIT_B_STAFF_ID = '0b9f6a2e-0000-4000-8000-0000000021a4';
+const AUDITOR_ID = '0b9f6a2e-0000-4000-8000-0000000021a5';
+
+const as = (subject: string, session = 'session-1') => ({
+  'X-Test-Identity': `test|${subject}`,
+  'X-Test-Session': session,
+});
+const ADMIN = as('death-admin');
+const DHO = as('death-dho');
+const UNIT_A = as('death-unit-a');
+const UNIT_B = as('death-unit-b');
+const AUDITOR = as('death-auditor');
+
+const UNIT_A_ID = 'SU-T21-A';
+const UNIT_B_ID = 'SU-T21-B';
+const UNIT_C_ID = 'SU-T21-C';
+const SUBDISTRICT = '990121';
+const VILLAGE = '99012101';
+
+type Headers = Record<string, string>;
+
+/** The registry with the example Module, as the test composition root adds it (OI-40). */
+const at = (now = NOW): AppDependencies => ({
+  now: () => now,
+  modules: [...MODULES, exampleModule],
+});
+
+function post(url: string, headers: Headers, body: unknown, dependencies = at()) {
+  return createApp(dependencies).request(
+    url,
+    {
+      method: 'POST',
+      headers: {
+        ...headers,
+        Origin: BASE,
+        'X-Care-Map-Request': '1',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    },
+    env,
+  );
+}
+
+const read = (url: string, headers: Headers, dependencies = at()) =>
+  createApp(dependencies).request(url, { headers }, env);
+
+/** An Audit Log that cannot be written: a save that depends on it must save nothing (BEH-047). */
+const brokenSink = {
+  statementFor: (db: D1Database) => db.prepare('INSERT INTO no_such_audit_table VALUES (1)'),
+};
+
+const person = (handle: string, path = '') => `${REGISTRY}/people/${handle}${path}`;
+
+/** Registers a Person of unit A, Bed-bound by a score of 3, and answers unit A's handle. */
+async function register(fullName: string, more: Record<string, unknown> = {}, headers = UNIT_A) {
+  const response = await post(`${REGISTRY}/people`, headers, {
+    fullName,
+    sex: 'female',
+    dateOfBirth: { precision: 'year', year: 1946 },
+    dwelling: { houseNumber: '21', villageCode: VILLAGE },
+    nationalId: { answer: 'reason', reason: 'no_card' },
+    adl: { totalScore: 3, carriedOutOn: '2026-12-10' },
+    ...more,
+  });
+  expect(response.status).toBe(201);
+  return ((await response.json()) as { handle: string }).handle;
+}
+
+interface PersonPage {
+  fullName: string;
+  vitalStatus: string;
+  responsibleUnit: { kind: string; serviceUnitId?: string };
+  memberships: { current: { vulnerabilityGroup: string }[]; earlier: unknown[] };
+  dwelling: { houseNumber: string } | null;
+  residenceHistory: { earlier: unknown[] };
+  supportingUnits: { current: unknown[]; earlier: unknown[] };
+  openItems: unknown[];
+  toComplete: string[];
+}
+
+async function pageOf(handle: string, headers: Headers = UNIT_A) {
+  const response = await read(person(handle), headers);
+  expect(response.status).toBe(200);
+  return ((await response.json()) as { person: PersonPage }).person;
+}
+
+/** The handle this reader is given for the Person of this name, by search. */
+async function handleFor(fullName: string, headers: Headers) {
+  const people = await found(fullName, headers);
+  expect(people).toHaveLength(1);
+  return people[0]?.handle ?? '';
+}
+
+async function found(fullName: string, headers: Headers) {
+  const response = await post(`${REGISTRY}/people/search`, headers, { name: fullName });
+  expect(response.status).toBe(200);
+  return ((await response.json()) as { people: { handle: string; fullName: string }[] }).people;
+}
+
+async function listed(headers: Headers) {
+  const response = await read(`${REGISTRY}/people`, headers);
+  expect(response.status).toBe(200);
+  const { people } = (await response.json()) as { people: { fullName: string }[] };
+  return people.map(({ fullName }) => fullName);
+}
+
+/** The status and code a request was refused with. */
+async function refusalOf(response: Response) {
+  const { error } = (await response.json()) as { error: { code: string } };
+  return [response.status, error.code];
+}
+
+interface AuditEntry {
+  action: string;
+  outcome: string;
+  actorId: string;
+  reason: string | null;
+}
+
+async function auditEntries(action: string): Promise<AuditEntry[]> {
+  const response = await post(`${BASE}/api/audit/search`, AUDITOR, {
+    filters: { moduleId: 'registry', action },
+  });
+  expect(response.status).toBe(200);
+  return ((await response.json()) as { entries: AuditEntry[] }).entries;
+}
+
+beforeAll(async () => {
+  for (const [userId, subject, roles, permissionSets] of [
+    [ADMIN_ID, 'death-admin', [{ role: 'system_administrator' }], []],
+    [DHO_STAFF_ID, 'death-dho', [{ role: 'district_health_office_staff' }], ['delivery_reviewer']],
+    [
+      UNIT_A_STAFF_ID,
+      'death-unit-a',
+      [{ role: 'service_unit_staff', serviceUnitId: UNIT_A_ID }],
+      [],
+    ],
+    [
+      UNIT_B_STAFF_ID,
+      'death-unit-b',
+      [{ role: 'service_unit_staff', serviceUnitId: UNIT_B_ID }],
+      [],
+    ],
+    [AUDITOR_ID, 'death-auditor', [], ['audit_viewer']],
+  ] as const) {
+    await seedAccount(env.DB, {
+      userId,
+      displayName: `เจ้าหน้าที่ ${subject}`,
+      status: 'approved',
+      issuer: 'test',
+      subject,
+      roles: [...roles],
+      permissionSets: [...permissionSets],
+    });
+  }
+  for (const { moduleId, processingDeclaration } of [registryModule, exampleModule]) {
+    await activateModule(env.DB, moduleId, processingDeclaration.version, ADMIN_ID);
+  }
+  for (const [path, body] of [
+    ['/subdistricts', { code: SUBDISTRICT, name: 'ตำบลสมมติยี่สิบเอ็ด' }],
+    ['/villages', { subdistrictCode: SUBDISTRICT, villageNumber: 1, name: 'บ้านสมมติหนึ่ง' }],
+    ...[UNIT_A_ID, UNIT_B_ID, UNIT_C_ID].map(
+      (serviceUnitId) =>
+        [
+          '/service-units',
+          { serviceUnitId, name: `รพ.สต.สมมติ ${serviceUnitId}`, kind: 'health_promoting_hospital' },
+        ] as const,
+    ),
+  ] as const) {
+    const response = await post(`${REGISTRY}/master-data${path}`, ADMIN, body);
+    expect(response.status).toBe(201);
+  }
+});
+
+describe('an unconfirmed report of death (#1 story 113)', () => {
+  it('makes the Vital Status unknown and ends nothing', async () => {
+    const handle = await register('นางสมมติ มีข่าวว่าเสีย');
+
+    const response = await post(person(handle, '/death-report'), UNIT_A, {
+      source: 'family_or_health_volunteer',
+    });
+
+    expect(response.status).toBe(201);
+    expect(await pageOf(handle)).toMatchObject({
+      vitalStatus: 'unknown',
+      responsibleUnit: { kind: 'unit', serviceUnitId: UNIT_A_ID },
+      memberships: { current: [{ vulnerabilityGroup: 'bed_bound' }], earlier: [] },
+      dwelling: { houseNumber: '21' },
+    });
+  });
+
+  it('is refused when the Vital Status is already unknown, also when two arrive at once', async () => {
+    const handle = await register('นางสมมติ ข่าวซ้ำ');
+    const report = () =>
+      post(person(handle, '/death-report'), UNIT_A, { source: 'health_facility' });
+
+    const responses = await Promise.all([report(), report()]);
+
+    expect(responses.map(({ status }) => status).sort()).toEqual([201, 409]);
+    expect(await refusalOf(await report())).toEqual([409, 'ALREADY_REPORTED']);
+  });
+
+  it('is refused from another unit, which is told of nobody, and the refusal is recorded', async () => {
+    const fullName = 'นางสมมติ ข่าวจากหน่วยอื่น';
+    await register(fullName);
+    const response = await post(
+      person(await handleFor(fullName, UNIT_A), '/death-report'),
+      UNIT_B,
+      { source: 'health_facility' },
+    );
+
+    expect(await refusalOf(response)).toEqual([404, 'PERSON_NOT_FOUND']);
+    expect(await auditEntries('death.report')).toContainEqual(
+      expect.objectContaining({ actorId: UNIT_B_STAFF_ID, outcome: 'refused' }),
+    );
+  });
+
+  it('is refused to a System Administrator, and with a source not on the declared list', async () => {
+    const handle = await register('นางสมมติ ข่าวไม่มีที่มา');
+
+    const byAdmin = await post(person(handle, '/death-report'), ADMIN, {
+      source: 'health_facility',
+    });
+    const undeclared = await post(person(handle, '/death-report'), UNIT_A, { source: 'rumour' });
+
+    expect(byAdmin.status).toBe(403);
+    expect(await refusalOf(undeclared)).toEqual([400, 'VALIDATION_ERROR']);
+    expect((await pageOf(handle)).vitalStatus).toBe('alive');
+  });
+});
+
+interface Consequences {
+  memberships: string[];
+  residence: { houseNumber: string; village: { name: string } } | null;
+  responsibleUnit: { kind: string; serviceUnitId?: string };
+  supportingUnits: { serviceUnitId: string }[];
+}
+
+/** What confirming the death would end now, and the token that says this reader was shown it. */
+async function consequencesOf(handle: string, headers: Headers = UNIT_A) {
+  const response = await read(person(handle, '/death-consequences'), headers);
+  expect(response.status).toBe(200);
+  return (await response.json()) as { consequences: Consequences; seen: string };
+}
+
+/** Confirms a death as someone who was just shown its consequences. */
+async function confirmDeath(handle: string, headers: Headers = UNIT_A, more = {}) {
+  const { seen } = await consequencesOf(handle, headers);
+  return post(person(handle, '/death'), headers, {
+    diedOn: YESTERDAY,
+    source: 'civil_registration',
+    seen,
+    ...more,
+  });
+}
+
+describe('a confirmed death (#1 story 112; BEH-015)', () => {
+  it('shows what it would end first, and has ended nothing by then', async () => {
+    const fullName = 'นางสมมติ ดูผลก่อน';
+    const handle = await register(fullName);
+    await recordSupportingCareUnit(env.DB, fullName, {
+      serviceUnitId: UNIT_C_ID,
+      from: '2026-12-12T03:00:00.000Z',
+      by: UNIT_A_STAFF_ID,
+    });
+
+    const { consequences } = await consequencesOf(handle);
+
+    expect(consequences).toMatchObject({
+      memberships: ['bed_bound'],
+      residence: { houseNumber: '21', village: { name: 'บ้านสมมติหนึ่ง' } },
+      responsibleUnit: { kind: 'unit', serviceUnitId: UNIT_A_ID },
+      supportingUnits: [{ serviceUnitId: UNIT_C_ID }],
+    });
+    expect((await pageOf(handle)).vitalStatus).toBe('alive');
+  });
+
+  it('ends memberships, Residence and Care Responsibility at once, with the history kept', async () => {
+    const fullName = 'นางสมมติ เสียชีวิตแล้วจริง';
+    const handle = await register(fullName);
+    await recordSupportingCareUnit(env.DB, fullName, {
+      serviceUnitId: UNIT_C_ID,
+      from: '2026-12-12T03:00:00.000Z',
+      by: UNIT_A_STAFF_ID,
+    });
+
+    const response = await confirmDeath(handle);
+
+    expect(response.status).toBe(201);
+    const page = await pageOf(await handleFor(fullName, DHO), DHO);
+    expect(page).toMatchObject({
+      vitalStatus: 'deceased',
+      responsibleUnit: { kind: 'unassigned' },
+      memberships: { current: [], earlier: [{ vulnerabilityGroup: 'bed_bound', to: YESTERDAY }] },
+      dwelling: null,
+      residenceHistory: { earlier: [{ address: { houseNumber: '21' } }] },
+      supportingUnits: { current: [], earlier: [{ serviceUnitId: UNIT_C_ID }] },
+      // Nothing waits for a decision, and nothing is left to complete, about someone who died.
+      openItems: [],
+      toComplete: [],
+    });
+  });
+
+  it('takes the Person off the working list, and only the District Health Office opens them after', async () => {
+    const fullName = 'นางสมมติ ออกจากรายชื่อ';
+    const handle = await register(fullName);
+    expect(await listed(UNIT_A)).toContain(fullName);
+
+    expect((await confirmDeath(handle)).status).toBe(201);
+
+    expect(await listed(UNIT_A)).not.toContain(fullName);
+    expect(await listed(DHO)).not.toContain(fullName);
+    expect(await refusalOf(await read(person(handle), UNIT_A))).toEqual([404, 'PERSON_NOT_FOUND']);
+    expect(await found(fullName, UNIT_A)).toEqual([]);
+    // Still findable by the office, and recognised by where they last lived (#14).
+    expect(await found(fullName, DHO)).toEqual([
+      expect.objectContaining({ vitalStatus: 'deceased', houseNumber: '21' }),
+    ]);
+  });
+
+  it('follows a report, and is recorded by the District Health Office for an Unassigned Person too', async () => {
+    const fullName = 'นางสมมติ ไม่มีหน่วยดูแล';
+    const handle = await register(fullName, { responsibleUnit: { kind: 'unassigned' } }, DHO);
+    await post(person(handle, '/death-report'), DHO, { source: 'health_facility' });
+
+    expect((await confirmDeath(handle, DHO)).status).toBe(201);
+
+    expect((await pageOf(handle, DHO)).vitalStatus).toBe('deceased');
+  });
+
+  it('is refused, and ends nothing, when the consequences changed after they were shown', async () => {
+    const fullName = 'นางสมมติ ผลเปลี่ยนไป';
+    const handle = await register(fullName);
+    const { seen } = await consequencesOf(handle);
+    await post(person(handle, '/relocation'), UNIT_A, {
+      dwelling: { houseNumber: '22', villageCode: VILLAGE },
+      effectiveDate: '2026-12-16',
+    });
+
+    const response = await confirmDeath(handle, UNIT_A, { seen });
+
+    expect(await refusalOf(response)).toEqual([409, 'CONSEQUENCES_CHANGED']);
+    expect(await pageOf(handle)).toMatchObject({
+      vitalStatus: 'alive',
+      dwelling: { houseNumber: '22' },
+      memberships: { current: [{ vulnerabilityGroup: 'bed_bound' }] },
+    });
+  });
+
+  it.each([
+    ['after today', '2026-12-17', 'FUTURE_DATE'],
+    ['before the Person was born', '1945-12-31', 'BEFORE_BIRTH'],
+  ])('is refused when dated %s', async (what, diedOn, code) => {
+    const handle = await register(`นางสมมติ วันที่ ${what.replaceAll(' ', '')}`);
+
+    const response = await confirmDeath(handle, UNIT_A, { diedOn });
+
+    expect(await refusalOf(response)).toEqual([422, code]);
+    expect((await pageOf(handle)).vitalStatus).toBe('alive');
+  });
+
+  it('is recorded once, also when two confirm at once', async () => {
+    const fullName = 'นางสมมติ ยืนยันพร้อมกัน';
+    const handle = await register(fullName);
+    const office = await handleFor(fullName, DHO);
+
+    const responses = await Promise.all([confirmDeath(handle), confirmDeath(office, DHO)]);
+
+    expect(responses.map(({ status }) => status).sort()).toEqual([201, 409]);
+    const again = await post(person(office, '/death'), DHO, {
+      diedOn: YESTERDAY,
+      source: 'health_facility',
+      seen: 'x',
+    });
+    expect(await refusalOf(again)).toEqual([409, 'PERSON_DECEASED']);
+  });
+
+  it('is saved whole with its audit entry, or not at all', async () => {
+    const handle = await register('นางสมมติ บันทึกไม่ได้');
+    const { seen } = await consequencesOf(handle);
+
+    const response = await post(
+      person(handle, '/death'),
+      UNIT_A,
+      { diedOn: YESTERDAY, source: 'civil_registration', seen },
+      { ...at(), auditSink: brokenSink },
+    );
+
+    expect(response.status).toBe(503);
+    expect(await pageOf(handle)).toMatchObject({
+      vitalStatus: 'alive',
+      dwelling: { houseNumber: '21' },
+    });
+  });
+
+  it('is dated no earlier than each thing it ends began', async () => {
+    const fullName = 'นางสมมติ เสียก่อนลงทะเบียน';
+    const handle = await register(fullName);
+
+    expect((await confirmDeath(handle, UNIT_A, { diedOn: '2026-12-01' })).status).toBe(201);
+
+    expect(await pageOf(await handleFor(fullName, DHO), DHO)).toMatchObject({
+      memberships: { earlier: [{ from: '2026-12-10', to: '2026-12-10' }] },
+      residenceHistory: { earlier: [{ from: '2026-12-16', to: '2026-12-16' }] },
+    });
+  });
+});
+
+describe('nothing begins for a Person whose death is confirmed (BEH-014, BEH-015)', () => {
+  const deceased = async (fullName: string) => {
+    expect((await confirmDeath(await register(fullName))).status).toBe(201);
+    return handleFor(fullName, DHO);
+  };
+
+  it.each([
+    [
+      'a Relocation',
+      '/relocation',
+      { dwelling: { houseNumber: '30', villageCode: VILLAGE }, effectiveDate: '2026-12-16' },
+    ],
+    [
+      'an ADL Assessment',
+      '/adl-assessments',
+      {
+        totalScore: 8,
+        carriedOutOn: '2026-12-16',
+        criteriaVersion: 'adl-provisional-1',
+        assessor: { kind: 'account' },
+        dataSource: 'home_visit',
+      },
+    ],
+    ['a report of death', '/death-report', { source: 'health_facility' }],
+  ])('refuses %s', async (what, path, body) => {
+    const handle = await deceased(`นายสมมติ ปฏิเสธ ${what.replaceAll(' ', '')}`);
+
+    const response = await post(person(handle, path), DHO, body);
+
+    expect(await refusalOf(response)).toEqual([409, 'PERSON_DECEASED']);
+    expect(await pageOf(handle, DHO)).toMatchObject({
+      dwelling: null,
+      memberships: { current: [] },
+    });
+  });
+
+  it('never tells a reader of the Audit Log, in a refusal, that the Person died (BEH-050)', async () => {
+    const handle = await deceased('นายสมมติ ไม่บอกในบันทึก');
+    await post(person(handle, '/relocation'), DHO, {
+      dwelling: { houseNumber: '31', villageCode: VILLAGE },
+      effectiveDate: '2026-12-16',
+    });
+
+    const refused = (await auditEntries('person.relocate')).filter(
+      ({ outcome }) => outcome === 'refused',
+    );
+
+    expect(refused.length).toBeGreaterThan(0);
+    expect(refused.map(({ reason }) => reason)).not.toContain('PERSON_DECEASED');
+  });
+
+  it('is never put in the Unassigned queue, nor given a unit', async () => {
+    const fullName = 'นายสมมติ ไม่รอหน่วย';
+    const handle = await deceased(fullName);
+
+    const queue = await read(`${REGISTRY}/work-queues/unassigned`, DHO);
+    const assigned = await post(`${REGISTRY}/work-queues/unassigned/${handle}/assignment`, DHO, {
+      serviceUnitId: UNIT_B_ID,
+      reason: 'มอบหมายหลังเสียชีวิต',
+    });
+
+    expect(await queue.text()).not.toContain(fullName);
+    expect(await refusalOf(assigned)).toEqual([409, 'NOT_UNASSIGNED']);
+  });
+
+  it('ends whatever a change made at the same moment began, or refuses one of the two', async () => {
+    const fullName = 'นายสมมติ ย้ายขณะเสีย';
+    const handle = await register(fullName);
+
+    const [died, moved] = await Promise.all([
+      confirmDeath(handle),
+      post(person(handle, '/relocation'), UNIT_A, {
+        dwelling: { houseNumber: '32', villageCode: VILLAGE },
+        effectiveDate: '2026-12-16',
+      }),
+    ]);
+
+    const page = await pageOf(await handleFor(fullName, DHO), DHO);
+    expect([died.status, moved.status]).not.toContain(503);
+    if (page.vitalStatus === 'deceased') expect(page.dwelling).toBeNull();
+    else expect([died.status, page.dwelling?.houseNumber]).toEqual([409, '32']);
+  });
+});
