@@ -21,6 +21,7 @@ import {
   type DwellingView,
   type RegistrationOptions,
 } from './people-queries';
+import { savedState } from './saved-state';
 
 /**
  * A Dwelling Correction (#17; #1 story 105; ADR-0004): the record of one house was
@@ -112,7 +113,10 @@ function PersonsCorrection({
       // Replace the form in history, so going back never offers the same correction again.
       void navigate(`/person#${personHandle}`, {
         replace: true,
-        state: { correctedFor: dwelling.residents.length + dwelling.othersCount },
+        state: savedState({
+          kind: 'dwellingCorrected',
+          residents: dwelling.residents.length + dwelling.othersCount,
+        }),
       });
     },
   });

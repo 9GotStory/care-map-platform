@@ -37,4 +37,8 @@ export const HUB = {
   primaryCaregiverHistory: [],
   noCaregiverHistory: [],
   noDeviceHistory: [],
+  vitalStatusRecord: null,
+  canCorrectDeath: false,
+  deathCorrection: null,
+  endingEnrollments: [],
 };

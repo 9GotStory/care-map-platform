@@ -128,6 +128,8 @@ export const deathRoutes = new Hono<AppEnv>()
             serviceUnitId,
             name,
           })),
+          // With the Care Responsibility ended, only the office still reaches the Person (ADR-0009).
+          endsYourAccess: c.var.organizationScope.kind === 'service-units',
         },
         seen: await factsSeen(facts),
       });

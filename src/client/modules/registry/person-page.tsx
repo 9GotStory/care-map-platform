@@ -5,7 +5,6 @@ import { DataQualityTag } from '@/components/shell/data-quality-tag';
 import { PageReadState } from '@/components/shell/page-read-state';
 import { pageTitleClass, smallLinkClass } from '@/components/shell/page-style';
 import { ReviewFlags } from '@/components/shell/review-flags';
-import { SavedNotice } from '@/components/shell/saved-notice';
 import { failureCode } from '@/lib/failure-code';
 import { wayBackOf } from '@/lib/way-back';
 import { usePageRead } from '@/lib/use-page-read';
@@ -24,7 +23,6 @@ import {
   PERSON_SECTION_LABEL,
   REGISTRATION_STATUS_LABEL,
   SEX_LABEL,
-  VITAL_STATUS_LABEL,
 } from './people-labels';
 import { LocationText } from '@/components/shell/location-text';
 import { AdlHistory, MembershipsSection } from './adl-sections';
@@ -37,6 +35,12 @@ import { FactStamp, Missing, Section } from './person-section';
 import { stampText } from './stamp-text';
 import { ResponsibleUnitText } from './responsible-unit-text';
 import { ResponsibleUnitsSection } from './responsible-units-section';
+import { EndingEnrollments } from './ending-enrollments';
+import { RecordClosed, useRecordClosed } from './record-closed';
+import { SavedMessage } from './saved-message';
+import { savedIn, type Saved } from './saved-state';
+import { RestoreChecklist } from './restore-checklist';
+import { VitalStatusLines } from './vital-status-lines';
 import { OpenItems } from './open-items';
 import { personQueryOptions, type PersonView } from './people-queries';
 
@@ -54,7 +58,7 @@ export function PersonPage() {
   const navigate = useNavigate();
   const handle = location.hash.slice(1);
   // Said once: the saved message is not kept in history, so a reload never repeats it.
-  const [saved] = useState<Saved | null>(() => savedOf(location.state));
+  const [saved] = useState<Saved | null>(() => savedIn(location.state));
   useEffect(() => {
     if (saved) void navigate({ hash: location.hash }, { replace: true, state: null });
   }, [saved, navigate, location.hash]);
@@ -73,33 +77,11 @@ export function PersonPage() {
   if (read.status !== 'ready' || person.data === undefined) {
     return <PageReadState read={read} title="โหลดหน้าบุคคลไม่สำเร็จ" />;
   }
-  return <PersonHub handle={handle} person={person.data} saved={saved} />;
-}
-
-/** What was just saved, as the page that saved it says through navigation state. */
-type Saved =
-  | { kind: 'registered' }
-  | { kind: 'relocated' }
-  | { kind: 'corrected'; residents: number }
-  | { kind: 'assessed' }
-  | { kind: 'caregiverAdded' };
-
-function savedOf(state: unknown): Saved | null {
-  const said = state as {
-    registered?: boolean;
-    relocated?: boolean;
-    correctedFor?: number;
-    assessed?: boolean;
-    caregiverAdded?: boolean;
-  } | null;
-  if (said?.registered === true) return { kind: 'registered' };
-  if (said?.relocated === true) return { kind: 'relocated' };
-  if (said?.assessed === true) return { kind: 'assessed' };
-  if (said?.caregiverAdded === true) return { kind: 'caregiverAdded' };
-  if (typeof said?.correctedFor === 'number') {
-    return { kind: 'corrected', residents: said.correctedFor };
-  }
-  return null;
+  return (
+    <RecordClosed value={person.data.vitalStatus === 'deceased'}>
+      <PersonHub handle={handle} person={person.data} saved={saved} />
+    </RecordClosed>
+  );
 }
 
 function PersonHub({
@@ -112,6 +94,7 @@ function PersonHub({
   saved: Saved | null;
 }) {
   const wayBack = wayBackOf(useLocation().state) ?? { path: '/people', label: 'คนในความดูแล' };
+  const deceased = useRecordClosed();
   const moduleSections = usePersonPageSections();
   // A member's ended number is in the Care Network's history, where the number was.
   const endedOwnNumbers = (person.contactNumberHistory ?? []).filter(
@@ -119,73 +102,38 @@ function PersonHub({
   );
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_288px] lg:items-start">
-      <header className="space-y-2">
-        <Link to={wayBack.path} className={smallLinkClass}>
-          ‹ {wayBack.label}
-        </Link>
-        {saved && (
-          <SavedNotice>
-            {saved.kind === 'registered' ? (
-              <>
-                <strong>ลงทะเบียนแล้ว</strong>
-                <span className="text-sm">เพิ่มข้อมูลส่วนที่เหลือได้จากหน้านี้</span>
-              </>
-            ) : saved.kind === 'assessed' ? (
-              <>
-                <strong>บันทึกการประเมิน ADL แล้ว</strong>
-                <span className="text-sm tabular-nums">
-                  {person.adl.state === 'assessed'
-                    ? `ระดับภาวะพึ่งพิงตอนนี้: ${DEPENDENCY_LEVEL_LABEL[person.adl.level]}${person.adl.provisional ? ' (เกณฑ์ชั่วคราว)' : ''} ตามการประเมินวันที่ ${thaiDate(person.adl.carriedOutOn)}`
-                    : 'ยังไม่มีผลการประเมินที่ใช้ได้'}
-                </span>
-              </>
-            ) : saved.kind === 'caregiverAdded' ? (
-              <strong>เพิ่มผู้ดูแลแล้ว</strong>
-            ) : saved.kind === 'corrected' ? (
-              <>
-                <strong>แก้ไขข้อมูลหลังคาเรือนแล้ว</strong>
-                <span className="text-sm tabular-nums">
-                  มีผลกับทุกคนที่อยู่บ้านหลังนี้ {saved.residents} คน
-                </span>
-              </>
+      <div className="space-y-4">
+        <header className="space-y-2">
+          <Link to={wayBack.path} className={smallLinkClass}>
+            ‹ {wayBack.label}
+          </Link>
+          {saved && <SavedMessage saved={saved} person={person} />}
+          <h1 className={pageTitleClass}>{person.fullName}</h1>
+          <p className="tabular-nums">
+            <AgeText age={person.age} source={person.recordedAge?.source} explained /> ·{' '}
+            {person.sex === 'unknown' ? (
+              <DataQualityTag>ไม่ทราบเพศ</DataQualityTag>
             ) : (
-              <>
-                <strong>ย้ายที่พักอาศัยแล้ว</strong>
-                <span className="text-sm">
-                  {person.responsibleUnit.kind === 'unit' ? (
-                    `หน่วยบริการหลักที่รับผิดชอบยังเป็น ${person.responsibleUnit.name} ถ้าหน่วยอื่นควรดูแลต่อ ให้ขอโอนความรับผิดชอบผ่าน สสอ.`
-                  ) : (
-                    <>
-                      <ResponsibleUnitText unit={person.responsibleUnit} /> สสอ. เป็นผู้กำหนดหน่วย
-                    </>
-                  )}
-                </span>
-              </>
+              SEX_LABEL[person.sex]
             )}
-          </SavedNotice>
+          </p>
+          {!deceased && (
+            <p>
+              <span className="text-mute">หน่วยบริการหลักที่รับผิดชอบ: </span>
+              <ResponsibleUnitText unit={person.responsibleUnit} />
+            </p>
+          )}
+          <p>สถานะการขึ้นทะเบียน: {REGISTRATION_STATUS_LABEL[person.registrationStatus]}</p>
+          <VitalStatusLines handle={handle} person={person} />
+        </header>
+        {/* What follows a death or its correction comes before anything else, on a phone too (#21). */}
+        {deceased && person.canCorrectDeath && (
+          <EndingEnrollments endings={person.endingEnrollments} />
         )}
-        <h1 className={pageTitleClass}>{person.fullName}</h1>
-        <p className="tabular-nums">
-          <AgeText age={person.age} source={person.recordedAge?.source} explained /> ·{' '}
-          {person.sex === 'unknown' ? (
-            <DataQualityTag>ไม่ทราบเพศ</DataQualityTag>
-          ) : (
-            SEX_LABEL[person.sex]
-          )}
-        </p>
-        <p>
-          <span className="text-mute">หน่วยบริการหลักที่รับผิดชอบ: </span>
-          <ResponsibleUnitText unit={person.responsibleUnit} />
-        </p>
-        <p className="flex flex-wrap gap-x-6 gap-y-1">
-          <span>สถานะการขึ้นทะเบียน: {REGISTRATION_STATUS_LABEL[person.registrationStatus]}</span>
-          {person.vitalStatus === 'unknown' ? (
-            <DataQualityTag>ไม่ทราบสถานะการมีชีวิต</DataQualityTag>
-          ) : (
-            <span>สถานะการมีชีวิต: {VITAL_STATUS_LABEL[person.vitalStatus]}</span>
-          )}
-        </p>
-      </header>
+        {person.deathCorrection && !deceased && (
+          <RestoreChecklist handle={handle} checklist={person.deathCorrection.checklist} />
+        )}
+      </div>
 
       <div className="space-y-3 empty:hidden lg:col-start-2 lg:row-span-2 lg:row-start-1">
         <OpenItems items={person.openItems} />
@@ -252,6 +200,8 @@ function PersonHub({
               <LocationText location={person.dwelling.location} />
               <ReviewFlags reviews={person.dwelling.dataQualityReviews} />
             </p>
+          ) : deceased ? (
+            <p className="text-mute">ไม่มีที่อยู่ปัจจุบัน สิ้นสุดเมื่อเสียชีวิต</p>
           ) : (
             <Missing>ที่อยู่ยังไม่บันทึก</Missing>
           )}
@@ -268,9 +218,11 @@ function PersonHub({
           title="สุขภาพ"
           state={person.sections.health}
           action={
-            <Link to={`/person/adl-assessment#${handle}`} className={smallLinkClass}>
-              บันทึกการประเมิน ADL ใหม่
-            </Link>
+            !deceased && (
+              <Link to={`/person/adl-assessment#${handle}`} className={smallLinkClass}>
+                บันทึกการประเมิน ADL ใหม่
+              </Link>
+            )
           }
         >
           {person.adl.state === 'assessed' ? (

@@ -138,6 +138,7 @@ interface PersonPage {
   fullName: string;
   vitalStatus: string;
   vitalStatusRecord: unknown;
+  canCorrectDeath: boolean;
   responsibleUnit: { kind: string; serviceUnitId?: string };
   memberships: { current: { vulnerabilityGroup: string }[]; earlier: unknown[] };
   dwelling: { houseNumber: string } | null;
@@ -1052,5 +1053,36 @@ describe('a mistaken death is corrected, reopening nothing (#1 story 114; BEH-06
     expect(reasons).toContain('STATUS_FORBIDS');
     expect(reasons).not.toContain('ALREADY_REPORTED');
     expect(reasons).not.toContain('NOTHING_TO_CORRECT');
+  });
+});
+
+describe('what the screens ask the server instead of guessing (#21)', () => {
+  it('says before a death is confirmed whether this reader can still open the Person after it', async () => {
+    const handle = await register('นางสมมติ เปิดได้อีกไหม');
+    const office = await handleFor('นางสมมติ เปิดได้อีกไหม', DHO);
+    const endsAccess = async (one: string, headers: Record<string, string>) =>
+      (
+        (await (await read(person(one, '/death-consequences'), headers)).json()) as {
+          consequences: { endsYourAccess: boolean };
+        }
+      ).consequences.endsYourAccess;
+
+    expect(await endsAccess(handle, UNIT_A)).toBe(true);
+    expect(await endsAccess(office, DHO)).toBe(false);
+  });
+
+  it('says who may correct a death, and names each Module in Thai', async () => {
+    const fullName = 'นางสมมติ ชื่อโมดูล';
+    const handle = await register(fullName);
+    expect((await pageOf(handle)).canCorrectDeath).toBe(false);
+    await confirmDeath(handle);
+    await tick();
+
+    const page = await pageOf(await handleFor(fullName, DHO), DHO);
+
+    expect(page.canCorrectDeath).toBe(true);
+    expect(page.endingEnrollments).toContainEqual(
+      expect.objectContaining({ moduleId: 'flood', moduleName: 'น้ำท่วม', state: 'waiting' }),
+    );
   });
 });

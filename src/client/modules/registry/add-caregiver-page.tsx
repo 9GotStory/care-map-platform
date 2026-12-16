@@ -25,7 +25,7 @@ import {
   type CaregiverRole,
 } from '@shared/schemas/care-network';
 import { Choice } from './choice';
-import { CannotOpen } from './cannot-open';
+import { CannotOpen, RecordIsClosed } from './cannot-open';
 import { CAREGIVER_ROLE_LABEL } from '@/lib/person-labels';
 import { CARE_NETWORK_REFUSAL } from './people-labels';
 import {
@@ -35,6 +35,7 @@ import {
   type PersonView,
 } from './people-queries';
 import { NOT_CHOSEN } from './registration-draft';
+import { savedState } from './saved-state';
 
 const FIELD_LABEL = { name: 'ชื่อผู้ดูแล', role: 'บทบาท', from: 'ดูแลตั้งแต่วันที่' } as const;
 type CaregiverField = keyof typeof FIELD_LABEL;
@@ -107,6 +108,8 @@ export function AddCaregiverPage() {
       </div>
       {read.status !== 'ready' || person.data === undefined ? (
         <PageReadState read={read} title="โหลดหน้าบุคคลไม่สำเร็จ" />
+      ) : person.data.vitalStatus === 'deceased' ? (
+        <RecordIsClosed />
       ) : (
         <CaregiverForm handle={handle} person={person.data} />
       )}
@@ -133,7 +136,11 @@ function CaregiverForm({ handle, person }: { handle: string; person: PersonView 
     handle,
     (caregiver: AddCaregiver) => addCaregiver(handle, caregiver),
     // Replace the form in history, so going back never offers the same Caregiver again.
-    () => void navigate(`/person#${handle}`, { replace: true, state: { caregiverAdded: true } }),
+    () =>
+      void navigate(`/person#${handle}`, {
+        replace: true,
+        state: savedState({ kind: 'caregiverAdded' }),
+      }),
   );
   const checked = caregiverOf(draft, today);
   const problems = attempts > 0 && 'problems' in checked ? checked.problems : [];

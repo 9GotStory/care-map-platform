@@ -32,7 +32,11 @@ export function ResponsibleUnitsSection({
     <Section title="หน่วยรับผิดชอบ" state={person.sections.responsible_units}>
       <p>
         <span className="text-mute">หน่วยบริการหลักที่รับผิดชอบ: </span>
-        <ResponsibleUnitText unit={person.responsibleUnit} />
+        {person.vitalStatus === 'deceased' ? (
+          <span>ไม่มีหน่วยรับผิดชอบ</span>
+        ) : (
+          <ResponsibleUnitText unit={person.responsibleUnit} />
+        )}
       </p>{' '}
       {current && (
         <p className="text-sm text-pretty break-words text-mute tabular-nums">

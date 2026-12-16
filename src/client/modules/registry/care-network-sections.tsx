@@ -10,6 +10,7 @@ import { thaiDate } from '@/lib/thai-date';
 import { CARE_NETWORK_NAME_MAX_LENGTH } from '@shared/schemas/care-network';
 import { AddNumber, NumberLine } from './contact-numbers';
 import { DatedAction } from './dated-action';
+import { useRecordClosed } from './record-closed';
 import { CARE_NETWORK_REFUSAL } from './people-labels';
 import {
   addHealthVolunteer,
@@ -37,6 +38,7 @@ const actionRowClass = 'flex flex-wrap items-center gap-x-4';
  */
 export function CareNetworkSection({ handle, person }: { handle: string; person: PersonView }) {
   const { caregiver } = person;
+  const closed = useRecordClosed();
   const caregiversId = useId();
   const volunteersId = useId();
   const primary = person.caregivers.find((member) => member.primary);
@@ -104,9 +106,11 @@ export function CareNetworkSection({ handle, person }: { handle: string; person:
           </ul>
         )}
         <div className={actionRowClass}>
-          <Link to={`/person/caregiver#${handle}`} className={smallLinkClass}>
-            เพิ่มผู้ดูแล
-          </Link>
+          {!closed && (
+            <Link to={`/person/caregiver#${handle}`} className={smallLinkClass}>
+              เพิ่มผู้ดูแล
+            </Link>
+          )}
           {caregiver.state === 'not_recorded' && (
             <DatedAction
               handle={handle}

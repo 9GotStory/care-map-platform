@@ -105,8 +105,12 @@ export const SEARCH_REFUSAL: RefusalReasons = {
   FORBIDDEN: 'บัญชีนี้ไม่มีสิทธิ์ค้นหาคนในความดูแล',
 };
 
+/** What a change that a death rules out is told (#21). */
+export const PERSON_DECEASED = 'คนนี้ยืนยันการเสียชีวิตแล้ว จึงบันทึกเพิ่มไม่ได้';
+
 /** Why a Relocation was refused, as the one save-failure message says it. */
 export const RELOCATION_REFUSAL: RefusalReasons = {
+  PERSON_DECEASED,
   FUTURE_DATE: 'วันที่ย้ายต้องไม่เลยวันนี้',
   BEFORE_CURRENT_RESIDENCE: 'วันที่ย้ายต้องไม่ก่อนวันที่เริ่มอยู่บ้านปัจจุบัน',
   ALREADY_LIVES_THERE: 'คนนี้อยู่บ้านหลังนี้อยู่แล้ว',
@@ -119,6 +123,7 @@ export const RELOCATION_REFUSAL: RefusalReasons = {
 
 /** Why a new ADL Assessment was refused, as the one save-failure message says it. */
 export const ADL_RECORD_REFUSAL: RefusalReasons = {
+  PERSON_DECEASED,
   FUTURE_DATE: 'วันที่ประเมินต้องไม่เลยวันนี้',
   CRITERIA_VERSION_UNKNOWN: 'ระบบไม่มีเกณฑ์การประเมินฉบับนี้',
   PERSON_NOT_FOUND: 'เปิดหน้าบุคคลนี้ไม่ได้แล้ว',

@@ -331,17 +331,12 @@ function detailsView(
   };
 }
 
-/** The checklist of the death corrected last, for a reader who may restore what it ended; else null. */
+/** The checklist of the death corrected last, with what it ended; null when none was corrected. */
 async function deathCorrectionView(
   c: Context<AppEnv>,
   personId: string,
   versions: readonly VitalStatusVersion[],
 ) {
-  const { allowed } = authorize(c.var.account, {
-    permissions: REGISTRY_PERMISSIONS,
-    action: DEATH_CORRECTION_ACTIONS.correct,
-  });
-  if (!allowed) return null;
   const corrected = correctedDeath(versions);
   return (
     corrected && {
@@ -458,6 +453,10 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
   const transfer = await pendingTransferRequest(c.env.DB, row.personId);
   const vitalStatuses = await vitalStatusVersions(c.env.DB, row.personId);
   const vitalStatus = vitalStatuses.at(-1);
+  const canCorrectDeath = authorize(c.var.account, {
+    permissions: REGISTRY_PERMISSIONS,
+    action: DEATH_CORRECTION_ACTIONS.correct,
+  }).allowed;
   const names = await displayNamesOf(
     c.env.DB,
     [
@@ -519,17 +518,26 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
             recorded: stamp(vitalStatus),
           }
         : null,
+    // Whether the page offers this reader to correct a death (#21); the server decides again.
+    canCorrectDeath,
     // What a corrected death ended, for the office to restore item by item (#21).
-    deathCorrection: await deathCorrectionView(c, row.personId, vitalStatuses),
+    deathCorrection: canCorrectDeath
+      ? await deathCorrectionView(c, row.personId, vitalStatuses)
+      : null,
     // Which Modules have ended their enrollment since the death, for the office that follows it up (#21).
     endingEnrollments: worksTheQueue
-      ? await lifecycleProgress(c.env.DB, 'end-active-enrollments', {
-          personId: row.personId,
-          // Of the latest death alone: what an earlier one was confirmed for says nothing of it.
-          aggregateVersion: vitalStatuses.findLast(
-            ({ operation }) => operation === 'death_confirmation',
-          )?.version,
-        })
+      ? (
+          await lifecycleProgress(c.env.DB, 'end-active-enrollments', {
+            personId: row.personId,
+            // Of the latest death alone: what an earlier one was confirmed for says nothing of it.
+            aggregateVersion: vitalStatuses.findLast(
+              ({ operation }) => operation === 'death_confirmation',
+            )?.version,
+          })
+        ).map((progress) => ({
+          ...progress,
+          moduleName: c.var.moduleNames.get(progress.moduleId) ?? progress.moduleId,
+        }))
       : [],
     // Where the Person lived before, and what each Dwelling Correction replaced.
     residenceHistory: {

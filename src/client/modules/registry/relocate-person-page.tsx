@@ -12,7 +12,7 @@ import { thaiCalendarDateAt, thaiDate } from '@/lib/thai-date';
 import { useDocumentTitle } from '@/lib/use-document-title';
 import { usePageRead } from '@/lib/use-page-read';
 import type { Relocation } from '@shared/schemas/person';
-import { CannotOpen } from './cannot-open';
+import { CannotOpen, RecordIsClosed } from './cannot-open';
 import { DwellingPicker } from './dwelling-picker';
 import { RELOCATION_REFUSAL } from './people-labels';
 import {
@@ -31,6 +31,7 @@ import {
   type RelocationDraft,
   type RelocationField,
 } from './relocation-draft';
+import { savedState } from './saved-state';
 
 const fieldId = (field: RelocationField) => `relocate-${field}`;
 
@@ -72,6 +73,8 @@ export function RelocatePersonPage() {
       </div>
       {personRead.status !== 'ready' || person.data === undefined ? (
         <PageReadState read={personRead} title="โหลดหน้าบุคคลไม่สำเร็จ" />
+      ) : person.data.vitalStatus === 'deceased' ? (
+        <RecordIsClosed />
       ) : optionsRead.status !== 'ready' || options.data === undefined ? (
         <PageReadState read={optionsRead} title="โหลดแบบฟอร์มย้ายที่พักอาศัยไม่สำเร็จ" />
       ) : (
@@ -105,12 +108,16 @@ function RelocationForm({
       await queryClient.invalidateQueries({ queryKey: PEOPLE_KEY });
       await queryClient.invalidateQueries({ queryKey: DWELLINGS_KEY });
       // Replace the form in history, so going back never offers the same move again.
-      void navigate(`/person#${handle}`, { replace: true, state: { relocated: true } });
+      void navigate(`/person#${handle}`, {
+        replace: true,
+        state: savedState({ kind: 'relocated' }),
+      });
     },
   });
   const checked = relocationOf(draft, {
     today,
     residenceFrom: person.dwelling?.residenceFrom,
+    lastResidenceTo: person.dwelling ? undefined : person.residenceHistory.earlier[0]?.to,
   });
   const problems = attempts > 0 && 'problems' in checked ? checked.problems : [];
   const errorOf = (field: RelocationField) =>

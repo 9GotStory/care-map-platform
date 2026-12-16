@@ -30,7 +30,7 @@ import {
   type AdlDraft,
   type AdlField,
 } from './adl-draft';
-import { CannotOpen } from './cannot-open';
+import { CannotOpen, RecordIsClosed } from './cannot-open';
 import { ADL_DATA_SOURCE_LABEL, ADL_RECORD_REFUSAL, DEPENDENCY_LEVEL_LABEL } from './people-labels';
 import {
   PEOPLE_KEY,
@@ -38,6 +38,7 @@ import {
   recordAdlAssessment,
   type PersonView,
 } from './people-queries';
+import { savedState } from './saved-state';
 
 const fieldId = (field: AdlField) => `adl-${field}`;
 
@@ -76,6 +77,8 @@ export function RecordAdlPage() {
       </div>
       {read.status !== 'ready' || person.data === undefined ? (
         <PageReadState read={read} title="โหลดหน้าบุคคลไม่สำเร็จ" />
+      ) : person.data.vitalStatus === 'deceased' ? (
+        <RecordIsClosed />
       ) : (
         <AdlForm handle={handle} person={person.data} />
       )}
@@ -97,7 +100,10 @@ function AdlForm({ handle, person }: { handle: string; person: PersonView }) {
       await queryClient.invalidateQueries({ queryKey: personQueryOptions(handle).queryKey });
       await queryClient.invalidateQueries({ queryKey: PEOPLE_KEY });
       // Replace the form in history, so going back never offers the same assessment again.
-      void navigate(`/person#${handle}`, { replace: true, state: { assessed: true } });
+      void navigate(`/person#${handle}`, {
+        replace: true,
+        state: savedState({ kind: 'assessed' }),
+      });
     },
   });
   const checked = adlAssessmentOf(draft, today);

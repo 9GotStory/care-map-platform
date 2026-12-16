@@ -16,6 +16,7 @@ import { markAdlInError, usePersonReread, type PersonView } from './people-queri
 import { History } from '@/components/shell/history';
 import { PastPeriod } from './person-history';
 import { FactStamp, Missing, Section } from './person-section';
+import { useRecordClosed } from './record-closed';
 import { stampText } from './stamp-text';
 
 /**
@@ -24,10 +25,11 @@ import { stampText } from './stamp-text';
  */
 export function MembershipsSection({ person }: { person: PersonView }) {
   const { memberships } = person;
+  const closed = useRecordClosed();
   const known = person.sections.memberships.parts.every(({ state }) => state === 'recorded');
   return (
     <Section title="กลุ่มเปราะบาง" state={person.sections.memberships}>
-      {!known ? (
+      {!known && !closed ? (
         // Bed-bound and Home-bound follow the ADL result: without one, "none" would be a guess.
         <Missing>ยังบอกไม่ได้ จนกว่าจะมีผลประเมิน ADL</Missing>
       ) : memberships.current.length === 0 ? (
@@ -74,6 +76,7 @@ export function AdlHistory({
   handle: string;
   history: PersonView['adlHistory'];
 }) {
+  const closed = useRecordClosed();
   // One mark at a time, so nothing typed into another is lost.
   const [marking, setMarking] = useState<string | null>(null);
   const [marked, setMarked] = useState(false);
@@ -84,9 +87,11 @@ export function AdlHistory({
         <SavedNotice>
           <strong>บันทึกว่าการประเมินผิดพลาดแล้ว</strong>
           <span className="text-sm">การประเมินนั้นไม่นับแล้ว</span>
-          <Link to={`/person/adl-assessment#${handle}`} className={smallLinkClass}>
-            บันทึกการประเมิน ADL ใหม่
-          </Link>
+          {!closed && (
+            <Link to={`/person/adl-assessment#${handle}`} className={smallLinkClass}>
+              บันทึกการประเมิน ADL ใหม่
+            </Link>
+          )}
         </SavedNotice>
       )}
       <History label="ประวัติการประเมิน ADL" count={history.length}>
@@ -181,6 +186,7 @@ function MarkInErrorForm({
   assessment: string;
   onDone: (saved: boolean) => void;
 }) {
+  const closed = useRecordClosed();
   const reread = usePersonReread(handle);
   const [reason, setReason] = useState('');
   const [tried, setTried] = useState(false);
@@ -213,7 +219,10 @@ function MarkInErrorForm({
         )}
       </Field>
       <p className="text-sm text-pretty text-mute">
-        การประเมินนี้จะไม่นับอีก ระดับภาวะพึ่งพิงและกลุ่มเปราะบางจะตามการประเมินครั้งก่อน
+        การประเมินนี้จะไม่นับอีก{' '}
+        {closed
+          ? 'ระดับภาวะพึ่งพิงจะตามการประเมินครั้งก่อน กลุ่มเปราะบางไม่เปลี่ยน'
+          : 'ระดับภาวะพึ่งพิงและกลุ่มเปราะบางจะตามการประเมินครั้งก่อน'}
       </p>
       {mark.isError && <SaveFailure failure={mark.error} reasons={ADL_MARK_REFUSAL} />}
       <div className="flex flex-wrap items-center gap-4 max-sm:flex-col max-sm:items-stretch">

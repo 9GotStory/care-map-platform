@@ -60,6 +60,7 @@ import {
 } from './registration-draft';
 import { EMPTY_SEARCH, filledFrom, searchedSoFar, type SearchDraft } from './search-draft';
 import { SearchStep } from './search-step';
+import { savedState } from './saved-state';
 
 const BIRTH_PRECISIONS: readonly { value: BirthPrecision; label: string }[] = [
   { value: 'date', label: 'วันเดือนปี' },
@@ -125,7 +126,7 @@ export function RegisterPersonPage() {
       registerPerson(registration),
     // Replace the form in history, so going back never offers a second registration.
     onSuccess: ({ handle }) =>
-      navigate(`/person#${handle}`, { replace: true, state: { registered: true } }),
+      navigate(`/person#${handle}`, { replace: true, state: savedState({ kind: 'registered' }) }),
     // Kept while registering anyway, so the button pressed stays under the keyboard.
     // Someone else typed meanwhile was not compared, so the answer is not shown as theirs.
     onError: (failure, { compared }) =>

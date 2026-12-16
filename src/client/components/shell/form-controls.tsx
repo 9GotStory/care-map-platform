@@ -24,6 +24,12 @@ export const pm25PrimaryButtonClass = `${buttonClass} border border-transparent 
 
 export const secondaryButtonClass = `${buttonClass} border border-ctl bg-card text-ink enabled:hover:bg-soft`;
 
+/**
+ * An irreversible action (DESIGN.md, Buttons): outlined in ink, never filled at rest and never
+ * red; it fills with ink on hover or focus.
+ */
+export const irreversibleButtonClass = `${buttonClass} border-[1.5px] border-ink bg-card text-ink enabled:hover:bg-ink enabled:hover:text-white enabled:focus-visible:bg-ink enabled:focus-visible:text-white`;
+
 /** A checkbox; its tick takes the Module's cover colour from an `accent-` class beside this. */
 export const checkboxClass =
   'size-5 shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flood disabled:cursor-not-allowed';

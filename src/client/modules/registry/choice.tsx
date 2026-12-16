@@ -19,7 +19,8 @@ export function Choice<T extends string>({
   legend: string;
   name: string;
   value: T | '';
-  options: readonly { value: T; label: string }[];
+  /** A `hint` says what choosing it does; options with one stand under each other. */
+  options: readonly { value: T; label: string; hint?: string }[];
   error?: string;
   onChange: (value: T) => void;
 }) {
@@ -27,7 +28,11 @@ export function Choice<T extends string>({
   return (
     <fieldset id={id} aria-describedby={control['aria-describedby']} className="space-y-1">
       <legend className="mb-1 text-sm text-mute">{legend}</legend>
-      <div className="flex flex-wrap gap-2">
+      <div
+        className={
+          options.some(({ hint }) => hint) ? 'flex max-w-md flex-col gap-2' : 'flex flex-wrap gap-2'
+        }
+      >
         {options.map((option) => (
           <label
             key={option.value}
@@ -44,7 +49,16 @@ export function Choice<T extends string>({
               onChange={() => onChange(option.value)}
               className="size-4 accent-registry"
             />
-            {option.label}
+            {option.hint ? (
+              <span className="py-2">
+                {option.label}{' '}
+                <span className="block text-sm font-normal text-pretty text-mute">
+                  {option.hint}
+                </span>
+              </span>
+            ) : (
+              option.label
+            )}
           </label>
         ))}
       </div>
