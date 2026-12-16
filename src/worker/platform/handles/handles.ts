@@ -22,6 +22,7 @@ export type HandleKind =
   | 'care-network-member'
   | 'device-dependency'
   | 'contact-number'
+  | 'monitoring-enrollment'
   | 'work-item'
   | 'possible-duplicates';
 

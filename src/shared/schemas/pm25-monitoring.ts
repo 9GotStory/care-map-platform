@@ -15,8 +15,15 @@ export type Enroll = z.infer<typeof enrollSchema>;
 
 export const MAX_END_REASON_LENGTH = 500;
 
-/** Ending it, with the reason it is kept under (Spec #3 story 60). */
+/**
+ * Ending it, with the reason it is kept under (Spec #3 story 60). It names the enrollment the
+ * page showed, so a page left open never ends a later one.
+ */
 export const endMonitoringSchema = z
-  .object({ reason: z.string().trim().min(1).max(MAX_END_REASON_LENGTH), effectiveDate })
+  .object({
+    enrollment: z.string().min(1).max(512),
+    reason: z.string().trim().min(1).max(MAX_END_REASON_LENGTH),
+    effectiveDate,
+  })
   .strict();
 export type EndMonitoring = z.infer<typeof endMonitoringSchema>;

@@ -15,6 +15,11 @@ export interface Refusal {
   target?: string;
   /** What the caller needs to put it right, answered with the refusal and never audited. */
   details?: JSONValue;
+  /**
+   * What the Audit Log holds in place of the code, when the code would tell a reader of the log
+   * something of the target's health (BEH-050).
+   */
+  auditedAs?: string;
 }
 
 /** Every refused request is recorded with its code as the reason (BEH-006), then answered. */
@@ -23,7 +28,7 @@ export async function refuse(c: Context<AppEnv>, action: AuditedAction, refusal:
     ...action,
     outcome: 'refused',
     targetReference: refusal.target,
-    reason: refusal.code,
+    reason: refusal.auditedAs ?? refusal.code,
   });
   return c.json(errorBody(refusal.code, refusal.message, refusal.details), refusal.status);
 }

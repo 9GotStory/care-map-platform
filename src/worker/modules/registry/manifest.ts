@@ -81,12 +81,13 @@ export const registryModule: BackendModuleManifest = {
   scheduledJobs: [],
   processingDeclaration: {
     // A draft until the Purpose and Legal Basis Review (OI-08, OI-09); Synthetic Data only.
-    version: 'registry-draft-2',
+    version: 'registry-draft-3',
     purpose: 'ระบุและติดตามดูแลกลุ่มเปราะบางในอำเภอ',
     legalBasis: { pending: 'OI-08, OI-09' },
     requiredData: [],
-    // Flood reads people through the Public Contract (Product Owner, 2026-12-14, #24, #27).
-    recipients: ['โมดูลน้ำท่วม'],
+    // Both read people through the Public Contract: Flood (Product Owner, 2026-12-14, #24, #27)
+    // and PM2.5, for Individual Monitoring (#44).
+    recipients: ['โมดูลน้ำท่วม', 'โมดูลฝุ่น PM2.5'],
     retention: { pending: 'OI-12' },
   },
 };

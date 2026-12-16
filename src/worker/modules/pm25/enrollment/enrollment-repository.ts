@@ -1,11 +1,4 @@
-/** When an enrollment began or ended: its Effective Time, its entry time, and for whom it was recorded. */
-export interface EnrollmentMoment {
-  effectiveAt: string;
-  enteredAt: string;
-  enteredBy: string;
-  /** None when the District Health Office recorded it. */
-  serviceUnitId: string | null;
-}
+import type { RecordedMoment } from '../../../platform/accounts/recorded-stamp';
 
 /** A Person under Individual Monitoring (GLOSSARY), now or before. */
 export interface Enrollment {
@@ -13,9 +6,9 @@ export interface Enrollment {
   criteriaVersion: string;
   /** The device entry cited as the confirmed health reason; what it says stays in the registry. */
   reasonEntryId: string;
-  started: EnrollmentMoment;
+  started: RecordedMoment;
   /** When and why it ended; null while the Module follows the Person. */
-  ended: (EnrollmentMoment & { reason: string }) | null;
+  ended: (RecordedMoment & { reason: string }) | null;
 }
 
 /** The only kind of registry fact the criteria declared so far accept. */

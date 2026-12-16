@@ -2,6 +2,7 @@ import { zValidator } from '@hono/zod-validator';
 import { PM25_MODULE } from '@shared/modules/pm25';
 import { endMonitoringSchema, enrollSchema } from '@shared/schemas/pm25-monitoring';
 import { Hono, type Context } from 'hono';
+import type { RecordedMoment } from '../../../platform/accounts/recorded-stamp';
 import { recordingUnit } from '../../../platform/accounts/recording-unit';
 import type { AuditedAction } from '../../../platform/audit/audit-log';
 import type { ProtectedField } from '../../../platform/authorization/authorization';
@@ -12,7 +13,7 @@ import { effectiveTimeOn, thaiDateOf, todayInThailand } from '../../../platform/
 import { commitChange } from '../../../platform/transactions';
 import type { DeclaredCriteria } from '../criteria/criteria';
 import { MONITORING_ACTIONS, PM25_PERMISSIONS } from '../permissions';
-import { endStatement, enrollStatement, type EnrollmentMoment } from './enrollment-repository';
+import { endStatement, enrollStatement } from './enrollment-repository';
 import { monitoringView } from './monitoring-view';
 import {
   personMonitoring,
@@ -36,10 +37,17 @@ const PERSON_NOT_FOUND = {
   status: 404,
 } as const satisfies Refusal;
 
+/**
+ * What the Audit Log holds when the Person themselves is why: never whether they died, left or
+ * rely on no accepted device, which those who read the log may not be allowed to know (BEH-050).
+ */
+const NOT_ENROLLABLE = 'NOT_ENROLLABLE';
+
 const REASON_NOT_ACCEPTED: Refusal = {
   code: 'REASON_NOT_ACCEPTED',
   message: 'The criteria in force do not accept this reason',
   status: 422,
+  auditedAs: NOT_ENROLLABLE,
 };
 
 const ALREADY_ENROLLED = {
@@ -55,11 +63,13 @@ const CLOSED: Record<Extract<EnrollingStanding, { open: false }>['because'], Ref
     code: 'PERSON_NOT_ACTIVE',
     message: 'Only an Active Person is enrolled',
     status: 409,
+    auditedAs: NOT_ENROLLABLE,
   },
   person_deceased: {
     code: 'PERSON_DECEASED',
     message: 'A Deceased Person is not enrolled',
     status: 409,
+    auditedAs: NOT_ENROLLABLE,
   },
   no_approved_criteria: {
     code: 'NO_APPROVED_CRITERIA',
@@ -75,6 +85,12 @@ const FUTURE_DATE: Refusal = {
   status: 422,
 };
 
+const BEFORE_REASON: Refusal = {
+  code: 'BEFORE_REASON',
+  message: 'It begins on or after the day the cited reason did',
+  status: 422,
+};
+
 const BEFORE_LAST_END: Refusal = {
   code: 'BEFORE_LAST_END',
   message: 'It begins on or after the day the last one ended',
@@ -87,38 +103,50 @@ const BEFORE_START: Refusal = {
   status: 422,
 };
 
-const NOT_ENROLLED = {
-  code: 'NOT_ENROLLED',
-  message: 'The Person is not under Individual Monitoring',
+const ENROLLMENT_NOT_FOUND: Refusal = {
+  code: 'ENROLLMENT_NOT_FOUND',
+  message: 'No such enrollment of this Person',
+  status: 404,
+};
+
+const ALREADY_ENDED = {
+  code: 'ALREADY_ENDED',
+  message: 'This enrollment was already ended',
   status: 409,
 } as const satisfies Refusal;
 
 /**
  * When something happened on the day stated, or today, and for whom this account records it:
- * never after today, nor before `notBefore`, what it follows.
+ * never after today, nor before anything it follows.
  */
 function momentOf(
   c: Context<AppEnv>,
   { responsibleUnit }: PersonMonitoring,
   statedDate: string | undefined,
-  notBefore: { instant: string | undefined; refusal: Refusal },
-): EnrollmentMoment | { refusal: Refusal } {
+  follows: readonly { instant: string; refusal: Refusal }[],
+): RecordedMoment | { refusal: Refusal } {
   const now = c.var.now();
   const today = todayInThailand(now);
   const date = statedDate ?? today;
   if (date > today) return { refusal: FUTURE_DATE };
-  if (notBefore.instant !== undefined && date < thaiDateOf(notBefore.instant)) {
-    return { refusal: notBefore.refusal };
-  }
+  const broken = follows.find(({ instant }) => date < thaiDateOf(instant));
+  if (broken) return { refusal: broken.refusal };
+  const latest = follows
+    .map(({ instant }) => instant)
+    .sort()
+    .at(-1);
   return {
-    effectiveAt: effectiveTimeOn(date, now, notBefore.instant),
+    effectiveAt: effectiveTimeOn(date, now, latest),
     enteredAt: new Date(now).toISOString(),
     enteredBy: c.var.account.userId,
     serviceUnitId: recordingUnit(c.var.account, responsibleUnit),
   };
 }
 
-/** Individual Monitoring of one Person (Spec #3 stories 56–62), started and ended from their page. */
+/**
+ * Individual Monitoring of one Person (Spec #3 stories 56–62), started and ended from their page.
+ * Neither writes a Domain Event: the Spec names none, and no other Module turns on it.
+ */
 export const monitoringRoutes = (criteria: DeclaredCriteria) => {
   /** The Person of the path, in reach, or the refusal that names them to the Audit Log alone. */
   const monitoredPerson = async (
@@ -160,14 +188,12 @@ export const monitoringRoutes = (criteria: DeclaredCriteria) => {
         if (!cited || !criteriaInForce) {
           return refuse(c, ENROLL, { ...REASON_NOT_ACCEPTED, target: personId });
         }
-        const lastEnd = earlier
-          .flatMap(({ ended }) => (ended ? [ended.effectiveAt] : []))
-          .sort()
-          .at(-1);
-        const started = momentOf(c, found.person, effectiveDate, {
-          instant: lastEnd,
-          refusal: BEFORE_LAST_END,
-        });
+        const started = momentOf(c, found.person, effectiveDate, [
+          { instant: cited.since, refusal: BEFORE_REASON },
+          ...earlier.flatMap(({ ended }) =>
+            ended ? [{ instant: ended.effectiveAt, refusal: BEFORE_LAST_END }] : [],
+          ),
+        ]);
         if ('refusal' in started)
           return refuse(c, ENROLL, { ...started.refusal, target: personId });
         await commitChange(c.env.DB, {
@@ -200,20 +226,25 @@ export const monitoringRoutes = (criteria: DeclaredCriteria) => {
       async (c) => {
         const found = await monitoredPerson(c);
         if ('refusal' in found) return refuse(c, END, found.refusal);
-        const { personId, current } = found.person;
-        if (!current) return refuse(c, END, { ...NOT_ENROLLED, target: personId });
-        const { reason, effectiveDate } = c.req.valid('json');
-        const ended = momentOf(c, found.person, effectiveDate, {
-          instant: current.started.effectiveAt,
-          refusal: BEFORE_START,
-        });
+        const { personId, current, earlier } = found.person;
+        const { enrollment, reason, effectiveDate } = c.req.valid('json');
+        const enrollmentId = await c.var.handles.resolve('monitoring-enrollment', enrollment);
+        if (earlier.some((each) => each.enrollmentId === enrollmentId)) {
+          return refuse(c, END, { ...ALREADY_ENDED, target: personId });
+        }
+        if (current?.enrollmentId !== enrollmentId || !current) {
+          return refuse(c, END, { ...ENROLLMENT_NOT_FOUND, target: personId });
+        }
+        const ended = momentOf(c, found.person, effectiveDate, [
+          { instant: current.started.effectiveAt, refusal: BEFORE_START },
+        ]);
         if ('refusal' in ended) return refuse(c, END, { ...ended.refusal, target: personId });
         await commitChange(c.env.DB, {
           changes: [endStatement(c.env.DB, current.enrollmentId, { ...ended, reason })],
           audit: c.var.audit,
           // The reason stays in the Module: it is free text, and may say something of health.
           entry: { ...END, outcome: 'granted', targetReference: personId },
-          refusals: [{ matches: /the PM2\.5 enrollment was already ended/, ...NOT_ENROLLED }],
+          refusals: [{ matches: /the PM2\.5 enrollment was already ended/, ...ALREADY_ENDED }],
         });
         return c.json({ ended: true as const });
       },

@@ -46,7 +46,7 @@ VALUES ('0b9f6a2e-0000-4000-8000-00000000d001', 'delivery_reviewer');
 -- registry is Activated by the local developer, as on the Modules screen.
 INSERT OR IGNORE INTO platform_module_status_change (module_id, sequence, from_status, to_status,
   processing_declaration_version, review_references, reason, approved_by, changed_at)
-VALUES ('registry', 1, 'not_activated', 'activated', 'registry-draft-2',
+VALUES ('registry', 1, 'not_activated', 'activated', 'registry-draft-3',
   '["REVIEW-SYN-LOCAL-001","SECURITY-SYN-LOCAL-001"]', 'เปิดใช้สำหรับการพัฒนาในเครื่อง (ข้อมูลสมมติ)',
   '0b9f6a2e-0000-4000-8000-00000000d001', '2026-12-10T00:00:00.000Z');
 -- The PM2.5 Module too (#41), which reads only the mock air-quality provider.

@@ -213,11 +213,11 @@ describe('Module Activation Status', () => {
       status: 'not_activated',
       // What the approver approves, with what still awaits review marked as pending.
       processingDeclaration: {
-        version: 'registry-draft-2',
+        version: 'registry-draft-3',
         purpose: 'ระบุและติดตามดูแลกลุ่มเปราะบางในอำเภอ',
         legalBasis: { pending: 'OI-08, OI-09' },
         requiredData: [],
-        recipients: ['โมดูลน้ำท่วม'],
+        recipients: ['โมดูลน้ำท่วม', 'โมดูลฝุ่น PM2.5'],
         retention: { pending: 'OI-12' },
       },
       history: [],

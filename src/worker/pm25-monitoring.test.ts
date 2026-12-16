@@ -128,9 +128,20 @@ function careMap({
     },
     enroll: (handle: string, body: unknown, headers: Headers = UNIT_A) =>
       send(monitoring(handle), headers, body),
-    end: (handle: string, body: unknown, headers: Headers = UNIT_A) =>
-      send(`${monitoring(handle)}/end`, headers, body),
+    /** Ends the enrolment the section shows now, unless the body names another. */
+    end: async (handle: string, body: object, headers: Headers = UNIT_A) =>
+      send(`${monitoring(handle)}/end`, headers, {
+        enrollment: await currentEnrollment(handle, headers),
+        ...body,
+      }),
   };
+}
+
+/** The enrolment a page opened now would end; made up where there is none to see. */
+async function currentEnrollment(handle: string, headers: Headers): Promise<string> {
+  const response = await careMap().read(handle, headers);
+  if (response.status !== 200) return 'made-up';
+  return (await response.json<Section>()).enrollment?.handle ?? 'made-up';
 }
 
 interface Section {
@@ -138,7 +149,7 @@ interface Section {
   criteria: { version: string; synthetic: boolean; statement: string } | null;
   eligibility: { state: string; reasons?: { handle: string; device: string; since: string }[] };
   enrolling: { open: boolean; because?: string };
-  enrollment: Record<string, unknown> | null;
+  enrollment: ({ handle: string } & Record<string, unknown>) | null;
   earlier: Record<string, unknown>[];
 }
 
@@ -238,6 +249,7 @@ describe('enrolling a Person in Individual Monitoring (Spec #3 stories 56, 59 an
     expect(response.status).toBe(201);
     const after = await careMap().section(handle);
     expect(after.enrollment).toEqual({
+      handle: expect.any(String) as string,
       criteria: { version: 'enrollment-synthetic-1', synthetic: true },
       reason: { device: 'oxygen_cylinder', since: '2026-11-30T17:00:00.000Z', until: null },
       started: {
@@ -383,6 +395,17 @@ describe('when nobody can be enrolled, and why (Spec #3 stories 57, 58 and 59)',
     expect((await careMap().section(handle)).earlier).toEqual([]);
   });
 
+  it('never begins before the cited device was relied on', async () => {
+    const handle = await register('นางสมมติ ก่อนมีเหตุผล');
+    const reason = await reasonFor(handle);
+    const before = await careMap().enroll(handle, { reason, effectiveDate: '2026-11-30' });
+    expect(before.status).toBe(422);
+    expect(await codeOf(before)).toBe('BEFORE_REASON');
+
+    const sameDay = await careMap().enroll(handle, { reason, effectiveDate: '2026-12-01' });
+    expect(sameDay.status).toBe(201);
+  });
+
   it('refuses a day after today, and takes today', async () => {
     const handle = await register('นางสมมติ วันหน้า');
     const reason = await reasonFor(handle);
@@ -410,6 +433,9 @@ describe('ending an enrolment (Spec #3 story 60)', () => {
   it('takes a reason and a day, and keeps the enrolment in the history', async () => {
     const { handle } = await enrolled('นางสมมติ ยุติติดตาม');
     const { enrollment } = await careMap().section(handle);
+    const kept = Object.fromEntries(
+      Object.entries(enrollment ?? {}).filter(([key]) => key !== 'handle'),
+    );
 
     const response = await careMap().end(handle, {
       reason: '  ไม่ต้องใช้ออกซิเจนแล้ว (สมมติ) ',
@@ -422,7 +448,7 @@ describe('ending an enrolment (Spec #3 story 60)', () => {
       enrolling: { open: true },
       earlier: [
         {
-          ...enrollment,
+          ...kept,
           endReason: 'ไม่ต้องใช้ออกซิเจนแล้ว (สมมติ)',
           ended: {
             effectiveAt: '2026-12-14T17:00:00.000Z',
@@ -461,11 +487,28 @@ describe('ending an enrolment (Spec #3 story 60)', () => {
     expect((await careMap().section(handle)).enrollment).not.toBeNull();
   });
 
+  it('ends only the enrolment the page showed, never a later one', async () => {
+    const { handle, reason } = await enrolled('นางสมมติ หน้าเปิดค้าง');
+    const stale = (await careMap().section(handle)).enrollment?.handle;
+    // Meanwhile a colleague ends it, and enrols the Person again.
+    expect((await careMap().end(handle, { reason: 'เพื่อนร่วมงานยุติ' })).status).toBe(200);
+    expect((await careMap().enroll(handle, { reason })).status).toBe(201);
+
+    const response = await careMap().end(handle, { enrollment: stale, reason: 'หน้าเก่า' });
+
+    expect(response.status).toBe(409);
+    expect(await codeOf(response)).toBe('ALREADY_ENDED');
+    expect(await careMap().section(handle)).toMatchObject({
+      enrollment: { reason: { device: 'oxygen_cylinder' } },
+      earlier: [{ endReason: 'เพื่อนร่วมงานยุติ' }],
+    });
+  });
+
   it('refuses a Person who is not enrolled, and ends an enrolment once when two ask at once', async () => {
     const idle = await register('นางสมมติ ไม่ได้ติดตาม');
     const refused = await careMap().end(idle, { reason: 'ทดสอบ' });
-    expect(refused.status).toBe(409);
-    expect(await codeOf(refused)).toBe('NOT_ENROLLED');
+    expect(refused.status).toBe(404);
+    expect(await codeOf(refused)).toBe('ENROLLMENT_NOT_FOUND');
 
     const { handle } = await enrolled('นางสมมติ ยุติพร้อมกัน');
     const answers = await Promise.all([1, 2].map(() => careMap().end(handle, { reason: 'ทดสอบ' })));
@@ -592,6 +635,32 @@ describe('what is recorded (BEH-047, BEH-048, BEH-050)', () => {
       expect(entries.length).toBeGreaterThan(0);
       const said = JSON.stringify(entries);
       for (const kept of [fullName, 'เหตุผลลับสมมติ', 'oxygen']) expect(said).not.toContain(kept);
+    }
+  });
+
+  it('never lets the Audit Log tell that someone has died, or holds no accepted device (BEH-050)', async () => {
+    const before = await refusalsOf('monitoring.enroll', 'NOT_ENROLLABLE');
+    const refused = async (handle: string, reason: string, code: string) => {
+      const response = await careMap().enroll(handle, { reason });
+      // The person page says why; the Audit Log, read by those who may not see it, does not.
+      expect(await codeOf(response)).toBe(code);
+    };
+    for (const [change, code] of [
+      [{ kind: 'vital', status: 'deceased' }, 'PERSON_DECEASED'],
+      [{ kind: 'registration', status: 'moved_out' }, 'PERSON_NOT_ACTIVE'],
+    ] as const) {
+      const fullName = `นางสมมติ ไม่บอกเหตุ ${change.status}`;
+      const handle = await register(fullName);
+      const reason = await reasonFor(handle);
+      await recordStatus(env.DB, fullName, change);
+      await refused(handle, reason, code);
+    }
+    await refused(await register('นางสมมติ ไม่บอกเหตุ', []), 'age', 'REASON_NOT_ACCEPTED');
+    await refused(await register('นางสมมติ ไม่บอกเหตุสอง'), 'age', 'REASON_NOT_ACCEPTED');
+
+    expect(await refusalsOf('monitoring.enroll', 'NOT_ENROLLABLE')).toBe(before + 4);
+    for (const code of ['PERSON_DECEASED', 'PERSON_NOT_ACTIVE', 'REASON_NOT_ACCEPTED']) {
+      expect(await refusalsOf('monitoring.enroll', code)).toBe(0);
     }
   });
 

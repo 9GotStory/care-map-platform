@@ -2,14 +2,16 @@
 -- Person. Synthetic Data only (ADR-0018).
 --
 -- Expand only (ADR-0028). Persons, Service Units and the registry's records are named by
--- their IDs, held without a key to the registry's tables. No diagnosis and no health data is
--- kept: the registry fact that met the criteria is cited by reference only.
+-- their IDs, held without a key to the registry's tables. The registry fact that met the
+-- criteria is cited by reference only, and no diagnosis is asked for; the end reason is free
+-- text, so it may say something of health and is protected as health data.
 CREATE TABLE pm25_enrollment (
   enrollment_id TEXT PRIMARY KEY,
   person_id TEXT NOT NULL,
   -- The version of the Enrollment Criteria the Person was enrolled under.
   criteria_version TEXT NOT NULL,
-  -- The registry fact cited: what kind of record it is, and which.
+  -- The registry fact cited: what kind of record it is, and which. Criteria may accept more
+  -- kinds than the Medical Device Dependency entry the first ones do (Spec #3).
   reason_kind TEXT NOT NULL CHECK (length(trim(reason_kind)) > 0),
   reason_reference TEXT NOT NULL CHECK (length(trim(reason_reference)) > 0),
   -- Each Effective Time is kept apart from when it was entered. The Service Unit is the one it

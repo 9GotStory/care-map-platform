@@ -1,10 +1,10 @@
 import type { Context } from 'hono';
-import type { RecordedStamp } from '@shared/schemas/recorded-stamp';
 import { displayNamesOf } from '../../../platform/accounts/account-repository';
+import { recordedStampOf, type RecordedMoment } from '../../../platform/accounts/recorded-stamp';
 import type { AppEnv } from '../../../platform/http/app-env';
 import { registryContractOf } from '../../registry/public-contract';
 import { versionsInForce, type DeclaredCriteria } from '../criteria/criteria';
-import type { Enrollment, EnrollmentMoment } from './enrollment-repository';
+import type { Enrollment } from './enrollment-repository';
 import type { PersonMonitoring } from './person-monitoring';
 
 /**
@@ -26,20 +26,7 @@ export async function monitoringView(
     ),
     registryContractOf(c).serviceUnitNames(c.var.authorization),
   ]);
-  const stampOf = (moment: EnrollmentMoment): RecordedStamp => ({
-    effectiveAt: moment.effectiveAt,
-    enteredAt: moment.enteredAt,
-    by: names.get(moment.enteredBy) ?? null,
-    organization:
-      moment.serviceUnitId === null
-        ? { kind: 'district_health_office' }
-        : {
-            kind: 'unit',
-            name:
-              units.find(({ serviceUnitId }) => serviceUnitId === moment.serviceUnitId)?.name ??
-              null,
-          },
-  });
+  const stampOf = (moment: RecordedMoment) => recordedStampOf(moment, names, units);
   const viewOf = ({ criteriaVersion, reasonEntryId, started }: Enrollment) => {
     const cited = deviceEntries.find(({ entryId }) => entryId === reasonEntryId);
     return {
@@ -73,7 +60,11 @@ export async function monitoringView(
     },
     eligibility: await eligibility(),
     enrolling: standing,
-    enrollment: current && viewOf(current),
+    enrollment: current && {
+      // Names this enrollment when it is ended.
+      handle: await c.var.handles.issue('monitoring-enrollment', current.enrollmentId),
+      ...viewOf(current),
+    },
     earlier: earlier.flatMap((enrollment) =>
       enrollment.ended
         ? [
