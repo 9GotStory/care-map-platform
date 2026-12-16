@@ -2,31 +2,22 @@ import { itemTypeKey } from '@shared/schemas/data-quality';
 import type { FollowUpSort } from '@shared/schemas/pm25-follow-up';
 import { displayNamesOf } from '../../../platform/accounts/account-repository';
 import { recordedStampOf } from '../../../platform/accounts/recorded-stamp';
-import type { AuthorizationContext } from '../../../platform/authorization/authorization';
 import {
   batchesOf,
-  type PersonCareNetworkContact,
+  byPerson,
+  caregiverContactOf,
+  type ListReader,
   type PersonDwelling,
   type PersonSummary,
   type PrimaryResponsibleUnit,
-  type RegistryContract,
 } from '../../registry/public-contract';
 import { monitoredNow } from '../enrollment/enrollment-repository';
 import { standingBy, type FollowUpStanding } from './follow-up-state';
 import { monitoringRecordsIn } from './monitoring-record-repository';
 
-/** Who a list is read for, and from where: one request's reach, and no further. */
-export interface ListReader {
-  db: D1Database;
-  registry: RegistryContract;
-  context: AuthorizationContext;
-}
-
-const byPerson = <T extends { personId: string }>(rows: readonly T[]) =>
-  new Map(rows.map((row) => [row.personId, row]));
-
 /** A Person on the list, with what their place in it goes by. */
 export interface ListMember {
+  /** The Canonical Person ID, whichever the enrolment was recorded under. */
   personId: string;
   summary: PersonSummary;
   /** Of the Primary Residence; null when none is recorded, which never drops anyone (story 38). */
@@ -35,13 +26,18 @@ export interface ListMember {
   followUp: FollowUpStanding;
 }
 
+/** A unit as the list is filtered by it. */
+export const unitKeyOf = (unit: PrimaryResponsibleUnit): string =>
+  unit.kind === 'unit' ? unit.serviceUnitId : 'unassigned';
+
 /** The episode a list belongs to: its ID, and the subdistricts of its area as it stands. */
 export interface ListedEpisode {
   episodeId: string;
   subdistrictCodes: readonly string[];
 }
 
-const thai = new Intl.Collator('th');
+/** Names in Thai alphabetical order. */
+export const thai = new Intl.Collator('th');
 
 type Order = (a: ListMember, b: ListMember) => number;
 
@@ -71,18 +67,45 @@ export const inOrder = (members: readonly ListMember[], sort: FollowUpSort): Lis
   );
 
 /**
+ * The Canonical Person ID of each of these this reader reaches, so that one Person merged
+ * from two is one here, whichever ID a record was made under (BEH-018).
+ */
+async function canonicalIdsOf(
+  { registry, context }: ListReader,
+  personIds: readonly string[],
+): Promise<Map<string, string>> {
+  const answers = await Promise.all(
+    batchesOf([...new Set(personIds)]).map((batch) =>
+      registry.canonicalPersons(context, { personIds: batch }),
+    ),
+  );
+  return new Map(
+    answers.flat().map(({ personId, canonicalPersonId }) => [personId, canonicalPersonId]),
+  );
+}
+
+/**
  * Everyone under Individual Monitoring in the episode's subdistricts whom this reader reaches,
  * and those who may be there because their Primary Residence is not recorded. Worked out on
  * each request from the registry as it stands, so a Relocation shows at once (Spec #3, The
  * follow-up list).
  */
 export async function membersOf(
-  { db, registry, context }: ListReader,
+  reader: ListReader,
   { episodeId, subdistrictCodes }: ListedEpisode,
 ): Promise<ListMember[]> {
+  const { db, registry, context } = reader;
+  const [monitored, records] = await Promise.all([
+    monitoredNow(db),
+    monitoringRecordsIn(db, episodeId),
+  ]);
+  const canonicalIds = await canonicalIdsOf(reader, [
+    ...monitored,
+    ...records.map(({ personId }) => personId),
+  ]);
+  const standing = new Set(monitored.flatMap((personId) => canonicalIds.get(personId) ?? []));
   const members: ListMember[] = [];
-  const records = await monitoringRecordsIn(db, episodeId);
-  for (const personIds of batchesOf(await monitoredNow(db))) {
+  for (const personIds of batchesOf([...standing])) {
     const states = await registry.personStates(context, { personIds });
     // An enrolment may outlast its Person's place here until it is ended (#52).
     const lookedAfter = states.filter(
@@ -109,23 +132,13 @@ export async function membersOf(
       const responsibleUnit = units.get(personId)?.responsibleUnit;
       // Someone who left the reader's reach between two reads is left out whole.
       if (!summary || !responsibleUnit) continue;
-      const followUp = standingBy(records.filter((record) => record.personId === personId));
+      const followUp = standingBy(
+        records.filter((record) => canonicalIds.get(record.personId) === personId),
+      );
       members.push({ personId, summary, dwelling, responsibleUnit, followUp });
     }
   }
   return members;
-}
-
-/** Not recorded, No Caregiver, or recorded: then how to reach the Primary Caregiver, if one is set. */
-function caregiverOf({ caregiver, primaryCaregiver }: PersonCareNetworkContact) {
-  if (caregiver.state !== 'recorded') return { state: caregiver.state };
-  return {
-    state: caregiver.state,
-    primary: primaryCaregiver && {
-      role: primaryCaregiver.role,
-      contactNumbers: primaryCaregiver.contactNumbers,
-    },
-  };
 }
 
 /** The rows of these members: what it takes to judge whom to contact next (Spec #3 story 33). */
@@ -163,7 +176,7 @@ export async function rowsOf(
         responsibleUnit,
         medicalDeviceDependency: summary.medicalDeviceDependency,
         contactNumbers: contact.contactNumbers,
-        caregiver: caregiverOf(contact),
+        caregiver: caregiverContactOf(contact),
         followUp: {
           state,
           last: last && {

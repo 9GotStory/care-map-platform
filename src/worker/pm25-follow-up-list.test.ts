@@ -12,6 +12,7 @@ import { seedAccount } from './test/accounts';
 import { clearPm25, closeEpisodes, recordFollowUp, recordMonitoring } from './test/pm25';
 import {
   insertPersonWithoutResidence,
+  mergeAway,
   recordedIdOf,
   recordResponsibleUnit,
   recordStatus,
@@ -343,6 +344,45 @@ describe("a row of an episode's follow-up list (Spec #3 story 33)", () => {
   });
 });
 
+describe('whom to call about a Person, and what is not known of it', () => {
+  it("gives the Primary Caregiver's numbers, beside the Person having none of their own", async () => {
+    const handle = await monitored('นางสมมติ โทรหาผู้ดูแล');
+    await record(UNIT_A, handle, 'caregivers', {
+      who: { name: 'นายสมมติ ผู้ดูแลมีเบอร์' },
+      role: 'child',
+      primary: true,
+    });
+    const { person } = await (
+      await careMap().get(`${REGISTRY}/people/${handle}`, UNIT_A)
+    ).json<{ person: { caregivers: { handle: string }[] } }>();
+    await record(UNIT_A, handle, 'contact-numbers', {
+      owner: { kind: 'member', handle: person.caregivers[0]?.handle },
+      number: '0810000145',
+    });
+
+    const list = await careMap().list(await confirmed(), UNIT_A);
+
+    expect(list.people[0]).toMatchObject({
+      contactNumbers: [],
+      caregiver: { state: 'recorded', primary: { role: 'child', contactNumbers: ['0810000145'] } },
+    });
+    expect(JSON.stringify(list)).not.toContain('ผู้ดูแลมีเบอร์');
+  });
+
+  it('tells No Caregiver from Caregiver Not Recorded', async () => {
+    const handle = await monitored('นางสมมติ กไม่มีผู้ดูแล');
+    await record(UNIT_A, handle, 'no-caregiver', {});
+    await monitored('นางสมมติ ขไม่ได้บันทึก');
+
+    const { people } = await careMap().list(await confirmed(), UNIT_A);
+
+    expect(people.map(({ caregiver }) => caregiver)).toEqual([
+      { state: 'no_caregiver' },
+      { state: 'not_recorded' },
+    ]);
+  });
+});
+
 describe("who is on an episode's follow-up list (Spec #3 stories 31, 38 and 39)", () => {
   it.each([
     ['Inactive', { kind: 'registration', status: 'inactive' }],
@@ -501,6 +541,28 @@ describe("a Person's follow-up state in the episode (Spec #3 story 34)", () => {
     });
   });
 
+  it('goes by which was entered later, of two made at the same time', async () => {
+    const fullName = 'นางสมมติ เวลาเดียวกัน';
+    await monitored(fullName);
+    const episodeId = await confirmed();
+    const effectiveAt = hoursAgo(4);
+    await followUp(episodeId, fullName, {
+      result: 'unreachable',
+      effectiveAt,
+      enteredAt: hoursAgo(1),
+    });
+    await followUp(episodeId, fullName, {
+      result: 'reached',
+      effectiveAt,
+      enteredAt: hoursAgo(2),
+    });
+
+    const { people, progress } = await careMap().list(episodeId, UNIT_A);
+
+    expect(people[0]?.followUp).toMatchObject({ state: 'unreachable' });
+    expect(progress).toMatchObject([{ inArea: { unreachable: 1, followed_up: 0 } }]);
+  });
+
   it('starts again with each episode', async () => {
     const fullName = 'นางสมมติ ช่วงก่อนหน้า';
     await monitored(fullName);
@@ -623,9 +685,11 @@ describe('a list longer than a page, and its order by last follow-up', () => {
     await followUp(episodeId, named('เมื่อครู่'), { result: 'reached', effectiveAt: hoursAgo(1) });
     await followUp(episodeId, named('นานแล้ว'), { result: 'reached', effectiveAt: hoursAgo(9) });
 
+    await monitoredWithoutResidence(named('ไม่มีที่อยู่'), UNIT_A_ID);
+
     const list = await careMap().list(episodeId, UNIT_A, `?sort=${sort}`);
 
-    expect(namesOf(list)).toEqual(expected.map(named));
+    expect(namesOf(list)).toEqual([...expected, 'ไม่มีที่อยู่'].map(named));
   });
 });
 
@@ -678,6 +742,19 @@ describe('when there is no list to read (BEH-001, BEH-006, BEH-008)', () => {
     const ofClosed = await careMap().read(proposal, UNIT_A);
     expect(ofClosed.status).toBe(409);
     expect(await codeOf(ofClosed)).toBe('EPISODE_NOT_OPEN');
+  });
+
+  it('has none for a dismissed proposal, which only the district is told of', async () => {
+    const episodeId = await propose();
+    const dismissed = await careMap().send(
+      `/modules/pm25/episodes/${episodeId}/dismiss`,
+      COORDINATOR,
+      { reason: 'ทดสอบ' },
+    );
+    expect(dismissed.status).toBe(200);
+
+    expect(await codeOf(await careMap().read(episodeId, DHO))).toBe('EPISODE_NOT_OPEN');
+    expect(await codeOf(await careMap().read(episodeId, UNIT_A))).toBe('EPISODE_NOT_FOUND');
   });
 
   it.each(['?page=0', '?sort=overdue', '?unit=no%20such%20unit%21', '?person=someone'])(
@@ -810,6 +887,34 @@ describe('the list as the registry stands now', () => {
     });
     const { people } = await careMap().list(await confirmed(), UNIT_A);
     expect(people[0]?.dataQualityReviews).toEqual(['registry.village_location_mismatch']);
+  });
+});
+
+describe('a Person whose other record was merged into theirs (BEH-018, #113)', () => {
+  it('is one Person on the list, with the follow-ups recorded under either ID', async () => {
+    await monitored('นางสมมติ เลขเดิม');
+    await monitored('นางสมมติ เลขที่ใช้');
+    const episodeId = await confirmed();
+    await followUp(episodeId, 'นางสมมติ เลขเดิม', { result: 'reached', effectiveAt: hoursAgo(2) });
+    await mergeAway(env.DB, 'person', 'นางสมมติ เลขเดิม', 'นางสมมติ เลขที่ใช้');
+
+    const list = await careMap().list(episodeId, UNIT_A);
+
+    expect(namesOf(list)).toEqual(['นางสมมติ เลขที่ใช้']);
+    expect(list.total).toBe(1);
+    expect(list.people[0]?.followUp).toMatchObject({ state: 'followed_up' });
+    expect(list.progress).toMatchObject([{ inArea: { not_followed_up: 0, followed_up: 1 } }]);
+  });
+
+  it('opens the record that stands, when only the other one was enrolled', async () => {
+    await monitored('นางสมมติ เดิมติดตาม');
+    await register('นางสมมติ ใช้ไม่ติดตาม');
+    await mergeAway(env.DB, 'person', 'นางสมมติ เดิมติดตาม', 'นางสมมติ ใช้ไม่ติดตาม');
+
+    const { people } = await careMap().list(await confirmed(), UNIT_A);
+
+    const opened = await careMap().get(`${REGISTRY}/people/${people[0]?.handle}`, UNIT_A);
+    expect(await opened.json()).toMatchObject({ person: { fullName: 'นางสมมติ ใช้ไม่ติดตาม' } });
   });
 });
 

@@ -356,3 +356,29 @@ export const registryContractFrom = (contracts: PublicContracts) =>
 /** The same, inside one of that Module's routes. */
 export const registryContractOf = (c: Context<AppEnv>) =>
   registryContractFrom(c.var.publicContracts);
+
+/** Who a Module reads a list for, and from where: one request's reach, and no further. */
+export interface ListReader {
+  db: D1Database;
+  registry: RegistryContract;
+  context: AuthorizationContext;
+}
+
+/** A batched answer by the Person ID it was asked by. */
+export const byPerson = <T extends { personId: string }>(rows: readonly T[]) =>
+  new Map(rows.map((row) => [row.personId, row]));
+
+/**
+ * How a row shows a Person's Caregivers: Caregiver Not Recorded, No Caregiver, or recorded;
+ * then how to reach the Primary Caregiver, if one is set, and never their name.
+ */
+export function caregiverContactOf({ caregiver, primaryCaregiver }: PersonCareNetworkContact) {
+  if (caregiver.state !== 'recorded') return { state: caregiver.state };
+  return {
+    state: caregiver.state,
+    primary: primaryCaregiver && {
+      role: primaryCaregiver.role,
+      contactNumbers: primaryCaregiver.contactNumbers,
+    },
+  };
+}

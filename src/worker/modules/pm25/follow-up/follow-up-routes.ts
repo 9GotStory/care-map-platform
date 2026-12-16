@@ -10,8 +10,8 @@ import { registryContractOf } from '../../registry/public-contract';
 import { inForce, type DeclaredCriteria } from '../criteria/criteria';
 import { visibleEpisode } from '../episodes/visible-episode';
 import { MONITORING_ACTIONS, PM25_PERMISSIONS } from '../permissions';
-import { inOrder, membersOf, rowsOf } from './follow-up-list';
-import { progressOf, unitKeyOf } from './progress';
+import { inOrder, membersOf, rowsOf, unitKeyOf } from './follow-up-list';
+import { progressOf } from './progress';
 
 const VIEW_LIST = { moduleId: PM25_MODULE.moduleId, action: MONITORING_ACTIONS.viewList };
 

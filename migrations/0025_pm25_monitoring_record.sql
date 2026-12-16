@@ -31,11 +31,11 @@ CREATE TABLE pm25_referral (
   CHECK ((destination_service_unit_id IS NULL) <> (destination_other IS NULL))
 );
 
--- What became of a referral: pending until it has a row here, which may come after the
--- episode closed. Which outcomes there are is still to be declared (Spec #3, still open).
+-- That what became of a referral is known: pending until it has a row here, which may come
+-- after the episode closed. What the outcome was comes with #47, once the outcomes there can
+-- be are declared (Spec #3, still open), so that the database can hold them to that list.
 CREATE TABLE pm25_referral_outcome (
   record_id TEXT PRIMARY KEY REFERENCES pm25_referral (record_id),
-  outcome TEXT NOT NULL CHECK (length(trim(outcome)) > 0),
   effective_at TEXT NOT NULL,
   entered_at TEXT NOT NULL,
   entered_by TEXT NOT NULL,

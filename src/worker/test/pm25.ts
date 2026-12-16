@@ -1,3 +1,5 @@
+import type { FollowUpChannel, FollowUpResult } from '@shared/schemas/pm25-follow-up';
+
 /** Closes the PM2.5 Episode that stands now. Test arrangement only: nothing closes one yet (#51). */
 export async function closeEpisodes(db: D1Database): Promise<void> {
   await db.batch([
@@ -52,10 +54,10 @@ export async function recordFollowUp(
   followUp: {
     episodeId: string;
     personId: string;
-    result: 'reached' | 'unreachable';
+    result: FollowUpResult;
     effectiveAt: string;
     enteredAt?: string;
-    channel?: 'phone' | 'home_visit';
+    channel?: FollowUpChannel;
     enteredBy?: string;
     serviceUnitId?: string | null;
     referral?: 'pending' | 'settled';
@@ -102,8 +104,8 @@ export async function recordFollowUp(
       ? [
           db
             .prepare(
-              `INSERT INTO pm25_referral_outcome (record_id, outcome, effective_at, entered_at,
-                 entered_by) VALUES (?, 'ผลสมมติ', ?, ?, 'test')`,
+              `INSERT INTO pm25_referral_outcome (record_id, effective_at, entered_at, entered_by)
+               VALUES (?, ?, ?, 'test')`,
             )
             .bind(recordId, enteredAt, enteredAt),
         ]

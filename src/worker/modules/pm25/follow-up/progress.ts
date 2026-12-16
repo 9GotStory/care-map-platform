@@ -1,6 +1,6 @@
 import { FOLLOW_UP_STATES, type FollowUpState } from '@shared/schemas/pm25-follow-up';
 import type { PrimaryResponsibleUnit } from '../../registry/public-contract';
-import type { ListMember } from './follow-up-list';
+import { thai, unitKeyOf, type ListMember } from './follow-up-list';
 
 /** How far one unit has come with its people, or the district with those Unassigned. */
 export interface UnitProgress {
@@ -10,12 +10,6 @@ export interface UnitProgress {
   /** Its people who may be there, since their Primary Residence is not recorded: in no count above. */
   withoutResidence: number;
 }
-
-/** A unit as a list is filtered by it. */
-export const unitKeyOf = (unit: PrimaryResponsibleUnit): string =>
-  unit.kind === 'unit' ? unit.serviceUnitId : 'unassigned';
-
-const thai = new Intl.Collator('th');
 
 /** Progress by unit (Spec #3 story 29): each unit by name, then those Unassigned. */
 export function progressOf(members: readonly ListMember[]): UnitProgress[] {
