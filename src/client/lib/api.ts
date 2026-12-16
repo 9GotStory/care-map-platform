@@ -19,6 +19,7 @@ import type { SuccessStatusCode } from 'hono/utils/http-status';
 import type {
   AppType,
   DwellingRoutes,
+  EvacuationStatusRoutes,
   FloodEventListRoutes,
   FloodEventRoutes,
   MasterDataRoutes,
@@ -88,6 +89,12 @@ export const floodEventListClient = hc<FloodEventListRoutes>(
   { headers: REQUEST_HEADERS },
 );
 
+/** Recording an Evacuation Status (#29) for someone on a Flood Event's list. */
+export const evacuationStatusClient = hc<EvacuationStatusRoutes>(
+  `/api/modules/${FLOOD_MODULE.moduleId}${FLOOD_EVENTS_PATH}`,
+  { headers: REQUEST_HEADERS },
+);
+
 interface ErrorLikeResponse {
   status: number;
   statusText: string;
@@ -116,8 +123,15 @@ type OkBody<R> = R extends { status: infer S; json(): Promise<infer T> }
   : never;
 
 /** How a session can end while a screen is open. */
-export type SessionEnd =
-  { kind: 'session-expired' } | ({ kind: 'not-approved' } & NotApprovedDetails);
+export type SessionEnd = (
+  { kind: 'session-expired' } | ({ kind: 'not-approved' } & NotApprovedDetails)
+) & {
+  /** It was a save that found it out: what was to be saved was not. */
+  unsaved?: boolean;
+};
+
+/** The `meta` of a mutation that only reads, so that its failure is never told as a lost save. */
+export const READS_ONLY = { readsOnly: true } as const;
 
 /** The session end an error reports, if it reports one. */
 export function sessionEndOf(error: ApiErrorResponse['error'] | undefined): SessionEnd | undefined {

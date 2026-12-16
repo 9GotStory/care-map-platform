@@ -43,7 +43,7 @@ export const eventListRoutes = new Hono<AppEnv>().get(
     const { page } = c.req.valid('query');
     const event = await findFloodEvent(c.env.DB, c.req.param('eventId'));
     if (!event) return refuse(c, VIEW_LIST, EVENT_NOT_FOUND);
-    const { eventId, name, areaDescription, closedAt } = event;
+    const { eventId, name, areaDescription, startedAt, closedAt } = event;
     if (closedAt !== null) return refuse(c, VIEW_LIST, { ...EVENT_CLOSED, target: eventId });
     const reader = {
       db: c.env.DB,
@@ -70,7 +70,7 @@ export const eventListRoutes = new Hono<AppEnv>().get(
     );
     c.header('Cache-Control', 'no-store');
     return c.json({
-      event: { eventId, name, area: areaDescription },
+      event: { eventId, name, area: areaDescription, startedAt },
       people,
       page,
       pageSize: LIST_PAGE_SIZE,

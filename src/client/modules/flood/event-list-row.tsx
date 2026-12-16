@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { AgeText } from '@/components/shell/age-text';
 import { DataQualityTag, NotRecorded } from '@/components/shell/data-quality-tag';
@@ -10,11 +10,23 @@ import { CAREGIVER_ROLE_LABEL, MEDICAL_DEVICE_LABEL } from '@/lib/person-labels'
 import { LIST_COLUMNS } from './flood-labels';
 import { wayBackState, type WayBack } from '@/lib/way-back';
 import type { ListedPerson } from './flood-queries';
-import { NotContactedStamp } from './status-stamp';
+import { StatusStamp } from './status-stamp';
+import { savedStatusClass } from './status-style';
 
 const PRIORITY_GAP: Record<ListedPerson['priority']['reasons'][number], string> = {
   no_criteria: 'ยังไม่มีเกณฑ์',
 };
+
+/** What every row of one list is shown with. */
+export interface RowContext {
+  showsUnit: boolean;
+  /** Where the person page leads back to. */
+  wayBack: WayBack;
+  /** When the list was read. */
+  readAt: string;
+  /** The stamp was pressed: their status is to be recorded. */
+  onUpdate: (person: ListedPerson) => void;
+}
 
 /**
  * One person on a Flood Event's list: what is needed to act, and each gap named as a gap
@@ -22,13 +34,15 @@ const PRIORITY_GAP: Record<ListedPerson['priority']['reasons'][number], string> 
  */
 export function EventListRow({
   person,
+  saved,
   showsUnit,
   wayBack,
-}: {
+  readAt,
+  onUpdate,
+}: RowContext & {
   person: ListedPerson;
-  showsUnit: boolean;
-  /** Where the person page leads back to. */
-  wayBack: WayBack;
+  /** What the save just made of their status did. */
+  saved: string | undefined;
 }) {
   return (
     <tr className="relative border-rule align-top hover:bg-row-hover max-lg:block max-lg:space-y-2 max-lg:rounded-xl max-lg:border max-lg:border-line max-lg:bg-card max-lg:px-3.5 max-lg:py-3 lg:border-t">
@@ -57,9 +71,23 @@ export function EventListRow({
         <NotRecorded>จุดอพยพยังไม่บันทึก</NotRecorded>
       </LabelledCell>
       <td className={cellClass}>
-        <NotContactedStamp />
+        <StatusStamp person={person} readAt={readAt} onPress={() => onUpdate(person)} />
+        {saved && <SavedStatusNotice>{saved}</SavedStatusNotice>}
       </td>
     </tr>
+  );
+}
+
+/** What the save did, beside the stamp it changed. The keyboard is on the stamp, so this only comes into view. */
+function SavedStatusNotice({ children }: { children: string }) {
+  const notice = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    notice.current?.scrollIntoView({ block: 'nearest' });
+  }, [children]);
+  return (
+    <p ref={notice} className={`mt-1.5 scroll-my-4 sm:w-[188px] ${savedStatusClass}`}>
+      {children}
+    </p>
   );
 }
 

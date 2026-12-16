@@ -17,7 +17,7 @@ import { standingOnList } from '../event-list/event-list';
 import { EVENT_NOT_FOUND, findFloodEvent } from '../events/event-repository';
 import { FLOOD_ACTIONS, FLOOD_PERMISSIONS } from '../permissions';
 import { toTheMinute } from '../to-the-minute';
-import { currentOf, type StatusRecord } from './evacuation-status';
+import { currentOf, isRepeat, type StatusRecord } from './evacuation-status';
 import { listEvacuationLocations, statusRecordsOf, statusStatement } from './status-repository';
 import { statusesFrom, statusesOf } from './status-view';
 
@@ -160,12 +160,27 @@ export const evacuationStatusRoutes = new Hono<AppEnv>().post(
       current: (await statusesOf(reader, eventId, [personId]))(personId),
     });
     const history = await statusRecordsOf(c.env.DB, eventId, [personId]);
+    // A late entry for an earlier time joins the history, and whoever entered it is told so.
+    const outcomeOf = async (records: readonly StatusRecord[], own: StatusRecord) => ({
+      becameCurrent: currentOf(records) === own,
+      current: (await statusesFrom(reader, records))(personId),
+    });
+    const made = history.find(({ version }) => version === record.version);
+    if (made && isRepeat(record, made, { timeStated: update.effectiveAt !== undefined })) {
+      await c.var.audit.record({
+        ...RECORD_STATUS,
+        outcome: 'granted',
+        reason: 'ALREADY_RECORDED',
+        targetReference: personId,
+      });
+      return c.json(await outcomeOf(history, made), 201);
+    }
     if (history.length !== seenVersion) {
       const details = await currentStatus();
       return refuse(c, RECORD_STATUS, { ...STATUS_CHANGED, target: personId, details });
     }
     // Worked out before the save, so that nothing after it can fail and deny it.
-    const current = (await statusesFrom(reader, [...history, record]))(personId);
+    const outcome = await outcomeOf([...history, record], record);
     try {
       await commitChange(c.env.DB, {
         changes: [statusStatement(c.env.DB, eventId, record)],
@@ -191,9 +206,7 @@ export const evacuationStatusRoutes = new Hono<AppEnv>().post(
       const details = error.code === STATUS_CHANGED.code ? await currentStatus() : undefined;
       return c.json(errorBody(error.code, error.message, details), error.status);
     }
-    // A late entry for an earlier time joined the history, and whoever entered it is told so.
-    const becameCurrent = currentOf([...history, record]) === record;
-    return c.json({ becameCurrent, current }, 201);
+    return c.json(outcome, 201);
   },
 );
 

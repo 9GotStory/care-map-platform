@@ -532,7 +532,12 @@ describe('the list as it is read (Spec #2 stories 28 and 31)', () => {
     const eventId = await declare([EMPTY_VILLAGE], 'น้ำท่วมมีชื่อ');
 
     expect(await listOf(eventId, UNIT_A)).toMatchObject({
-      event: { eventId, name: 'น้ำท่วมมีชื่อ', area: 'ต.ทดสอบบึง ม.3 บ้านบึงสาม' },
+      event: {
+        eventId,
+        name: 'น้ำท่วมมีชื่อ',
+        area: 'ต.ทดสอบบึง ม.3 บ้านบึงสาม',
+        startedAt: expect.any(String) as unknown,
+      },
       loadedAt: '2026-12-15T03:00:00.000Z',
     });
   });

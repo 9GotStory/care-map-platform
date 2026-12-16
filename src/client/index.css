@@ -72,6 +72,15 @@
   --text-figure-phone--line-height: 1.2;
   --text-wordmark: 20px;
   --text-wordmark-phone: 18px;
+
+  /* DESIGN.md's one motion: the phone's update sheet rising into view. */
+  --animate-sheet-rise: sheet-rise 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+  @keyframes sheet-rise {
+    from {
+      transform: translateY(24px);
+      opacity: 0.6;
+    }
+  }
 }
 
 :root {

@@ -36,3 +36,7 @@ export const sessionQueryOptions = queryOptions({
     throw new Error(await parseApiError(response));
   },
 });
+
+/** The label is shown unless the deployment has explicitly turned it off (ADR-0039). */
+export const showsSyntheticDataLabel = (session: Session | undefined) =>
+  !(session && session.kind !== 'session-expired' && session.syntheticDataLabel === false);

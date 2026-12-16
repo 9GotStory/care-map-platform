@@ -1,4 +1,5 @@
 import type { EvacuationStatus, StayingReason } from '@shared/schemas/evacuation-status';
+import { toTheMinute } from '../to-the-minute';
 
 /**
  * Evacuation Status (GLOSSARY) as Flood's records hold it: pure domain rules, free of the
@@ -40,3 +41,31 @@ const supersedes = (a: StatusRecord, b: StatusRecord) =>
     : a.enteredAt !== b.enteredAt
       ? a.enteredAt > b.enteredAt
       : a.version > b.version;
+
+/** What a record says of a Person, apart from its times. */
+const said = (record: StatusRecord) =>
+  JSON.stringify([
+    record.personId,
+    record.version,
+    record.enteredBy,
+    record.status,
+    record.evacuationLocationId,
+    record.elsewhereNote,
+    record.stayingReason,
+    record.unreachableNote,
+  ]);
+
+/**
+ * Whether an update is a record already made, saved again because its answer never arrived:
+ * the same account said the same thing, having seen the same version. With no time stated,
+ * both took effect as they were entered, so their times differ and say nothing.
+ */
+export const isRepeat = (
+  update: StatusRecord,
+  recorded: StatusRecord,
+  { timeStated }: { timeStated: boolean },
+): boolean =>
+  said(update) === said(recorded) &&
+  (timeStated
+    ? update.effectiveAt === recorded.effectiveAt
+    : toTheMinute(Date.parse(recorded.enteredAt)) === Date.parse(recorded.effectiveAt));

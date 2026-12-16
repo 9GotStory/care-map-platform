@@ -1,13 +1,12 @@
 import type { DeclareFloodEvent, FloodArea } from '@shared/schemas/flood-event';
-import { dateOf, NOT_ENTERED, todayDraft, type DateDraft } from '@/lib/date-draft';
-import { instantOf, thaiCalendarDateAt, thaiTimeAt } from '@/lib/thai-date';
+import { NOT_ENTERED } from '@/lib/date-draft';
 import type { AreaSubdistrict } from './flood-queries';
+import { momentNow, momentOf, type MomentDraft } from './moment-draft';
 
 /** The declare form as typed. The area is the villages ticked: a whole subdistrict is all of its. */
 export interface DeclareDraft {
   name: string;
-  startedOn: DateDraft;
-  startedTime: string;
+  started: MomentDraft;
   villages: ReadonlySet<string>;
 }
 
@@ -24,22 +23,10 @@ export interface DeclareProblem {
   message: string;
 }
 
-/**
- * A time as Thai staff write it, on the 24-hour clock: 20:30, 20.30, or 2030 from a number
- * pad. Typed rather than picked, because a browser's own time field follows its language
- * and may show AM and PM.
- */
-function timeOf(text: string): string | undefined {
-  const [, hour, minute] = /^(\d{1,2})[:.]?(\d{2})$/.exec(text.trim()) ?? [];
-  if (hour === undefined || Number(hour) > 23 || Number(minute) > 59) return undefined;
-  return `${hour.padStart(2, '0')}:${minute}`;
-}
-
 /** An event starts now unless someone says earlier. */
 export const emptyDeclaration = (now: number): DeclareDraft => ({
   name: '',
-  startedOn: todayDraft(now),
-  startedTime: thaiTimeAt(now),
+  started: momentNow(now),
   villages: new Set(),
 });
 
@@ -72,24 +59,13 @@ export function declarationOf(
   const problems: DeclareProblem[] = [];
   const name = draft.name.trim();
   if (name === '') problems.push({ field: 'name', message: NOT_ENTERED });
-  const day = dateOf(draft.startedOn);
-  if ('problem' in day) problems.push({ field: 'startedOn', message: day.problem });
-  const time = timeOf(draft.startedTime);
-  if (time === undefined) {
-    const message =
-      draft.startedTime.trim() === '' ? NOT_ENTERED : 'กรอกเป็นเวลา 24 ชั่วโมง เช่น 20:30';
-    problems.push({ field: 'startedTime', message });
-  }
-  const startedAt = 'date' in day && time ? instantOf(day.date, time) : undefined;
-  if ('date' in day && startedAt && Date.parse(startedAt) > now) {
-    // Today, only the time can be too late; on a later day, the date is.
-    problems.push(
-      day.date > thaiCalendarDateAt(now)
-        ? { field: 'startedOn', message: 'ต้องไม่เลยวันนี้' }
-        : { field: 'startedTime', message: 'ต้องไม่เลยเวลานี้' },
-    );
+  const started = momentOf(draft.started, now);
+  if ('problems' in started) {
+    for (const { part, message } of started.problems) {
+      problems.push({ field: part === 'on' ? 'startedOn' : 'startedTime', message });
+    }
   }
   if (area === undefined) problems.push({ field: 'area', message: 'ยังไม่ได้เลือก' });
-  if (problems.length > 0 || !startedAt || !area) return { problems };
-  return { declaration: { name, startedAt, area } };
+  if (problems.length > 0 || 'problems' in started || !area) return { problems };
+  return { declaration: { name, startedAt: started.instant, area } };
 }

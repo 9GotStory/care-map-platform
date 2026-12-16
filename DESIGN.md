@@ -480,6 +480,13 @@ A white panel with a Header Band header ("แผนที่ · 7 จาก 8 �
 ### Update Panel / Bottom Sheet
 On desktop the panel opens under the map as a white 12px panel with 16px padding: a Title, a line naming the person (order · name · village), the five status options, the effective-time field, then ยกเลิก and บันทึก side by side, 46px tall. On a phone it is a bottom sheet: fixed to the bottom, 16px top corners, Sheet lift, up to 86% of the viewport height, rising 24px into place over 0.32s (`cubic-bezier(.16,1,.3,1)`) only when the user has not asked for reduced motion.
 
+Until the map exists (9GotStory/care-map#29; Product Owner, 2026-12-16), the desktop panel is a centred dialog, up to 460px wide: the same white 12px panel with a 1px Ruled Line outline and no shadow, over the page dimmed with Green-Black Ink at 40%. It moves under the map when there is one. On every width:
+- The line naming the person is name · village, with no order number until the list is ordered by priority. Under it stands how the person is now: the state with its detail, the effective time, the unit and who recorded it.
+- What the chosen state needs comes between the options and the time: the Evacuation Location (or "ที่อื่นนอกรายการ" with a note), the reason for staying, or what was tried.
+- The time comes with its day, since an event lasts for days. Left unchanged, it is the moment of saving.
+- The two buttons stay at the foot of the panel while its fields scroll, and the Synthetic Data label is repeated in it, because the sheet covers the one in the strip.
+- A failure is said in the panel with the choice kept. A saved status closes the panel, and the saved message stands under the stamp it changed, where the keyboard returns to.
+
 ### Synthetic Data Label
 Every artifact carries "ข้อมูลสมมติ" as a small outlined label (12px/600 Pencil Grey, 1px Pencil Grey outline, 4px corners) in the event strip (ADR-0018).
 

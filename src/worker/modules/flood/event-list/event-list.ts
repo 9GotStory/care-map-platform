@@ -238,8 +238,8 @@ export async function rowsOf(reader: ListReader, eventId: string, members: reado
         dwellingAssessment: 'not_assessed' as const,
         // No Evacuation Priority criteria exist yet (#31, OI-25): never shown as low.
         priority: { state: 'not_calculable' as const, reasons: ['no_criteria' as const] },
-        // No Evacuation Plan can be recorded yet (#40).
-        plannedEvacuationLocation: null,
+        // No Evacuation Plan can be recorded yet (#40). Once one can, its place comes chosen in an update.
+        plannedEvacuationLocation: null as { locationId: string } | null,
         evacuationStatus: statusOf(personId),
         // What about them waits for the office to review: flagged, never hiding anyone (#55).
         dataQualityReviews: (reviews.get(personId)?.items ?? []).map(itemTypeKey),

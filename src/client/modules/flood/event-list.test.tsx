@@ -1,148 +1,29 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, useLocation, useNavigate } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from '@/App';
+import {
+  LIST,
+  DHO,
+  UNIT,
+  EVENT,
+  RECORDED,
+  BARE,
+  listing,
+  OPEN_EVENT,
+  failure,
+  answerWith,
+  serve,
+  renderAt,
+  rowOf,
+  cellOf,
+  type Answer,
+} from '@/test/flood-list';
 
 /**
  * A Flood Event's list and the unit's home it becomes (#28; Spec #2 stories 13–25, 28, 31,
  * 32), with the API faked at the fetch boundary, for presentation rules only. Synthetic
- * Data only (ADR-0018): positions are in open sea.
+ * Data only (ADR-0018).
  */
-
-const LIST = '/api/modules/flood/events/e-1/people';
-
-const me = (role: string) => ({
-  user: { userId: 'u-flood', displayName: 'สมชาย ทดสอบ' },
-  roles: [role === 'service_unit_staff' ? { role, serviceUnitId: 'SU-SYN-01' } : { role }],
-  permissionSets: [],
-  syntheticDataLabel: true,
-  activatedModules: ['registry', 'flood'],
-});
-const DHO = me('district_health_office_staff');
-const UNIT = me('service_unit_staff');
-
-const EVENT = { eventId: 'e-1', name: 'น้ำท่วมสมมติ ธันวาคม', area: 'ต.สมมติหนึ่ง ทั้งตำบล' };
-
-/** Someone with everything recorded that can be. */
-const RECORDED = {
-  handle: 'h-recorded',
-  fullName: 'นางบัวเรียน สมมุติ',
-  age: { years: 82, basis: 'date' },
-  houseNumber: '28/1',
-  village: { code: '99010101', villageNumber: 1, name: 'บ้านสมมติเหนือ' },
-  subdistrictName: 'สมมติหนึ่ง',
-  location: { state: 'verified', latitude: 0.05, longitude: 0.0625, accuracyMeters: 8 },
-  responsibleUnit: { kind: 'unit', serviceUnitId: 'SU-SYN-01', name: 'รพ.สต.สมมติ' },
-  medicalDeviceDependency: { state: 'recorded', devices: ['oxygen_concentrator', 'air_mattress'] },
-  caregiver: { state: 'recorded', primary: { role: 'child', contactNumbers: ['0810000101'] } },
-  eligible: true,
-  enrollment: 'not_enrolled',
-  dwellingAssessment: 'not_assessed',
-  dataQualityReviews: [],
-  priority: { state: 'not_calculable', reasons: ['no_criteria'] },
-  plannedEvacuationLocation: null,
-  evacuationStatus: { status: 'not_contacted', recorded: null },
-};
-
-/** Someone about whom nothing more than a registration is recorded. */
-const BARE = {
-  ...RECORDED,
-  handle: 'h-bare',
-  fullName: 'นายแก้ว สมมุติ',
-  age: null,
-  location: { state: 'none' },
-  responsibleUnit: { kind: 'unassigned' },
-  medicalDeviceDependency: { state: 'not_recorded' },
-  caregiver: { state: 'not_recorded' },
-};
-
-const listing = (over: object = {}) => ({
-  event: EVENT,
-  people: [RECORDED],
-  page: 1,
-  pageSize: 50,
-  total: 1,
-  dwellingsNotAssessed: 1,
-  // 10:00 in Thailand.
-  loadedAt: '2026-12-15T03:00:00.000Z',
-  ...over,
-});
-
-const OPEN_EVENT = {
-  moduleId: 'flood',
-  key: 'e-1',
-  name: EVENT.name,
-  area: EVENT.area,
-  state: 'open',
-  declaredAt: '2026-12-15T01:10:00.000Z',
-  link: '/flood/events/e-1',
-  becomesHome: true,
-};
-
-type Answer = (url: URL) => Response | Promise<Response>;
-const failure =
-  (status: number, code: string): Answer =>
-  () =>
-    Response.json({ error: { code, message: 'x' } }, { status });
-const answerWith =
-  (over: object = {}): Answer =>
-  () =>
-    Response.json(listing(over));
-
-/** Fakes the API, and keeps every address asked for. */
-function serve(session: unknown, list: Answer, openEvents: unknown[] = []) {
-  const asked: string[] = [];
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-    const url = new URL(
-      input instanceof Request ? input.url : String(input),
-      'https://caremap.test',
-    );
-    asked.push(url.pathname + url.search);
-    if (url.pathname === '/api/me') return Response.json(session);
-    if (url.pathname === '/api/open-events') {
-      return Response.json({ entries: openEvents, incomplete: false });
-    }
-    if (url.pathname === LIST) return list(url);
-    return Response.json({ error: { code: 'NOT_FOUND', message: 'x' } }, { status: 404 });
-  });
-  return asked;
-}
-
-const Address = () => {
-  const { pathname, search } = useLocation();
-  const navigate = useNavigate();
-  return (
-    <>
-      <output data-testid="address">{pathname + search}</output>
-      <button type="button" onClick={() => void navigate(-1)}>
-        back
-      </button>
-    </>
-  );
-};
-
-function renderAt(path = '/flood/events/e-1') {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
-    <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={[path]}>
-        <App />
-        <Address />
-      </MemoryRouter>
-    </QueryClientProvider>,
-  );
-  return queryClient;
-}
-
-const rowOf = (name: string) => screen.findByRole('row', { name: new RegExp(name) });
-/** The cell under this column heading, in the row of this person. */
-async function cellOf(name: string, column: string) {
-  const row = await rowOf(name);
-  const headings = screen.getAllByRole('columnheader').map((heading) => heading.textContent);
-  return within(row).getAllByRole('cell')[headings.indexOf(column)]!;
-}
 
 beforeEach(() => {
   // The test DOM has no layout to scroll.

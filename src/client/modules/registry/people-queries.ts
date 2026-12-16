@@ -19,7 +19,13 @@ import {
   type Relocation,
 } from '@shared/schemas/person';
 import type { TransferRequest } from '@shared/schemas/transfer';
-import { dwellingsClient, okBody, peopleClient, registrationOptionsClient } from '@/lib/api';
+import {
+  dwellingsClient,
+  okBody,
+  peopleClient,
+  READS_ONLY,
+  registrationOptionsClient,
+} from '@/lib/api';
 import type { SearchDraft } from './search-draft';
 
 export type PeoplePage = InferResponseType<(typeof peopleClient)['index']['$get'], 200>;
@@ -127,6 +133,7 @@ export async function searchPeople(query: PeopleSearch) {
 export function usePeopleSearch() {
   return useMutation({
     gcTime: 0,
+    meta: READS_ONLY,
     mutationFn: async (asked: { searched: SearchDraft; query: PeopleSearch }) => ({
       ...asked,
       found: await searchPeople(asked.query),

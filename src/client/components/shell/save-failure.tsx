@@ -2,10 +2,10 @@ import { saveOutcomeOf, type RefusalReasons, type SaveOutcome } from '@/lib/fail
 import { FailureMessage } from './failure-message';
 
 /** The three lines of each outcome: what happened, why, and what to do now. */
-function linesOf(outcome: SaveOutcome): readonly [string, string, string] {
+function linesOf(outcome: SaveOutcome, whenUnsure: string): readonly [string, string, string] {
   return outcome.saved === 'no'
     ? ['ยังไม่ได้บันทึก', outcome.reason, 'ข้อมูลที่กรอกยังอยู่ แก้ไขแล้วบันทึกอีกครั้งได้']
-    : ['ยังไม่แน่ใจว่าบันทึกแล้ว', 'ไม่ได้รับคำตอบจากระบบ', 'ตรวจในรายการก่อนบันทึกอีกครั้ง'];
+    : ['ยังไม่แน่ใจว่าบันทึกแล้ว', 'ไม่ได้รับคำตอบจากระบบ', whenUnsure];
 }
 
 /**
@@ -16,15 +16,18 @@ function linesOf(outcome: SaveOutcome): readonly [string, string, string] {
  */
 export function SaveFailure({
   takesFocus,
+  whenUnsure = 'ตรวจในรายการก่อนบันทึกอีกครั้ง',
   ...from
 }: ({ reason: string } | { failure: unknown; reasons: RefusalReasons }) & {
   /** False only where the form already puts the keyboard on the one field to correct. */
   takesFocus?: boolean;
+  /** What to do when it may have been saved, where that is not to look before saving again. */
+  whenUnsure?: string;
 }) {
   const outcome: SaveOutcome =
     'reason' in from
       ? { saved: 'no', reason: from.reason }
       : saveOutcomeOf(from.failure, from.reasons);
-  const [what, ...details] = linesOf(outcome);
+  const [what, ...details] = linesOf(outcome, whenUnsure);
   return <FailureMessage tone="critical" what={what} details={details} takesFocus={takesFocus} />;
 }
