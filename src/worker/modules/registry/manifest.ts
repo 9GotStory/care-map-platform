@@ -56,6 +56,7 @@ export const registryModule: BackendModuleManifest = {
       'registry_work_item',
       'registry_work_item_resolution',
       'registry_not_same_mark',
+      'registry_alias',
       'registry_care_network_member',
       'registry_care_network_member_end',
       'registry_primary_caregiver_version',

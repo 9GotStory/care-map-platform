@@ -9,6 +9,7 @@ import {
   type ContractRequest,
 } from '../../../platform/modules/public-contract';
 import type { MedicalDevice } from '@shared/schemas/medical-device';
+import { resolveIds } from '../aliases/alias-repository';
 import { listServiceUnitNames, listSubdistricts } from '../master-data/master-data-repository';
 import { adlStateOf } from '../people/adl';
 import {
@@ -36,10 +37,12 @@ import { openItemsAbout } from '../work-items/open-items';
 import {
   possibleDuplicateStatement,
   raiseItemStatement,
+  type PairedPerson,
   type WorkItemSubject,
 } from '../work-items/work-item-repository';
 import {
   CONTRACT_LIMIT,
+  type MaybeAlias,
   type PageRequest,
   type PersonCareNetworkContact,
   type PersonBatch,
@@ -55,6 +58,8 @@ const CALL = {
   serviceUnitNames: { action: 'contract.registry.service-unit-names', fields: [] },
   // A Person's standing in the registry is identity (Product Owner, 2026-12-15, #116).
   personStates: { action: 'contract.registry.person-states', fields: ['identity'] },
+  canonicalPersons: { action: 'contract.registry.canonical-persons', fields: ['identity'] },
+  standingDwellings: { action: 'contract.registry.standing-dwellings', fields: ['residence'] },
   latestStatuses: { action: 'contract.registry.latest-statuses', fields: ['identity'] },
   // Name, age and statuses; the village; the Dependency Level.
   personSummaries: {
@@ -102,17 +107,31 @@ const servedPage = ({ number, size }: PageRequest) =>
   size >= 1 &&
   size <= CONTRACT_LIMIT;
 
-/** A batched query: checked, bounded, then read with the context's scope inside the query. */
-async function batched<T>(
+/**
+ * A batched query: checked, bounded, then read with the context's scope inside the query. A
+ * merged-away Person ID is answered for the Canonical Person ID, under the ID it was asked
+ * by, and says so (BEH-018, #113).
+ */
+async function batched<T extends { personId: string } & MaybeAlias>(
   request: ContractRequest,
   call: ContractCall,
   context: AuthorizationContext,
   query: PersonBatch,
-  read: (db: D1Database, scope: OrganizationScope, personIds: readonly string[]) => Promise<T>,
-): Promise<T> {
+  read: (db: D1Database, scope: OrganizationScope, personIds: readonly string[]) => Promise<T[]>,
+): Promise<T[]> {
   const authorization = await checkedContext(request, call, context);
   if (query.personIds.length > CONTRACT_LIMIT) return refuseQuery(request, call);
-  return read(request.db, authorization.organizationScope, query.personIds);
+  const { standingOf, aliases } = await resolveIds(request.db, 'person', query.personIds);
+  const standing = query.personIds.map(standingOf);
+  const rows = await read(request.db, authorization.organizationScope, standing);
+  if (aliases.length === 0) return rows;
+  const asked = new Set(query.personIds);
+  return rows.flatMap((row) => [
+    ...(asked.has(row.personId) ? [row] : []),
+    ...aliases
+      .filter(({ aliasOf }) => aliasOf === row.personId)
+      .map(({ id, aliasOf }) => ({ ...row, personId: id, aliasOf })),
+  ]);
 }
 
 const deviceDependencyFrom = (row: DeviceDependencyRow) =>
@@ -191,6 +210,23 @@ async function reachesEach(
   );
 }
 
+/** Where the subjects a command was given lead, of both kinds. */
+async function resolveSubjects(db: D1Database, subjects: readonly WorkItemSubject[]) {
+  const idsOf = (kind: WorkItemSubject['kind']) =>
+    subjects.flatMap((subject) => (subject.kind === kind ? [subject.id] : []));
+  const resolved = {
+    person: await resolveIds(db, 'person', idsOf('person')),
+    dwelling: await resolveIds(db, 'dwelling', idsOf('dwelling')),
+  };
+  return {
+    standing: ({ kind, id }: WorkItemSubject): WorkItemSubject => ({
+      kind,
+      id: resolved[kind].standingOf(id),
+    }),
+    aliases: [...resolved.person.aliases, ...resolved.dwelling.aliases],
+  };
+}
+
 /** The registry's Public Contract, built for one request of one calling Module. */
 export function registryContract(request: ContractRequest): RegistryContract {
   return {
@@ -208,6 +244,28 @@ export function registryContract(request: ContractRequest): RegistryContract {
     },
     personStates: (context, query) =>
       batched(request, CALL.personStates, context, query, personStatesOf),
+    canonicalPersons: async (context, query) =>
+      (await batched(request, CALL.canonicalPersons, context, query, personStatesOf)).map(
+        ({ personId, aliasOf }) => ({ personId, canonicalPersonId: aliasOf ?? personId }),
+      ),
+    async standingDwellings(context, { dwellingIds }) {
+      const call = CALL.standingDwellings;
+      const { organizationScope } = await checkedContext(request, call, context);
+      if (dwellingIds.length > CONTRACT_LIMIT) return refuseQuery(request, call);
+      const { standingOf } = await resolveIds(request.db, 'dwelling', dwellingIds);
+      const answers = dwellingIds.map((dwellingId) => ({
+        dwellingId,
+        standingDwellingId: standingOf(dwellingId),
+      }));
+      const inReach = new Set(
+        await dwellingsInReach(
+          request.db,
+          organizationScope,
+          answers.map(({ standingDwellingId }) => standingDwellingId),
+        ),
+      );
+      return answers.filter(({ standingDwellingId }) => inReach.has(standingDwellingId));
+    },
     latestStatuses: (context, query) =>
       batched(request, CALL.latestStatuses, context, query, latestStatusesOf),
     personSummaries: (context, query) =>
@@ -251,41 +309,57 @@ export function registryContract(request: ContractRequest): RegistryContract {
       const declared = new Map(
         request.callerItemTypes.map(({ itemType, version }) => [itemType, version]),
       );
-      if (
-        items.length > CONTRACT_LIMIT ||
-        items.some(({ itemType }) => !declared.has(itemType)) ||
-        !(await reachesEach(
-          request.db,
-          organizationScope,
-          items.map(({ subject }) => subject),
-        ))
-      ) {
+      if (items.length > CONTRACT_LIMIT || items.some(({ itemType }) => !declared.has(itemType))) {
         return refuseQuery(request, call);
       }
-      return items.flatMap((item) => {
+      const { standing, aliases } = await resolveSubjects(
+        request.db,
+        items.map(({ subject }) => subject),
+      );
+      const raised = items.map((item) => ({ ...item, subject: standing(item.subject) }));
+      const subjects = raised.map(({ subject }) => subject);
+      if (!(await reachesEach(request.db, organizationScope, subjects))) {
+        return refuseQuery(request, call);
+      }
+      const statements = raised.flatMap((item) => {
         const itemTypeVersion = declared.get(item.itemType);
         if (itemTypeVersion === undefined) return [];
         const ownerModuleId = request.callerModuleId;
         return [raiseItemStatement(request.db, { ...item, ownerModuleId, itemTypeVersion })];
       });
+      return { statements, aliases };
     },
-    async raisePossibleDuplicates(context, pairs) {
+    async raisePossibleDuplicates(context, given) {
       const call = CALL.raisePossibleDuplicates;
       const { organizationScope } = await checkedContext(request, call, context);
+      if (given.length > CONTRACT_LIMIT) return refuseQuery(request, call);
+      const { standingOf, aliases } = await resolveIds(
+        request.db,
+        'person',
+        given.flatMap(({ person, mayBe }) => [person.personId, mayBe.personId]),
+      );
+      const asStanding = (person: PairedPerson) => ({
+        ...person,
+        personId: standingOf(person.personId),
+      });
+      const pairs = given.map((pair) => ({
+        ...pair,
+        person: asStanding(pair.person),
+        mayBe: asStanding(pair.mayBe),
+      }));
+      const subjects = pairs.flatMap(({ person, mayBe }) =>
+        [person, mayBe].map(({ personId }) => ({ kind: 'person' as const, id: personId })),
+      );
       if (
-        pairs.length > CONTRACT_LIMIT ||
         pairs.some(({ person, mayBe }) => person.personId === mayBe.personId) ||
-        !(await reachesEach(
-          request.db,
-          organizationScope,
-          pairs.flatMap(({ person, mayBe }) =>
-            [person, mayBe].map(({ personId }) => ({ kind: 'person' as const, id: personId })),
-          ),
-        ))
+        !(await reachesEach(request.db, organizationScope, subjects))
       ) {
         return refuseQuery(request, call);
       }
-      return pairs.map((pair) => possibleDuplicateStatement(request.db, pair));
+      return {
+        statements: pairs.map((pair) => possibleDuplicateStatement(request.db, pair)),
+        aliases,
+      };
     },
     async personsByArea(context, query) {
       const authorization = await checkedContext(request, CALL.personsByArea, context);

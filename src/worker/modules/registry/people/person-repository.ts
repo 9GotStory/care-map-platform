@@ -12,6 +12,7 @@ import {
   type VitalStatus,
 } from '@shared/schemas/person';
 import type { VulnerabilityGroup } from '@shared/modules/adl-criteria';
+import { standingIdOf, stands } from '../aliases/alias-repository';
 import { currentAssessmentIdOf } from './adl-repository';
 import type { OrganizationScope } from '../../../platform/authorization/authorization';
 import type {
@@ -65,8 +66,12 @@ const CURRENT_RESPONSIBILITY = `
   JOIN registry_care_responsibility_version c
     ON c.person_id = p.person_id AND ${latest('registry_care_responsibility_version', 'c')}`;
 
-/** A Person who lives where their Residence says now: Active and not Deceased (over CURRENT_FACTS). */
-export const LIVES_THERE_NOW = `r.status = 'active' AND v.status <> 'deceased'`;
+/**
+ * A Person who lives where their Residence says now: Active and not Deceased (over
+ * CURRENT_FACTS). One merged away is counted as the Canonical Person ID alone (#113).
+ */
+export const LIVES_THERE_NOW = `r.status = 'active' AND v.status <> 'deceased'
+  AND ${stands('person', 'p.person_id')}`;
 
 /** The latest version of each fact a person page header shows, joined on the Person `p`. */
 export const CURRENT_FACTS = `
@@ -84,14 +89,22 @@ export const CURRENT_FACTS = `
     ON ra.person_id = p.person_id AND ${latest('registry_recorded_age_version', 'ra')}`;
 
 /**
- * The Dwelling of the Person `p`'s Primary Residence `res`: its current address
- * `a`, and the village `vi` named in it with its current name `vv`.
+ * The Dwelling a Residence row is of, or the one that stands for it once merged away (#113):
+ * the Residence keeps the ID it was recorded with, and every reader follows it here.
+ */
+export const dwellingOfResidence = (residence: string) =>
+  standingIdOf('dwelling', `${residence}.dwelling_id`);
+
+/**
+ * The Dwelling of the Person `p`'s Primary Residence `res`, or the one that stands for it
+ * once merged away (#113): its current address `a`, and the village `vi` named in it with
+ * its current name `vv`.
  */
 export const PRIMARY_DWELLING = `
   JOIN registry_residence_version res
     ON res.person_id = p.person_id AND ${latest('registry_residence_version', 'res')}
   JOIN registry_dwelling_address_version a
-    ON a.dwelling_id = res.dwelling_id
+    ON a.dwelling_id = ${dwellingOfResidence('res')}
    AND ${latest('registry_dwelling_address_version', 'a', 'dwelling_id')}
   JOIN registry_village vi ON vi.code = a.village_code
   JOIN registry_village_version vv
@@ -105,7 +118,7 @@ export const VILLAGE_IF_ANY = `
   LEFT JOIN registry_residence_version res
     ON res.person_id = p.person_id AND ${latest('registry_residence_version', 'res')}
   LEFT JOIN registry_dwelling_address_version a
-    ON a.dwelling_id = res.dwelling_id
+    ON a.dwelling_id = ${dwellingOfResidence('res')}
    AND ${latest('registry_dwelling_address_version', 'a', 'dwelling_id')}
   LEFT JOIN registry_village vi ON vi.code = a.village_code
   LEFT JOIN registry_village_version vv
@@ -257,7 +270,7 @@ export async function personDetails(db: D1Database, personId: string): Promise<P
                 a.recorded_at AS recordedAt, a.recorded_by AS recordedBy
            FROM registry_residence_version res
            JOIN registry_dwelling_address_version a
-             ON a.dwelling_id = res.dwelling_id
+             ON a.dwelling_id = ${dwellingOfResidence('res')}
             AND ${latest('registry_dwelling_address_version', 'a', 'dwelling_id')}
            ${ADDRESS_NAMES}
           WHERE res.person_id = ? AND ${latest('registry_residence_version', 'res')}`,
@@ -307,7 +320,7 @@ export async function currentResidence(
 ): Promise<CurrentResidence | null> {
   return db
     .prepare(
-      `SELECT res.version, res.dwelling_id AS dwellingId, res.effective_from AS effectiveFrom
+      `SELECT res.version, ${dwellingOfResidence('res')} AS dwellingId, res.effective_from AS effectiveFrom
          FROM registry_residence_version res
         WHERE res.person_id = ? AND ${latest('registry_residence_version', 'res')}`,
     )

@@ -1,4 +1,5 @@
 import type { VulnerabilityGroup } from '@shared/modules/adl-criteria';
+import { aliasStatements, type AliasKind } from '../modules/registry/aliases/alias-repository';
 
 /**
  * Appends the next version of a Vulnerability Membership for the Person of this
@@ -161,4 +162,48 @@ export async function registeringAnyway(
   return error.code === 'POSSIBLE_DUPLICATE' && error.details
     ? attempt({ ...registration, registerAnyway: { seen: error.details.seen } })
     : response;
+}
+
+/** The ID of the Person of this name, or of the Dwelling they were registered at, as recorded. */
+export async function recordedIdOf(
+  db: D1Database,
+  kind: AliasKind,
+  fullName: string,
+): Promise<string> {
+  const id = await db
+    .prepare(
+      `SELECT ${kind === 'person' ? 'i.person_id' : 'r.dwelling_id'} AS id
+         FROM registry_person_identity_version i
+         LEFT JOIN registry_residence_version r ON r.person_id = i.person_id AND r.version = 1
+        WHERE i.full_name = ? AND i.version = 1`,
+    )
+    .bind(fullName)
+    .first<string>('id');
+  if (id === null) throw new Error(`No ${kind} recorded for ${fullName}`);
+  return id;
+}
+
+/**
+ * Makes the Person ID of the first name an alias of the second's, or their Dwelling IDs, as a
+ * merge will (#61, #63), and answers with the ID that stands. Test arrangement only: it merges
+ * no fact. Synthetic Data only (ADR-0018).
+ */
+export async function mergeAway(
+  db: D1Database,
+  kind: AliasKind,
+  mergedAway: string,
+  standing: string,
+): Promise<string> {
+  const standingId = await recordedIdOf(db, kind, standing);
+  await db.batch(
+    aliasStatements(db, {
+      kind,
+      mergedAwayId: await recordedIdOf(db, kind, mergedAway),
+      standingId,
+      mergeId: crypto.randomUUID(),
+      at: '2026-12-14T03:00:00.000Z',
+      by: 'test',
+    }),
+  );
+  return standingId;
 }

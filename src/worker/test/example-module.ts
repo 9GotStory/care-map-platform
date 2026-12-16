@@ -74,6 +74,7 @@ const CALLS: Record<
 > = {
   area: { field: 'residence' },
   states: { field: 'identity', batched: (contract) => contract.personStates },
+  'canonical-persons': { field: 'identity', batched: (contract) => contract.canonicalPersons },
   summaries: { field: 'health', batched: (contract) => contract.personSummaries },
   dwellings: { field: 'residence', batched: (contract) => contract.dwellings },
   'dwelling-locations': { field: 'residence', batched: (contract) => contract.dwellingLocations },
@@ -91,6 +92,7 @@ const CALLS: Record<
     batched: (contract) => contract.careNetworkContact,
   },
   'open-items': { field: 'identity', batched: (contract) => contract.openDataQualityItems },
+  'standing-dwellings': { field: 'residence' },
   'raise-items': { field: 'identity' },
   'raise-duplicates': { field: 'identity' },
 };
@@ -160,6 +162,8 @@ async function callWith(c: Context<AppEnv>, context: AuthorizationContext) {
   const call = c.req.query('call') ?? '';
   if (call === 'area') return contract.personsByArea(context, NOTHING);
   if (call === 'subdistrict-names') return contract.subdistrictNames(context);
+  if (call === 'standing-dwellings')
+    return contract.standingDwellings(context, { dwellingIds: [] });
   if (call === 'raise-items') return contract.raiseDataQualityItems(context, []);
   if (call === 'raise-duplicates') return contract.raisePossibleDuplicates(context, []);
   if (call === 'subdistricts') return contract.subdistricts(context);
@@ -238,6 +242,17 @@ export const exampleModule: BackendModuleManifest = {
         results: handles.flatMap((handle, index) => {
           const row = byId.get(personIds[index] ?? '');
           return row ? [{ handle, ...row }] : [];
+        }),
+      });
+    })
+    .get('/dwellings/standing', lookup, async (c) => {
+      const handles = (c.req.query('handles') ?? '').split(',').filter(Boolean);
+      const dwellingIds = await Promise.all(
+        handles.map(async (handle) => (await c.var.handles.resolve('dwelling', handle)) ?? ''),
+      );
+      return c.json({
+        dwellings: await registryContractOf(c).standingDwellings(c.var.authorization, {
+          dwellingIds,
         }),
       });
     })

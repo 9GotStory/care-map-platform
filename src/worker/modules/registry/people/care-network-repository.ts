@@ -2,6 +2,7 @@ import type { CaregiverRole } from '@shared/schemas/care-network';
 import type { NoneFactRow, RecordedFact } from './fact-repository';
 import type { Ending } from './history-repository';
 import type { OrganizationScope } from '../../../platform/authorization/authorization';
+import { standingIdOf } from '../aliases/alias-repository';
 import { CURRENT_FACTS, inBatch, latest, personIdsInScope } from './person-repository';
 
 /**
@@ -143,6 +144,9 @@ const numbersInUse = (holder: string) => `(
      WHERE n.number_id NOT IN (SELECT number_id FROM registry_contact_number_end) AND ${holder}
      ORDER BY n.effective_from, n.recorded_at, n.rowid))`;
 
+/** The Person a Caregiver `pm` is linked to, or who stands for them once merged away (#113). */
+const LINKED_PERSON = standingIdOf('person', 'pm.linked_person_id');
+
 /** What the Public Contract's Care Network contact are made from, for one Person. */
 export interface CareNetworkContactRow {
   personId: string;
@@ -181,7 +185,7 @@ export async function careNetworkContactRows(
                 ORDER BY nf.version DESC LIMIT 1) AS noCaregiverState,
               COALESCE(pm.full_name, pi.full_name) AS primaryName, pm.role AS primaryRole,
               ${numbersInUse(`((pm.linked_person_id IS NULL AND n.member_id = pm.member_id)
-                 OR (n.member_id IS NULL AND n.person_id = pm.linked_person_id
+                 OR (n.member_id IS NULL AND n.person_id = ${LINKED_PERSON}
                      AND n.person_id IN (${reach.sql})))`)}
                 AS primaryNumbersJson
          FROM registry_person p ${CURRENT_FACTS}
@@ -191,7 +195,7 @@ export async function careNetworkContactRows(
            ON pm.member_id = pv.member_id
           AND pm.member_id NOT IN (SELECT member_id FROM registry_care_network_member_end)
          LEFT JOIN registry_person_identity_version pi
-           ON pi.person_id = pm.linked_person_id
+           ON pi.person_id = ${LINKED_PERSON}
           AND ${latest('registry_person_identity_version', 'pi')}
         WHERE ${batch.sql}`,
     )
