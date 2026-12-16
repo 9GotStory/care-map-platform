@@ -36,22 +36,41 @@ export const stands = (kind: AliasKind, column: string) =>
   `NOT EXISTS (SELECT 1 FROM registry_alias l
                 WHERE l.subject_kind = '${kind}' AND l.alias_id = ${column})`;
 
-/** Where each of these IDs leads, for those that are aliases; an ID that stands is left out. */
-export async function aliasesAmong(
+/** An ID that was merged away, and the one that stands for it. */
+export interface GivenAlias {
+  kind: AliasKind;
+  id: string;
+  aliasOf: string;
+}
+
+/** Where IDs a caller gave lead. */
+export interface ResolvedIds {
+  /** The ID that stands for one of them: itself, unless it was merged away. */
+  standingOf(id: string): string;
+  /** Those of them that are aliases, each once. */
+  aliases: GivenAlias[];
+}
+
+/** Where each of these IDs leads, in one query. */
+export async function resolveIds(
   db: D1Database,
   kind: AliasKind,
   ids: readonly string[],
-): Promise<Map<string, string>> {
-  if (ids.length === 0) return new Map();
+): Promise<ResolvedIds> {
+  if (ids.length === 0) return { standingOf: (id) => id, aliases: [] };
   const { results } = await db
     .prepare(
-      `SELECT l.alias_id AS aliasId, l.standing_id AS standingId FROM registry_alias l
+      `SELECT l.alias_id AS id, l.standing_id AS aliasOf FROM registry_alias l
         WHERE l.subject_kind = ? AND l.alias_id IN (SELECT value FROM json_each(?))
           AND ${inForce('l')}`,
     )
     .bind(kind, JSON.stringify(ids))
-    .all<{ aliasId: string; standingId: string }>();
-  return new Map(results.map(({ aliasId, standingId }) => [aliasId, standingId]));
+    .all<{ id: string; aliasOf: string }>();
+  const leadsTo = new Map(results.map(({ id, aliasOf }) => [id, aliasOf]));
+  return {
+    standingOf: (id) => leadsTo.get(id) ?? id,
+    aliases: results.map((alias) => ({ kind, ...alias })),
+  };
 }
 
 /**

@@ -2,6 +2,7 @@ import { env } from 'cloudflare:workers';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createApp, type AppDependencies } from './app';
 import { MODULES } from './modules';
+import { aliasStatements } from './modules/registry/aliases/alias-repository';
 import { registryModule } from './modules/registry/manifest';
 import { seedAccount } from './test/accounts';
 import { exampleModule } from './test/example-module';
@@ -272,7 +273,11 @@ async function namesInVillage(headers: Record<string, string>, village: string) 
 describe('a Person whose Residence was recorded at a merged-away Dwelling (#1 story 119, #113)', () => {
   it('lives at the Dwelling that stands, for every query that asks where', async () => {
     const person = await register(UNIT_A, 'นางสมมติ อยู่บ้านถูกรวม');
-    const neighbour = await register(UNIT_A, 'นางสมมติ อยู่บ้านยืนอยู่', OTHER_VILLAGE);
+    const standsAt = { latitude: 0.07, longitude: 0.08 };
+    const neighbour = await register(UNIT_A, 'นางสมมติ อยู่บ้านยืนอยู่', OTHER_VILLAGE, {
+      state: 'unverified',
+      ...standsAt,
+    });
     const dwellingId = await mergeAway(
       env.DB,
       'dwelling',
@@ -285,6 +290,9 @@ describe('a Person whose Residence was recorded at a merged-away Dwelling (#1 st
     expect(home).toMatchObject({ dwellingId, villageCode: OTHER_VILLAGE });
     expect(await batch('summaries', UNIT_A, [person])).toMatchObject([
       { village: { code: OTHER_VILLAGE } },
+    ]);
+    expect(await batch('dwelling-locations', UNIT_A, [person])).toEqual([
+      { handle: person, location: { ...standsAt, state: 'unverified' } },
     ]);
     expect(await namesInVillage(UNIT_A, OTHER_VILLAGE)).toContain('นางสมมติ อยู่บ้านถูกรวม');
     expect(await namesInVillage(UNIT_A, VILLAGE)).not.toContain('นางสมมติ อยู่บ้านถูกรวม');
@@ -376,16 +384,45 @@ describe('recording an alias (#1 story 119, #113)', () => {
   const canonicalOf = async (handle: string) =>
     (await batch('canonical-persons', UNIT_A, [handle]))[0]?.canonicalPersonId;
 
-  it('leads in one step to the one that stands, when the one it led to is merged away later', async () => {
-    const first = await register(UNIT_A, 'นางสมมติ ทอดหนึ่ง');
-    const second = await register(UNIT_A, 'นางสมมติ ทอดสอง');
-    await register(UNIT_A, 'นางสมมติ ทอดสาม');
-    await mergeAway(env.DB, 'person', 'นางสมมติ ทอดหนึ่ง', 'นางสมมติ ทอดสอง');
+  it.each([
+    ['person', 'canonical-persons', 'canonicalPersonId'],
+    ['dwelling', 'dwellings', 'dwellingId'],
+  ] as const)(
+    'for a %s, leads in one step to the one that stands, when the one it led to is merged away later',
+    async (kind, query, key) => {
+      const [one, two, three] = ['หนึ่ง', 'สอง', 'สาม'].map(
+        (which) => `นางสมมติ ทอด${which} ${kind}`,
+      ) as [string, string, string];
+      const handles = [await register(UNIT_A, one), await register(UNIT_A, two)];
+      await register(UNIT_A, three);
+      await mergeAway(env.DB, kind, one, two);
 
-    const last = await mergeAway(env.DB, 'person', 'นางสมมติ ทอดสอง', 'นางสมมติ ทอดสาม');
+      const last = await mergeAway(env.DB, kind, two, three);
 
-    expect(await canonicalOf(first)).toBe(last);
-    expect(await canonicalOf(second)).toBe(last);
+      const answers = await batch(query, UNIT_A, handles);
+      expect(answers.map((answer) => answer[key])).toEqual([last, last]);
+    },
+  );
+
+  it('keeps the merge each alias came from, when it was recorded and by whom', async () => {
+    await register(UNIT_A, 'นางสมมติ ที่มาถูกรวม');
+    await register(UNIT_A, 'นางสมมติ ที่มายืนอยู่');
+    const mergedAwayId = await recordedIdOf(env.DB, 'person', 'นางสมมติ ที่มาถูกรวม');
+    const standingId = await recordedIdOf(env.DB, 'person', 'นางสมมติ ที่มายืนอยู่');
+    const merge = { mergeId: 'merge-113', at: '2026-12-14T04:00:00.000Z', by: 'steward-113' };
+
+    await env.DB.batch(
+      aliasStatements(env.DB, { kind: 'person', mergedAwayId, standingId, ...merge }),
+    );
+
+    // Read from the table: nothing shows an alias's merge until #61 brings the merge itself.
+    const { results } = await env.DB.prepare(
+      `SELECT standing_id AS standingId, merge_id AS mergeId, recorded_at AS at, recorded_by AS by
+         FROM registry_alias WHERE alias_id = ?`,
+    )
+      .bind(mergedAwayId)
+      .all();
+    expect(results).toEqual([{ standingId, ...merge }]);
   });
 
   it.each(['person', 'dwelling'] as const)(

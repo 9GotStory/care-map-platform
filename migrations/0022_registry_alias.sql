@@ -32,7 +32,8 @@ WHEN EXISTS (SELECT 1 FROM registry_alias l
                                   WHERE subject_kind = l.subject_kind AND alias_id = l.alias_id))
 BEGIN SELECT RAISE(ABORT, 'a registry alias never leads to another alias'); END;
 
--- Append-only: an alias stays as long as its merge stands. Disposing of one is ADR-0011's.
+-- Append-only: nothing ends an alias yet. Undoing a merge (#62) and disposing of an alias
+-- (ADR-0011) bring their own migrations.
 CREATE TRIGGER registry_alias_no_update BEFORE UPDATE ON registry_alias
 BEGIN SELECT RAISE(ABORT, 'registry aliases are append-only'); END;
 CREATE TRIGGER registry_alias_no_delete BEFORE DELETE ON registry_alias

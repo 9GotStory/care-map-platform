@@ -1,5 +1,5 @@
 import type { DataQualityListQuery, ItemOutcome } from '@shared/schemas/work-queues';
-import { latest, type Condition } from '../people/person-repository';
+import { dwellingOfResidence, latest, type Condition } from '../people/person-repository';
 import {
   inState,
   orderOf,
@@ -40,7 +40,7 @@ const PLACE = `
     ON w.subject_kind = 'person' AND res.person_id = w.subject_id
    AND ${latest('registry_residence_version', 'res')}
   LEFT JOIN registry_dwelling_address_version a
-    ON a.dwelling_id = CASE w.subject_kind WHEN 'dwelling' THEN w.subject_id ELSE res.dwelling_id END
+    ON a.dwelling_id = CASE w.subject_kind WHEN 'dwelling' THEN w.subject_id ELSE ${dwellingOfResidence('res')} END
    AND ${latest('registry_dwelling_address_version', 'a', 'dwelling_id')}
   LEFT JOIN registry_village vi ON vi.code = a.village_code
   LEFT JOIN registry_village_version vv

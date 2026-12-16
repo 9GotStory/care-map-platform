@@ -1,14 +1,16 @@
 import type { OrganizationScope } from '../../../platform/authorization/authorization';
-import { idsLeadingTo, standingIdOf } from '../aliases/alias-repository';
-import { CURRENT_FACTS, CURRENT_HOME, inBatch } from '../people/person-repository';
+import { idsLeadingTo } from '../aliases/alias-repository';
+import {
+  CURRENT_FACTS,
+  CURRENT_HOME,
+  dwellingOfResidence,
+  inBatch,
+} from '../people/person-repository';
 import type { WorkItemOrigin } from '@shared/schemas/data-quality';
 import { MAY_BE, type WorkItemSubject } from './work-item-repository';
 
 /** The item `w` has no decision yet. */
 const UNDECIDED = `NOT EXISTS (SELECT 1 FROM registry_work_item_resolution d WHERE d.item_id = w.item_id)`;
-
-/** The Dwelling a Person lives at now, or the one that stands for it once merged away (#113). */
-const STANDING_HOME = standingIdOf('dwelling', 'home.dwelling_id');
 
 /** An open Data Quality Review item, as a page or list about a Person flags it (story 46). */
 export interface OpenItemRow {
@@ -41,7 +43,7 @@ export async function openItemsAbout(
          FROM registry_person p ${CURRENT_FACTS} ${CURRENT_HOME}
          LEFT JOIN registry_work_item w
            ON ((w.subject_kind = 'person' AND w.subject_id IN ${idsLeadingTo('person', 'p.person_id')})
-               OR (w.subject_kind = 'dwelling' AND w.subject_id IN ${idsLeadingTo('dwelling', STANDING_HOME)}))
+               OR (w.subject_kind = 'dwelling' AND w.subject_id IN ${idsLeadingTo('dwelling', dwellingOfResidence('home'))}))
           AND w.queue = 'data_quality_review'
           AND ${UNDECIDED}
         WHERE ${batch.sql}

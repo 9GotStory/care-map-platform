@@ -11,7 +11,8 @@ import type {
 } from '@shared/schemas/person';
 import type { AuthorizationContext } from '../../platform/authorization/authorization';
 import type { Age } from './people/person-age';
-import type { RaisedItem, RaisedPair, WorkItemSubject } from './work-items/work-item-repository';
+import type { GivenAlias } from './aliases/alias-repository';
+import type { RaisedItem, RaisedPair } from './work-items/work-item-repository';
 import type { AppEnv } from '../../platform/http/app-env';
 import type { PublicContracts } from '../../platform/modules/public-contract';
 
@@ -236,11 +237,6 @@ export interface PersonDataQualityItems extends MaybeAlias {
  */
 export type DataQualityItemToRaise = Omit<RaisedItem, 'ownerModuleId' | 'itemTypeVersion'>;
 
-/** An ID a Module gave a command that was merged away, and the one that stands for it. */
-export interface GivenAlias extends WorkItemSubject {
-  aliasOf: string;
-}
-
 /**
  * What a command answers with: the statements for the Module's own change, so that they commit
  * with it or not at all, and which of the IDs it was given were aliases (#113). The statements
@@ -327,7 +323,8 @@ export interface RegistryContract {
   /**
    * Raises pairs of Persons in reach who may be the same individual, at most CONTRACT_LIMIT in
    * one call (#60), for the office to decide; nothing is merged. A pair still open, or already
-   * marked as not the same Person, is not raised again. Two IDs of one individual are no pair.
+   * marked as not the same Person, is not raised again. A pair that names one
+   * individual twice, by two IDs or the same one, refuses the whole call.
    */
   raisePossibleDuplicates(
     context: AuthorizationContext,

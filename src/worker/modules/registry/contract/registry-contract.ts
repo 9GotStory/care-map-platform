@@ -9,7 +9,7 @@ import {
   type ContractRequest,
 } from '../../../platform/modules/public-contract';
 import type { MedicalDevice } from '@shared/schemas/medical-device';
-import { aliasesAmong } from '../aliases/alias-repository';
+import { resolveIds } from '../aliases/alias-repository';
 import { listServiceUnitNames, listSubdistricts } from '../master-data/master-data-repository';
 import { adlStateOf } from '../people/adl';
 import {
@@ -37,11 +37,11 @@ import { openItemsAbout } from '../work-items/open-items';
 import {
   possibleDuplicateStatement,
   raiseItemStatement,
+  type PairedPerson,
   type WorkItemSubject,
 } from '../work-items/work-item-repository';
 import {
   CONTRACT_LIMIT,
-  type GivenAlias,
   type MaybeAlias,
   type PageRequest,
   type PersonCareNetworkContact,
@@ -121,16 +121,16 @@ async function batched<T extends { personId: string } & MaybeAlias>(
 ): Promise<T[]> {
   const authorization = await checkedContext(request, call, context);
   if (query.personIds.length > CONTRACT_LIMIT) return refuseQuery(request, call);
-  const aliases = await aliasesAmong(request.db, 'person', query.personIds);
-  const standing = query.personIds.map((id) => aliases.get(id) ?? id);
+  const { standingOf, aliases } = await resolveIds(request.db, 'person', query.personIds);
+  const standing = query.personIds.map(standingOf);
   const rows = await read(request.db, authorization.organizationScope, standing);
-  if (aliases.size === 0) return rows;
+  if (aliases.length === 0) return rows;
   const asked = new Set(query.personIds);
   return rows.flatMap((row) => [
     ...(asked.has(row.personId) ? [row] : []),
-    ...[...aliases]
-      .filter(([, standingId]) => standingId === row.personId)
-      .map(([personId, aliasOf]) => ({ ...row, personId, aliasOf })),
+    ...aliases
+      .filter(({ aliasOf }) => aliasOf === row.personId)
+      .map(({ id, aliasOf }) => ({ ...row, personId: id, aliasOf })),
   ]);
 }
 
@@ -210,22 +210,20 @@ async function reachesEach(
   );
 }
 
-/** These subjects as they stand, one for each, and which were given by an ID merged away (#113). */
-async function standingSubjects(
-  db: D1Database,
-  subjects: readonly WorkItemSubject[],
-): Promise<{ standing: WorkItemSubject[]; aliases: GivenAlias[] }> {
+/** Where the subjects a command was given lead, of both kinds. */
+async function resolveSubjects(db: D1Database, subjects: readonly WorkItemSubject[]) {
   const idsOf = (kind: WorkItemSubject['kind']) =>
     subjects.flatMap((subject) => (subject.kind === kind ? [subject.id] : []));
-  const leadsTo = {
-    person: await aliasesAmong(db, 'person', idsOf('person')),
-    dwelling: await aliasesAmong(db, 'dwelling', idsOf('dwelling')),
+  const resolved = {
+    person: await resolveIds(db, 'person', idsOf('person')),
+    dwelling: await resolveIds(db, 'dwelling', idsOf('dwelling')),
   };
   return {
-    standing: subjects.map(({ kind, id }) => ({ kind, id: leadsTo[kind].get(id) ?? id })),
-    aliases: (['person', 'dwelling'] as const).flatMap((kind) =>
-      [...leadsTo[kind]].map(([id, aliasOf]) => ({ kind, id, aliasOf })),
-    ),
+    standing: ({ kind, id }: WorkItemSubject): WorkItemSubject => ({
+      kind,
+      id: resolved[kind].standingOf(id),
+    }),
+    aliases: [...resolved.person.aliases, ...resolved.dwelling.aliases],
   };
 }
 
@@ -254,10 +252,10 @@ export function registryContract(request: ContractRequest): RegistryContract {
       const call = CALL.standingDwellings;
       const { organizationScope } = await checkedContext(request, call, context);
       if (dwellingIds.length > CONTRACT_LIMIT) return refuseQuery(request, call);
-      const aliases = await aliasesAmong(request.db, 'dwelling', dwellingIds);
+      const { standingOf } = await resolveIds(request.db, 'dwelling', dwellingIds);
       const answers = dwellingIds.map((dwellingId) => ({
         dwellingId,
-        standingDwellingId: aliases.get(dwellingId) ?? dwellingId,
+        standingDwellingId: standingOf(dwellingId),
       }));
       const inReach = new Set(
         await dwellingsInReach(
@@ -314,21 +312,20 @@ export function registryContract(request: ContractRequest): RegistryContract {
       if (items.length > CONTRACT_LIMIT || items.some(({ itemType }) => !declared.has(itemType))) {
         return refuseQuery(request, call);
       }
-      const { standing, aliases } = await standingSubjects(
+      const { standing, aliases } = await resolveSubjects(
         request.db,
         items.map(({ subject }) => subject),
       );
-      if (!(await reachesEach(request.db, organizationScope, standing))) {
+      const raised = items.map((item) => ({ ...item, subject: standing(item.subject) }));
+      const subjects = raised.map(({ subject }) => subject);
+      if (!(await reachesEach(request.db, organizationScope, subjects))) {
         return refuseQuery(request, call);
       }
-      const statements = items.flatMap((item, index) => {
+      const statements = raised.flatMap((item) => {
         const itemTypeVersion = declared.get(item.itemType);
-        const subject = standing[index];
-        if (itemTypeVersion === undefined || subject === undefined) return [];
+        if (itemTypeVersion === undefined) return [];
         const ownerModuleId = request.callerModuleId;
-        return [
-          raiseItemStatement(request.db, { ...item, subject, ownerModuleId, itemTypeVersion }),
-        ];
+        return [raiseItemStatement(request.db, { ...item, ownerModuleId, itemTypeVersion })];
       });
       return { statements, aliases };
     },
@@ -336,32 +333,32 @@ export function registryContract(request: ContractRequest): RegistryContract {
       const call = CALL.raisePossibleDuplicates;
       const { organizationScope } = await checkedContext(request, call, context);
       if (given.length > CONTRACT_LIMIT) return refuseQuery(request, call);
-      const personIds = given.flatMap(({ person, mayBe }) => [person.personId, mayBe.personId]);
-      const aliases = await aliasesAmong(request.db, 'person', personIds);
-      const asStanding = <T extends { personId: string }>(person: T): T => ({
+      const { standingOf, aliases } = await resolveIds(
+        request.db,
+        'person',
+        given.flatMap(({ person, mayBe }) => [person.personId, mayBe.personId]),
+      );
+      const asStanding = (person: PairedPerson) => ({
         ...person,
-        personId: aliases.get(person.personId) ?? person.personId,
+        personId: standingOf(person.personId),
       });
       const pairs = given.map((pair) => ({
         ...pair,
         person: asStanding(pair.person),
         mayBe: asStanding(pair.mayBe),
       }));
+      const subjects = pairs.flatMap(({ person, mayBe }) =>
+        [person, mayBe].map(({ personId }) => ({ kind: 'person' as const, id: personId })),
+      );
       if (
         pairs.some(({ person, mayBe }) => person.personId === mayBe.personId) ||
-        !(await reachesEach(
-          request.db,
-          organizationScope,
-          pairs.flatMap(({ person, mayBe }) =>
-            [person, mayBe].map(({ personId }) => ({ kind: 'person' as const, id: personId })),
-          ),
-        ))
+        !(await reachesEach(request.db, organizationScope, subjects))
       ) {
         return refuseQuery(request, call);
       }
       return {
         statements: pairs.map((pair) => possibleDuplicateStatement(request.db, pair)),
-        aliases: [...aliases].map(([id, aliasOf]) => ({ kind: 'person', id, aliasOf })),
+        aliases,
       };
     },
     async personsByArea(context, query) {

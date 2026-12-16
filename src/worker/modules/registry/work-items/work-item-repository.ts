@@ -2,9 +2,17 @@ import { REGISTRY_MODULE } from '@shared/modules/registry';
 import { POSSIBLE_DUPLICATE_PERSON, type WorkItemOrigin } from '@shared/schemas/data-quality';
 import type { ItemOutcome, PairOutcome } from '@shared/schemas/work-queues';
 import type { ExpectedRefusal } from '../../../platform/transactions';
-import { idsLeadingTo } from '../aliases/alias-repository';
+import { idsLeadingTo, standingIdOf } from '../aliases/alias-repository';
 import { pairInOrder } from '../duplicates/not-same-mark';
-import { CURRENT_FACTS, CURRENT_HOME, LIVES_THERE_NOW } from '../people/person-repository';
+import {
+  CURRENT_FACTS,
+  CURRENT_HOME,
+  dwellingOfResidence,
+  LIVES_THERE_NOW,
+} from '../people/person-repository';
+
+/** The Dwelling an item `w` is about, or the one that stands for it once merged away (#113). */
+const ITS_DWELLING = standingIdOf('dwelling', 'w.subject_id');
 
 /**
  * The Persons `p` an item `w` is about: the Person it names, whatever their status, or
@@ -14,8 +22,8 @@ export const PEOPLE_ABOUT = `
   FROM registry_person p ${CURRENT_FACTS} ${CURRENT_HOME}
  WHERE p.person_id IN (SELECT w.subject_id
                        UNION SELECT ever.person_id FROM registry_residence_version ever
-                              WHERE ever.dwelling_id = w.subject_id)
-   AND (w.subject_kind = 'person' OR (home.dwelling_id = w.subject_id AND ${LIVES_THERE_NOW}))`;
+                              WHERE ever.dwelling_id IN ${idsLeadingTo('dwelling', ITS_DWELLING)})
+   AND (w.subject_kind = 'person' OR (${dwellingOfResidence('home')} = ${ITS_DWELLING} AND ${LIVES_THERE_NOW}))`;
 
 /** The Person ID a possible duplicate `w` may be; the one who may be them is its subject. */
 export const MAY_BE = `json_extract(w.evidence, '$[0].reference.personId')`;
@@ -52,11 +60,17 @@ export interface RaisedItem {
   opened: { at: string; by: string };
 }
 
+/** Every ID the subject of a `new` item was recorded under, by what the subject is. */
+const SUBJECT_IDS = {
+  person: idsLeadingTo('person', 'new.subject_id'),
+  dwelling: idsLeadingTo('dwelling', 'new.subject_id'),
+} as const satisfies Record<WorkItemSubject['kind'], string>;
+
 /**
  * Raising a Data Quality Review item: it decides nothing and changes no value (GLOSSARY).
- * It writes nothing while an item of the same type about the same subject is open, under
- * its own ID or one merged into it, or when these very values were already confirmed as they stand (story 44), so never put
- * it last in a change whose event describes another statement.
+ * It writes nothing while an item of the same type about the same subject is open, under its
+ * own ID or one merged into it, or when these very values were already confirmed as they
+ * stand (story 44), so never put it last in a change whose event describes another statement.
  */
 export function raiseItemStatement(db: D1Database, item: RaisedItem): D1PreparedStatement {
   return db
@@ -72,7 +86,7 @@ export function raiseItemStatement(db: D1Database, item: RaisedItem): D1Prepared
           SELECT 1 FROM registry_work_item w
             LEFT JOIN registry_work_item_resolution d ON d.item_id = w.item_id
            WHERE w.subject_kind = new.subject_kind
-             AND w.subject_id IN ${idsLeadingTo(item.subject.kind, 'new.subject_id')}
+             AND w.subject_id IN ${SUBJECT_IDS[item.subject.kind]}
              AND w.owner_module_id = new.owner_module_id AND w.item_type = new.item_type
              AND (d.item_id IS NULL OR d.values_key = new.values_key))`,
     )
@@ -118,7 +132,8 @@ const namesPair = (one: string, other: string) => {
 
 /**
  * Raising a pair of possible duplicates (#14, #60): one item for each Person someone may be.
- * It merges nothing (ADR-0006). It writes nothing while the same two are open, whichever was
+ * It merges nothing (ADR-0006). The pair is looked for by its two Persons under every ID that
+ * leads to them, which `values_key`, written with the IDs of its day, cannot answer. It writes nothing while the same two are open, whichever was
  * named first, or once they were marked as not the same Person (Spec #4 story 58), so never
  * put it last in a change whose event describes another statement.
  */

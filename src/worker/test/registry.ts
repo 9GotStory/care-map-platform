@@ -164,7 +164,7 @@ export async function registeringAnyway(
     : response;
 }
 
-/** The Person ID, and the ID of the Dwelling they were registered at, of the Person of this name. */
+/** The ID of the Person of this name, or of the Dwelling they were registered at, as recorded. */
 export async function recordedIdOf(
   db: D1Database,
   kind: AliasKind,
