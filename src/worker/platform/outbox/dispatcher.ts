@@ -1,5 +1,10 @@
 import type { BackendModuleManifest } from '../modules/manifest';
-import { currentStatuses, type ModuleStatusSource } from '../modules/module-status';
+import { commandOf, type LifecycleCommandType } from '../lifecycle/lifecycle';
+import {
+  currentStatuses,
+  type KnownOrUnknownStatus,
+  type ModuleStatusSource,
+} from '../modules/module-status';
 import {
   ALREADY_HANDLED,
   dueDeliveries,
@@ -8,6 +13,7 @@ import {
   markDelivered,
   openDeliveries,
   recordFailedAttempt,
+  type CommandOutcome,
   type DueDelivery,
 } from './delivery-repository';
 import type { EventHandler } from './outbox';
@@ -31,37 +37,92 @@ export const MAX_ATTEMPTS = 5;
 const FIRST_BACKOFF_MS = 60_000;
 
 /**
- * One run of the dispatcher (ADR-0013), started by the scheduler: opens a
- * delivery for every subscriber of each new event, then attempts those due.
+ * One run of the dispatcher (ADR-0013), started by the scheduler: opens a delivery for
+ * every subscriber of each new event, issues the Lifecycle Commands it raises to every
+ * Module concerned (the Lifecycle Coordinator's part, #21), then attempts those due.
  */
 export async function dispatchDue(context: DispatchContext): Promise<void> {
-  await fanOut(context);
-  const { db, now } = context;
-  const at = new Date(now()).toISOString();
-  // Deliveries to a Module that is not Activated stay as they are, unattempted, until it is.
+  const { db, modules, now } = context;
   const statuses = await currentStatuses(
     context.statuses,
     db,
-    context.modules.map((manifest) => manifest.moduleId),
+    modules.map((manifest) => manifest.moduleId),
   );
-  const activated = [...statuses].filter(([, status]) => status === 'activated').map(([id]) => id);
-  if (activated.length === 0) return;
-  const due = await dueDeliveries(db, { at, subscribers: activated, limit: BATCH_LIMIT });
+  await fanOut(context, statuses);
+  const at = new Date(now()).toISOString();
+  const due = await dueDeliveries(db, {
+    at,
+    recipients: {
+      // Deliveries to a Module that is not Activated stay as they are, unattempted, until it is.
+      events: [...statuses].filter(([, status]) => status === 'activated').map(([id]) => id),
+      // A command is a Lifecycle Obligation, met in any status but Retired (BEH-009, BEH-066).
+      // One whose Module has no handler yet stays outstanding, and has not failed.
+      commands: modules
+        .filter(({ moduleId }) => meetsObligations(statuses.get(moduleId)))
+        .flatMap(({ moduleId, lifecycleHandlers }) =>
+          lifecycleHandlers.map(({ command }) => ({ moduleId, command })),
+        ),
+    },
+    limit: BATCH_LIMIT,
+  });
   for (const delivery of due) {
-    const handler = handlerFor(context.modules, delivery.key.subscriber, delivery.event.eventType);
-    if (!handler) {
-      // Its Module no longer subscribes: no retry can help, so it goes to review at once.
-      await failAttempt(db, delivery, 'NO_SUBSCRIPTION', now(), { final: true });
-      continue;
-    }
     try {
-      await deliver(db, delivery, handler, at);
+      const command = commandOf(delivery.event.eventType);
+      if (command) {
+        await carryOut(context, delivery, command, at);
+        continue;
+      }
+      const handler = handlerFor(modules, delivery.key.subscriber, delivery.event.eventType);
+      if (!handler) {
+        // Its Module no longer subscribes: no retry can help, so it goes to review at once.
+        await failAttempt(db, delivery, 'NO_SUBSCRIPTION', now(), { final: true });
+        continue;
+      }
+      await deliver(db, delivery, await handler(delivery.event, { db }), at, null);
     } catch (error) {
       // A failed attempt stays with this delivery: the change that raised the
       // event and every other delivery are untouched (BEH-012).
       await failAttempt(db, delivery, errorCode(error), now());
     }
   }
+}
+
+/** A status that cannot be told holds a command back, as it does everything else (BEH-008). */
+const meetsObligations = (status: KnownOrUnknownStatus | undefined) =>
+  status !== undefined && status !== 'retired' && status !== 'unknown';
+
+/**
+ * Hands one Module its Lifecycle Command, if what it was sent for still stands: a command
+ * whose cause was corrected meanwhile is withdrawn, and the Module changes nothing (BEH-014).
+ */
+async function carryOut(
+  { db, modules }: DispatchContext,
+  delivery: DueDelivery,
+  command: LifecycleCommandType,
+  at: string,
+): Promise<void> {
+  const { eventId, occurredAt, aggregateId, payload } = delivery.event;
+  const cause = modules
+    .flatMap(({ lifecycleCauses = [] }) => lifecycleCauses)
+    .find((one) => one.command === command && one.eventType === payload.cause);
+  const handler = modules
+    .find(({ moduleId }) => moduleId === delivery.key.subscriber)
+    ?.lifecycleHandlers.find((one) => one.command === command);
+  if (!cause || !handler) throw new UnknownCause();
+  if (!(await cause.stillStands(delivery.event, { db }))) {
+    await deliver(db, delivery, [], at, 'withdrawn');
+    return;
+  }
+  const effect = await handler.handle(
+    { commandId: eventId, command, personId: aggregateId, issuedAt: occurredAt },
+    { db },
+  );
+  await deliver(db, delivery, effect, at, 'carried_out');
+}
+
+/** No registered Module declares what the command was sent for, so nobody can say it still stands. */
+class UnknownCause extends Error {
+  readonly code = 'UNKNOWN_CAUSE';
 }
 
 /** The code a handler raised, or a generic one; an error's message may carry data and is never kept. */
@@ -98,7 +159,18 @@ function handlerFor(
     ?.eventSubscriptions.find((subscription) => subscription.eventType === eventType)?.handle;
 }
 
-async function fanOut({ db, modules, now }: DispatchContext): Promise<void> {
+async function fanOut(
+  { db, modules, now }: DispatchContext,
+  statuses: ReadonlyMap<string, KnownOrUnknownStatus>,
+): Promise<void> {
+  // Every Module that declares Person data, in any status but Retired (Spec #1, Lifecycle
+  // Coordinator); one whose status cannot be told is concerned until it can.
+  const concerned = modules
+    .filter(
+      ({ moduleId, processingDeclaration }) =>
+        processingDeclaration.requiredData.length > 0 && statuses.get(moduleId) !== 'retired',
+    )
+    .map(({ moduleId }) => moduleId);
   const at = new Date(now()).toISOString();
   for (const event of await eventsToFanOut(db, BATCH_LIMIT)) {
     const subscribers = modules
@@ -108,7 +180,11 @@ async function fanOut({ db, modules, now }: DispatchContext): Promise<void> {
         ),
       )
       .map((manifest) => manifest.moduleId);
-    await openDeliveries(db, event.eventId, subscribers, at);
+    const commands = modules
+      .flatMap(({ lifecycleCauses = [] }) => lifecycleCauses)
+      .filter(({ eventType }) => eventType === event.eventType)
+      .map(({ command }) => ({ command, concerned }));
+    await openDeliveries(db, event.eventId, subscribers, commands, at);
   }
 }
 
@@ -116,15 +192,15 @@ async function fanOut({ db, modules, now }: DispatchContext): Promise<void> {
 async function deliver(
   db: D1Database,
   delivery: DueDelivery,
-  handler: EventHandler,
+  effect: readonly D1PreparedStatement[],
   at: string,
+  outcome: CommandOutcome | null,
 ): Promise<void> {
-  const effect = await handler(delivery.event, { db });
   await db
     .batch([
       idempotencyRecord(db, delivery.key, at),
       ...effect,
-      markDelivered(db, delivery.key, at),
+      markDelivered(db, delivery.key, at, outcome),
     ])
     .catch((error: unknown) => {
       // Another run handled it first: the effect is not written again, and it stays delivered.

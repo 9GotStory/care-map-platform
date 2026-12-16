@@ -1,8 +1,11 @@
 import { env } from 'cloudflare:workers';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { createExecutionContext, createScheduledController } from 'cloudflare:test';
 import { createApp, type AppDependencies } from './app';
 import { MODULES } from './modules';
 import { registryModule } from './modules/registry/manifest';
+import { createScheduledHandler } from './scheduled';
+import { createEnrollmentTable, enrollingModule } from './test/enrolling-module';
 import { exampleModule } from './test/example-module';
 import { seedAccount } from './test/accounts';
 import { activateModule } from './test/modules';
@@ -46,8 +49,48 @@ type Headers = Record<string, string>;
 /** The registry with the example Module, as the test composition root adds it (OI-40). */
 const at = (now = NOW): AppDependencies => ({
   now: () => now,
-  modules: [...MODULES, exampleModule],
+  modules: [...MODULES, exampleModule, ...ENROLLING],
 });
+
+/** The Modules that enroll Persons here, each in its own state. */
+let broken = false;
+const ENROLLING = [
+  enrollingModule('active_care'),
+  enrollingModule('suspended_care'),
+  enrollingModule('retired_care'),
+  enrollingModule('broken_care', { failing: () => broken }),
+  enrollingModule('waiting_care', { handles: false }),
+];
+
+/**
+ * The scheduler's ticks at one moment, enough of them to work through what the tests before
+ * left queued: one run takes 50 events. A failed delivery waits, so it is tried once here.
+ */
+async function tick(now = NOW, dependencies: AppDependencies = {}) {
+  const handler = createScheduledHandler({ ...at(now), ...dependencies });
+  for (let run = 0; run < 6; run += 1) {
+    await handler(
+      createScheduledController({ scheduledTime: new Date(now) }),
+      env as unknown as Cloudflare.Env,
+      createExecutionContext(),
+    );
+  }
+}
+
+/** Moves a Module on from Activated, as an approved change of status would. */
+const moveTo = (moduleId: string, status: 'suspended' | 'retired') =>
+  env.DB.prepare(
+    `INSERT INTO platform_module_status_change (module_id, sequence, from_status, to_status,
+       processing_declaration_version, review_references, reason, approved_by, changed_at)
+     SELECT module_id, 2, 'activated', ?, processing_declaration_version, review_references,
+            reason, approved_by, '2026-12-15T00:00:00.000Z'
+       FROM platform_module_status_change WHERE module_id = ?`,
+  )
+    .bind(status, moduleId)
+    .run();
+
+const enrollment = (moduleId: string, handle: string) =>
+  `${BASE}/api/modules/${moduleId}/people/${handle}/enrollment`;
 
 function post(url: string, headers: Headers, body: unknown, dependencies = at()) {
   return createApp(dependencies).request(
@@ -100,6 +143,7 @@ interface PersonPage {
   residenceHistory: { earlier: unknown[] };
   supportingUnits: { current: unknown[]; earlier: unknown[] };
   openItems: unknown[];
+  endingEnrollments: { moduleId: string; state: string }[];
   toComplete: string[];
 }
 
@@ -178,7 +222,8 @@ beforeAll(async () => {
       permissionSets: [...permissionSets],
     });
   }
-  for (const { moduleId, processingDeclaration } of [registryModule, exampleModule]) {
+  for (const { moduleId } of ENROLLING) await createEnrollmentTable(env.DB, moduleId);
+  for (const { moduleId, processingDeclaration } of [registryModule, exampleModule, ...ENROLLING]) {
     await activateModule(env.DB, moduleId, processingDeclaration.version, ADMIN_ID);
   }
   for (const [path, body] of [
@@ -512,5 +557,134 @@ describe('nothing begins for a Person whose death is confirmed (BEH-014, BEH-015
     expect([died.status, moved.status]).not.toContain(503);
     if (page.vitalStatus === 'deceased') expect(page.dwelling).toBeNull();
     else expect([died.status, page.dwelling?.houseNumber]).toEqual([409, '32']);
+  });
+});
+
+describe('every Module concerned ends its active enrollments (#1 stories 45, 50; BEH-066)', () => {
+  const MODULES_HERE = ENROLLING.map(({ moduleId }) => moduleId);
+
+  /** Where each of these Modules stands with the command, as the office reads it. */
+  async function progressOf(handle: string) {
+    const { endingEnrollments } = await pageOf(handle, DHO);
+    return Object.fromEntries(
+      endingEnrollments
+        .filter(({ moduleId }) => MODULES_HERE.includes(moduleId))
+        .map(({ moduleId, state }) => [moduleId, state]),
+    );
+  }
+
+  async function enrollmentsIn(moduleId: string, handle: string) {
+    const response = await read(enrollment(moduleId, handle), DHO);
+    expect(response.status).toBe(200);
+    return ((await response.json()) as { enrollments: string[] }).enrollments;
+  }
+
+  it('sends the command to every Module holding Person data but a Retired one, and tracks each', async () => {
+    const fullName = 'นางสมมติ อยู่หลายโมดูล';
+    const handle = await register(fullName);
+    for (const moduleId of MODULES_HERE) {
+      expect((await post(enrollment(moduleId, handle), UNIT_A, {})).status).toBe(201);
+    }
+    await moveTo('suspended_care', 'suspended');
+    await moveTo('retired_care', 'retired');
+    expect((await confirmDeath(handle)).status).toBe(201);
+
+    await tick();
+
+    const office = await handleFor(fullName, DHO);
+    expect(await progressOf(office)).toEqual({
+      active_care: 'confirmed',
+      // Suspended stops its screens and jobs, never this duty (BEH-009).
+      suspended_care: 'confirmed',
+      broken_care: 'confirmed',
+      // No handler yet: it waits and is seen to wait, and nothing has failed.
+      waiting_care: 'waiting',
+    });
+    expect(await enrollmentsIn('active_care', office)).toEqual(['ended']);
+  });
+
+  it('never lets a failing Module block the death, and tracks it until it confirms (#1 story 47)', async () => {
+    const fullName = 'นางสมมติ โมดูลเสีย';
+    const handle = await register(fullName);
+    await post(enrollment('broken_care', handle), UNIT_A, {});
+    broken = true;
+
+    expect((await confirmDeath(handle)).status).toBe(201);
+    const office = await handleFor(fullName, DHO);
+    const minutes = (n: number) => NOW + n * 60_000;
+    await tick();
+    expect(await pageOf(office, DHO)).toMatchObject({ vitalStatus: 'deceased', dwelling: null });
+    expect(await progressOf(office)).toMatchObject({
+      active_care: 'confirmed',
+      broken_care: 'waiting',
+    });
+    // After its last try it waits for the reviewer, with a code and never the Person.
+    for (const at of [2, 5, 10, 20]) await tick(minutes(at));
+    expect(await progressOf(office)).toMatchObject({ broken_care: 'failed' });
+    const review = await read(`${BASE}/api/deliveries`, DHO);
+    const { deliveries } = (await review.json()) as {
+      deliveries: { eventId: string; subscriber: string; eventType: string }[];
+    };
+    const stuck = deliveries.filter(({ subscriber }) => subscriber === 'broken_care');
+    expect(stuck).toEqual([
+      expect.objectContaining({
+        eventType: 'platform.end-active-enrollments',
+        state: 'failed',
+        lastErrorCode: 'ENROLLING_BROKEN',
+      }),
+    ]);
+
+    broken = false;
+    await post(`${BASE}/api/deliveries/retry`, DHO, {
+      eventId: stuck[0]?.eventId,
+      subscriber: 'broken_care',
+    });
+    await tick(minutes(21));
+
+    expect(await progressOf(office)).toMatchObject({ broken_care: 'confirmed' });
+    expect(await enrollmentsIn('broken_care', office)).toEqual(['ended']);
+  });
+
+  it('lets a Module see the death before its command arrives (#1 story 51; BEH-014)', async () => {
+    const fullName = 'นางสมมติ คำสั่งยังไม่ถึง';
+    const handle = await register(fullName);
+    expect((await confirmDeath(handle)).status).toBe(201);
+    const office = await handleFor(fullName, DHO);
+
+    const response = await post(enrollment('active_care', office), DHO, {});
+
+    expect(await progressOf(office)).toEqual({});
+    expect(await refusalOf(response)).toEqual([409, 'PERSON_DECEASED']);
+  });
+
+  it('holds the command back while a status cannot be told, and delivers it once it can', async () => {
+    const fullName = 'นางสมมติ สถานะโมดูลไม่ชัด';
+    const handle = await register(fullName);
+    expect((await confirmDeath(handle)).status).toBe(201);
+    const office = await handleFor(fullName, DHO);
+
+    await tick(NOW, { moduleStatuses: { read: () => Promise.reject(new Error('unreadable')) } });
+    expect(await progressOf(office)).toMatchObject({ active_care: 'waiting' });
+
+    await tick();
+    expect(await progressOf(office)).toMatchObject({ active_care: 'confirmed' });
+  });
+
+  it('keeps the command waiting for Flood and PM2.5, which handle it with #38 and #52', async () => {
+    const fullName = 'นางสมมติ รอน้ำท่วมและฝุ่น';
+    const handle = await register(fullName);
+    expect((await confirmDeath(handle)).status).toBe(201);
+
+    await tick();
+
+    const { endingEnrollments } = await pageOf(await handleFor(fullName, DHO), DHO);
+    expect(endingEnrollments).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ moduleId: 'flood', state: 'waiting', settledAt: null }),
+        expect.objectContaining({ moduleId: 'pm25', state: 'waiting', settledAt: null }),
+      ]),
+    );
+    // A Module that declares no Person data is not concerned.
+    expect(endingEnrollments.map(({ moduleId }) => moduleId)).not.toContain('example');
   });
 });

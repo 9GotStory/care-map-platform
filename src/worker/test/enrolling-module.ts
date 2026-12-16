@@ -1,0 +1,93 @@
+import { Hono } from 'hono';
+import { requirePermission } from '../platform/authorization/require-permission';
+import type { ModulePermissions } from '../platform/authorization/authorization';
+import { errorBody, type AppEnv } from '../platform/http/app-env';
+import type { BackendModuleManifest } from '../platform/modules/manifest';
+import { registryContractOf } from '../modules/registry/public-contract';
+import { exampleModule } from './example-module';
+
+/**
+ * A test-only Module that enrolls Persons in a table of its own (OI-40; #21), as a Feature
+ * Module does, and ends their enrollment when the Lifecycle Coordinator tells it to.
+ */
+export function enrollingModule(
+  moduleId: string,
+  {
+    failing = () => false,
+    handles = true,
+  }: {
+    /** Whether its handler fails now, as a broken Module's does. */
+    failing?: () => boolean;
+    /** Whether it has a handler at all; Flood and PM2.5 have none until #38 and #52. */
+    handles?: boolean;
+  } = {},
+): BackendModuleManifest {
+  const table = `${moduleId}_enrollment`;
+  const permissions: ModulePermissions = {
+    namespace: moduleId,
+    actions: ['enroll'],
+    roleGrants: { service_unit_staff: ['enroll'], district_health_office_staff: ['enroll'] },
+  };
+  const reach = requirePermission(permissions, 'enroll', { moduleId, action: 'enroll' }, [
+    'identity',
+  ]);
+  return {
+    ...exampleModule,
+    moduleId,
+    displayName: `โมดูลตัวอย่าง ${moduleId}`,
+    ownedTables: { prefix: `${moduleId}_`, tables: [table] },
+    permissions,
+    processingDeclaration: { ...exampleModule.processingDeclaration, requiredData: ['ชื่อสมมติ'] },
+    openEvents: undefined,
+    lifecycleHandlers: handles
+      ? [
+          {
+            command: 'end-active-enrollments',
+            handle: async ({ personId }, { db }) => {
+              if (failing()) throw Object.assign(new Error('broken'), { code: 'ENROLLING_BROKEN' });
+              return [
+                db
+                  .prepare(`UPDATE ${table} SET ended = 1 WHERE person_id = ? AND ended = 0`)
+                  .bind(personId),
+              ];
+            },
+          },
+        ]
+      : [],
+    routes: new Hono<AppEnv>()
+      // Acting on a Person, it asks the registry for their latest Vital Status first (BEH-014).
+      .post('/people/:handle/enrollment', reach, async (c) => {
+        const personId = await c.var.handles.resolve('person', c.req.param('handle'));
+        const [state] = await registryContractOf(c).personStates(c.var.authorization, {
+          personIds: personId ? [personId] : [],
+        });
+        if (!state) return c.json(errorBody('PERSON_NOT_FOUND', 'No such Person in reach'), 404);
+        if (state.vitalStatus === 'deceased') {
+          return c.json(errorBody('PERSON_DECEASED', 'The Person is Deceased'), 409);
+        }
+        await c.env.DB.prepare(`INSERT INTO ${table} (person_id, ended) VALUES (?, 0)`)
+          .bind(state.personId)
+          .run();
+        return c.json({ enrolled: true }, 201);
+      })
+      .get('/people/:handle/enrollment', reach, async (c) => {
+        const personId = await c.var.handles.resolve('person', c.req.param('handle'));
+        const { results } = await c.env.DB.prepare(
+          `SELECT ended FROM ${table} WHERE person_id = ? ORDER BY rowid`,
+        )
+          .bind(personId ?? '')
+          .all<{ ended: number }>();
+        return c.json({
+          enrollments: results.map(({ ended }) => (ended === 1 ? 'ended' : 'active')),
+        });
+      }),
+  };
+}
+
+/** Creates the Module's table, as its own migration would. */
+export const createEnrollmentTable = (db: D1Database, moduleId: string) =>
+  db
+    .prepare(
+      `CREATE TABLE ${moduleId}_enrollment (person_id TEXT NOT NULL, ended INTEGER NOT NULL)`,
+    )
+    .run();

@@ -4,6 +4,7 @@ import type { PersonSection } from '@shared/schemas/person';
 import { displayNamesOf } from '../../../platform/accounts/account-repository';
 import { authorize } from '../../../platform/authorization/authorization';
 import type { AppEnv } from '../../../platform/http/app-env';
+import { commandProgress } from '../../../platform/outbox/delivery-repository';
 import { thaiDateOf } from '../../../platform/thai-calendar';
 import { findPeople, foundPersonView } from '../duplicates/found-person';
 import { PERSON_ACTIONS, QUEUE_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
@@ -477,6 +478,10 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
     // Whether the page offers the Transfer request to this reader (#20); the server decides again.
     canRequestTransfer: mayRequestTransfer(c.var.account, row, transfer !== null),
     supportingUnits: supportingUnitsView(supporting, names),
+    // Which Modules have ended their enrollment since the death, for the office that follows it up (#21).
+    endingEnrollments: worksTheQueue
+      ? await commandProgress(c.env.DB, 'end-active-enrollments', row.personId)
+      : [],
     // Where the Person lived before, and what each Dwelling Correction replaced.
     residenceHistory: {
       earlier: residences.map((entry) => ({

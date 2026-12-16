@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import {
+  DEATH_CONFIRMED,
   REGISTRY_DWELLINGS_PATH,
   REGISTRY_MASTER_DATA_PATH,
   REGISTRY_MODULE,
@@ -15,6 +16,7 @@ import { masterDataRoutes } from './master-data/master-data-routes';
 import { dwellingRoutes } from './people/dwelling-routes';
 import { personRoutes } from './people/person-routes';
 import { registrationOptionsRoutes } from './people/registration-options-routes';
+import { vitalStatusVersions } from './people/vital-status-repository';
 import { REGISTRY_PERMISSIONS } from './permissions';
 import { REGISTRY_CONTRACT } from './public-contract';
 import { workQueueRoutes } from './work-queues/work-queue-routes';
@@ -79,7 +81,16 @@ export const registryModule: BackendModuleManifest = {
     .route(REGISTRY_WORK_QUEUES_PATH, workQueueRoutes),
   permissions: REGISTRY_PERMISSIONS,
   eventSubscriptions: [],
+  // The registry ends its own facts with the death itself; every other Module is told to (#21).
   lifecycleHandlers: [],
+  lifecycleCauses: [
+    {
+      eventType: DEATH_CONFIRMED.eventType,
+      command: 'end-active-enrollments',
+      stillStands: async ({ aggregateId }, { db }) =>
+        (await vitalStatusVersions(db, aggregateId)).at(-1)?.status === 'deceased',
+    },
+  ],
   dataQualityItemTypes: [VILLAGE_LOCATION_MISMATCH],
   scheduledJobs: [],
   processingDeclaration: {
