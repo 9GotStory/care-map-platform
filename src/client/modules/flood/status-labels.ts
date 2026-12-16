@@ -1,10 +1,10 @@
 import type {
   EvacuationStatus,
   EvacuationStatusView,
+  RecordedStamp,
   RecordEvacuationStatus,
   StayingReason,
 } from '@shared/schemas/evacuation-status';
-import type { RecordedStamp } from '@shared/schemas/recorded-stamp';
 import { thaiCalendarDateAt, thaiDayMonth, thaiTimeAt } from '@/lib/thai-date';
 import type { RecordedStatus } from './flood-queries';
 

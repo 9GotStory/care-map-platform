@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import { recordedStampSchema } from './recorded-stamp';
 
+// The Flood screens read it from here until the screens of #44 import it themselves.
+export type { RecordedStamp } from './recorded-stamp';
+
 /** Why a Person stays where they are (Spec #2 story 41). */
 export const STAYING_REASONS = ['refused_to_move', 'judged_safe'] as const;
 export type StayingReason = (typeof STAYING_REASONS)[number];
