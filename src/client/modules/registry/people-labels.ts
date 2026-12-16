@@ -99,6 +99,12 @@ export const REGISTRATION_REFUSAL: RefusalReasons = {
   VALIDATION_ERROR: 'ข้อมูลบางช่องไม่ถูกต้อง',
 };
 
+/** Why a search for a Person was refused. */
+export const SEARCH_REFUSAL: RefusalReasons = {
+  VALIDATION_ERROR: 'ข้อมูลที่ใช้ค้นไม่ถูกต้อง',
+  FORBIDDEN: 'บัญชีนี้ไม่มีสิทธิ์ค้นหาคนในความดูแล',
+};
+
 /** Why a Relocation was refused, as the one save-failure message says it. */
 export const RELOCATION_REFUSAL: RefusalReasons = {
   FUTURE_DATE: 'วันที่ย้ายต้องไม่เลยวันนี้',

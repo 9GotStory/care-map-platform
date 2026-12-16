@@ -2,7 +2,7 @@ import type { Context } from 'hono';
 import type { OrganizationScope } from '../../../platform/authorization/authorization';
 import type { AppEnv } from '../../../platform/http/app-env';
 import type { ExpectedRefusal } from '../../../platform/transactions';
-import { ageFrom } from '../people/person-page';
+import { ageFrom } from '../people/person-age';
 import {
   CURRENT_FACTS,
   inScope,

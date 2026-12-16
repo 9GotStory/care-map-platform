@@ -43,23 +43,37 @@ export function searchOf(
   };
 }
 
+/** What has been looked for so far: a later search replaces only what it names. */
+export function searchedSoFar(earlier: SearchDraft, later: SearchDraft): SearchDraft {
+  return {
+    name: later.name || earlier.name,
+    birthYear: later.birthYear || earlier.birthYear,
+    ...(later.villageCode
+      ? { subdistrictCode: later.subdistrictCode, villageCode: later.villageCode }
+      : { subdistrictCode: earlier.subdistrictCode, villageCode: earlier.villageCode }),
+  };
+}
+
 /**
- * The registration form with what was looked for in it. A field changed since an earlier
- * search filled it keeps what was typed there.
+ * The registration form with what was looked for in it. A field changed since `earlier`
+ * filled it keeps what was typed there.
  */
 export function filledFrom(draft: Draft, searched: SearchDraft, earlier: SearchDraft): Draft {
-  const year = draft.birthYear === earlier.birthYear;
-  const place = draft.villageCode === earlier.villageCode;
+  const yearUntouched = draft.birthYear === earlier.birthYear;
+  const placeMoves =
+    draft.villageCode === earlier.villageCode && searched.villageCode !== earlier.villageCode;
   return {
     ...draft,
     ...(draft.fullName === earlier.name && { fullName: searched.name }),
-    ...(year && { birthYear: searched.birthYear }),
-    ...(year && searched.birthYear && !draft.birthPrecision && { birthPrecision: 'year' as const }),
-    ...(place && {
+    ...(yearUntouched && { birthYear: searched.birthYear }),
+    ...(yearUntouched &&
+      searched.birthYear &&
+      !draft.birthPrecision && { birthPrecision: 'year' as const }),
+    ...(placeMoves && {
       subdistrictCode: searched.subdistrictCode,
       villageCode: searched.villageCode,
       // A house belongs to its village: one chosen in another village is not this one.
-      ...(searched.villageCode !== draft.villageCode && { dwellingHandle: '' }),
+      dwellingHandle: '',
     }),
   };
 }

@@ -33,9 +33,9 @@ import { careNetworkRoutes } from './care-network-routes';
 import { contactNumberRoutes } from './contact-number-routes';
 import { deviceRoutes } from './device-routes';
 import { createdDwellingStatements, settleDwelling } from './dwelling-choice';
-import { effectiveTimeOn, thaiDateOf, todayInThailand } from './person-age';
+import { ageFrom, effectiveTimeOn, thaiDateOf, todayInThailand } from './person-age';
 import { PERSON_NOT_FOUND, registryAction } from './person-operation';
-import { ageFrom, personPageOf } from './person-page';
+import { personPageOf } from './person-page';
 import {
   currentResidence,
   findPerson,

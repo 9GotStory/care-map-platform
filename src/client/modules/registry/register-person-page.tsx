@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { focusField } from '@/components/shell/focus-field';
 import {
   controlClass,
@@ -27,12 +27,13 @@ import {
   RECORDED_AGE_SOURCES,
   SEXES,
   type NoNationalIdReason,
-  type PossibleDuplicates as PossibleDuplicatesShown,
+  type PossibleDuplicates,
   type RecordedAgeSource,
   type RegisterPerson,
 } from '@shared/schemas/person';
 import { RECORDED_AGE_SOURCE_LABEL } from '@/lib/person-labels';
 import { Choice } from './choice';
+import { DuplicateWarning } from './duplicate-warning';
 import { DwellingPicker } from './dwelling-picker';
 import {
   DEPENDENCY_LEVEL_LABEL,
@@ -40,13 +41,12 @@ import {
   REGISTRATION_REFUSAL,
   SEX_LABEL,
 } from './people-labels';
-import { PeopleSearch } from './people-search';
 import {
   possibleDuplicatesIn,
   registerPerson,
   registrationOptionsQueryOptions,
+  usePeopleSearch,
 } from './people-queries';
-import { PossibleDuplicates } from './possible-duplicates';
 import {
   adlScoreOf,
   EMPTY_DRAFT,
@@ -58,13 +58,27 @@ import {
   type DraftField,
   type Problem,
 } from './registration-draft';
-import { EMPTY_SEARCH, filledFrom } from './search-draft';
+import { EMPTY_SEARCH, filledFrom, searchedSoFar, type SearchDraft } from './search-draft';
+import { SearchStep } from './search-step';
 
 const BIRTH_PRECISIONS: readonly { value: BirthPrecision; label: string }[] = [
   { value: 'date', label: 'วันเดือนปี' },
   { value: 'year', label: 'ปีเกิดเท่านั้น' },
   { value: 'unknown', label: 'ไม่ทราบ' },
 ];
+
+/** The history entry the form stands on. It says nothing of who is being registered. */
+const FORM_STEP = 'form';
+
+/** What Duplicate Detection compares: a change to any of them asks the question anew. */
+const COMPARED = [
+  'fullName',
+  'birthPrecision',
+  'birthDate',
+  'birthYear',
+  'subdistrictCode',
+  'villageCode',
+] as const satisfies readonly (keyof Draft)[];
 
 /** The id of a field's control (or group), which the error summary links to. */
 const fieldId = (field: DraftField) => `register-${field}`;
@@ -83,13 +97,17 @@ export function RegisterPersonPage() {
   const optionsRead = usePageRead(options);
   const navigate = useNavigate();
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
-  /** Registering begins with a search (#14): the form opens only from its answer. */
-  const [step, setStep] = useState<'search' | 'form'>('search');
-  const [search, setSearch] = useState(EMPTY_SEARCH);
-  /** What the form was last filled from. */
-  const [searched, setSearched] = useState(EMPTY_SEARCH);
+  const [searchDraft, setSearchDraft] = useState(EMPTY_SEARCH);
+  const search = usePeopleSearch();
+  /** What the form was filled from; nothing until a search's answer has opened it (#14). */
+  const [searched, setSearched] = useState<SearchDraft>();
+  const location = useLocation();
+  // The form is a step in history, so the browser's Back leads to the search, not away. A
+  // page loaded afresh has nothing typed, and begins with the search whatever history says.
+  const onForm = searched !== undefined && location.state === FORM_STEP;
+  const openForm = () => void navigate('/people/new', { state: FORM_STEP });
   /** Who the last attempt was stopped for, until the next one is answered. */
-  const [duplicates, setDuplicates] = useState<PossibleDuplicatesShown>();
+  const [duplicates, setDuplicates] = useState<PossibleDuplicates>();
   const formHeading = useRef<HTMLHeadingElement>(null);
   /** How many times saving was tried: problems show once it has been, and the summary takes focus each time. */
   const [attempts, setAttempts] = useState(0);
@@ -102,8 +120,15 @@ export function RegisterPersonPage() {
     // Kept while registering anyway, so the button pressed stays under the keyboard.
     onError: (failure) => setDuplicates(possibleDuplicatesIn(failure)),
   });
-  const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
-    setDraft((current) => ({ ...current, [key]: value }));
+  const change = (changed: Partial<Draft>) => {
+    setDraft((current) => ({ ...current, ...changed }));
+    // The warning is about who was typed then: it goes once someone else may be meant.
+    if (duplicates && !register.isPending && COMPARED.some((field) => field in changed)) {
+      setDuplicates(undefined);
+      register.reset();
+    }
+  };
+  const set = <K extends keyof Draft>(key: K, value: Draft[K]) => change({ [key]: value });
 
   const roles = session.data?.kind === 'signed-in' ? session.data.roles : [];
   const choosesUnit = roles.some((role) => role.role === 'district_health_office_staff');
@@ -126,8 +151,8 @@ export function RegisterPersonPage() {
   }, [attempts]);
 
   useEffect(() => {
-    if (step === 'form') formHeading.current?.focus();
-  }, [step]);
+    if (onForm) formHeading.current?.focus();
+  }, [onForm]);
 
   const save = (registerAnyway?: RegisterPerson['registerAnyway']) => {
     // A failure from an earlier save is not left beside this attempt's own message.
@@ -166,23 +191,37 @@ export function RegisterPersonPage() {
         title="โหลดแบบฟอร์มลงทะเบียนไม่สำเร็จ"
         refusals={{ FORBIDDEN: 'บัญชีนี้ไม่มีสิทธิ์ลงทะเบียนคนในความดูแล' }}
       />
-      {options.data && step === 'search' && (
-        <PeopleSearch
-          draft={search}
+      {options.data && !onForm && (
+        <SearchStep
+          draft={searchDraft}
+          search={search}
           options={options.data}
           showsUnit={choosesUnit}
-          onChange={(change) => setSearch((current) => ({ ...current, ...change }))}
-          onRegister={(found) => {
-            setDraft((current) => filledFrom(current, found, searched));
-            setSearched(found);
-            setStep('form');
+          formBegun={searched !== undefined}
+          onChange={(changed) => setSearchDraft((current) => ({ ...current, ...changed }))}
+          onRegister={(asked) => {
+            const earlier = searched ?? EMPTY_SEARCH;
+            const soFar = searchedSoFar(earlier, asked);
+            const filled = filledFrom(draft, soFar, earlier);
+            if (COMPARED.some((field) => filled[field] !== draft[field])) change(filled);
+            setSearched(soFar);
+            openForm();
           }}
+          onReturn={openForm}
         />
       )}
-      {options.data && step === 'form' && (
-        <form noValidate onSubmit={onSubmit} className="space-y-5">
+      {options.data && searched && (
+        // Kept behind the search, so that going back to look again loses nothing typed or chosen.
+        <form noValidate hidden={!onForm} onSubmit={onSubmit} className="space-y-5">
           <div className="space-y-1">
-            <button type="button" className={backLinkClass} onClick={() => setStep('search')}>
+            <button
+              type="button"
+              className={backLinkClass}
+              aria-disabled={register.isPending}
+              onClick={() => {
+                if (!register.isPending) void navigate(-1);
+              }}
+            >
               ‹ กลับไปค้นหา
             </button>
             <h2
@@ -349,7 +388,7 @@ export function RegisterPersonPage() {
               idPrefix="register"
               draft={draft}
               options={options.data}
-              onChange={(change) => setDraft((current) => ({ ...current, ...change }))}
+              onChange={change}
               errorOf={errorOf}
             />
           </Part>
@@ -428,7 +467,7 @@ export function RegisterPersonPage() {
             />
           )}
           {duplicates && (
-            <PossibleDuplicates
+            <DuplicateWarning
               key={duplicates.seen}
               shown={duplicates}
               showsUnit={choosesUnit}
@@ -440,11 +479,13 @@ export function RegisterPersonPage() {
             <SaveFailure failure={register.error} reasons={REGISTRATION_REFUSAL} />
           )}
           <div className="flex flex-wrap items-center gap-4 max-sm:flex-col max-sm:items-stretch">
-            <SaveButton
-              label="บันทึกการลงทะเบียน"
-              saving={register.isPending}
-              className={`${registryPrimaryButtonClass} max-sm:w-full`}
-            />
+            {!duplicates && (
+              <SaveButton
+                label="บันทึกการลงทะเบียน"
+                saving={register.isPending}
+                className={`${registryPrimaryButtonClass} max-sm:w-full`}
+              />
+            )}
             <Link to="/people" className={`${backLinkClass} justify-center`}>
               ยกเลิก
             </Link>

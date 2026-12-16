@@ -1,11 +1,5 @@
 import type { OrganizationScope } from '../../../platform/authorization/authorization';
-import {
-  CURRENT_FACTS,
-  CURRENT_HOME,
-  inBatch,
-  latest,
-  personIdsInScope,
-} from '../people/person-repository';
+import { CURRENT_FACTS, CURRENT_HOME, inBatch } from '../people/person-repository';
 import type { WorkItemOrigin } from '@shared/schemas/data-quality';
 import type { WorkItemSubject } from './work-item-repository';
 
@@ -70,17 +64,17 @@ export async function countOpenPossibleDuplicates(db: D1Database): Promise<numbe
   return row?.open ?? 0;
 }
 
-/** That a Person was registered despite a possible duplicate, and who in scope they may be. */
+/** That a Person was registered despite a possible duplicate, and the Person IDs they may be. */
 export interface PossibleDuplicateRow {
   openedAt: string;
   openedBy: string;
-  mayBe: { personId: string; fullName: string }[];
+  mayBe: string[];
 }
 
 /**
  * Those of these Persons in scope who wait for the office to decide whether they are the
- * same individual as another (#14), in one query. Whoever of the others is outside the
- * scope is left out, so a unit learns nothing of another unit's Person.
+ * same individual as another (#14), in one query. Who they may be can be outside the scope:
+ * read them through it before any is shown.
  */
 export async function openPossibleDuplicates(
   db: D1Database,
@@ -88,37 +82,25 @@ export async function openPossibleDuplicates(
   personIds: readonly string[],
 ): Promise<Map<string, PossibleDuplicateRow>> {
   if (personIds.length === 0) return new Map();
-  const [batch, others] = [inBatch(scope, personIds), personIdsInScope(scope)];
+  const batch = inBatch(scope, personIds);
   const { results } = await db
     .prepare(
       `SELECT p.person_id AS personId, w.opened_at AS openedAt, w.opened_by AS openedBy,
-              other.person_id AS otherId, other.full_name AS otherName
+              json_extract(w.evidence, '$[0].reference.personId') AS mayBe
          FROM registry_person p ${CURRENT_FACTS}
          JOIN registry_work_item w
            ON w.queue = 'possible_duplicate' AND w.subject_kind = 'person'
           AND w.subject_id = p.person_id
           AND ${UNDECIDED}
-         LEFT JOIN registry_person_identity_version other
-           ON other.person_id = json_extract(w.evidence, '$[0].reference.personId')
-          AND ${latest('registry_person_identity_version', 'other')}
-          AND other.person_id IN (${others.sql})
         WHERE ${batch.sql}
-        ORDER BY w.opened_at, other.full_name, w.item_id`,
+        ORDER BY w.opened_at, w.item_id`,
     )
-    .bind(...others.binds, ...batch.binds)
-    .all<{
-      personId: string;
-      openedAt: string;
-      openedBy: string;
-      otherId: string | null;
-      otherName: string | null;
-    }>();
+    .bind(...batch.binds)
+    .all<{ personId: string; openedAt: string; openedBy: string; mayBe: string }>();
   const found = new Map<string, PossibleDuplicateRow>();
-  for (const { personId, openedAt, openedBy, otherId, otherName } of results) {
+  for (const { personId, openedAt, openedBy, mayBe } of results) {
     const row = found.get(personId) ?? { openedAt, openedBy, mayBe: [] };
-    if (otherId !== null && otherName !== null) {
-      row.mayBe.push({ personId: otherId, fullName: otherName });
-    }
+    row.mayBe.push(mayBe);
     found.set(personId, row);
   }
   return found;

@@ -2,7 +2,6 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { AgeText } from '@/components/shell/age-text';
-import { DataQualityTag } from '@/components/shell/data-quality-tag';
 import { focusRing, linkClass, secondaryButtonClass } from '@/components/shell/form-controls';
 import { PageReadState } from '@/components/shell/page-read-state';
 import { FailureMessage } from '@/components/shell/failure-message';
@@ -13,8 +12,9 @@ import { wayBackState, type WayBack } from '@/lib/way-back';
 import { itemTypeKey } from '@shared/schemas/data-quality';
 import { ItemStateMark } from './item-state';
 import { aboutWhom, ITEM_OUTCOME_WORD, waitedText } from './item-text';
-import { REGISTRATION_STATUS_LABEL, VITAL_STATUS_LABEL } from './people-labels';
+import { REGISTRATION_STATUS_LABEL } from './people-labels';
 import { ResponsibleUnitText } from './responsible-unit-text';
+import { VitalStatusText } from './vital-status-text';
 import { Decision, type Decided } from './review-decision';
 import { reviewQueryOptions, type ReviewView } from './review-queries';
 import { raisedText, stampText } from './stamp-text';
@@ -180,11 +180,7 @@ function PeopleAbout({
               <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
                 <ResponsibleUnitText unit={person.responsibleUnit} />{' '}
                 <span>ทะเบียน: {REGISTRATION_STATUS_LABEL[person.registrationStatus]}</span>{' '}
-                {person.vitalStatus === 'unknown' ? (
-                  <DataQualityTag>ไม่ทราบสถานะการมีชีวิต</DataQualityTag>
-                ) : (
-                  <span>{VITAL_STATUS_LABEL[person.vitalStatus]}</span>
-                )}
+                <VitalStatusText status={person.vitalStatus} />
               </p>
             </li>
           ))}

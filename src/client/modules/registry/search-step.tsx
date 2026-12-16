@@ -1,4 +1,3 @@
-import { useMutation } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { FailureMessage } from '@/components/shell/failure-message';
 import { focusField } from '@/components/shell/focus-field';
@@ -9,45 +8,56 @@ import {
   secondaryButtonClass,
 } from '@/components/shell/form-controls';
 import { Field, invalidControl, Part } from '@/components/shell/form-fields';
+import { smallLinkClass } from '@/components/shell/page-style';
 import { SaveButton } from '@/components/shell/save-button';
 import { saveOutcomeOf } from '@/lib/failure-code';
 import { VillageFields } from './dwelling-picker';
 import { FoundPeople } from './found-people';
-import { searchPeople, type PeopleFound, type RegistrationOptions } from './people-queries';
+import { SEARCH_REFUSAL } from './people-labels';
+import type { PeopleFound, RegistrationOptions, usePeopleSearch } from './people-queries';
 import { searchOf, type SearchDraft, type SearchField } from './search-draft';
 
 const searchId = (field: string) => `search-${field}`;
-
-const SEARCH_REFUSAL = {
-  VALIDATION_ERROR: 'ข้อมูลที่ใช้ค้นไม่ถูกต้อง',
-  FORBIDDEN: 'บัญชีนี้ไม่มีสิทธิ์ค้นหาคนในความดูแล',
-};
 
 /**
  * Looking for the Person before registering one (#14; #1 story 71): by name, birth year
  * or village. Only after an answer can the form be opened, with what was looked for.
  */
-export function PeopleSearch({
+export function SearchStep({
   draft,
+  search,
   options,
   showsUnit,
+  formBegun,
   onChange,
   onRegister,
+  onReturn,
 }: {
   draft: SearchDraft;
+  search: ReturnType<typeof usePeopleSearch>;
   options: RegistrationOptions;
   showsUnit: boolean;
+  /** The form was opened before, so there is something to go back to. */
+  formBegun: boolean;
   onChange: (change: Partial<SearchDraft>) => void;
   onRegister: (searched: SearchDraft) => void;
+  onReturn: () => void;
 }) {
   const [problem, setProblem] = useState<{ field: SearchField; message: string }>();
-  const search = useMutation({
-    mutationFn: async (searched: SearchDraft & { query: Parameters<typeof searchPeople>[0] }) => ({
-      searched,
-      found: await searchPeople(searched.query),
-    }),
-  });
   const errorOf = (field: SearchField) => (problem?.field === field ? problem.message : undefined);
+
+  // Back from the form with no answer to show, the keyboard starts where the search does.
+  const startsAtName = formBegun && !search.data;
+  const startAtName = useRef(startsAtName);
+  useEffect(() => {
+    if (startAtName.current) focusField(searchId('name'));
+  }, []);
+
+  const change = (changed: Partial<SearchDraft>) => {
+    onChange(changed);
+    // An answer to something else is no reason to register: it goes as the question does.
+    if (!search.isIdle) search.reset();
+  };
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -59,7 +69,7 @@ export function PeopleSearch({
       return;
     }
     setProblem(undefined);
-    search.mutate({ ...draft, query: checked.query });
+    search.mutate({ searched: draft, query: checked.query });
   };
 
   return (
@@ -76,7 +86,7 @@ export function PeopleSearch({
                 autoComplete="off"
                 className={`${controlClass} ${invalidControl}`}
                 value={draft.name}
-                onChange={(event) => onChange({ name: event.target.value })}
+                onChange={(event) => change({ name: event.target.value })}
               />
             )}
           </Field>
@@ -88,7 +98,7 @@ export function PeopleSearch({
                 maxLength={4}
                 className={`${controlClass} ${invalidControl} w-28 tabular-nums`}
                 value={draft.birthYear}
-                onChange={(event) => onChange({ birthYear: event.target.value })}
+                onChange={(event) => change({ birthYear: event.target.value })}
               />
             )}
           </Field>
@@ -97,14 +107,21 @@ export function PeopleSearch({
             subdistrictCode={draft.subdistrictCode}
             villageCode={draft.villageCode}
             options={options}
-            onChange={onChange}
+            onChange={change}
           />
-          <SaveButton
-            label="ค้นหา"
-            busyLabel="กำลังค้นหา…"
-            saving={search.isPending}
-            className={`${registryPrimaryButtonClass} max-sm:w-full`}
-          />
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <SaveButton
+              label="ค้นหา"
+              busyLabel="กำลังค้นหา…"
+              saving={search.isPending}
+              className={`${registryPrimaryButtonClass} max-sm:w-full`}
+            />
+            {formBegun && (
+              <button type="button" onClick={onReturn} className={smallLinkClass}>
+                กลับไปที่แบบฟอร์มที่กรอกไว้
+              </button>
+            )}
+          </div>
         </Part>
       </form>
       {search.isError && (
@@ -119,6 +136,7 @@ export function PeopleSearch({
           // Each answer is told on its own, also when it finds the same people.
           key={search.submittedAt}
           found={search.data.found}
+          byBirthYear={search.data.query.birthYear !== undefined}
           showsUnit={showsUnit}
           onRegister={() => onRegister(search.data.searched)}
         />
@@ -135,16 +153,22 @@ function searchFailure(error: unknown): string {
 
 function SearchResults({
   found,
+  byBirthYear,
   showsUnit,
   onRegister,
 }: {
   found: PeopleFound;
+  byBirthYear: boolean;
   showsUnit: boolean;
   onRegister: () => void;
 }) {
   const { people, hasMore } = found;
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => heading.current?.focus(), []);
+  useEffect(() => {
+    heading.current?.focus();
+    // On a phone the answer begins below the search: bring it up, not just its heading.
+    heading.current?.scrollIntoView?.({ block: 'start' });
+  }, []);
   const nobody = people.length === 0;
   return (
     <section
@@ -162,7 +186,10 @@ function SearchResults({
           : `พบ ${people.length}${hasMore ? ' คนแรก' : ' คน'}ที่ใกล้เคียง`}
       </h2>
       {hasMore && <p className="text-sm text-pretty text-mute">ยังมีอีก ใส่ข้อมูลเพิ่มเพื่อค้นให้แคบลง</p>}
-      {!nobody && <FoundPeople people={people} showsUnit={showsUnit} />}
+      {byBirthYear && people.some((person) => person.age === null) && (
+        <p className="text-sm text-pretty text-mute">รวมคนที่ไม่ทราบปีเกิดด้วย</p>
+      )}
+      {!nobody && <FoundPeople people={people} showsUnit={showsUnit} inNewTab />}
       <button
         type="button"
         onClick={onRegister}

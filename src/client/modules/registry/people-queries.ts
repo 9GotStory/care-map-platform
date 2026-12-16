@@ -20,6 +20,7 @@ import {
 } from '@shared/schemas/person';
 import type { TransferRequest } from '@shared/schemas/transfer';
 import { dwellingsClient, okBody, peopleClient, registrationOptionsClient } from '@/lib/api';
+import type { SearchDraft } from './search-draft';
 
 export type PeoplePage = InferResponseType<(typeof peopleClient)['index']['$get'], 200>;
 export type ListedPerson = PeoplePage['people'][number];
@@ -83,6 +84,9 @@ export const villageDwellingsQueryOptions = (village: string) =>
     queryKey: [...DWELLINGS_KEY, village] as const,
     retry: false,
     gcTime: 0,
+    // Read again, each house has another handle, and the one chosen would look unchosen.
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
     queryFn: async () =>
       (await unwrap(await dwellingsClient.index.$get({ query: { village } }))).dwellings,
   });
@@ -114,6 +118,20 @@ export type FoundPerson = PeopleFound['people'][number];
 /** Looks for Persons in scope (#14). What is looked for goes in the body, never in an address. */
 export async function searchPeople(query: PeopleSearch) {
   return unwrap(await peopleClient.search.$post({ json: query }));
+}
+
+/**
+ * A search and its answer, held by the page so that coming back to it needs no second one.
+ * What was looked for is forgotten as soon as the page is left.
+ */
+export function usePeopleSearch() {
+  return useMutation({
+    gcTime: 0,
+    mutationFn: async (asked: { searched: SearchDraft; query: PeopleSearch }) => ({
+      ...asked,
+      found: await searchPeople(asked.query),
+    }),
+  });
 }
 
 export async function registerPerson(input: RegisterPerson) {

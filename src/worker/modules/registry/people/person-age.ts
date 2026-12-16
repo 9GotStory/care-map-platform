@@ -66,3 +66,21 @@ export function dateOfBirthFrom(
   if (precision === 'year' && text) return { precision, year: Number(text) };
   return { precision: 'unknown' };
 }
+
+/** The age a row's recorded facts give, as of now. */
+export const ageFrom = (
+  row: {
+    birthDatePrecision: DateOfBirth['precision'];
+    birthDate: string | null;
+    recordedAgeYears: number | null;
+    recordedAgeAsOf: string | null;
+  },
+  now: number,
+) =>
+  ageOf(
+    dateOfBirthFrom(row.birthDatePrecision, row.birthDate),
+    row.recordedAgeYears === null || row.recordedAgeAsOf === null
+      ? null
+      : { years: row.recordedAgeYears, asOf: row.recordedAgeAsOf },
+    now,
+  );

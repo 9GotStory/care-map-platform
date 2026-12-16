@@ -1,23 +1,24 @@
 import { useEffect, useRef } from 'react';
 import { focusRing, secondaryButtonClass } from '@/components/shell/form-controls';
 import { SaveButton } from '@/components/shell/save-button';
-import type { PossibleDuplicates as Shown } from '@shared/schemas/person';
+import type { PossibleDuplicates } from '@shared/schemas/person';
 import { FoundPeople } from './found-people';
 
 /**
  * A registration stopped because the Person may already be registered (#14; #1 stories 72,
  * 73): nothing was saved. Those in reach can be opened beside the form; of anyone else only
- * the unit is said. Registering anyway is one press, and the office then decides.
+ * the unit is said. Registering anyway is one press, and the office then decides. While it
+ * stands it takes the place of the save button, which would only be answered the same.
  *
  * It takes the focus, as a failed save does. Give it a new `key` for each answer.
  */
-export function PossibleDuplicates({
+export function DuplicateWarning({
   shown,
   showsUnit,
   saving,
   onRegisterAnyway,
 }: {
-  shown: Shown;
+  shown: PossibleDuplicates;
   showsUnit: boolean;
   saving: boolean;
   onRegisterAnyway: () => void;
@@ -37,10 +38,17 @@ export function PossibleDuplicates({
         <p id="possible-duplicates" className="font-bold text-dq">
           อาจมีคนนี้ในทะเบียนแล้ว
         </p>
-        <p id="possible-duplicates-not-saved">ยังไม่ได้บันทึก ตรวจก่อนว่าเป็นคนเดียวกันหรือไม่</p>
+        <p id="possible-duplicates-not-saved" className="text-pretty">
+          ยังไม่ได้บันทึก ถ้าเป็นคนเดียวกัน ไม่ต้องลงทะเบียนใหม่
+        </p>
       </div>
       {shown.people.length > 0 && (
-        <FoundPeople people={shown.people} showsUnit={showsUnit} inNewTab />
+        <FoundPeople
+          people={shown.people}
+          showsUnit={showsUnit}
+          inNewTab
+          dividers="divide-dq-line"
+        />
       )}
       {shown.elsewhere.length > 0 && (
         <ul className="space-y-1">

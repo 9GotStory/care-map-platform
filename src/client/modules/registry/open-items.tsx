@@ -5,6 +5,7 @@ import { DataQualityTag } from '@/components/shell/data-quality-tag';
 import { smallLinkClass } from '@/components/shell/page-style';
 import { reviewFlag } from '@/lib/review-labels';
 import { REVIEW_QUEUE_PATH } from './review-address';
+import { FoundPeople } from './found-people';
 import type { PersonView } from './people-queries';
 import { PossibleDuplicateTag } from './possible-duplicate-tag';
 import { ResponsibleUnitText } from './responsible-unit-text';
@@ -76,21 +77,16 @@ function OpenItemText({ item }: { item: OpenItem }) {
           <p>
             <PossibleDuplicateTag />
           </p>{' '}
-          {item.mayBe.length === 0 ? (
-            <p className="text-sm text-pretty">อาจเป็นคนเดียวกับคนที่อยู่นอกความดูแลของบัญชีนี้</p>
-          ) : (
+          {item.mayBe.length > 0 && (
             <>
               <p className="text-sm">อาจเป็นคนเดียวกับ</p>{' '}
-              <ul>
-                {item.mayBe.map((person) => (
-                  <li key={person.handle}>
-                    <Link to={`/person#${person.handle}`} className={smallLinkClass}>
-                      {person.fullName}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+              <FoundPeople people={item.mayBe} showsUnit={false} />
             </>
+          )}{' '}
+          {item.outOfReach && (
+            <p className="text-sm text-pretty">
+              {item.mayBe.length > 0 ? 'หรือ' : 'อาจเป็นคนเดียวกับ'}คนที่อยู่นอกความดูแลของบัญชีนี้
+            </p>
           )}{' '}
           <p className="text-sm text-mute">ตั้งแต่ {stampText(item.opened)}</p>
         </>

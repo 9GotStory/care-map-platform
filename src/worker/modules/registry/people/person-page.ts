@@ -4,6 +4,7 @@ import type { PersonSection } from '@shared/schemas/person';
 import { displayNamesOf } from '../../../platform/accounts/account-repository';
 import { authorize } from '../../../platform/authorization/authorization';
 import type { AppEnv } from '../../../platform/http/app-env';
+import { findPeople, foundPersonView } from '../duplicates/found-person';
 import { PERSON_ACTIONS, QUEUE_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
 import {
   openItemsAbout,
@@ -33,7 +34,7 @@ import {
   noneFactVersions,
   primaryCaregiverVersions,
 } from './history-repository';
-import { ageOf, dateOfBirthFrom, thaiDateOf } from './person-age';
+import { ageFrom, dateOfBirthFrom, thaiDateOf } from './person-age';
 import {
   personDetails,
   responsibleUnitOf,
@@ -52,19 +53,6 @@ import { pendingTransferRequest, type TransferRequestRow } from './transfer-repo
  * The person page as the hub (#12, #20; information architecture §5): everything
  * the registry holds about one Person already found in scope, for one reader.
  */
-
-/** The age a row's recorded facts give, as of now. */
-export const ageFrom = (
-  row: Pick<PersonRow, 'birthDatePrecision' | 'birthDate' | 'recordedAgeYears' | 'recordedAgeAsOf'>,
-  now: number,
-) =>
-  ageOf(
-    dateOfBirthFrom(row.birthDatePrecision, row.birthDate),
-    row.recordedAgeYears === null || row.recordedAgeAsOf === null
-      ? null
-      : { years: row.recordedAgeYears, asOf: row.recordedAgeAsOf },
-    now,
-  );
 
 /** The units that support the Person now, and those that did with the days it lasted. */
 function supportingUnitsView(rows: readonly SupportingUnitRow[], names: Map<string, string>) {
@@ -92,7 +80,9 @@ function supportingUnitsView(rows: readonly SupportingUnitRow[], names: Map<stri
 
 /** Who in scope the Person may be the same individual as, each opened by its own handle. */
 type PossibleDuplicateView = Omit<PossibleDuplicateRow, 'mayBe'> & {
-  mayBe: { handle: string; fullName: string }[];
+  mayBe: Awaited<ReturnType<typeof foundPersonView>>[];
+  /** Whether another they may be is outside the reader's scope: nothing more is said of them. */
+  outOfReach: boolean;
 };
 
 /** Whether the Person is in the Unassigned queue: Active, not Deceased and with no unit (Spec #4 story 88). */
@@ -141,6 +131,7 @@ function openItemsOf(
             opened: opened({ recordedAt: duplicate.openedAt, recordedBy: duplicate.openedBy }),
             // Only those in the reader's scope; another unit's Person is not mentioned (#14).
             mayBe: duplicate.mayBe,
+            outOfReach: duplicate.outOfReach,
           },
         ]),
     ...(transfer === null
@@ -409,17 +400,18 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
   const open = (
     await openPossibleDuplicates(c.env.DB, c.var.organizationScope, [row.personId])
   ).get(row.personId);
-  const duplicate = open
-    ? {
-        ...open,
-        mayBe: await Promise.all(
-          open.mayBe.map(async ({ personId, fullName }) => ({
-            handle: await c.var.handles.issue('person', personId),
-            fullName,
-          })),
-        ),
-      }
-    : null;
+  let duplicate: PossibleDuplicateView | null = null;
+  if (open) {
+    const inReach = await findPeople(c.env.DB, c.var.organizationScope, {
+      sql: 'p.person_id IN (SELECT value FROM json_each(?))',
+      binds: [JSON.stringify(open.mayBe)],
+    });
+    duplicate = {
+      ...open,
+      mayBe: await Promise.all(inReach.map((person) => foundPersonView(c, person))),
+      outOfReach: inReach.length < open.mayBe.length,
+    };
+  }
   const transfer = await pendingTransferRequest(c.env.DB, row.personId);
   const names = await displayNamesOf(
     c.env.DB,
