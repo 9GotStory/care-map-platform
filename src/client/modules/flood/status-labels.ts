@@ -5,8 +5,7 @@ import type {
   StayingReason,
 } from '@shared/schemas/evacuation-status';
 import type { RecordedStamp } from '@shared/schemas/recorded-stamp';
-import { organizationText } from '@/lib/recorded-by';
-import { thaiCalendarDateAt, thaiDayMonth, thaiTimeAt } from '@/lib/thai-date';
+import { effectiveText, organizationText } from '@/lib/recorded-by';
 import type { RecordedStatus } from './flood-queries';
 
 /** The five statuses in the order they are always shown: not yet contacted first (DESIGN.md). */
@@ -23,14 +22,6 @@ export const STAYING_REASON: Record<StayingReason, string> = {
   refused_to_move: 'ไม่ยอมย้าย',
   judged_safe: 'ประเมินแล้วว่าปลอดภัย',
 };
-
-/** When a status took effect: the time, and the day too unless it was today. */
-export function effectiveText(effectiveAt: string, now: number): string {
-  const at = Date.parse(effectiveAt);
-  const day = thaiCalendarDateAt(at);
-  const time = thaiTimeAt(at);
-  return day === thaiCalendarDateAt(now) ? time : `${thaiDayMonth(day)} ${time}`;
-}
 
 /** The stamp's second line: when, and by whom, or that nothing is recorded (The Dated Stamp Rule). */
 export const stampLine = ({ recorded }: EvacuationStatusView, now: number) =>

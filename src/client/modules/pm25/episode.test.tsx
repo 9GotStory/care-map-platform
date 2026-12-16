@@ -147,7 +147,7 @@ describe('A PM2.5 Episode', () => {
     expect(within(page).getByText('ยืนยันแล้ว')).toBeVisible();
     expect(page).toHaveTextContent('ต.สมมติหนึ่ง, ต.สมมติสอง');
     expect(page).toHaveTextContent(/ยืนยันเมื่อ\s*15\s*ธ\.ค\.\s*2569 11:30 น\. โดย สมหญิง ทดสอบ/);
-    expect(within(page).queryByRole('button')).not.toBeInTheDocument();
+    expect(within(page).queryByRole('button', { name: /ยืนยัน/ })).not.toBeInTheDocument();
   });
 
   it('shows the readings that led to the proposal, each with its period, time and source', async () => {

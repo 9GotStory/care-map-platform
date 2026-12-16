@@ -11,10 +11,14 @@ import { outcomeOf, useDecision } from './decision-save';
 import { DecisionNotice, EpisodeDecision } from './episode-decision';
 import { episodeQueryOptions, type Episode } from './episode-queries';
 import { EpisodeCapsule } from './episode-status';
+import { FollowUpList } from './follow-up-list';
 import { PAGE_REFUSAL, UNNAMED_EPISODE } from './pm25-labels';
 import { TriggeringReadings } from './triggering-readings';
 
-/** A PM2.5 Episode (Spec #3 stories 14–23): where it stands, and what it was proposed on. */
+/**
+ * A PM2.5 Episode (Spec #3 stories 14–36): where it stands and what it was proposed on. While
+ * it is open its follow-up list comes first, and how it began goes to the foot of the page.
+ */
 export function EpisodePage() {
   const { episodeId = '' } = useParams();
   // Another episode is another page: nothing typed or said of one is kept for the next.
@@ -31,7 +35,7 @@ function EpisodeRecord({ episodeId }: { episodeId: string }) {
   if (offered === null && offeredNow !== null) setOffered(offeredNow);
   useDocumentTitle(episode.data?.name ?? UNNAMED_EPISODE);
   return (
-    <section className="max-w-3xl space-y-5">
+    <section className="space-y-5">
       <Link to={PM25_SECTION_PATH} className={smallLinkClass}>
         ‹ {PM25_MODULE.displayName}
       </Link>
@@ -43,19 +47,26 @@ function EpisodeRecord({ episodeId }: { episodeId: string }) {
       >
         {(read) => {
           const outcome = offered ? outcomeOf(save, read.status) : undefined;
+          const open = read.status === 'confirmed';
           return (
             <>
-              <EpisodeHeading episode={read} />
+              <div className="space-y-1">
+                <EpisodeHeading episode={read} />
+                {open && <p className="text-pretty break-words">{read.area}</p>}
+              </div>
               {outcome && <DecisionNotice outcome={outcome} />}
-              <EpisodeFacts episode={read} />
-              <TriggeringReadings triggers={read.triggers} rules={read.rules} />
-              {offered && !outcome && (
-                <EpisodeDecision
-                  proposedCodes={read.subdistrictCodes}
-                  offered={offered}
-                  save={save}
-                />
-              )}
+              {open && <FollowUpList episodeId={episodeId} />}
+              <div className="max-w-3xl space-y-5">
+                <EpisodeFacts episode={read} />
+                <TriggeringReadings triggers={read.triggers} rules={read.rules} />
+                {offered && !outcome && (
+                  <EpisodeDecision
+                    proposedCodes={read.subdistrictCodes}
+                    offered={offered}
+                    save={save}
+                  />
+                )}
+              </div>
             </>
           );
         }}
@@ -76,7 +87,10 @@ function EpisodeFacts({ episode }: { episode: Episode }) {
   const dismissed = status === 'dismissed';
   return (
     <dl className="grid gap-x-6 gap-y-3 rounded-xl border border-line bg-card p-4 tabular-nums sm:grid-cols-[auto_minmax(0,1fr)]">
-      <Fact term={status === 'proposed' || dismissed ? 'พื้นที่ที่เสนอ' : 'พื้นที่'}>{area}</Fact>
+      {/* An open episode's area stands under its name. */}
+      {status !== 'confirmed' && (
+        <Fact term={status === 'closed' ? 'พื้นที่' : 'พื้นที่ที่เสนอ'}>{area}</Fact>
+      )}
       <Fact term="ระบบเสนอเมื่อ">{thaiDateTimeOfInstant(proposedAt)}</Fact>
       {decidedAt !== null && (
         <Fact term={dismissed ? 'ไม่ยืนยันเมื่อ' : 'ยืนยันเมื่อ'}>

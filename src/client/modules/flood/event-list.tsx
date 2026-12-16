@@ -1,20 +1,21 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useRef, useState, type Ref } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { DataQualityTag, NotRecorded } from '@/components/shell/data-quality-tag';
-import { focusRing, linkClass, secondaryButtonClass } from '@/components/shell/form-controls';
+import { linkClass, secondaryButtonClass } from '@/components/shell/form-controls';
 import { RereadButton } from '@/components/shell/page-read-state';
-import { Pager } from '@/components/shell/pager';
 import { pageTitleClass } from '@/components/shell/page-style';
+import { ListPages, listBodyClass, PeopleTable } from '@/components/shell/people-list';
 import { RereadPage } from '@/components/shell/reread-page';
 import { sessionQueryOptions } from '@/features/session/queries';
 import { failureCode, isRefused } from '@/lib/failure-code';
 import { thaiDateTimeOfInstant } from '@/lib/thai-date';
 import { useDocumentTitle } from '@/lib/use-document-title';
 import { usePageInAddress } from '@/lib/use-page-in-address';
+import { usePageTurn } from '@/lib/use-page-turn';
 import { FLOOD_SECTION_PATH } from '@shared/modules/flood';
 import type { EvacuationStatusView } from '@shared/schemas/evacuation-status';
-import { EventListRow, type RowContext } from './event-list-row';
+import { EventListRow } from './event-list-row';
 import { LIST_COLUMNS, LIST_REFUSAL } from './flood-labels';
 import {
   eventListKey,
@@ -26,6 +27,8 @@ import {
 import { savedText } from './status-labels';
 import { savedStatusClass } from './status-style';
 import { UpdatePanel } from './update-panel';
+
+const COLUMNS = Object.values(LIST_COLUMNS).map((label) => ({ label }));
 
 const countFormat = new Intl.NumberFormat('th-TH');
 
@@ -76,20 +79,7 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
     if (refused) queryClient.removeQueries({ queryKey: eventListKey(eventId), type: 'inactive' });
   }, [refused, queryClient, eventId]);
 
-  // A page turned starts from its top: on a phone its end is fifty cards further down.
-  const table = useRef<HTMLTableElement>(null);
-  const turning = useRef(false);
-  const shown = list.data?.page;
-  useEffect(() => {
-    if (!turning.current || shown !== page) return;
-    turning.current = false;
-    table.current?.focus({ preventScroll: true });
-    table.current?.scrollIntoView({ block: 'start' });
-  }, [shown, page]);
-  const turnTo = (next: number) => {
-    turning.current = true;
-    setPage(next);
-  };
+  const { table, turnTo } = usePageTurn(page, list.data?.page, setPage);
 
   const openUpdate = (person: ListedPerson) => {
     setSaved(undefined);
@@ -128,7 +118,7 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
     return () => {
       if (document.activeElement === document.body) list?.focus();
     };
-  }, [open]);
+  }, [open, table]);
 
   // Once refused, not even the event's name stays.
   const event = refused ? undefined : list.data?.event;
@@ -182,18 +172,29 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
               </div>
             ) : (
               <>
-                <PeopleTable
-                  ref={table}
-                  people={read.people}
-                  saved={saved}
-                  row={{
-                    showsUnit,
-                    wayBack: { path: pathname + search, label: 'รายชื่อในเหตุการณ์น้ำท่วม' },
-                    readAt: read.loadedAt,
-                    onUpdate: openUpdate,
-                  }}
+                <PeopleTable ref={table} label="รายชื่อคนในเหตุการณ์" columns={COLUMNS}>
+                  <tbody className={listBodyClass}>
+                    {read.people.map((person) => (
+                      <EventListRow
+                        key={person.handle}
+                        person={person}
+                        saved={saved?.handle === person.handle ? saved.text : undefined}
+                        showsUnit={showsUnit}
+                        wayBack={{ path: pathname + search, label: 'รายชื่อในเหตุการณ์น้ำท่วม' }}
+                        readAt={read.loadedAt}
+                        onUpdate={openUpdate}
+                      />
+                    ))}
+                  </tbody>
+                </PeopleTable>
+                <ListPages
+                  shown={read.people.length}
+                  page={read.page}
+                  pageSize={read.pageSize}
+                  total={read.total}
+                  turning={list.isPlaceholderData}
+                  turnTo={turnTo}
                 />
-                <Pages read={read} turning={list.isPlaceholderData} turnTo={turnTo} />
               </>
             )}
             {updating && (
@@ -291,74 +292,5 @@ function NobodyListed({
         )}
       </p>
     </section>
-  );
-}
-
-/** A table where its six columns fit, the same rows as cards on a phone or a tablet. */
-function PeopleTable({
-  ref,
-  people,
-  saved,
-  row,
-}: {
-  ref: Ref<HTMLTableElement>;
-  people: EventListPage['people'];
-  saved: SavedStatus | undefined;
-  row: RowContext;
-}) {
-  return (
-    <table
-      ref={ref}
-      tabIndex={-1}
-      aria-label="รายชื่อคนในเหตุการณ์"
-      className={`w-full scroll-mt-4 border-collapse tabular-nums max-lg:block lg:overflow-hidden lg:rounded-xl lg:border lg:border-line lg:bg-card ${focusRing}`}
-    >
-      <thead className="bg-soft max-lg:sr-only">
-        <tr className="text-left text-label font-semibold text-mute">
-          {Object.values(LIST_COLUMNS).map((column) => (
-            <th
-              key={column}
-              scope="col"
-              className="h-10 px-2 whitespace-nowrap first:pl-4 last:pr-3.5"
-            >
-              {column}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody className="max-lg:block max-lg:space-y-2.5">
-        {people.map((person) => (
-          <EventListRow
-            key={person.handle}
-            person={person}
-            saved={saved?.handle === person.handle ? saved.text : undefined}
-            {...row}
-          />
-        ))}
-      </tbody>
-    </table>
-  );
-}
-
-/** Which of how many are shown, and the way to the others (Spec #2 story 31). */
-function Pages({
-  read: { people, page, pageSize, total },
-  turning,
-  turnTo,
-}: {
-  read: EventListPage;
-  turning: boolean;
-  turnTo: (page: number) => void;
-}) {
-  const before = (page - 1) * pageSize;
-  const pages = Math.ceil(total / pageSize);
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-mute tabular-nums">
-      <p>
-        แสดง {countFormat.format(before + 1)}–{countFormat.format(before + people.length)} จาก{' '}
-        {countFormat.format(total)} คน
-      </p>
-      <Pager page={page} pages={pages} hasMore={page < pages} turning={turning} turnTo={turnTo} />
-    </div>
   );
 }
