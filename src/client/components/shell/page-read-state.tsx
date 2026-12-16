@@ -100,11 +100,14 @@ function Refusal({ children }: { children: ReactNode }) {
 export function PageReadState({
   read,
   title,
+  notShown = NOT_SHOWN,
   refusals = {},
 }: {
   read: PageRead;
   /** What could not be read, as the banner's first line ("โหลด…ไม่สำเร็จ"). */
   title: string;
+  /** What that leaves unseen, where it is not the whole page. */
+  notShown?: string;
   /** Failures that trying again cannot mend, each with its own notice. */
   refusals?: Partial<Record<string, ReactNode>>;
 }) {
@@ -116,7 +119,7 @@ export function PageReadState({
   return (
     <LoadFailure
       title={title}
-      reason={code === 'AUDIT_UNAVAILABLE' ? AUDIT_UNAVAILABLE : NOT_SHOWN}
+      reason={code === 'AUDIT_UNAVAILABLE' ? AUDIT_UNAVAILABLE : notShown}
       read={read}
     />
   );

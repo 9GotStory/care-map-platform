@@ -197,9 +197,18 @@ describe('what the section says (Spec #3 stories 57, 59, 61 and 62)', () => {
     const said = textOf(await readSection());
     expect(said).toContain('ไม่ได้อยู่ในการติดตามรายบุคคล');
     expect(said).toContain('เข้าเกณฑ์: ถังออกซิเจน ตั้งแต่ 1 ธ.ค. 2569');
-    expect(said).toContain(CRITERIA.statement);
+    expect(said).toContain(`เกณฑ์ที่ใช้อยู่ (${CRITERIA.version}): ${CRITERIA.statement}`);
     expect(said).toContain('เกณฑ์สมมติ');
-    expect(said).toContain('ยังไม่มีเกณฑ์ประเมินที่อนุมัติ จึงไม่แสดงระดับความเสี่ยง');
+    expect(said).toContain('ยังไม่มีเกณฑ์ จึงไม่แสดงระดับความเสี่ยง');
+  });
+
+  it('keeps the risk line once risk criteria are approved, and still names no level', async () => {
+    serve(() => ({
+      ...ELIGIBLE,
+      approvedCriteria: { ...APPROVED, hazard_risk_assessment: 'risk-synthetic-1' },
+    }));
+    renderPage();
+    expect(textOf(await readSection())).toContain('ยังไม่ได้ประเมินความเสี่ยง');
   });
 
   it('shows an enrolment with its day, reason, criteria and who recorded it', async () => {
@@ -240,7 +249,7 @@ describe('what the section says (Spec #3 stories 57, 59, 61 and 62)', () => {
       'nothing recorded meets them',
       { eligibility: { state: 'not_eligible' } },
       'not_eligible',
-      'เริ่มการติดตามไม่ได้ เพราะยังไม่พบเหตุผลตามเกณฑ์ อายุหรือการตั้งครรภ์อย่างเดียวไม่ใช่เหตุผล',
+      'เริ่มการติดตามได้เมื่อมีเหตุผลตามเกณฑ์ อายุหรือการตั้งครรภ์อย่างเดียวไม่ใช่เหตุผล',
     ],
     [
       'the Person is not Active',
@@ -285,7 +294,9 @@ describe('what the section says (Spec #3 stories 57, 59, 61 and 62)', () => {
     renderPage();
 
     const region = await section();
-    expect(await within(region).findByRole('alert')).toHaveTextContent('โหลดส่วนฝุ่น PM2.5 ไม่สำเร็จ');
+    expect(await within(region).findByRole('alert')).toHaveTextContent(
+      'ข้อมูลส่วนนี้ยังไม่ได้แสดง ส่วนอื่นของหน้านี้ยังใช้ได้',
+    );
     expect(screen.getByRole('region', { name: 'หน่วยรับผิดชอบ' })).toBeVisible();
     up = true;
     await userEvent.click(within(region).getByRole('button', { name: 'ลองใหม่' }));
@@ -350,11 +361,11 @@ describe('starting it (Spec #3 stories 56 and 58)', () => {
     const form = await openStart();
     const reason = within(form).getByLabelText('เหตุผลด้านสุขภาพ');
     await userEvent.click(within(form).getByRole('button', { name: 'เริ่มการติดตาม' }));
-    expect(reason).toHaveAccessibleDescription('เลือกเหตุผล');
+    expect(reason).toHaveAccessibleDescription('ยังไม่ได้เลือกเหตุผลด้านสุขภาพ');
     expect(reason).toHaveFocus();
     expect(calls.some(({ method }) => method === 'POST')).toBe(false);
 
-    await userEvent.selectOptions(reason, 'เครื่องช่วยหายใจ');
+    await userEvent.selectOptions(reason, 'home_ventilator');
     await userEvent.click(within(form).getByRole('button', { name: 'เริ่มการติดตาม' }));
     await waitFor(() =>
       expect(calls.find(({ method }) => method === 'POST')).toMatchObject({
@@ -397,8 +408,72 @@ describe('starting it (Spec #3 stories 56 and 58)', () => {
     await waitFor(() => expect(form).not.toBeInTheDocument());
     const told = screen.getByRole('group', { name: 'ยังไม่ได้บันทึก' });
     expect(told).toHaveFocus();
-    expect(told).toHaveTextContent('มีผู้เริ่มการติดตามคนนี้ไปก่อนแล้ว');
+    expect(told).toHaveTextContent('คนนี้อยู่ในการติดตามแล้ว');
     expect(textOf(await readSection())).toContain('โดย สมหญิง ทดสอบ');
+  });
+
+  it('names the first day that counts, and sends nothing dated before it', async () => {
+    const calls = serve(() => ELIGIBLE);
+    renderPage();
+
+    const form = await openStart();
+    expect(
+      within(form).getByRole('option', { name: /^ถังออกซิเจน \(ใช้ตั้งแต่ 1\sธ\.ค\.\s2569\)$/ }),
+    ).toBeInTheDocument();
+    const year = within(form).getByLabelText('ปี (พ.ศ.)');
+    await userEvent.clear(year);
+    await userEvent.type(year, '2568');
+    await userEvent.click(within(form).getByRole('button', { name: 'เริ่มการติดตาม' }));
+
+    expect(textOf(form)).toContain('ต้องไม่ก่อน 1 ธ.ค. 2569 ซึ่งเป็นวันที่เริ่มใช้อุปกรณ์');
+    expect(calls.some(({ method }) => method === 'POST')).toBe(false);
+  });
+
+  it('never offers again what was saved when the newest state cannot be read', async () => {
+    let state: 'before' | 'unread' | 'after' = 'before';
+    serve(
+      () =>
+        state === 'before' ? ELIGIBLE : state === 'after' ? ENROLLED : refusal('INTERNAL', 500),
+      () => {
+        state = 'unread';
+        return Response.json({ enrolled: true }, { status: 201 });
+      },
+    );
+    renderPage();
+
+    const form = await openStart();
+    await userEvent.click(within(form).getByRole('button', { name: 'เริ่มการติดตาม' }));
+
+    expect(await screen.findByText('เริ่มการติดตามรายบุคคลแล้ว')).toBeVisible();
+    const region = await section();
+    expect(within(region).getByRole('alert')).toHaveTextContent(
+      'บันทึกแล้ว แต่ยังอ่านสถานะล่าสุดมาแสดงไม่ได้',
+    );
+    expect(textOf(region)).not.toContain('ไม่ได้อยู่ในการติดตามรายบุคคล');
+    expect(screen.queryByRole('button', { name: START })).not.toBeInTheDocument();
+
+    state = 'after';
+    await userEvent.click(within(region).getByRole('button', { name: 'ลองใหม่' }));
+    await waitFor(() => expect(textOf(region)).toContain('อยู่ในการติดตามรายบุคคล ตั้งแต่'));
+    expect(within(region).queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('keeps nothing on screen once the Person may no longer be seen', async () => {
+    let gone = false;
+    serve(
+      () => (gone ? refusal('PERSON_NOT_FOUND', 404) : ELIGIBLE),
+      () => {
+        gone = true;
+        return refusal('PERSON_NOT_FOUND', 404);
+      },
+    );
+    renderPage();
+
+    const form = await openStart();
+    await userEvent.click(within(form).getByRole('button', { name: 'เริ่มการติดตาม' }));
+    await waitFor(() => expect(form).not.toBeInTheDocument());
+    expect(textOf(await section())).not.toContain('ถังออกซิเจน');
+    expect(textOf(await section())).toContain('ไม่พบข้อมูลของคนนี้');
   });
 
   it('fails at once while offline, and is never sent later', async () => {
@@ -476,8 +551,13 @@ describe('ending it (Spec #3 story 60)', () => {
       body: { enrollment: 'enrollment-one', reason: 'ไม่ต้องใช้ออกซิเจนแล้ว' },
     });
     const said = textOf(await readSection());
+    expect(said).toContain('ยุติการติดตามรายบุคคลแล้ว ถึงวันที่ 14 ธ.ค. 2569');
     expect(said).toContain('ไม่ได้อยู่ในการติดตามรายบุคคล');
     expect(said).toContain('ประวัติการติดตามรายบุคคล (1)');
+
+    // Said once: it makes way for what is done next.
+    await openStart();
+    expect(screen.queryByText('ยุติการติดตามรายบุคคลแล้ว')).not.toBeInTheDocument();
   });
 
   it('never carries what was written over to an enrolment begun since', async () => {
@@ -503,9 +583,22 @@ describe('ending it (Spec #3 story 60)', () => {
 
     await waitFor(() => expect(form).not.toBeInTheDocument());
     expect(screen.getByRole('group', { name: 'ยังไม่ได้บันทึก' })).toHaveTextContent(
-      'การติดตามครั้งนี้มีผู้ยุติไปก่อนแล้ว',
+      'การติดตามครั้งนี้ยุติไปแล้ว',
     );
     expect(within(await readSection()).getByRole('button', { name: END })).toBeVisible();
+  });
+
+  it('sends nothing dated before the enrolment began', async () => {
+    const calls = serve(() => ENROLLED);
+    renderPage();
+    const form = await openEnd();
+    await userEvent.type(within(form).getByLabelText('เหตุผลที่ยุติ'), 'ทดสอบ');
+    const year = within(form).getByLabelText('ปี (พ.ศ.)');
+    await userEvent.clear(year);
+    await userEvent.type(year, '2568');
+    await userEvent.click(within(form).getByRole('button', { name: 'ยืนยันยุติการติดตาม' }));
+    expect(textOf(form)).toContain('ต้องไม่ก่อน 10 ธ.ค. 2569 ซึ่งเป็นวันที่เริ่มติดตาม');
+    expect(calls.some(({ method }) => method === 'POST')).toBe(false);
   });
 
   it('keeps what was written when nothing was saved', async () => {

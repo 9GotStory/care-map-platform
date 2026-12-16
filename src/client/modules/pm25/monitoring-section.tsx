@@ -5,14 +5,13 @@ import { useState, type ReactNode } from 'react';
 import { DataQualityTag } from '@/components/shell/data-quality-tag';
 import { FailureMessage } from '@/components/shell/failure-message';
 import { History } from '@/components/shell/history';
-import { PageReadState } from '@/components/shell/page-read-state';
 import { PageSection } from '@/components/shell/page-section';
+import { RereadPage } from '@/components/shell/reread-page';
 import { SavedNotice } from '@/components/shell/saved-notice';
-import { saveOutcomeOf } from '@/lib/failure-code';
+import { isRefused, saveOutcomeOf } from '@/lib/failure-code';
 import { MEDICAL_DEVICE_LABEL } from '@/lib/person-labels';
 import { organizationText } from '@/lib/recorded-by';
 import { thaiDateOfInstant } from '@/lib/thai-date';
-import { usePageRead } from '@/lib/use-page-read';
 import { EndMonitoringAction, StartMonitoring } from './monitoring-actions';
 import {
   monitoringQueryOptions,
@@ -24,6 +23,7 @@ import {
   ENROLLING_CLOSED,
   MONITORING_REFUSAL,
   SECTION_REFUSAL,
+  SYNTHETIC,
   SYNTHETIC_RULE,
 } from './pm25-labels';
 
@@ -33,15 +33,16 @@ import {
  */
 export function MonitoringSection({ handle }: { handle: string }) {
   const query = useQuery(monitoringQueryOptions(handle));
-  const read = usePageRead(query);
   const queryClient = useQueryClient();
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const reread = () => queryClient.invalidateQueries(monitoringQueryOptions(handle));
   /** What follows a save made from the form open on this offer. */
   const after = (offer: string, saved: 'started' | 'ended') => ({
+    onOpen: () => setOutcome(null),
     onSaved: async () => {
+      const at = Date.now();
       await reread();
-      setOutcome({ kind: saved });
+      setOutcome({ kind: saved, at });
     },
     onFailed: (failure: unknown) => {
       setOutcome({ kind: 'failed', offer, failure });
@@ -49,7 +50,10 @@ export function MonitoringSection({ handle }: { handle: string }) {
       void reread();
     },
   });
-  const monitoring = read.status === 'ready' ? query.data : undefined;
+  // What was read before the last save is known to be wrong, so it is neither shown nor acted on.
+  const overtaken =
+    outcome !== null && outcome.kind !== 'failed' && query.dataUpdatedAt < outcome.at;
+  const monitoring = overtaken || isRefused(query.error, SECTION_REFUSAL) ? undefined : query.data;
   const offer = monitoring && offerOf(monitoring);
   return (
     <PageSection
@@ -60,30 +64,43 @@ export function MonitoringSection({ handle }: { handle: string }) {
           <StartMonitoring
             handle={handle}
             accepted={monitoring.eligibility.reasons}
+            lastEnded={monitoring.earlier[0]?.ended.effectiveAt}
             {...after(TO_START, 'started')}
           />
         )
       }
     >
-      {outcome && <OutcomeNotice outcome={outcome} offer={offer} />}
-      {monitoring ? (
-        <MonitoringFacts
-          monitoring={monitoring}
-          end={
-            monitoring.enrollment && (
-              <EndMonitoringAction
-                // Another enrolment gets a form of its own: what was written was for this one.
-                key={offer}
-                handle={handle}
-                enrollment={monitoring.enrollment}
-                {...after(offer ?? '', 'ended')}
-              />
-            )
-          }
-        />
-      ) : (
-        <PageReadState read={read} title="โหลดส่วนฝุ่น PM2.5 ไม่สำเร็จ" refusals={SECTION_REFUSAL} />
-      )}
+      {outcome && <OutcomeNotice outcome={outcome} monitoring={monitoring} />}
+      <RereadPage
+        query={query}
+        title="โหลดส่วนฝุ่น PM2.5 ไม่สำเร็จ"
+        notShown="ข้อมูลส่วนนี้ยังไม่ได้แสดง ส่วนอื่นของหน้านี้ยังใช้ได้"
+        refusals={SECTION_REFUSAL}
+        outdated={(readAt) =>
+          overtaken
+            ? 'บันทึกแล้ว แต่ยังอ่านสถานะล่าสุดมาแสดงไม่ได้'
+            : `ข้อมูลด้านล่างอ่านไว้เมื่อ ${readAt} อาจไม่เป็นปัจจุบัน`
+        }
+      >
+        {() =>
+          monitoring && (
+            <MonitoringFacts
+              monitoring={monitoring}
+              end={
+                monitoring.enrollment && (
+                  <EndMonitoringAction
+                    // Another enrolment gets a form of its own: what was written was for this one.
+                    key={offer}
+                    handle={handle}
+                    enrollment={monitoring.enrollment}
+                    {...after(offer ?? '', 'ended')}
+                  />
+                )
+              }
+            />
+          )
+        }
+      </RereadPage>
     </PageSection>
   );
 }
@@ -95,23 +112,35 @@ const offerOf = ({ enrollment, enrolling }: Monitoring) =>
   enrollment?.started.enteredAt ?? (enrolling.open ? TO_START : undefined);
 
 /** How the last save made from the section ended. */
-type Outcome = { kind: 'started' | 'ended' } | { kind: 'failed'; offer: string; failure: unknown };
+type Outcome =
+  | { kind: 'started' | 'ended'; /** When it was saved. */ at: number }
+  | { kind: 'failed'; offer: string; failure: unknown };
 
 /**
  * Says what was saved. A failed save is told by its own form, unless what it was about is no
  * longer offered: then the form is gone, and this says why.
  */
-function OutcomeNotice({ outcome, offer }: { outcome: Outcome; offer: string | undefined }) {
+function OutcomeNotice({
+  outcome,
+  monitoring,
+}: {
+  outcome: Outcome;
+  monitoring: Monitoring | undefined;
+}) {
   if (outcome.kind !== 'failed') {
+    const endedAt = monitoring?.earlier[0]?.ended.effectiveAt;
     return (
       <SavedNotice key={outcome.kind}>
         <strong>
           {outcome.kind === 'started' ? 'เริ่มการติดตามรายบุคคลแล้ว' : 'ยุติการติดตามรายบุคคลแล้ว'}
         </strong>
+        {outcome.kind === 'ended' && endedAt !== undefined && (
+          <span className="text-sm tabular-nums"> ถึงวันที่ {thaiDateOfInstant(endedAt)}</span>
+        )}
       </SavedNotice>
     );
   }
-  if (outcome.offer === offer) return null;
+  if (monitoring === undefined || outcome.offer === offerOf(monitoring)) return null;
   const save = saveOutcomeOf(outcome.failure, MONITORING_REFUSAL);
   return (
     <FailureMessage
@@ -142,11 +171,15 @@ function MonitoringFacts({ monitoring, end }: { monitoring: Monitoring; end: Rea
         <Fact term="การเข้าเกณฑ์">
           <EligibilityText monitoring={monitoring} />
         </Fact>
-        {approvedCriteria.hazard_risk_assessment === null && (
-          <Fact term="การประเมินความเสี่ยง">
-            <p>ยังไม่มีเกณฑ์ประเมินที่อนุมัติ จึงไม่แสดงระดับความเสี่ยง</p>
-          </Fact>
-        )}
+        <Fact term="การประเมินความเสี่ยง">
+          {approvedCriteria.hazard_risk_assessment === null ? (
+            <p>
+              <NoCriteria /> จึงไม่แสดงระดับความเสี่ยง
+            </p>
+          ) : (
+            <p>ยังไม่ได้ประเมินความเสี่ยง</p>
+          )}
+        </Fact>
         {/* Recording one comes with #47. */}
         {(enrollment !== null || earlier.length > 0) && (
           <Fact term="บันทึกการติดตาม">
@@ -176,7 +209,10 @@ const stampOf = ({ enteredAt, by, organization }: RecordedStamp) =>
   `บันทึก ${thaiDateOfInstant(enteredAt)} โดย ${by ?? 'ไม่ทราบชื่อ'} (${organizationText(organization)})`;
 
 const criteriaText = ({ version, synthetic }: CurrentEnrollment['criteria']) =>
-  `เกณฑ์ ${version}${synthetic ? ` ${SYNTHETIC_RULE}` : ''}`;
+  `เกณฑ์ ${version}${synthetic ? ` ${SYNTHETIC}` : ''}`;
+
+/** What cannot be worked out for want of approved criteria, in the data-quality language. */
+const NoCriteria = () => <DataQualityTag>ยังไม่มีเกณฑ์</DataQualityTag>;
 
 /** The registry fact an enrolment cites, as the registry holds it now. */
 function ReasonText({ reason }: { reason: CurrentEnrollment['reason'] }) {
@@ -214,7 +250,11 @@ function EnrollingClosed({ enrolling }: { enrolling: Monitoring['enrolling'] }) 
 
 function EligibilityText({ monitoring: { criteria, eligibility } }: { monitoring: Monitoring }) {
   if (criteria === null || eligibility.state === 'no_approved_criteria') {
-    return <p>ยังไม่มีเกณฑ์ที่อนุมัติ จึงบอกไม่ได้ว่าเข้าเกณฑ์หรือไม่</p>;
+    return (
+      <p>
+        <NoCriteria /> จึงบอกไม่ได้ว่าเข้าเกณฑ์หรือไม่
+      </p>
+    );
   }
   return (
     <>
@@ -226,10 +266,10 @@ function EligibilityText({ monitoring: { criteria, eligibility } }: { monitoring
                   `${MEDICAL_DEVICE_LABEL[device]} ตั้งแต่ ${thaiDateOfInstant(since)}`,
               )
               .join(', ')}`
-          : 'ยังไม่พบเหตุผลตามเกณฑ์ในข้อมูลที่บันทึกไว้'}
+          : 'ยังไม่พบเหตุผลตามเกณฑ์ในข้อมูลที่บันทึกไว้ ถ้าใช้อุปกรณ์อยู่ ให้เพิ่มในส่วนสุขภาพ'}
       </p>
       <p className="text-sm text-mute">
-        เกณฑ์ที่ใช้อยู่: {criteria.statement}
+        เกณฑ์ที่ใช้อยู่ ({criteria.version}): {criteria.statement}
         {criteria.synthetic && ` ${SYNTHETIC_RULE}`}
       </p>
     </>

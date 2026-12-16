@@ -26,6 +26,9 @@ export const UNNAMED_EPISODE = 'ข้อเสนอเหตุการณ์
 /** Said beside a rule that is made up, so that nobody takes it for the health officer's. */
 export const SYNTHETIC_RULE = '(เกณฑ์สมมติ ใช้กับข้อมูลจำลองเท่านั้น)';
 
+/** The same, where the full words are already in view. */
+export const SYNTHETIC = '(เกณฑ์สมมติ)';
+
 /** Refusals of a PM2.5 page that trying again cannot mend. */
 export const PAGE_REFUSAL: Refusals = {
   FORBIDDEN: 'บัญชีนี้ไม่มีสิทธิ์ดูค่าฝุ่น PM2.5',
@@ -36,15 +39,15 @@ export const PAGE_REFUSAL: Refusals = {
 /** Why nobody can enrol this Person now, where the section does not already say it. */
 export const ENROLLING_CLOSED = {
   no_approved_criteria: 'เริ่มการติดตามไม่ได้ เพราะยังไม่มีเกณฑ์ที่อนุมัติ',
-  not_eligible: 'เริ่มการติดตามไม่ได้ เพราะยังไม่พบเหตุผลตามเกณฑ์ อายุหรือการตั้งครรภ์อย่างเดียวไม่ใช่เหตุผล',
+  not_eligible: 'เริ่มการติดตามได้เมื่อมีเหตุผลตามเกณฑ์ อายุหรือการตั้งครรภ์อย่างเดียวไม่ใช่เหตุผล',
   person_not_active: 'เริ่มการติดตามไม่ได้ เพราะทะเบียนของคนนี้ไม่ได้ใช้งานอยู่',
   person_deceased: 'เริ่มการติดตามไม่ได้ เพราะบันทึกว่าเสียชีวิตแล้ว',
 } as const;
 
 /** Why the server refused to start or end Individual Monitoring, by its code. */
 export const MONITORING_REFUSAL: RefusalReasons = {
-  ALREADY_ENROLLED: 'มีผู้เริ่มการติดตามคนนี้ไปก่อนแล้ว',
-  ALREADY_ENDED: 'การติดตามครั้งนี้มีผู้ยุติไปก่อนแล้ว',
+  ALREADY_ENROLLED: 'คนนี้อยู่ในการติดตามแล้ว',
+  ALREADY_ENDED: 'การติดตามครั้งนี้ยุติไปแล้ว',
   ENROLLMENT_NOT_FOUND: 'ไม่พบการติดตามครั้งนี้แล้ว',
   REASON_NOT_ACCEPTED: 'เกณฑ์ไม่รับเหตุผลนี้แล้ว',
   NO_APPROVED_CRITERIA: 'ยังไม่มีเกณฑ์ที่อนุมัติ',

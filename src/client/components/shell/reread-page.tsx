@@ -13,6 +13,7 @@ import { LoadFailure, PageReadState } from './page-read-state';
 export function RereadPage<T>({
   query,
   title,
+  notShown,
   refusals,
   outdated,
   children,
@@ -20,6 +21,8 @@ export function RereadPage<T>({
   query: UseQueryResult<T, Error>;
   /** What could not be read the first time ("โหลด…ไม่สำเร็จ"). */
   title: string;
+  /** What that leaves unseen, where it is not the whole page. */
+  notShown?: string;
   refusals: Refusals;
   /** What to make of content read at this time, once reading it again has failed. */
   outdated: (readAt: string) => string;
@@ -32,6 +35,7 @@ export function RereadPage<T>({
       <PageReadState
         read={refused ? { ...read, status: 'failed' } : read}
         title={title}
+        notShown={notShown}
         refusals={refusals}
       />
     );

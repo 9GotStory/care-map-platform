@@ -30,6 +30,9 @@ export interface DatedActionProps<T> {
   onFailed?: (failure: unknown) => void;
   /** `always` lets a save made offline fail and say so, rather than be sent later, unseen. */
   networkMode?: NetworkMode;
+  /** What else is wrong with a day that is not after today, if anything. */
+  dateProblem?: (date: string) => string | undefined;
+  onOpen?: () => void;
   /** The form closed, saved or not: whatever its fields held is cleared. */
   onClose?: () => void;
 }
@@ -46,6 +49,7 @@ const withoutEllipsis = (label: string) => label.replace(/…$/, '');
 export function DatedAction<T = undefined>({
   label,
   about,
+  onOpen,
   onClose,
   ...form
 }: DatedActionProps<T>) {
@@ -67,6 +71,7 @@ export function DatedAction<T = undefined>({
         onClick={() => {
           setClosed(false);
           setOpen(true);
+          onOpen?.();
         }}
         className={`${smallLinkClass} text-left`}
       >
@@ -89,6 +94,7 @@ export function DatedAction<T = undefined>({
 
 function DatedForm<T>({
   dateLabel,
+  dateProblem,
   confirmLabel,
   explanation,
   reasons,
@@ -101,7 +107,7 @@ function DatedForm<T>({
   networkMode,
   title,
   onDone,
-}: Omit<DatedActionProps<T>, 'label' | 'about' | 'onClose'> & {
+}: Omit<DatedActionProps<T>, 'label' | 'about' | 'onOpen' | 'onClose'> & {
   /** What the form does and to whom, as its accessible name. */
   title: string;
   onDone: () => void;
@@ -136,7 +142,11 @@ function DatedForm<T>({
   }, [refused]);
   const date = dateOf(draft);
   const problem =
-    'problem' in date ? date.problem : date.date > today ? 'วันที่ต้องไม่เลยวันนี้' : undefined;
+    'problem' in date
+      ? date.problem
+      : date.date > today
+        ? 'วันที่ต้องไม่เลยวันนี้'
+        : dateProblem?.(date.date);
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     mutation.reset();
@@ -154,7 +164,7 @@ function DatedForm<T>({
       noValidate
       aria-label={title}
       onSubmit={onSubmit}
-      className="w-full basis-full space-y-3 rounded-lg border border-line p-3"
+      className="mt-2 w-full basis-full space-y-3 rounded-lg border border-line p-3"
     >
       {fields?.(tried)}
       <DateFields

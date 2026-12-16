@@ -5,6 +5,7 @@ import { DatedAction } from '@/components/shell/dated-action';
 import { controlClass, textareaClass } from '@/components/shell/form-controls';
 import { Field, invalidControl } from '@/components/shell/form-fields';
 import { MEDICAL_DEVICE_LABEL } from '@/lib/person-labels';
+import { thaiCalendarDateAt, thaiDate, thaiDateOfInstant } from '@/lib/thai-date';
 import {
   endMonitoring,
   enroll,
@@ -16,9 +17,17 @@ import { MONITORING_REFUSAL } from './pm25-labels';
 /** What both actions need: whose section it is, and what follows a save or its failure. */
 interface MonitoringActionProps {
   handle: string;
+  onOpen: () => void;
   onSaved: () => Promise<void>;
   onFailed: (failure: unknown) => void;
 }
+
+/** What is wrong with a day before the one something began on, if it is. */
+const tooEarly = (date: string, instant: string | undefined, what: string) => {
+  if (instant === undefined) return undefined;
+  const first = thaiCalendarDateAt(Date.parse(instant));
+  return date < first ? `ต้องไม่ก่อน ${thaiDate(first)} ซึ่งเป็น${what}` : undefined;
+};
 
 const SHARED = {
   reasons: MONITORING_REFUSAL,
@@ -31,8 +40,13 @@ const SHARED = {
 export function StartMonitoring({
   handle,
   accepted,
+  lastEnded,
   ...after
-}: MonitoringActionProps & { accepted: readonly EligibleReason[] }) {
+}: MonitoringActionProps & {
+  accepted: readonly EligibleReason[];
+  /** When the last enrolment ended, if there was one: the next never begins before it. */
+  lastEnded: string | undefined;
+}) {
   const id = useId();
   // Held as the device, which is relied on once at a time: each read gives a reason a new handle.
   const [picked, setPicked] = useState<MedicalDevice | ''>('');
@@ -46,12 +60,15 @@ export function StartMonitoring({
       dateLabel="เริ่มติดตามตั้งแต่วันที่"
       confirmLabel="เริ่มการติดตาม"
       value={chosen ?? null}
+      dateProblem={(date) =>
+        tooEarly(date, chosen?.since, 'วันที่เริ่มใช้อุปกรณ์') ?? tooEarly(date, lastEnded, 'วันที่ยุติครั้งก่อน')
+      }
       onClose={() => setPicked('')}
       fields={(tried) => (
         <Field
           id={`${id}-reason`}
           label="เหตุผลด้านสุขภาพ"
-          error={tried && !chosen ? 'เลือกเหตุผล' : undefined}
+          error={tried && !chosen ? 'ยังไม่ได้เลือกเหตุผลด้านสุขภาพ' : undefined}
         >
           {(control) => (
             <select
@@ -65,9 +82,9 @@ export function StartMonitoring({
               className={`${controlClass} ${invalidControl}`}
             >
               {!only && <option value="">เลือกเหตุผล</option>}
-              {accepted.map(({ device }) => (
+              {accepted.map(({ device, since }) => (
                 <option key={device} value={device}>
-                  {MEDICAL_DEVICE_LABEL[device]}
+                  {MEDICAL_DEVICE_LABEL[device]} (ใช้ตั้งแต่ {thaiDateOfInstant(since)})
                 </option>
               ))}
             </select>
@@ -97,6 +114,7 @@ export function EndMonitoringAction({
       confirmLabel="ยืนยันยุติการติดตาม"
       explanation="การติดตามครั้งนี้และบันทึกทั้งหมดจะอยู่ในประวัติ"
       value={missing ? null : reason.trim()}
+      dateProblem={(date) => tooEarly(date, enrollment.started.effectiveAt, 'วันที่เริ่มติดตาม')}
       onClose={() => setReason('')}
       fields={(tried) => (
         <Field
