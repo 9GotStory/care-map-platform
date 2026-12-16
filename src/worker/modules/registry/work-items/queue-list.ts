@@ -1,4 +1,4 @@
-import type { ItemOutcome, QueueOrder } from '@shared/schemas/work-queues';
+import type { QueueOrder } from '@shared/schemas/work-queues';
 import { calendarDaysSince } from '../../../platform/thai-calendar';
 import type { Condition } from '../people/person-repository';
 import type { WorkItemRow } from './work-item-repository';
@@ -68,8 +68,8 @@ export async function placeInQueue(
 }
 
 /** How an item stands, as every list says it: its state, since when, and its decision if any. */
-export function standingOf(
-  row: { openedAt: string; outcome: ItemOutcome | null; decidedAt: string | null },
+export function standingOf<Outcome extends string>(
+  row: { openedAt: string; outcome: Outcome | null; decidedAt: string | null },
   now: number,
 ) {
   return {

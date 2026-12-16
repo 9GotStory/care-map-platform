@@ -20,12 +20,12 @@ export type UnitAssignment = z.infer<typeof unitAssignmentSchema>;
 export const ITEM_STATES = ['open', 'resolved'] as const;
 export type ItemState = (typeof ITEM_STATES)[number];
 
-/**
- * How an item was resolved: the record confirmed as it stands or corrected by a named
- * operation, or a pair of possible duplicates marked as not the same Person.
- */
-export const ITEM_OUTCOMES = ['confirmed', 'corrected', 'not_same'] as const;
+/** How an item was resolved: the record confirmed as it stands, or corrected by a named operation. */
+export const ITEM_OUTCOMES = ['confirmed', 'corrected'] as const;
 export type ItemOutcome = (typeof ITEM_OUTCOMES)[number];
+
+/** How a pair of possible duplicates was resolved: marked as not the same Person (story 58). */
+export type PairOutcome = 'not_same';
 
 export const ITEM_SORTS = ['longest_waiting', 'newest'] as const;
 

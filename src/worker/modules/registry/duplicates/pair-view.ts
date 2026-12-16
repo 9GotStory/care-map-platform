@@ -7,10 +7,13 @@ import { findPersons, type PersonRow } from '../people/person-repository';
 import { itemStanding } from '../work-items/item-view';
 import type { WorkItemEvidence, WorkItemRow } from '../work-items/work-item-repository';
 
-const evidenceOf = (item: WorkItemRow) => JSON.parse(item.evidenceJson) as WorkItemEvidence[];
+/** A pair of possible duplicates, with its decision if it has one. */
+type PairRow = WorkItemRow<'possible_duplicate'>;
+
+const evidenceOf = (item: PairRow) => JSON.parse(item.evidenceJson) as WorkItemEvidence[];
 
 /** The two Person IDs of a pair: the one it was raised about, then the one they may be. */
-export const personIdsOf = (item: WorkItemRow): string[] => [
+export const personIdsOf = (item: PairRow): string[] => [
   item.subjectId,
   String(evidenceOf(item)[0]?.reference.personId),
 ];
@@ -19,7 +22,7 @@ export const personIdsOf = (item: WorkItemRow): string[] => [
 export async function pairRows(
   db: D1Database,
   scope: OrganizationScope,
-  item: WorkItemRow,
+  item: PairRow,
 ): Promise<PersonRow[]> {
   const personIds = personIdsOf(item);
   const rows = await findPersons(db, personIds, scope);
@@ -31,7 +34,7 @@ export async function pairRows(
  * shows, so the two are compared section by section on the same facts. Nothing is said to be
  * right, and no identifier is in it: the registry holds none until #13, which brings them masked.
  */
-export async function pairView(c: Context<AppEnv>, item: WorkItemRow, rows: readonly PersonRow[]) {
+export async function pairView(c: Context<AppEnv>, item: PairRow, rows: readonly PersonRow[]) {
   const names = await displayNamesOf(
     c.env.DB,
     [item.openedBy, item.decidedBy].filter((userId) => userId !== null),

@@ -1,5 +1,5 @@
 import type { WorkItemOrigin } from '@shared/schemas/data-quality';
-import type { DuplicateListQuery, ItemOutcome } from '@shared/schemas/work-queues';
+import type { DuplicateListQuery, PairOutcome } from '@shared/schemas/work-queues';
 import type { OrganizationScope } from '../../../platform/authorization/authorization';
 import { CURRENT_FACTS, VILLAGE_IF_ANY, type Condition } from '../people/person-repository';
 import {
@@ -23,7 +23,7 @@ export interface ListedPair {
   itemId: string;
   origin: WorkItemOrigin;
   openedAt: string;
-  outcome: ItemOutcome | null;
+  outcome: PairOutcome | null;
   decidedAt: string | null;
   people: FoundPersonRow[];
 }

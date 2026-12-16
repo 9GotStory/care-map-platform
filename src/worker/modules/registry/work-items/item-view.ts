@@ -6,10 +6,15 @@ import { ageFrom } from '../people/person-age';
 import { findPersons, responsibleUnitOf } from '../people/person-repository';
 import { stampOf } from '../people/stamp';
 import { addressVersions, isVillageItem, villageConflictView } from './village-conflict';
-import { peopleAbout, type WorkItemEvidence, type WorkItemRow } from './work-item-repository';
+import {
+  peopleAbout,
+  type WorkItemEvidence,
+  type WorkItemQueue,
+  type WorkItemRow,
+} from './work-item-repository';
 
 /** The decision that resolved an item: its outcome, why, who and when (story 12). */
-function resolutionOf(item: WorkItemRow, names: Map<string, string>) {
+function resolutionOf<Q extends WorkItemQueue>(item: WorkItemRow<Q>, names: Map<string, string>) {
   const { outcome, reason, decidedAt, decidedBy, operation } = item;
   if (outcome === null || reason === null || decidedAt === null || decidedBy === null) return null;
   return {
@@ -21,7 +26,11 @@ function resolutionOf(item: WorkItemRow, names: Map<string, string>) {
 }
 
 /** An item itself, whichever queue holds it: where it came from, its state and its decision. */
-export function itemStanding(item: WorkItemRow, names: Map<string, string>, now: number) {
+export function itemStanding<Q extends WorkItemQueue>(
+  item: WorkItemRow<Q>,
+  names: Map<string, string>,
+  now: number,
+) {
   const resolution = resolutionOf(item, names);
   return {
     origin: item.origin,
@@ -37,7 +46,7 @@ export function itemStanding(item: WorkItemRow, names: Map<string, string>, now:
  * disagree with where each came from, and everyone it is about as they stand now. No
  * identifier is in it: the registry holds none until #13, which brings them masked.
  */
-export async function itemView(c: Context<AppEnv>, item: WorkItemRow) {
+export async function itemView(c: Context<AppEnv>, item: WorkItemRow<'data_quality_review'>) {
   const db = c.env.DB;
   const dwellingId = item.subjectKind === 'dwelling' ? item.subjectId : null;
   const versions = dwellingId === null ? [] : await addressVersions(db, dwellingId);

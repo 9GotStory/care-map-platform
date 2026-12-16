@@ -31,11 +31,11 @@ export const mayDecide = (c: Context<AppEnv>): boolean =>
   }).allowed;
 
 /** The item of this queue behind a handle, or the refusal that says there is none. */
-export async function itemBehind(
+export async function itemBehind<Q extends WorkItemQueue>(
   c: Context<AppEnv>,
-  queue: WorkItemQueue,
+  queue: Q,
   handle: string,
-): Promise<{ item: WorkItemRow } | { refusal: Refusal }> {
+): Promise<{ item: WorkItemRow<Q> } | { refusal: Refusal }> {
   const itemId = await c.var.handles.resolve('work-item', handle);
   const item = itemId ? await findItem(c.env.DB, queue, itemId) : null;
   return item ? { item } : { refusal: { ...ITEM_NOT_FOUND, target: itemId } };
@@ -46,12 +46,12 @@ export async function itemBehind(
  * already decided (story 18), or no reason stated (story 10), refused here and not only
  * in the form. Two decisions at once are settled by the database.
  */
-export async function itemToDecide(
+export async function itemToDecide<Q extends WorkItemQueue>(
   c: Context<AppEnv>,
-  queue: WorkItemQueue,
+  queue: Q,
   handle: string,
   stated: string,
-): Promise<{ item: WorkItemRow; reason: string } | { refusal: Refusal }> {
+): Promise<{ item: WorkItemRow<Q>; reason: string } | { refusal: Refusal }> {
   const found = await itemBehind(c, queue, handle);
   if ('refusal' in found) return found;
   const { item } = found;

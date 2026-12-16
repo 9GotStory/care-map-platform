@@ -1,6 +1,6 @@
 import { REGISTRY_MODULE } from '@shared/modules/registry';
 import { POSSIBLE_DUPLICATE_PERSON, type WorkItemOrigin } from '@shared/schemas/data-quality';
-import type { ItemOutcome } from '@shared/schemas/work-queues';
+import type { ItemOutcome, PairOutcome } from '@shared/schemas/work-queues';
 import type { ExpectedRefusal } from '../../../platform/transactions';
 import { pairInOrder } from '../duplicates/not-same-mark';
 import { CURRENT_FACTS, CURRENT_HOME, LIVES_THERE_NOW } from '../people/person-repository';
@@ -151,8 +151,17 @@ export function possibleDuplicateStatement(db: D1Database, pair: RaisedPair): D1
     );
 }
 
+/** The queues an item can be decided in, and how an item of each is resolved. */
+interface OutcomeIn {
+  data_quality_review: ItemOutcome;
+  possible_duplicate: PairOutcome;
+}
+
+/** A queue decides its own items only. */
+export type WorkItemQueue = keyof OutcomeIn;
+
 /** An item as its resolution view is made from, with its decision if it has one. */
-export interface WorkItemRow {
+export interface WorkItemRow<Q extends WorkItemQueue = WorkItemQueue> {
   itemId: string;
   ownerModuleId: string;
   itemType: string;
@@ -163,21 +172,18 @@ export interface WorkItemRow {
   valuesKey: string;
   openedAt: string;
   openedBy: string;
-  outcome: ItemOutcome | null;
+  outcome: OutcomeIn[Q] | null;
   reason: string | null;
   operation: string | null;
   decidedAt: string | null;
   decidedBy: string | null;
 }
 
-/** The queues an item can be decided in; each decides its own items only. */
-export type WorkItemQueue = 'data_quality_review' | 'possible_duplicate';
-
-export async function findItem(
+export async function findItem<Q extends WorkItemQueue>(
   db: D1Database,
-  queue: WorkItemQueue,
+  queue: Q,
   itemId: string,
-): Promise<WorkItemRow | null> {
+): Promise<WorkItemRow<Q> | null> {
   return db
     .prepare(
       `SELECT w.item_id AS itemId, w.owner_module_id AS ownerModuleId, w.item_type AS itemType,
@@ -191,7 +197,7 @@ export async function findItem(
         WHERE w.item_id = ? AND w.queue = ?`,
     )
     .bind(itemId, queue)
-    .first<WorkItemRow>();
+    .first<WorkItemRow<Q>>();
 }
 
 /** The Person IDs an item is about: the Person it names, or everyone living at its Dwelling now. */
@@ -245,7 +251,7 @@ export function resolvedByStatement(
   db: D1Database,
   resolution: {
     itemId: string;
-    outcome: Exclude<ItemOutcome, 'confirmed'>;
+    outcome: Exclude<ItemOutcome, 'confirmed'> | PairOutcome;
     operation: { action: string; reference: string };
     reason: string;
     at: string;
