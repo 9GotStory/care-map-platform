@@ -61,9 +61,9 @@ export async function commitChange(db: D1Database, change: Change): Promise<void
       await recordAll({ outcome: 'refused', reason: refusal.code });
       throw new ChangeRefusedError(refusal.code, refusal.message, error);
     }
-    // The attempt is recorded as failed when the Audit Log can still be written;
-    // when it cannot, nothing more can be recorded and the change stays unsaved.
-    await recordAll({ outcome: 'failed', reason: 'SAVE_FAILED' }).catch(() => undefined);
+    // The attempt is recorded as failed while the Audit Log can still be written. When it
+    // cannot, that is what is answered, as AuditUnavailableError (BEH-047), not a failed save.
+    await recordAll({ outcome: 'failed', reason: 'SAVE_FAILED' });
     throw new ChangeNotSavedError(error);
   }
 }

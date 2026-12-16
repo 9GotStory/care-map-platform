@@ -7,20 +7,15 @@ import { requirePermission } from '../../../platform/authorization/require-permi
 import type { AppEnv } from '../../../platform/http/app-env';
 import { checkedQuery, refuse, type Refusal } from '../../../platform/http/refusal';
 import { registryContractOf } from '../../registry/public-contract';
-import { findFloodEvent } from '../events/event-repository';
+import { EVENT_NOT_FOUND, findFloodEvent } from '../events/event-repository';
 import { FLOOD_ACTIONS, FLOOD_PERMISSIONS } from '../permissions';
+import { evacuationLocations } from '../evacuation-status/status-view';
 import { membersOf, rowsOf } from './event-list';
 
 const VIEW_LIST = { moduleId: FLOOD_MODULE.moduleId, action: FLOOD_ACTIONS.viewList };
 
 /** How many Persons one page of the list holds. */
 const LIST_PAGE_SIZE = 50;
-
-const EVENT_NOT_FOUND: Refusal = {
-  code: 'EVENT_NOT_FOUND',
-  message: 'There is no such Flood Event',
-  status: 404,
-};
 
 /** Who was on it, and how it ended, is the after-event summary's to say (#37). */
 const EVENT_CLOSED: Refusal = {
@@ -57,8 +52,9 @@ export const eventListRoutes = new Hono<AppEnv>().get(
     };
     const loadedAt = new Date(c.var.now()).toISOString();
     const { members, dwellingsNotAssessed } = await membersOf(reader, event);
+    const locations = await evacuationLocations(reader);
     const start = (page - 1) * LIST_PAGE_SIZE;
-    const rows = await rowsOf(reader, members.slice(start, start + LIST_PAGE_SIZE));
+    const rows = await rowsOf(reader, eventId, members.slice(start, start + LIST_PAGE_SIZE));
     // A list read records the list, its filters and the count, before anything is returned.
     await c.var.audit.record({
       ...VIEW_LIST,
@@ -80,6 +76,8 @@ export const eventListRoutes = new Hono<AppEnv>().get(
       pageSize: LIST_PAGE_SIZE,
       total: members.length,
       dwellingsNotAssessed,
+      // With the list, so that a status can be chosen where the signal has gone since.
+      evacuationLocations: locations,
       loadedAt,
     });
   },

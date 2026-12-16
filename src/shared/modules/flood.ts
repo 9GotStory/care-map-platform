@@ -16,6 +16,15 @@ export const FLOOD_EVENTS_PATH = '/events';
  */
 export const FLOOD_EVENT_DECLARED = { eventType: 'flood.event-declared', schemaVersion: 1 };
 
+/**
+ * The Domain Event written with every Evacuation Status: the event and the Person as the
+ * aggregate, how many records that makes as its version, and never the status itself.
+ */
+export const EVACUATION_STATUS_RECORDED = {
+  eventType: 'flood.evacuation-status-recorded',
+  schemaVersion: 1,
+};
+
 /** The Flood section in the shell: the events, open and closed (information architecture §6). */
 export const FLOOD_SECTION_PATH = '/flood';
 

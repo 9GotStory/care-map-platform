@@ -233,7 +233,7 @@ describe("a row of a Flood Event's list holds what is needed to act (Spec #2 sto
         dwellingAssessment: 'not_assessed',
         priority: { state: 'not_calculable', reasons: ['no_criteria'] },
         plannedEvacuationLocation: null,
-        evacuationStatus: { status: 'not_contacted', recorded: null },
+        evacuationStatus: { status: 'not_contacted', version: 0, recorded: null },
         // Its subdistrict has no configured boundary, so a position anywhere is questioned (#17).
         dataQualityReviews: ['registry.village_location_mismatch'],
       },
@@ -260,7 +260,7 @@ describe("a row of a Flood Event's list holds what is needed to act (Spec #2 sto
         medicalDeviceDependency: { state: 'not_recorded' },
         caregiver: { state: 'not_recorded' },
         plannedEvacuationLocation: null,
-        evacuationStatus: { status: 'not_contacted', recorded: null },
+        evacuationStatus: { status: 'not_contacted', version: 0, recorded: null },
       });
       await closeAll();
       expect(await row(told)).toMatchObject({

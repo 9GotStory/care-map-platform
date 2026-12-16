@@ -9,7 +9,7 @@ import {
   type ContractRequest,
 } from '../../../platform/modules/public-contract';
 import type { MedicalDevice } from '@shared/schemas/medical-device';
-import { listSubdistricts } from '../master-data/master-data-repository';
+import { listServiceUnitNames, listSubdistricts } from '../master-data/master-data-repository';
 import { adlStateOf } from '../people/adl';
 import {
   careNetworkContactRows,
@@ -47,6 +47,7 @@ const CALL = {
   // Master data, so no protected field of a Person is read (#41).
   subdistrictNames: { action: 'contract.registry.subdistrict-names', fields: [] },
   subdistricts: { action: 'contract.registry.subdistricts', fields: [] },
+  serviceUnitNames: { action: 'contract.registry.service-unit-names', fields: [] },
   // A Person's standing in the registry is identity (Product Owner, 2026-12-15, #116).
   personStates: { action: 'contract.registry.person-states', fields: ['identity'] },
   latestStatuses: { action: 'contract.registry.latest-statuses', fields: ['identity'] },
@@ -187,6 +188,10 @@ export function registryContract(request: ContractRequest): RegistryContract {
     async subdistricts(context) {
       await checkedContext(request, CALL.subdistricts, context);
       return listSubdistricts(request.db);
+    },
+    async serviceUnitNames(context) {
+      await checkedContext(request, CALL.serviceUnitNames, context);
+      return listServiceUnitNames(request.db);
     },
     personStates: (context, query) =>
       batched(request, CALL.personStates, context, query, personStatesOf),

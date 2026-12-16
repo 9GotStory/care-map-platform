@@ -106,6 +106,20 @@ export async function listSubdistricts(db: D1Database): Promise<SubdistrictView[
   }));
 }
 
+/** Every Service Unit by its ID, with its name now. */
+export async function listServiceUnitNames(
+  db: D1Database,
+): Promise<{ serviceUnitId: string; name: string }[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT v.service_unit_id AS serviceUnitId, v.name FROM registry_service_unit_version v
+        WHERE ${LATEST('registry_service_unit_version', 'service_unit_id')}
+        ORDER BY v.service_unit_id`,
+    )
+    .all<{ serviceUnitId: string; name: string }>();
+  return results;
+}
+
 /** A Service Unit as it is now, with the villages of its current Service Area. */
 export interface ServiceUnitView {
   serviceUnitId: string;

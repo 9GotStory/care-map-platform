@@ -645,6 +645,7 @@ const CALLS = {
   'care-network-contact': 'contract.registry.care-network-contact',
   'subdistrict-names': 'contract.registry.subdistrict-names',
   subdistricts: 'contract.registry.subdistricts',
+  'service-unit-names': 'contract.registry.service-unit-names',
   'open-items': 'contract.registry.open-data-quality-items',
   'raise-items': 'contract.registry.raise-data-quality-items',
 } as const;
@@ -689,7 +690,11 @@ describe('every contract call is refused, and recorded, unless its context fits 
     ],
   ] as const;
   /** Master data holds no protected field, so no context can fail to cover one (#41). */
-  const READS_NO_FIELD: readonly string[] = ['subdistrict-names', 'subdistricts'];
+  const READS_NO_FIELD: readonly string[] = [
+    'subdistrict-names',
+    'subdistricts',
+    'service-unit-names',
+  ];
 
   describe.each(Object.keys(CALLS) as (keyof typeof CALLS)[])('the %s call', (call) => {
     it.each(

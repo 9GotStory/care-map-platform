@@ -20,6 +20,7 @@ import {
 } from '../../../platform/transactions';
 import { registryContractOf } from '../../registry/public-contract';
 import { FLOOD_ACTIONS, FLOOD_PERMISSIONS, mayCoordinate } from '../permissions';
+import { toTheMinute } from '../to-the-minute';
 import { expandArea, type SettledArea } from './area';
 import { PREVIEW_FIELDS, previewArea } from './area-preview';
 import { declarationStatements, listFloodEvents, openEventNamesOver } from './event-repository';
@@ -143,7 +144,7 @@ export const eventRoutes = new Hono<AppEnv>()
           changes: declarationStatements(c.env.DB, {
             eventId,
             name,
-            startedAt: new Date(startedAt).toISOString(),
+            startedAt: new Date(toTheMinute(Date.parse(startedAt))).toISOString(),
             area,
             previewCounts,
             declaredAt: new Date(declaredAt).toISOString(),

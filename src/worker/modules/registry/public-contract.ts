@@ -166,6 +166,12 @@ export interface SubdistrictArea extends SubdistrictName {
   villages: { code: string; villageNumber: number; name: string }[];
 }
 
+/** A Service Unit of master data, by its ID and its name now. */
+export interface ServiceUnitName {
+  serviceUnitId: string;
+  name: string;
+}
+
 /** An open Data Quality Review item (#55): whose it is, its type, and since when. */
 export interface OpenDataQualityItem {
   ownerModuleId: string;
@@ -191,6 +197,8 @@ export interface RegistryContract {
   subdistrictNames(context: AuthorizationContext): Promise<SubdistrictName[]>;
   /** Subdistricts with their villages, to choose an area from (#27): master data, as above. */
   subdistricts(context: AuthorizationContext): Promise<SubdistrictArea[]>;
+  /** Service Unit names, to say which unit recorded something (#29): master data, as above. */
+  serviceUnitNames(context: AuthorizationContext): Promise<ServiceUnitName[]>;
   /**
    * Person exists and is in an allowed state: the state of each Person in scope,
    * at most CONTRACT_LIMIT in one call. A Person outside the scope is left out,

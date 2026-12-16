@@ -25,3 +25,19 @@ export async function recordEnrollment(
     )
     .run();
 }
+
+/**
+ * Records an Evacuation Location, as local fixtures do. Test arrangement only: staff
+ * manage them once #40 is built. Synthetic Data only (ADR-0018).
+ */
+export async function recordEvacuationLocation(
+  db: D1Database,
+  location: { locationId: string; name: string; villageCode: string },
+): Promise<void> {
+  await db
+    .prepare(
+      'INSERT INTO flood_evacuation_location (location_id, name, village_code) VALUES (?, ?, ?)',
+    )
+    .bind(location.locationId, location.name, location.villageCode)
+    .run();
+}
