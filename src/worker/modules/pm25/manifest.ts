@@ -17,6 +17,7 @@ import { proposeEpisode } from './episodes/detection';
 import { monitoringRoutes } from './enrollment/monitoring-routes';
 import { episodeRoutes } from './episodes/episode-routes';
 import { openPm25Episodes } from './episodes/open-episodes';
+import { followUpRoutes } from './follow-up/follow-up-routes';
 import { PM25_PERMISSIONS } from './permissions';
 
 /**
@@ -41,11 +42,15 @@ export const createPm25Module = (
       'pm25_episode_area_version',
       'pm25_episode_area_subdistrict',
       'pm25_enrollment',
+      'pm25_monitoring_record',
+      'pm25_referral',
+      'pm25_referral_outcome',
     ],
   },
   routes: new Hono<AppEnv>()
     .route(PM25_WATCH_PATH, watchRoutes(providerFor, criteria))
     .route(PM25_EPISODES_PATH, episodeRoutes(providerFor, criteria))
+    .route(PM25_EPISODES_PATH, followUpRoutes(criteria))
     .route(PM25_PEOPLE_PATH, monitoringRoutes(criteria)),
   permissions: PM25_PERMISSIONS,
   eventSubscriptions: [],
@@ -66,12 +71,24 @@ export const createPm25Module = (
   openEvents: openPm25Episodes,
   processingDeclaration: {
     // A draft until the Purpose and Legal Basis Review (OI-18); Synthetic Data only.
-    version: 'pm25-draft-3',
+    version: 'pm25-draft-4',
     purpose:
       'เฝ้าระวังคุณภาพอากาศรายตำบล เสนอช่วงสถานการณ์ฝุ่นให้ผู้ประสานเหตุการณ์ตัดสิน และติดตามรายบุคคลเฉพาะคนที่มีเหตุผลด้านสุขภาพที่ยืนยันแล้วตามเกณฑ์ที่อนุมัติ',
     legalBasis: { pending: 'OI-18' },
-    // Every field its calls on the registry's Public Contract read (#44).
-    requiredData: ['การพึ่งพาอุปกรณ์ทางการแพทย์', 'สถานะทะเบียนและสถานะการมีชีวิต', 'หน่วยรับผิดชอบหลัก'],
+    // Every field its calls on the registry's Public Contract read (#44, #45).
+    requiredData: [
+      'การพึ่งพาอุปกรณ์ทางการแพทย์',
+      'สถานะทะเบียนและสถานะการมีชีวิต',
+      'หน่วยรับผิดชอบหลัก',
+      'ที่อยู่',
+      'ชื่อและอายุ',
+      // Person summary carries it, though no PM2.5 response does.
+      'ระดับภาวะพึ่งพิง',
+      'เบอร์ติดต่อของคนที่ติดตาม',
+      'ผู้ดูแลและเบอร์ติดต่อ',
+      // That something about the Person waits for review, and of what type; never the values.
+      'ข้อมูลที่รอทบทวนคุณภาพ',
+    ],
     recipients: ['เจ้าหน้าที่ตามสิทธิ์ของตน'],
     retention: { pending: 'OI-12' },
   },

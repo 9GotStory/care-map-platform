@@ -114,6 +114,26 @@ export async function insertPersonWithoutResidence(
 }
 
 /**
+ * Makes a Service Unit the Primary Responsible Unit of a Person inserted without one. Test
+ * arrangement only. Synthetic Data only (ADR-0018).
+ */
+export async function recordResponsibleUnit(
+  db: D1Database,
+  personId: string,
+  serviceUnitId: string,
+): Promise<void> {
+  const at = '2026-12-14T00:00:00.000Z';
+  await db
+    .prepare(
+      `INSERT INTO registry_care_responsibility_version (person_id, version,
+         primary_service_unit_id, effective_from, recorded_at, recorded_by, source)
+       VALUES (?, 2, ?, ?, ?, 'test', 'migration')`,
+    )
+    .bind(personId, serviceUnitId, at, at)
+    .run();
+}
+
+/**
  * Records a Service Unit as a Supporting Care Unit of the Person of this name, ended
  * when `to` is given. Test arrangement only: the registry has no command for it until
  * what a Supporting Care Unit may see is decided (OI-52). Synthetic Data only.

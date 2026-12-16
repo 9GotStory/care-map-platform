@@ -29,6 +29,15 @@ export const REGISTRY_CONTRACT = REGISTRY_MODULE.moduleId;
 /** The most Persons one page or one batch holds. */
 export const CONTRACT_LIMIT = 100;
 
+/** These Persons, as many at a time as one batched query answers. */
+export function batchesOf(personIds: readonly string[]): string[][] {
+  const batches: string[][] = [];
+  for (let start = 0; start < personIds.length; start += CONTRACT_LIMIT) {
+    batches.push(personIds.slice(start, start + CONTRACT_LIMIT));
+  }
+  return batches;
+}
+
 /** Which page, counted from 1, of at most CONTRACT_LIMIT Persons. */
 export interface PageRequest {
   number: number;

@@ -246,6 +246,26 @@ describe('Module Activation Status', () => {
         }) as unknown,
       }),
     );
+    // So does PM2.5, with everything an episode's follow-up list reads (#45).
+    expect(modules).toContainEqual(
+      expect.objectContaining({
+        moduleId: 'pm25',
+        processingDeclaration: expect.objectContaining({
+          version: 'pm25-draft-4',
+          requiredData: [
+            'การพึ่งพาอุปกรณ์ทางการแพทย์',
+            'สถานะทะเบียนและสถานะการมีชีวิต',
+            'หน่วยรับผิดชอบหลัก',
+            'ที่อยู่',
+            'ชื่อและอายุ',
+            'ระดับภาวะพึ่งพิง',
+            'เบอร์ติดต่อของคนที่ติดตาม',
+            'ผู้ดูแลและเบอร์ติดต่อ',
+            'ข้อมูลที่รอทบทวนคุณภาพ',
+          ],
+        }) as unknown,
+      }),
+    );
     expect(modules.find((module) => module.moduleId === 'example-g')).toEqual({
       moduleId: 'example-g',
       displayName: 'โมดูลตัวอย่าง',

@@ -319,6 +319,7 @@ export type { EvacuationStatusRoutes } from './modules/flood/evacuation-status/s
 export type { FloodEventListRoutes } from './modules/flood/event-list/event-list-routes';
 export type { FloodEventRoutes } from './modules/flood/events/event-routes';
 export type { Pm25EpisodeRoutes } from './modules/pm25/episodes/episode-routes';
+export type { FollowUpRoutes } from './modules/pm25/follow-up/follow-up-routes';
 export type { MonitoringRoutes } from './modules/pm25/enrollment/monitoring-routes';
 export type { WatchRoutes } from './modules/pm25/watch/watch-routes';
 export type { WorkQueueRoutes } from './modules/registry/work-queues/work-queue-routes';

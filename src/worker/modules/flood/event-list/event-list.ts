@@ -1,7 +1,7 @@
 import { itemTypeKey } from '@shared/schemas/data-quality';
 import type { ProtectedField } from '../../../platform/authorization/authorization';
 import {
-  CONTRACT_LIMIT,
+  batchesOf,
   type PersonCareNetworkContact,
   type PersonDwelling,
 } from '../../registry/public-contract';
@@ -81,15 +81,6 @@ async function dwellingsByEnrollment(
     personIds: stillThere.map(({ personId }) => personId),
   });
   return dwellings.filter(({ villageCode }) => villageCodes.includes(villageCode));
-}
-
-/** These Persons, as many at a time as the contract answers. */
-function batchesOf(personIds: readonly string[]): string[][] {
-  const batches: string[][] = [];
-  for (let start = 0; start < personIds.length; start += CONTRACT_LIMIT) {
-    batches.push(personIds.slice(start, start + CONTRACT_LIMIT));
-  }
-  return batches;
 }
 
 /** What a list holds for one reader: its members in order, and the gaps of the area itself. */

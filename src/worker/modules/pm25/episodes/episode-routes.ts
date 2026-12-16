@@ -13,29 +13,21 @@ import { commitChange, type ExpectedRefusal } from '../../../platform/transactio
 import { registryContractOf } from '../../registry/public-contract';
 import type { ProviderSource } from '../air-quality/provider';
 import type { DeclaredCriteria } from '../criteria/criteria';
-import { EPISODE_ACTIONS, mayCoordinate, maySee, PM25_PERMISSIONS } from '../permissions';
+import { EPISODE_ACTIONS, mayCoordinate, PM25_PERMISSIONS } from '../permissions';
 import { describeArea, namingOf } from './area';
 import {
   confirmationStatements,
   DECIDED_VERSION,
   dismissalStatement,
-  findEpisode,
   triggersOf,
-  type EpisodeRow,
 } from './episode-repository';
+import { visibleEpisode } from './visible-episode';
 
 const action = (name: string): AuditedAction => ({ moduleId: PM25_MODULE.moduleId, action: name });
 
 const VIEW = action(EPISODE_ACTIONS.view);
 const CONFIRM = action('episode.confirm');
 const DISMISS = action('episode.dismiss');
-
-/** Said alike of an episode that never was and of one this account may not see (story 16). */
-const EPISODE_NOT_FOUND = {
-  code: 'EPISODE_NOT_FOUND',
-  message: 'No such episode',
-  status: 404,
-} as const satisfies Refusal;
 
 const SUBDISTRICT_OUT_OF_SCOPE: Refusal = {
   code: 'SUBDISTRICT_OUT_OF_SCOPE',
@@ -63,20 +55,6 @@ const coordinatorOnly = (decision: AuditedAction) =>
     requirePermission(PM25_PERMISSIONS, EPISODE_ACTIONS.decide, decision),
     requireEventCoordinator(decision),
   ] as const;
-
-/**
- * The episode of the path, if this account may see it as it stands; or its refusal, which
- * reads alike for both and names to the Audit Log alone the episode that was kept back.
- */
-async function visibleEpisode(
-  c: Context<AppEnv>,
-  episodeId: string,
-): Promise<{ episode: EpisodeRow } | { refusal: Refusal }> {
-  const episode = await findEpisode(c.env.DB, episodeId);
-  return episode && maySee(c.var.account, episode.status)
-    ? { episode }
-    : { refusal: { ...EPISODE_NOT_FOUND, target: episode?.episodeId } };
-}
 
 const EVENT_OF = { confirmed: PM25_EPISODE_CONFIRMED, dismissed: PM25_EPISODE_DISMISSED };
 
