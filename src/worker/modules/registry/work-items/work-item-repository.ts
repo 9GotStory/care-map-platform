@@ -95,7 +95,7 @@ export function possibleDuplicateStatement(
     itemId: string;
     personId: string;
     mayBe: string;
-    opened: { at: string; by: string };
+    opened: RaisedItem['opened'];
   },
 ): D1PreparedStatement {
   const { itemId, personId, mayBe, opened } = pair;

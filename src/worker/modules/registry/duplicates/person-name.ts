@@ -12,13 +12,16 @@ interface NameParts {
   words: string[];
 }
 
-/** The general Name Titles (GLOSSARY) and their short forms, the longest first. */
-const NAME_TITLE = /^(?:นางสาว|น\.\s?ส\.|เด็กชาย|ด\.\s?ช\.|เด็กหญิง|ด\.\s?ญ\.|นาย|นาง)\s*/;
+/**
+ * The general Name Titles (GLOSSARY), the longest first, and their short forms: either dot
+ * may be left out (นส. น.ส), as long as something ends them.
+ */
+const NAME_TITLE = /^(?:นางสาว|เด็กชาย|เด็กหญิง|นาย|นาง|(?:น\.?\s?ส|ด\.?\s?[ชญ])(?:\.|\s))\s*/;
 
-/** Tone marks, the silent mark and the like: easily left out, and never a different letter. */
-const MARKS = /[\u0e47-\u0e4c\u0e4e\u0e3a\u200b-\u200d\ufeff]/g;
+/** The four tone marks, which no name is told apart by here, and what is typed unseen. */
+const MARKS = /[\u0e48-\u0e4b\u200b-\u200d\ufeff]/g;
 
-/** A word as it is compared: without marks, and each vowel typed the one way. */
+/** A word as it is compared: without tone marks, and each vowel typed the one way. */
 const fold = (word: string) =>
   word
     .normalize('NFC')

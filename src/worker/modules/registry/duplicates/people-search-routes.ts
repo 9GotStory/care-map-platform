@@ -5,9 +5,8 @@ import { requirePermission } from '../../../platform/authorization/require-permi
 import type { AppEnv } from '../../../platform/http/app-env';
 import { checkedBody } from '../../../platform/http/refusal';
 import { registryAction } from '../people/person-operation';
-import { inScope } from '../people/person-repository';
 import { PERSON_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
-import { BORN_IN, findPeople, foundPersonView } from './found-person';
+import { findPeople, foundPersonView, maybeBornIn } from './found-person';
 import { nameAnswers } from './person-name';
 
 const SEARCH = registryAction(PERSON_ACTIONS.search);
@@ -25,10 +24,9 @@ export const peopleSearchRoutes = new Hono<AppEnv>().post(
   async (c) => {
     const query = c.req.valid('json');
     const { name, birthYear, village } = query;
-    const reach = inScope(c.var.organizationScope);
     const conditions = [
-      reach,
-      ...(birthYear === undefined ? [] : [{ sql: BORN_IN, binds: [String(birthYear)] }]),
+      { sql: '1 = 1', binds: [] },
+      ...(birthYear === undefined ? [] : [maybeBornIn(String(birthYear))]),
       ...(village === undefined ? [] : [{ sql: 'a.village_code = ?', binds: [village] }]),
     ];
     const inPlace = await findPeople(c.env.DB, c.var.organizationScope, {

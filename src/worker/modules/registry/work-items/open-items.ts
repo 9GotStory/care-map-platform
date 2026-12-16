@@ -9,6 +9,9 @@ import {
 import type { WorkItemOrigin } from '@shared/schemas/data-quality';
 import type { WorkItemSubject } from './work-item-repository';
 
+/** The item `w` has no decision yet. */
+const UNDECIDED = `NOT EXISTS (SELECT 1 FROM registry_work_item_resolution d WHERE d.item_id = w.item_id)`;
+
 /** An open Data Quality Review item, as a page or list about a Person flags it (story 46). */
 export interface OpenItemRow {
   itemId: string;
@@ -41,7 +44,7 @@ export async function openItemsAbout(
            ON ((w.subject_kind = 'person' AND w.subject_id = p.person_id)
                OR (w.subject_kind = 'dwelling' AND w.subject_id = home.dwelling_id))
           AND w.queue = 'data_quality_review'
-          AND NOT EXISTS (SELECT 1 FROM registry_work_item_resolution d WHERE d.item_id = w.item_id)
+          AND ${UNDECIDED}
         WHERE ${batch.sql}
         ORDER BY w.opened_at, w.item_id`,
     )
@@ -61,7 +64,7 @@ export async function countOpenPossibleDuplicates(db: D1Database): Promise<numbe
     .prepare(
       `SELECT COUNT(*) AS open FROM registry_work_item w
         WHERE w.queue = 'possible_duplicate'
-          AND NOT EXISTS (SELECT 1 FROM registry_work_item_resolution d WHERE d.item_id = w.item_id)`,
+          AND ${UNDECIDED}`,
     )
     .first<{ open: number }>();
   return row?.open ?? 0;
@@ -94,7 +97,7 @@ export async function openPossibleDuplicates(
          JOIN registry_work_item w
            ON w.queue = 'possible_duplicate' AND w.subject_kind = 'person'
           AND w.subject_id = p.person_id
-          AND NOT EXISTS (SELECT 1 FROM registry_work_item_resolution d WHERE d.item_id = w.item_id)
+          AND ${UNDECIDED}
          LEFT JOIN registry_person_identity_version other
            ON other.person_id = json_extract(w.evidence, '$[0].reference.personId')
           AND ${latest('registry_person_identity_version', 'other')}

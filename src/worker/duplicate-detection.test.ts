@@ -17,9 +17,9 @@ const NOW = Date.parse('2026-12-16T03:00:00.000Z');
 
 const ADMIN_ID = '0b9f6a2e-0000-4000-8000-0000000014a1';
 
-const as = (subject: string) => ({
+const as = (subject: string, session = 'session-1') => ({
   'X-Test-Identity': `test|${subject}`,
-  'X-Test-Session': 'session-1',
+  'X-Test-Session': session,
 });
 const ADMIN = as('duplicates-admin');
 const UNIT_A = as('duplicates-unit-a');
@@ -363,6 +363,14 @@ describe('how similar two Thai names must be (Spec #1, Duplicate Detection)', ()
       ['one letter in a name of eight', 'นางบัวเรียน คงทดสอบ', 'นางบัวเรียม คงทดสอบ', true],
       ['two letters in a name of eight', 'นางบัวเรียน คงทดสอบ', 'นางบัวเขียม คงทดสอบ', true],
       ['four letters in a name of eight', 'นางบุญเรือน คงทดสอบ', 'นางบุญเลียง คงทดสอบ', false],
+      ['one letter in a name of seven', 'นางกานดารา คงทดสอบ', 'นางกานดาลา คงทดสอบ', true],
+      ['two letters in a name of seven', 'นางกานดารา คงทดสอบ', 'นางกานบาลา คงทดสอบ', false],
+      ['two letters in a name of eight', 'นางบัวเรียน คงทดสอบ', 'นางบัวเขียง คงทดสอบ', true],
+      ['three letters in a name of eight', 'นางบัวเรียน คงทดสอบ', 'นางปัวเขียง คงทดสอบ', false],
+      ['a family name one letter off', 'นางสมพร คงทดสอบ', 'นางสมพร คงทดสอง', true],
+      ['a title shortened without its last dot', 'น.ส สมพร คงทดสอบ', 'นางสาวสมพร คงทดสอบ', true],
+      ['a title shortened with one dot', 'นส.สมพร คงทดสอบ', 'นางสาวสมพร คงทดสอบ', true],
+      ["a boy's title shortened with one dot", 'ดช.สมพร คงทดสอบ', 'เด็กชายสมพร คงทดสอบ', true],
       ['one letter in a name of five', 'นางทองดี คงทดสอบ', 'นางทองมี คงทดสอบ', true],
       ['two letters in a name of six', 'นายสมชาย คงทดสอบ', 'นายสมหมาย คงทดสอบ', false],
       ['one letter in a name of three', 'นางแดง คงทดสอบ', 'นางแตง คงทดสอบ', false],
@@ -472,6 +480,52 @@ describe('what was shown, and what was decided on it', () => {
 
     expect(second.elsewhere).toMatchObject([{ serviceUnitId: UNIT_B_ID }]);
     await register(UNIT_A, { ...mine, registerAnyway: { seen: second.seen } });
+  });
+
+  it('takes only the confirmation given for this very answer, in the session it was given to', async () => {
+    const mine = minimum('นางกำไล ยืนยันเอง', { year: 1934 });
+    const handle = await register(UNIT_A, mine);
+    const first = await possibleDuplicates(await attempt(UNIT_A, mine));
+    const page = await read(`${REGISTRY}/people/${handle}`, UNIT_A);
+    const { dwelling } = ((await page.json()) as { person: { dwelling: { handle: string } } })
+      .person;
+    const house = await read(`${REGISTRY}/dwellings/${dwelling.handle}`, UNIT_A);
+    const { residentsSeen } = ((await house.json()) as { dwelling: { residentsSeen: string } })
+      .dwelling;
+    const elsewhere = await possibleDuplicates(
+      await attempt(as('duplicates-unit-a', 'session-2'), mine),
+    );
+
+    // Never the same twice, so nothing can be matched by comparing it.
+    expect((await possibleDuplicates(await attempt(UNIT_A, mine))).seen).not.toBe(first.seen);
+    for (const seen of [residentsSeen, elsewhere.seen, 'made-up']) {
+      await possibleDuplicates(await attempt(UNIT_A, { ...mine, registerAnyway: { seen } }));
+    }
+    await register(UNIT_A, { ...mine, registerAnyway: { seen: first.seen } });
+  });
+
+  it('never saves the same Person twice unseen when two units register at once', async () => {
+    const same = minimum('นางพร้อมกัน สองหน่วย', { year: 1935 });
+
+    const answers = await Promise.all([attempt(UNIT_A, same), attempt(UNIT_B, same)]);
+
+    expect(answers.map((response) => response.status).sort()).toEqual([201, 409]);
+    const stopped = answers.find((response) => response.status === 409)!;
+    expect((await possibleDuplicates(stopped)).elsewhere).toHaveLength(1);
+  });
+
+  it('raises one case for each Person the new one may be', async () => {
+    const same = minimum('นางสามคน คนละเรื่อง', { year: 1936 });
+    await register(UNIT_A, same);
+    const one = await possibleDuplicates(await attempt(UNIT_A, same));
+    await register(UNIT_A, { ...same, registerAnyway: { seen: one.seen } });
+    const two = await possibleDuplicates(await attempt(UNIT_A, same));
+    expect(two.people).toHaveLength(2);
+
+    const handle = await register(UNIT_A, { ...same, registerAnyway: { seen: two.seen } });
+
+    const [item] = await openItems(handle, UNIT_A);
+    expect(item?.mayBe).toHaveLength(2);
   });
 
   it('records each registration stopped, whose record it met, and how many were shown, never a name', async () => {

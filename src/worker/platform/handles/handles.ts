@@ -22,7 +22,8 @@ export type HandleKind =
   | 'care-network-member'
   | 'device-dependency'
   | 'contact-number'
-  | 'work-item';
+  | 'work-item'
+  | 'possible-duplicates';
 
 export class Handles {
   #key: Promise<CryptoKey> | undefined;
