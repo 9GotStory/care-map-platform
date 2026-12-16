@@ -1,7 +1,8 @@
 import type { Context } from 'hono';
 import { displayNamesOf } from '../../../platform/accounts/account-repository';
 import type { AppEnv } from '../../../platform/http/app-env';
-import { ageFrom, calendarDaysSince } from '../people/person-age';
+import { calendarDaysSince } from '../../../platform/thai-calendar';
+import { ageFrom } from '../people/person-age';
 import { findPersons, responsibleUnitOf } from '../people/person-repository';
 import { stampOf } from '../people/stamp';
 import { addressVersions, isVillageItem, villageConflictView } from './village-conflict';

@@ -17,6 +17,7 @@ import { requirePermission } from '../../../platform/authorization/require-permi
 import type { AppEnv } from '../../../platform/http/app-env';
 import { checkedBody, checkedQuery, refuse, type Refusal } from '../../../platform/http/refusal';
 import { ChangeRefusedError, commitChange } from '../../../platform/transactions';
+import { effectiveTimeOn, thaiDateOf, todayInThailand } from '../../../platform/thai-calendar';
 import {
   checkForDuplicates,
   refuseAsPossibleDuplicate,
@@ -33,7 +34,7 @@ import { careNetworkRoutes } from './care-network-routes';
 import { contactNumberRoutes } from './contact-number-routes';
 import { deviceRoutes } from './device-routes';
 import { createdDwellingStatements, settleDwelling } from './dwelling-choice';
-import { ageFrom, effectiveTimeOn, thaiDateOf, todayInThailand } from './person-age';
+import { ageFrom } from './person-age';
 import { PERSON_NOT_FOUND, registryAction } from './person-operation';
 import { personPageOf } from './person-page';
 import {

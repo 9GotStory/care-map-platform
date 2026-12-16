@@ -4,7 +4,7 @@ import {
   type DependencyLevel,
   type VulnerabilityGroup,
 } from '@shared/modules/adl-criteria';
-import { thaiDateOf, todayInThailand } from './person-age';
+import { thaiDateOf, todayInThailand } from '../../../platform/thai-calendar';
 
 /**
  * The ADL rules of the registry (ADR-0005; #15): the three states an ADL can be in,

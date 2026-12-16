@@ -16,7 +16,9 @@ import { currentAssessmentIdOf } from './adl-repository';
 import type { OrganizationScope } from '../../../platform/authorization/authorization';
 import type {
   CurrentMembership,
+  MedicalDeviceEntry,
   PageRequest,
+  PersonDeviceEntries,
   PersonDwelling,
   PersonDwellingLocation,
   PersonIdPage,
@@ -688,6 +690,35 @@ export async function deviceDependenciesOf(
     .bind(...batch.binds)
     .all<DeviceDependencyRow>();
   return results;
+}
+
+/** Every device entry of each of these Persons in scope (Public Contract), the one that began first first. */
+export async function deviceEntriesOf(
+  db: D1Database,
+  scope: OrganizationScope,
+  personIds: readonly string[],
+): Promise<PersonDeviceEntries[]> {
+  if (personIds.length === 0) return [];
+  const batch = inBatch(scope, personIds);
+  const { results } = await db
+    .prepare(
+      `SELECT p.person_id AS personId,
+              (SELECT json_group_array(json_object('entryId', entry_id, 'device', device,
+                        'since', since, 'until', until)) FROM (
+                 SELECT d.entry_id, d.device, d.effective_from AS since, e.effective_from AS until
+                   FROM registry_device_dependency d
+                   LEFT JOIN registry_device_dependency_end e ON e.entry_id = d.entry_id
+                  WHERE d.person_id = p.person_id
+                  ORDER BY d.effective_from, d.recorded_at, d.rowid)) AS entriesJson
+         FROM registry_person p ${CURRENT_RESPONSIBILITY}
+        WHERE ${batch.sql}`,
+    )
+    .bind(...batch.binds)
+    .all<{ personId: string; entriesJson: string }>();
+  return results.map(({ personId, entriesJson }) => ({
+    personId,
+    entries: JSON.parse(entriesJson) as MedicalDeviceEntry[],
+  }));
 }
 
 /** What the Public Contract's Person summary is made from, for one Person. */

@@ -1,5 +1,7 @@
-import type { EvacuationStatusView, RecordedStamp } from '@shared/schemas/evacuation-status';
+import type { EvacuationStatusView } from '@shared/schemas/evacuation-status';
+import type { RecordedStamp } from '@shared/schemas/recorded-stamp';
 import { displayNamesOf } from '../../../platform/accounts/account-repository';
+import { recordedStampOf } from '../../../platform/accounts/recorded-stamp';
 import type { ListReader } from '../list-reader';
 import { currentOf, type StatusRecord } from './evacuation-status';
 import { listEvacuationLocations, statusRecordsOf } from './status-repository';
@@ -57,22 +59,12 @@ export async function statusesFrom(
     registry.serviceUnitNames(context),
     listEvacuationLocations(db),
   ]);
-  const unitNames = new Map(units.map(({ serviceUnitId, name }) => [serviceUnitId, name]));
   const locationNames = new Map(locations.map(({ locationId, name }) => [locationId, name]));
   return (personId) => {
     const history = records.filter((record) => record.personId === personId);
     const current = currentOf(history);
     if (!current) return NOTHING_RECORDED;
-    const { effectiveAt, enteredAt, enteredBy, serviceUnitId } = current;
-    const recorded: RecordedStamp = {
-      effectiveAt,
-      enteredAt,
-      by: names.get(enteredBy) ?? null,
-      organization:
-        serviceUnitId === null
-          ? { kind: 'district_health_office' }
-          : { kind: 'unit', name: unitNames.get(serviceUnitId) ?? null },
-    };
+    const recorded = recordedStampOf(current, names, units);
     return viewOf(current, { version: history.length, recorded }, locationNames);
   };
 }

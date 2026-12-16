@@ -1,4 +1,8 @@
 import { z } from 'zod';
+import { recordedStampSchema } from './recorded-stamp';
+
+// The Flood screens read it from here until the screens of #44 import it themselves.
+export type { RecordedStamp } from './recorded-stamp';
 
 /** Why a Person stays where they are (Spec #2 story 41). */
 export const STAYING_REASONS = ['refused_to_move', 'judged_safe'] as const;
@@ -40,18 +44,6 @@ export const recordEvacuationStatusSchema = z.discriminatedUnion('status', [
 export type RecordEvacuationStatus = z.infer<typeof recordEvacuationStatusSchema>;
 /** The five Evacuation Statuses (GLOSSARY). */
 export type EvacuationStatus = RecordEvacuationStatus['status'];
-
-/** When a status took effect, when it was entered, and by whom: the person, and the unit the stamp shows. */
-const recordedStampSchema = z.object({
-  effectiveAt: z.string(),
-  enteredAt: z.string(),
-  by: z.string().nullable(),
-  organization: z.discriminatedUnion('kind', [
-    z.object({ kind: z.literal('unit'), name: z.string().nullable() }),
-    z.object({ kind: z.literal('district_health_office') }),
-  ]),
-});
-export type RecordedStamp = z.infer<typeof recordedStampSchema>;
 
 const VIEWED = { version: z.int().min(1), recorded: recordedStampSchema };
 

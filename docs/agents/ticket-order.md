@@ -114,7 +114,7 @@ Live query against `9GotStory/care-map`: `165` open issues in total.
 ### Standalone Fix-Up Queue (`ready-for-agent`, rule 4; 28 open)
 
 - **Safety and real-data gaps:** these may overtake the critical path (rule 4).
-  - `#105`: the registry's Processing Declaration lists the Person data it stores (`registry-draft-3`, since `#27` took `registry-draft-2`).
+  - `#105`: the registry's Processing Declaration lists the Person data it stores (`registry-draft-4`, since `#27` took `registry-draft-2` and `#44` `registry-draft-3`).
   - `#75` and `#76`: ADR-0040; before real data.
   - `#81`: Domain Event payloads are checked for health data and identifiers.
   - `#78`: the event handler port is limited to its own Module's tables. Do it before the first real handler.

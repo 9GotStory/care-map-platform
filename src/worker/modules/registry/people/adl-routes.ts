@@ -14,6 +14,7 @@ import { requirePermission } from '../../../platform/authorization/require-permi
 import type { AppEnv } from '../../../platform/http/app-env';
 import { checkedBody, refuse } from '../../../platform/http/refusal';
 import { commitChange } from '../../../platform/transactions';
+import { todayInThailand } from '../../../platform/thai-calendar';
 import { ADL_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
 import { adlStateOf, mayMarkInError, membershipChanges, type MembershipChange } from './adl';
 import {
@@ -25,7 +26,6 @@ import {
   membershipStatement,
   membershipVersions,
 } from './adl-repository';
-import { todayInThailand } from './person-age';
 import { findPerson } from './person-repository';
 
 const action = (name: string): AuditedAction => ({

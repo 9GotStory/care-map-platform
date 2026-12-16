@@ -42,6 +42,9 @@ export const PM25_EPISODE_PROPOSED = { eventType: 'pm25.episode-proposed', schem
 /** Where the Module serves its episodes, under its Module path (#43). */
 export const PM25_EPISODES_PATH = '/episodes';
 
+/** Where the Module serves what it holds of a Person, under its Module path (#44). */
+export const PM25_PEOPLE_PATH = '/people';
+
 /** The Domain Event written when an Event Coordinator confirms an episode; it carries what a proposal's does. */
 export const PM25_EPISODE_CONFIRMED = { eventType: 'pm25.episode-confirmed', schemaVersion: 1 };
 

@@ -5,7 +5,7 @@ import type { NoneFactRow } from './fact-repository';
 import { factStateOf } from './fact-state';
 import { endingOf, pastNonePeriods, pastPrimaryPeriods, type PastPeriod } from './history';
 import type { PrimaryCaregiverRow } from './history-repository';
-import { thaiDateOf } from './person-age';
+import { thaiDateOf } from '../../../platform/thai-calendar';
 import { stampOf, type Stamp } from './stamp';
 
 /**

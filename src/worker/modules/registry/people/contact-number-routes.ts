@@ -7,6 +7,7 @@ import { requirePermission } from '../../../platform/authorization/require-permi
 import type { AppEnv } from '../../../platform/http/app-env';
 import { checkedBody, refuse } from '../../../platform/http/refusal';
 import { commitChange } from '../../../platform/transactions';
+import { effectiveTimeOn, thaiDateOf } from '../../../platform/thai-calendar';
 import { CONTACT_NUMBER_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
 import { careNetworkMembers } from './care-network-repository';
 import {
@@ -15,7 +16,6 @@ import {
   contactNumbersFor,
   contactNumberStatement,
 } from './contact-number-repository';
-import { effectiveTimeOn, thaiDateOf } from './person-age';
 import {
   ALREADY_ENDED,
   BEFORE_START,

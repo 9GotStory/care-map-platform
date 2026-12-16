@@ -295,6 +295,52 @@ describe('what a Feature Module reads of a Person through the Public Contract (#
     ]);
   });
 
+  it('gives each device entry with its reference, ended ones included, for a Module to cite (#44)', async () => {
+    const relying = await register(UNIT_A, 'นางสมมติ อ้างอุปกรณ์');
+    const unasked = await register(UNIT_A, 'นางสมมติ อ้างยังไม่ถามอุปกรณ์');
+    for (const [device, effectiveDate] of [
+      ['oxygen_cylinder', '2026-12-01'],
+      ['air_mattress', '2026-12-03'],
+    ]) {
+      const added = await send('POST', `${REGISTRY}/people/${relying}/devices`, UNIT_A, {
+        device,
+        effectiveDate,
+      });
+      expect(added.status).toBe(201);
+    }
+    const page = await read(`${REGISTRY}/people/${relying}`, UNIT_A);
+    const { person } = (await page.json()) as {
+      person: { devices: { entries: { handle: string; device: string }[] } };
+    };
+    const cylinder = person.devices.entries.find(({ device }) => device === 'oxygen_cylinder');
+    const ended = await send(
+      'POST',
+      `${REGISTRY}/people/${relying}/devices/${cylinder?.handle ?? ''}/end`,
+      UNIT_A,
+      { effectiveDate: '2026-12-10' },
+    );
+    expect(ended.status).toBe(200);
+
+    const answered = await batch('device-entries', UNIT_A, [relying, unasked]);
+
+    const entryId = expect.any(String) as string;
+    expect(answered).toEqual([
+      {
+        handle: relying,
+        entries: [
+          {
+            entryId,
+            device: 'oxygen_cylinder',
+            since: '2026-11-30T17:00:00.000Z',
+            until: '2026-12-09T17:00:00.000Z',
+          },
+          { entryId, device: 'air_mattress', since: '2026-12-02T17:00:00.000Z', until: null },
+        ],
+      },
+      { handle: unasked, entries: [] },
+    ]);
+  });
+
   it('says Not Assessed, never a level, once the only assessment that counted is recorded in error (#15)', async () => {
     const handle = await register(UNIT_A, 'นางสมมติ สรุปไม่ได้ประเมิน');
     const page = await read(`${REGISTRY}/people/${handle}`, UNIT_A);
@@ -575,6 +621,7 @@ const BATCHED = [
   'dwelling-locations',
   'responsible-units',
   'memberships',
+  'device-entries',
   'statuses',
   'care-network-contact',
   'open-items',
@@ -641,6 +688,7 @@ const CALLS = {
   'responsible-units': 'contract.registry.responsible-units',
   memberships: 'contract.registry.memberships',
   'device-dependencies': 'contract.registry.medical-device-dependencies',
+  'device-entries': 'contract.registry.medical-device-entries',
   statuses: 'contract.registry.latest-statuses',
   'care-network-contact': 'contract.registry.care-network-contact',
   'subdistrict-names': 'contract.registry.subdistrict-names',
