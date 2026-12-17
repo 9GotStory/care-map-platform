@@ -153,9 +153,13 @@ export const SEARCH_REFUSAL: RefusalReasons = {
 /** What a change that a death rules out is told (#21). */
 export const PERSON_DECEASED = 'คนนี้ยืนยันการเสียชีวิตแล้ว จึงบันทึกเพิ่มไม่ได้';
 
+/** What a change that only an Active registration allows is told (#22). */
+export const PERSON_NOT_ACTIVE = 'คนนี้ไม่ได้ใช้งานอยู่ในทะเบียน จึงบันทึกไม่ได้ ดูสถานะและสิ่งที่ทำได้ในหน้าบุคคล';
+
 /** Why a Relocation was refused, as the one save-failure message says it. */
 export const RELOCATION_REFUSAL: RefusalReasons = {
   PERSON_DECEASED,
+  PERSON_NOT_ACTIVE,
   FUTURE_DATE: 'วันที่ย้ายต้องไม่เลยวันนี้',
   BEFORE_CURRENT_RESIDENCE: 'วันที่ย้ายต้องไม่ก่อนวันที่เริ่มอยู่บ้านปัจจุบัน',
   ALREADY_LIVES_THERE: 'คนนี้อยู่บ้านหลังนี้อยู่แล้ว',
@@ -169,6 +173,7 @@ export const RELOCATION_REFUSAL: RefusalReasons = {
 /** Why a new ADL Assessment was refused, as the one save-failure message says it. */
 export const ADL_RECORD_REFUSAL: RefusalReasons = {
   PERSON_DECEASED,
+  PERSON_NOT_ACTIVE,
   FUTURE_DATE: 'วันที่ประเมินต้องไม่เลยวันนี้',
   CRITERIA_VERSION_UNKNOWN: 'ระบบไม่มีเกณฑ์การประเมินฉบับนี้',
   PERSON_NOT_FOUND: 'เปิดหน้าบุคคลนี้ไม่ได้แล้ว',
@@ -179,6 +184,7 @@ export const ADL_RECORD_REFUSAL: RefusalReasons = {
 /** Why marking an ADL Assessment recorded in error was refused. */
 export const ADL_MARK_REFUSAL: RefusalReasons = {
   NOT_YOURS_TO_MARK: 'บันทึกว่าผิดพลาดได้เฉพาะผู้บันทึกในวันที่บันทึก หรือเจ้าหน้าที่ สสอ. เท่านั้น',
+  REGISTERED_IN_ERROR: 'คนนี้ถูกทำเครื่องหมายว่าขึ้นทะเบียนผิดพลาด จึงแก้ข้อมูลไม่ได้',
   ALREADY_IN_ERROR: 'การประเมินนี้ถูกบันทึกว่าผิดพลาดไปแล้ว',
   REASON_REQUIRED: 'ต้องระบุเหตุผล',
   ASSESSMENT_NOT_FOUND: 'ไม่พบการประเมินนี้แล้ว โหลดหน้าใหม่อีกครั้ง',
@@ -220,6 +226,7 @@ export const RESIDENCE_SOURCE_LABEL: Partial<Record<string, string>> = {
 
 /** Why an assignment of a unit was not saved, by the server's refusal code (Spec #4 story 17). */
 export const ASSIGNMENT_REFUSAL: RefusalReasons = {
+  PERSON_NOT_ACTIVE,
   NOT_UNASSIGNED: 'คนนี้มีหน่วยบริการหลักที่รับผิดชอบแล้ว อาจมีผู้อื่นมอบหมายไปก่อน',
   SERVICE_UNIT_NOT_FOUND: 'ไม่พบหน่วยบริการนี้ในข้อมูลหลัก',
   REASON_REQUIRED: 'ต้องระบุเหตุผลของการมอบหมาย',

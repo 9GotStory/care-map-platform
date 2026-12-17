@@ -53,5 +53,23 @@ function messageOf(saved: Saved, person: PersonView): { title: string; more?: Re
       return { title: 'ยืนยันการเสียชีวิตแล้ว' };
     case 'deathCorrected':
       return { title: 'แก้ไขแล้ว สถานะการมีชีวิตเป็น “มีชีวิต”' };
+    case 'movedOut':
+      return {
+        title: 'บันทึกการย้ายออกแล้ว',
+        more: person.movedOut?.checklist.length ? 'ตรวจรายการที่ควรสิ้นสุดในหน้านี้ทีละรายการ' : undefined,
+      };
+    case 'returnedToActive':
+      return {
+        title: 'กลับเข้าทะเบียนแล้ว',
+        more: 'การติดตามที่ปิดไปแล้วไม่เปิดใหม่เอง ถ้ายังต้องติดตาม ให้เริ่มใหม่ในโมดูลนั้น',
+      };
+    case 'careEnded':
+      return { title: 'สิ้นสุดหน่วยที่รับผิดชอบแล้ว' };
+    case 'setInactive':
+      return { title: 'ตั้งเป็นไม่ใช้งานแล้ว', more: 'กลับเข้าทะเบียนได้เมื่อมีเหตุผลอีกครั้ง' };
+    case 'markedInError':
+      return { title: 'ทำเครื่องหมายว่าขึ้นทะเบียนผิดพลาดแล้ว' };
+    case 'errorReversed':
+      return { title: 'ยกเลิกการทำเครื่องหมายแล้ว' };
   }
 }

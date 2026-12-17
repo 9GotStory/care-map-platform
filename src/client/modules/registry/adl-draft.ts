@@ -6,6 +6,7 @@ import {
   type VulnerabilityGroup,
 } from '@shared/modules/adl-criteria';
 import type { AdlDataSource, RecordAdlAssessment } from '@shared/schemas/adl';
+import { DEPENDENCY_LEVEL_LABEL } from './people-labels';
 import { adlScoreOf } from './registration-draft';
 
 /** The record form as typed: the score, the day, who assessed and where it came from. */
@@ -77,6 +78,28 @@ export function adlAssessmentOf(
   };
 }
 
+/** The groups a level begins and ends, from those in effect (ADR-0005). */
+export const groupChangesOf = (
+  level: DependencyLevel,
+  inEffect: readonly VulnerabilityGroup[],
+): { begins: VulnerabilityGroup[]; ends: VulnerabilityGroup[] } => ({
+  begins: VULNERABILITY_GROUPS.filter((group) => group === level && !inEffect.includes(group)),
+  ends: VULNERABILITY_GROUPS.filter((group) => group !== level && inEffect.includes(group)),
+});
+
+/** The same changes in words, joined as one line; empty when nothing changes. */
+export const groupChangesText = ({
+  begins,
+  ends,
+}: {
+  begins: readonly VulnerabilityGroup[];
+  ends: readonly VulnerabilityGroup[];
+}): string =>
+  [
+    ...begins.map((group) => `เริ่มกลุ่ม${DEPENDENCY_LEVEL_LABEL[group]}`),
+    ...ends.map((group) => `สิ้นสุดกลุ่ม${DEPENDENCY_LEVEL_LABEL[group]}`),
+  ].join(' · ');
+
 /** What saving would do to the Bed-bound and Home-bound memberships. */
 export type AdlConsequence =
   | { kind: 'joins-history'; currentOn: string }
@@ -96,9 +119,5 @@ export function adlConsequenceOf(
   if (current && carriedOutOn && carriedOutOn < current.carriedOutOn) {
     return { kind: 'joins-history', currentOn: current.carriedOutOn };
   }
-  return {
-    kind: 'changes',
-    begins: VULNERABILITY_GROUPS.filter((group) => group === level && !inEffect.includes(group)),
-    ends: VULNERABILITY_GROUPS.filter((group) => group !== level && inEffect.includes(group)),
-  };
+  return { kind: 'changes', ...groupChangesOf(level, inEffect) };
 }

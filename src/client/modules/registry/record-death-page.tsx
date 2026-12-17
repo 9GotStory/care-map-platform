@@ -253,7 +253,10 @@ function DeathForm({ handle, person }: { handle: string; person: PersonView }) {
         {shown && (
           <>
             {/* It cannot simply be taken back, so it stands last, behind a line (DESIGN.md). */}
-            <span aria-hidden="true" className="mx-1.5 h-[30px] w-px bg-rule max-sm:hidden" />
+            <span
+              aria-hidden="true"
+              className="mx-1.5 h-[30px] w-px bg-line max-sm:mx-0 max-sm:h-px max-sm:w-full"
+            />
             <SaveButton
               label="ยืนยันการเสียชีวิต"
               saving={saving}

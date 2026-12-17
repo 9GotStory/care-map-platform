@@ -15,7 +15,7 @@ export function CannotOpen({ title, reason }: { title: string; reason: string })
   );
 }
 
-/** In place of a form that adds to the record of a Deceased Person (#21): nothing more is recorded. */
+/** In place of a form that only a death stops (#21), as for a Caregiver: nothing more is recorded. */
 export function RecordIsClosed() {
   return <p>{PERSON_DECEASED}</p>;
 }

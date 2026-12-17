@@ -8,7 +8,13 @@ export type Saved =
         | 'caregiverAdded'
         | 'deathReported'
         | 'deathConfirmed'
-        | 'deathCorrected';
+        | 'deathCorrected'
+        | 'movedOut'
+        | 'setInactive'
+        | 'markedInError'
+        | 'careEnded'
+        | 'errorReversed'
+        | 'returnedToActive';
     }
   | { kind: 'dwellingCorrected'; residents: number };
 

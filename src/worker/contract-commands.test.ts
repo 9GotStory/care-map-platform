@@ -427,7 +427,16 @@ describe('ending a temporary reason (#1, Public Contract; #114)', () => {
       status: 409,
       code: 'TEMPORARY_REASON_STANDS',
     });
+    // The page says so before anyone tries.
+    const stands = async () =>
+      (
+        (await (await read(`${REGISTRY}/people/${handle}`, DHO)).json()) as {
+          person: { temporaryReasonStands: boolean };
+        }
+      ).person.temporaryReasonStands;
+    expect(await stands()).toBe(true);
     await endReason(await handleAt(name, UNIT_A));
+    expect(await stands()).toBe(false);
     expect((await inactive()).status).toBe(201);
   });
 

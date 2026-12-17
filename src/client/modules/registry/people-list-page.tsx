@@ -29,7 +29,7 @@ import { PeopleListRow } from './people-list-row';
 import { useNameSearch } from './people-name-search';
 import { PEOPLE_KEY, peopleListQueryOptions, type PeoplePage } from './people-queries';
 import { PeopleLeftOut } from './people-left-out';
-import { savedIn } from './saved-state';
+import { savedIn, type Saved } from './saved-state';
 
 const countFormat = new Intl.NumberFormat('th-TH');
 
@@ -40,7 +40,7 @@ const countFormat = new Intl.NumberFormat('th-TH');
  */
 export function PeopleListPage() {
   useDocumentTitle('คนในความดูแล');
-  const deathConfirmed = useDeathConfirmed();
+  const closed = useClosedHere();
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -63,9 +63,9 @@ export function PeopleListPage() {
           ลงทะเบียนคนใหม่
         </Link>
       </div>
-      {deathConfirmed && (
+      {closed && (
         <SavedNotice>
-          <strong>ยืนยันการเสียชีวิตแล้ว</strong>
+          <strong>{closed}</strong>
           <span className="text-sm">รายชื่อนี้ไม่แสดงคนดังกล่าวอีก ถ้าบันทึกผิด ให้ติดต่อ สสอ.</span>
         </SavedNotice>
       )}
@@ -74,15 +74,24 @@ export function PeopleListPage() {
   );
 }
 
-/** Said once, to whoever can no longer open the Person (#21): a reload never repeats it. */
-function useDeathConfirmed() {
+/** What closes the person page to the unit that saved it, as their list says it (#21, #22). */
+const CLOSES_THE_PAGE: Partial<Record<Saved['kind'], string>> = {
+  deathConfirmed: 'ยืนยันการเสียชีวิตแล้ว',
+  careEnded: 'สิ้นสุดหน่วยที่รับผิดชอบแล้ว',
+};
+
+/** Said once, to whoever can no longer open the Person: a reload never repeats it. */
+function useClosedHere(): string | undefined {
   const location = useLocation();
   const navigate = useNavigate();
-  const [confirmed] = useState(() => savedIn(location.state)?.kind === 'deathConfirmed');
+  const [closed] = useState(() => {
+    const saved = savedIn(location.state);
+    return saved ? CLOSES_THE_PAGE[saved.kind] : undefined;
+  });
   useEffect(() => {
-    if (confirmed) void navigate({ search: location.search }, { replace: true, state: null });
-  }, [confirmed, navigate, location.search]);
-  return confirmed;
+    if (closed) void navigate({ search: location.search }, { replace: true, state: null });
+  }, [closed, navigate, location.search]);
+  return closed;
 }
 
 function PeopleList() {

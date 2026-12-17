@@ -8,7 +8,7 @@ import type { PersonView } from './people-queries';
 import { Section } from './person-section';
 import { stampText } from './stamp-text';
 import { TransferRequestAction } from './transfer-request';
-import { ResponsibleUnitText } from './responsible-unit-text';
+import { CurrentUnitText, ResponsibleUnitText } from './responsible-unit-text';
 
 type CareEntry = PersonView['careHistory'][number];
 
@@ -32,11 +32,7 @@ export function ResponsibleUnitsSection({
     <Section title="หน่วยรับผิดชอบ" state={person.sections.responsible_units}>
       <p>
         <span className="text-mute">หน่วยบริการหลักที่รับผิดชอบ: </span>
-        {person.vitalStatus === 'deceased' ? (
-          <span>ไม่มีหน่วยรับผิดชอบ</span>
-        ) : (
-          <ResponsibleUnitText unit={person.responsibleUnit} />
-        )}
+        <CurrentUnitText unit={person.responsibleUnit} />
       </p>{' '}
       {current && (
         <p className="text-sm text-pretty break-words text-mute tabular-nums">

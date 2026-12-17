@@ -12,7 +12,8 @@ export const hasResponsibilityToTransfer = (
 
 /**
  * Whether the person page offers this reader to request a Transfer: staff of the
- * Primary Responsible Unit, while nothing is pending. The request decides again.
+ * Primary Responsible Unit, while the Person is Active and nothing is pending. No unit can
+ * begin to be responsible for someone who is not Active (#22). The request decides again.
  */
 export function mayRequestTransfer(
   account: Parameters<typeof authorize>[0],
@@ -29,6 +30,7 @@ export function mayRequestTransfer(
     decision.organizationScope.kind === 'service-units' &&
     decision.organizationScope.serviceUnitIds.some((unit) => unit === row.serviceUnitId) &&
     hasResponsibilityToTransfer(row) &&
+    row.registrationStatus === 'active' &&
     !pending
   );
 }

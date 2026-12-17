@@ -58,7 +58,9 @@ import { registrationStatusVersions, statusOperationOf } from './registration-st
 import { lastConfirmed, recordsBySection, type SectionRecords } from './section-records';
 import { sectionStates } from './section-states';
 import { stampOf } from './stamp';
+import { statusChangesOffered } from './status-changes-offered';
 import { supportingUnits, type SupportingUnitRow } from './supporting-unit-repository';
+import { temporaryReasonsOf } from './temporary-reason-repository';
 import { mayRequestTransfer } from './transfer';
 import { vitalStatusVersions, type VitalStatusVersion } from './vital-status-repository';
 import { pendingTransferRequest, type TransferRequestRow } from './transfer-repository';
@@ -340,7 +342,10 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
         ...entry,
         handle: await c.var.handles.issue('adl-assessment', entry.assessmentId),
         canMarkInError:
-          entry.errorReason === null && mayMarkInError(entry, c.var.account, c.var.now()),
+          entry.errorReason === null &&
+          // A record Registered in Error is left as it is until that is reversed (#22).
+          row.registrationStatus !== 'registered_in_error' &&
+          mayMarkInError(entry, c.var.account, c.var.now()),
       })),
     ),
     memberships: await membershipVersions(c.env.DB, row.personId),
@@ -505,8 +510,17 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
     // What should end for someone who moved out, and has not yet (#22).
     movedOut:
       row.registrationStatus === 'moved_out'
-        ? { checklist: movedOutChecklist(await factsInEffect(c.env.DB, row.personId)) }
+        ? {
+            checklist: movedOutChecklist(await factsInEffect(c.env.DB, row.personId)),
+            // Whether this reader can no longer open the page once the unit responsible ends.
+            endsYourAccess: c.var.organizationScope.kind === 'service-units',
+          }
         : null,
+    statusChangesOffered: statusChangesOffered(c.var.account, row),
+    // A Module's reason for them to be in the registry, which no review overrules (#22, #114).
+    temporaryReasonStands: (await temporaryReasonsOf(c.env.DB, row.personId)).some(
+      ({ ended }) => !ended,
+    ),
     // The report, confirmation or correction behind the Vital Status; null while none was made (#21).
     vitalStatusRecord:
       vitalStatus && vitalStatus.operation !== null

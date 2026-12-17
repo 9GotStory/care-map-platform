@@ -12,7 +12,7 @@ import { thaiCalendarDateAt, thaiDate } from '@/lib/thai-date';
 import { useDocumentTitle } from '@/lib/use-document-title';
 import { usePageRead } from '@/lib/use-page-read';
 import type { Relocation } from '@shared/schemas/person';
-import { CannotOpen, RecordIsClosed } from './cannot-open';
+import { CannotOpen } from './cannot-open';
 import { DwellingPicker } from './dwelling-picker';
 import { RELOCATION_REFUSAL } from './people-labels';
 import {
@@ -31,6 +31,7 @@ import {
   type RelocationDraft,
   type RelocationField,
 } from './relocation-draft';
+import { whyClosed } from './record-state';
 import { savedState } from './saved-state';
 
 const fieldId = (field: RelocationField) => `relocate-${field}`;
@@ -73,8 +74,8 @@ export function RelocatePersonPage() {
       </div>
       {personRead.status !== 'ready' || person.data === undefined ? (
         <PageReadState read={personRead} title="โหลดหน้าบุคคลไม่สำเร็จ" />
-      ) : person.data.vitalStatus === 'deceased' ? (
-        <RecordIsClosed />
+      ) : whyClosed(person.data) ? (
+        <p>{whyClosed(person.data)}</p>
       ) : optionsRead.status !== 'ready' || options.data === undefined ? (
         <PageReadState read={optionsRead} title="โหลดแบบฟอร์มย้ายที่พักอาศัยไม่สำเร็จ" />
       ) : (
