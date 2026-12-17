@@ -206,7 +206,7 @@ function detailsView(
   devices: DevicesView,
   records: SectionRecords,
   reviews: readonly OpenItemRow[],
-  missing: readonly PersonSection[],
+  toComplete: readonly PersonSection[],
 ) {
   const stamp = (recorded: RecordedRow | null) => recorded && stampOf(recorded, names);
   const { dwelling } = more;
@@ -297,8 +297,7 @@ function detailsView(
     },
     ...care,
     ...devices,
-    // Nothing is left to complete about someone who died (#21).
-    toComplete: row.vitalStatus === 'deceased' ? [] : missing,
+    toComplete,
     // Who was responsible from when, newest first: an assignment is kept, never overwritten.
     careHistory: more.careHistory.map((entry, index) => ({
       responsibleUnit: responsibleUnitOf(entry),
@@ -560,7 +559,8 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
       devicesView(devices, noDevice, names),
       records,
       reviews,
-      await sectionsToComplete(c.env.DB, row.personId),
+      // Nothing is left to complete about someone who died (#21).
+      row.vitalStatus === 'deceased' ? [] : await sectionsToComplete(c.env.DB, row.personId),
     ),
   };
 }

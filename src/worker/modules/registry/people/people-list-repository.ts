@@ -1,10 +1,10 @@
-import type { LevelFilter, PeopleListQuery, PeopleSort, SortOrder } from '@shared/schemas/person';
+import type { DependencyLevel } from '@shared/modules/adl-criteria';
+import type { PeopleListQuery, PeopleSort, SortOrder } from '@shared/schemas/person';
 import type { OrganizationScope } from '../../../platform/authorization/authorization';
 import { todayInThailand } from '../../../platform/thai-calendar';
 import { nameAnswers } from '../duplicates/person-name';
 import { DEPENDENCY_LEVEL } from './adl-repository';
 import { CAREGIVER_STATE, DEVICE_STATE, IS_INCOMPLETE, PERSON_FACTS } from './completeness';
-import type { FactState } from './fact-state';
 import {
   CURRENT_FACTS,
   DEVICE_COLUMNS,
@@ -15,14 +15,11 @@ import {
   type ListedPersonRow,
 } from './person-repository';
 
-/** A row of the people list: what it shows, is filtered by and is counted by, and no more of them. */
+/** A row of the people list, as it is shown. What it is filtered and counted by stays in the query. */
 export interface PeopleListRow extends ListedPersonRow, DeviceDependencyRow {
   totalScore: number | null;
   criteriaVersion: string | null;
   carriedOutOn: string | null;
-  level: LevelFilter;
-  deviceState: FactState;
-  caregiverState: FactState;
   incomplete: 0 | 1;
 }
 
@@ -31,7 +28,7 @@ export interface PeopleListRow extends ListedPersonRow, DeviceDependencyRow {
  * screens), the scope applied here so that no figure can reveal anyone outside it. One with no
  * Residence is listed too, with no village.
  */
-const listed = (reach: Condition) => `listed AS (
+const listed = (reach: Condition) => `listed AS MATERIALIZED (
   SELECT p.person_id AS personId, i.full_name AS fullName,
          i.birth_date_precision AS birthDatePrecision, i.birth_date AS birthDate,
          ra.age_years AS recordedAgeYears, ra.as_of AS recordedAgeAsOf,
@@ -54,11 +51,16 @@ export type LeftOutFor = 'residence' | 'level' | 'device' | 'caregiver';
 
 /** One thing the list is kept to, over the columns of `listed`. */
 interface Filter extends Condition {
-  /** Those it leaves out only because what it asks about is not known of them. */
+  /** Those it leaves out only because what it asks about is not known of them: it does not rule them out. */
   unknown?: { of: LeftOutFor; sql: string };
 }
 
-const ASSESSED_ONLY: readonly LevelFilter[] = ['bed_bound', 'home_bound', 'socially_active'];
+/** The levels, the most dependent first. The two ways of having none are never among them. */
+const LEVEL_PLACES: Record<DependencyLevel, number> = {
+  bed_bound: 1,
+  home_bound: 2,
+  socially_active: 3,
+};
 
 function filtersOf(query: PeopleListQuery): Filter[] {
   const { unit, subdistrict, village, level } = query;
@@ -75,7 +77,7 @@ function filtersOf(query: PeopleListQuery): Filter[] {
     level !== undefined && {
       sql: 'level = ?',
       binds: [level],
-      ...(ASSESSED_ONLY.includes(level)
+      ...(level in LEVEL_PLACES
         ? { unknown: { of: 'level', sql: "level IN ('not_assessed', 'unknown')" } }
         : {}),
     },
@@ -103,9 +105,9 @@ const AGE = `CASE birthDatePrecision
   WHEN 'year' THEN substr(today, 1, 4) - birthDate
   ELSE recordedAgeYears END`;
 
-/** The most dependent first. The two ways of having no level are told apart, and are never one. */
-const LEVEL_PLACE = `CASE level WHEN 'bed_bound' THEN 1 WHEN 'home_bound' THEN 2
-  WHEN 'socially_active' THEN 3 END`;
+const LEVEL_PLACE = `CASE level ${Object.entries(LEVEL_PLACES)
+  .map(([level, place]) => `WHEN '${level}' THEN ${place}`)
+  .join(' ')} END`;
 
 /** In what order each sort puts the rows; those it puts together go by name. */
 const ORDER_BY: Record<PeopleSort, (order: SortOrder) => string> = {
@@ -135,27 +137,21 @@ async function idsAnswering(db: D1Database, reach: Condition, name: string): Pro
     .map(({ personId }) => personId);
 }
 
-/** How many people the list holds, with what is not known counted apart (#1 story 67). */
-export interface PeopleCounts {
-  people: number;
-  deviceDependent: number;
-  deviceNotRecorded: number;
-  adlNotAssessed: number;
-  incomplete: number;
-}
-
-const COUNTED: Record<keyof PeopleCounts, string> = {
+/** What is counted of the people the list holds, what is not known apart (#1 story 67). */
+const COUNTED = {
   people: '1',
   deviceDependent: "deviceState = 'recorded'",
   deviceNotRecorded: "deviceState = 'not_recorded'",
   adlNotAssessed: "level = 'not_assessed'",
   incomplete: 'incomplete',
-};
+} as const;
+const COUNTS = Object.keys(COUNTED) as (keyof typeof COUNTED)[];
+export type PeopleCounts = Record<keyof typeof COUNTED, number>;
 
 /**
  * One page of the list kept to these filters, and to a name when one is looked for, in the
- * order asked, with its figures and how many each filter leaves out unasked: two reads of the
- * same rows, in one batch.
+ * order asked, with its figures and how many each filter leaves out unasked: the page and the
+ * figures are two reads of the same rows, in one batch.
  */
 export async function listPeople(
   db: D1Database,
@@ -178,25 +174,33 @@ export async function listPeople(
   }
   // Whether each filter keeps a row is worked out once, beside the row.
   const judged = filters.map(({ sql }, index) => `, COALESCE(${sql}, 0) AS keeps${index}`).join('');
-  const from = `WITH ${listed(reach)}, judged AS (SELECT *, ? AS today${judged} FROM listed)`;
+  const from = `WITH ${listed(reach)}, judged AS MATERIALIZED (SELECT *, ? AS today${judged} FROM listed)`;
   const binds = [
     ...reach.binds,
     todayInThailand(now),
     ...filters.flatMap((filter) => filter.binds),
   ];
-  const keptByAllBut = (left?: number) =>
-    filters.reduce((sql, _, index) => (index === left ? sql : `${sql} AND keeps${index}`), '1');
+  const kept = ['1', ...filters.map((_, index) => `keeps${index}`)].join(' AND ');
+  // One of whom two things are not known counts for both: kept by neither, and ruled out by neither.
+  const ruledOutByNoOther = (than: number) =>
+    filters
+      .map(({ unknown }, index) =>
+        unknown ? `(keeps${index} OR ${unknown.sql})` : `keeps${index}`,
+      )
+      .filter((_, index) => index !== than);
   const count = (condition: string, as: string) => `COALESCE(SUM(${condition}), 0) AS ${as}`;
   const figures = [
-    ...Object.entries(COUNTED).map(([name, sql]) => count(`${keptByAllBut()} AND ${sql}`, name)),
+    ...COUNTS.map((name) => count(`${kept} AND ${COUNTED[name]}`, name)),
     ...filters.flatMap(({ unknown }, index) =>
-      unknown ? [count(`${keptByAllBut(index)} AND ${unknown.sql}`, `${unknown.of}Unknown`)] : [],
+      unknown
+        ? [count([unknown.sql, ...ruledOutByNoOther(index)].join(' AND '), `${unknown.of}Unknown`)]
+        : [],
     ),
   ];
   const [page, counted] = await db.batch<Record<string, unknown>>([
     db
       .prepare(
-        `${from} SELECT * FROM judged WHERE ${keptByAllBut()}
+        `${from} SELECT * FROM judged WHERE ${kept}
           ORDER BY ${ORDER_BY[query.sort](query.order)}, fullName, personId LIMIT ? OFFSET ?`,
       )
       .bind(...binds, pageSize, (query.page - 1) * pageSize),
@@ -205,13 +209,7 @@ export async function listPeople(
   const figure = (name: string) => Number(counted?.results[0]?.[name] ?? 0);
   return {
     rows: (page?.results ?? []) as unknown as PeopleListRow[],
-    counts: {
-      people: figure('people'),
-      deviceDependent: figure('deviceDependent'),
-      deviceNotRecorded: figure('deviceNotRecorded'),
-      adlNotAssessed: figure('adlNotAssessed'),
-      incomplete: figure('incomplete'),
-    },
+    counts: Object.fromEntries(COUNTS.map((name) => [name, figure(name)])) as PeopleCounts,
     leftOut: Object.fromEntries(
       filters.flatMap(({ unknown }) =>
         unknown ? [[unknown.of, figure(`${unknown.of}Unknown`)]] : [],

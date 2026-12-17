@@ -359,6 +359,14 @@ describe('keeping the list to some (#1 stories 14, 65 and 66)', () => {
     });
   });
 
+  it('counts one of whom two things asked about are not known for both, and never loses them', async () => {
+    // Neither is recorded of two of them; the third relies on a device, with no caregiver recorded.
+    expect((await listOf({ device: 'dependent', caregiver: 'none' })).leftOut).toEqual({
+      device: 2,
+      caregiver: 3,
+    });
+  });
+
   it('shows the district everyone, one unit, or those nobody is responsible for', async () => {
     expect(namesOf(await listOf({}, DHO))).toEqual(
       expect.arrayContaining([...EVERYONE, OF_B, OF_NOBODY]),

@@ -38,10 +38,11 @@ const dependencyLevelOf = (adl: AdlState) =>
 async function peoplePage(c: Context<AppEnv>, query: PeopleListQuery, name?: string) {
   const { page } = query;
   const scope = c.var.organizationScope;
+  const now = c.var.now();
   const { rows, counts, leftOut } = await listPeople(c.env.DB, scope, query, {
     name,
     pageSize: PEOPLE_PAGE_SIZE,
-    now: c.var.now(),
+    now,
   });
   // A list read records the list, its filters and the count, before anything is returned: that
   // a name was looked for, and never which (ADR-0029).
@@ -59,7 +60,6 @@ async function peoplePage(c: Context<AppEnv>, query: PeopleListQuery, name?: str
     openItemsAbout(c.env.DB, scope, personIds),
     openPossibleDuplicates(c.env.DB, scope, personIds),
   ]);
-  const now = c.var.now();
   const rowView = async (row: PeopleListRow) => ({
     handle: await c.var.handles.issue('person', row.personId),
     fullName: row.fullName,

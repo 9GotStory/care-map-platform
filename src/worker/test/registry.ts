@@ -239,6 +239,7 @@ export async function withNationalIdEntered(db: D1Database, fullName: string): P
       "SELECT sql FROM sqlite_master WHERE name = 'registry_national_id_answer_version_no_delete'",
     )
     .first<{ sql: string }>();
+  if (!guard) throw new Error('The append-only trigger is not there to put back');
   await db.batch([
     db.prepare('DROP TRIGGER registry_national_id_answer_version_no_delete'),
     db
@@ -248,7 +249,7 @@ export async function withNationalIdEntered(db: D1Database, fullName: string): P
                               WHERE full_name = ? AND version = 1)`,
       )
       .bind(fullName),
-    db.prepare(guard?.sql ?? ''),
+    db.prepare(guard.sql),
   ]);
 }
 
