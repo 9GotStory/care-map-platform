@@ -36,7 +36,7 @@ export function PeopleTable({
   columns,
   children,
 }: {
-  ref: Ref<HTMLTableElement>;
+  ref?: Ref<HTMLTableElement>;
   label: string;
   columns: readonly ListColumn[];
   /** The table's bodies. */
@@ -56,6 +56,8 @@ export function PeopleTable({
               key={column.label}
               scope="col"
               aria-sort={column.sorted}
+              // Its heading holds the label twice, of which each width shows one.
+              aria-label={column.heading ? column.label : undefined}
               className="h-10 px-2 whitespace-nowrap first:pl-4 last:pr-3.5"
             >
               {column.heading ?? column.label}
@@ -88,12 +90,12 @@ export function LabelledCell({ label, children }: { label: string; children: Rea
   );
 }
 
-/** Whose row it is, with their age: the link the whole row opens the person page by. */
+/** Whose row it is, with their age where no column of its own holds it: the link the whole row opens the person page by. */
 export function PersonLink({
   person: { handle, fullName, age },
   wayBack,
 }: {
-  person: { handle: string; fullName: string; age: AgeView };
+  person: { handle: string; fullName: string; age?: AgeView };
   wayBack: WayBack;
 }) {
   return (
@@ -104,10 +106,15 @@ export function PersonLink({
         className={`rounded-[4px] font-semibold text-ink after:absolute after:inset-0 after:rounded-xl hover:underline max-lg:text-title max-lg:font-bold ${focusRing}`}
       >
         {fullName}
-      </Link>{' '}
-      <span className="text-sm whitespace-nowrap text-mute">
-        <AgeText age={age} />
-      </span>
+      </Link>
+      {age !== undefined && (
+        <>
+          {' '}
+          <span className="text-sm whitespace-nowrap text-mute">
+            <AgeText age={age} />
+          </span>
+        </>
+      )}
     </p>
   );
 }

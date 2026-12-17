@@ -1,14 +1,17 @@
 import type { DependencyLevel } from '@shared/modules/adl-criteria';
 import type { StoredAdlDataSource } from '@shared/schemas/adl';
 import type {
+  LevelFilter,
   NoNationalIdReason,
+  PeopleSort,
   PersonSection,
   RegistrationStatus,
   SectionPart,
   Sex,
+  SortOrder,
   VitalStatus,
 } from '@shared/schemas/person';
-import type { RefusalReasons } from '@/lib/failure-code';
+import type { RefusalReasons, Refusals } from '@/lib/failure-code';
 
 /** Thai labels for the registry's declared lists (#12); provisional until the PO confirms them (#104). */
 export const SEX_LABEL: Record<Sex, string> = {
@@ -36,6 +39,48 @@ export const DEPENDENCY_LEVEL_LABEL: Record<DependencyLevel, string> = {
   home_bound: 'ติดบ้าน',
   socially_active: 'ติดสังคม',
 };
+
+/** What the people list can be kept to by level: the two ways of having none are told apart (#19). */
+export const LEVEL_FILTER_LABEL: Record<LevelFilter, string> = {
+  ...DEPENDENCY_LEVEL_LABEL,
+  not_assessed: 'ยังไม่ได้ประเมิน',
+  unknown: 'ไม่ทราบผลประเมิน',
+};
+
+/** What having no Primary Responsible Unit is called, as a value and as a choice. */
+export const NO_UNIT = 'ยังไม่มีหน่วยรับผิดชอบ';
+
+/** The order the people list is in, and where those stand of whom it is not known. */
+export const PEOPLE_ORDER_TEXT: Record<PeopleSort, Record<SortOrder, string>> = {
+  name: { asc: 'เรียงตามชื่อ', desc: 'เรียงตามชื่อ จากท้ายมาต้น' },
+  age: {
+    asc: 'เรียงตามอายุ น้อยไปมาก คนที่ไม่ทราบอายุอยู่ท้าย',
+    desc: 'เรียงตามอายุ มากไปน้อย คนที่ไม่ทราบอายุอยู่ท้าย',
+  },
+  village: {
+    asc: 'เรียงตามตำบลและหมู่บ้าน คนที่ยังไม่บันทึกที่อยู่อยู่ท้าย',
+    desc: 'เรียงตามตำบลและหมู่บ้าน จากท้ายมาต้น คนที่ยังไม่บันทึกที่อยู่อยู่ท้าย',
+  },
+  level: {
+    asc: 'เรียงตามระดับพึ่งพิง ติดเตียงก่อน คนที่ยังไม่มีระดับอยู่ท้าย',
+    desc: 'เรียงตามระดับพึ่งพิง ติดสังคมก่อน คนที่ยังไม่มีระดับอยู่ท้าย',
+  },
+};
+
+/** Why the people list may not be read. */
+export const PEOPLE_LIST_REFUSAL: Refusals = {
+  FORBIDDEN: 'บัญชีนี้ไม่มีสิทธิ์ดูรายชื่อคนในความดูแล',
+};
+
+/** The columns of the people list (#19). */
+export const PEOPLE_COLUMNS = {
+  name: 'ชื่อ-สกุล',
+  age: 'อายุ',
+  village: 'หมู่บ้าน ตำบล',
+  level: 'ระดับพึ่งพิง',
+  devices: 'อุปกรณ์การแพทย์',
+  unit: 'หน่วยบริการหลักที่รับผิดชอบ',
+} as const;
 
 /**
  * Where an ADL Assessment came from (#15; Product Owner, 2026-12-14): the three

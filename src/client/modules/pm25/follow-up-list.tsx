@@ -9,6 +9,7 @@ import { LOADING } from '@/components/shell/loading-placeholder';
 import { RereadButton } from '@/components/shell/page-read-state';
 import { ListPages, listBodyClass, PeopleTable } from '@/components/shell/people-list';
 import { RereadPage } from '@/components/shell/reread-page';
+import { SortHeading } from '@/components/shell/sort-heading';
 import { sessionQueryOptions } from '@/features/session/queries';
 import { isRefused } from '@/lib/failure-code';
 import { thaiDateTimeOfInstant } from '@/lib/thai-date';
@@ -297,45 +298,16 @@ const SORTED = { longest_ago: 'ascending', latest: 'descending' } as const;
 
 /** The columns, of which the last follow-up sorts the list: a desktop job (DESIGN.md). */
 const columnsOf = (sort: FollowUpSort, sortBy: (sort: FollowUpSort) => void) =>
-  Object.entries(LIST_COLUMNS).map(([column, label]) =>
-    column === 'last'
-      ? {
-          label,
-          sorted: sort === 'place' ? undefined : SORTED[sort],
-          heading: (
-            <>
-              <button
-                type="button"
-                onClick={() => sortBy(sort === 'longest_ago' ? 'latest' : 'longest_ago')}
-                className={`-mx-1 inline-flex h-[38px] items-center gap-1 rounded-[4px] px-1 font-semibold hover:text-ink max-lg:hidden ${sort === 'place' ? '' : 'text-ink'} ${focusRing}`}
-              >
-                {label}
-                <SortGlyph sort={sort} />
-              </button>
-              {/* Out of sight on a phone, where it names the column and holds nothing to press. */}
-              <span className="lg:hidden">{label}</span>
-            </>
-          ),
-        }
-      : { label },
-  );
-
-/** Two arrows, the one the list goes by in full strength. */
-const SortGlyph = ({ sort }: { sort: FollowUpSort }) => (
-  <svg
-    aria-hidden="true"
-    viewBox="0 0 16 16"
-    className="size-4"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.8"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <path d="M4.8 6.2 8 3l3.2 3.2" className={sort === 'longest_ago' ? '' : 'opacity-40'} />
-    <path d="M4.8 9.8 8 13l3.2-3.2" className={sort === 'latest' ? '' : 'opacity-40'} />
-  </svg>
-);
+  Object.entries(LIST_COLUMNS).map(([column, label]) => {
+    if (column !== 'last') return { label };
+    const sorted = sort === 'place' ? undefined : SORTED[sort];
+    const onSort = () => sortBy(sort === 'longest_ago' ? 'latest' : 'longest_ago');
+    return {
+      label,
+      sorted,
+      heading: <SortHeading label={label} sorted={sorted} onSort={onSort} />,
+    };
+  });
 
 /** Those in the area, then a group of those who may be, since where they live is not recorded (story 38). */
 function PeopleByPlace({

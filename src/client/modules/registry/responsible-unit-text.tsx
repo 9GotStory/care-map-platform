@@ -1,4 +1,5 @@
 import { DataQualityTag } from '@/components/shell/data-quality-tag';
+import { NO_UNIT } from './people-labels';
 import type { PersonView } from './people-queries';
 
 /**
@@ -7,5 +8,5 @@ import type { PersonView } from './people-queries';
  */
 export function ResponsibleUnitText({ unit }: { unit: PersonView['responsibleUnit'] }) {
   if (unit.kind === 'unit') return <>{unit.name}</>;
-  return <DataQualityTag>ยังไม่มีหน่วยรับผิดชอบ</DataQualityTag>;
+  return <DataQualityTag>{NO_UNIT}</DataQualityTag>;
 }

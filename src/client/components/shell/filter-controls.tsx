@@ -1,5 +1,5 @@
-import { useId, type ReactNode } from 'react';
-import { linkClass } from './form-controls';
+import { useId, type FormEvent, type ReactNode } from 'react';
+import { focusRing, linkClass } from './form-controls';
 
 /** The white box every filter stands in: 38px, 44px on a phone. */
 const boxClass =
@@ -90,6 +90,50 @@ export function CheckboxFilter({
       />
       {children}
     </label>
+  );
+}
+
+/** The same box holding words to look for, sent when asked. Emptied, it looks for nothing at once. */
+export function SearchFilter({
+  label,
+  value,
+  onChange,
+  onSearch,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  onSearch: (value: string) => void;
+}) {
+  const id = useId();
+  const onSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    onSearch(value);
+  };
+  return (
+    <form role="search" onSubmit={onSubmit} className={boxClass}>
+      <label htmlFor={id} className="shrink-0 pl-3 text-mute max-sm:w-20">
+        {label}
+      </label>
+      <input
+        id={id}
+        type="search"
+        autoComplete="off"
+        maxLength={200}
+        value={value}
+        onChange={(event) => {
+          onChange(event.target.value);
+          if (event.target.value === '') onSearch('');
+        }}
+        className="h-full min-w-0 flex-1 bg-transparent px-2 font-semibold text-ink outline-none max-sm:text-body-phone sm:w-44"
+      />
+      <button
+        type="submit"
+        className={`h-full shrink-0 rounded-r-lg border-l border-ctl px-3 font-semibold text-ink hover:bg-soft ${focusRing}`}
+      >
+        ค้น
+      </button>
+    </form>
   );
 }
 

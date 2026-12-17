@@ -4,6 +4,7 @@ import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { MemoryRouter, useNavigate, type InitialEntry } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/App';
+import { COMPLETE, peoplePage } from '@/test/people-page';
 import { HUB } from '@/test/person-hub';
 
 /**
@@ -790,18 +791,14 @@ describe('a registration that meets a possible duplicate (#1 stories 72, 73)', (
 
 describe('a Person registered despite a possible duplicate (#1 story 72)', () => {
   it('is flagged in the list until the office decides', async () => {
-    const listed = { ...found(), location: 'verified', dataQualityReviews: [] };
     serve(UNIT_STAFF, (call) =>
       call.path === PEOPLE
-        ? Response.json({
-            people: [
-              { ...listed, possibleDuplicate: true },
-              { ...listed, handle: 'h-2', fullName: 'นางอื่น สมมุติ', possibleDuplicate: false },
-            ],
-            page: 1,
-            pageSize: 50,
-            hasMore: false,
-          })
+        ? Response.json(
+            peoplePage([
+              { ...COMPLETE, possibleDuplicate: true },
+              { ...COMPLETE, handle: 'h-2', fullName: 'นางอื่น สมมุติ' },
+            ]),
+          )
         : undefined,
     );
     renderAt('/people');
