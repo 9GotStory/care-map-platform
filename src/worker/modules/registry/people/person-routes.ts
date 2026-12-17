@@ -1,11 +1,9 @@
 import { zValidator } from '@hono/zod-validator';
 import { Hono } from 'hono';
-import { itemTypeKey } from '@shared/schemas/data-quality';
 import { CURRENT_ADL_CRITERIA } from '@shared/modules/adl-criteria';
 import { MEMBERSHIP_STARTED, PERSON_REGISTERED, PERSON_RELOCATED } from '@shared/modules/registry';
 import { subdistrictCodeOf } from '@shared/schemas/master-data';
 import {
-  peopleListQuerySchema,
   registerPersonSchema,
   relocationSchema,
   type RegisterPerson,
@@ -15,7 +13,7 @@ import type { AuditedAction } from '../../../platform/audit/audit-log';
 import type { OrganizationScope } from '../../../platform/authorization/authorization';
 import { requirePermission } from '../../../platform/authorization/require-permission';
 import type { AppEnv } from '../../../platform/http/app-env';
-import { checkedBody, checkedQuery, refuse, type Refusal } from '../../../platform/http/refusal';
+import { checkedBody, refuse, type Refusal } from '../../../platform/http/refusal';
 import { ChangeRefusedError, commitChange } from '../../../platform/transactions';
 import { effectiveTimeOn, thaiDateOf, todayInThailand } from '../../../platform/thai-calendar';
 import {
@@ -27,7 +25,6 @@ import { REGISTERED_SINCE } from '../duplicates/found-person';
 import { peopleSearchRoutes } from '../duplicates/people-search-routes';
 import { exists, SERVICE_UNIT_NOT_FOUND } from '../master-data/master-data-repository';
 import { PERSON_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
-import { openItemsAbout, openPossibleDuplicates } from '../work-items/open-items';
 import { possibleDuplicateStatement } from '../work-items/work-item-repository';
 import { adlRoutes } from './adl-routes';
 import { careNetworkRoutes } from './care-network-routes';
@@ -36,7 +33,7 @@ import { deathCorrectionRoutes } from './death-correction-routes';
 import { deathRoutes } from './death-routes';
 import { deviceRoutes } from './device-routes';
 import { createdDwellingStatements, settleDwelling } from './dwelling-choice';
-import { ageFrom } from './person-age';
+import { peopleListRoutes } from './people-list-routes';
 import {
   DECEASED_MEANWHILE,
   livingPersonOf,
@@ -47,16 +44,10 @@ import { personPageOf } from './person-page';
 import {
   findPerson,
   lastResidence,
-  listPeople,
   registrationStatements,
   residenceStatement,
-  responsibleUnitOf,
 } from './person-repository';
-import { whereFrom } from '../work-queues/queue-row';
 import { transferRoutes } from './transfer-routes';
-
-/** How many Persons one page of a people list holds. */
-export const PEOPLE_PAGE_SIZE = 50;
 
 /** How often a registration looks again when others are registered as it is saved. */
 const REGISTRATION_TRIES = 3;
@@ -65,7 +56,6 @@ const REGISTRATION_TRIES = 3;
 const ACTION = {
   register: registryAction(PERSON_ACTIONS.register),
   read: registryAction(PERSON_ACTIONS.read),
-  list: registryAction(PERSON_ACTIONS.list),
   relocate: registryAction(PERSON_ACTIONS.relocate),
 } satisfies Record<string, AuditedAction>;
 
@@ -240,57 +230,6 @@ export const personRoutes = new Hono<AppEnv>()
     },
   )
   .get(
-    '/',
-    requirePermission(REGISTRY_PERMISSIONS, PERSON_ACTIONS.list, ACTION.list, [
-      'identity',
-      'residence',
-    ]),
-    checkedQuery(peopleListQuerySchema, ACTION.list),
-    zValidator('query', peopleListQuerySchema),
-    async (c) => {
-      const { page } = c.req.valid('query');
-      const { rows, hasMore } = await listPeople(c.env.DB, c.var.organizationScope, {
-        number: page,
-        size: PEOPLE_PAGE_SIZE,
-      });
-      // A list read records the list, its filters and the count, before anything is returned.
-      await c.var.audit.record({
-        ...ACTION.list,
-        outcome: 'granted',
-        details: { list: 'people', filters: { page }, resultCount: rows.length },
-      });
-      const now = c.var.now();
-      const reviews = await openItemsAbout(
-        c.env.DB,
-        c.var.organizationScope,
-        rows.map((row) => row.personId),
-      );
-      const duplicates = await openPossibleDuplicates(
-        c.env.DB,
-        c.var.organizationScope,
-        rows.map((row) => row.personId),
-      );
-      const people = await Promise.all(
-        rows.map(async (row) => ({
-          handle: await c.var.handles.issue('person', row.personId),
-          fullName: row.fullName,
-          age: ageFrom(row, now),
-          responsibleUnit: responsibleUnitOf(row),
-          // Null for someone with no Residence, as one whose mistaken death was corrected (#21).
-          village: whereFrom(row).village,
-          // A Dwelling with no location stays in the list, marked (#1 story 70).
-          location: row.locationState ?? 'none',
-          // What about them waits for the office to review, flagged and never hidden (#55).
-          dataQualityReviews: (reviews.get(row.personId) ?? []).map(itemTypeKey),
-          // Registered despite a possible duplicate, until the office decides (#14).
-          possibleDuplicate: duplicates.has(row.personId),
-        })),
-      );
-      c.header('Cache-Control', 'no-store');
-      return c.json({ people, page, pageSize: PEOPLE_PAGE_SIZE, hasMore });
-    },
-  )
-  .get(
     '/:handle',
     requirePermission(REGISTRY_PERMISSIONS, PERSON_ACTIONS.read, ACTION.read, PERSON_PAGE_FIELDS),
     async (c) => {
@@ -385,6 +324,7 @@ export const personRoutes = new Hono<AppEnv>()
       return c.json({ relocated: true as const });
     },
   )
+  .route('/', peopleListRoutes)
   .route('/', peopleSearchRoutes)
   .route('/:handle/adl-assessments', adlRoutes)
   .route('/:handle', transferRoutes)

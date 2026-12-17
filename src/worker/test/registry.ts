@@ -227,3 +227,46 @@ export async function mergeAway(
   );
   return standingId;
 }
+
+/**
+ * Leaves the national ID of the Person of this name with nothing still to answer, as entering
+ * the number will. Test arrangement only: no number can be recorded yet (#13), and a
+ * registration always answers with a reason. Synthetic Data only (ADR-0018).
+ */
+export async function withNationalIdEntered(db: D1Database, fullName: string): Promise<void> {
+  const guard = await db
+    .prepare(
+      "SELECT sql FROM sqlite_master WHERE name = 'registry_national_id_answer_version_no_delete'",
+    )
+    .first<{ sql: string }>();
+  if (!guard) throw new Error('The append-only trigger is not there to put back');
+  await db.batch([
+    db.prepare('DROP TRIGGER registry_national_id_answer_version_no_delete'),
+    db
+      .prepare(
+        `DELETE FROM registry_national_id_answer_version
+          WHERE person_id = (SELECT person_id FROM registry_person_identity_version
+                              WHERE full_name = ? AND version = 1)`,
+      )
+      .bind(fullName),
+    db.prepare(guard.sql),
+  ]);
+}
+
+/**
+ * Gives the Person of this name a later ADL Assessment under criteria the registry does not
+ * know, so that its result is Assessment Unknown (GLOSSARY). Test arrangement only: how one is
+ * recorded is not decided (9GotStory/care-map#166). Synthetic Data only (ADR-0018).
+ */
+export async function withUnknownAssessment(db: D1Database, fullName: string): Promise<void> {
+  await db
+    .prepare(
+      `INSERT INTO registry_adl_assessment (assessment_id, person_id, carried_out_on, assessor,
+         data_source, criteria_version, total_score, recorded_at, recorded_by)
+       SELECT ?, person_id, '2026-12-16', 'test', 'import', 'test-unregistered', 5,
+              '2026-12-16T03:00:00.000Z', 'test'
+         FROM registry_person_identity_version WHERE full_name = ? AND version = 1`,
+    )
+    .bind(crypto.randomUUID(), fullName)
+    .run();
+}

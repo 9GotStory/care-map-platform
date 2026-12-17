@@ -369,36 +369,6 @@ export interface ListedPersonRow {
   locationState: LocationState | null;
 }
 
-/**
- * One page of the Active, not Deceased Persons in scope (Spec #1, People list),
- * in one query with the scope inside it, by name; one with no Residence is listed too, with
- * no village. One more row than the page is read to tell whether another page follows.
- */
-export async function listPeople(
-  db: D1Database,
-  scope: OrganizationScope,
-  page: { number: number; size: number },
-): Promise<{ rows: ListedPersonRow[]; hasMore: boolean }> {
-  const condition = inScope(scope);
-  const { results } = await db
-    .prepare(
-      `SELECT p.person_id AS personId, i.full_name AS fullName,
-              i.birth_date_precision AS birthDatePrecision, i.birth_date AS birthDate,
-              ra.age_years AS recordedAgeYears, ra.as_of AS recordedAgeAsOf,
-              c.primary_service_unit_id AS serviceUnitId, u.name AS serviceUnitName,
-              a.village_code AS villageCode, vi.village_number AS villageNumber,
-              vv.name AS villageName, vi.subdistrict_code AS subdistrictCode,
-              sv.name AS subdistrictName, a.location_state AS locationState
-         FROM registry_person p ${CURRENT_FACTS} ${VILLAGE_IF_ANY}
-        WHERE ${LIVES_THERE_NOW} AND ${condition.sql}
-        ORDER BY i.full_name, p.person_id
-        LIMIT ? OFFSET ?`,
-    )
-    .bind(...condition.binds, page.size + 1, (page.number - 1) * page.size)
-    .all<ListedPersonRow>();
-  return { rows: results.slice(0, page.size), hasMore: results.length > page.size };
-}
-
 /** What registration records, with the IDs and derived facts the route has settled. */
 export interface Registration {
   personId: string;
@@ -696,6 +666,11 @@ export function inBatch(scope: OrganizationScope, personIds: readonly string[]) 
   };
 }
 
+/** The Person `p`'s Current Assessment `ca`, if they have one. */
+export const CURRENT_ASSESSMENT = `
+  LEFT JOIN registry_adl_assessment ca
+    ON ca.assessment_id = ${currentAssessmentIdOf('p.person_id')}`;
+
 /** What a Person's Medical Device Dependency is made from. */
 export interface DeviceDependencyRow {
   personId: string;
@@ -706,7 +681,7 @@ export interface DeviceDependencyRow {
 }
 
 /** The columns of a DeviceDependencyRow beyond the Person `p`. */
-const DEVICE_COLUMNS = `(SELECT json_group_array(device) FROM (
+export const DEVICE_COLUMNS = `(SELECT json_group_array(device) FROM (
                  SELECT d.device FROM registry_device_dependency d
                   WHERE d.person_id = p.person_id
                     AND d.entry_id NOT IN (SELECT entry_id FROM registry_device_dependency_end)
@@ -809,9 +784,7 @@ export async function summariesOf(
               ca.carried_out_on AS carriedOutOn,
               r.status AS registrationStatus, v.status AS vitalStatus,
               ${DEVICE_COLUMNS}
-         FROM registry_person p ${CURRENT_FACTS} ${VILLAGE_IF_ANY}
-         LEFT JOIN registry_adl_assessment ca
-           ON ca.assessment_id = ${currentAssessmentIdOf('p.person_id')}
+         FROM registry_person p ${CURRENT_FACTS} ${VILLAGE_IF_ANY} ${CURRENT_ASSESSMENT}
         WHERE ${batch.sql}`,
     )
     .bind(...batch.binds)
