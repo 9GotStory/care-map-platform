@@ -184,6 +184,28 @@ export const SUPPORTING_CARE_UNIT_RESTORED = {
 };
 
 /**
+ * The Domain Event written with every change of Registration Status after registration (#22;
+ * ADR-0008): the Person ID as the aggregate, the status version it writes as the version, and the
+ * new status as its only payload; never the reason (BEH-063). A Module ends its active
+ * enrollments for a Person who is no longer Active, and reopens none when they are again.
+ */
+export const REGISTRATION_STATUS_CHANGED = {
+  eventType: 'registry.registration-status-changed',
+  schemaVersion: 1,
+};
+
+/**
+ * The Domain Events written when a Residence or a Supporting Care Unit of a Person who moved out
+ * ends, once someone confirmed it (#22): the Person ID as the aggregate, the Residence version
+ * that ended or how many Supporting Care Units of theirs have, and nothing else (BEH-063).
+ */
+export const RESIDENCE_ENDED = { eventType: 'registry.residence-ended', schemaVersion: 1 };
+export const SUPPORTING_CARE_UNIT_ENDED = {
+  eventType: 'registry.supporting-care-unit-ended',
+  schemaVersion: 1,
+};
+
+/**
  * The Domain Event written when a temporary reason for being in the registry ends (#114): the
  * Person ID as the aggregate, how many of theirs have now ended as the version, and nothing
  * else (BEH-063). Whether it sent them to Registration Review is the registry's own matter.

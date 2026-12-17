@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { REGISTRATION_STATUS_CHANGED } from '@shared/modules/registry';
 import { requirePermission } from '../platform/authorization/require-permission';
 import type { ModulePermissions } from '../platform/authorization/authorization';
 import { errorBody, type AppEnv } from '../platform/http/app-env';
@@ -8,7 +9,8 @@ import { exampleModule } from './example-module';
 
 /**
  * A test-only Module that enrolls Persons in a table of its own (OI-40; #21), as a Feature
- * Module does, and ends their enrollment when the Lifecycle Coordinator tells it to.
+ * Module does, and ends their enrollment when the Lifecycle Coordinator tells it to, or when
+ * the registry's Domain Event says they are no longer Active (#22).
  */
 export function enrollingModule(
   moduleId: string,
@@ -31,6 +33,8 @@ export function enrollingModule(
   const reach = requirePermission(permissions, 'enroll', { moduleId, action: 'enroll' }, [
     'identity',
   ]);
+  const endEnrollment = (db: D1Database, personId: string) =>
+    db.prepare(`UPDATE ${table} SET ended = 1 WHERE person_id = ? AND ended = 0`).bind(personId);
   return {
     ...exampleModule,
     moduleId,
@@ -39,17 +43,21 @@ export function enrollingModule(
     permissions,
     processingDeclaration: { ...exampleModule.processingDeclaration, requiredData: ['ชื่อสมมติ'] },
     openEvents: undefined,
+    eventSubscriptions: [
+      {
+        eventType: REGISTRATION_STATUS_CHANGED.eventType,
+        // A return to Active reopens nothing: enrolling again is a decision of its own.
+        handle: async ({ aggregateId, payload }, { db }) =>
+          payload.registrationStatus === 'active' ? [] : [endEnrollment(db, aggregateId)],
+      },
+    ],
     lifecycleHandlers: handles
       ? [
           {
             command: 'end-active-enrollments',
             handle: async ({ personId }, { db }) => {
               if (failing()) throw Object.assign(new Error('broken'), { code: 'ENROLLING_BROKEN' });
-              return [
-                db
-                  .prepare(`UPDATE ${table} SET ended = 1 WHERE person_id = ? AND ended = 0`)
-                  .bind(personId),
-              ];
+              return [endEnrollment(db, personId)];
             },
           },
         ]

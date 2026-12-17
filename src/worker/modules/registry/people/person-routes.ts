@@ -19,16 +19,21 @@ import { deathCorrectionRoutes } from './death-correction-routes';
 import { deathRoutes } from './death-routes';
 import { deviceRoutes } from './device-routes';
 import { createdDwellingStatements, dwellingNamedIn, settleDwelling } from './dwelling-choice';
+import { inactiveRoutes } from './inactive-routes';
+import { movedOutRoutes } from './moved-out-routes';
 import { peopleListRoutes } from './people-list-routes';
 import {
+  activePersonOf,
   DECEASED_MEANWHILE,
-  livingPersonOf,
+  NOT_ACTIVE_MEANWHILE,
   PERSON_NOT_FOUND,
   registryAction,
 } from './person-operation';
 import { personPageOf } from './person-page';
 import { findPerson, lastResidence, residenceStatement } from './person-repository';
+import { registeredInErrorRoutes } from './registered-in-error-routes';
 import { registerPerson } from './registration';
+import { returnToActiveRoutes } from './return-to-active-routes';
 import { transferRoutes } from './transfer-routes';
 
 /** The actions Person work records in the Audit Log. */
@@ -101,7 +106,7 @@ export const personRoutes = new Hono<AppEnv>()
     checkedBody(relocationSchema, ACTION.relocate),
     zValidator('json', relocationSchema),
     async (c) => {
-      const person = await livingPersonOf(c);
+      const person = await activePersonOf(c);
       if ('refusal' in person) return refuse(c, ACTION.relocate, person.refusal);
       const { row } = person;
       // The one it follows: where they live now, or the last one a mistaken death ended (#21).
@@ -165,7 +170,7 @@ export const personRoutes = new Hono<AppEnv>()
         ],
         audit: c.var.audit,
         entry: { ...ACTION.relocate, outcome: 'granted', targetReference: row.personId },
-        refusals: [DECEASED_MEANWHILE],
+        refusals: [DECEASED_MEANWHILE, NOT_ACTIVE_MEANWHILE],
       });
       return c.json({ relocated: true as const });
     },
@@ -178,7 +183,11 @@ export const personRoutes = new Hono<AppEnv>()
   .route('/:handle', deviceRoutes)
   .route('/:handle', contactNumberRoutes)
   .route('/:handle', deathRoutes)
-  .route('/:handle/death-correction', deathCorrectionRoutes);
+  .route('/:handle/death-correction', deathCorrectionRoutes)
+  .route('/:handle/moved-out', movedOutRoutes)
+  .route('/:handle', returnToActiveRoutes)
+  .route('/:handle', inactiveRoutes)
+  .route('/:handle/registered-in-error', registeredInErrorRoutes);
 
 /** The routes' type, for the client's Hono RPC client (codegen-free). */
 export type PersonRoutes = typeof personRoutes;

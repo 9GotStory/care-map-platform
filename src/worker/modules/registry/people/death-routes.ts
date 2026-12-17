@@ -13,8 +13,9 @@ import { checkedBody, refuse } from '../../../platform/http/refusal';
 import { effectiveTimeOn } from '../../../platform/thai-calendar';
 import { commitChange } from '../../../platform/transactions';
 import { DEATH_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
-import { addressView } from './address-view';
-import { FACTS_CHANGED, factsInEffect, factsSeen, endFactsStatements } from './death-repository';
+import { FACTS_CHANGED, endFactsStatements } from './death-repository';
+import { factsInEffect, factsSeen } from './facts-in-effect';
+import { factsView } from './facts-view';
 import { membershipEvents } from './membership-events';
 import {
   effectiveDateOf,
@@ -24,7 +25,6 @@ import {
   registryAction,
   STATUS_FORBIDS,
 } from './person-operation';
-import { responsibleUnitOf } from './person-repository';
 import {
   nextVitalStatusVersion,
   VITAL_STATUS_CHANGED,
@@ -118,16 +118,7 @@ export const deathRoutes = new Hono<AppEnv>()
       c.header('Cache-Control', 'no-store');
       return c.json({
         consequences: {
-          memberships: facts.memberships.map(({ vulnerabilityGroup }) => vulnerabilityGroup),
-          residence: facts.dwelling && addressView(facts.dwelling),
-          responsibleUnit: responsibleUnitOf({
-            serviceUnitId: facts.responsibility?.serviceUnitId ?? null,
-            serviceUnitName: facts.responsibility?.name ?? null,
-          }),
-          supportingUnits: facts.supporting.map(({ serviceUnitId, name }) => ({
-            serviceUnitId,
-            name,
-          })),
+          ...factsView(facts),
           // With the Care Responsibility ended, only the office still reaches the Person (ADR-0009).
           endsYourAccess: c.var.organizationScope.kind === 'service-units',
         },

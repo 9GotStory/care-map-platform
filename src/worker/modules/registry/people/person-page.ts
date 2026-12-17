@@ -36,6 +36,7 @@ import { correctedDeath, endedByDeath } from './death-correction-repository';
 import { checklistView } from './death-correction-view';
 import { deviceEntries } from './device-repository';
 import { coResidentsOf } from './dwelling-repository';
+import { factsInEffect } from './facts-in-effect';
 import { endingOf } from './history';
 import {
   correctedAddresses,
@@ -44,6 +45,7 @@ import {
   noneFactVersions,
   primaryCaregiverVersions,
 } from './history-repository';
+import { movedOutChecklist } from './moved-out-view';
 import { ageFrom, dateOfBirthFrom } from './person-age';
 import {
   personDetails,
@@ -52,6 +54,7 @@ import {
   type PersonRow,
   type RecordedRow,
 } from './person-repository';
+import { registrationStatusVersions, STATUS_OPERATIONS } from './registration-status-repository';
 import { lastConfirmed, recordsBySection, type SectionRecords } from './section-records';
 import { sectionStates } from './section-states';
 import { stampOf } from './stamp';
@@ -432,6 +435,9 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
   const transfer = await pendingTransferRequest(c.env.DB, row.personId);
   const vitalStatuses = await vitalStatusVersions(c.env.DB, row.personId);
   const vitalStatus = vitalStatuses.at(-1);
+  const registrationStatus = (await registrationStatusVersions(c.env.DB, row.personId)).at(-1);
+  // What began it at registration is no operation of its own: nothing is said of how it came to be.
+  const statusOperation = STATUS_OPERATIONS.find((name) => name === registrationStatus?.source);
   const canCorrectDeath = authorize(c.var.account, {
     permissions: REGISTRY_PERMISSIONS,
     action: DEATH_CORRECTION_ACTIONS.correct,
@@ -445,6 +451,7 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
       ...more.careHistory.map((entry) => entry.recordedBy),
       transfer?.recordedBy,
       vitalStatus?.recordedBy,
+      registrationStatus?.recordedBy,
       duplicate?.openedBy,
       ...reviews.map((item) => item.openedBy),
       ...residences.map((entry) => entry.recordedBy),
@@ -486,6 +493,21 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
     // Whether the page offers the Transfer request to this reader (#20); the server decides again.
     canRequestTransfer: mayRequestTransfer(c.var.account, row, transfer !== null),
     supportingUnits: supportingUnitsView(supporting, names),
+    // The operation behind the Registration Status; null while it is the one registered with (#22).
+    registrationStatusRecord:
+      registrationStatus && statusOperation
+        ? {
+            operation: statusOperation,
+            effectiveOn: thaiDateOf(registrationStatus.effectiveFrom),
+            reason: registrationStatus.reason,
+            recorded: stamp(registrationStatus),
+          }
+        : null,
+    // What should end for someone who moved out, and has not yet (#22).
+    movedOut:
+      row.registrationStatus === 'moved_out'
+        ? { checklist: movedOutChecklist(await factsInEffect(c.env.DB, row.personId)) }
+        : null,
     // The report, confirmation or correction behind the Vital Status; null while none was made (#21).
     vitalStatusRecord:
       vitalStatus && vitalStatus.operation !== null
@@ -559,8 +581,10 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
       devicesView(devices, noDevice, names),
       records,
       reviews,
-      // Nothing is left to complete about someone who died (#21).
-      row.vitalStatus === 'deceased' ? [] : await sectionsToComplete(c.env.DB, row.personId),
+      // Nothing is left to complete about someone who died (#21) or is not Active (#22).
+      row.vitalStatus === 'deceased' || row.registrationStatus !== 'active'
+        ? []
+        : await sectionsToComplete(c.env.DB, row.personId),
     ),
   };
 }

@@ -9,6 +9,7 @@ import { createScheduledHandler } from './scheduled';
 import { moveToServiceUnit, seedAccount } from './test/accounts';
 import { commandingModule, createFoundTable } from './test/commanding-module';
 import { activateModule } from './test/modules';
+import { overtakenBy } from './test/overtaken';
 import { mergeAway, recordedIdOf, recordMembership, recordStatus } from './test/registry';
 
 /**
@@ -72,27 +73,6 @@ function send(
     },
     bindings,
   );
-}
-
-/** The bindings of a request that something else gets in before: between what it reads and saves. */
-function overtakenBy(something: () => unknown): Env {
-  let overtaken = false;
-  const DB = new Proxy(env.DB, {
-    get(db, property) {
-      if (property === 'batch') {
-        return async (statements: D1PreparedStatement[]) => {
-          if (!overtaken) {
-            overtaken = true;
-            await something();
-          }
-          return db.batch(statements);
-        };
-      }
-      const value: unknown = Reflect.get(db, property, db);
-      return typeof value === 'function' ? (value.bind(db) as unknown) : value;
-    },
-  });
-  return { ...env, DB };
 }
 
 const read = (url: string, headers: Record<string, string>) =>
@@ -405,6 +385,24 @@ describe('ending a temporary reason (#1, Public Contract; #114)', () => {
     expect(await (await endReason(handle)).json()).toEqual({ underRegistrationReview: false });
   });
 
+  it('explains a Return to Active while it stands, and no longer once it ended (#22)', async () => {
+    const name = 'นางสมมติ กลับมาตามเหตุ';
+    const handle = await found(name);
+    const back = () =>
+      send(`${REGISTRY}/people/${handle}/return-to-active`, UNIT_A, {
+        returnedOn: '2026-12-14',
+        reason: 'กลับมาในพื้นที่',
+      });
+    await recordStatus(env.DB, name, { kind: 'registration', status: 'moved_out' });
+
+    expect((await back()).status).toBe(201);
+    expect((await personPage(handle)).registrationStatus).toBe('active');
+
+    await recordStatus(env.DB, name, { kind: 'registration', status: 'moved_out' });
+    await endReason(handle);
+    expect(await refusalOf(await back())).toEqual({ status: 422, code: 'NO_REGISTRY_REASON' });
+  });
+
   it('asks for a review only once the last of a merged Person’s temporary reasons ends (BEH-018)', async () => {
     const merged = await found('นางสมมติ ถูกรวม', { event: 'EVENT-SYN-114-B' });
     const standing = await found('นางสมมติ คงอยู่');
@@ -558,6 +556,23 @@ describe('requesting a membership (ADR-0002, ADR-0005; #114)', () => {
       code: 'PERSON_DECEASED',
     });
     expect(await refusals(REQUEST, 'STATUS_FORBIDS')).toBe(before + 1);
+    expect(await notesOf(handle)).toEqual(['พบ']);
+  });
+
+  it('is refused for a Person who is not Active, also when they leave while it is saved (#22)', async () => {
+    const name = 'นายสมมติ ขอหลังย้ายออก';
+    const handle = await found(name, {
+      more: { adl: { totalScore: 3, carriedOutOn: '2026-12-11' } },
+    });
+    const leaving = () => recordStatus(env.DB, name, { kind: 'registration', status: 'moved_out' });
+    const refused = { status: 409, code: 'PERSON_NOT_ACTIVE' };
+
+    expect(
+      await refusalOf(
+        await requestMembership(handle, 'bed_bound', { bindings: overtakenBy(leaving) }),
+      ),
+    ).toEqual(refused);
+    expect(await refusalOf(await requestMembership(handle, 'bed_bound'))).toEqual(refused);
     expect(await notesOf(handle)).toEqual(['พบ']);
   });
 

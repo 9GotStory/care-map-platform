@@ -1,154 +1,40 @@
-import type { VulnerabilityGroup } from '@shared/modules/adl-criteria';
 import type { ExpectedRefusal } from '../../../platform/transactions';
-import { effectiveTimeOn } from '../../../platform/thai-calendar';
-import { seenToken } from '../seen-token';
-import { membershipHistoryOf } from './adl';
-import { membershipVersions } from './adl-repository';
 import {
-  lastResidence,
-  personDetails,
-  residenceInEffect,
-  latest,
-  type LastResidence,
-  type PersonDetailsRows,
-  type RecordedRow,
-} from './person-repository';
-import { supportingUnits, type SupportingUnitRow } from './supporting-unit-repository';
-
-/** Everything a confirmed death ends that is in effect for a Person now (BEH-015). */
-export interface FactsInEffect {
-  memberships: { vulnerabilityGroup: VulnerabilityGroup; version: number; since: string }[];
-  residence: LastResidence | null;
-  /** The Dwelling of that Residence, as a page shows it. */
-  dwelling: PersonDetailsRows['dwelling'];
-  /** The Primary Responsible Unit; null while Unassigned, when there is none to end. */
-  responsibility: {
-    version: number;
-    serviceUnitId: string;
-    name: string;
-    effectiveFrom: string;
-  } | null;
-  supporting: SupportingUnitRow[];
-}
-
-export async function factsInEffect(db: D1Database, personId: string): Promise<FactsInEffect> {
-  const [{ dwelling, careHistory }, residence, memberships, supporting] = await Promise.all([
-    personDetails(db, personId),
-    lastResidence(db, personId),
-    membershipVersions(db, personId),
-    supportingUnits(db, personId),
-  ]);
-  const unit = careHistory[0];
-  return {
-    memberships: membershipHistoryOf(memberships).current.map(
-      ({ vulnerabilityGroup, since, begunBy }) => ({
-        vulnerabilityGroup,
-        version: begunBy.version,
-        since,
-      }),
-    ),
-    residence: residence?.endedFrom === null ? residence : null,
-    dwelling,
-    responsibility:
-      unit === undefined || unit.serviceUnitId === null
-        ? null
-        : {
-            version: careHistory.length,
-            serviceUnitId: unit.serviceUnitId,
-            name: unit.serviceUnitName ?? '',
-            effectiveFrom: unit.effectiveFrom,
-          },
-    supporting: supporting.filter(({ endedFrom }) => endedFrom === null),
-  };
-}
-
-/** What someone was shown would end, as an opaque token: any change to it makes another. */
-export const factsSeen = (facts: FactsInEffect): Promise<string> =>
-  seenToken([
-    ...facts.memberships.map((held) => `membership ${held.vulnerabilityGroup} ${held.version}`),
-    `residence ${facts.residence?.version ?? 'none'}`,
-    `unit ${facts.responsibility?.version ?? 'none'}`,
-    ...facts.supporting.map(({ entryId }) => `supporting ${entryId}`),
-  ]);
+  endMembershipStatement,
+  endResidenceStatement,
+  endResponsibilityStatement,
+  endSupportingUnitStatement,
+  type FactEnd,
+  type FactsInEffect,
+} from './facts-in-effect';
+import { latest, residenceInEffect, type RecordedRow } from './person-repository';
 
 /**
- * Ends all of it on the day of the death, though never before each began, and refuses the
- * change it is part of when anything else is in effect by then. `deathVersion` is the Vital
- * Status version that confirms the death.
+ * Ends everything in effect for a Person (BEH-015) on the day of the death, though never before
+ * each began, and refuses the change it is part of when anything else is in effect by then.
+ * `deathVersion` is the Vital Status version that confirms the death.
  */
 export function endFactsStatements(
   db: D1Database,
   personId: string,
   facts: FactsInEffect,
-  death: RecordedRow & { diedOn: string; now: number; deathVersion: number },
+  { diedOn, ...death }: RecordedRow & { diedOn: string; now: number; deathVersion: number },
 ): D1PreparedStatement[] {
-  const { recordedAt, recordedBy, deathVersion } = death;
-  const endOf = (began: string) => effectiveTimeOn(death.diedOn, death.now, began);
+  const end: FactEnd = { ...death, endedOn: diedOn };
   return [
-    ...facts.memberships.map(({ vulnerabilityGroup, version, since }) =>
-      db
-        .prepare(
-          `INSERT INTO registry_vulnerability_membership_version (person_id, vulnerability_group,
-             version, state, assessment_id, effective_from, recorded_at, recorded_by, ended_by_death)
-           SELECT person_id, vulnerability_group, version + 1, 'ended', assessment_id, ?, ?, ?, ?
-             FROM registry_vulnerability_membership_version
-            WHERE person_id = ? AND vulnerability_group = ? AND version = ?`,
-        )
-        // A membership is dated by the day, as its assessments are.
-        .bind(
-          death.diedOn < since ? since : death.diedOn,
-          recordedAt,
-          recordedBy,
-          deathVersion,
-          personId,
-          vulnerabilityGroup,
-          version,
-        ),
-    ),
+    ...facts.memberships.map((held) => endMembershipStatement(db, personId, held, end)),
     ...(facts.residence === null
       ? []
-      : [
-          db
-            .prepare(
-              `INSERT INTO registry_residence_end (person_id, version, effective_from,
-                 recorded_at, recorded_by, ended_by_death) VALUES (?, ?, ?, ?, ?, ?)`,
-            )
-            .bind(
-              personId,
-              facts.residence.version,
-              endOf(facts.residence.effectiveFrom),
-              recordedAt,
-              recordedBy,
-              deathVersion,
-            ),
-        ]),
+      : [endResidenceStatement(db, personId, facts.residence, end)]),
     ...(facts.responsibility === null
       ? []
       : [
-          db
-            .prepare(
-              `INSERT INTO registry_care_responsibility_version (person_id, version,
-                 primary_service_unit_id, effective_from, recorded_at, recorded_by, source,
-                 ended_by_death)
-               VALUES (?, ?, NULL, ?, ?, ?, 'death_confirmation', ?)`,
-            )
-            .bind(
-              personId,
-              facts.responsibility.version + 1,
-              endOf(facts.responsibility.effectiveFrom),
-              recordedAt,
-              recordedBy,
-              deathVersion,
-            ),
+          endResponsibilityStatement(db, personId, facts.responsibility, end, {
+            source: 'death_confirmation',
+            reason: null,
+          }),
         ]),
-    ...facts.supporting.map(({ entryId, effectiveFrom }) =>
-      db
-        .prepare(
-          `INSERT INTO registry_supporting_care_unit_end (entry_id, effective_from, recorded_at,
-             recorded_by, ended_by_death) VALUES (?, ?, ?, ?, ?)`,
-        )
-        .bind(entryId, endOf(effectiveFrom), recordedAt, recordedBy, deathVersion),
-    ),
+    ...facts.supporting.map((unit) => endSupportingUnitStatement(db, unit, end)),
     nothingElseInEffect(db, personId),
   ];
 }

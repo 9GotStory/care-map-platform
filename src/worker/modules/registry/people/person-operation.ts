@@ -53,6 +53,37 @@ export const DECEASED_MEANWHILE: ExpectedRefusal = {
   auditedAs: PERSON_DECEASED.auditedAs,
 };
 
+/** Nothing that places a Person in the registry begins while they are not Active (#22). */
+export const PERSON_NOT_ACTIVE = {
+  code: 'PERSON_NOT_ACTIVE',
+  message: 'The Registration Status of the Person is not Active',
+  status: 409,
+  auditedAs: STATUS_FORBIDS,
+} as const;
+
+/** A record that should never have existed: only its reversal changes it (#22). */
+export const REGISTERED_IN_ERROR = {
+  code: 'REGISTERED_IN_ERROR',
+  message: 'The record is Registered in Error; a Registry Steward reverses that first',
+  status: 409,
+  auditedAs: STATUS_FORBIDS,
+} as const;
+
+/** The Person stopped being Active while something that cannot begin after it was being saved. */
+export const NOT_ACTIVE_MEANWHILE: ExpectedRefusal = {
+  matches: /nothing begins for a person who is not active/,
+  code: PERSON_NOT_ACTIVE.code,
+  message: PERSON_NOT_ACTIVE.message,
+  auditedAs: PERSON_NOT_ACTIVE.auditedAs,
+};
+
+/** A change of either status states why (ADR-0008). */
+export const REASON_REQUIRED = {
+  code: 'REASON_REQUIRED',
+  message: 'State why the status changes',
+  status: 422,
+} as const;
+
 /** A fact already stated, until something ends or withdraws it. */
 export const ALREADY_RECORDED = {
   code: 'ALREADY_RECORDED',
@@ -114,6 +145,16 @@ export async function livingPersonOf(
   const person = await personOf(c);
   return 'row' in person && person.row.vitalStatus === 'deceased'
     ? { refusal: { ...PERSON_DECEASED, target: person.row.personId } }
+    : person;
+}
+
+/** The same Person, for something only an Active registration allows (#22). */
+export async function activePersonOf(
+  c: Context<AppEnv>,
+): Promise<{ row: PersonRow } | { refusal: Refusal }> {
+  const person = await livingPersonOf(c);
+  return 'row' in person && person.row.registrationStatus !== 'active'
+    ? { refusal: { ...PERSON_NOT_ACTIVE, target: person.row.personId } }
     : person;
 }
 

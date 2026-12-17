@@ -19,7 +19,13 @@ import {
   membershipVersions,
 } from './adl-repository';
 import { membershipEvents } from './membership-events';
-import { DECEASED_MEANWHILE, PERSON_DECEASED, PERSON_NOT_FOUND } from './person-operation';
+import {
+  DECEASED_MEANWHILE,
+  NOT_ACTIVE_MEANWHILE,
+  PERSON_DECEASED,
+  PERSON_NOT_ACTIVE,
+  PERSON_NOT_FOUND,
+} from './person-operation';
 import { findPerson } from './person-repository';
 
 /** What the registry decided of a request for a membership. */
@@ -100,6 +106,8 @@ export async function requestMembership(
     const person = await findPerson(db, target, writer.organizationScope);
     if (!person) return { refusal: { ...PERSON_NOT_FOUND, target } };
     if (person.vitalStatus === 'deceased') return { refusal: { ...PERSON_DECEASED, target } };
+    if (person.registrationStatus !== 'active')
+      return { refusal: { ...PERSON_NOT_ACTIVE, target } };
     try {
       return { outcome: await decide(writer, { ...request, personId: target }), aliases };
     } catch (error) {
@@ -164,7 +172,7 @@ async function decide(
     ],
     audit,
     entry: { ...action, outcome: 'granted', targetReference: personId },
-    refusals: [DECEASED_MEANWHILE, DECIDED_TOO_EARLY],
+    refusals: [DECEASED_MEANWHILE, NOT_ACTIVE_MEANWHILE, DECIDED_TOO_EARLY],
   });
   return outcome;
 }

@@ -35,18 +35,18 @@ const RESPONSIBLE_UNIT_REQUIRED: Refusal = {
 };
 
 /** A Person is registered for a reason (brief decision 4): a membership, or a temporary one. */
-const NO_REGISTRY_REASON: Refusal = {
+export const NO_REGISTRY_REASON: Refusal = {
   code: 'NO_REGISTRY_REASON',
   message: 'Nothing given places the Person in the registry',
   status: 422,
 };
 
 /**
- * Who becomes responsible for a new Person (ADR-0007): a Service Unit Staff
+ * Who becomes responsible for a new Person, or one who returns with no unit (ADR-0007; #22): a Service Unit Staff
  * member's own unit, or for District Health Office Staff the unit they choose or
  * Unassigned. The office itself is never the unit, so nothing is assumed.
  */
-function responsibleUnitFor(
+export function responsibleUnitFor(
   scope: OrganizationScope,
   requested: ResponsibleUnit | undefined,
 ): { serviceUnitId: string | null } | { refusal: Refusal } {
