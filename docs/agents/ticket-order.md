@@ -31,13 +31,13 @@ gh issue view <n> --repo 9GotStory/care-map --json blockedBy \
 
 A ticket's **wave** is 0 when it has no open blocker, and otherwise one more than its highest-wave blocker. Tickets in one wave do not block each other.
 
-## Snapshot (2026-12-17, recomputed live after `#30` closed)
+## Snapshot (2026-12-17, recomputed live after `#19` closed)
 
-Live query against `9GotStory/care-map`: `175` open issues in total.
+Live query against `9GotStory/care-map`: `176` open issues in total.
 - `4` open Specs (`#1`–`#4`).
-- `34` V1 feature tickets under Specs `#1`–`#4`. `#30` closed.
+- `33` V1 feature tickets under Specs `#1`–`#4`. `#19` closed.
 - `28` `ready-for-agent` fix-up tickets.
-- `109` `needs-triage` issues:
+- `111` `needs-triage` issues:
   - `#117`–`#137` (19 open), follow-ups from the delivery of `#26`;
   - `#139`–`#150`, follow-ups from the delivery of `#17`; `#138` was delivered with `#55`;
   - `#151`–`#165` (14 open), follow-ups from the delivery of `#53`; `#161` was delivered with `#20`;
@@ -55,32 +55,32 @@ Live query against `9GotStory/care-map`: `175` open issues in total.
   - `#221`–`#223`, follow-ups from the delivery of `#60`;
   - `#224` and `#225`, follow-ups from the delivery of `#113`;
   - `#226`–`#230`, follow-ups from the delivery of `#21`;
-  - `#231`–`#233`, follow-ups from the delivery of `#45`.
+  - `#231`–`#233`, follow-ups from the delivery of `#45`;
+  - `#234` and `#235`, follow-ups from the delivery of `#19`.
 
 ### Governance Track (`Spec #91`): closed
 
 `#92`–`#96` are closed, and `Spec #91` closed with Product Owner Final Acceptance. No governance ticket remains open; the V1 Feature Track is active.
 
-### V1 Feature Track (`Specs #1–#4`, 34 open tickets, active)
+### V1 Feature Track (`Specs #1–#4`, 33 open tickets, active)
 
-`#30` closed (9GotStory/care-map-platform#95 and 9GotStory/care-map-platform#96), so `#32` can start, and `#36` waits only for `#31`. The longest chain is still three tickets, and three tickets start one (`*`):
-- `#19 → #22 →` one of `#38`, `#52`, `#58`, `#59`
+`#19` closed (9GotStory/care-map-platform#98 and 9GotStory/care-map-platform#99), so `#22` can start, and `#38`, `#58` and `#59` wait only for it. The longest chain is still three tickets, and two tickets start one (`*`):
 - `#61 → #62 → #63`
 - `#114 → #34 →` one of `#35`, `#37`
 
 | Wave | Tickets |
 | --- | --- |
-| 0 | `#13` `#19*` `#23` `#25` `#31` `#32` `#33` `#39` `#42` `#47` `#48` `#49` `#50` `#54` `#56` `#57` `#61*` `#114*` `#115` |
-| 1 | `#18` `#22` `#34` `#36` `#40` `#46` `#51` `#62` |
-| 2 | `#35` `#37` `#38` `#52` `#58` `#59` `#63` |
+| 0 | `#13` `#22` `#23` `#25` `#31` `#32` `#33` `#39` `#42` `#47` `#48` `#49` `#50` `#54` `#56` `#57` `#61*` `#114*` `#115` |
+| 1 | `#18` `#34` `#36` `#38` `#40` `#46` `#51` `#52` `#58` `#59` `#62` |
+| 2 | `#35` `#37` `#63` |
 
 - **Highest fan-out** (open blockers, fix-ups included):
   - 4: `#22`.
   - 2: `#31`, `#34` and `#77`.
 - **Wave 0 fan-out:**
+  - `#22`: 4 (`#38`, `#52`, `#58`, `#59`)
   - `#31`: 2 (`#36`, `#37`)
   - `#13`: 1 (`#18`)
-  - `#19`: 1 (`#22`)
   - `#25`: 1 (`#52`)
   - `#32`: 1 (`#46`)
   - `#39`: 1 (`#40`)
@@ -95,13 +95,13 @@ Live query against `9GotStory/care-map`: `175` open issues in total.
   - `#41` (PM2.5): closed, so the PM2.5 track is open.
   - `#53` (Work Queues): closed, so the Work Queues track is open.
 - **Next recommended tickets:**
-  - **Primary worktree:** `#19` (the full people list, filters and honest figures; fan-out 1). It starts a longest chain and is the last blocker of `#22`, the ticket with the highest fan-out of all (4). The Count Group and the filter controls `#30` moved to `components/shell` serve it too.
-  - **Optional second worktree:** `#31` (Evacuation Priority and Priority Override; fan-out 2), off the critical path, with the highest fan-out of the startable tickets. Its real criteria and fallback order wait for the health officer (OI-25), so it starts with none loaded.
-  - **Then:** `#47` (recording a follow-up; fan-out 1), which makes the list `#45` built usable: until it, no follow-up can be recorded. After it, `#61` (Person Merge; fan-out 1).
+  - **Primary worktree:** `#114` (the Public Contract commands a Feature Module calls; fan-out 1). It starts a longest chain and waits for no decision. The other chain starts with `#61`, which waits for the Product Owner (below).
+  - **Optional second worktree:** `#22` (Moved Out, Inactive, Return to Active and Registered in Error; fan-out 4), off the critical path, with the highest fan-out of all.
+  - **Then:** `#31` (Evacuation Priority and Priority Override; fan-out 2). Its real criteria and fallback order wait for the health officer (OI-25), so it starts with none loaded. After it, `#47` (recording a follow-up; fan-out 1), which makes the list `#45` built usable, and `#61` (Person Merge; fan-out 1).
   - **Before `#61`:** `#223` and `#224` need the Product Owner's decision: what the comparison shows, and which device entries and memberships a merged Person shows.
   - **Before `#39`:** `#201` (ordinary Flood enrollment) needs triage, because nothing can enroll a Person in Flood yet.
-  - **After those:** `#114` and `#115`, each before the ticket it blocks (`#34` and `#35`).
-  - **Triage:** `#117`–`#233` wait in `needs-triage`. Several are Product Owner questions:
+  - **Before `#35`:** `#115`, which blocks it beside `#34`.
+  - **Triage:** `#117`–`#235` wait in `needs-triage`. Several are Product Owner questions:
     - from earlier deliveries: `#119`, `#123`, `#129`, `#131`, `#136`, `#158` and `#159`;
     - from `#15`: `#166` (how an Assessment Unknown is recorded), `#169` (two ADL events), `#170` (a membership undone by an error mark) and `#172` (the Public Contract change);
     - from `#16`: `#177` (a description for "อุปกรณ์อื่น"), `#183` (the contact number format) and `#185` (how "no phone" is recorded);
@@ -116,7 +116,8 @@ Live query against `9GotStory/care-map`: `175` open issues in total.
     - from `#60`: `#221` (whether the other Person of a pair carries the flag) and `#223` (whether the comparison needs full histories, best settled before `#61`);
     - from `#113`: `#224` (which device entries and memberships a merged Person shows, best settled before `#61`). `#225` (the migration an undo needs) belongs with `#62`;
     - from `#21`: `#226` (whether a death's declared source stands for the reason ADR-0008 asks for), `#229` (which facts the API still accepts for a Deceased Person) and `#230` (declining a checklist item that is no longer true). `#228` (a move before a mistaken date of death) is a small gap beside them;
-    - from `#45`: `#233` (one Thai wording for Unassigned). `#232` (PM2.5 reads the Dependency Level without showing it) is best settled before `pm25-draft-4` is approved for real data.
+    - from `#45`: `#233` (one Thai wording for Unassigned). `#232` (PM2.5 reads the Dependency Level without showing it) is best settled before `pm25-draft-4` is approved for real data;
+    - from `#19`: `#235` (whether the name search in the people list finds near matches).
 
     `#140` (subdistrict boundary data size) must be settled before real boundary data is loaded. `#167` (ADL writes racing) and `#186` (personal data left on screen after a refused re-read) are gaps to weigh before real data, as is `#210` (offline saves sent later, unseen). `#187` (an outcome for each averaging period) is best settled before `#42`, and `#227` (task-specific access for lifecycle handlers) before `#38` and `#52`, which add the first real ones.
 
