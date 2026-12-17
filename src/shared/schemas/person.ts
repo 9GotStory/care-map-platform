@@ -208,6 +208,13 @@ export const registerPersonSchema = z
   .strict();
 export type RegisterPerson = z.infer<typeof registerPersonSchema>;
 
+/**
+ * The same minimum for a Person found during a Module's event (#114; #1 story 91): the event
+ * stands as the reason for being in the registry, so an ADL Assessment may wait.
+ */
+export const registerInEmergencySchema = registerPersonSchema.partial({ adl: true });
+export type RegisterInEmergency = z.infer<typeof registerInEmergencySchema>;
+
 /** The Dwellings of one village, to choose from (#17): a list filter, so it may sit in the query string. */
 export const dwellingsQuerySchema = z.object({ village: villageCodeSchema }).strict();
 

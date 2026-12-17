@@ -29,7 +29,22 @@ export interface ExpectedRefusal {
   auditedAs?: string;
 }
 
+/**
+ * A Module's own change that commits in the same batch as the command it calls through another
+ * Module's Public Contract (ADR-0013, #114): what it writes, and what is recorded of it.
+ */
+export interface ModuleChange {
+  changes: readonly D1PreparedStatement[];
+  /** Outbox events describing the last statement of its own `changes`. */
+  events?: readonly D1PreparedStatement[];
+  entry: AuditEntryInput;
+  /** Refusals its own statements may raise. */
+  refusals?: readonly ExpectedRefusal[];
+}
+
 export interface Change {
+  /** The calling Module's own change, when a command of a Public Contract is given one. */
+  alongside?: ModuleChange;
   /** The domain change, possibly across tables with different owners. */
   changes: D1PreparedStatement[];
   audit: AuditLog;
@@ -48,17 +63,29 @@ export interface Change {
  * (BEH-048).
  */
 export async function commitChange(db: D1Database, change: Change): Promise<void> {
-  const entries = [change.entry, ...(change.alsoEntries ?? [])];
+  const { alongside } = change;
+  const entries = [
+    change.entry,
+    ...(change.alsoEntries ?? []),
+    ...(alongside ? [alongside.entry] : []),
+  ];
   const auditStatements = entries.map((entry) => change.audit.statement(entry));
   const recordAll = async (outcome: Pick<AuditEntryInput, 'outcome' | 'reason'>) => {
     for (const entry of entries) await change.audit.record({ ...entry, ...outcome });
   };
   try {
     // Each event follows the change it describes, so it is written only if that change was.
-    await db.batch([...change.changes, ...(change.events ?? []), ...auditStatements]);
+    await db.batch([
+      ...(alongside ? [...alongside.changes, ...(alongside.events ?? [])] : []),
+      ...change.changes,
+      ...(change.events ?? []),
+      ...auditStatements,
+    ]);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    const refusal = change.refusals?.find((expected) => expected.matches.test(message));
+    const refusal = [...(change.refusals ?? []), ...(alongside?.refusals ?? [])].find((expected) =>
+      expected.matches.test(message),
+    );
     if (refusal) {
       await recordAll({ outcome: 'refused', reason: refusal.auditedAs ?? refusal.code });
       throw new ChangeRefusedError(refusal.code, refusal.message, error);

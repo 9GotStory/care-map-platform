@@ -2,6 +2,7 @@ import type { Context } from 'hono';
 import type { DwellingChoice, NewDwelling } from '@shared/schemas/person';
 import type { AppEnv } from '../../../platform/http/app-env';
 import type { Refusal } from '../../../platform/http/refusal';
+import type { RegistryWriter } from '../registry-writer';
 import { exists } from '../master-data/master-data-repository';
 import { dwellingInReach, villageCodeOf } from './dwelling-repository';
 import { FIRST_ADDRESS_VERSION, newDwellingStatements, type Recorded } from './person-repository';
@@ -21,27 +22,39 @@ export const DWELLING_NOT_FOUND = {
   status: 404,
 } as const;
 
+/** A Dwelling that exists, by its ID (null when what named it leads nowhere), or a new one. */
+export type DwellingToSettle = { dwellingId: string | null } | NewDwelling;
+
+/** The same choice as a request made it, with the Dwelling its session-bound handle names. */
+export const dwellingNamedIn = async (
+  c: Context<AppEnv>,
+  choice: DwellingChoice,
+): Promise<DwellingToSettle> =>
+  'handle' in choice
+    ? { dwellingId: (await c.var.handles.resolve('dwelling', choice.handle)) ?? null }
+    : choice;
+
 /**
- * Settles a Dwelling choice (#1 story 81): an existing Dwelling by its handle, in
+ * Settles a Dwelling choice (#1 story 81): an existing Dwelling, in
  * reach only through someone in scope living there now; or a new one, whose
  * village must be in master data.
  */
 export async function settleDwelling(
-  c: Context<AppEnv>,
-  choice: DwellingChoice,
+  { db, organizationScope, newId }: RegistryWriter,
+  choice: DwellingToSettle,
 ): Promise<SettledDwelling | { refusal: Refusal }> {
-  if ('handle' in choice) {
-    const dwellingId = await c.var.handles.resolve('dwelling', choice.handle);
+  if ('dwellingId' in choice) {
+    const { dwellingId } = choice;
     const villageCode =
-      dwellingId && (await dwellingInReach(c.env.DB, c.var.organizationScope, dwellingId))
-        ? await villageCodeOf(c.env.DB, dwellingId)
+      dwellingId && (await dwellingInReach(db, organizationScope, dwellingId))
+        ? await villageCodeOf(db, dwellingId)
         : null;
     if (!dwellingId || !villageCode) {
-      return { refusal: { ...DWELLING_NOT_FOUND, target: dwellingId } };
+      return { refusal: { ...DWELLING_NOT_FOUND, target: dwellingId ?? undefined } };
     }
     return { dwellingId, villageCode, created: null };
   }
-  if (!(await exists(c.env.DB, 'village', choice.villageCode))) {
+  if (!(await exists(db, 'village', choice.villageCode))) {
     return {
       refusal: {
         code: 'VILLAGE_NOT_FOUND',
@@ -50,7 +63,7 @@ export async function settleDwelling(
       },
     };
   }
-  return { dwellingId: c.var.newId(), villageCode: choice.villageCode, created: choice };
+  return { dwellingId: newId(), villageCode: choice.villageCode, created: choice };
 }
 
 /**
@@ -58,23 +71,23 @@ export async function settleDwelling(
  * Review item when its village does not match its location. An existing one writes nothing.
  */
 export function createdDwellingStatements(
-  c: Context<AppEnv>,
+  { db, subdistrictBoundaries, newId }: RegistryWriter,
   dwelling: SettledDwelling,
   recorded: Recorded,
 ): D1PreparedStatement[] {
   if (!dwelling.created) return [];
   return [
-    ...newDwellingStatements(c.env.DB, dwelling.dwellingId, dwelling.created, recorded),
+    ...newDwellingStatements(db, dwelling.dwellingId, dwelling.created, recorded),
     ...villageCheckStatements(
-      c.env.DB,
-      c.var.configuration.subdistrictBoundaries,
+      db,
+      subdistrictBoundaries,
       {
         id: dwelling.dwellingId,
         addressVersion: FIRST_ADDRESS_VERSION,
         villageCode: dwelling.created.villageCode,
         location: dwelling.created.location,
       },
-      { itemId: c.var.newId(), at: recorded.at, by: recorded.by },
+      { itemId: newId(), at: recorded.at, by: recorded.by },
     ),
   ];
 }

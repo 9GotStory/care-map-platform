@@ -112,7 +112,7 @@ export const adlRoutes = new Hono<AppEnv>()
             aggregateVersion: (await assessmentCount(c.env.DB, row.personId)) + 1,
             payload: {},
           }),
-          ...membershipEvents(c, row.personId, changes),
+          ...membershipEvents(c.var.outbox, row.personId, changes),
         ],
         audit: c.var.audit,
         entry: { ...ACTION.record, outcome: 'granted', targetReference: row.personId },
@@ -198,7 +198,7 @@ export const adlRoutes = new Hono<AppEnv>()
             aggregateVersion: history.filter((entry) => entry.errorReason !== null).length + 1,
             payload: {},
           }),
-          ...membershipEvents(c, row.personId, changes),
+          ...membershipEvents(c.var.outbox, row.personId, changes),
         ],
         audit: c.var.audit,
         entry: {

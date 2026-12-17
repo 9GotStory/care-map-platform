@@ -183,5 +183,25 @@ export const SUPPORTING_CARE_UNIT_RESTORED = {
   schemaVersion: 1,
 };
 
+/**
+ * The Domain Event written when a temporary reason for being in the registry ends (#114): the
+ * Person ID as the aggregate, how many of theirs have now ended as the version, and nothing
+ * else (BEH-063). Whether it sent them to Registration Review is the registry's own matter.
+ */
+export const TEMPORARY_REASON_ENDED = {
+  eventType: 'registry.temporary-reason-ended',
+  schemaVersion: 1,
+};
+
+/**
+ * The Domain Event written when the registry decides a Module's request for a Vulnerability
+ * Membership (#114; ADR-0002): the request's ID as the aggregate, version 1, for a request is
+ * decided once. Its payload is the outcome alone; never who it is about or which group (BEH-063).
+ */
+export const MEMBERSHIP_REQUEST_DECIDED = {
+  eventType: 'registry.membership-request-decided',
+  schemaVersion: 1,
+};
+
 /** The Unassigned queue's own page, where a hazard Module's list leads to have a unit assigned (#30). */
 export const UNASSIGNED_QUEUE_PATH = '/district-work?tab=unassigned';

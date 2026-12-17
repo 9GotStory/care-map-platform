@@ -1,0 +1,127 @@
+import { Hono } from 'hono';
+import type { VulnerabilityGroup } from '@shared/modules/adl-criteria';
+import { registerInEmergencySchema } from '@shared/schemas/person';
+import { requirePermission } from '../platform/authorization/require-permission';
+import type { ModulePermissions } from '../platform/authorization/authorization';
+import { errorBody, type AppEnv } from '../platform/http/app-env';
+import type { BackendModuleManifest } from '../platform/modules/manifest';
+import type { ModuleChange } from '../platform/transactions';
+import { registryContractOf } from '../modules/registry/public-contract';
+import { exampleModule } from './example-module';
+
+/**
+ * A test-only Module that calls the commands of the registry's Public Contract (OI-40; #114),
+ * as Flood will for a Person found during an event: each with a change of its own, which
+ * commits with the registry's or not at all.
+ */
+export function commandingModule(moduleId: string): BackendModuleManifest {
+  const table = `${moduleId}_found`;
+  const permissions: ModulePermissions = {
+    namespace: moduleId,
+    actions: ['command'],
+    roleGrants: { service_unit_staff: ['command'], district_health_office_staff: ['command'] },
+  };
+  const audited = { moduleId, action: 'command' };
+  const mayCommand = requirePermission(permissions, 'command', audited, [
+    'identity',
+    'residence',
+    'care',
+    'health',
+  ]);
+  /** The Module's own change: what it notes about a Person, and its own audit entry. */
+  const noting = (db: D1Database, personId: string, note: string | null): ModuleChange => ({
+    changes: [
+      db.prepare(`INSERT INTO ${table} (person_id, note) VALUES (?, ?)`).bind(personId, note),
+    ],
+    entry: { ...audited, outcome: 'granted', targetReference: personId },
+  });
+  return {
+    ...exampleModule,
+    moduleId,
+    displayName: `โมดูลตัวอย่าง ${moduleId}`,
+    ownedTables: { prefix: `${moduleId}_`, tables: [table] },
+    permissions,
+    openEvents: undefined,
+    routes: new Hono<AppEnv>()
+      .post('/found-people', mayCommand, async (c) => {
+        const { person, event, note } = await c.req.json<{
+          person: unknown;
+          event: string;
+          note: string | null;
+        }>();
+        const { dwelling, registerAnyway, ...facts } = registerInEmergencySchema.parse(person);
+        const result = await registryContractOf(c).registerInEmergency(c.var.authorization, {
+          person: {
+            ...facts,
+            dwelling:
+              'handle' in dwelling
+                ? { dwellingId: (await c.var.handles.resolve('dwelling', dwelling.handle)) ?? null }
+                : dwelling,
+          },
+          temporaryReason: { eventReference: event },
+          seen:
+            registerAnyway &&
+            (await c.var.handles.resolve('possible-duplicates', registerAnyway.seen)),
+          alongside: (personId) => noting(c.env.DB, personId, note),
+        });
+        if (result.outcome === 'possible_duplicate') {
+          const { personIds, elsewhere, seen } = result;
+          return c.json(
+            errorBody('POSSIBLE_DUPLICATE', 'The Person may already be registered', {
+              people: await Promise.all(personIds.map((id) => c.var.handles.issue('person', id))),
+              elsewhere,
+              seen: await c.var.handles.issue('possible-duplicates', seen),
+            }),
+            409,
+          );
+        }
+        return c.json({ handle: await c.var.handles.issue('person', result.personId) }, 201);
+      })
+      .post('/people/:handle/temporary-reason-end', mayCommand, async (c) => {
+        const personId = (await c.var.handles.resolve('person', c.req.param('handle'))) ?? '';
+        const { event, reason, note } = await c.req.json<{
+          event: string;
+          reason: string;
+          note: string | null;
+        }>();
+        const { underRegistrationReview } = await registryContractOf(c).endTemporaryReason(
+          c.var.authorization,
+          {
+            personId,
+            eventReference: event,
+            reason,
+            alongside: noting(c.env.DB, personId, note),
+          },
+        );
+        return c.json({ underRegistrationReview });
+      })
+      .post('/people/:handle/membership-requests', mayCommand, async (c) => {
+        const personId = (await c.var.handles.resolve('person', c.req.param('handle'))) ?? '';
+        const { group, note } = await c.req.json<{
+          group: VulnerabilityGroup;
+          note: string | null;
+        }>();
+        const { outcome } = await registryContractOf(c).requestMembership(c.var.authorization, {
+          personId,
+          vulnerabilityGroup: group,
+          alongside: (decided) =>
+            noting(c.env.DB, personId, note === null ? null : `${note} ${decided}`),
+        });
+        return c.json({ outcome });
+      })
+      .get('/people/:handle/notes', mayCommand, async (c) => {
+        const personId = await c.var.handles.resolve('person', c.req.param('handle'));
+        if (!personId) return c.json(errorBody('PERSON_NOT_FOUND', 'No such Person'), 404);
+        const { results } = await c.env.DB.prepare(
+          `SELECT note FROM ${table} WHERE person_id = ? ORDER BY rowid`,
+        )
+          .bind(personId)
+          .all<{ note: string }>();
+        return c.json({ notes: results.map(({ note }) => note) });
+      }),
+  };
+}
+
+/** Creates the Module's table, as its own migration would. */
+export const createFoundTable = (db: D1Database, moduleId: string) =>
+  db.prepare(`CREATE TABLE ${moduleId}_found (person_id TEXT NOT NULL, note TEXT NOT NULL)`).run();
