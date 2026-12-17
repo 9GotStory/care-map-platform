@@ -62,7 +62,10 @@ function StatusChange({ handle, person }: { handle: string; person: PersonView }
   return (
     <div className="space-y-5">
       {only ? (
-        <h2 className="text-title font-bold">{CHOICE[only].label}</h2>
+        <div className="space-y-0.5">
+          <h2 className="text-title font-bold">{CHOICE[only].label}</h2>
+          <p className="text-sm text-pretty text-mute">{CHOICE[only].hint}</p>
+        </div>
       ) : (
         <Choice
           id="status-change"

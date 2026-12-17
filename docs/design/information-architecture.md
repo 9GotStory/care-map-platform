@@ -67,6 +67,15 @@ A section the user has no permission for is not shown at all (ADR-0009).
 - The page of a `Deceased` person offers nothing more to add to the registry; an ADL Assessment recorded in error can still be marked so. The District Health Office, which alone can still open it, sees first which modules have ended their enrollments.
 - After a mistaken death is corrected, the list of what it ended stands above every other section until each item is restored or replaced. Nothing is restored without its own press.
 
+**A change of `Registration Status`** (Product Owner, 2026-12-17, with `9GotStory/care-map#22`):
+
+- It starts from links beside the status, and only those the reader may use. Under the status stand the day it took effect, the reason and who recorded it, then every earlier status, collapsed.
+- One page asks first what happened: `Moved Out`, `Inactive` (District Health Office) or `Registered in Error` (`Registry Steward`). A reader with one choice is not asked. What stands in the way of `Inactive` is said instead of the form.
+- `Moved Out` ends nothing. The list of what should end stands above every other section until each item is ended by its own press. The `Primary Responsible Unit` comes last, with a warning to its own staff that they can no longer open the page afterwards.
+- `Registered in Error` shows what it does before it can be confirmed, as an irreversible action. Its reversal has its own page.
+- `Return to Active` shows what never ended and asks only for what did: where the Person lives, the unit, and a new ADL Assessment only when the last one explains nothing.
+- The page of a Person who is not `Active` offers no Relocation, ADL Assessment or `Transfer`, and calls nothing that ended missing. Caregivers, numbers, devices and a death can still be recorded.
+
 Every section shows whether its data is recorded, not recorded or unknown, and when it was last confirmed. A new module adds a section without changing the page's structure (ADR-0013). A `Transfer` request starts from this page, and the District Health Office decides it in its work queues.
 
 **No shareable link.** A person page cannot be bookmarked or shared. It is reached only from a list, a search or a work queue, because no `Person ID` may travel in a URL or reach a platform log (ADR-0029). Back and reload still work by keeping the reference in the part of the address the browser never sends to the server.

@@ -235,6 +235,7 @@ describe('recording Moved Out', () => {
     // Nothing else is theirs to choose, so nothing is asked.
     expect(await heading('ย้ายออกนอกพื้นที่')).toBeVisible();
     expect(screen.queryByRole('radio')).toBeNull();
+    expect(screen.getByText('ไปอยู่นอกอำเภอแล้ว ไม่ใช่ย้ายบ้านภายในอำเภอ')).toBeVisible();
     expect(screen.getByText(/ยังไม่มีอะไรสิ้นสุดตอนบันทึก/)).toBeVisible();
 
     await press('บันทึกการย้ายออก');
