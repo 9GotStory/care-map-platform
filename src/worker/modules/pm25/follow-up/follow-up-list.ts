@@ -26,10 +26,6 @@ export interface ListMember {
   followUp: FollowUpStanding;
 }
 
-/** A unit as the list is filtered by it. */
-export const unitKeyOf = (unit: PrimaryResponsibleUnit): string =>
-  unit.kind === 'unit' ? unit.serviceUnitId : 'unassigned';
-
 /** The episode a list belongs to: its ID, and the subdistricts of its area as it stands. */
 export interface ListedEpisode {
   episodeId: string;
@@ -37,7 +33,7 @@ export interface ListedEpisode {
 }
 
 /** Names in Thai alphabetical order. */
-export const thai = new Intl.Collator('th');
+const thai = new Intl.Collator('th');
 
 type Order = (a: ListMember, b: ListMember) => number;
 

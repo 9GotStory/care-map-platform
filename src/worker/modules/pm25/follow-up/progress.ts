@@ -1,6 +1,6 @@
 import { FOLLOW_UP_STATES, type FollowUpState } from '@shared/schemas/pm25-follow-up';
-import type { PrimaryResponsibleUnit } from '../../registry/public-contract';
-import { thai, unitKeyOf, type ListMember } from './follow-up-list';
+import { byUnitName, unitKeyOf, type PrimaryResponsibleUnit } from '../../registry/public-contract';
+import type { ListMember } from './follow-up-list';
 
 /** How far one unit has come with its people, or the district with those Unassigned. */
 export interface UnitProgress {
@@ -28,10 +28,5 @@ export function progressOf(members: readonly ListMember[]): UnitProgress[] {
     else progress.inArea[followUp.state] += 1;
     byUnit.set(key, progress);
   }
-  const nameOf = ({ unit }: UnitProgress) => (unit.kind === 'unit' ? unit.name : '');
-  return [...byUnit.values()].sort(
-    (a, b) =>
-      Number(a.unit.kind === 'unassigned') - Number(b.unit.kind === 'unassigned') ||
-      thai.compare(nameOf(a), nameOf(b)),
-  );
+  return [...byUnit.values()].sort((a, b) => byUnitName(a.unit, b.unit));
 }

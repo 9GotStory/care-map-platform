@@ -22,6 +22,23 @@ export async function statusRecordsOf(
   return results;
 }
 
+/** When each Service Unit last entered a status in this event, whoever it was about. */
+export async function lastSavedByUnit(
+  db: D1Database,
+  eventId: string,
+): Promise<Map<string, string>> {
+  const { results } = await db
+    .prepare(
+      `SELECT service_unit_id AS serviceUnitId, MAX(entered_at) AS lastSavedAt
+         FROM flood_evacuation_status
+        WHERE event_id = ? AND service_unit_id IS NOT NULL
+        GROUP BY service_unit_id`,
+    )
+    .bind(eventId)
+    .all<{ serviceUnitId: string; lastSavedAt: string }>();
+  return new Map(results.map(({ serviceUnitId, lastSavedAt }) => [serviceUnitId, lastSavedAt]));
+}
+
 export function statusStatement(
   db: D1Database,
   eventId: string,

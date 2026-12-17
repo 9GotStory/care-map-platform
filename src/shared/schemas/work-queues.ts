@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { serviceUnitIdSchema, subdistrictCodeSchema, villageCodeSchema } from './master-data';
+import {
+  serviceUnitIdSchema,
+  subdistrictCodeSchema,
+  unitFilterSchema,
+  villageCodeSchema,
+} from './master-data';
 
 /** The longest reason a queue decision takes. */
 export const REASON_MAX_LENGTH = 1000;
@@ -43,7 +48,7 @@ export const dataQualityListQuerySchema = z
     subdistrict: subdistrictCodeSchema.optional(),
     village: villageCodeSchema.optional(),
     /** Items about anyone this unit is responsible for, or about anyone with no unit. */
-    unit: z.union([z.literal('unassigned'), serviceUnitIdSchema]).optional(),
+    unit: unitFilterSchema.optional(),
     /** Unstated: the longest waiting first, or the latest decision first for decided items. */
     sort: z.enum(ITEM_SORTS).optional(),
   })
