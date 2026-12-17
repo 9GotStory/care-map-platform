@@ -3,11 +3,11 @@ import type {
   RecordEvacuationStatus,
   StayingReason,
 } from '@shared/schemas/evacuation-status';
+import { effectiveText } from '@/lib/recorded-by';
 import { NOT_ENTERED } from '@/lib/date-draft';
 import { thaiCalendarDateAt } from '@/lib/thai-date';
 import type { ListedPerson } from './flood-queries';
 import { momentNow, momentOf, type MomentDraft } from './moment-draft';
-import { effectiveText } from './status-labels';
 
 /** The choice of a place that is on no list; no Evacuation Location has this for an ID. */
 export const ELSEWHERE = '*elsewhere*';

@@ -27,6 +27,7 @@ import type {
   EvacuationStatusRoutes,
   FloodEventListRoutes,
   FloodEventRoutes,
+  FollowUpRoutes,
   MasterDataRoutes,
   MonitoringRoutes,
   PersonRoutes,
@@ -79,6 +80,12 @@ export const watchClient = hc<WatchRoutes>(
 
 /** PM2.5 Episodes (#43): read by staff, confirmed or dismissed by an Event Coordinator. */
 export const pm25EpisodesClient = hc<Pm25EpisodeRoutes>(
+  `/api/modules/${PM25_MODULE.moduleId}${PM25_EPISODES_PATH}`,
+  { headers: REQUEST_HEADERS },
+);
+
+/** An open episode's follow-up list (#45), its people reached only by session-bound handles. */
+export const followUpClient = hc<FollowUpRoutes>(
   `/api/modules/${PM25_MODULE.moduleId}${PM25_EPISODES_PATH}`,
   { headers: REQUEST_HEADERS },
 );

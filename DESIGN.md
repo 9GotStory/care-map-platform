@@ -240,6 +240,22 @@ components:
     textColor: "{colors.ink}"
   status-stamp-staying:
     textColor: "{colors.ink}"
+  follow-up-stamp:
+    backgroundColor: "{colors.card}"
+    typography: "{typography.body}"
+    rounded: "{rounded.control}"
+    padding: "4px 9px"
+    height: "36px"
+    width: "164px"
+  follow-up-stamp-not-followed-up:
+    textColor: "{colors.ink}"
+    rounded: "{rounded.box}"
+  follow-up-stamp-referral-pending:
+    textColor: "{colors.haze}"
+  follow-up-stamp-followed-up:
+    textColor: "{colors.haze}"
+  follow-up-stamp-unreachable:
+    textColor: "{colors.ink}"
   order-pin:
     backgroundColor: "{colors.card}"
     textColor: "{colors.ink}"
@@ -423,6 +439,15 @@ The same five glyphs label the status count group and the options in the update 
 
 **The Dated Stamp Rule.** A recorded status always shows when it took effect and who recorded it (for example "10:12 · รพ.สต.ห้วยหม้าย"). The effective time is entered by the person recording, separately from the time of saving.
 
+### Follow-up Stamp
+Where following one Person up stands in a PM2.5 Episode, on its follow-up list (9GotStory/care-map#45; Product Owner, 2026-12-17). It is a Status Stamp in form: the same glyphs, 1.5px outline and bold word. Until a follow-up can be recorded from it (9GotStory/care-map#47) it is not a button. So it has no edit pencil and no hover, is 36px tall, and on a phone card is only as wide as its words. What dates it stands in the column beside it: the channel and result, the effective time and the recorder's organisation. The accessible name states the person and the state ("การติดตามของ…: ติดตามแล้ว").
+- **ยังไม่ได้ติดตาม (not yet followed up):** dotted empty box; dotted outline, squared 3px corners, no fill; ink.
+- **ส่งต่อแล้ว รอผล (referred, outcome pending):** dashed ring; dashed outline; Haze Ochre.
+- **ติดตามแล้ว (followed up):** solid ring with a check; solid outline; Haze Ochre. Never green, which means evacuated to safety: a follow-up does not say that the person is safe.
+- **ติดต่อไม่ได้ (unreachable):** struck ring; solid outline; ink, never red.
+
+**The Nobody Is Due Rule.** No stamp, count or order says that a follow-up is due or overdue. The list is in order of place and says so; sorting by the last follow-up is an order the reader asks for. The health officer's guidance is shown as text only. Sorting is a desktop job: on a phone or a tablet the column's heading is not a button.
+
 ### Episode Capsule
 Where a PM2.5 Episode stands, beside its name on its own page and on the watch view (Product Owner, 2026-12-16). A fully round capsule, at least 28px tall, 13px/600 text and a 1.5px outline, in Haze Ochre while the episode is live. It is never a button. Its form says the state before its colour:
 - **รอยืนยัน (proposed):** dashed outline, as the strip's proposed chip.
@@ -447,7 +472,7 @@ A registration stopped because the Person may already be registered (9GotStory/c
 Two records that may be one Person, compared fact by fact (9GotStory/care-map#60; Product Owner, 2026-12-16). It takes the list's place at full width: one Card White table, the name of the fact in Pencil Grey, then a column for each Person, whose head stays in view while the facts scroll. The sections are the person page's own, on Header Band rows. Values are in ink, with their Dated Stamp on a quiet line beneath so the two can be read across. A fact on which the records disagree carries the data-quality tag "ต่างกัน" on a Violet Wash row. A fact only one of them holds carries "มีข้างเดียว", and one with several values of which some are shared carries "ตรงกันบางส่วน", both with no wash: neither contradicts the other. Neither record is ever said to be the right one. On a phone the two values stand one above the other under the name of the fact, each beginning with whose it is.
 
 ### Count Groups
-Counts sit in white grouped strips with hairline dividers, each cell a label (glyph plus word, 14px/600 Pencil Grey) over a Figure. The status group always begins with not yet contacted, then awaiting, evacuated, staying and unreachable, then the total on a Header Band cell. Data-quality counts are a separate group with a Violet Hairline border, violet labels and dotted underlines. On a phone each group becomes a two-column grid.
+Counts sit in white grouped strips with hairline dividers, each cell a label (glyph plus word, 14px/600 Pencil Grey) over a Figure. On a PM2.5 Episode's follow-up list the group is not yet followed up, referred, followed up, unreachable, then the total; the District Health Office also sees it unit by unit in a table, with the people nobody is responsible for last. The status group always begins with not yet contacted, then awaiting, evacuated, staying and unreachable, then the total on a Header Band cell. Data-quality counts are a separate group with a Violet Hairline border, violet labels and dotted underlines. On a phone each group becomes a two-column grid.
 
 **The Unknown Is Counted Rule.** "Not yet contacted" is always counted on its own and shown first. It is never folded into a total, a safe count or a progress figure.
 
@@ -473,7 +498,7 @@ Counts sit in white grouped strips with hairline dividers, each cell a label (gl
 - **Open-event strip:** under the shell on every page while an event is open: the live dot, the event name in River Blue 700, when it was declared and for how long. A proposed episode in another module shows as a dashed chip in that module's cover colour with "รอยืนยัน". The Synthetic Data label sits at the far right.
 
 ### Priority List and Person Cards
-A white panel with 12px corners. The header band is 40px of 13px/600 Pencil Grey labels; sortable headers carry a small sort glyph that strengthens when that column is sorted. Rows have 9px vertical padding, a Row Rule between them, Row Hover on hover and River Wash when selected. The first column is the order pin: a 28px white circle with a 1.5px ink outline and the order number in 14px/700. Missing values show a Faint Grey dash. On a phone each row becomes a card (12px corners, 12px by 14px padding) with a River Blue outline when selected.
+A white panel with 12px corners. The header band is 40px of 13px/600 Pencil Grey labels; sortable headers carry a small sort glyph that strengthens when that column is sorted. Rows have 9px vertical padding, a Row Rule between them, Row Hover on hover and River Wash when selected. The first column is the order pin: a 28px white circle with a 1.5px ink outline and the order number in 14px/700. Missing values show a Faint Grey dash. People who are listed though a fact the list goes by is not recorded, such as a Primary Residence, stand last as a group of their own, under a Violet Wash band that counts them and says why they are there. On a phone each row becomes a card (12px corners, 12px by 14px padding) with a River Blue outline when selected.
 
 ### Map Companion
 A white panel with a Header Band header ("แผนที่ · 7 จาก 8 หลัง") and 30px zoom buttons. The map shows sub-districts as white shapes on Header Band ground with Map Boundary outlines, the river in River Blue at low opacity, and place names in Sarabun. Pins repeat the list's order numbers. The map provider is not yet decided (ADR-0031); the specimen's map is a schematic drawing.

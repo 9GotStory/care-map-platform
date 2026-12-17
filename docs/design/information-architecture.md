@@ -86,7 +86,7 @@ Every section shows whether its data is recorded, not recorded or unknown, and w
 ## 7. PM2.5
 
 - **Watch view.** The section opens to the readings for Song's eight subdistricts. Everyone who can open the section sees it.
-- **Episode page.** While an episode is open, it holds the unit's follow-up list and the `Protection Actions`.
+- **Episode page.** While an episode is open, it holds the unit's follow-up list and the `Protection Actions`. The list comes right after the episode's name and area, and how the episode began goes to the foot of the page. The District Health Office sees everyone in the area, with progress by unit first (Product Owner, 2026-12-17, with `9GotStory/care-map#45`).
 - **History.** Closed episodes are kept with their reviews.
 
 ## 8. District Health Office work

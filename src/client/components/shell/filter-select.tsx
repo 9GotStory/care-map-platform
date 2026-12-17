@@ -1,0 +1,35 @@
+import { useId, type ReactNode } from 'react';
+
+/** DESIGN.md's Filter select: one white box holding its Pencil Grey label and its value. */
+export function FilterSelect({
+  label,
+  value,
+  onChange,
+  all,
+  children,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  /** What choosing nothing is called, where nothing may be chosen. */
+  all?: string;
+  children: ReactNode;
+}) {
+  const id = useId();
+  return (
+    <span className="inline-flex h-11 max-w-full items-center rounded-lg border border-ctl bg-card text-sm tabular-nums focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-flood hover:bg-soft max-sm:w-full sm:h-[38px]">
+      <label htmlFor={id} className="shrink-0 pl-3 text-mute max-sm:w-20">
+        {label}
+      </label>
+      <select
+        id={id}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="h-full min-w-0 flex-1 rounded-lg bg-transparent pr-1.5 pl-2 font-semibold text-ink outline-none max-sm:text-body-phone"
+      >
+        {all !== undefined && <option value="">{all}</option>}
+        {children}
+      </select>
+    </span>
+  );
+}
