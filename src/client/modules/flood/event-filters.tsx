@@ -1,14 +1,14 @@
 import { EVACUATION_STATUSES } from '@shared/schemas/evacuation-status';
 import type { EventListQuery } from '@shared/schemas/flood-event';
-import { CheckboxFilter, ClearFilters, FilterSelect } from '@/components/shell/filter-controls';
 import {
-  isFiltered,
-  unitKeyOf,
-  unitName,
-  villageName,
-  type EventListChoice,
-  type EventListPage,
-} from './flood-queries';
+  CheckboxFilter,
+  ClearFilters,
+  FilterSelect,
+  NamedFilter,
+} from '@/components/shell/filter-controls';
+import { isFiltered, type EventListChoice } from './event-list-address';
+import { unitName, villageName } from './flood-labels';
+import { unitKeyOf, type EventListPage } from './flood-queries';
 import { STATUS_WORD } from './status-labels';
 
 /** What the list is kept to, kept in the address (Spec #2 story 26). */
@@ -28,39 +28,28 @@ export function EventFilters({
     <div role="group" aria-label="ตัวกรองรายชื่อ" className="flex flex-wrap items-center gap-2">
       {overview && (
         <>
-          <FilterSelect
+          <NamedFilter
             label="หน่วย"
-            value={query.unit ?? ''}
+            value={query.unit}
             onChange={(unit) => choose({ unit })}
             all="ทุกหน่วย"
-          >
-            {overview.units.map(({ unit }) => (
-              <option key={unitKeyOf(unit)} value={unitKeyOf(unit)}>
-                {unitName(unit)}
-              </option>
-            ))}
-            {/* Chosen by an address kept from before, and with nobody left in the area. */}
-            {query.unit !== undefined &&
-              !overview.units.some(({ unit }) => unitKeyOf(unit) === query.unit) && (
-                <option value={query.unit}>หน่วยที่เลือกไว้</option>
-              )}
-          </FilterSelect>
-          <FilterSelect
+            named={overview.units.map(({ unit }) => ({
+              key: unitKeyOf(unit),
+              name: unitName(unit),
+            }))}
+            gone="หน่วยที่เลือกไว้"
+          />
+          <NamedFilter
             label="หมู่บ้าน"
-            value={query.village ?? ''}
+            value={query.village}
             onChange={(village) => choose({ village })}
             all="ทุกหมู่บ้าน"
-          >
-            {overview.villages.map(({ village }) => (
-              <option key={village.code} value={village.code}>
-                {villageName(village)}
-              </option>
-            ))}
-            {query.village !== undefined &&
-              !overview.villages.some(({ village }) => village.code === query.village) && (
-                <option value={query.village}>หมู่บ้านที่เลือกไว้</option>
-              )}
-          </FilterSelect>
+            named={overview.villages.map(({ village }) => ({
+              key: village.code,
+              name: villageName(village),
+            }))}
+            gone="หมู่บ้านที่เลือกไว้"
+          />
         </>
       )}
       <FilterSelect

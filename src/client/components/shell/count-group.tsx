@@ -3,6 +3,13 @@ import { Link, type To } from 'react-router';
 
 const countFormat = new Intl.NumberFormat('th-TH');
 
+const PENDING = (
+  <>
+    <span aria-hidden="true">…</span>
+    <span className="sr-only">กำลังโหลด</span>
+  </>
+);
+
 // On a phone the last cell takes the whole row rather than leave a gap beside it.
 const evenCells = 'max-sm:[&>li:last-child:nth-child(odd)]:col-span-2';
 const leadingCells =
@@ -40,12 +47,13 @@ export function CountCell({
   opens,
   children,
 }: {
-  count: number;
+  /** None yet while it is being read: the figure before it is never shown for it. */
+  count: number | null;
   /** What the figure counts. */
   unit?: string;
   total?: boolean;
   /** The list behind the figure: the whole cell leads there. */
-  opens?: { to: To; onOpen: () => void };
+  opens?: { to: To; onClick: () => void };
   children: ReactNode;
 }) {
   const padding = 'px-[18px] pt-[9px] pb-2.5 max-sm:px-3.5';
@@ -57,7 +65,7 @@ export function CountCell({
       <span
         className={`text-figure-phone font-bold sm:text-figure ${opens ? 'text-flood underline decoration-2 underline-offset-4' : ''}`}
       >
-        {countFormat.format(count)}
+        {count === null ? PENDING : countFormat.format(count)}
       </span>{' '}
       <span className="text-(length:--text-secondary) font-medium text-mute">{unit}</span>
     </>
@@ -70,8 +78,7 @@ export function CountCell({
       {opens ? (
         // The outline is drawn inside the cell: the group clips whatever falls outside it.
         <Link
-          to={opens.to}
-          onClick={opens.onOpen}
+          {...opens}
           className={`block h-full hover:bg-soft focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-flood ${padding}`}
         >
           {cell}

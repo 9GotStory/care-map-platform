@@ -10,7 +10,7 @@ import {
   PersonLink,
 } from '@/components/shell/people-list';
 import { ReviewFlags } from '@/components/shell/review-flags';
-import { LIST_COLUMNS } from './flood-labels';
+import { LIST_COLUMNS, NO_UNIT } from './flood-labels';
 import type { WayBack } from '@/lib/way-back';
 import type { ListedPerson } from './flood-queries';
 import { StatusStamp } from './status-stamp';
@@ -129,9 +129,7 @@ function NameAndPlace({
         <p className="text-sm break-words text-mute">{person.responsibleUnit.name}</p>
       )}
       <p className="flex flex-wrap gap-1 pt-0.5">
-        {person.responsibleUnit.kind === 'unassigned' && (
-          <DataQualityTag>ไม่มีหน่วยรับผิดชอบ</DataQualityTag>
-        )}
+        {person.responsibleUnit.kind === 'unassigned' && <DataQualityTag>{NO_UNIT}</DataQualityTag>}
         {person.dwellingAssessment === 'not_assessed' && (
           <DataQualityTag>บ้านยังไม่ประเมิน</DataQualityTag>
         )}

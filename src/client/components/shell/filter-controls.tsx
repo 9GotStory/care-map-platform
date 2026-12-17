@@ -39,6 +39,37 @@ export function FilterSelect({
   );
 }
 
+/**
+ * A Filter select over what the list itself names. A value kept in the address from before,
+ * which the list names no longer, stays shown as `gone`.
+ */
+export function NamedFilter({
+  value,
+  named,
+  gone,
+  ...select
+}: {
+  label: string;
+  value: string | undefined;
+  onChange: (value: string) => void;
+  all: string;
+  named: readonly { key: string; name: string }[];
+  gone: string;
+}) {
+  return (
+    <FilterSelect {...select} value={value ?? ''}>
+      {named.map(({ key, name }) => (
+        <option key={key} value={key}>
+          {name}
+        </option>
+      ))}
+      {value !== undefined && !named.some(({ key }) => key === value) && (
+        <option value={value}>{gone}</option>
+      )}
+    </FilterSelect>
+  );
+}
+
 /** DESIGN.md's Checkbox filter: the same box, with a 17px checkbox tinted River Blue. */
 export function CheckboxFilter({
   checked,

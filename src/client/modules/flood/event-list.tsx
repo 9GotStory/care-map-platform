@@ -12,12 +12,17 @@ import { sessionQueryOptions } from '@/features/session/queries';
 import { failureCode, isRefused } from '@/lib/failure-code';
 import { thaiDateTimeOfInstant } from '@/lib/thai-date';
 import { useDocumentTitle } from '@/lib/use-document-title';
-import { usePageInAddress } from '@/lib/use-page-in-address';
 import { usePageTurn } from '@/lib/use-page-turn';
 import { FLOOD_SECTION_PATH } from '@shared/modules/flood';
-import { UNASSIGNED_QUEUE_PATH } from '@shared/modules/registry';
 import type { EvacuationStatusView } from '@shared/schemas/evacuation-status';
 import { EventCounts } from './event-counts';
+import {
+  isFiltered,
+  sameFilters,
+  useEventListAddress,
+  type EventListChoice,
+  type ListLink,
+} from './event-list-address';
 import { EventFilters } from './event-filters';
 import { EventListRow } from './event-list-row';
 import { EventOverview } from './event-overview';
@@ -25,9 +30,7 @@ import { LIST_COLUMNS, LIST_REFUSAL } from './flood-labels';
 import {
   eventListKey,
   eventListQueryOptions,
-  isFiltered,
   totalOf,
-  useEventListAddress,
   type EventListPage,
   type ListedPerson,
   type RecordedStatus,
@@ -35,6 +38,7 @@ import {
 import { withStatus } from './recorded-in-list';
 import { savedText } from './status-labels';
 import { savedStatusClass } from './status-style';
+import { UnassignedQueueLink } from './unassigned-queue-link';
 import { UpdatePanel } from './update-panel';
 
 const COLUMNS = Object.values(LIST_COLUMNS).map((label) => ({ label }));
@@ -68,11 +72,10 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
     session.data?.kind === 'signed-in' &&
     session.data.roles.some((role) => role.role === 'district_health_office_staff');
   const { pathname, search } = useLocation();
-  const { query: asked, choose, only, clear } = useEventListAddress();
+  const { query: asked, setPage, choose, clear, only } = useEventListAddress();
   // A unit has only its own people to list, whatever an address it was given names.
   const query = showsUnit ? asked : { ...asked, unit: undefined, village: undefined };
   const { page } = query;
-  const [, setPage] = usePageInAddress();
   const [updating, setUpdating] = useState<ListedPerson>();
   const [saved, setSaved] = useState<SavedStatus>();
   const open = updating !== undefined;
@@ -98,7 +101,14 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
     clear();
     heading.current?.focus();
   };
-  const link = { to: only, onOpen: () => heading.current?.focus() };
+  const listOf = (choice: EventListChoice): ListLink => ({
+    to: only(choice),
+    onClick: () => {
+      // Open already, it may still show whom a status saved since has moved out of it.
+      if (sameFilters(choice, query)) void list.refetch();
+      heading.current?.focus();
+    },
+  });
   const { table, turnTo } = usePageTurn(page, list.data?.page, setPage);
 
   const openUpdate = (person: ListedPerson) => {
@@ -163,25 +173,28 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
       >
         {(read) => {
           const everyone = totalOf(read.statusCounts);
+          // The list before stands in while this one is read: its figures and people are not these.
+          const ofThisUnit = read.asked.unit === query.unit;
+          const ofThisChoice = sameFilters(read.asked, query);
           return (
             <>
-              {everyone > 0 && <EventCounts read={read} link={link} />}
-              {read.unassignedNotListed !== null && read.unassignedNotListed > 0 && (
+              {(everyone > 0 || !ofThisUnit) && (
+                <EventCounts
+                  read={ofThisUnit ? read : undefined}
+                  unassignedList={listOf({ unit: 'unassigned' })}
+                />
+              )}
+              {ofThisUnit && read.unassignedNotListed !== null && read.unassignedNotListed > 0 && (
                 <p className="text-pretty tabular-nums">
                   <NotRecorded>
                     อีก {countFormat.format(read.unassignedNotListed)}{' '}
                     คนในพื้นที่ไม่มีหน่วยรับผิดชอบและไม่อยู่ในรายชื่อนี้
                   </NotRecorded>{' '}
-                  <Link
-                    to={UNASSIGNED_QUEUE_PATH}
-                    className={`inline-flex min-h-11 items-center sm:min-h-0 ${linkClass}`}
-                  >
-                    ดูคิวที่ยังไม่มีหน่วย
-                  </Link>
+                  <UnassignedQueueLink>ดูคิวที่ยังไม่มีหน่วย</UnassignedQueueLink>
                 </p>
               )}
               {read.overview?.units.some(({ statusCounts }) => totalOf(statusCounts) > 0) && (
-                <EventOverview overview={read.overview} readAt={read.loadedAt} link={link} />
+                <EventOverview overview={read.overview} readAt={read.loadedAt} listOf={listOf} />
               )}
               <h2
                 ref={heading}
@@ -200,26 +213,19 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
               )}
               {query.unit === 'unassigned' && (
                 <p>
-                  <Link
-                    to={UNASSIGNED_QUEUE_PATH}
-                    className={`inline-flex min-h-11 items-center sm:min-h-0 ${linkClass}`}
-                  >
-                    ไปกำหนดหน่วยให้คนเหล่านี้
-                  </Link>
+                  <UnassignedQueueLink>ไปกำหนดหน่วยให้คนเหล่านี้</UnassignedQueueLink>
                 </p>
               )}
-              {query.device !== undefined &&
-                !list.isPlaceholderData &&
-                read.devicesNotRecorded > 0 && (
-                  <p>
-                    <NotRecorded>
-                      อีก {countFormat.format(read.devicesNotRecorded)} คนยังไม่บันทึกอุปกรณ์
-                      จึงไม่อยู่ในรายชื่อนี้
-                    </NotRecorded>
-                  </p>
-                )}
+              {query.device !== undefined && ofThisChoice && read.devicesNotRecorded > 0 && (
+                <p className="text-pretty tabular-nums">
+                  <NotRecorded>
+                    อีก {countFormat.format(read.devicesNotRecorded)} คนยังไม่บันทึกอุปกรณ์ จึงไม่อยู่ในรายชื่อนี้
+                  </NotRecorded>
+                </p>
+              )}
               <AboutList
                 read={read}
+                shown={ofThisChoice}
                 filtered={isFiltered(query)}
                 reading={list.isFetching}
                 readAgain={() => void list.refetch()}
@@ -235,14 +241,13 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
               >
                 {saved && `${saved.fullName} ${saved.text}`}
               </p>
-              {read.total === 0 && list.isPlaceholderData ? (
-                // The list before, standing in for this one, says nothing of who is on it.
+              {!ofThisChoice ? (
                 <p>{LOADING}</p>
-              ) : read.total === 0 && isFiltered(query) && (everyone > 0 || query.unit) ? (
-                <NobodyMatches clear={clearFilters} />
               ) : read.total === 0 ? (
-                <NobodyListed
-                  dwellingsNotAssessed={read.dwellingsNotAssessed}
+                <Nobody
+                  read={read}
+                  filtered={isFiltered(query)}
+                  clear={clearFilters}
                   ofDistrict={showsUnit}
                 />
               ) : read.people.length === 0 ? (
@@ -293,7 +298,16 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
           );
         }}
       </RereadPage>
-      {list.isError && !list.data && !refused && page > 1 && toFirstPage}
+      {list.isError && !list.data && !refused && (
+        <div className="flex flex-wrap gap-2 empty:hidden">
+          {page > 1 && toFirstPage}
+          {isFiltered(query) && (
+            <button type="button" className={secondaryButtonClass} onClick={clear}>
+              ล้างตัวกรอง
+            </button>
+          )}
+        </div>
+      )}
       {(code === 'EVENT_CLOSED' || code === 'EVENT_NOT_FOUND') && (
         <Link to={FLOOD_SECTION_PATH} className={`inline-flex min-h-11 items-center ${linkClass}`}>
           ดูเหตุการณ์น้ำท่วมทั้งหมด
@@ -306,11 +320,14 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
 /** How many it holds, in what order, and how current it is. */
 function AboutList({
   read: { total, page, loadedAt },
+  shown,
   filtered,
   reading,
   readAgain,
 }: {
   read: EventListPage;
+  /** Whether it is the list asked for, and not the one before standing in for it. */
+  shown: boolean;
   filtered: boolean;
   reading: boolean;
   readAgain: () => void;
@@ -318,7 +335,7 @@ function AboutList({
   return (
     <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
       <div className="min-w-0 space-y-1">
-        {total > 0 && (
+        {shown && total > 0 && (
           <>
             <p className="font-semibold tabular-nums">
               {filtered ? 'ตรงกับตัวกรอง' : 'ทั้งหมด'} {countFormat.format(total)} คน
@@ -343,36 +360,44 @@ function AboutList({
   );
 }
 
-/** A filter that keeps the list to nobody never reads as "all safe" (Spec #2 story 27). */
-function NobodyMatches({ clear }: { clear: () => void }) {
-  return (
-    <EmptyList title="ไม่มีคนตรงกับตัวกรองนี้">
-      <p className="text-pretty">การไม่มีรายชื่อไม่ได้แปลว่าทุกคนปลอดภัย</p>
-      <button type="button" className={`${secondaryButtonClass} mt-1.5`} onClick={clear}>
-        ล้างตัวกรอง
-      </button>
-    </EmptyList>
-  );
-}
-
-/** An empty list, said so that it never reads as "nobody at risk" (Spec #2 story 28). */
-function NobodyListed({
-  dwellingsNotAssessed,
+/**
+ * An empty list, said so that it never reads as "nobody at risk" or "all safe" (Spec #2
+ * stories 27 and 28): nobody listed yet, or nobody the filters keep.
+ */
+function Nobody({
+  read: { statusCounts, dwellingsNotAssessed },
+  filtered,
+  clear,
   ofDistrict,
 }: {
-  dwellingsNotAssessed: number;
+  read: EventListPage;
+  filtered: boolean;
+  clear: () => void;
   /** A unit is told only of its own people, so it is never told that nobody lives there. */
   ofDistrict: boolean;
 }) {
+  const notAssessed = dwellingsNotAssessed > 0 && (
+    <DataQualityTag>บ้านที่ยังไม่ประเมิน {countFormat.format(dwellingsNotAssessed)} หลัง</DataQualityTag>
+  );
+  if (filtered) {
+    return (
+      <EmptyList title="ไม่มีคนตรงกับตัวกรองนี้">
+        <p className="text-pretty">การไม่มีรายชื่อไม่ได้แปลว่าทุกคนปลอดภัย</p>
+        {/* With anybody counted, the counts above say it. */}
+        {totalOf(statusCounts) === 0 && notAssessed && (
+          <p className="tabular-nums">{notAssessed}</p>
+        )}
+        <button type="button" className={`${secondaryButtonClass} mt-1.5`} onClick={clear}>
+          ล้างตัวกรอง
+        </button>
+      </EmptyList>
+    );
+  }
   return (
     <EmptyList title="ยังไม่มีคนในรายชื่อนี้">
       <p className="text-pretty">ไม่ได้แปลว่าไม่มีคนเสี่ยง</p>
       <p className="text-pretty tabular-nums">
-        {dwellingsNotAssessed > 0 ? (
-          <DataQualityTag>
-            บ้านที่ยังไม่ประเมิน {countFormat.format(dwellingsNotAssessed)} หลัง
-          </DataQualityTag>
-        ) : (
+        {notAssessed || (
           <>
             <NotRecorded>
               {ofDistrict ? 'ยังไม่มีคนในทะเบียนที่อยู่ในพื้นที่นี้' : 'ไม่พบคนในความดูแลของหน่วยคุณในพื้นที่นี้'}

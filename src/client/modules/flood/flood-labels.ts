@@ -1,5 +1,11 @@
 import type { RefusalReasons, Refusals } from '@/lib/failure-code';
-import { FloodError } from './flood-queries';
+import { FloodError, type ResponsibleUnit } from './flood-queries';
+
+export const NO_UNIT = 'ไม่มีหน่วยรับผิดชอบ';
+export const unitName = (unit: ResponsibleUnit) => (unit.kind === 'unit' ? unit.name : NO_UNIT);
+
+export const villageName = ({ villageNumber, name }: { villageNumber: number; name: string }) =>
+  `ม.${villageNumber} ${name}`;
 
 /** Refusals of a Flood page that trying again cannot mend. */
 export const PAGE_REFUSAL: Refusals = {

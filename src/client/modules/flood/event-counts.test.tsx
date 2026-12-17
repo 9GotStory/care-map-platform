@@ -149,6 +149,69 @@ describe('the filters', () => {
     expect(await screen.findByText('อีก 5 คนยังไม่บันทึกอุปกรณ์ จึงไม่อยู่ในรายชื่อนี้')).toBeVisible();
   });
 
+  it('never put the list read before under the filter just chosen', async () => {
+    const user = userEvent.setup();
+    let answer: (response: Response) => void = () => {};
+    serve(DHO, (url) =>
+      url.searchParams.has('unit')
+        ? new Promise<Response>((resolve) => (answer = resolve))
+        : Response.json(
+            listing({
+              total: 34,
+              statusCounts: STATUS_COUNTS,
+              unassigned: 1,
+              unassignedNotListed: 2,
+              overview: {
+                units: [
+                  { unit: RECORDED.responsibleUnit, statusCounts: NOBODY, lastSavedAt: null },
+                ],
+                villages: [],
+              },
+            }),
+          ),
+    );
+    renderAt();
+
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'หน่วย' }), 'รพ.สต.สมมติ');
+
+    // The figures and people of the whole district are not this unit's.
+    const counts = screen.getByRole('list', { name: 'จำนวนคนตามสถานะการอพยพ' });
+    expect(counts).not.toHaveTextContent(/\d/);
+    expect(screen.getByRole('list', { name: 'จำนวนที่ยังไม่รู้' })).not.toHaveTextContent(/\d/);
+    expect(screen.queryByText(/ไม่อยู่ในรายชื่อนี้/)).toBeNull();
+    expect(screen.queryByText(/34 คน/)).toBeNull();
+    expect(screen.queryByRole('table', { name: 'รายชื่อคนในเหตุการณ์' })).toBeNull();
+    // The keyboard stays where the choice was made.
+    expect(screen.getByRole('combobox', { name: 'หน่วย' })).toHaveFocus();
+
+    answer(Response.json(listing({ total: 2 })));
+    expect(await rowOf(RECORDED.fullName)).toBeVisible();
+    expect(counts).toHaveTextContent('รวม 2 คน');
+  });
+
+  it('say how many homes are not assessed where a unit has nobody listed', async () => {
+    serve(DHO, answerWith({ people: [], total: 0, dwellingsNotAssessed: 12 }));
+    renderAt('/flood/events/e-1?unit=SU-SYN-02');
+
+    expect(await screen.findByRole('region', { name: 'ไม่มีคนตรงกับตัวกรองนี้' })).toHaveTextContent(
+      'บ้านที่ยังไม่ประเมิน 12 หลัง',
+    );
+  });
+
+  it('can still be cleared when the list they ask for cannot be read', async () => {
+    const user = userEvent.setup();
+    serve(UNIT, (url) =>
+      url.searchParams.has('status')
+        ? Response.json({ error: { code: 'INTERNAL_ERROR', message: 'x' } }, { status: 500 })
+        : Response.json(listing()),
+    );
+    renderAt('/flood/events/e-1?status=unreachable');
+
+    await user.click(await screen.findByRole('button', { name: 'ล้างตัวกรอง' }));
+
+    expect(await rowOf(RECORDED.fullName)).toBeVisible();
+  });
+
   it('offer a unit no units or villages, whatever an address it was given asks for', async () => {
     const asked = serve(UNIT, answerWith());
     renderAt('/flood/events/e-1?unit=SU-SYN-02&village=99010101');
@@ -317,7 +380,7 @@ describe('the district overview', () => {
     expect(screen.queryByRole('heading', { name: 'ภาพรวม' })).toBeNull();
   });
 
-  it('waits behind a button on a phone', async () => {
+  it('opens and closes by the button a phone has for it', async () => {
     const user = userEvent.setup();
     serve(DHO, district());
     renderAt();
@@ -391,27 +454,131 @@ describe('a status saved from the list', () => {
     expect(screen.getByRole('link', { name: 'ม.1 บ้านสมมติเหนือ ติดต่อไม่ได้ 1 คน' })).toBeVisible();
   });
 
-  it('is never missing from a list read before it, under another filter', async () => {
+  it('shows a colleague’s unit has saved one, once an update comes upon it', async () => {
     const user = userEvent.setup();
-    const asked = serve(UNIT, answerWith(), [], saves);
-    // As the application keeps what it has read, for a while.
-    renderAt('/flood/events/e-1?status=evacuated').setDefaultOptions({
-      queries: { retry: false, staleTime: 30_000 },
-    });
-    await user.selectOptions(await screen.findByRole('combobox', { name: 'สถานะ' }), '');
-    await waitFor(() => expect(asked).toContain(`${LIST}?page=1`));
-    const readings = asked.filter((address) => address.includes('status=evacuated')).length;
-
+    const recorded = {
+      ...UNREACHABLE.recorded,
+      organization: { kind: 'unit', name: 'รพ.สต.สมมติ' },
+    };
+    serve(
+      DHO,
+      answerWith({
+        overview: {
+          units: [
+            {
+              unit: RECORDED.responsibleUnit,
+              statusCounts: { ...NOBODY, not_contacted: 1 },
+              lastSavedAt: null,
+            },
+          ],
+          villages: [],
+        },
+      }),
+      [],
+      () =>
+        Response.json(
+          {
+            error: {
+              code: 'STATUS_CHANGED',
+              message: 'x',
+              details: { current: { ...UNREACHABLE, recorded } },
+            },
+          },
+          { status: 409 },
+        ),
+    );
+    renderAt();
     await user.click(await screen.findByRole('button', { name: /อัปเดตสถานะของ/ }));
     await user.click(screen.getByRole('radio', { name: /รออพยพ/ }));
     await user.click(screen.getByRole('button', { name: 'บันทึก' }));
+    await screen.findByText('ยังไม่ได้บันทึก มีคนบันทึกสถานะใหม่กว่าแล้ว');
+    await user.click(screen.getByRole('button', { name: 'ยกเลิก' }));
+
+    const unit = within(screen.getByRole('table', { name: 'ภาพรวมรายหน่วย' })).getByRole('row', {
+      name: /รพ\.สต\.สมมติ/,
+    });
+    expect(unit).toHaveTextContent('10:00');
+    expect(unit).not.toHaveTextContent('ยังไม่เคยบันทึก');
+  });
+
+  it('leaves the list behind a figure when that figure is opened again', async () => {
+    const user = userEvent.setup();
+    const awaiting = { status: 'awaiting', version: 1, recorded: UNREACHABLE.recorded };
+    let saved = false;
+    const overview = (awaitingCount: number) => ({
+      units: [
+        {
+          unit: RECORDED.responsibleUnit,
+          statusCounts: { ...NOBODY, awaiting: awaitingCount, not_contacted: 1 },
+          lastSavedAt: null,
+        },
+      ],
+      villages: [],
+    });
+    serve(
+      DHO,
+      () =>
+        Response.json(
+          saved
+            ? listing({ people: [], total: 0, overview: overview(0) })
+            : listing({
+                people: [{ ...RECORDED, evacuationStatus: awaiting }],
+                statusCounts: { ...NOBODY, awaiting: 1, not_contacted: 1 },
+                overview: overview(1),
+              }),
+        ),
+      [],
+      () => {
+        saved = true;
+        return saves();
+      },
+    );
+    renderAt('/flood/events/e-1?unit=SU-SYN-01&status=awaiting');
+    await user.click(await screen.findByRole('button', { name: /อัปเดตสถานะของ/ }));
+    await user.click(screen.getByRole('radio', { name: /ติดต่อไม่ได้/ }));
+    await user.click(screen.getByRole('button', { name: 'บันทึก' }));
+
+    await user.click(await screen.findByRole('link', { name: 'รพ.สต.สมมติ รออพยพ 0 คน' }));
+
+    expect(await screen.findByRole('region', { name: 'ไม่มีคนตรงกับตัวกรองนี้' })).toBeVisible();
+  });
+
+  it('is never missing from a list read before it, under another filter', async () => {
+    const user = userEvent.setup();
+    const unreachable = { ...RECORDED, evacuationStatus: UNREACHABLE };
+    let saved = false;
+    serve(
+      UNIT,
+      (url) =>
+        Response.json(
+          !url.searchParams.has('status')
+            ? listing()
+            : saved
+              ? listing({ people: [unreachable] })
+              : listing({ people: [], total: 0, statusCounts: { ...NOBODY, not_contacted: 1 } }),
+        ),
+      [],
+      () => {
+        saved = true;
+        return saves();
+      },
+    );
+    // As the application keeps what it has read, for a while.
+    renderAt('/flood/events/e-1?status=unreachable').setDefaultOptions({
+      queries: { retry: false, staleTime: 30_000 },
+    });
+    await screen.findByRole('region', { name: 'ไม่มีคนตรงกับตัวกรองนี้' });
+    await user.selectOptions(screen.getByRole('combobox', { name: 'สถานะ' }), '');
+
+    await user.click(await screen.findByRole('button', { name: /อัปเดตสถานะของ/ }));
+    await user.click(screen.getByRole('radio', { name: /ติดต่อไม่ได้/ }));
+    await user.click(screen.getByRole('button', { name: 'บันทึก' }));
     await screen.findAllByText(/บันทึกแล้ว/);
-    await user.selectOptions(screen.getByRole('combobox', { name: 'สถานะ' }), 'อพยพแล้ว');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'สถานะ' }), 'ติดต่อไม่ได้');
 
     await waitFor(() =>
-      expect(asked.filter((address) => address.includes('status=evacuated'))).toHaveLength(
-        readings + 1,
-      ),
+      expect(screen.queryByRole('region', { name: 'ไม่มีคนตรงกับตัวกรองนี้' })).toBeNull(),
     );
+    expect(await rowOf(RECORDED.fullName)).toBeVisible();
   });
 });

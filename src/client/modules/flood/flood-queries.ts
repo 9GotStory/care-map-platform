@@ -6,7 +6,6 @@ import {
   type RecordEvacuationStatus,
 } from '@shared/schemas/evacuation-status';
 import {
-  eventListQuerySchema,
   overlapDetailsSchema,
   type DeclareFloodEvent,
   type EventListQuery,
@@ -14,9 +13,7 @@ import {
 } from '@shared/schemas/flood-event';
 import { queryOptions } from '@tanstack/react-query';
 import type { InferResponseType } from 'hono/client';
-import { useSearchParams } from 'react-router';
 import { evacuationStatusClient, floodEventListClient, floodEventsClient, okBody } from '@/lib/api';
-import { askedIn, choosing } from '@/lib/list-address';
 
 export type FloodEvents = InferResponseType<typeof floodEventsClient.index.$get, 200>;
 export type FloodEvent = FloodEvents['open'][number];
@@ -75,19 +72,17 @@ export const declareFloodEvent = async (declaration: DeclareFloodEvent) =>
 export type EventListPage = InferResponseType<
   (typeof floodEventListClient)[':eventId']['people']['$get'],
   200
->;
+> & {
+  /** What it was read for: while another list is read, this one may stand in for it. */
+  asked: EventListQuery;
+};
 export type ListedPerson = EventListPage['people'][number];
 export type StatusCounts = EventListPage['statusCounts'];
 
-type ResponsibleUnit = ListedPerson['responsibleUnit'];
+export type ResponsibleUnit = ListedPerson['responsibleUnit'];
 /** A unit as the list is kept to it, and told apart from the others. */
 export const unitKeyOf = (unit: ResponsibleUnit) =>
   unit.kind === 'unit' ? unit.serviceUnitId : unit.kind;
-export const unitName = (unit: ResponsibleUnit) =>
-  unit.kind === 'unit' ? unit.name : 'ไม่มีหน่วยรับผิดชอบ';
-
-export const villageName = ({ villageNumber, name }: { villageNumber: number; name: string }) =>
-  `ม.${villageNumber} ${name}`;
 
 /** Everyone counted, whichever status they are in. */
 export const totalOf = (counts: StatusCounts) =>
@@ -101,43 +96,17 @@ export const eventListKey = (eventId: string) =>
 export const eventListQueryOptions = (eventId: string, query: EventListQuery) =>
   queryOptions({
     queryKey: [...eventListKey(eventId), query] as const,
-    queryFn: async () =>
-      okBody(
+    queryFn: async (): Promise<EventListPage> => ({
+      ...(await okBody(
         await floodEventListClient[':eventId'].people.$get({
           param: { eventId },
           query: { ...query, page: String(query.page) },
         }),
         floodError,
-      ),
-  });
-
-/** What an event's list may be kept to, besides its page. */
-const FILTERS = ['unit', 'village', 'status', 'device'] as const;
-/** What is chosen of them; an empty one is let go. */
-export type EventListChoice = Partial<Record<(typeof FILTERS)[number], string>>;
-
-export const isFiltered = (query: EventListQuery) =>
-  FILTERS.some((filter) => query[filter] !== undefined);
-
-/**
- * What the address asks of the list, so that back, reload and coming back from a person
- * return to it.
- */
-export function useEventListAddress() {
-  const [search, setSearch] = useSearchParams();
-  const choose = (choice: EventListChoice) =>
-    setSearch(choosing(search, choice), { replace: true });
-  return {
-    query: eventListQuerySchema.parse(askedIn(search, eventListQuerySchema.shape)),
-    /** Keeps the list to this besides what it is kept to already, from the first page. */
-    choose,
-    /** The list kept to this and nothing else. */
-    only: (choice: EventListChoice) => ({
-      search: choosing(new URLSearchParams(), choice).toString(),
+      )),
+      asked: query,
     }),
-    clear: () => choose(Object.fromEntries(FILTERS.map((filter) => [filter, '']))),
-  };
-}
+  });
 
 /** The answer to a saved status: how the person stands now, and whether by this record. */
 export type RecordedStatus = InferResponseType<

@@ -1,29 +1,24 @@
-import { UNASSIGNED_QUEUE_PATH } from '@shared/modules/registry';
 import { EVACUATION_STATUSES, type EvacuationStatus } from '@shared/schemas/evacuation-status';
 import { useId, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { DataQualityTag, NotRecorded } from '@/components/shell/data-quality-tag';
 import {
   focusRing,
-  linkClass,
   secondaryButtonClass,
   segmentClass,
   segmentedClass,
 } from '@/components/shell/form-controls';
 import { effectiveText } from '@/lib/recorded-by';
-import {
-  totalOf,
-  unitKeyOf,
-  unitName,
-  villageName,
-  type EventListChoice,
-  type EventListPage,
-  type StatusCounts,
-} from './flood-queries';
+import type { EventListChoice, ListLink } from './event-list-address';
+import { unitName, villageName } from './flood-labels';
+import { totalOf, unitKeyOf, type EventListPage, type StatusCounts } from './flood-queries';
 import { StatusGlyph } from './status-glyph';
 import { STATUS_WORD } from './status-labels';
+import { UnassignedQueueLink } from './unassigned-queue-link';
 
 type Overview = NonNullable<EventListPage['overview']>;
+/** The list behind a figure: exactly whom it counts, and nothing it was kept to before. */
+type ListOf = (choice: EventListChoice) => ListLink;
 type By = 'unit' | 'village';
 
 const BY: Record<By, { button: string; table: string; heading: string }> = {
@@ -34,12 +29,6 @@ const LAST_SAVED = 'บันทึกล่าสุด';
 const TOTAL = 'รวม';
 
 const countFormat = new Intl.NumberFormat('th-TH');
-
-/** Leads to the list behind a figure: exactly whom it counts, and nothing it was kept to before. */
-export interface FigureLink {
-  to: (choice: EventListChoice) => { search: string };
-  onOpen: () => void;
-}
 
 /** One row: whose figures they are, and what keeps the list to them. */
 interface Row {
@@ -62,12 +51,12 @@ interface Row {
 export function EventOverview({
   overview,
   readAt,
-  link,
+  listOf,
 }: {
   overview: Overview;
   /** When it was read: a time from another day says which. */
   readAt: string;
-  link: FigureLink;
+  listOf: ListOf;
 }) {
   const id = useId();
   const [shown, setShown] = useState(false);
@@ -130,7 +119,7 @@ export function EventOverview({
           </thead>
           <tbody className="max-lg:grid max-lg:gap-2.5 sm:max-lg:grid-cols-2">
             {rows.map((row) => (
-              <OverviewRow key={row.key} row={row} link={link} />
+              <OverviewRow key={row.key} row={row} listOf={listOf} />
             ))}
           </tbody>
         </table>
@@ -147,14 +136,7 @@ function unitRows({ units }: Overview, readAt: string): Row[] {
     counts: statusCounts,
     kept: { unit: unitKeyOf(unit) },
     // What the Unassigned need is a unit (Spec #2 story 38).
-    action: unit.kind === 'unassigned' && (
-      <Link
-        to={UNASSIGNED_QUEUE_PATH}
-        className={`inline-flex min-h-11 items-center lg:min-h-0 ${linkClass}`}
-      >
-        ไปกำหนดหน่วย
-      </Link>
-    ),
+    action: unit.kind === 'unassigned' && <UnassignedQueueLink>ไปกำหนดหน่วย</UnassignedQueueLink>,
     lastSaved:
       unit.kind === 'unassigned' ? undefined : lastSavedAt === null ? (
         <NotRecorded>ยังไม่เคยบันทึก</NotRecorded>
@@ -180,21 +162,14 @@ const villageRows = ({ villages }: Overview): Row[] =>
 
 function OverviewRow({
   row: { name, head, counts, kept, lastSaved, action },
-  link,
+  listOf,
 }: {
   row: Row;
-  link: FigureLink;
+  listOf: ListOf;
 }) {
   const total = totalOf(counts);
   const figure = (word: string, count: number, status?: EvacuationStatus) => (
-    <Figure
-      key={word}
-      of={name}
-      word={word}
-      count={count}
-      to={link.to({ ...kept, status })}
-      onOpen={link.onOpen}
-    />
+    <Figure key={word} of={name} word={word} count={count} list={listOf({ ...kept, status })} />
   );
   return (
     <tr className="border-rule align-baseline max-lg:grid max-lg:grid-cols-2 max-lg:content-start max-lg:gap-x-4 max-lg:rounded-xl max-lg:border max-lg:border-line max-lg:bg-card max-lg:px-3.5 max-lg:py-3 lg:border-t">
@@ -241,21 +216,18 @@ function Figure({
   of,
   word,
   count,
-  to,
-  onOpen,
+  list,
 }: {
   of: string;
   word: string;
   count: number;
-  to: { search: string };
-  onOpen: () => void;
+  list: ListLink;
 }) {
   const figure = countFormat.format(count);
   return (
     <td className="px-1 text-right max-lg:p-0">
       <Link
-        to={to}
-        onClick={onOpen}
+        {...list}
         aria-label={`${of} ${word} ${figure} คน`}
         className={`flex min-h-11 items-center justify-between gap-2 rounded-[4px] hover:bg-soft lg:inline-flex lg:min-h-[38px] lg:min-w-11 lg:justify-end lg:px-2 ${focusRing}`}
       >
