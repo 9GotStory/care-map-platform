@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, type ReactNode, type Ref } from 'react';
 import { useLocation } from 'react-router';
 import { DataQualityTag, NotRecorded } from '@/components/shell/data-quality-tag';
-import { FilterSelect } from '@/components/shell/filter-select';
+import { FilterSelect } from '@/components/shell/filter-controls';
 import { focusRing, linkClass, secondaryButtonClass } from '@/components/shell/form-controls';
 import { LOADING } from '@/components/shell/loading-placeholder';
 import { RereadButton } from '@/components/shell/page-read-state';

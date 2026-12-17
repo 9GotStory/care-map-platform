@@ -1,6 +1,7 @@
-import type {
-  EvacuationStatusView,
-  RecordEvacuationStatus,
+import {
+  EVACUATION_STATUSES,
+  type EvacuationStatusView,
+  type RecordEvacuationStatus,
 } from '@shared/schemas/evacuation-status';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
@@ -21,7 +22,7 @@ import { RadioRows } from './radio-rows';
 import { StatusDetails } from './status-details';
 import { StatusFailure } from './status-failure';
 import { StatusGlyph } from './status-glyph';
-import { recorderText, stampLine, STATUS_WORD, STATUSES, statusText } from './status-labels';
+import { recorderText, stampLine, STATUS_WORD, statusText } from './status-labels';
 import {
   emptyStatusDraft,
   updateOf,
@@ -122,7 +123,7 @@ export function UpdatePanel({
             legend="สถานะใหม่"
             legendClass="sr-only"
             value={draft.status}
-            options={STATUSES.map((value) => ({
+            options={EVACUATION_STATUSES.map((value) => ({
               value,
               label: STATUS_WORD[value],
               glyph: <StatusGlyph status={value} />,

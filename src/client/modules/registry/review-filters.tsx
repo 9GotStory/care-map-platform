@@ -1,7 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { useId, useState, type Ref } from 'react';
-import { FilterSelect } from '@/components/shell/filter-select';
-import { linkClass, secondaryButtonClass } from '@/components/shell/form-controls';
+import { ClearFilters, FilterSelect } from '@/components/shell/filter-controls';
+import {
+  secondaryButtonClass,
+  segmentClass,
+  segmentedClass,
+} from '@/components/shell/form-controls';
 import { itemTypeName } from '@/lib/review-labels';
 import { REGISTRY_MODULE } from '@shared/modules/registry';
 import { itemTypeKey, VILLAGE_LOCATION_MISMATCH } from '@shared/schemas/data-quality';
@@ -71,11 +75,7 @@ export function ReviewFilters({
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <div
-          role="group"
-          aria-label="สถานะรายการ"
-          className="inline-flex rounded-lg border border-ctl bg-card p-0.5 max-sm:w-full"
-        >
+        <div role="group" aria-label="สถานะรายการ" className={segmentedClass}>
           {ITEM_STATES.map((state) => (
             <button
               key={state}
@@ -84,7 +84,7 @@ export function ReviewFilters({
               aria-pressed={query.state === state}
               // Each list has its own order, so the one chosen for the other is let go.
               onClick={() => choose({ state: state === 'open' ? '' : state, sort: '' })}
-              className="h-11 rounded-[4px] px-3.5 text-control font-semibold text-ink hover:bg-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flood aria-pressed:bg-registry aria-pressed:text-white max-sm:flex-1 sm:h-8"
+              className={`${segmentClass} aria-pressed:bg-registry`}
             >
               {ITEM_STATE_WORD[state]}
             </button>
@@ -170,17 +170,5 @@ export function ReviewFilters({
         {filtered && <ClearFilters onClear={onClear} />}
       </div>
     </div>
-  );
-}
-
-export function ClearFilters({ onClear }: { onClear: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClear}
-      className={`${linkClass} min-h-11 px-1 text-sm sm:min-h-0`}
-    >
-      ล้างตัวกรอง
-    </button>
   );
 }

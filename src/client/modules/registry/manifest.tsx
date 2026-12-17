@@ -1,4 +1,4 @@
-import { REGISTRY_MODULE } from '@shared/modules/registry';
+import { REGISTRY_MODULE, UNASSIGNED_QUEUE_PATH } from '@shared/modules/registry';
 import type { Role } from '@shared/schemas/access';
 import type { FrontendModuleManifest } from '../manifest';
 import { CorrectDeathPage } from './correct-death-page';
@@ -54,7 +54,7 @@ export const registryFrontend: FrontendModuleManifest = {
       key: 'unassigned',
       label: 'ยังไม่มีหน่วยรับผิดชอบ',
       unit: 'คน',
-      to: '/district-work?tab=unassigned',
+      to: UNASSIGNED_QUEUE_PATH,
       useFigure: useUnassignedFigure,
     },
     {
