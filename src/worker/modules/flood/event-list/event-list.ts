@@ -5,11 +5,16 @@ import {
   byPerson,
   caregiverContactOf,
   type ListReader,
+  type MedicalDeviceDependency,
   type PersonDwelling,
+  type PrimaryResponsibleUnit,
 } from '../../registry/public-contract';
 import { isFloodEligible } from '../enrollment/enrollment-criteria';
 import { emergencyEnrolledIn, enrolledAmong } from '../enrollment/enrollment-repository';
-import { statusesOf } from '../evacuation-status/status-view';
+import type { EvacuationStatus } from '@shared/schemas/evacuation-status';
+import { currentOf, type StatusRecord } from '../evacuation-status/evacuation-status';
+import { statusRecordsOf } from '../evacuation-status/status-repository';
+import { statusesFrom } from '../evacuation-status/status-view';
 import { personsInArea } from '../events/area-persons';
 
 /** A Person on the list, with the facts that put them there. */
@@ -17,8 +22,19 @@ export interface ListMember {
   personId: string;
   dwelling: PersonDwelling;
   eligible: boolean;
+  /** Medical Device Dependency: recorded means that there is one. */
+  devices: MedicalDeviceDependency['state'];
   /** In this event only; an enrollment found during another one is an ordinary one here. */
   enrollment: 'emergency' | 'enrolled' | 'not_enrolled';
+}
+
+/** A member with what the list is counted and filtered by: whose they are, and where their evacuation stands. */
+export interface StandingMember extends ListMember {
+  responsibleUnit: PrimaryResponsibleUnit;
+  /** Every one of theirs in the event. */
+  records: readonly StatusRecord[];
+  /** With no record at all, not yet contacted (GLOSSARY). */
+  status: EvacuationStatus;
 }
 
 /** The event a list belongs to: its ID, and the villages of its area as it stands. */
@@ -55,7 +71,15 @@ async function membersAmong(
         ? 'enrolled'
         : 'not_enrolled';
     return eligible || enrollment !== 'not_enrolled'
-      ? [{ personId, dwelling, eligible, enrollment }]
+      ? [
+          {
+            personId,
+            dwelling,
+            eligible,
+            devices: dependency.medicalDeviceDependency.state,
+            enrollment,
+          },
+        ]
       : [];
   });
 }
@@ -81,11 +105,17 @@ async function dwellingsByEnrollment(
   return dwellings.filter(({ villageCode }) => villageCodes.includes(villageCode));
 }
 
-/** What a list holds for one reader: its members in order, and the gaps of the area itself. */
+/** Where one Person in the area lives, and whose they are. */
+export interface Home {
+  dwellingId: string;
+  responsibleUnit: PrimaryResponsibleUnit;
+}
+
+/** What a list holds for one reader: its members in order, and everyone's home in the area. */
 export interface EventMembers {
-  members: ListMember[];
+  members: StandingMember[];
   /** Of everyone in the area this reader reaches, on the list or not, so an empty list never reads as "nobody at risk". */
-  dwellingsNotAssessed: number;
+  homes: Home[];
 }
 
 /**
@@ -112,10 +142,20 @@ export async function membersOf(
   const emergency = new Set(await emergencyEnrolledIn(db, eventId));
   const notYetMet = new Set(emergency);
   const members: ListMember[] = [];
-  const homes = new Set<string>();
+  const unitOf = new Map<string, PrimaryResponsibleUnit>();
+  const homes: Home[] = [];
   const add = async (dwellings: readonly PersonDwelling[]) => {
-    dwellings.forEach(({ dwellingId }) => homes.add(dwellingId));
-    members.push(...(await membersAmong(reader, dwellings, emergency)));
+    const personIds = dwellings.map(({ personId }) => personId);
+    const [units, among] = await Promise.all([
+      registry.responsibleUnits(context, { personIds }),
+      membersAmong(reader, dwellings, emergency),
+    ]);
+    units.forEach(({ personId, responsibleUnit }) => unitOf.set(personId, responsibleUnit));
+    for (const { personId, dwellingId } of dwellings) {
+      const responsibleUnit = unitOf.get(personId);
+      if (responsibleUnit) homes.push({ dwellingId, responsibleUnit });
+    }
+    members.push(...among);
   };
   for await (const personIds of personsInArea(registry, context, villageCodes)) {
     personIds.forEach((personId) => notYetMet.delete(personId));
@@ -124,8 +164,22 @@ export async function membersOf(
   for (const batch of batchesOf([...notYetMet])) {
     await add(await dwellingsByEnrollment(reader, villageCodes, batch));
   }
-  // No Flood Exposure Assessment can be recorded yet (#39), so no Dwelling is assessed.
-  return { members: members.sort(byPlace), dwellingsNotAssessed: homes.size };
+  const records = await statusRecordsOf(
+    db,
+    eventId,
+    members.map(({ personId }) => personId),
+  );
+  return {
+    members: members.sort(byPlace).flatMap((member) => {
+      const responsibleUnit = unitOf.get(member.personId);
+      // Someone who left the reader's reach between two reads is left out whole.
+      if (!responsibleUnit) return [];
+      const own = records.filter(({ personId }) => personId === member.personId);
+      const status = currentOf(own)?.status ?? 'not_contacted';
+      return [{ ...member, responsibleUnit, records: own, status }];
+    }),
+    homes,
+  };
 }
 
 /**
@@ -178,24 +232,25 @@ export async function holdsAnyone(
 }
 
 /** The rows of these members: what is needed to act, and every gap as what it is (Spec #2 story 19). */
-export async function rowsOf(reader: ListReader, eventId: string, members: readonly ListMember[]) {
+export async function rowsOf(reader: ListReader, members: readonly StandingMember[]) {
   const { registry, context } = reader;
   const batch = { personIds: members.map(({ personId }) => personId) };
-  const [summaries, locations, units, contacts, reviews, statusOf] = await Promise.all([
+  const [summaries, locations, contacts, reviews, statusOf] = await Promise.all([
     registry.personSummaries(context, batch).then(byPerson),
     registry.dwellingLocations(context, batch).then(byPerson),
-    registry.responsibleUnits(context, batch).then(byPerson),
     registry.careNetworkContact(context, batch).then(byPerson),
     registry.openDataQualityItems(context, batch).then(byPerson),
-    statusesOf(reader, eventId, batch.personIds),
+    statusesFrom(
+      reader,
+      members.flatMap(({ records }) => records),
+    ),
   ]);
-  return members.flatMap(({ personId, dwelling, eligible, enrollment }) => {
+  return members.flatMap(({ personId, dwelling, eligible, enrollment, responsibleUnit }) => {
     const summary = summaries.get(personId);
     const location = locations.get(personId)?.location;
-    const responsibleUnit = units.get(personId)?.responsibleUnit;
     const contact = contacts.get(personId);
     // Someone who left the reader's reach between two reads is left out whole, never half shown.
-    if (!summary || !location || !responsibleUnit || !contact) return [];
+    if (!summary || !location || !contact) return [];
     return [
       {
         personId,

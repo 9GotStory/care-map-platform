@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { subdistrictCodeSchema, villageCodeSchema } from './master-data';
+import { EVACUATION_STATUSES } from './evacuation-status';
+import { serviceUnitIdSchema, subdistrictCodeSchema, villageCodeSchema } from './master-data';
 
 /** The most places of one kind an area may name: more than any one district has. */
 const MAX_AREA_PLACES = 500;
@@ -33,3 +34,18 @@ export type DeclareFloodEvent = z.infer<typeof declareFloodEventSchema>;
 /** What a refusal for an overlapping area carries: the names of the open events in the way. */
 export const overlapDetailsSchema = z.object({ events: z.array(z.string()).min(1) });
 export type OverlapDetails = z.infer<typeof overlapDetailsSchema>;
+
+/** Which of an event's list to read (Spec #2 story 26). */
+export const eventListQuerySchema = z
+  .object({
+    page: z.coerce.number().int().min(1).max(10_000).default(1),
+    /** The people of this unit only, or those with none. A unit only ever sees its own. */
+    unit: z.union([z.literal('unassigned'), serviceUnitIdSchema]).optional(),
+    /** Where the overview's figures by village lead. */
+    village: villageCodeSchema.optional(),
+    status: z.enum(EVACUATION_STATUSES).optional(),
+    /** Those recorded as relying on a medical device. Not recorded is told apart, never taken for none. */
+    device: z.literal('dependent').optional(),
+  })
+  .strict();
+export type EventListQuery = z.infer<typeof eventListQuerySchema>;

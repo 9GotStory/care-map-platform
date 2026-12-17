@@ -42,6 +42,15 @@ export type RecordEvacuationStatus = z.infer<typeof recordEvacuationStatusSchema
 /** The five Evacuation Statuses (GLOSSARY). */
 export type EvacuationStatus = RecordEvacuationStatus['status'];
 
+/** The five in the order they are always counted: not yet contacted first and on its own (Spec #2 story 33). */
+export const EVACUATION_STATUSES = [
+  'not_contacted',
+  'awaiting',
+  'evacuated',
+  'staying_in_place',
+  'unreachable',
+] as const satisfies readonly EvacuationStatus[];
+
 const VIEWED = { version: z.int().min(1), recorded: recordedStampSchema };
 
 /**

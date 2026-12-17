@@ -45,8 +45,8 @@ type Headers = Record<string, string>;
 const read = (url: string, headers: Headers, extra: AppDependencies = {}) =>
   createApp({ ...dependencies, ...extra }).request(url, { headers }, env);
 
-function send(url: string, headers: Headers, body: unknown) {
-  return createApp(dependencies).request(
+function send(url: string, headers: Headers, body: unknown, extra: AppDependencies = {}) {
+  return createApp({ ...dependencies, ...extra }).request(
     url,
     {
       method: 'POST',
@@ -69,6 +69,7 @@ const PLACES = [
   { code: '990183', name: 'ทดสอบลำธาร', villages: ['บ้านธารหนึ่ง', 'บ้านธารสอง', 'บ้านธารสาม'] },
   { code: '990182', name: 'ทดสอบหนอง', villages: ['บ้านหนองหนึ่ง', 'บ้านหนองสอง'] },
   { code: '990181', name: 'ทดสอบบึง', villages: ['บ้านบึงหนึ่ง', 'บ้านบึงสอง', 'บ้านบึงสาม'] },
+  { code: '990186', name: 'ทดสอบวัง', villages: ['บ้านวังหนึ่ง', 'บ้านวังสอง', 'บ้านวังสาม'] },
 ] as const;
 const VILLAGE_1 = '99018001';
 /** Where the people of the membership tests live. */
@@ -168,11 +169,20 @@ interface EventList {
   pageSize: number;
   total: number;
   dwellingsNotAssessed: number;
+  statusCounts: Record<string, number>;
+  unassigned: number | null;
+  overview: { units: unknown[]; villages: unknown[] } | null;
   loadedAt: string;
 }
 
-async function listOf(eventId: string, headers: Headers, page = 1): Promise<EventList> {
-  const response = await read(`${EVENTS}/${eventId}/people?page=${page}`, headers);
+async function listOf(
+  eventId: string,
+  headers: Headers,
+  page = 1,
+  filters: Record<string, string> = {},
+): Promise<EventList> {
+  const query = new URLSearchParams({ page: String(page), ...filters });
+  const response = await read(`${EVENTS}/${eventId}/people?${query}`, headers);
   expect(response.status).toBe(200);
   return (await response.json()) as EventList;
 }
@@ -849,5 +859,294 @@ describe("when an open event becomes a unit's home (Spec #2 story 13, informatio
     await closeAll();
 
     expect(await homesFor(UNIT_A)).toEqual({});
+  });
+});
+
+describe('counts, filters and the district overview (#30; Spec #2 stories 26 and 33–38)', () => {
+  const VILLAGES = ['99018601', '99018602', '99018603'] as const;
+  const A = (name: string) => `นางสมมติ วังเอ ${name}`;
+  const B = (name: string) => `นางสมมติ วังบี ${name}`;
+  const NOBODYS = 'นางสมมติ วังไม่มีหน่วย';
+  const handles = new Map<string, string>();
+
+  beforeAll(async () => {
+    const people = [
+      [UNIT_A, A('รอ'), VILLAGES[0]],
+      [UNIT_A, A('ออกแล้วหนึ่ง'), VILLAGES[0]],
+      [UNIT_A, A('ออกแล้วสอง'), VILLAGES[0]],
+      [UNIT_B, B('ติดต่อไม่ได้'), VILLAGES[0]],
+      [UNIT_A, A('ไม่มีบันทึก'), VILLAGES[1]],
+      [UNIT_B, B('อยู่ที่เดิม'), VILLAGES[1]],
+      [DHO, NOBODYS, VILLAGES[1]],
+    ] as const;
+    for (const [index, [headers, fullName, villageCode]] of people.entries()) {
+      handles.set(
+        fullName,
+        await register(headers, fullName, {
+          houseNumber: String(index + 1),
+          villageCode,
+          ...(headers === DHO ? { responsibleUnit: { kind: 'unassigned' } } : {}),
+        }),
+      );
+    }
+    await record(UNIT_A, handles.get(A('รอ'))!, 'devices', { device: 'oxygen_concentrator' });
+    await record(UNIT_A, handles.get(A('ออกแล้วหนึ่ง'))!, 'no-device');
+  });
+
+  let eventId: string;
+  /** Records a status, entered at this time, for someone on the list. */
+  async function save(
+    headers: Headers,
+    fullName: string,
+    status: Record<string, unknown>,
+    at = NOW,
+  ) {
+    const person = (await listOf(eventId, headers)).people.find((row) => row.fullName === fullName);
+    const { version } = person?.evacuationStatus as { version: number };
+    const response = await send(
+      `${EVENTS}/${eventId}/evacuation-status`,
+      headers,
+      { person: person?.handle, seenVersion: version, ...status },
+      { now: () => at },
+    );
+    expect(response.status).toBe(201);
+  }
+  const at = (time: string) => Date.parse(`2026-12-15T${time}:00.000Z`);
+  const EVACUATED = { status: 'evacuated', destination: { kind: 'elsewhere', note: 'บ้านญาติ' } };
+
+  beforeEach(async () => {
+    eventId = await declare([...VILLAGES]);
+    await save(UNIT_A, A('รอ'), { status: 'awaiting' }, at('02:50'));
+    await save(UNIT_A, A('ออกแล้วหนึ่ง'), EVACUATED, at('02:50'));
+    await save(UNIT_A, A('ออกแล้วสอง'), EVACUATED, at('02:50'));
+    await save(UNIT_B, B('ติดต่อไม่ได้'), { status: 'unreachable' }, at('02:40'));
+    const staying = { status: 'staying_in_place', reason: 'judged_safe' };
+    await save(UNIT_B, B('อยู่ที่เดิม'), staying, at('02:40'));
+  });
+
+  it('counts everyone by status, and those with no record as not yet contacted, never as awaiting', async () => {
+    expect((await listOf(eventId, DHO)).statusCounts).toEqual({
+      not_contacted: 2,
+      awaiting: 1,
+      evacuated: 2,
+      staying_in_place: 1,
+      unreachable: 1,
+    });
+  });
+
+  const namesIn = ({ people }: EventList) => people.map(({ fullName }) => fullName);
+
+  it('keeps to one unit, or to those nobody is responsible for, with the counts following', async () => {
+    const unitB = await listOf(eventId, DHO, 1, { unit: UNIT_B_ID });
+    expect(namesIn(unitB)).toEqual([B('ติดต่อไม่ได้'), B('อยู่ที่เดิม')]);
+    expect(unitB).toMatchObject({
+      total: 2,
+      statusCounts: {
+        not_contacted: 0,
+        awaiting: 0,
+        evacuated: 0,
+        staying_in_place: 1,
+        unreachable: 1,
+      },
+    });
+
+    const nobodys = await listOf(eventId, DHO, 1, { unit: 'unassigned' });
+    expect(namesIn(nobodys)).toEqual([NOBODYS]);
+    expect(nobodys).toMatchObject({ total: 1, statusCounts: { not_contacted: 1, evacuated: 0 } });
+  });
+
+  const EVERYONE = {
+    not_contacted: 2,
+    awaiting: 1,
+    evacuated: 2,
+    staying_in_place: 1,
+    unreachable: 1,
+  };
+
+  it.each([
+    ['evacuated', [A('ออกแล้วหนึ่ง'), A('ออกแล้วสอง')]],
+    ['not_contacted', [A('ไม่มีบันทึก'), NOBODYS]],
+  ])('keeps to those %s, without changing the counts', async (status, names) => {
+    const list = await listOf(eventId, DHO, 1, { status });
+
+    expect(namesIn(list)).toEqual(names);
+    expect(list).toMatchObject({ total: names.length, statusCounts: EVERYONE });
+  });
+
+  it('keeps to those who rely on a medical device, and says of how many that is not recorded', async () => {
+    const list = await listOf(eventId, DHO, 1, { device: 'dependent' });
+
+    expect(namesIn(list)).toEqual([A('รอ')]);
+    expect(list).toMatchObject({ total: 1, devicesNotRecorded: 5, statusCounts: EVERYONE });
+    // Only of those the other filters keep.
+    expect(
+      await listOf(eventId, DHO, 1, { device: 'dependent', status: 'evacuated' }),
+    ).toMatchObject({ total: 0, devicesNotRecorded: 1, statusCounts: EVERYONE });
+  });
+
+  it('keeps to one village, without changing the counts', async () => {
+    const list = await listOf(eventId, DHO, 1, { village: VILLAGES[1] });
+
+    expect(namesIn(list)).toEqual([A('ไม่มีบันทึก'), B('อยู่ที่เดิม'), NOBODYS]);
+    expect(list).toMatchObject({ total: 3, statusCounts: EVERYONE });
+  });
+
+  it('counts what is not known in figures of its own, following the unit and nothing else', async () => {
+    const fullName = A('ไม่อยู่ในรายชื่อ');
+    await register(UNIT_A, fullName, { houseNumber: '40', villageCode: VILLAGES[2] });
+    await recordMembership(env.DB, fullName, {
+      group: 'bed_bound',
+      state: 'ended',
+      effectiveFrom: '2026-12-14',
+    });
+
+    // A Dwelling nobody listed lives in is still Not Assessed.
+    const everyone = { peopleNotAssessed: 7, dwellingsNotAssessed: 8, unassigned: 1 };
+    expect(await listOf(eventId, DHO)).toMatchObject(everyone);
+    expect(
+      await listOf(eventId, DHO, 1, {
+        status: 'evacuated',
+        device: 'dependent',
+        village: VILLAGES[0],
+      }),
+    ).toMatchObject(everyone);
+    expect(await listOf(eventId, DHO, 1, { unit: UNIT_B_ID })).toMatchObject({
+      peopleNotAssessed: 2,
+      dwellingsNotAssessed: 2,
+    });
+  });
+
+  it("gives no figure for Unassigned where it could only be nought: in a unit's list, or with a unit chosen", async () => {
+    expect((await listOf(eventId, UNIT_A)).unassigned).toBeNull();
+    expect((await listOf(eventId, DHO, 1, { unit: UNIT_B_ID })).unassigned).toBeNull();
+    expect((await listOf(eventId, DHO, 1, { unit: 'unassigned' })).unassigned).toBe(1);
+  });
+
+  it('shows the district each status by unit, with when each unit last saved one', async () => {
+    // Entered last, for an earlier time: the unit has been at work, whatever it recorded.
+    const late = { status: 'unreachable', effectiveAt: '2026-12-15T00:30:00.000Z' };
+    await save(UNIT_A, A('รอ'), late, at('02:58'));
+    // The District Health Office's own record is no sign of work at the unit.
+    await save(DHO, B('อยู่ที่เดิม'), { status: 'awaiting' });
+
+    const { overview } = await listOf(eventId, DHO);
+
+    const nobody = { not_contacted: 0, awaiting: 0, evacuated: 0, staying_in_place: 0 };
+    expect(overview?.units).toEqual([
+      {
+        unit: { kind: 'unit', serviceUnitId: UNIT_A_ID, name: `หน่วยทดสอบ ${UNIT_A_ID}` },
+        statusCounts: { ...nobody, not_contacted: 1, awaiting: 1, evacuated: 2, unreachable: 0 },
+        lastSavedAt: '2026-12-15T02:58:00.000Z',
+      },
+      {
+        unit: { kind: 'unit', serviceUnitId: UNIT_B_ID, name: `หน่วยทดสอบ ${UNIT_B_ID}` },
+        statusCounts: { ...nobody, awaiting: 1, unreachable: 1 },
+        lastSavedAt: '2026-12-15T02:40:00.000Z',
+      },
+      {
+        unit: { kind: 'unassigned' },
+        statusCounts: { ...nobody, not_contacted: 1, unreachable: 0 },
+        lastSavedAt: null,
+      },
+    ]);
+  });
+
+  it('shows the district each status by village, a village with nobody listed among them', async () => {
+    const { overview } = await listOf(eventId, DHO);
+
+    const none = {
+      not_contacted: 0,
+      awaiting: 0,
+      evacuated: 0,
+      staying_in_place: 0,
+      unreachable: 0,
+    };
+    const village = (index: number, name: string) => ({
+      village: { code: VILLAGES[index], villageNumber: index + 1, name },
+      subdistrictName: 'ทดสอบวัง',
+    });
+    expect(overview?.villages).toEqual([
+      {
+        ...village(0, 'บ้านวังหนึ่ง'),
+        statusCounts: { ...none, awaiting: 1, evacuated: 2, unreachable: 1 },
+      },
+      {
+        ...village(1, 'บ้านวังสอง'),
+        statusCounts: { ...none, not_contacted: 2, staying_in_place: 1 },
+      },
+      { ...village(2, 'บ้านวังสาม'), statusCounts: none },
+    ]);
+  });
+
+  it('keeps the overview to the whole area whatever the list is kept to', async () => {
+    const { overview } = await listOf(eventId, DHO);
+
+    const kept = await listOf(eventId, DHO, 1, {
+      unit: UNIT_B_ID,
+      village: VILLAGES[0],
+      status: 'unreachable',
+      device: 'dependent',
+    });
+
+    expect(kept.overview).toEqual(overview);
+  });
+
+  it("gives a unit the counts of its own people, no overview, and no sign of another unit's (BEH-002)", async () => {
+    const own = {
+      not_contacted: 0,
+      awaiting: 0,
+      evacuated: 0,
+      staying_in_place: 1,
+      unreachable: 1,
+    };
+    expect(await listOf(eventId, UNIT_B)).toMatchObject({
+      total: 2,
+      statusCounts: own,
+      peopleNotAssessed: 2,
+      dwellingsNotAssessed: 2,
+      overview: null,
+    });
+
+    for (const unit of [UNIT_A_ID, 'unassigned']) {
+      expect(await listOf(eventId, UNIT_B, 1, { unit })).toMatchObject({
+        people: [],
+        total: 0,
+        statusCounts: { ...own, staying_in_place: 0, unreachable: 0 },
+        peopleNotAssessed: 0,
+        dwellingsNotAssessed: 0,
+        devicesNotRecorded: 0,
+        unassigned: null,
+        overview: null,
+      });
+    }
+  });
+
+  it('pages those kept, and records what the list was kept to (BEH-047)', async () => {
+    const filters = { unit: UNIT_A_ID, village: VILLAGES[0], status: 'evacuated' };
+    expect(await listOf(eventId, DHO, 2, filters)).toMatchObject({ people: [], page: 2, total: 2 });
+
+    const response = await send(`${BASE}/api/audit/search`, ADMIN, {
+      filters: { action: 'event.view-list', outcome: 'granted', targetReference: eventId },
+    });
+    const { entries } = (await response.json()) as { entries: { details: unknown }[] };
+    expect(entries.map(({ details }) => details)).toContainEqual({
+      list: 'flood-event',
+      filters: { page: 2, ...filters },
+      resultCount: 0,
+    });
+  });
+
+  it.each([
+    ['status', 'safe'],
+    ['device', 'none'],
+    ['village', 'บ้านวัง'],
+    ['name', 'วังเอ'],
+  ])('refuses to keep to %s %s', async (filter, value) => {
+    const query = new URLSearchParams({ [filter]: value });
+
+    const response = await read(`${EVENTS}/${eventId}/people?${query}`, DHO);
+
+    expect(response.status).toBe(400);
+    expect(await codeOf(response)).toBe('VALIDATION_ERROR');
   });
 });

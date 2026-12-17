@@ -368,6 +368,18 @@ export interface ListReader {
 export const byPerson = <T extends { personId: string }>(rows: readonly T[]) =>
   new Map(rows.map((row) => [row.personId, row]));
 
+/** A unit, or those nobody is responsible for, as a list of people is filtered by it. */
+export const unitKeyOf = (unit: PrimaryResponsibleUnit): string =>
+  unit.kind === 'unit' ? unit.serviceUnitId : 'unassigned';
+
+const thai = new Intl.Collator('th');
+
+/** Each unit by name in Thai alphabetical order, then those nobody is responsible for. */
+export const byUnitName = (a: PrimaryResponsibleUnit, b: PrimaryResponsibleUnit): number =>
+  a.kind === 'unit' && b.kind === 'unit'
+    ? thai.compare(a.name, b.name)
+    : Number(a.kind === 'unassigned') - Number(b.kind === 'unassigned');
+
 /**
  * How a row shows a Person's Caregivers: Caregiver Not Recorded, No Caregiver, or recorded;
  * then how to reach the Primary Caregiver, if one is set, and never their name.
