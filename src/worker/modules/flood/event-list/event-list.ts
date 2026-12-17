@@ -1,18 +1,16 @@
 import { itemTypeKey } from '@shared/schemas/data-quality';
 import type { ProtectedField } from '../../../platform/authorization/authorization';
 import {
-  CONTRACT_LIMIT,
-  type PersonCareNetworkContact,
+  batchesOf,
+  byPerson,
+  caregiverContactOf,
+  type ListReader,
   type PersonDwelling,
 } from '../../registry/public-contract';
 import { isFloodEligible } from '../enrollment/enrollment-criteria';
 import { emergencyEnrolledIn, enrolledAmong } from '../enrollment/enrollment-repository';
 import { statusesOf } from '../evacuation-status/status-view';
 import { personsInArea } from '../events/area-persons';
-import type { ListReader } from '../list-reader';
-
-const byPerson = <T extends { personId: string }>(rows: readonly T[]) =>
-  new Map(rows.map((row) => [row.personId, row]));
 
 /** A Person on the list, with the facts that put them there. */
 export interface ListMember {
@@ -81,15 +79,6 @@ async function dwellingsByEnrollment(
     personIds: stillThere.map(({ personId }) => personId),
   });
   return dwellings.filter(({ villageCode }) => villageCodes.includes(villageCode));
-}
-
-/** These Persons, as many at a time as the contract answers. */
-function batchesOf(personIds: readonly string[]): string[][] {
-  const batches: string[][] = [];
-  for (let start = 0; start < personIds.length; start += CONTRACT_LIMIT) {
-    batches.push(personIds.slice(start, start + CONTRACT_LIMIT));
-  }
-  return batches;
 }
 
 /** What a list holds for one reader: its members in order, and the gaps of the area itself. */
@@ -188,18 +177,6 @@ export async function holdsAnyone(
   return false;
 }
 
-/** No Caregiver, Caregiver Not Recorded, or recorded: then how to reach the Primary Caregiver, if one is set. */
-function caregiverOf({ caregiver, primaryCaregiver }: PersonCareNetworkContact) {
-  if (caregiver.state !== 'recorded') return { state: caregiver.state };
-  return {
-    state: caregiver.state,
-    primary: primaryCaregiver && {
-      role: primaryCaregiver.role,
-      contactNumbers: primaryCaregiver.contactNumbers,
-    },
-  };
-}
-
 /** The rows of these members: what is needed to act, and every gap as what it is (Spec #2 story 19). */
 export async function rowsOf(reader: ListReader, eventId: string, members: readonly ListMember[]) {
   const { registry, context } = reader;
@@ -235,7 +212,7 @@ export async function rowsOf(reader: ListReader, eventId: string, members: reado
         location,
         responsibleUnit,
         medicalDeviceDependency: summary.medicalDeviceDependency,
-        caregiver: caregiverOf(contact),
+        caregiver: caregiverContactOf(contact),
         // Three separate facts, never folded into one (Spec #2, Eligibility and enrollment).
         eligible,
         enrollment,

@@ -2,7 +2,7 @@ import type { EvacuationStatusView } from '@shared/schemas/evacuation-status';
 import type { RecordedStamp } from '@shared/schemas/recorded-stamp';
 import { displayNamesOf } from '../../../platform/accounts/account-repository';
 import { recordedStampOf } from '../../../platform/accounts/recorded-stamp';
-import type { ListReader } from '../list-reader';
+import type { ListReader } from '../../registry/public-contract';
 import { currentOf, type StatusRecord } from './evacuation-status';
 import { listEvacuationLocations, statusRecordsOf } from './status-repository';
 

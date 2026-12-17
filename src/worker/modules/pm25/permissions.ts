@@ -24,6 +24,8 @@ export const EPISODE_ACTIONS = {
  */
 export const MONITORING_ACTIONS = {
   view: 'monitoring.view',
+  /** The follow-up list of an episode (#45). */
+  viewList: 'monitoring.view-list',
   enroll: 'monitoring.enroll',
   end: 'monitoring.end',
 } as const;

@@ -55,10 +55,17 @@ export type EnrollmentCriteria = CriteriaVersion & {
   acceptedDevices: readonly MedicalDevice[];
 };
 
+/**
+ * What the health officer advises on following people up, in words. It is shown as it is and
+ * never turned into a due date or a warning (Spec #3 stories 35 and 36).
+ */
+export type FollowUpGuidance = CriteriaVersion & { text: string };
+
 /** The kinds whose content the Module reads; the others declare only their versions so far. */
 interface CriteriaContent {
   enrollment: EnrollmentCriteria;
   episode_rules: EpisodeRules;
+  follow_up_guidance: FollowUpGuidance;
 }
 
 /** Every version of each kind. */

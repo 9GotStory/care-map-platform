@@ -74,6 +74,16 @@ export async function enrollmentsOf(db: D1Database, personId: string): Promise<E
   }));
 }
 
+/** Who is under Individual Monitoring now, wherever they live and whatever their state. */
+export async function monitoredNow(db: D1Database): Promise<string[]> {
+  const { results } = await db
+    .prepare(
+      'SELECT person_id AS personId FROM pm25_enrollment WHERE ended_at IS NULL ORDER BY person_id',
+    )
+    .all<{ personId: string }>();
+  return results.map(({ personId }) => personId);
+}
+
 export function enrollStatement(
   db: D1Database,
   personId: string,
