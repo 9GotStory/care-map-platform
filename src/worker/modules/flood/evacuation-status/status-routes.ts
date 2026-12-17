@@ -7,13 +7,12 @@ import {
 } from '@shared/schemas/evacuation-status';
 import { Hono } from 'hono';
 import { recordingUnit } from '../../../platform/accounts/recording-unit';
-import type { ProtectedField } from '../../../platform/authorization/authorization';
 import { requirePermission } from '../../../platform/authorization/require-permission';
 import { errorBody, type AppEnv } from '../../../platform/http/app-env';
 import { checkedBody, refuse, type Refusal } from '../../../platform/http/refusal';
 import { ChangeRefusedError, commitChange } from '../../../platform/transactions';
 import { registryContractOf } from '../../registry/public-contract';
-import { standingOnList } from '../event-list/event-list';
+import { LIST_FIELDS, PERSON_NOT_FOUND, standingOnList } from '../event-list/event-list';
 import { EVENT_NOT_FOUND, findFloodEvent } from '../events/event-repository';
 import { FLOOD_ACTIONS, FLOOD_PERMISSIONS } from '../permissions';
 import { toTheMinute } from '../to-the-minute';
@@ -23,22 +22,12 @@ import { statusesFrom, statusesOf } from './status-view';
 
 const RECORD_STATUS = { moduleId: FLOOD_MODULE.moduleId, action: FLOOD_ACTIONS.recordStatus };
 
-/** What it takes to say that a Person is on the event's list, and whose they are. */
-const RECORD_FIELDS: readonly ProtectedField[] = ['identity', 'residence', 'care', 'health'];
-
 /** After closing, only a correction with a reason is added (Spec #2 stories 88 and 89, #37). */
 const EVENT_CLOSED = {
   code: 'EVENT_CLOSED',
   message: 'A closed Flood Event takes no more statuses',
   status: 409,
 } as const satisfies Refusal;
-
-/** What a refused or unknown handle gets: nothing that says whether a Person exists. */
-const PERSON_NOT_FOUND: Refusal = {
-  code: 'PERSON_NOT_FOUND',
-  message: 'No such Person in reach',
-  status: 404,
-};
 
 /** They moved, left or died since the list was read, or were never in this event. */
 const PERSON_NOT_ON_LIST: Refusal = {
@@ -92,7 +81,7 @@ function statusAndDetails(
 /** Recording a Person's Evacuation Status within a Flood Event (Spec #2 stories 39–52). */
 export const evacuationStatusRoutes = new Hono<AppEnv>().post(
   '/:eventId/evacuation-status',
-  requirePermission(FLOOD_PERMISSIONS, FLOOD_ACTIONS.recordStatus, RECORD_STATUS, RECORD_FIELDS),
+  requirePermission(FLOOD_PERMISSIONS, FLOOD_ACTIONS.recordStatus, RECORD_STATUS, LIST_FIELDS),
   checkedBody(recordEvacuationStatusSchema, RECORD_STATUS),
   zValidator('json', recordEvacuationStatusSchema),
   async (c) => {

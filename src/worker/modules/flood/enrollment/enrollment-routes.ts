@@ -3,17 +3,19 @@ import { FLOOD_MODULE } from '@shared/modules/flood';
 import { emergencyEnrollmentSchema } from '@shared/schemas/emergency-enrollment';
 import { registerInEmergencySchema, type PossibleDuplicates } from '@shared/schemas/person';
 import { Hono, type Context } from 'hono';
-import { createMiddleware } from 'hono/factory';
 import type { AuditedAction } from '../../../platform/audit/audit-log';
-import type { ProtectedField } from '../../../platform/authorization/authorization';
-import { requirePermission } from '../../../platform/authorization/require-permission';
+import { requireDecision } from '../../../platform/authorization/require-permission';
 import { errorBody, type AppEnv } from '../../../platform/http/app-env';
 import { checkedBody, refuse, type Refusal } from '../../../platform/http/refusal';
-import { commitChange, type ExpectedRefusal } from '../../../platform/transactions';
+import {
+  commitChange,
+  type ExpectedRefusal,
+  type ModuleChange,
+} from '../../../platform/transactions';
 import { registryContractOf, type ListReader } from '../../registry/public-contract';
-import { standingOnList } from '../event-list/event-list';
+import { LIST_FIELDS, PERSON_NOT_FOUND, standingOnList } from '../event-list/event-list';
 import { EVENT_NOT_FOUND, findFloodEvent, type ListedEventRow } from '../events/event-repository';
-import { FLOOD_ACTIONS, FLOOD_PERMISSIONS, mayEnrolInEmergency } from '../permissions';
+import { decideEmergencyEnrollment, FLOOD_ACTIONS } from '../permissions';
 import { emergencyEnrollmentStatement } from './enrollment-repository';
 import { foundPeopleView } from './found-people-view';
 
@@ -25,22 +27,12 @@ const SHOW_POSSIBLE_DUPLICATES: AuditedAction = {
   action: 'emergency-enrollment.view-possible-duplicates',
 };
 
-/** What it takes to find a Person, say whether they are on the list already, and register one. */
-const ENROL_FIELDS: readonly ProtectedField[] = ['identity', 'residence', 'care', 'health'];
-
 /** A closed event is read-only (Spec #2 story 88). */
 const EVENT_CLOSED = {
   code: 'EVENT_CLOSED',
   message: 'Nobody is added to a closed Flood Event',
   status: 409,
 } as const satisfies Refusal;
-
-/** What a refused or unknown handle gets: nothing that says whether a Person exists. */
-const PERSON_NOT_FOUND: Refusal = {
-  code: 'PERSON_NOT_FOUND',
-  message: 'No such Person in reach',
-  status: 404,
-};
 
 /** The list has them, whatever put them there: there is nobody to add. */
 const ALREADY_ON_LIST = {
@@ -76,24 +68,23 @@ const OUTSIDE_AREA = {
   status: 409,
 } as const satisfies Refusal;
 
+/** Nobody can say whether they live in the area: their Residence is recorded first. */
+const NO_PRIMARY_RESIDENCE = {
+  code: 'NO_PRIMARY_RESIDENCE',
+  message: 'This Person has no Primary Residence on record',
+  status: 409,
+} as const satisfies Refusal;
+
 /** What the database refuses an enrollment for, when something else was saved first. */
 const ENROLLMENT_REFUSALS: ExpectedRefusal[] = [
   { matches: /UNIQUE constraint failed: flood_enrollment\./, ...ALREADY_ON_LIST },
   { matches: /a closed Flood Event is read-only/, ...EVENT_CLOSED },
 ];
 
-/** District Health Office Staff add someone only as an Event Coordinator (GLOSSARY). */
-const requireEnroller = createMiddleware<AppEnv>(async (c, next) => {
-  if (!mayEnrolInEmergency(c.var.account)) {
-    return refuse(c, ENROL, {
-      code: 'FORBIDDEN',
-      message: 'The Event Coordinator permission is required',
-      status: 403,
-    });
-  }
-  await next();
-  return undefined;
-});
+const requireEnroller = requireDecision(
+  (account) => decideEmergencyEnrollment(account, LIST_FIELDS),
+  ENROL,
+);
 
 /** The event of the path while it is open, or the refusal. */
 async function openEventOf(c: Context<AppEnv>): Promise<ListedEventRow | { refusal: Refusal }> {
@@ -109,19 +100,20 @@ const readerOf = (c: Context<AppEnv>): ListReader => ({
 });
 
 /** What enrolling this Person in the event writes, alone or with their registration. */
-const enrollment = (c: Context<AppEnv>, eventId: string, personId: string) => ({
-  changes: [
-    emergencyEnrollmentStatement(c.env.DB, {
-      enrollmentId: c.var.newId(),
-      personId,
-      eventId,
-      startedAt: new Date(c.var.now()).toISOString(),
-      startedBy: c.var.account.userId,
-    }),
-  ],
-  entry: { ...ENROL, outcome: 'granted' as const, targetReference: personId },
-  refusals: ENROLLMENT_REFUSALS,
-});
+const enrollmentChange = (c: Context<AppEnv>, eventId: string, personId: string) =>
+  ({
+    changes: [
+      emergencyEnrollmentStatement(c.env.DB, {
+        enrollmentId: c.var.newId(),
+        personId,
+        eventId,
+        startedAt: new Date(c.var.now()).toISOString(),
+        startedBy: c.var.account.userId,
+      }),
+    ],
+    entry: { ...ENROL, outcome: 'granted', targetReference: personId },
+    refusals: ENROLLMENT_REFUSALS,
+  }) satisfies ModuleChange;
 
 /**
  * Emergency Enrollment in a Flood Event (Spec #2 stories 67–73; GLOSSARY): of a Person already
@@ -131,7 +123,6 @@ const enrollment = (c: Context<AppEnv>, eventId: string, personId: string) => ({
 export const enrollmentRoutes = new Hono<AppEnv>()
   .post(
     '/:eventId/emergency-enrollments',
-    requirePermission(FLOOD_PERMISSIONS, FLOOD_ACTIONS.enrolInEmergency, ENROL, ENROL_FIELDS),
     requireEnroller,
     checkedBody(emergencyEnrollmentSchema, ENROL),
     zValidator('json', emergencyEnrollmentSchema),
@@ -159,11 +150,12 @@ export const enrollmentRoutes = new Hono<AppEnv>()
       const [dwelling] = await reader.registry.dwellings(reader.context, {
         personIds: [personId],
       });
-      if (!dwelling || !event.villageCodes.includes(dwelling.villageCode)) {
+      if (!dwelling) return refuse(c, ENROL, { ...NO_PRIMARY_RESIDENCE, target: personId });
+      if (!event.villageCodes.includes(dwelling.villageCode)) {
         return refuse(c, ENROL, { ...OUTSIDE_AREA, target: personId });
       }
       await commitChange(c.env.DB, {
-        ...enrollment(c, event.eventId, personId),
+        ...enrollmentChange(c, event.eventId, personId),
         audit: c.var.audit,
       });
       return c.json({ enrolled: true as const }, 201);
@@ -171,7 +163,6 @@ export const enrollmentRoutes = new Hono<AppEnv>()
   )
   .post(
     '/:eventId/found-people',
-    requirePermission(FLOOD_PERMISSIONS, FLOOD_ACTIONS.enrolInEmergency, ENROL, ENROL_FIELDS),
     requireEnroller,
     checkedBody(registerInEmergencySchema, ENROL),
     zValidator('json', registerInEmergencySchema),
@@ -194,7 +185,7 @@ export const enrollmentRoutes = new Hono<AppEnv>()
         seen:
           registerAnyway &&
           (await c.var.handles.resolve('possible-duplicates', registerAnyway.seen)),
-        alongside: (personId) => enrollment(c, eventId, personId),
+        alongside: (personId) => enrollmentChange(c, eventId, personId),
       });
       if (result.outcome === 'possible_duplicate') {
         const people = await foundPeopleView(reader, c.var.handles, result.personIds);

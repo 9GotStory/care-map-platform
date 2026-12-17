@@ -34,6 +34,8 @@ const DHO = as('found-dho');
 const UNIT_A = as('found-unit-a');
 const UNIT_B = as('found-unit-b');
 const ADMIN = as('found-admin');
+/** Service Unit Staff of unit A and District Health Office Staff at once, but no Event Coordinator. */
+const BOTH = as('found-both');
 
 const UNIT_A_ID = 'SU-T34-A';
 const UNIT_B_ID = 'SU-T34-B';
@@ -92,6 +94,15 @@ beforeAll(async () => {
     [3, 'found-unit-a', [{ role: 'service_unit_staff', serviceUnitId: UNIT_A_ID }], []],
     [4, 'found-unit-b', [{ role: 'service_unit_staff', serviceUnitId: UNIT_B_ID }], []],
     [5, 'found-admin', [{ role: 'system_administrator' }], ['audit_viewer']],
+    [
+      6,
+      'found-both',
+      [
+        { role: 'service_unit_staff', serviceUnitId: UNIT_A_ID },
+        { role: 'district_health_office_staff' },
+      ],
+      [],
+    ],
   ] as const) {
     await seedAccount(env.DB, {
       userId: `0b9f6a2e-0000-4000-8000-0000000034a${index}`,
@@ -307,6 +318,23 @@ describe('enrolling a Person already in the registry (Spec #2 stories 67, 72)', 
     expect(await refusalOf(await enrol(handle))).toEqual({ status: 409, code: 'OUTSIDE_AREA' });
   });
 
+  it('refuses someone with no Primary Residence as that, and never as living elsewhere', async () => {
+    const fullName = 'นางสมมติ ไม่มีที่อยู่แล้ว';
+    const handle = await register(fullName);
+    for (const [path, body] of [
+      ['moved-out', { movedOutOn: '2026-12-17', reason: 'ไปอยู่กับลูกต่างอำเภอ' }],
+      ['moved-out/residence', {}],
+    ] as const) {
+      const response = await send(`${REGISTRY}/people/${handle}/${path}`, UNIT_A, body);
+      expect(response.status).toBe(201);
+    }
+
+    expect(await refusalOf(await enrol(handle))).toEqual({
+      status: 409,
+      code: 'NO_PRIMARY_RESIDENCE',
+    });
+  });
+
   const earlier = '2026-12-10T01:00:00.000Z';
   // Product Owner, 2026-12-17 (#34): an Emergency Enrollment stands beside any other.
   it.each([
@@ -360,6 +388,17 @@ describe('enrolling a Person already in the registry (Spec #2 stories 67, 72)', 
 });
 
 describe('an event that takes nobody more', () => {
+  it('registers nobody once it is closed', async () => {
+    const fullName = 'นางสมมติ พบหลังปิด';
+    await closeAll();
+
+    expect(await refusalOf(await find(found(fullName)))).toEqual({
+      status: 409,
+      code: 'EVENT_CLOSED',
+    });
+    expect(await registered(fullName)).toBe(0);
+  });
+
   it('is refused once it is closed', async () => {
     const handle = await registerOffList('นางสมมติ ปิดเหตุการณ์แล้ว');
     await closeAll();
@@ -412,12 +451,50 @@ describe('who adds a Person found during an event (Spec #2 story 67; GLOSSARY)',
     expect(await rowsOf(fullName)).toEqual([]);
   });
 
+  it("lets an account with both staff roles add its own unit's people, and no other unit's", async () => {
+    const own = 'นางสมมติ ของหน่วยตัวเอง';
+    const other = 'นางสมมติ ของหน่วยอื่น';
+    await registerOffList(own);
+    await registerOffList(other, { headers: UNIT_B });
+
+    expect(await mayAdd(BOTH)).toBe(true);
+    expect((await enrol(await handleFor(own, BOTH), BOTH)).status).toBe(201);
+    expect(await refusalOf(await enrol(await handleFor(other, BOTH), BOTH))).toEqual({
+      status: 404,
+      code: 'PERSON_NOT_FOUND',
+    });
+    expect(await rowsOf(other, COORDINATOR)).toEqual([]);
+
+    // Whoever they register is their unit's, as for any of its staff.
+    const fullName = 'นางสมมติ พบโดยสองบทบาท';
+    expect((await find(found(fullName), BOTH)).status).toBe(201);
+    expect(await rowsOf(fullName, BOTH)).toMatchObject([
+      { responsibleUnit: { kind: 'unit', serviceUnitId: UNIT_A_ID } },
+    ]);
+  });
+
   // Characterization: no role but the two above holds the action.
   it('refuses a System Administrator', async () => {
     expect(await refusalOf(await enrol('made-up', ADMIN))).toEqual({
       status: 403,
       code: 'FORBIDDEN',
     });
+  });
+});
+
+describe('who registers a Person found during an event', () => {
+  it.each([
+    ['District Health Office Staff who are no Event Coordinator', DHO],
+    ['a System Administrator', ADMIN],
+  ])('refuses %s, and registers nobody', async (label, headers) => {
+    const fullName = `นายสมมติ ไม่มีสิทธิ์ ${label}`;
+    const person = found(fullName, { responsibleUnit: { kind: 'unassigned' } });
+
+    expect(await refusalOf(await find(person, headers))).toEqual({
+      status: 403,
+      code: 'FORBIDDEN',
+    });
+    expect(await registered(fullName)).toBe(0);
   });
 });
 

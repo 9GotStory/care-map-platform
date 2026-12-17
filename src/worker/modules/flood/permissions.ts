@@ -1,5 +1,10 @@
 import type { SignedInAccount } from '../../platform/accounts/account-repository';
-import { authorize, type ModulePermissions } from '../../platform/authorization/authorization';
+import {
+  authorize,
+  type AuthorizationDecision,
+  type ModulePermissions,
+  type ProtectedField,
+} from '../../platform/authorization/authorization';
 import {
   COORDINATOR_SET,
   isEventCoordinatorFor,
@@ -39,18 +44,18 @@ export const mayCoordinate = (account: SignedInAccount): boolean =>
   isEventCoordinatorFor(account, FLOOD_PERMISSIONS, FLOOD_ACTIONS.declareEvent);
 
 /**
- * Whether this account may add a Person found during an event (GLOSSARY: Emergency Enrollment):
- * Service Unit Staff among their own, and whoever reaches the whole district only as an Event
- * Coordinator.
+ * Whether this account may add a Person found during an event, and among whom (GLOSSARY:
+ * Emergency Enrollment): Service Unit Staff among their own, and District Health Office Staff
+ * anywhere, but only as an Event Coordinator. Someone who is both, and no coordinator, adds as
+ * the staff of their unit.
  */
-export function mayEnrolInEmergency(account: SignedInAccount): boolean {
-  const decision = authorize(account, {
-    permissions: FLOOD_PERMISSIONS,
-    action: FLOOD_ACTIONS.enrolInEmergency,
-  });
-  return (
-    decision.allowed &&
-    (decision.organizationScope.kind !== 'geographic-scope' ||
-      account.permissionSets.includes(COORDINATOR_SET))
+export function decideEmergencyEnrollment(
+  { roles, permissionSets }: SignedInAccount,
+  fields: readonly ProtectedField[] = [],
+): AuthorizationDecision {
+  const coordinates = permissionSets.includes(COORDINATOR_SET);
+  return authorize(
+    { roles: roles.filter(({ role }) => coordinates || role !== 'district_health_office_staff') },
+    { permissions: FLOOD_PERMISSIONS, action: FLOOD_ACTIONS.enrolInEmergency, fields },
   );
 }

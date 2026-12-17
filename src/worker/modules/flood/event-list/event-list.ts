@@ -1,5 +1,6 @@
 import { itemTypeKey } from '@shared/schemas/data-quality';
 import type { ProtectedField } from '../../../platform/authorization/authorization';
+import type { Refusal } from '../../../platform/http/refusal';
 import {
   batchesOf,
   byPerson,
@@ -185,6 +186,16 @@ export async function membersOf(
     homes,
   };
 }
+
+/** What it takes to say whether a Person is on the event's list, and whose they are. */
+export const LIST_FIELDS: readonly ProtectedField[] = ['identity', 'residence', 'care', 'health'];
+
+/** What a refused or unknown handle gets: nothing that says whether a Person exists. */
+export const PERSON_NOT_FOUND: Refusal = {
+  code: 'PERSON_NOT_FOUND',
+  message: 'No such Person in reach',
+  status: 404,
+};
 
 /**
  * Whether this Person is on the event's list as it stands, by the rules membersOf reads it
