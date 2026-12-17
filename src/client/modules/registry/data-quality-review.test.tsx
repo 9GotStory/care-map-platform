@@ -781,7 +781,8 @@ describe('deciding one item after another (Spec #4 stories 9–16, 43; journey 1
     await waitFor(() =>
       expect(screen.getByText('ยืนยันตามเดิมแล้ว: นางบัวเรียน สมมุติ').closest('p')).toHaveFocus(),
     );
-    expect(address()).toBe(TAB);
+    // So does the address, which a busy machine shows a moment later.
+    await waitFor(() => expect(address()).toBe(TAB));
   });
 
   it.each([['nothing'], ['only spaces']])(
