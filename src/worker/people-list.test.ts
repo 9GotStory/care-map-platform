@@ -4,6 +4,8 @@ import type { ModuleActivationStatus } from '@shared/schemas/modules';
 import { createApp, type AppDependencies } from './app';
 import { seedAccount } from './test/accounts';
 import {
+  insertPersonWithoutResidence,
+  recordResponsibleUnit,
   recordStatus,
   registeringAnyway,
   withNationalIdEntered,
@@ -417,13 +419,13 @@ describe('the order of the list (#1 story 63)', () => {
   });
 
   it('comes fifty at a time, each person once, with how many there are in all', async () => {
+    // Put in place, not registered: fifty-two registrations can outlast the test's time limit.
     for (let index = 1; index <= 52; index += 1) {
-      await register(
-        `พวงทอง สมมติคนที่${String(index).padStart(2, '0')}`,
-        { responsibleUnit: { kind: 'unit', serviceUnitId: UNIT_D_ID } },
-        DHO,
-      );
+      const personId = `page-of-${index}`;
+      await insertPersonWithoutResidence(env.DB, personId, `พวงทอง สมมติคนที่${index}`);
+      await recordResponsibleUnit(env.DB, personId, UNIT_D_ID);
     }
+    // All of unknown age, so that only what breaks the tie keeps the pages apart.
     const inAge = { unit: UNIT_D_ID, sort: 'age' };
     const first = await listOf(inAge, DHO);
     const second = await listOf({ ...inAge, page: '2' }, DHO);
