@@ -36,6 +36,7 @@ import { correctedDeath, endedByDeath } from './death-correction-repository';
 import { checklistView } from './death-correction-view';
 import { deviceEntries } from './device-repository';
 import { coResidentsOf } from './dwelling-repository';
+import { factsInEffect } from './facts-in-effect';
 import { endingOf } from './history';
 import {
   correctedAddresses,
@@ -44,6 +45,7 @@ import {
   noneFactVersions,
   primaryCaregiverVersions,
 } from './history-repository';
+import { movedOutChecklist } from './moved-out-view';
 import { ageFrom, dateOfBirthFrom } from './person-age';
 import {
   personDetails,
@@ -52,6 +54,7 @@ import {
   type PersonRow,
   type RecordedRow,
 } from './person-repository';
+import { registrationStatusVersions, statusOperationOf } from './registration-status-repository';
 import { lastConfirmed, recordsBySection, type SectionRecords } from './section-records';
 import { sectionStates } from './section-states';
 import { stampOf } from './stamp';
@@ -432,6 +435,7 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
   const transfer = await pendingTransferRequest(c.env.DB, row.personId);
   const vitalStatuses = await vitalStatusVersions(c.env.DB, row.personId);
   const vitalStatus = vitalStatuses.at(-1);
+  const registrationStatuses = (await registrationStatusVersions(c.env.DB, row.personId)).reverse();
   const canCorrectDeath = authorize(c.var.account, {
     permissions: REGISTRY_PERMISSIONS,
     action: DEATH_CORRECTION_ACTIONS.correct,
@@ -445,6 +449,7 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
       ...more.careHistory.map((entry) => entry.recordedBy),
       transfer?.recordedBy,
       vitalStatus?.recordedBy,
+      ...registrationStatuses.map((version) => version.recordedBy),
       duplicate?.openedBy,
       ...reviews.map((item) => item.openedBy),
       ...residences.map((entry) => entry.recordedBy),
@@ -453,6 +458,13 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
     ].filter((userId): userId is string => typeof userId === 'string'),
   );
   const stamp = (recorded: RecordedRow) => stampOf(recorded, names);
+  const [currentStatus, ...earlierStatuses] = registrationStatuses.map((version) => ({
+    status: version.status,
+    operation: statusOperationOf(version),
+    effectiveOn: thaiDateOf(version.effectiveFrom),
+    reason: version.reason,
+    recorded: stamp(version),
+  }));
   const dwellingHandle =
     more.dwelling && (await c.var.handles.issue('dwelling', more.dwelling.dwellingId));
   // Who else in reach lives here, to link as a Caregiver without retyping them (#16).
@@ -486,6 +498,15 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
     // Whether the page offers the Transfer request to this reader (#20); the server decides again.
     canRequestTransfer: mayRequestTransfer(c.var.account, row, transfer !== null),
     supportingUnits: supportingUnitsView(supporting, names),
+    // The operation behind the Registration Status; null while it is the one registered with (#22).
+    registrationStatusRecord: currentStatus?.operation ? currentStatus : null,
+    // Every status before it, the latest first, with the day it took effect and why (ADR-0008).
+    earlierRegistrationStatuses: earlierStatuses,
+    // What should end for someone who moved out, and has not yet (#22).
+    movedOut:
+      row.registrationStatus === 'moved_out'
+        ? { checklist: movedOutChecklist(await factsInEffect(c.env.DB, row.personId)) }
+        : null,
     // The report, confirmation or correction behind the Vital Status; null while none was made (#21).
     vitalStatusRecord:
       vitalStatus && vitalStatus.operation !== null
@@ -559,8 +580,10 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
       devicesView(devices, noDevice, names),
       records,
       reviews,
-      // Nothing is left to complete about someone who died (#21).
-      row.vitalStatus === 'deceased' ? [] : await sectionsToComplete(c.env.DB, row.personId),
+      // Nothing is left to complete about someone who died (#21) or is not Active (#22).
+      row.vitalStatus === 'deceased' || row.registrationStatus !== 'active'
+        ? []
+        : await sectionsToComplete(c.env.DB, row.personId),
     ),
   };
 }

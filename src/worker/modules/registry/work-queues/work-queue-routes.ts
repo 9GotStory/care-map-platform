@@ -11,6 +11,7 @@ import { checkedBody, checkedQuery, refuse } from '../../../platform/http/refusa
 import { commitChange, type ExpectedRefusal } from '../../../platform/transactions';
 import { duplicateRoutes } from '../duplicates/duplicate-routes';
 import { exists, SERVICE_UNIT_NOT_FOUND } from '../master-data/master-data-repository';
+import { DECEASED_MEANWHILE, NOT_ACTIVE_MEANWHILE } from '../people/person-operation';
 import { QUEUE_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
 import { countOpenItems } from '../work-items/data-quality-list';
 import {
@@ -180,6 +181,8 @@ export const workQueueRoutes = new Hono<AppEnv>()
             version,
             serviceUnitId,
             reason,
+            effectiveFrom: recorded.at,
+            source: 'unit_assignment',
             ...recorded,
           }),
         ],
@@ -195,7 +198,7 @@ export const workQueueRoutes = new Hono<AppEnv>()
         // The decision is traced with its reason (Spec #4 story 120); never the values before or after.
         entry: { ...ACTION.assignUnit, outcome: 'granted', targetReference: personId, reason },
         // Two decisions at once both write the next version; the database keeps the first.
-        refusals: [CHANGED_MEANWHILE],
+        refusals: [CHANGED_MEANWHILE, DECEASED_MEANWHILE, NOT_ACTIVE_MEANWHILE],
       });
       return c.json({ assigned: true as const });
     },

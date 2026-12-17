@@ -32,8 +32,8 @@ export async function recordMembership(
 
 /**
  * Appends the next Vital Status or Registration Status version for the Person of
- * this name, as recording a death or ending a registration will. Test arrangement
- * only: the registry has no command for either yet. Synthetic Data only (ADR-0018).
+ * this name, whatever the one before it was. Test arrangement only, for tests of what
+ * follows from a status: the operations themselves are #21's and #22's. Synthetic Data only (ADR-0018).
  */
 export async function recordStatus(
   db: D1Database,

@@ -85,6 +85,26 @@ export const DEATH_CORRECTION_ACTIONS = {
   restoreSupportingUnit: 'supporting-unit.restore',
 } as const;
 
+/**
+ * Recording that a Person moved out, and ending what should end on leaving, item by item (#22; #1
+ * story 115), by the Primary Responsible Unit or the District Health Office.
+ */
+export const MOVED_OUT_ACTIONS = {
+  record: 'registration-status.record-moved-out',
+  endResidence: 'residence.end',
+  endMembership: 'membership.end',
+  endResponsibleUnit: 'responsible-unit.end',
+  endSupportingUnit: 'supporting-unit.end',
+} as const;
+
+/**
+ * Making a Person Active again (#22; #1 story 116), by whoever reaches them: the Primary
+ * Responsible Unit while there is one, or the District Health Office.
+ */
+export const RETURN_ACTIONS = {
+  returnToActive: 'registration-status.return-to-active',
+} as const;
+
 const PERSON_WORK = [
   ...Object.values(PERSON_ACTIONS),
   ...Object.values(DWELLING_ACTIONS),
@@ -93,6 +113,8 @@ const PERSON_WORK = [
   ...Object.values(DEVICE_ACTIONS),
   ...Object.values(CONTACT_NUMBER_ACTIONS),
   ...Object.values(DEATH_ACTIONS),
+  ...Object.values(MOVED_OUT_ACTIONS),
+  ...Object.values(RETURN_ACTIONS),
 ];
 
 /**
@@ -107,9 +129,31 @@ export const QUEUE_ACTIONS = {
   markNotSame: 'queue.mark-not-same',
 } as const;
 
+/**
+ * Setting a Person Inactive (#22; Spec #4 decision 4): District Health Office Staff, who decide
+ * a Registration Review.
+ */
+export const INACTIVE_ACTIONS = { set: 'registration-status.set-inactive' } as const;
+
+/**
+ * Marking a record Registered in Error and reversing it (#22; #1 stories 22, 117): District Health
+ * Office Staff who also hold the Registry Steward permission set, which the routes ask for.
+ */
+export const REGISTERED_IN_ERROR_ACTIONS = {
+  preview: 'registration-status.preview-registered-in-error',
+  mark: 'registration-status.mark-registered-in-error',
+  previewReversal: 'registration-status.preview-registered-in-error-reversal',
+  reverse: 'registration-status.reverse-registered-in-error',
+} as const;
+
 const UNIT_WORK = Object.values(TRANSFER_ACTIONS);
 
-const OFFICE_WORK = [...Object.values(QUEUE_ACTIONS), ...Object.values(DEATH_CORRECTION_ACTIONS)];
+const OFFICE_WORK = [
+  ...Object.values(QUEUE_ACTIONS),
+  ...Object.values(DEATH_CORRECTION_ACTIONS),
+  ...Object.values(INACTIVE_ACTIONS),
+  ...Object.values(REGISTERED_IN_ERROR_ACTIONS),
+];
 
 export const REGISTRY_PERMISSIONS: ModulePermissions = {
   namespace: 'registry',

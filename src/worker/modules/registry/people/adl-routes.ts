@@ -1,30 +1,27 @@
 import { zValidator } from '@hono/zod-validator';
 import { Hono } from 'hono';
-import { ADL_CRITERIA_BY_VERSION } from '@shared/modules/adl-criteria';
-import {
-  ADL_ASSESSMENT_MARKED_IN_ERROR,
-  ADL_ASSESSMENT_RECORDED,
-  REGISTRY_MODULE,
-} from '@shared/modules/registry';
+import { ADL_ASSESSMENT_MARKED_IN_ERROR, REGISTRY_MODULE } from '@shared/modules/registry';
 import { markAdlInErrorSchema, recordAdlAssessmentSchema } from '@shared/schemas/adl';
 import type { AuditedAction } from '../../../platform/audit/audit-log';
 import { requirePermission } from '../../../platform/authorization/require-permission';
 import type { AppEnv } from '../../../platform/http/app-env';
 import { checkedBody, refuse } from '../../../platform/http/refusal';
 import { commitChange } from '../../../platform/transactions';
-import { todayInThailand } from '../../../platform/thai-calendar';
 import { ADL_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
 import { adlStateOf, mayMarkInError, membershipChanges } from './adl';
+import { assessmentToRecord } from './adl-recording';
 import {
-  assessmentCount,
   assessmentHistory,
-  assessmentStatement,
-  currentAssessment,
   errorStatement,
   membershipStatement,
   membershipVersions,
 } from './adl-repository';
-import { DECEASED_MEANWHILE, livingPersonOf } from './person-operation';
+import {
+  activePersonOf,
+  DECEASED_MEANWHILE,
+  NOT_ACTIVE_MEANWHILE,
+  REGISTERED_IN_ERROR,
+} from './person-operation';
 import { membershipEvents } from './membership-events';
 import { findPerson } from './person-repository';
 
@@ -57,30 +54,15 @@ export const adlRoutes = new Hono<AppEnv>()
     checkedBody(recordAdlAssessmentSchema, ACTION.record),
     zValidator('json', recordAdlAssessmentSchema),
     async (c) => {
-      const person = await livingPersonOf(c);
+      const person = await activePersonOf(c);
       if ('refusal' in person) return refuse(c, ACTION.record, person.refusal);
       const { row } = person;
       const input = c.req.valid('json');
       const now = c.var.now();
-      if (input.carriedOutOn > todayInThailand(now)) {
-        return refuse(c, ACTION.record, {
-          code: 'FUTURE_DATE',
-          message: 'Nothing is recorded as happening after today',
-          status: 422,
-        });
-      }
-      if (ADL_CRITERIA_BY_VERSION[input.criteriaVersion] === undefined) {
-        return refuse(c, ACTION.record, {
-          code: 'CRITERIA_VERSION_UNKNOWN',
-          message: 'The registry holds no Assessment Criteria of this version',
-          status: 422,
-        });
-      }
+      const recording = await assessmentToRecord(c, row.personId, input);
+      if ('refusal' in recording) return refuse(c, ACTION.record, recording.refusal);
+      const { assessmentId, isCurrent } = recording;
       const recorded = { at: new Date(now).toISOString(), by: c.var.account.userId };
-      const assessmentId = c.var.newId();
-      const before = await currentAssessment(c.env.DB, row.personId);
-      // The new assessment is current unless one already counting was carried out later.
-      const isCurrent = before === null || input.carriedOutOn >= before.carriedOutOn;
       const changes = isCurrent
         ? membershipChanges(
             await membershipVersions(c.env.DB, row.personId),
@@ -90,33 +72,15 @@ export const adlRoutes = new Hono<AppEnv>()
         : [];
       await commitChange(c.env.DB, {
         changes: [
-          assessmentStatement(c.env.DB, {
-            ...input,
-            assessmentId,
-            personId: row.personId,
-            assessor:
-              input.assessor.kind === 'account'
-                ? { kind: 'account', userId: recorded.by }
-                : { kind: 'named', name: input.assessor.name },
-            recordedAt: recorded.at,
-            recordedBy: recorded.by,
-          }),
+          recording.statement,
           ...changes.map((change) =>
             membershipStatement(c.env.DB, row.personId, assessmentId, change, recorded),
           ),
         ],
-        events: [
-          c.var.outbox.event({
-            ...ADL_ASSESSMENT_RECORDED,
-            aggregateId: row.personId,
-            aggregateVersion: (await assessmentCount(c.env.DB, row.personId)) + 1,
-            payload: {},
-          }),
-          ...membershipEvents(c.var.outbox, row.personId, changes),
-        ],
+        events: [recording.event, ...membershipEvents(c.var.outbox, row.personId, changes)],
         audit: c.var.audit,
         entry: { ...ACTION.record, outcome: 'granted', targetReference: row.personId },
-        refusals: [DECEASED_MEANWHILE],
+        refusals: [DECEASED_MEANWHILE, NOT_ACTIVE_MEANWHILE],
       });
       return c.json({ recorded: true as const }, 201);
     },
@@ -132,6 +96,10 @@ export const adlRoutes = new Hono<AppEnv>()
       const personId = await c.var.handles.resolve('person', c.req.param('handle') ?? '');
       const row = personId ? await findPerson(c.env.DB, personId, c.var.organizationScope) : null;
       if (!row) return refuse(c, ACTION.markInError, { ...PERSON_NOT_FOUND, target: personId });
+      // Its memberships could only end, and a reversal begins none again: it is reversed first (#22).
+      if (row.registrationStatus === 'registered_in_error') {
+        return refuse(c, ACTION.markInError, { ...REGISTERED_IN_ERROR, target: row.personId });
+      }
       const assessmentId = await c.var.handles.resolve('adl-assessment', c.req.param('assessment'));
       const history = await assessmentHistory(c.env.DB, row.personId);
       const marked = history.find((entry) => entry.assessmentId === assessmentId);
@@ -177,7 +145,9 @@ export const adlRoutes = new Hono<AppEnv>()
               await membershipVersions(c.env.DB, row.personId),
               adlStateOf(next),
               marked.carriedOutOn,
-            );
+            )
+              // Nor does any begin for someone who is not Active (#22).
+              .filter(({ state }) => state === 'ended' || row.registrationStatus === 'active');
       await commitChange(c.env.DB, {
         changes: [
           errorStatement(c.env.DB, marked.assessmentId, reason, recorded),
@@ -210,6 +180,7 @@ export const adlRoutes = new Hono<AppEnv>()
         // Two marks at once: the second finds the first already written.
         refusals: [
           DECEASED_MEANWHILE,
+          NOT_ACTIVE_MEANWHILE,
           {
             matches: /UNIQUE constraint failed: registry_adl_assessment_error\./,
             ...ALREADY_IN_ERROR,

@@ -102,7 +102,7 @@ export async function queueStandingOf(
   return row && { inQueue: row.inQueue === 1, careVersion: row.careVersion };
 }
 
-/** The next Care Responsibility version: the unit assigned, from now, and why. */
+/** The next Care Responsibility version: the unit assigned, from when, why, and by which operation. */
 export function assignmentStatement(
   db: D1Database,
   assignment: {
@@ -110,18 +110,20 @@ export function assignmentStatement(
     version: number;
     serviceUnitId: string;
     reason: string;
+    effectiveFrom: string;
+    source: 'unit_assignment' | 'return_to_active';
     at: string;
     by: string;
   },
 ): D1PreparedStatement {
-  const { personId, version, serviceUnitId, reason, at, by } = assignment;
+  const { personId, version, serviceUnitId, reason, effectiveFrom, source, at, by } = assignment;
   return db
     .prepare(
       `INSERT INTO registry_care_responsibility_version (person_id, version,
          primary_service_unit_id, effective_from, recorded_at, recorded_by, source, reason)
-       VALUES (?, ?, ?, ?, ?, ?, 'unit_assignment', ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .bind(personId, version, serviceUnitId, at, at, by, reason);
+    .bind(personId, version, serviceUnitId, effectiveFrom, at, by, source, reason);
 }
 
 /** How many Persons are Unassigned now. */

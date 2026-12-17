@@ -33,8 +33,9 @@ import {
 } from './death-correction-repository';
 import { checklistView } from './death-correction-view';
 import {
+  activePersonOf,
   DECEASED_MEANWHILE,
-  livingPersonOf,
+  NOT_ACTIVE_MEANWHILE,
   personOf,
   recordedBy,
   registryAction,
@@ -77,7 +78,7 @@ async function restoreItem(
     reason: string | null,
   ) => Restoration | null,
 ) {
-  const person = await livingPersonOf(c);
+  const person = await activePersonOf(c);
   if ('refusal' in person) return refuse(c, audited, person.refusal);
   const { personId } = person.row;
   const corrected = correctedDeath(await vitalStatusVersions(c.env.DB, personId));
@@ -95,7 +96,7 @@ async function restoreItem(
     events: [c.var.outbox.event({ payload: {}, ...restoration.event, aggregateId: personId })],
     audit: c.var.audit,
     entry: { ...audited, outcome: 'granted', targetReference: personId },
-    refusals: [DECEASED_MEANWHILE, SETTLED_MEANWHILE],
+    refusals: [DECEASED_MEANWHILE, NOT_ACTIVE_MEANWHILE, SETTLED_MEANWHILE],
   });
   return c.json({ restored: true as const }, 201);
 }

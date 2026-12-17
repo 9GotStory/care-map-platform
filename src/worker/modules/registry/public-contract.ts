@@ -324,7 +324,7 @@ export interface MembershipRequested {
  * - registerInEmergency: INVALID_CONTRACT_QUERY without an event; what the registry's own form refuses, such as SERVICE_UNIT_NOT_FOUND.
  * - endTemporaryReason: TEMPORARY_REASON_NOT_FOUND, also for another Module's; ALREADY_ENDED;
  *   REASON_REQUIRED.
- * - requestMembership: PERSON_DECEASED; CHANGED_MEANWHILE, to ask again.
+ * - requestMembership: PERSON_DECEASED; PERSON_NOT_ACTIVE; CHANGED_MEANWHILE, to ask again.
  */
 export interface RegistryContract {
   /** Subdistrict names: registry master data, which says nothing of any Person (#41). */

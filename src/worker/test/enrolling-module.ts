@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { REGISTRATION_STATUS_CHANGED } from '@shared/modules/registry';
 import { requirePermission } from '../platform/authorization/require-permission';
 import type { ModulePermissions } from '../platform/authorization/authorization';
 import { errorBody, type AppEnv } from '../platform/http/app-env';
@@ -8,7 +9,8 @@ import { exampleModule } from './example-module';
 
 /**
  * A test-only Module that enrolls Persons in a table of its own (OI-40; #21), as a Feature
- * Module does, and ends their enrollment when the Lifecycle Coordinator tells it to.
+ * Module does, and ends their enrollment when the Lifecycle Coordinator tells it to, or when
+ * the registry's Domain Event says they are no longer Active (#22).
  */
 export function enrollingModule(
   moduleId: string,
@@ -31,6 +33,13 @@ export function enrollingModule(
   const reach = requirePermission(permissions, 'enroll', { moduleId, action: 'enroll' }, [
     'identity',
   ]);
+  /** Ends those made by the moment of what ends them: one made since is a decision of its own. */
+  const endEnrollments = (db: D1Database, personId: string, by: string) =>
+    db
+      .prepare(
+        `UPDATE ${table} SET ended = 1 WHERE person_id = ? AND ended = 0 AND enrolled_at <= ?`,
+      )
+      .bind(personId, by);
   return {
     ...exampleModule,
     moduleId,
@@ -39,17 +48,23 @@ export function enrollingModule(
     permissions,
     processingDeclaration: { ...exampleModule.processingDeclaration, requiredData: ['ชื่อสมมติ'] },
     openEvents: undefined,
+    eventSubscriptions: [
+      {
+        eventType: REGISTRATION_STATUS_CHANGED.eventType,
+        // A return to Active reopens nothing: enrolling again is a decision of its own.
+        handle: async ({ aggregateId, payload, occurredAt }, { db }) =>
+          payload.registrationStatus === 'active'
+            ? []
+            : [endEnrollments(db, aggregateId, occurredAt)],
+      },
+    ],
     lifecycleHandlers: handles
       ? [
           {
             command: 'end-active-enrollments',
-            handle: async ({ personId }, { db }) => {
+            handle: async ({ personId, issuedAt }, { db }) => {
               if (failing()) throw Object.assign(new Error('broken'), { code: 'ENROLLING_BROKEN' });
-              return [
-                db
-                  .prepare(`UPDATE ${table} SET ended = 1 WHERE person_id = ? AND ended = 0`)
-                  .bind(personId),
-              ];
+              return [endEnrollments(db, personId, issuedAt)];
             },
           },
         ]
@@ -65,8 +80,10 @@ export function enrollingModule(
         if (state.vitalStatus === 'deceased') {
           return c.json(errorBody('PERSON_DECEASED', 'The Person is Deceased'), 409);
         }
-        await c.env.DB.prepare(`INSERT INTO ${table} (person_id, ended) VALUES (?, 0)`)
-          .bind(state.personId)
+        await c.env.DB.prepare(
+          `INSERT INTO ${table} (person_id, ended, enrolled_at) VALUES (?, 0, ?)`,
+        )
+          .bind(state.personId, new Date(c.var.now()).toISOString())
           .run();
         return c.json({ enrolled: true }, 201);
       })
@@ -88,6 +105,6 @@ export function enrollingModule(
 export const createEnrollmentTable = (db: D1Database, moduleId: string) =>
   db
     .prepare(
-      `CREATE TABLE ${moduleId}_enrollment (person_id TEXT NOT NULL, ended INTEGER NOT NULL)`,
+      `CREATE TABLE ${moduleId}_enrollment (person_id TEXT NOT NULL, ended INTEGER NOT NULL, enrolled_at TEXT NOT NULL)`,
     )
     .run();
