@@ -1,5 +1,6 @@
 import type { RegistrationStatus } from '@shared/schemas/person';
 import type { ExpectedRefusal } from '../../../platform/transactions';
+import { idsLeadingTo } from '../aliases/alias-repository';
 import { latest, type RecordedRow } from './person-repository';
 
 /** The operations that change a Registration Status after registration, kept as its source. */
@@ -11,6 +12,10 @@ export const STATUS_OPERATIONS = [
   'error_reversal',
 ] as const;
 export type StatusOperation = (typeof STATUS_OPERATIONS)[number];
+
+/** The operation a version came from; null for the one a registration began with. */
+export const statusOperationOf = ({ source }: { source: string }): StatusOperation | null =>
+  STATUS_OPERATIONS.find((operation) => operation === source) ?? null;
 
 /** A version of a Person's Registration Status, as recorded. */
 export interface RegistrationStatusVersion extends RecordedRow {
@@ -88,24 +93,33 @@ export const stillHasStatusStatement = (
     [personId, status],
   );
 
-/** The tables that say where a Person lives, who is responsible and what explains the registration. */
-const CONDITION_TABLES = [
-  'registry_residence_version',
-  'registry_residence_end',
-  'registry_care_responsibility_version',
-  'registry_vulnerability_membership_version',
-  'registry_adl_assessment',
-  'registry_temporary_reason',
-  'registry_temporary_reason_end',
-];
+/** How many rows about the Person `?1` a table holds. */
+const rowsOf = (table: string) => `(SELECT COUNT(*) FROM ${table} WHERE person_id = ?1)`;
+
+/** The same of a table whose rows end or mark a row of another, which names the Person. */
+const rowsThrough = (table: string, marked: string, key: string) =>
+  `(SELECT COUNT(*) FROM ${table} x JOIN ${marked} y ON y.${key} = x.${key} WHERE y.person_id = ?1)`;
+
+/** The same under every ID that leads to the Person: where a temporary reason may be recorded. */
+const rowsOfEveryId = (table: string) =>
+  `(SELECT COUNT(*) FROM ${table} WHERE person_id IN ${idsLeadingTo('person', '?1')})`;
 
 /**
- * How many rows each of them holds for the Person `?1`. Every one is append-only, so the same
- * counts mean that nothing a registration depends on has changed.
+ * How many rows say where the Person `?1` lives, who cares for them and what explains the
+ * registration. Every table is append-only, so the same counts mean that none of it has changed.
  */
-const CONDITIONS = CONDITION_TABLES.map(
-  (table) => `(SELECT COUNT(*) FROM ${table} WHERE person_id = ?1)`,
-).join(` || '/' || `);
+const CONDITIONS = [
+  rowsOf('registry_residence_version'),
+  rowsOf('registry_residence_end'),
+  rowsOf('registry_care_responsibility_version'),
+  rowsOf('registry_supporting_care_unit'),
+  rowsThrough('registry_supporting_care_unit_end', 'registry_supporting_care_unit', 'entry_id'),
+  rowsOf('registry_vulnerability_membership_version'),
+  rowsOf('registry_adl_assessment'),
+  rowsThrough('registry_adl_assessment_error', 'registry_adl_assessment', 'assessment_id'),
+  rowsOfEveryId('registry_temporary_reason'),
+  rowsOfEveryId('registry_temporary_reason_end'),
+].join(` || '/' || `);
 
 /** What a change of status is decided on, read before it is decided. */
 export async function conditionsSeen(db: D1Database, personId: string): Promise<string> {

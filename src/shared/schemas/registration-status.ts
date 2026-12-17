@@ -12,7 +12,6 @@ const statusReasonSchema = z.string().max(REASON_MAX_LENGTH);
 export const movedOutSchema = z
   .object({ movedOutOn: calendarDateSchema, reason: statusReasonSchema })
   .strict();
-export type MovedOut = z.infer<typeof movedOutSchema>;
 
 /** Ending something there is only one of: the checklist says what, so nothing else is stated. */
 export const endOneSchema = z.object({}).strict();
@@ -50,7 +49,6 @@ export type ReturnToActive = z.infer<typeof returnToActiveSchema>;
 export const setInactiveSchema = z
   .object({ inactiveFrom: calendarDateSchema, reason: statusReasonSchema })
   .strict();
-export type SetInactive = z.infer<typeof setInactiveSchema>;
 
 /**
  * Marking a record Registered in Error, or reversing that (#1 story 117): why, and the

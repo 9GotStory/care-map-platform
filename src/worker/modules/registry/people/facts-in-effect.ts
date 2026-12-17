@@ -164,3 +164,7 @@ export const endSupportingUnitStatement = (
          recorded_by, ended_by_death) VALUES (?, ?, ?, ?, ?)`,
     )
     .bind(entryId, endTimeOf(end, effectiveFrom), end.recordedAt, end.recordedBy, end.deathVersion);
+
+/** How the database refuses an end that someone else wrote first, as the source of a pattern. */
+export const ALREADY_ENDED_THERE =
+  'UNIQUE constraint failed: registry_(vulnerability_membership_version|residence_end|care_responsibility_version|supporting_care_unit_end)\\.';

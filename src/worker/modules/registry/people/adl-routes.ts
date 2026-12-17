@@ -96,7 +96,7 @@ export const adlRoutes = new Hono<AppEnv>()
       const personId = await c.var.handles.resolve('person', c.req.param('handle') ?? '');
       const row = personId ? await findPerson(c.env.DB, personId, c.var.organizationScope) : null;
       if (!row) return refuse(c, ACTION.markInError, { ...PERSON_NOT_FOUND, target: personId });
-      // The status it is reversed to is the one it was marked from, memberships included (#22).
+      // Its memberships could only end, and a reversal begins none again: it is reversed first (#22).
       if (row.registrationStatus === 'registered_in_error') {
         return refuse(c, ACTION.markInError, { ...REGISTERED_IN_ERROR, target: row.personId });
       }

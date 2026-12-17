@@ -33,8 +33,13 @@ export function enrollingModule(
   const reach = requirePermission(permissions, 'enroll', { moduleId, action: 'enroll' }, [
     'identity',
   ]);
-  const endEnrollment = (db: D1Database, personId: string) =>
-    db.prepare(`UPDATE ${table} SET ended = 1 WHERE person_id = ? AND ended = 0`).bind(personId);
+  /** Ends those made by the moment of what ends them: one made since is a decision of its own. */
+  const endEnrollments = (db: D1Database, personId: string, by: string) =>
+    db
+      .prepare(
+        `UPDATE ${table} SET ended = 1 WHERE person_id = ? AND ended = 0 AND enrolled_at <= ?`,
+      )
+      .bind(personId, by);
   return {
     ...exampleModule,
     moduleId,
@@ -47,17 +52,19 @@ export function enrollingModule(
       {
         eventType: REGISTRATION_STATUS_CHANGED.eventType,
         // A return to Active reopens nothing: enrolling again is a decision of its own.
-        handle: async ({ aggregateId, payload }, { db }) =>
-          payload.registrationStatus === 'active' ? [] : [endEnrollment(db, aggregateId)],
+        handle: async ({ aggregateId, payload, occurredAt }, { db }) =>
+          payload.registrationStatus === 'active'
+            ? []
+            : [endEnrollments(db, aggregateId, occurredAt)],
       },
     ],
     lifecycleHandlers: handles
       ? [
           {
             command: 'end-active-enrollments',
-            handle: async ({ personId }, { db }) => {
+            handle: async ({ personId, issuedAt }, { db }) => {
               if (failing()) throw Object.assign(new Error('broken'), { code: 'ENROLLING_BROKEN' });
-              return [endEnrollment(db, personId)];
+              return [endEnrollments(db, personId, issuedAt)];
             },
           },
         ]
@@ -73,8 +80,10 @@ export function enrollingModule(
         if (state.vitalStatus === 'deceased') {
           return c.json(errorBody('PERSON_DECEASED', 'The Person is Deceased'), 409);
         }
-        await c.env.DB.prepare(`INSERT INTO ${table} (person_id, ended) VALUES (?, 0)`)
-          .bind(state.personId)
+        await c.env.DB.prepare(
+          `INSERT INTO ${table} (person_id, ended, enrolled_at) VALUES (?, 0, ?)`,
+        )
+          .bind(state.personId, new Date(c.var.now()).toISOString())
           .run();
         return c.json({ enrolled: true }, 201);
       })
@@ -96,6 +105,6 @@ export function enrollingModule(
 export const createEnrollmentTable = (db: D1Database, moduleId: string) =>
   db
     .prepare(
-      `CREATE TABLE ${moduleId}_enrollment (person_id TEXT NOT NULL, ended INTEGER NOT NULL)`,
+      `CREATE TABLE ${moduleId}_enrollment (person_id TEXT NOT NULL, ended INTEGER NOT NULL, enrolled_at TEXT NOT NULL)`,
     )
     .run();

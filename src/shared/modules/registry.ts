@@ -186,8 +186,9 @@ export const SUPPORTING_CARE_UNIT_RESTORED = {
 /**
  * The Domain Event written with every change of Registration Status after registration (#22;
  * ADR-0008): the Person ID as the aggregate, the status version it writes as the version, and the
- * new status as its only payload; never the reason (BEH-063). A Module ends its active
- * enrollments for a Person who is no longer Active, and reopens none when they are again.
+ * new status as its only payload; never the reason (BEH-063). A Module ends the enrollments a
+ * Person no longer Active had by the time it occurred, for it may be delivered after they
+ * returned and were enrolled again (BEH-013); it reopens none when they are Active again.
  */
 export const REGISTRATION_STATUS_CHANGED = {
   eventType: 'registry.registration-status-changed',

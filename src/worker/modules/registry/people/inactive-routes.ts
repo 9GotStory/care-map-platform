@@ -15,6 +15,7 @@ import {
   conditionsUnchangedStatement,
   REGISTRATION_STATUS_CHANGED_MEANWHILE,
 } from './registration-status-repository';
+import { temporaryReasonsOf } from './temporary-reason-repository';
 
 const SET_INACTIVE = registryAction(INACTIVE_ACTIONS.set);
 
@@ -24,6 +25,21 @@ const MEMBERSHIP_IN_EFFECT = {
   message: 'A Vulnerability Membership is in effect',
   status: 409,
   auditedAs: STATUS_FORBIDS,
+} as const;
+
+/** A temporary reason is a reason to stay Active until the Module that gave it ends it (#114). */
+const TEMPORARY_REASON_STANDS = {
+  code: 'TEMPORARY_REASON_STANDS',
+  message: 'A temporary reason for being in the registry still stands',
+  status: 409,
+  auditedAs: STATUS_FORBIDS,
+} as const;
+
+/** Nobody was Inactive on a day a membership explained them. */
+const BEFORE_MEMBERSHIP_ENDED = {
+  code: 'BEFORE_MEMBERSHIP_ENDED',
+  message: 'Inactive is dated on or after the day the last Vulnerability Membership ended',
+  status: 422,
 } as const;
 
 /**
@@ -47,7 +63,13 @@ export const inactiveRoutes = new Hono<AppEnv>().post(
     if (memberships.current.length > 0) {
       return refuse(c, SET_INACTIVE, { ...MEMBERSHIP_IN_EFFECT, target: personId });
     }
+    if ((await temporaryReasonsOf(c.env.DB, personId)).some(({ ended }) => !ended)) {
+      return refuse(c, SET_INACTIVE, { ...TEMPORARY_REASON_STANDS, target: personId });
+    }
     const { inactiveFrom, reason } = c.req.valid('json');
+    if (memberships.earlier.some(({ to }) => inactiveFrom < to)) {
+      return refuse(c, SET_INACTIVE, { ...BEFORE_MEMBERSHIP_ENDED, target: personId });
+    }
     const change = await statusChangeOf(c, personId, {
       from: 'active',
       status: 'inactive',

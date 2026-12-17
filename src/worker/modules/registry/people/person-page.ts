@@ -54,7 +54,7 @@ import {
   type PersonRow,
   type RecordedRow,
 } from './person-repository';
-import { registrationStatusVersions, STATUS_OPERATIONS } from './registration-status-repository';
+import { registrationStatusVersions, statusOperationOf } from './registration-status-repository';
 import { lastConfirmed, recordsBySection, type SectionRecords } from './section-records';
 import { sectionStates } from './section-states';
 import { stampOf } from './stamp';
@@ -435,9 +435,7 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
   const transfer = await pendingTransferRequest(c.env.DB, row.personId);
   const vitalStatuses = await vitalStatusVersions(c.env.DB, row.personId);
   const vitalStatus = vitalStatuses.at(-1);
-  const registrationStatus = (await registrationStatusVersions(c.env.DB, row.personId)).at(-1);
-  // What began it at registration is no operation of its own: nothing is said of how it came to be.
-  const statusOperation = STATUS_OPERATIONS.find((name) => name === registrationStatus?.source);
+  const registrationStatuses = (await registrationStatusVersions(c.env.DB, row.personId)).reverse();
   const canCorrectDeath = authorize(c.var.account, {
     permissions: REGISTRY_PERMISSIONS,
     action: DEATH_CORRECTION_ACTIONS.correct,
@@ -451,7 +449,7 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
       ...more.careHistory.map((entry) => entry.recordedBy),
       transfer?.recordedBy,
       vitalStatus?.recordedBy,
-      registrationStatus?.recordedBy,
+      ...registrationStatuses.map((version) => version.recordedBy),
       duplicate?.openedBy,
       ...reviews.map((item) => item.openedBy),
       ...residences.map((entry) => entry.recordedBy),
@@ -460,6 +458,13 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
     ].filter((userId): userId is string => typeof userId === 'string'),
   );
   const stamp = (recorded: RecordedRow) => stampOf(recorded, names);
+  const [currentStatus, ...earlierStatuses] = registrationStatuses.map((version) => ({
+    status: version.status,
+    operation: statusOperationOf(version),
+    effectiveOn: thaiDateOf(version.effectiveFrom),
+    reason: version.reason,
+    recorded: stamp(version),
+  }));
   const dwellingHandle =
     more.dwelling && (await c.var.handles.issue('dwelling', more.dwelling.dwellingId));
   // Who else in reach lives here, to link as a Caregiver without retyping them (#16).
@@ -494,15 +499,9 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
     canRequestTransfer: mayRequestTransfer(c.var.account, row, transfer !== null),
     supportingUnits: supportingUnitsView(supporting, names),
     // The operation behind the Registration Status; null while it is the one registered with (#22).
-    registrationStatusRecord:
-      registrationStatus && statusOperation
-        ? {
-            operation: statusOperation,
-            effectiveOn: thaiDateOf(registrationStatus.effectiveFrom),
-            reason: registrationStatus.reason,
-            recorded: stamp(registrationStatus),
-          }
-        : null,
+    registrationStatusRecord: currentStatus?.operation ? currentStatus : null,
+    // Every status before it, the latest first, with the day it took effect and why (ADR-0008).
+    earlierRegistrationStatuses: earlierStatuses,
     // What should end for someone who moved out, and has not yet (#22).
     movedOut:
       row.registrationStatus === 'moved_out'

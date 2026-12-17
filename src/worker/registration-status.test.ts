@@ -131,6 +131,7 @@ interface ChecklistItem {
 interface PersonPage {
   registrationStatus: string;
   registrationStatusRecord: unknown;
+  earlierRegistrationStatuses: unknown[];
   movedOut: { checklist: ChecklistItem[] } | null;
   vitalStatus: string;
   responsibleUnit: { kind: string; serviceUnitId?: string };
@@ -696,6 +697,22 @@ describe('Return to Active (#1 story 116; ADR-0008)', () => {
     expect(await refusalOf(response)).toEqual([409, 'REGISTRATION_STATUS_CHANGED']);
     expect((await pageOf(handle)).registrationStatus).toBe('moved_out');
   });
+
+  it('is refused when the assessment that explains it is marked in error as it is saved', async () => {
+    const { handle, by } = await left('นางสมมติ ผลประเมินถูกยกเลิก', ['membership']);
+    const office = await handleFor('นางสมมติ ผลประเมินถูกยกเลิก', DHO);
+    const [latest] = (await pageOf(office, DHO)).adlHistory;
+    const markInError = () =>
+      post(person(office, `/adl-assessments/${latest?.handle}/error`), DHO, {
+        reason: 'กรอกคะแนนผิดคน',
+      });
+
+    const response = await giveBack(handle, by, {}, overtakenBy(markInError));
+
+    expect(await refusalOf(response)).toEqual([409, 'REGISTRATION_STATUS_CHANGED']);
+    expect((await pageOf(handle)).memberships.current).toEqual([]);
+    expect(await refusalOf(await giveBack(handle, by))).toEqual([422, 'NO_REGISTRY_REASON']);
+  });
 });
 
 describe('Set Inactive (Spec #1; GLOSSARY)', () => {
@@ -748,6 +765,16 @@ describe('Set Inactive (Spec #1; GLOSSARY)', () => {
       overtakenBy(() => post(person(handle, '/adl-assessments'), DHO, ASSESSED(8))),
     );
     expect(await refusalOf(response)).toEqual([409, 'REGISTRATION_STATUS_CHANGED']);
+    expect((await pageOf(handle, DHO)).registrationStatus).toBe('active');
+  });
+
+  it('is never dated while a membership was still in effect', async () => {
+    const handle = await unexplained('นางสมมติ ย้อนวันไม่ใช้งาน');
+
+    // Bed-bound until the assessment of today: not Inactive the day before.
+    const response = await setInactive(handle, DHO, { inactiveFrom: YESTERDAY });
+
+    expect(await refusalOf(response)).toEqual([422, 'BEFORE_MEMBERSHIP_ENDED']);
     expect((await pageOf(handle, DHO)).registrationStatus).toBe('active');
   });
 
@@ -871,7 +898,21 @@ describe('Registered in Error and its reversal (#1 stories 22, 117)', () => {
 
     expect((await confirm(handle, REVERSAL)).status).toBe(201);
 
-    expect((await pageOf(handle, STEWARD)).registrationStatus).toBe('moved_out');
+    expect(await pageOf(handle, STEWARD)).toMatchObject({
+      registrationStatus: 'moved_out',
+      // The day they left and why stay readable behind the reversal (ADR-0008).
+      earlierRegistrationStatuses: [
+        { status: 'registered_in_error', operation: 'registered_in_error', effectiveOn: TODAY },
+        {
+          status: 'moved_out',
+          operation: 'moved_out',
+          effectiveOn: YESTERDAY,
+          reason: 'ไปอยู่กับลูกต่างอำเภอ',
+          recorded: { by: 'เจ้าหน้าที่ status-unit-a' },
+        },
+        { status: 'active', operation: null, reason: null },
+      ],
+    });
     await post(person(unit, '/moved-out/residence'), UNIT_A, {});
     expect((await pageOf(handle, STEWARD)).residenceHistory.earlier).toMatchObject([
       { to: YESTERDAY },
@@ -1027,6 +1068,27 @@ describe('someone no longer Active leaves the lists and stays findable (#1 story
     expect(await enrollmentsOf(handle)).toEqual(['active']);
     await tick();
     expect(await enrollmentsOf(handle)).toEqual(['ended']);
+  });
+
+  it('ends no enrollment made after they returned, when the event is delivered late (BEH-013)', async () => {
+    const fullName = 'นางสมมติ เหตุการณ์มาช้า';
+    const unit = await register(fullName);
+    const handle = await handleFor(fullName, STEWARD);
+    await post(ENROLLMENT(handle), STEWARD, {});
+    await moveOut(unit);
+    const later = at(NOW + 60_000);
+    const returned = await post(
+      person(unit, '/return-to-active'),
+      UNIT_A,
+      { returnedOn: TODAY, reason: 'กลับมาแล้ว' },
+      later,
+    );
+    expect(returned.status).toBe(201);
+    await post(ENROLLMENT(handle), STEWARD, {}, at(NOW + 120_000));
+
+    await tick(NOW + 180_000);
+
+    expect(await enrollmentsOf(handle)).toEqual(['ended', 'active']);
   });
 
   it('reopens no enrollment when they are Active again', async () => {

@@ -9,7 +9,6 @@ import {
   REGISTRATION_STATUS_CHANGED_MEANWHILE,
   registrationStatusStatement,
   registrationStatusVersions,
-  type RegistrationStatusVersion,
   type StatusOperation,
 } from './registration-status-repository';
 
@@ -40,7 +39,6 @@ export async function statusChangeOf(
   { from, status, operation, effectiveDate, reason: stated }: StatusChange,
 ): Promise<
   | {
-      next: RegistrationStatusVersion;
       reason: string;
       statement: D1PreparedStatement;
       event: D1PreparedStatement;
@@ -69,7 +67,6 @@ export async function statusChangeOf(
     ...recordedBy(c),
   };
   return {
-    next,
     reason,
     statement: registrationStatusStatement(c.env.DB, personId, next),
     event: c.var.outbox.event({

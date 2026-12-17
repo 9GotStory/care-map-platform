@@ -61,7 +61,7 @@ export const PERSON_NOT_ACTIVE = {
   auditedAs: STATUS_FORBIDS,
 } as const;
 
-/** A record that should never have existed: only its reversal changes it (#22). */
+/** A record that should never have existed has no return: its status changes by a reversal alone (#22). */
 export const REGISTERED_IN_ERROR = {
   code: 'REGISTERED_IN_ERROR',
   message: 'The record is Registered in Error; a Registry Steward reverses that first',
@@ -77,7 +77,7 @@ export const NOT_ACTIVE_MEANWHILE: ExpectedRefusal = {
   auditedAs: PERSON_NOT_ACTIVE.auditedAs,
 };
 
-/** A change of either status states why (ADR-0008). */
+/** A change of Registration Status states why (ADR-0008). */
 export const REASON_REQUIRED = {
   code: 'REASON_REQUIRED',
   message: 'State why the status changes',

@@ -19,6 +19,7 @@ import { thaiDateOf } from '../../../platform/thai-calendar';
 import { commitChange, type ExpectedRefusal } from '../../../platform/transactions';
 import { MOVED_OUT_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
 import {
+  ALREADY_ENDED_THERE,
   endMembershipStatement,
   endResidenceStatement,
   endResponsibilityStatement,
@@ -55,16 +56,17 @@ const NOTHING_TO_END = {
 
 /** Someone else ended the item first, or the Person did not stay Moved Out. */
 const ENDED_MEANWHILE: ExpectedRefusal = {
-  matches:
-    /(UNIQUE constraint failed: registry_(vulnerability_membership_version|residence_end|care_responsibility_version|supporting_care_unit_end)|NOT NULL constraint failed: registry_registration_status_version)\./,
+  matches: new RegExp(
+    `${ALREADY_ENDED_THERE}|NOT NULL constraint failed: registry_registration_status_version\\.`,
+  ),
   code: NOTHING_TO_END.code,
   message: NOTHING_TO_END.message,
 };
 
-/** What ending one item writes: its statement, and the Domain Event that says it ended. */
+/** What ending one item writes: its statement, and the Domain Events that say it ended. */
 interface ItemEnd {
   statement: D1PreparedStatement;
-  event: D1PreparedStatement[];
+  events: D1PreparedStatement[];
 }
 
 /**
@@ -106,7 +108,7 @@ async function endItem(
   if (!ended) return refuse(c, audited, { ...NOTHING_TO_END, target: personId });
   await commitChange(c.env.DB, {
     changes: [stillHasStatusStatement(c.env.DB, personId, 'moved_out'), ended.statement],
-    events: ended.event,
+    events: ended.events,
     audit: c.var.audit,
     entry: { ...audited, outcome: 'granted', targetReference: personId },
     refusals: [ENDED_MEANWHILE],
@@ -179,7 +181,7 @@ export const movedOutRoutes = new Hono<AppEnv>()
         ({ residence }, personId, end) =>
           residence && {
             statement: endResidenceStatement(c.env.DB, personId, residence, end),
-            event: [
+            events: [
               c.var.outbox.event({
                 ...RESIDENCE_ENDED,
                 aggregateId: personId,
@@ -204,7 +206,7 @@ export const movedOutRoutes = new Hono<AppEnv>()
         return held
           ? {
               statement: endMembershipStatement(c.env.DB, personId, held, end),
-              event: membershipEvents(c.var.outbox, personId, [
+              events: membershipEvents(c.var.outbox, personId, [
                 { vulnerabilityGroup, version: held.version + 1, state: 'ended' },
               ]),
             }
@@ -232,7 +234,7 @@ export const movedOutRoutes = new Hono<AppEnv>()
               source: 'moved_out',
               reason,
             }),
-            event: [
+            events: [
               c.var.outbox.event({
                 ...CARE_RESPONSIBILITY_CHANGED,
                 aggregateId: personId,
@@ -261,7 +263,7 @@ export const movedOutRoutes = new Hono<AppEnv>()
         const before = (await supportingUnits(c.env.DB, personId)).length - supporting.length;
         return {
           statement: endSupportingUnitStatement(c.env.DB, unit, end),
-          event: [
+          events: [
             c.var.outbox.event({
               ...SUPPORTING_CARE_UNIT_ENDED,
               aggregateId: personId,

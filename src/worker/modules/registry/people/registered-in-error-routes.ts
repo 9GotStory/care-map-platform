@@ -64,7 +64,7 @@ interface Planned {
     to: RegistrationStatus;
     /** Whether the Person is on operational lists and counts now, and leaves them. */
     leavesLists: boolean;
-    /** What the record keeps as it is: neither change ends or begins anything. */
+    /** What the registry keeps on the record as it is. */
     kept: ReturnType<typeof factsView>;
   };
   /** The consequences as an opaque token, and what they were worked out from. */
@@ -169,7 +169,8 @@ async function makeChange(
 /**
  * Marking a record that should never have existed Registered in Error, and reversing that when it
  * was a mistake (#22; #1 story 117; ADR-0008), by a Registry Steward once they saw what it does.
- * It takes the record off every list and count; nothing on it is deleted, ended or begun.
+ * It takes the record off every list and count, and each Module ends its enrollments on the Domain
+ * Event; a reversal reopens none. Nothing the registry holds on it is deleted, ended or begun.
  */
 export const registeredInErrorRoutes = new Hono<AppEnv>()
   .get(

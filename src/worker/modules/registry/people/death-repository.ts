@@ -1,5 +1,6 @@
 import type { ExpectedRefusal } from '../../../platform/transactions';
 import {
+  ALREADY_ENDED_THERE,
   endMembershipStatement,
   endResidenceStatement,
   endResponsibilityStatement,
@@ -70,8 +71,9 @@ const nothingElseInEffect = (db: D1Database, personId: string) =>
 
 /** What was to end changed after it was shown: the rows it would end are not the ones in effect. */
 export const FACTS_CHANGED: ExpectedRefusal = {
-  matches:
-    /(UNIQUE constraint failed: registry_(vulnerability_membership_version|residence_end|care_responsibility_version|supporting_care_unit_end)|NOT NULL constraint failed: registry_vital_status_version)\./,
+  matches: new RegExp(
+    `${ALREADY_ENDED_THERE}|NOT NULL constraint failed: registry_vital_status_version\\.`,
+  ),
   code: 'CONSEQUENCES_CHANGED',
   message: 'What the death would end has changed; read it again',
 };

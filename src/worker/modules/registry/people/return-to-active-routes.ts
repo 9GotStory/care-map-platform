@@ -21,7 +21,6 @@ import { membershipEvents } from './membership-events';
 import {
   DECEASED_MEANWHILE,
   livingPersonOf,
-  recordedBy,
   REGISTERED_IN_ERROR,
   registryAction,
   STATUS_FORBIDS,
@@ -80,6 +79,7 @@ interface Returning {
   row: PersonRow;
   returnedOn: string;
   reason: string;
+  recorded: Recorded & { source: 'return_to_active' };
 }
 
 /** The Dwelling chosen as for a registration, with what creates it when it is a new one. */
@@ -97,7 +97,7 @@ async function chosenHome(c: Context<AppEnv>, choice: DwellingChoice, recorded: 
 /** Somewhere to live: the Residence in effect, or one that begins with the return. */
 async function residenceOnReturn(
   c: Context<AppEnv>,
-  { row: { personId }, returnedOn }: Returning,
+  { row: { personId }, returnedOn, recorded }: Returning,
   choice: ReturnToActive['dwelling'],
 ): Promise<Begun | { refusal: Refusal }> {
   const last = await lastResidence(c.env.DB, personId);
@@ -105,11 +105,6 @@ async function residenceOnReturn(
     return choice ? { refusal: RESIDENCE_IN_EFFECT } : NOTHING;
   }
   if (!choice) return { refusal: DWELLING_REQUIRED };
-  const recorded = {
-    at: new Date(c.var.now()).toISOString(),
-    by: c.var.account.userId,
-    source: 'return_to_active',
-  };
   const home =
     'lastLivedAt' in choice
       ? last && { dwellingId: last.dwellingId, created: [] }
@@ -139,7 +134,12 @@ async function residenceOnReturn(
 /** Someone responsible: the unit in effect, or as a registration settles it (ADR-0007). */
 async function responsibilityOnReturn(
   c: Context<AppEnv>,
-  { row: { personId, serviceUnitId: inEffect, careEffectiveFrom }, returnedOn, reason }: Returning,
+  {
+    row: { personId, serviceUnitId: inEffect, careEffectiveFrom },
+    returnedOn,
+    reason,
+    recorded,
+  }: Returning,
   requested: ReturnToActive['responsibleUnit'],
 ): Promise<Begun | { refusal: Refusal }> {
   if (inEffect !== null) return requested ? { refusal: RESPONSIBLE_UNIT_IN_EFFECT } : NOTHING;
@@ -160,9 +160,7 @@ async function responsibilityOnReturn(
         serviceUnitId,
         reason,
         effectiveFrom: effectiveTimeOn(returnedOn, c.var.now(), careEffectiveFrom),
-        source: 'return_to_active',
-        at: new Date(c.var.now()).toISOString(),
-        by: c.var.account.userId,
+        ...recorded,
       }),
     ],
     events: [
@@ -183,7 +181,7 @@ async function responsibilityOnReturn(
  */
 async function reasonOnReturn(
   c: Context<AppEnv>,
-  { row: { personId }, returnedOn }: Returning,
+  { row: { personId }, returnedOn, recorded }: Returning,
   adl: ReturnToActive['adl'],
 ): Promise<Begun | { refusal: Refusal }> {
   const recording = adl && (await assessmentToRecord(c, personId, adl));
@@ -205,13 +203,12 @@ async function reasonOnReturn(
         current.carriedOutOn > returnedOn ? current.carriedOutOn : returnedOn,
       )
     : [];
-  const { recordedAt: at, recordedBy: by } = recordedBy(c);
   return {
     statements: [
       ...(recording ? [recording.statement] : []),
       ...(current
         ? changes.map((change) =>
-            membershipStatement(c.env.DB, personId, current.assessmentId, change, { at, by }),
+            membershipStatement(c.env.DB, personId, current.assessmentId, change, recorded),
           )
         : []),
     ],
@@ -255,7 +252,16 @@ export const returnToActiveRoutes = new Hono<AppEnv>().post(
       reason,
     });
     if ('refusal' in change) return refused(change.refusal);
-    const returning = { row, returnedOn, reason: change.reason };
+    const returning: Returning = {
+      row,
+      returnedOn,
+      reason: change.reason,
+      recorded: {
+        at: new Date(c.var.now()).toISOString(),
+        by: c.var.account.userId,
+        source: 'return_to_active',
+      },
+    };
     const residence = await residenceOnReturn(c, returning, dwelling);
     if ('refusal' in residence) return refused(residence.refusal);
     const responsibility = await responsibilityOnReturn(c, returning, responsibleUnit);
