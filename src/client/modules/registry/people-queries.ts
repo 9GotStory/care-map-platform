@@ -34,7 +34,7 @@ import {
   READS_ONLY,
   registrationOptionsClient,
 } from '@/lib/api';
-import { failureCode } from '@/lib/failure-code';
+import { failureCode, failureDetails } from '@/lib/failure-code';
 import type { SearchDraft } from './search-draft';
 import { personSectionsKey } from '../person-page-sections';
 
@@ -69,8 +69,7 @@ const unwrap = <R extends { ok: boolean; status: number; json(): Promise<unknown
 export function possibleDuplicatesIn(failure: unknown): PossibleDuplicates | undefined {
   // Whichever Module's request it was: a Feature Module registers through its own (#34).
   if (failureCode(failure) !== 'POSSIBLE_DUPLICATE') return undefined;
-  if (!(failure instanceof Error && 'details' in failure)) return undefined;
-  return possibleDuplicatesSchema.safeParse(failure.details).data;
+  return possibleDuplicatesSchema.safeParse(failureDetails(failure)).data;
 }
 
 /** The roots of the registry's query keys, so a save can invalidate what it changed. */

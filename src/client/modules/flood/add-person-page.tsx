@@ -1,7 +1,7 @@
 import { addPersonPath, floodEventPath } from '@shared/modules/flood';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router';
-import { primaryButtonClass } from '@/components/shell/form-controls';
+import { floodCover } from '@/components/shell/form-controls';
 import { PageReadState } from '@/components/shell/page-read-state';
 import { pageTitleClass, smallLinkClass } from '@/components/shell/page-style';
 import { openEventsQueryOptions } from '@/features/open-events/queries';
@@ -15,8 +15,9 @@ import {
   enrolInEmergency,
   enrollmentFormQueryOptions,
   eventListKey,
-  registerFound,
+  registerAndEnrol,
   type AddedPerson,
+  type EnrollmentForm,
 } from './flood-queries';
 
 /** Adding a Person found during a Flood Event to its list (#34; Spec #2 stories 67–73). */
@@ -26,7 +27,7 @@ export function AddPersonPage() {
   const form = useQuery(enrollmentFormQueryOptions(eventId));
   const read = usePageRead(form);
   return (
-    <section className="max-w-2xl space-y-5 [--color-module:var(--color-flood)]">
+    <section className="max-w-2xl space-y-5">
       <div className="space-y-1">
         <Link to={floodEventPath(eventId)} className={`${smallLinkClass} break-words`}>
           ‹ {form.data?.event.name ?? 'เหตุการณ์น้ำท่วม'}
@@ -34,7 +35,7 @@ export function AddPersonPage() {
         <h1 className={pageTitleClass}>เพิ่มคนที่พบ</h1>
       </div>
       {read.status === 'ready' && form.data ? (
-        <AddPerson key={eventId} eventId={eventId} villageCodes={form.data.villageCodes} />
+        <AddPerson key={eventId} eventId={eventId} form={form.data} />
       ) : (
         <PageReadState read={read} title="โหลดแบบฟอร์มเพิ่มคนไม่สำเร็จ" refusals={ADD_PAGE_REFUSAL} />
       )}
@@ -45,36 +46,56 @@ export function AddPersonPage() {
 /** The registry's own search and form; whoever is the one found is added from its answers. */
 function AddPerson({
   eventId,
-  villageCodes,
+  form: { villageCodes, choosesUnit },
 }: {
   eventId: string;
-  villageCodes: readonly string[];
+  form: EnrollmentForm;
 }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const onAdded = (person: AddedPerson) => {
-    queryClient.setQueryData<AddedPerson>(addedPersonKey(eventId), person);
-    // The event may hold this unit's first person now, which makes its list the unit's home.
-    void queryClient.invalidateQueries({ queryKey: eventListKey(eventId) });
-    void queryClient.invalidateQueries({ queryKey: openEventsQueryOptions.queryKey });
-    // Replace the page in history, so going back never offers the same person again.
-    void navigate(floodEventPath(eventId), { replace: true });
+  /** Saves, and whatever came of it, the list is read afresh by whoever goes to look. */
+  const adding = async <Answer,>(
+    saved: Promise<Answer>,
+    personOf: (answer: Answer) => AddedPerson,
+  ): Promise<Answer> => {
+    try {
+      const answer = await saved;
+      queryClient.setQueryData<AddedPerson>(addedPersonKey(eventId), personOf(answer));
+      return answer;
+    } finally {
+      // The event may hold this unit's first person now, which makes its list the unit's home.
+      void queryClient.invalidateQueries({ queryKey: eventListKey(eventId) });
+      void queryClient.invalidateQueries({ queryKey: openEventsQueryOptions.queryKey });
+    }
   };
+  // Replace the page in history, so going back never offers the same person again.
+  const toList = () => void navigate(floodEventPath(eventId), { replace: true });
   const enrol = useMutation({
-    mutationFn: ({ handle }: FoundPerson) => enrolInEmergency(eventId, handle),
-    onSuccess: (_answer, { handle, fullName }) => onAdded({ handle, fullName }),
+    // Without a signal it fails at once and says so, rather than waiting to be sent unseen.
+    networkMode: 'always',
+    mutationFn: ({ handle, fullName }: FoundPerson) =>
+      adding(enrolInEmergency(eventId, handle), () => ({ handle, fullName })),
   });
   return (
     <EmergencyRegistration
       path={addPersonPath(eventId)}
       cancelTo={floodEventPath(eventId)}
       villageCodes={villageCodes}
-      register={(registration) => registerFound(eventId, registration)}
-      onRegistered={onAdded}
+      choosesUnit={choosesUnit}
+      register={(registration) =>
+        adding(registerAndEnrol(eventId, registration), ({ handle }) => ({
+          handle,
+          fullName: registration.fullName,
+        }))
+      }
+      onRegistered={toList}
       reasons={ADD_REFUSAL}
       saveLabel="ลงทะเบียนและเพิ่มเข้ารายชื่อ"
-      primaryButton={primaryButtonClass}
-      actionFor={(person) => <AddFoundPerson person={person} enrol={enrol} />}
+      cover={floodCover}
+      acting={enrol.isPending}
+      actionFor={(person, registering) => (
+        <AddFoundPerson person={person} registering={registering} enrol={enrol} onAdded={toList} />
+      )}
     />
   );
 }

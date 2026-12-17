@@ -2,7 +2,12 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { focusField } from '@/components/shell/focus-field';
-import { controlClass, focusRing, linkClass } from '@/components/shell/form-controls';
+import {
+  controlClass,
+  focusRing,
+  linkClass,
+  type ModuleCover,
+} from '@/components/shell/form-controls';
 import {
   DateFields,
   ErrorSummary,
@@ -43,7 +48,7 @@ import {
   EMPTY_DRAFT,
   FIELD_LABEL,
   type BirthPrecision,
-  type Checked,
+  type RegistrationKind,
   type Draft,
   type DraftField,
   type Problem,
@@ -84,23 +89,26 @@ export interface RegistrationFlowProps<Registration extends RegisterInEmergency>
   path: string;
   /** Where giving it up leads. */
   cancelTo: string;
-  /** The registration a draft makes, or what stops each field. */
-  registrationOf: (draft: Draft, choosesUnit: boolean) => Checked<Registration>;
+  kind: RegistrationKind<Registration>;
   register: (registration: Registration) => Promise<{ handle: string }>;
-  onRegistered: (registered: { handle: string; fullName: string }) => unknown;
+  /** Where saving leads whoever is still here; what must happen wherever they are, `register` does. */
+  onRegistered: (registered: { handle: string }) => unknown;
   /** Why the server refused, by its code. */
   reasons: RefusalReasons;
   saveLabel: string;
-  /** The look of its primary action, in the cover colour of the Module whose page it is on. */
-  primaryButton: string;
-  /** What the form begins with, where that is not empty. */
-  startingWith?: Partial<Draft>;
-  /** An ADL Assessment is not asked for: another reason stands for being in the registry. */
-  adlWaits?: boolean;
-  /** The only villages to choose from, where not all of them are. */
+  /** The colour of the Module whose page it is on. */
+  cover: ModuleCover;
+  /** The only villages a new Person's address may be in, where not all of them are. */
   villageCodes?: readonly string[];
-  /** What can be done about a Person already registered, besides opening their page. */
-  actionFor?: (person: FoundPerson) => ReactNode;
+  /** Whether the responsible unit is named here, where the account's roles do not say it. */
+  choosesUnit?: boolean;
+  /**
+   * What can be done about a Person already registered, besides opening their page, told
+   * whether someone is being registered: the two may be the same Person.
+   */
+  actionFor?: (person: FoundPerson, registering: boolean) => ReactNode;
+  /** Such an action is being saved, so nobody is registered meanwhile. */
+  acting?: boolean;
 }
 
 /**
@@ -111,23 +119,23 @@ export interface RegistrationFlowProps<Registration extends RegisterInEmergency>
 export function RegistrationFlow<Registration extends RegisterInEmergency>({
   path,
   cancelTo,
-  registrationOf,
+  kind,
   register: registering,
   onRegistered,
   reasons,
   saveLabel,
-  primaryButton,
-  startingWith,
-  adlWaits = false,
+  cover,
   villageCodes,
+  choosesUnit: saidToChoose,
   actionFor,
+  acting = false,
 }: RegistrationFlowProps<Registration>) {
   const session = useQuery(sessionQueryOptions);
   const everyOption = useQuery(registrationOptionsQueryOptions);
   const optionsRead = usePageRead(everyOption);
   const options = everyOption.data && onlyThese(everyOption.data, villageCodes);
   const navigate = useNavigate();
-  const [draft, setDraft] = useState<Draft>({ ...EMPTY_DRAFT, ...startingWith });
+  const [draft, setDraft] = useState<Draft>({ ...EMPTY_DRAFT, ...kind.startsWith });
   const [searchDraft, setSearchDraft] = useState(EMPTY_SEARCH);
   const search = usePeopleSearch();
   /** What the form was filled from; nothing until a search's answer has opened it (#14). */
@@ -149,9 +157,10 @@ export function RegistrationFlow<Registration extends RegisterInEmergency>({
   const [attempts, setAttempts] = useState(0);
   const summary = useRef<HTMLDivElement>(null);
   const register = useMutation({
+    // Without a signal it fails at once and says so, rather than waiting to be sent unseen.
+    networkMode: 'always',
     mutationFn: ({ registration }: { registration: Registration; compared: string }) =>
       registering(registration),
-    onSuccess: ({ handle }, { registration: { fullName } }) => onRegistered({ handle, fullName }),
     // Kept while registering anyway, so the button pressed stays under the keyboard.
     // Someone else typed meanwhile was not compared, so the answer is not shown as theirs.
     onError: (failure, { compared }) =>
@@ -176,14 +185,15 @@ export function RegistrationFlow<Registration extends RegisterInEmergency>({
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => change({ [key]: value });
 
   const roles = session.data?.kind === 'signed-in' ? session.data.roles : [];
-  const choosesUnit = roles.some((role) => role.role === 'district_health_office_staff');
+  const ofTheOffice = roles.some((role) => role.role === 'district_health_office_staff');
+  const choosesUnit = saidToChoose ?? ofTheOffice;
   const ownUnitId = roles.find((role) => role.role === 'service_unit_staff')?.serviceUnitId;
   const ownUnitName = options?.serviceUnits.find((unit) => unit.serviceUnitId === ownUnitId)?.name;
   const score = adlScoreOf(draft.adlScore);
   const level = score === undefined ? undefined : CURRENT_ADL_CRITERIA.levelOf(score);
 
   // Checked again as the form changes once saving was tried, so a fixed field stops showing its error.
-  const checked = registrationOf(draft, choosesUnit);
+  const checked = kind.check(draft, choosesUnit);
   const problems: readonly Problem[] =
     attempts > 0 && 'problems' in checked ? checked.problems : [];
   const errorOf = (field: DraftField) => problems.find((item) => item.field === field)?.message;
@@ -211,38 +221,46 @@ export function RegistrationFlow<Registration extends RegisterInEmergency>({
       focusField(fieldId('adlScore'));
       return;
     }
-    register.mutate({
-      registration: { ...checked.registration, ...(registerAnyway && { registerAnyway }) },
-      compared: comparedIn(draft),
-    });
+    const { registration } = checked;
+    register.mutate(
+      {
+        registration: { ...registration, ...(registerAnyway && { registerAnyway }) },
+        compared: comparedIn(draft),
+      },
+      // Here, not on the mutation: whoever has gone to another page meanwhile is left there.
+      { onSuccess: onRegistered },
+    );
   };
+  const saving = register.isPending || acting;
+  const action = actionFor && ((person: FoundPerson) => actionFor(person, register.isPending));
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
-    if (!register.isPending) save();
+    if (!saving) save();
   };
 
   return (
-    <>
+    <div className={`space-y-5 ${cover.chosen}`}>
       <PageReadState
         read={optionsRead}
         title="โหลดแบบฟอร์มลงทะเบียนไม่สำเร็จ"
         refusals={{ FORBIDDEN: 'บัญชีนี้ไม่มีสิทธิ์ลงทะเบียนคนในความดูแล' }}
       />
-      {options && !onForm && (
+      {everyOption.data && options && !onForm && (
         <SearchStep
           draft={searchDraft}
           search={search}
-          options={options}
-          showsUnit={choosesUnit}
+          // Someone found may live anywhere: only a new Person's address is kept to the villages.
+          options={everyOption.data}
+          showsUnit={ofTheOffice}
           formBegun={searched !== undefined}
           formUnsaved={register.isError}
-          actionFor={actionFor}
-          primaryButton={primaryButton}
+          actionFor={action}
+          primaryButton={cover.primaryButton}
           onChange={(changed) => setSearchDraft((current) => ({ ...current, ...changed }))}
           onRegister={(asked) => {
             const earlier = searched ?? EMPTY_SEARCH;
             const soFar = searchedSoFar(earlier, asked);
-            const filled = filledFrom(draft, soFar, earlier);
+            const filled = filledFrom(draft, placedIn(options, soFar), placedIn(options, earlier));
             if (COMPARED.some((field) => filled[field] !== draft[field])) change(filled);
             setSearched(soFar);
             openForm();
@@ -433,7 +451,7 @@ export function RegistrationFlow<Registration extends RegisterInEmergency>({
             />
           </Part>
 
-          {!adlWaits && (
+          {kind.asksAdl && (
             <Part title="การประเมิน ADL">
               <Field
                 id={fieldId('adlScore')}
@@ -497,9 +515,10 @@ export function RegistrationFlow<Registration extends RegisterInEmergency>({
             <DuplicateWarning
               key={duplicates.seen}
               shown={duplicates}
-              showsUnit={choosesUnit}
+              showsUnit={ofTheOffice}
               saving={register.isPending}
-              actionFor={actionFor}
+              blocked={saving}
+              actionFor={action}
               onRegisterAnyway={() => save({ seen: duplicates.seen })}
             />
           )}
@@ -515,7 +534,8 @@ export function RegistrationFlow<Registration extends RegisterInEmergency>({
               <SaveButton
                 label={saveLabel}
                 saving={register.isPending}
-                className={`${primaryButton} max-sm:w-full`}
+                blocked={saving}
+                className={`${cover.primaryButton} max-sm:w-full`}
               />
             )}
             <Link to={cancelTo} className={`${backLinkClass} justify-center`}>
@@ -524,8 +544,16 @@ export function RegistrationFlow<Registration extends RegisterInEmergency>({
           </div>
         </form>
       )}
-    </>
+    </div>
   );
+}
+
+/** What was looked for, without a place that the form does not offer. */
+function placedIn(options: RegistrationOptions, searched: SearchDraft): SearchDraft {
+  const offered = options.subdistricts.some(({ villages }) =>
+    villages.some(({ code }) => code === searched.villageCode),
+  );
+  return offered ? searched : { ...searched, subdistrictCode: '', villageCode: '' };
 }
 
 /** The options with only these villages, and only the subdistricts that hold any of them. */

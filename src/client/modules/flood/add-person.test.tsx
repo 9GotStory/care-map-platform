@@ -1,3 +1,4 @@
+import { onlineManager } from '@tanstack/react-query';
 import { screen, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -67,6 +68,7 @@ function serve(session: unknown, answers: Answers = {}) {
       Response.json({
         event: { eventId: 'e-1', name: EVENT.name },
         villageCodes: ['99010101'],
+        choosesUnit: false,
       }),
     [SEARCH]: () => Response.json({ people: [FOUND], hasMore: false }),
     ...answers,
@@ -84,6 +86,23 @@ function serve(session: unknown, answers: Answers = {}) {
   return calls;
 }
 
+/** The form as an Event Coordinator gets it. */
+const COORDINATORS_FORM = {
+  [FORM]: () =>
+    Response.json({
+      event: { eventId: 'e-1', name: EVENT.name },
+      villageCodes: ['99010101'],
+      choosesUnit: true,
+    }),
+};
+
+/** An answer that comes only when the test lets it. */
+function held(answer: () => Response) {
+  let release = () => {};
+  const waiting = new Promise<void>((resolve) => (release = resolve));
+  return { answer: () => waiting.then(answer), release: () => release() };
+}
+
 const sentTo = (calls: Call[], path: string) => calls.filter((call) => call.path === path);
 
 async function lookFor(user: UserEvent, name = 'นางพบแล้ว') {
@@ -96,6 +115,7 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
 });
 afterEach(() => {
+  onlineManager.setOnline(true);
   vi.restoreAllMocks();
 });
 
@@ -246,6 +266,57 @@ describe('adding a Person already in the registry (Spec #2 stories 67, 72)', () 
     );
   });
 
+  it('does not keep the save to send later when there is no signal', async () => {
+    const calls = serve(UNIT, { [ENROL]: () => Promise.reject(new TypeError('offline')) });
+    const user = userEvent.setup();
+    renderAt(ADD_PAGE);
+    await lookFor(user);
+    const add = await screen.findByRole('button', { name: 'เพิ่มเข้ารายชื่อ' });
+    onlineManager.setOnline(false);
+
+    await user.click(add);
+
+    expect(await screen.findByRole('group', { name: 'ยังไม่แน่ใจว่าเพิ่มแล้ว' })).toBeVisible();
+    expect(sentTo(calls, ENROL)).toHaveLength(1);
+  });
+
+  it.each([
+    ['no answer came', () => Promise.reject(new TypeError('offline')), 'ยังไม่แน่ใจว่าเพิ่มแล้ว'],
+    ['they are on it already', () => refuse(409, 'ALREADY_ON_LIST'), 'อยู่ในรายชื่อนี้แล้ว'],
+  ])('reads the list afresh for whoever goes to look when %s', async (_label, answer, told) => {
+    const calls = serve(UNIT, { [ENROL]: answer });
+    const user = userEvent.setup();
+    // As in the app, a list read a moment ago is not read again by itself.
+    renderAt().setDefaultOptions({ queries: { retry: false, staleTime: Infinity } });
+    await user.click(await screen.findByRole('link', { name: 'เพิ่มคนที่พบ' }));
+    await lookFor(user);
+    await user.click(await screen.findByRole('button', { name: 'เพิ่มเข้ารายชื่อ' }));
+    await screen.findByRole('group', { name: told });
+    const before = sentTo(calls, LIST).length;
+
+    await user.click(screen.getByRole('link', { name: `‹ ${EVENT.name}` }));
+
+    await screen.findByRole('heading', { name: 'รายชื่อ' });
+    await vi.waitFor(() => expect(sentTo(calls, LIST).length).toBeGreaterThan(before));
+  });
+
+  it('leaves whoever went to another page meanwhile where they are', async () => {
+    const enrolling = held(() => Response.json({ enrolled: true }, { status: 201 }));
+    serve(UNIT, { [ENROL]: enrolling.answer });
+    const user = userEvent.setup();
+    const queryClient = renderAt(ADD_PAGE);
+    await lookFor(user);
+    await user.click(await screen.findByRole('button', { name: 'เพิ่มเข้ารายชื่อ' }));
+    await user.click(screen.getByRole('link', { name: 'คนในความดูแล' }));
+    const address = screen.getByTestId('address').textContent;
+    expect(address).not.toContain('/flood');
+
+    enrolling.release();
+
+    await vi.waitFor(() => expect(queryClient.isMutating()).toBe(0));
+    expect(screen.getByTestId('address')).toHaveTextContent(address);
+  });
+
   it.each([
     [{ vitalStatus: 'deceased' }, /เสียชีวิตแล้ว จึงเพิ่มเข้ารายชื่อไม่ได้/],
     [{ registrationStatus: 'registered_in_error' }, /ขึ้นทะเบียนผิดพลาด จึงเพิ่มเข้ารายชื่อไม่ได้/],
@@ -277,6 +348,8 @@ async function fillIn(user: UserEvent) {
   await user.selectOptions(screen.getByLabelText('หมู่บ้าน'), 'ม.1 บ้านสมมติเหนือ');
   await user.type(screen.getByLabelText('บ้านเลขที่'), '34');
 }
+/** Stands beside the app in these tests for the browser's own button. */
+const BROWSER_BACK = { name: 'back' };
 const SAVE_NEW = { name: 'ลงทะเบียนและเพิ่มเข้ารายชื่อ' };
 const REGISTERED = {
   fullName: 'นางพบใหม่ สมมุติ',
@@ -323,8 +396,74 @@ describe('registering a Person who is not in the registry (Spec #2 stories 69, 7
     expect(optionsOf('หมู่บ้าน')).toEqual(['เลือกหมู่บ้าน', 'ม.1 บ้านสมมติเหนือ']);
   });
 
+  it('looks for someone in any village, but registers nobody outside the area', async () => {
+    serve(UNIT);
+    const user = userEvent.setup();
+    renderAt(ADD_PAGE);
+    await screen.findByLabelText('ชื่อ-สกุล');
+    expect(optionsOf('ตำบล')).toEqual(['เลือกตำบล', 'สมมติหนึ่ง', 'สมมติสอง']);
+    await user.selectOptions(screen.getByLabelText('ตำบล'), 'สมมติสอง');
+    await user.selectOptions(screen.getByLabelText('หมู่บ้าน'), 'ม.1 บ้านสมมติไกล');
+
+    await openForm(user);
+
+    expect(optionsOf('ตำบล')).toEqual(['เลือกตำบล', 'สมมติหนึ่ง']);
+    expect(screen.getByLabelText('ตำบล')).toHaveValue('');
+    await fillIn(user);
+    expect(screen.getByLabelText('หมู่บ้าน')).toHaveValue('99010101');
+  });
+
+  it('does not keep the registration to send later when there is no signal', async () => {
+    const calls = serve(UNIT, { [REGISTER]: () => Promise.reject(new TypeError('offline')) });
+    const user = userEvent.setup();
+    renderAt(ADD_PAGE);
+    await openForm(user);
+    await fillIn(user);
+    onlineManager.setOnline(false);
+
+    await user.click(screen.getByRole('button', SAVE_NEW));
+
+    expect(await screen.findByRole('group', { name: 'ยังไม่แน่ใจว่าบันทึกแล้ว' })).toBeVisible();
+    expect(sentTo(calls, REGISTER)).toHaveLength(1);
+  });
+
+  it('adds nobody else while the registration is being saved', async () => {
+    const registering = held(() => Response.json({ handle: 'h-new' }, { status: 201 }));
+    const calls = serve(UNIT, { [REGISTER]: registering.answer });
+    const user = userEvent.setup();
+    renderAt(ADD_PAGE);
+    await openForm(user);
+    await fillIn(user);
+    await user.click(screen.getByRole('button', SAVE_NEW));
+    // The browser's Back leads to the search, whose answer still stands there.
+    await user.click(screen.getByRole('button', BROWSER_BACK));
+
+    const add = screen.getByRole('button', { name: 'เพิ่มเข้ารายชื่อ' });
+    expect(add).toHaveAttribute('aria-disabled', 'true');
+    expect(sentTo(calls, ENROL)).toEqual([]);
+    registering.release();
+    expect(await screen.findByText(/เข้ารายชื่อแล้ว/)).toBeVisible();
+  });
+
+  it('registers for their own unit whoever is in both roles and no coordinator', async () => {
+    const both = { ...UNIT, roles: [...UNIT.roles, ...DHO.roles] };
+    const calls = serve(both, {
+      [REGISTER]: () => Response.json({ handle: 'h-new' }, { status: 201 }),
+    });
+    const user = userEvent.setup();
+    renderAt(ADD_PAGE);
+    await openForm(user);
+    await fillIn(user);
+
+    expect(screen.queryByLabelText(/หน่วยบริการ/)).toBeNull();
+    await user.click(screen.getByRole('button', SAVE_NEW));
+
+    expect(await screen.findByText(/เข้ารายชื่อแล้ว/)).toBeVisible();
+    expect(sentTo(calls, REGISTER)).toMatchObject([{ body: REGISTERED }]);
+  });
+
   it('asks an Event Coordinator whose the new Person is, for nobody is given a default unit', async () => {
-    const calls = serve(DHO);
+    const calls = serve(DHO, COORDINATORS_FORM);
     const user = userEvent.setup();
     renderAt(ADD_PAGE);
     await openForm(user);
@@ -404,5 +543,33 @@ describe('someone new who may be in the registry already (Spec #2 story 68)', ()
       ...REGISTERED,
       registerAnyway: { seen: 'seen-1' },
     });
+  });
+
+  const ANYWAY = { name: 'ลงทะเบียนต่อ และส่งให้ สสอ. ตรวจ' };
+  const ADD = { name: 'เพิ่มเข้ารายชื่อ' };
+  it.each([
+    ['added, they are not registered too', ADD, ANYWAY],
+    ['registered anyway, the one shown is not added too', ANYWAY, ADD],
+  ])('while being %s', async (_label, pressed, other) => {
+    const saving = held(() => Response.json({ handle: 'h-new', enrolled: true }, { status: 201 }));
+    const calls = serve(UNIT, {
+      [REGISTER]: ({ body }) =>
+        (body as { registerAnyway?: object }).registerAnyway
+          ? saving.answer()
+          : refuse(409, 'POSSIBLE_DUPLICATE', SEEN),
+      [ENROL]: saving.answer,
+    });
+    const user = userEvent.setup();
+    const warning = await stopped(user);
+
+    await user.click(warning.getByRole('button', pressed));
+    const refusing = warning.getByRole('button', other);
+    expect(refusing).toHaveAttribute('aria-disabled', 'true');
+    await user.click(refusing);
+
+    saving.release();
+    expect(await screen.findByText(/เข้ารายชื่อแล้ว/)).toBeVisible();
+    // The first registration was refused; after it, only what was pressed first.
+    expect(sentTo(calls, ENROL).length + sentTo(calls, REGISTER).length).toBe(2);
   });
 });

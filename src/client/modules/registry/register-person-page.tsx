@@ -1,10 +1,10 @@
 import { Link, useNavigate } from 'react-router';
-import { registryPrimaryButtonClass } from '@/components/shell/form-controls';
+import { registryCover } from '@/components/shell/form-controls';
 import { pageTitleClass, smallLinkClass } from '@/components/shell/page-style';
 import { useDocumentTitle } from '@/lib/use-document-title';
 import { REGISTRATION_REFUSAL } from './people-labels';
 import { registerPerson } from './people-queries';
-import { registrationOf } from './registration-draft';
+import { REGISTRATION } from './registration-draft';
 import { RegistrationFlow } from './registration-flow';
 import { savedState } from './saved-state';
 
@@ -23,7 +23,7 @@ export function RegisterPersonPage() {
       <RegistrationFlow
         path="/people/new"
         cancelTo="/people"
-        registrationOf={registrationOf}
+        kind={REGISTRATION}
         register={registerPerson}
         // Replace the form in history, so going back never offers a second registration.
         onRegistered={({ handle }) =>
@@ -34,7 +34,7 @@ export function RegisterPersonPage() {
         }
         reasons={REGISTRATION_REFUSAL}
         saveLabel="บันทึกการลงทะเบียน"
-        primaryButton={registryPrimaryButtonClass}
+        cover={registryCover}
       />
     </section>
   );

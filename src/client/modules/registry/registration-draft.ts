@@ -105,34 +105,47 @@ export function adlScoreOf(text: string) {
 /** What checking a draft gives: a registration to send, or what stops each field. */
 export type Checked<Registration> = { registration: Registration } | { problems: Problem[] };
 
+/** What is registered: what its form begins with and asks for, and how it is checked. */
+export interface RegistrationKind<Registration> {
+  startsWith: Partial<Draft>;
+  /** False where something else is the reason to be in the registry, and the assessment waits. */
+  asksAdl: boolean;
+  /**
+   * The registration a draft makes, or what stops each field from being saved. The server
+   * decides again; this keeps an incomplete or impossible form from being sent and says which
+   * field to fix. `choosesUnit` is true for whoever names the responsible unit.
+   */
+  check: (draft: Draft, choosesUnit: boolean) => Checked<Registration>;
+}
+
 interface Checking {
   /** Says what stops a field, and answers undefined. */
   problem: (field: DraftField, message: string) => undefined;
   dated: (field: DraftField, value: DateDraft) => string | undefined;
 }
 
-/**
- * The registration a draft makes, or what stops each field from being saved. The
- * server decides again; this keeps an incomplete or impossible form from being
- * sent and says which field to fix. `choosesUnit` is true for District Health
- * Office Staff, who name the unit.
- */
-export const registrationOf = (draft: Draft, choosesUnit: boolean): Checked<RegisterPerson> =>
-  checked(draft, choosesUnit, ({ problem, dated }) => {
-    const totalScore =
-      adlScoreOf(draft.adlScore) ??
-      problem('adlScore', draft.adlScore.trim() === '' ? NOT_ENTERED : 'ต้องเป็นตัวเลข 0–20');
-    const carriedOutOn = dated('adlDate', draft.adlDate);
-    return totalScore === undefined || !carriedOutOn
-      ? undefined
-      : { adl: { totalScore, carriedOutOn } };
-  });
+/** A Person in the registry for their ADL Assessment (#12). */
+export const REGISTRATION: RegistrationKind<RegisterPerson> = {
+  startsWith: {},
+  asksAdl: true,
+  check: (draft, choosesUnit) =>
+    checked(draft, choosesUnit, ({ problem, dated }) => {
+      const totalScore =
+        adlScoreOf(draft.adlScore) ??
+        problem('adlScore', draft.adlScore.trim() === '' ? NOT_ENTERED : 'ต้องเป็นตัวเลข 0–20');
+      const carriedOutOn = dated('adlDate', draft.adlDate);
+      return totalScore === undefined || !carriedOutOn
+        ? undefined
+        : { adl: { totalScore, carriedOutOn } };
+    }),
+};
 
-/** The same of someone found during an event, whose ADL Assessment waits (#34). */
-export const registrationInEmergencyOf = (
-  draft: Draft,
-  choosesUnit: boolean,
-): Checked<RegisterInEmergency> => checked(draft, choosesUnit, () => ({}));
+/** Someone found during an event, which is the reason instead; no number is at hand then (#34). */
+export const REGISTRATION_IN_EMERGENCY: RegistrationKind<RegisterInEmergency> = {
+  startsWith: { noNumberReason: 'not_yet_known' },
+  asksAdl: false,
+  check: (draft, choosesUnit) => checked(draft, choosesUnit, () => ({})),
+};
 
 function checked<Reason extends object>(
   draft: Draft,

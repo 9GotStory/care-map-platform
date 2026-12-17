@@ -17,12 +17,15 @@ export function DuplicateWarning({
   shown,
   showsUnit,
   saving,
+  blocked,
   actionFor,
   onRegisterAnyway,
 }: {
   shown: PossibleDuplicates;
   showsUnit: boolean;
   saving: boolean;
+  /** Something is being saved, this or an action on one of those shown. */
+  blocked: boolean;
   /** What can be done about one of those in reach, besides opening their page. */
   actionFor?: (person: FoundPerson) => ReactNode;
   onRegisterAnyway: () => void;
@@ -69,6 +72,7 @@ export function DuplicateWarning({
       <SaveButton
         label="ลงทะเบียนต่อ และส่งให้ สสอ. ตรวจ"
         saving={saving}
+        blocked={blocked}
         onPress={onRegisterAnyway}
         className={`${secondaryButtonClass} max-sm:w-full`}
       />

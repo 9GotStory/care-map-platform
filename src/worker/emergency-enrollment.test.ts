@@ -755,7 +755,15 @@ describe('what the form to add someone needs (Spec #2 stories 67, 69)', () => {
     expect(await response.json()).toEqual({
       event: { eventId, name: 'น้ำท่วมสมมติ' },
       villageCodes: [VILLAGE],
+      choosesUnit: false,
     });
+  });
+
+  it.each([
+    ['an Event Coordinator names the responsible unit', COORDINATOR, true],
+    ['someone in both roles, and no coordinator, registers for their own unit', BOTH, false],
+  ])('says whose a new Person may be: %s', async (_label, headers, choosesUnit) => {
+    expect(await (await formOf(headers)).json()).toMatchObject({ choosesUnit });
   });
 
   it.each([

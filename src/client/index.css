@@ -26,12 +26,18 @@
   src: url('/fonts/Sarabun-Bold.ttf') format('truetype');
 }
 
+/*
+ * Not a colour of its own: DESIGN.md's "active module's cover colour", for what is chosen on a
+ * screen that more than one Module shows. The registry's, until a `ModuleCover` says whose.
+ */
+@theme {
+  --color-module: var(--color-registry);
+}
+
 /* Care Map tokens from DESIGN.md (approved 2026-12-09). */
 @theme {
   --font-sans: 'Sarabun', 'Noto Sans Thai', sans-serif;
   --color-registry: #1f5a46;
-  /* What is chosen takes its Module's cover colour (Cover Colour Rule): the registry's, until a page sets its own. */
-  --color-module: var(--color-registry);
   --color-flood: #1e4f86;
   --color-flood-deep: #173f6c;
   --color-flood-tint: #e7eef7;

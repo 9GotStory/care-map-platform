@@ -22,6 +22,24 @@ export const registryPrimaryButtonClass = `${buttonClass} border border-transpar
 /** The PM2.5 Module's primary action, in its cover colour, Haze Ochre; hover as the registry's. */
 export const pm25PrimaryButtonClass = `${buttonClass} border border-transparent bg-haze text-white enabled:hover:underline enabled:hover:underline-offset-4`;
 
+/**
+ * A Module's cover colour on a screen that more than one Module shows (Cover Colour Rule):
+ * its primary action, and what is chosen within it.
+ */
+export interface ModuleCover {
+  primaryButton: string;
+  /** Goes on the element around the screen. */
+  chosen: string;
+}
+export const registryCover: ModuleCover = {
+  primaryButton: registryPrimaryButtonClass,
+  chosen: '[--color-module:var(--color-registry)]',
+};
+export const floodCover: ModuleCover = {
+  primaryButton: primaryButtonClass,
+  chosen: '[--color-module:var(--color-flood)]',
+};
+
 export const secondaryButtonClass = `${buttonClass} border border-ctl bg-card text-ink enabled:hover:bg-soft`;
 
 /**

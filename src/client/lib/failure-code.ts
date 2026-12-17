@@ -5,6 +5,10 @@ export function failureCode(failure: unknown): string | undefined {
     : undefined;
 }
 
+/** What else the server's answer held, when a request error kept it, for whoever can read it. */
+export const failureDetails = (failure: unknown): unknown =>
+  failure instanceof Error && 'details' in failure ? failure.details : undefined;
+
 const SERVER_FAILED = 'ระบบขัดข้องชั่วคราว';
 const AUDIT_UNAVAILABLE = 'ระบบบันทึกการตรวจสอบไม่พร้อม';
 

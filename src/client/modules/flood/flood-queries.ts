@@ -33,7 +33,7 @@ export class FloodError extends Error {
     readonly overlapping: readonly string[] = [],
     /** The newer Evacuation Status, when the one an update was made on has changed. */
     readonly newerStatus?: EvacuationStatusView,
-    /** What else the answer held, for whoever can read it. */
+    /** The answer's details as they came, read through `failureDetails`. */
     readonly details?: unknown,
   ) {
     super(code ?? 'UNKNOWN');
@@ -118,7 +118,11 @@ export const eventListQueryOptions = (eventId: string, query: EventListQuery) =>
     }),
   });
 
-/** The event someone is added to, and the villages a new Person's address may be in. */
+export type EnrollmentForm = InferResponseType<
+  (typeof floodEnrollmentClient)[':eventId']['enrollment-form']['$get'],
+  200
+>;
+/** The event someone is added to, and what a new Person's form needs to know of it. */
 export const enrollmentFormQueryOptions = (eventId: string) =>
   queryOptions({
     queryKey: [FLOOD_MODULE.moduleId, 'enrollment-form', eventId] as const,
@@ -151,7 +155,7 @@ export const enrolInEmergency = async (eventId: string, person: string) =>
   );
 
 /** Registers a Person found during the event and adds them to its list, both or neither. */
-export const registerFound = async (eventId: string, registration: RegisterInEmergency) =>
+export const registerAndEnrol = async (eventId: string, registration: RegisterInEmergency) =>
   okBody(
     await floodEnrollmentClient[':eventId']['found-people'].$post(
       { param: { eventId }, json: registration },
