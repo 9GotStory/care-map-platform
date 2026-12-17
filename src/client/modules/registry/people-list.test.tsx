@@ -200,7 +200,8 @@ describe('the figures above the list (#1 story 67)', () => {
     );
     renderAt();
 
-    const known = await screen.findByRole('list', { name: 'จำนวนคนในรายชื่อ' });
+    await rowOf(COMPLETE.fullName);
+    const known = screen.getByRole('list', { name: 'จำนวนคนในรายชื่อ' });
     const unknown = screen.getByRole('list', { name: 'จำนวนที่ข้อมูลยังขาด' });
     expect(
       within(known)
@@ -257,6 +258,29 @@ describe('what the list is kept to (#1 stories 65 and 66)', () => {
     expect(address()).toBe(`/people?${new URLSearchParams(filters)}`);
     await userEvent.click(screen.getByRole('checkbox', { name: label }));
     expect(last(readings)).toEqual({ filters: {} });
+  });
+
+  // Found by the Spec review: the filters went with the list, and the keyboard with them.
+  it('stays in place, with the keyboard, when the list it asks for cannot be read', async () => {
+    serve(UNIT, ({ filters }) =>
+      filters.device
+        ? Response.json({ error: { code: 'X', message: 'x' } }, { status: 500 })
+        : peoplePage([COMPLETE]),
+    );
+    renderAt();
+    const box = await screen.findByRole('checkbox', { name: 'พึ่งอุปกรณ์การแพทย์' });
+
+    await userEvent.click(box);
+
+    expect(await screen.findByText('โหลดรายชื่อไม่สำเร็จ')).toBeVisible();
+    expect(box).toBeChecked();
+    expect(box).toHaveFocus();
+    expect(screen.queryByText(COMPLETE.fullName)).toBeNull();
+    expect(screen.queryByRole('list', { name: 'จำนวนคนในรายชื่อ' })).toBeNull();
+
+    await userEvent.click(screen.getByRole('button', { name: 'ล้างตัวกรอง' }));
+    await rowOf(COMPLETE.fullName);
+    expect(screen.getByRole('heading', { name: 'รายชื่อ' })).toHaveFocus();
   });
 
   it('offers the villages of the subdistrict chosen, and lets go of one elsewhere', async () => {
@@ -433,7 +457,25 @@ describe('the order of the list', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'อายุ' }));
     expect(last(readings)).toEqual({ filters: { sort: 'age', order: 'desc' } });
-    expect(heading('อายุ')).toHaveAttribute('aria-sort', 'descending');
+    await vi.waitFor(() => expect(heading('อายุ')).toHaveAttribute('aria-sort', 'descending'));
+  });
+
+  // Found by the Standards review: the date was that of no reading at all, in 1970.
+  it('says of the rows still shown in what order they are and when they were read', async () => {
+    serve(UNIT, ({ filters }) =>
+      filters.sort ? new Promise<Response>(() => {}) : peoplePage([COMPLETE]),
+    );
+    renderAt();
+    await rowOf(COMPLETE.fullName);
+    const read = screen.getByText(/^ข้อมูลเมื่อ/).textContent;
+
+    await userEvent.click(screen.getByRole('button', { name: 'อายุ' }));
+
+    expect(address()).toBe('/people?sort=age');
+    expect(screen.getByText(/^ข้อมูลเมื่อ/).textContent).toBe(read);
+    expect(screen.getByText('เรียงตามชื่อ')).toBeVisible();
+    expect(heading('ชื่อ-สกุล')).toHaveAttribute('aria-sort', 'ascending');
+    expect(heading('อายุ')).not.toHaveAttribute('aria-sort');
   });
 
   it('can go by name, age, village and Dependency Level, and by nothing else', async () => {
@@ -507,6 +549,40 @@ describe('looking for a name in the list (Spec #1: no name in an address)', () =
     await vi.waitFor(() => expect(screen.queryByText(/^ชื่อใกล้เคียง/)).toBeNull());
     expect(screen.getByRole('searchbox')).toHaveValue('');
     expect(readings.filter(({ name }) => name === undefined)).not.toHaveLength(0);
+  });
+
+  // Found by the Spec review: the page of what was found was kept as a page of everyone.
+  it('turns its pages without the address, so that coming back starts the whole list again', async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    const { readings } = serve(UNIT, ({ filters }) =>
+      peoplePage([COMPLETE], { page: Number(filters.page ?? 1), counts: { people: 120 } }),
+    );
+    renderAt('/people?incomplete=yes&page=2');
+    await look('บัวเรียน');
+    await screen.findByText(/^ชื่อใกล้เคียง/);
+    // Read once, from its first page, and never as page 2 of another list.
+    expect(readings.filter(({ name }) => name)).toEqual([
+      { filters: { incomplete: 'yes' }, name: 'บัวเรียน' },
+    ]);
+
+    await userEvent.click(screen.getByRole('button', { name: 'หน้าถัดไป' }));
+    await screen.findByText('หน้า 2 / 3');
+    expect(last(readings)).toEqual({
+      filters: { incomplete: 'yes', page: '2' },
+      name: 'บัวเรียน',
+    });
+    expect(address()).toBe('/people?incomplete=yes');
+
+    await userEvent.click(screen.getByRole('checkbox', { name: 'ข้อมูลไม่ครบ' }));
+    await screen.findByText('หน้า 1 / 3');
+    expect(last(readings)).toEqual({ filters: {}, name: 'บัวเรียน' });
+
+    await userEvent.click(screen.getByRole('button', { name: 'หน้าถัดไป' }));
+    await screen.findByText('หน้า 2 / 3');
+    await userEvent.click(screen.getByRole('link', { name: COMPLETE.fullName }));
+    await userEvent.click(screen.getByRole('button', { name: 'back' }));
+    await screen.findByText('หน้า 1 / 3');
+    expect(last(readings)).toEqual({ filters: {} });
   });
 
   it('forgets the name once the list is left', async () => {

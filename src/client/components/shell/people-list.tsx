@@ -11,7 +11,7 @@ import { focusRing } from './form-controls';
 import { Pager } from './pager';
 
 /**
- * The parts a hazard Module's list of people is built from (#28, #45): a table where its
+ * The parts a list of people is built from (#19, #28, #45): a table where its
  * columns fit, the same rows as cards on a phone or a tablet (DESIGN.md, Priority List and
  * Person Cards).
  */
@@ -36,7 +36,7 @@ export function PeopleTable({
   columns,
   children,
 }: {
-  ref?: Ref<HTMLTableElement>;
+  ref: Ref<HTMLTableElement>;
   label: string;
   columns: readonly ListColumn[];
   /** The table's bodies. */

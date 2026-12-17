@@ -15,8 +15,16 @@ import { LEVEL_FILTER_LABEL, NO_UNIT } from './people-labels';
 import { filtersIn, type PeopleChoice } from './people-list-address';
 import { registrationOptionsQueryOptions, type RegistrationOptions } from './people-queries';
 
-/** The name looked for in the list. It is held by the page and goes with it (Spec #1). */
-export interface NameLookedFor {
+/** What each checkbox keeps the list to. */
+const CHECKED = {
+  device: 'dependent',
+  caregiver: 'none',
+  incomplete: 'yes',
+  review: 'due',
+} as const satisfies Partial<PeopleListQuery>;
+
+/** The name looked for in the list: no address holds it (Spec #1). */
+interface NameLookedFor {
   typed: string;
   type: (typed: string) => void;
   /** What the list is kept to now. */
@@ -44,9 +52,9 @@ export function PeopleFilters({
   const [open, setOpen] = useState(false);
   const id = useId();
   const inUse = filtersIn(query);
-  const only = (key: 'device' | 'caregiver' | 'incomplete' | 'review', value: string) => ({
+  const checkboxFor = (key: keyof typeof CHECKED) => ({
     checked: query[key] !== undefined,
-    onChange: (checked: boolean) => choose({ [key]: checked ? value : '' }),
+    onChange: (checked: boolean) => choose({ [key]: checked ? CHECKED[key] : '' }),
   });
   return (
     <div role="group" aria-label="ตัวกรองรายชื่อ" className="flex flex-wrap items-center gap-2">
@@ -77,10 +85,10 @@ export function PeopleFilters({
             </option>
           ))}
         </FilterSelect>
-        <CheckboxFilter {...only('device', 'dependent')}>พึ่งอุปกรณ์การแพทย์</CheckboxFilter>
-        <CheckboxFilter {...only('caregiver', 'none')}>ไม่มีผู้ดูแล</CheckboxFilter>
-        <CheckboxFilter {...only('incomplete', 'yes')}>ข้อมูลไม่ครบ</CheckboxFilter>
-        <CheckboxFilter {...only('review', 'due')}>ถึงรอบทบทวน</CheckboxFilter>
+        <CheckboxFilter {...checkboxFor('device')}>พึ่งอุปกรณ์การแพทย์</CheckboxFilter>
+        <CheckboxFilter {...checkboxFor('caregiver')}>ไม่มีผู้ดูแล</CheckboxFilter>
+        <CheckboxFilter {...checkboxFor('incomplete')}>ข้อมูลไม่ครบ</CheckboxFilter>
+        <CheckboxFilter {...checkboxFor('review')}>ถึงรอบทบทวน</CheckboxFilter>
       </div>
       {(inUse > 0 || name !== undefined) && <ClearFilters onClear={clear} />}
     </div>

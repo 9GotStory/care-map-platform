@@ -35,6 +35,8 @@ import { personSectionsKey } from '../person-page-sections';
 export type PeoplePage = InferResponseType<(typeof peopleClient)['index']['$get'], 200> & {
   asked: PeopleListQuery;
   name: string | undefined;
+  /** When it was read. */
+  readAt: string;
 };
 export type ListedPerson = PeoplePage['people'][number];
 export type PersonView = InferResponseType<(typeof peopleClient)[':handle']['$get'], 200>['person'];
@@ -84,7 +86,7 @@ export const peopleListQueryOptions = (asked: PeopleListQuery, name: string | un
         name === undefined
           ? await unwrap(await peopleClient.index.$get({ query }))
           : await unwrap(await peopleClient.list.$post({ query, json: { name } }));
-      return { ...read, asked, name };
+      return { ...read, asked, name, readAt: new Date().toISOString() };
     },
   });
 

@@ -18,13 +18,15 @@ import { sessionQueryOptions } from '@/features/session/queries';
 import { isRefused } from '@/lib/failure-code';
 import { thaiDateTimeOfInstant } from '@/lib/thai-date';
 import { useDocumentTitle } from '@/lib/use-document-title';
+import { usePageRead } from '@/lib/use-page-read';
 import { usePageTurn } from '@/lib/use-page-turn';
 import { PEOPLE_SORTS, type PeopleListQuery, type PeopleSort } from '@shared/schemas/person';
 import { PeopleFigures } from './people-figures';
-import { PeopleFilters, type NameLookedFor } from './people-filters';
+import { PeopleFilters } from './people-filters';
 import { PEOPLE_COLUMNS, PEOPLE_LIST_REFUSAL, PEOPLE_ORDER_TEXT } from './people-labels';
 import { isFiltered, sameFilters, usePeopleListAddress } from './people-list-address';
 import { PeopleListRow } from './people-list-row';
+import { useNameSearch } from './people-name-search';
 import { PEOPLE_KEY, peopleListQueryOptions, type PeoplePage } from './people-queries';
 import { PeopleLeftOut } from './people-left-out';
 import { savedIn } from './saved-state';
@@ -92,10 +94,10 @@ function PeopleList() {
   const { pathname, search } = useLocation();
   const { query: asked, setPage, choose, clear, sortBy } = usePeopleListAddress();
   // A unit has only its own people to list, whatever an address it was given names.
-  const query = ofDistrict ? asked : { ...asked, unit: undefined };
-  // Held here and nowhere else, so that it is forgotten as soon as the list is left (Spec #1).
-  const [typed, type] = useState('');
-  const [name, setName] = useState<string>();
+  const ofAddress = ofDistrict ? asked : { ...asked, unit: undefined };
+  const looking = useNameSearch();
+  const { name } = looking;
+  const query = name === undefined ? ofAddress : { ...ofAddress, page: looking.page };
   const list = useQuery({
     ...peopleListQueryOptions(query, name),
     // The list before stands in while the next one is read, unless it was refused since.
@@ -108,25 +110,23 @@ function PeopleList() {
   useEffect(() => {
     if (refused) queryClient.removeQueries({ queryKey: PEOPLE_KEY, type: 'inactive' });
   }, [refused, queryClient]);
-  const { table, turnTo } = usePageTurn(query.page, list.data?.page, setPage);
+  const { table, turnTo } = usePageTurn(
+    query.page,
+    list.data?.page,
+    name === undefined ? setPage : looking.turnTo,
+  );
 
   // What undoes a choice goes away with it, so the keyboard goes on from the list's heading.
   const heading = useRef<HTMLHeadingElement>(null);
-  const looked: NameLookedFor = {
-    typed,
-    type,
-    name,
-    lookFor: (wanted) => {
-      const next = wanted.trim() || undefined;
-      if (next === name) return;
-      setName(next);
-      // Another list begins at its first page.
-      choose({});
-    },
+  const lookFor = (wanted: string) => {
+    if (wanted.trim() === (name ?? '')) return;
+    looking.keepTo(wanted);
+    // Another list begins at its first page.
+    choose({});
   };
   const clearAll = () => {
-    type('');
-    setName(undefined);
+    looking.type('');
+    looking.keepTo('');
     clear();
     heading.current?.focus();
   };
@@ -146,48 +146,61 @@ function PeopleList() {
     </button>
   );
 
+  // The list before stands in while another is read: its figures and people are not these.
+  const { status } = usePageRead(list);
+  const shown =
+    status === 'ready' &&
+    list.data &&
+    sameFilters(list.data.asked, query) &&
+    list.data.name === name
+      ? list.data
+      : undefined;
+  const nobodyYet = shown?.total === 0 && !narrowed;
+  // Nobody can be due before an interval is set (#23): nought would read as a fact.
+  const noInterval = query.review !== undefined && !shown?.reviewScheduled;
+
   return (
     <>
+      {!refused && !nobodyYet && (
+        <>
+          {status !== 'failed' && !noInterval && <PeopleFigures counts={shown?.counts} />}
+          <h2
+            ref={heading}
+            tabIndex={-1}
+            className={`w-fit scroll-mt-4 pt-1 text-title font-bold ${focusRing}`}
+          >
+            รายชื่อ
+          </h2>
+          {/* Outside what is read, so that they stay to be changed when it cannot be. */}
+          <PeopleFilters
+            query={query}
+            looked={{ ...looking, lookFor }}
+            ofDistrict={ofDistrict}
+            choose={choose}
+            clear={clearAll}
+          />
+        </>
+      )}
       <RereadPage
         query={list}
         title="โหลดรายชื่อไม่สำเร็จ"
         refusals={PEOPLE_LIST_REFUSAL}
         outdated={(readAt) => `รายชื่อนี้อ่านเมื่อ ${readAt} อาจมีคนหรือข้อมูลเปลี่ยนไปแล้ว`}
       >
-        {(read) => {
-          // The list before stands in while this one is read: its figures and people are not these.
-          const ofThisChoice = sameFilters(read.asked, query) && read.name === name;
-          if (ofThisChoice && read.total === 0 && !narrowed) return <NobodyYet />;
-          // Nobody can be due before an interval is set (#23): nought would read as a fact.
-          const noInterval = query.review !== undefined && !read.reviewScheduled;
-          return (
+        {(read) =>
+          nobodyYet ? (
+            <NobodyYet />
+          ) : (
             <>
-              {!noInterval && <PeopleFigures counts={ofThisChoice ? read.counts : undefined} />}
-              <h2
-                ref={heading}
-                tabIndex={-1}
-                className={`w-fit scroll-mt-4 pt-1 text-title font-bold ${focusRing}`}
-              >
-                รายชื่อ
-              </h2>
-              <PeopleFilters
-                query={query}
-                looked={looked}
-                ofDistrict={ofDistrict}
-                choose={choose}
-                clear={clearAll}
-              />
-              {ofThisChoice && <PeopleLeftOut leftOut={read.leftOut} />}
+              {shown && <PeopleLeftOut leftOut={shown.leftOut} />}
               <AboutList
-                read={ofThisChoice ? read : undefined}
-                query={query}
-                name={name}
+                read={read}
+                shown={shown !== undefined}
                 byName={byName}
-                readAt={list.dataUpdatedAt}
                 reading={list.isFetching}
                 readAgain={() => void list.refetch()}
               />
-              {!ofThisChoice ? (
+              {!shown ? (
                 <p>{LOADING}</p>
               ) : noInterval ? (
                 <Notice title="ยังไม่กำหนดรอบทบทวน จึงยังไม่มีใครถึงกำหนด">{clearButton}</Notice>
@@ -206,7 +219,7 @@ function PeopleList() {
                   <PeopleTable
                     ref={table}
                     label="รายชื่อคนในความดูแล"
-                    columns={columnsOf(query, ofDistrict, sortBy)}
+                    columns={columnsOf(read.asked, ofDistrict, sortBy)}
                   >
                     <tbody className={listBodyClass}>
                       {read.people.map((person) => (
@@ -237,15 +250,10 @@ function PeopleList() {
                 </>
               )}
             </>
-          );
-        }}
+          )
+        }
       </RereadPage>
-      {list.isError && !list.data && !refused && (
-        <div className="flex flex-wrap gap-2 empty:hidden">
-          {query.page > 1 && toFirstPage}
-          {narrowed && clearButton}
-        </div>
-      )}
+      {status === 'failed' && !refused && query.page > 1 && toFirstPage}
     </>
   );
 }
@@ -269,39 +277,35 @@ const columnsOf = (
       return { label, sorted, heading };
     });
 
-/** How many it holds, in what order, and how current it is. */
+/** How many it holds, in what order, and how current it is: of the rows shown, not those asked for. */
 function AboutList({
-  read,
-  query,
-  name,
+  read: { asked, name, total, page, readAt },
+  shown,
   byName,
-  readAt,
   reading,
   readAgain,
 }: {
-  /** None while the list before stands in for the one asked for. */
-  read: PeoplePage | undefined;
-  query: PeopleListQuery;
-  name: string | undefined;
+  read: PeoplePage;
+  /** Whether it holds the people asked for, and not those before standing in for them. */
+  shown: boolean;
   byName: () => void;
-  readAt: number;
   reading: boolean;
   readAgain: () => void;
 }) {
   const matching =
-    name !== undefined ? `ชื่อใกล้เคียง “${name}”` : isFiltered(query) ? 'ตรงกับตัวกรอง' : 'ทั้งหมด';
+    name !== undefined ? `ชื่อใกล้เคียง “${name}”` : isFiltered(asked) ? 'ตรงกับตัวกรอง' : 'ทั้งหมด';
   return (
     <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
       <div className="min-w-0 space-y-1">
-        {read && read.total > 0 && (
+        {shown && total > 0 && (
           <>
             <p className="font-semibold break-words tabular-nums">
-              {matching} {countFormat.format(read.total)} คน
+              {matching} {countFormat.format(total)} คน
             </p>
             <p className="text-sm text-pretty text-mute">
-              {PEOPLE_ORDER_TEXT[query.sort][query.order]}
+              {PEOPLE_ORDER_TEXT[asked.sort][asked.order]}
             </p>
-            {(query.sort !== 'name' || query.order !== 'asc') && (
+            {(asked.sort !== 'name' || asked.order !== 'asc') && (
               <button
                 type="button"
                 onClick={byName}
@@ -314,12 +318,10 @@ function AboutList({
         )}
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 max-sm:w-full max-sm:justify-between">
-        <p className="text-sm text-mute tabular-nums">
-          ข้อมูลเมื่อ {thaiDateTimeOfInstant(new Date(readAt).toISOString())}
-        </p>
+        <p className="text-sm text-mute tabular-nums">ข้อมูลเมื่อ {thaiDateTimeOfInstant(readAt)}</p>
         {/* Changes on every read, so reading again within a minute is heard too. */}
         <p role="status" className="sr-only">
-          {reading || !read ? 'กำลังโหลดรายชื่อ' : `โหลดรายชื่อหน้า ${read.page} แล้ว`}
+          {reading ? 'กำลังโหลดรายชื่อ' : `โหลดรายชื่อหน้า ${page} แล้ว`}
         </p>
         <RereadButton reading={reading} readAgain={readAgain}>
           โหลดใหม่
