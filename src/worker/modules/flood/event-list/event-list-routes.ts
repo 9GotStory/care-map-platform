@@ -8,7 +8,7 @@ import type { AppEnv } from '../../../platform/http/app-env';
 import { checkedQuery, refuse, type Refusal } from '../../../platform/http/refusal';
 import { registryContractOf } from '../../registry/public-contract';
 import { EVENT_NOT_FOUND, findFloodEvent } from '../events/event-repository';
-import { FLOOD_ACTIONS, FLOOD_PERMISSIONS } from '../permissions';
+import { FLOOD_ACTIONS, FLOOD_PERMISSIONS, mayEnrolInEmergency } from '../permissions';
 import { evacuationLocations } from '../evacuation-status/status-view';
 import { keptTo, notAssessedIn, ofUnit, statusCountsOf, unassignedIn } from './counts';
 import { membersOf, rowsOf } from './event-list';
@@ -91,6 +91,7 @@ export const eventListRoutes = new Hono<AppEnv>().get(
       overview,
       // With the list, so that a status can be chosen where the signal has gone since.
       evacuationLocations: locations,
+      mayEnrolInEmergency: mayEnrolInEmergency(c.var.account),
       loadedAt,
     });
   },

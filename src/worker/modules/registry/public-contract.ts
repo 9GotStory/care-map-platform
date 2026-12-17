@@ -270,6 +270,8 @@ export interface EmergencyRegistration {
   person: PersonFound;
   /** The Module's event, by a reference of its own the registry keeps and never reads. */
   temporaryReason: { eventReference: string };
+  /** The villages of the event's area, when it has one: a Dwelling elsewhere is OUTSIDE_AREA. */
+  withinVillages?: readonly string[];
   /** The `seen` of an earlier answer: whoever registers was shown those possible duplicates. */
   seen?: string;
   /**
@@ -321,7 +323,8 @@ export interface MembershipRequested {
  *
  * - any: INVALID_CONTRACT_QUERY, where the Module may only read.
  * - one about a Person: PERSON_NOT_FOUND, out of reach as for one who never existed.
- * - registerInEmergency: INVALID_CONTRACT_QUERY without an event; what the registry's own form refuses, such as SERVICE_UNIT_NOT_FOUND.
+ * - registerInEmergency: INVALID_CONTRACT_QUERY without an event; OUTSIDE_AREA; what the
+ *   registry's own form refuses, such as SERVICE_UNIT_NOT_FOUND.
  * - endTemporaryReason: TEMPORARY_REASON_NOT_FOUND, also for another Module's; ALREADY_ENDED;
  *   REASON_REQUIRED.
  * - requestMembership: PERSON_DECEASED; PERSON_NOT_ACTIVE; CHANGED_MEANWHILE, to ask again.

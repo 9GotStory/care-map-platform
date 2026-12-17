@@ -41,6 +41,13 @@ export const NO_REGISTRY_REASON: Refusal = {
   status: 422,
 };
 
+/** The calling Module registers only whoever lives where its event is (#34). */
+const OUTSIDE_AREA: Refusal = {
+  code: 'OUTSIDE_AREA',
+  message: 'The Dwelling is outside the area of the event',
+  status: 409,
+};
+
 /**
  * Who becomes responsible for a new Person, or one who returns with no unit (ADR-0007; #22): a Service Unit Staff
  * member's own unit, or for District Health Office Staff the unit they choose or
@@ -92,6 +99,8 @@ export interface RegistrationRequest {
   person: PersonToRegister;
   /** A Module's temporary reason, which stands where no membership does (#114). */
   temporaryReason?: TemporaryReason;
+  /** The villages the Dwelling must be in, when the Module's event has an area. */
+  withinVillages?: readonly string[];
   /** Whether whoever registers was already shown these possible duplicates, and goes on. */
   wereShown(matches: readonly FoundPersonRow[]): Promise<boolean>;
   /** What the Audit Log records it as. */
@@ -113,7 +122,7 @@ export type RegistrationResult =
  */
 export async function registerPerson(
   writer: RegistryWriter,
-  { person, temporaryReason, wereShown, action, alongside }: RegistrationRequest,
+  { person, temporaryReason, withinVillages, wereShown, action, alongside }: RegistrationRequest,
 ): Promise<RegistrationResult> {
   const { db, organizationScope, outbox, audit } = writer;
   if (datesAfter(todayInThailand(writer.now()), person)) return { refusal: FUTURE_DATE };
@@ -130,6 +139,9 @@ export async function registerPerson(
   }
   const dwelling = await settleDwelling(writer, person.dwelling);
   if ('refusal' in dwelling) return dwelling;
+  if (withinVillages && !withinVillages.includes(dwelling.villageCode)) {
+    return { refusal: OUTSIDE_AREA };
+  }
   const candidate = {
     fullName: person.fullName,
     dateOfBirth: person.dateOfBirth,
