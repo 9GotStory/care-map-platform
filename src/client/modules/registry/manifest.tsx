@@ -1,6 +1,7 @@
 import { REGISTRY_MODULE, UNASSIGNED_QUEUE_PATH } from '@shared/modules/registry';
 import type { Role } from '@shared/schemas/access';
 import type { FrontendModuleManifest } from '../manifest';
+import { ChangeStatusPage } from './change-status-page';
 import { CorrectDeathPage } from './correct-death-page';
 import { CorrectDwellingPage } from './correct-dwelling-page';
 import { DistrictWorkPage } from './district-work-page';
@@ -12,6 +13,8 @@ import { RecordAdlPage } from './record-adl-page';
 import { AddCaregiverPage } from './add-caregiver-page';
 import { RegisterPersonPage } from './register-person-page';
 import { RelocatePersonPage } from './relocate-person-page';
+import { ReturnToActivePage } from './return-to-active-page';
+import { ReverseErrorPage } from './reverse-error-page';
 import { DUPLICATE_QUEUE_PATH, REVIEW_QUEUE_PATH } from './review-address';
 import {
   useDataQualityFigure,
@@ -42,6 +45,9 @@ export const registryFrontend: FrontendModuleManifest = {
     { path: '/person/adl-assessment', element: <RecordAdlPage />, roles: PEOPLE_ROLES },
     { path: '/person/death', element: <RecordDeathPage />, roles: PEOPLE_ROLES },
     { path: '/person/death-correction', element: <CorrectDeathPage />, roles: QUEUE_ROLES },
+    { path: '/person/registration-status', element: <ChangeStatusPage />, roles: PEOPLE_ROLES },
+    { path: '/person/return-to-active', element: <ReturnToActivePage />, roles: PEOPLE_ROLES },
+    { path: '/person/error-reversal', element: <ReverseErrorPage />, roles: QUEUE_ROLES },
     { path: '/person/caregiver', element: <AddCaregiverPage />, roles: PEOPLE_ROLES },
     { path: '/district-work', element: <DistrictWorkPage />, roles: QUEUE_ROLES },
     { path: '/master-data', element: <MasterDataPage />, roles: ['system_administrator'] },

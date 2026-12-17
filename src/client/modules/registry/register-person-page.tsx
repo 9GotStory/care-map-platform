@@ -52,7 +52,6 @@ import {
   EMPTY_DRAFT,
   FIELD_LABEL,
   registrationOf,
-  UNASSIGNED,
   type BirthPrecision,
   type Draft,
   type DraftField,
@@ -60,6 +59,7 @@ import {
 } from './registration-draft';
 import { EMPTY_SEARCH, filledFrom, searchedSoFar, type SearchDraft } from './search-draft';
 import { SearchStep } from './search-step';
+import { ResponsibleUnitField } from './responsible-unit-field';
 import { savedState } from './saved-state';
 
 const BIRTH_PRECISIONS: readonly { value: BirthPrecision; label: string }[] = [
@@ -450,28 +450,13 @@ export function RegisterPersonPage() {
 
           <Part title={FIELD_LABEL.responsibleUnit}>
             {choosesUnit ? (
-              <Field
+              <ResponsibleUnitField
                 id={fieldId('responsibleUnit')}
-                label={FIELD_LABEL.responsibleUnit}
+                value={draft.responsibleUnit}
+                units={options.data.serviceUnits}
                 error={errorOf('responsibleUnit')}
-              >
-                {(control) => (
-                  <select
-                    {...control}
-                    className={`${controlClass} ${invalidControl}`}
-                    value={draft.responsibleUnit}
-                    onChange={(event) => set('responsibleUnit', event.target.value)}
-                  >
-                    <option value="">เลือกหน่วย</option>
-                    {options.data.serviceUnits.map((unit) => (
-                      <option key={unit.serviceUnitId} value={unit.serviceUnitId}>
-                        {unit.name}
-                      </option>
-                    ))}
-                    <option value={UNASSIGNED}>ยังไม่มีหน่วยรับผิดชอบ</option>
-                  </select>
-                )}
-              </Field>
+                onChange={(unit) => set('responsibleUnit', unit)}
+              />
             ) : (
               <p className="font-semibold">
                 {ownUnitName ? `${ownUnitName} (หน่วยของคุณ)` : 'หน่วยของคุณ'}

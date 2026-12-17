@@ -18,6 +18,12 @@ export type BirthPrecision = 'date' | 'year' | 'unknown';
 /** The value of the responsible-unit choice that means Unassigned. */
 export const UNASSIGNED = 'unassigned';
 
+/** The responsible unit a choice names. */
+export const responsibleUnitOf = (
+  chosen: string,
+): NonNullable<RegisterPerson['responsibleUnit']> =>
+  chosen === UNASSIGNED ? { kind: 'unassigned' } : { kind: 'unit', serviceUnitId: chosen };
+
 /** The registration form as typed, before it is a registration. */
 export interface Draft extends DwellingDraft {
   fullName: string;
@@ -175,10 +181,7 @@ export function registrationOf(
       adl: { totalScore: adlScore, carriedOutOn },
       ...(choosesUnit
         ? {
-            responsibleUnit:
-              draft.responsibleUnit === UNASSIGNED
-                ? { kind: 'unassigned' as const }
-                : { kind: 'unit' as const, serviceUnitId: draft.responsibleUnit },
+            responsibleUnit: responsibleUnitOf(draft.responsibleUnit),
           }
         : {}),
     },

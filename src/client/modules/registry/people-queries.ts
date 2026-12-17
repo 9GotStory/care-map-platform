@@ -20,6 +20,12 @@ import {
   type RegisterPerson,
   type Relocation,
 } from '@shared/schemas/person';
+import type {
+  MovedOut,
+  RegisteredInError,
+  ReturnToActive,
+  SetInactive,
+} from '@shared/schemas/registration-status';
 import type { TransferRequest } from '@shared/schemas/transfer';
 import {
   dwellingsClient,
@@ -248,6 +254,99 @@ export async function restoreItem(handle: string, item: RestorableItem) {
         }),
       );
   }
+}
+
+/** Records Moved Out (#22): the status alone changes, and the page says what should end. */
+export async function recordMovedOut(handle: string, movedOut: MovedOut) {
+  return unwrap(
+    await peopleClient[':handle']['moved-out'].$post({ param: { handle }, json: movedOut }),
+  );
+}
+
+export type MovedOutView = NonNullable<PersonView['movedOut']>;
+export type EndableItem = MovedOutView['checklist'][number];
+
+/** Ends one item that should end on leaving, by the item's own operation (#22). */
+export async function endItem(handle: string, item: EndableItem) {
+  const operations = peopleClient[':handle']['moved-out'];
+  const param = { handle };
+  switch (item.kind) {
+    case 'membership':
+      return unwrap(
+        await operations.membership.$post({
+          param,
+          json: { vulnerabilityGroup: item.vulnerabilityGroup },
+        }),
+      );
+    case 'residence':
+      return unwrap(await operations.residence.$post({ param, json: {} }));
+    case 'supporting_unit':
+      return unwrap(
+        await operations['supporting-unit'].$post({
+          param,
+          json: { serviceUnitId: item.unit.serviceUnitId },
+        }),
+      );
+    case 'responsible_unit':
+      return unwrap(await operations['responsible-unit'].$post({ param, json: {} }));
+  }
+}
+
+/** Sets the Person Inactive (#22): the District Health Office found no reason to stay Active. */
+export async function setInactive(handle: string, inactive: SetInactive) {
+  return unwrap(
+    await peopleClient[':handle'].inactive.$post({ param: { handle }, json: inactive }),
+  );
+}
+
+/** Makes the Person Active again, with what the conditions of a registration still need (#22). */
+export async function returnToActive(handle: string, returning: ReturnToActive) {
+  return unwrap(
+    await peopleClient[':handle']['return-to-active'].$post({
+      param: { handle },
+      json: returning,
+    }),
+  );
+}
+
+export type ErrorConsequences = InferResponseType<
+  (typeof peopleClient)[':handle']['registered-in-error']['consequences']['$get'],
+  200
+>['consequences'];
+
+/** What marking the record Registered in Error would do, or reversing that (#22), and its token. */
+export const errorConsequencesQueryOptions = (handle: string, reversal: boolean) =>
+  queryOptions({
+    queryKey: ['error-consequences', reversal, handle] as const,
+    retry: false,
+    gcTime: 0,
+    // Each read is in the Audit Log, and the server refuses a confirmation of an older one.
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    queryFn: async () => {
+      const mark = peopleClient[':handle']['registered-in-error'];
+      const param = { handle };
+      return reversal
+        ? unwrap(await mark.reversal.consequences.$get({ param }))
+        : unwrap(await mark.consequences.$get({ param }));
+    },
+  });
+
+/** Marks the record Registered in Error for the consequences it was shown with (#22). */
+export async function markRegisteredInError(handle: string, mark: RegisteredInError) {
+  return unwrap(
+    await peopleClient[':handle']['registered-in-error'].$post({ param: { handle }, json: mark }),
+  );
+}
+
+/** Reverses a mistaken mark (#22): the status before it comes back, and nothing else. */
+export async function reverseRegisteredInError(handle: string, reversal: RegisteredInError) {
+  return unwrap(
+    await peopleClient[':handle']['registered-in-error'].reversal.$post({
+      param: { handle },
+      json: reversal,
+    }),
+  );
 }
 
 /** Records a new ADL Assessment (#15): the level and memberships follow it on the server. */

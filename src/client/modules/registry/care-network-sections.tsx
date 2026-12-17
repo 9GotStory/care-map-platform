@@ -10,7 +10,7 @@ import { thaiDate } from '@/lib/thai-date';
 import { CARE_NETWORK_NAME_MAX_LENGTH } from '@shared/schemas/care-network';
 import { AddNumber, NumberLine } from './contact-numbers';
 import { DatedAction } from './dated-action';
-import { useRecordClosed } from './record-closed';
+import { useRecordClosed } from './record-state';
 import { CARE_NETWORK_REFUSAL } from './people-labels';
 import {
   addHealthVolunteer,

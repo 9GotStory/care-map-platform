@@ -21,7 +21,6 @@ import {
   NO_NATIONAL_ID_REASON_LABEL,
   NUMBER_STILL_TO_COMPLETE,
   PERSON_SECTION_LABEL,
-  REGISTRATION_STATUS_LABEL,
   SEX_LABEL,
 } from './people-labels';
 import { LocationText } from '@/components/shell/location-text';
@@ -33,10 +32,12 @@ import { History, HistoryEntry } from '@/components/shell/history';
 import { PastPeriod } from './person-history';
 import { FactStamp, Missing, Section } from './person-section';
 import { stampText } from './stamp-text';
-import { ResponsibleUnitText } from './responsible-unit-text';
+import { CurrentUnitText } from './responsible-unit-text';
 import { ResponsibleUnitsSection } from './responsible-units-section';
+import { MovedOutChecklist } from './moved-out-checklist';
 import { EndingEnrollments } from './ending-enrollments';
-import { RecordClosed, useRecordClosed } from './record-closed';
+import { RecordStateContext, recordStateOf, useRecordState } from './record-state';
+import { RegistrationStatusLines } from './registration-status-lines';
 import { SavedMessage } from './saved-message';
 import { savedIn, type Saved } from './saved-state';
 import { RestoreChecklist } from './restore-checklist';
@@ -78,9 +79,9 @@ export function PersonPage() {
     return <PageReadState read={read} title="โหลดหน้าบุคคลไม่สำเร็จ" />;
   }
   return (
-    <RecordClosed value={person.data.vitalStatus === 'deceased'}>
+    <RecordStateContext value={recordStateOf(person.data)}>
       <PersonHub handle={handle} person={person.data} saved={saved} />
-    </RecordClosed>
+    </RecordStateContext>
   );
 }
 
@@ -94,7 +95,9 @@ function PersonHub({
   saved: Saved | null;
 }) {
   const wayBack = wayBackOf(useLocation().state) ?? { path: '/people', label: 'คนในความดูแล' };
-  const deceased = useRecordClosed();
+  const state = useRecordState();
+  const deceased = state === 'closed';
+  const active = state === 'open';
   const moduleSections = usePersonPageSections();
   // A member's ended number is in the Care Network's history, where the number was.
   const endedOwnNumbers = (person.contactNumberHistory ?? []).filter(
@@ -120,17 +123,21 @@ function PersonHub({
           {!deceased && (
             <p>
               <span className="text-mute">หน่วยบริการหลักที่รับผิดชอบ: </span>
-              <ResponsibleUnitText unit={person.responsibleUnit} />
+              <CurrentUnitText unit={person.responsibleUnit} />
             </p>
           )}
-          <p>สถานะการขึ้นทะเบียน: {REGISTRATION_STATUS_LABEL[person.registrationStatus]}</p>
+          <RegistrationStatusLines handle={handle} person={person} />
           <VitalStatusLines handle={handle} person={person} />
         </header>
         {/* What follows a death or its correction comes before anything else, on a phone too (#21). */}
         {deceased && person.canCorrectDeath && (
           <EndingEnrollments endings={person.endingEnrollments} />
         )}
-        {person.deathCorrection && !deceased && (
+        {person.movedOut && !deceased && (
+          <MovedOutChecklist handle={handle} movedOut={person.movedOut} />
+        )}
+        {/* Nothing is restored to someone who is not Active (#22). */}
+        {person.deathCorrection && active && (
           <RestoreChecklist handle={handle} checklist={person.deathCorrection.checklist} />
         )}
       </div>
@@ -182,9 +189,11 @@ function PersonHub({
           action={
             person.dwelling && (
               <span className="flex flex-wrap gap-x-4">
-                <Link to={`/person/relocation#${handle}`} className={smallLinkClass}>
-                  ย้ายที่พักอาศัย
-                </Link>
+                {active && (
+                  <Link to={`/person/relocation#${handle}`} className={smallLinkClass}>
+                    ย้ายที่พักอาศัย
+                  </Link>
+                )}
                 <Link to={`/person/dwelling-correction#${handle}`} className={smallLinkClass}>
                   แก้ไขข้อมูลหลังคาเรือน
                 </Link>
@@ -202,6 +211,8 @@ function PersonHub({
             </p>
           ) : deceased ? (
             <p className="text-mute">ไม่มีที่อยู่ปัจจุบัน สิ้นสุดเมื่อเสียชีวิต</p>
+          ) : !active ? (
+            <p className="text-mute">ไม่มีที่อยู่ปัจจุบัน</p>
           ) : (
             <Missing>ที่อยู่ยังไม่บันทึก</Missing>
           )}
@@ -218,7 +229,7 @@ function PersonHub({
           title="สุขภาพ"
           state={person.sections.health}
           action={
-            !deceased && (
+            active && (
               <Link to={`/person/adl-assessment#${handle}`} className={smallLinkClass}>
                 บันทึกการประเมิน ADL ใหม่
               </Link>

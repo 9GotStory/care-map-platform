@@ -1,83 +1,28 @@
-import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { focusManager } from '@tanstack/react-query';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from '@/App';
 import { COMPLETE, peoplePage } from '@/test/people-page';
 import { HUB } from '@/test/person-hub';
+import {
+  ADDRESS,
+  ALIVE,
+  OFFICE,
+  PERSON_PATH,
+  RECORDED,
+  refusal,
+  renderAt,
+  saves,
+  choose,
+  press,
+  serve as servePerson,
+  UNIT_ONE,
+  UNIT_STAFF,
+  UNIT_TWO,
+  type Handler,
+} from '@/test/person-screens';
 
 /** Recording and correcting a death (#21), with the API faked at the fetch boundary. Synthetic Data only. */
-
-const UNIT_STAFF = {
-  user: { userId: 'u-unit', displayName: 'สมศรี ทดสอบ' },
-  roles: [{ role: 'service_unit_staff', serviceUnitId: 'SU-SYN-01' }],
-  permissionSets: [],
-  syntheticDataLabel: true,
-  activatedModules: ['registry'],
-};
-const OFFICE = {
-  ...UNIT_STAFF,
-  user: { userId: 'u-office', displayName: 'สมชาย ทดสอบ' },
-  roles: [{ role: 'district_health_office_staff' }],
-};
-const RECORDED = { at: '2026-12-16T03:00:00.000Z', by: 'สมศรี ทดสอบ' };
-const UNIT_ONE = { serviceUnitId: 'SU-SYN-01', name: 'รพ.สต.ทดสอบหนึ่ง' };
-const UNIT_TWO = { serviceUnitId: 'SU-SYN-02', name: 'สสช.ทดสอบสอง' };
-const ADDRESS = {
-  houseNumber: '21',
-  village: { code: '99010101', villageNumber: 1, name: 'บ้านทดสอบเหนือ' },
-  subdistrict: { code: '990101', name: 'สมมติหนึ่ง' },
-  location: { state: 'none', accuracyMeters: null },
-};
-
-const ALIVE = {
-  ...HUB,
-  fullName: 'นางสมมติ ทดสอบ',
-  sex: 'female',
-  age: { years: 80, basis: 'year' },
-  dateOfBirth: { precision: 'year', year: 1946 },
-  recordedAge: null,
-  responsibleUnit: { kind: 'unit', ...UNIT_ONE },
-  registrationStatus: 'active',
-  vitalStatus: 'alive',
-  adl: { state: 'not_assessed' },
-  memberships: { current: [], earlier: [] },
-  adlHistory: [],
-  dwelling: {
-    ...ADDRESS,
-    handle: 'dwelling-one',
-    residenceFrom: '2026-12-01',
-    dataQualityReviews: [],
-  },
-  nationalId: { answer: 'reason', reason: 'no_card' },
-  recorded: {
-    identity: RECORDED,
-    nationalId: RECORDED,
-    dwelling: RECORDED,
-    residence: RECORDED,
-    health: null,
-    responsibleUnit: RECORDED,
-  },
-  coResidents: [],
-  contactNumbers: [],
-  caregiver: { state: 'not_recorded' },
-  caregivers: [],
-  healthVolunteers: [],
-  careNetworkHistory: [],
-  devices: { state: 'not_recorded' },
-  deviceHistory: [],
-  toComplete: [],
-  careHistory: [
-    {
-      responsibleUnit: { kind: 'unit', ...UNIT_ONE },
-      from: RECORDED.at,
-      to: null,
-      recordedBy: RECORDED.by,
-      reason: null,
-    },
-  ],
-};
 
 const REPORTED = {
   ...ALIVE,
@@ -99,59 +44,17 @@ const CONSEQUENCES = {
   endsYourAccess: true,
 };
 
-const PERSON_PATH = '/api/modules/registry/people/handle-one';
-
-interface Call {
-  method: string;
-  path: string;
-  body: unknown;
-}
-type Handler = (call: Call) => Response | undefined;
-
-const refusal = (code: string, status = 409) =>
-  Response.json({ error: { code, message: 'x' } }, { status });
-
-/** Fakes the API: whatever `handler` answers first, then the person, their consequences and an empty list. */
-function serve(me: unknown, person: () => unknown, handler: Handler = () => undefined) {
-  const calls: Call[] = [];
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const href = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-    const url = new URL(href, 'https://caremap.test');
-    if (url.pathname === '/api/me') return Response.json(me);
-    const method = input instanceof Request ? input.method : (init?.method ?? 'GET');
-    const text = input instanceof Request ? await input.clone().text() : init?.body;
-    const call = { method, path: url.pathname, body: text ? JSON.parse(String(text)) : undefined };
-    calls.push(call);
-    const answered = handler(call);
-    if (answered) return answered;
-    if (call.path === PERSON_PATH) return Response.json({ person: person() });
-    if (call.path === `${PERSON_PATH}/death-consequences`) {
-      return Response.json({ consequences: CONSEQUENCES, seen: 'seen-one' });
-    }
-    if (call.path === '/api/modules/registry/people') {
-      return Response.json(peoplePage([]));
-    }
-    return refusal('NOT_FOUND', 404);
-  });
-  return calls;
-}
-
-function renderAt(path: string) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={[path]}>
-        <App />
-      </MemoryRouter>
-    </QueryClientProvider>,
+/** Serves the Person, with what confirming their death would end unless `handler` answers first. */
+const serve = (me: unknown, person: () => unknown, handler: Handler = () => undefined) =>
+  servePerson(
+    me,
+    person,
+    (call) =>
+      handler(call) ??
+      (call.path === `${PERSON_PATH}/death-consequences`
+        ? Response.json({ consequences: CONSEQUENCES, seen: 'seen-one' })
+        : undefined),
   );
-}
-
-const saves = (calls: readonly Call[]) => calls.filter(({ method }) => method === 'POST');
-const choose = async (name: string | RegExp) =>
-  userEvent.click(await screen.findByRole('radio', { name }));
-const press = async (name: string | RegExp) =>
-  userEvent.click(await screen.findByRole('button', { name }));
 
 beforeEach(() => {
   vi.useFakeTimers({ now: Date.parse('2026-12-16T03:00:00.000Z'), toFake: ['Date'] });

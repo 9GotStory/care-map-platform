@@ -132,14 +132,17 @@ interface PersonPage {
   registrationStatus: string;
   registrationStatusRecord: unknown;
   earlierRegistrationStatuses: unknown[];
-  movedOut: { checklist: ChecklistItem[] } | null;
+  movedOut: { checklist: ChecklistItem[]; endsYourAccess: boolean } | null;
+  statusChangesOffered: string[];
+  temporaryReasonStands: boolean;
+  canRequestTransfer: boolean;
   vitalStatus: string;
   responsibleUnit: { kind: string; serviceUnitId?: string };
   memberships: { current: { vulnerabilityGroup: string; since: string }[]; earlier: unknown[] };
   dwelling: { houseNumber: string } | null;
   residenceHistory: { earlier: unknown[] };
   supportingUnits: { current: unknown[]; earlier: unknown[] };
-  adlHistory: { handle: string }[];
+  adlHistory: { handle: string; canMarkInError: boolean }[];
   openItems: unknown[];
   toComplete: string[];
 }
@@ -1108,5 +1111,74 @@ describe('someone no longer Active leaves the lists and stays findable (#1 story
     await tick();
     expect(await enrollmentsOf(handle)).toEqual(['ended', 'active']);
     expect(await listed(fullName, UNIT_A)).toEqual([fullName]);
+  });
+});
+
+describe('what the person page offers of the Registration Status', () => {
+  const offered = async (fullName: string, headers: Headers) =>
+    (await pageOf(await handleFor(fullName, headers), headers)).statusChangesOffered;
+
+  it('offers each reader the changes their account may make now, and no others', async () => {
+    const name = 'นางสมมติ เปลี่ยนสถานะได้';
+    const handle = await register(name);
+    expect(await offered(name, UNIT_A)).toEqual(['moved_out']);
+    expect(await offered(name, DHO)).toEqual(['moved_out', 'set_inactive']);
+    expect(await offered(name, STEWARD)).toEqual([
+      'moved_out',
+      'set_inactive',
+      'registered_in_error',
+    ]);
+
+    expect((await moveOut(handle)).status).toBe(201);
+    expect(await offered(name, UNIT_A)).toEqual(['return_to_active']);
+    expect(await offered(name, STEWARD)).toEqual(['return_to_active', 'registered_in_error']);
+
+    const steward = await handleFor(name, STEWARD);
+    const shown = await read(person(steward, '/registered-in-error/consequences'), STEWARD);
+    const { seen } = (await shown.json()) as { seen: string };
+    const marked = await post(person(steward, '/registered-in-error'), STEWARD, {
+      reason: 'บันทึกซ้ำคน',
+      seen,
+    });
+    expect(marked.status).toBe(201);
+    expect(await offered(name, DHO)).toEqual([]);
+    expect(await offered(name, STEWARD)).toEqual(['error_reversal']);
+  });
+
+  it('offers only what a death leaves possible', async () => {
+    const name = 'นางสมมติ เสียชีวิตแล้ว';
+    const handle = await register(name);
+    const shown = await read(person(handle, '/death-consequences'), UNIT_A);
+    const { seen } = (await shown.json()) as { seen: string };
+    const confirmed = await post(person(handle, '/death'), UNIT_A, {
+      diedOn: YESTERDAY,
+      source: 'civil_registration',
+      seen,
+    });
+    expect(confirmed.status).toBe(201);
+    expect(await offered(name, DHO)).toEqual([]);
+    expect(await offered(name, STEWARD)).toEqual(['registered_in_error']);
+  });
+
+  it('says whose access goes with the unit responsible', async () => {
+    const name = 'นางสมมติ หน่วยเปิดไม่ได้';
+    const handle = await register(name);
+    expect((await moveOut(handle)).status).toBe(201);
+    expect((await pageOf(handle)).movedOut?.endsYourAccess).toBe(true);
+    expect((await pageOf(await handleFor(name, DHO), DHO)).movedOut?.endsYourAccess).toBe(false);
+  });
+
+  it('offers no Transfer of someone who is not Active, nor a mark that would be refused', async () => {
+    const name = 'นางสมมติ ไม่เสนอ';
+    const handle = await register(name);
+    expect((await pageOf(handle)).canRequestTransfer).toBe(true);
+    expect((await moveOut(handle)).status).toBe(201);
+    expect((await pageOf(handle)).canRequestTransfer).toBe(false);
+    const steward = await handleFor(name, STEWARD);
+    expect((await pageOf(steward, STEWARD)).adlHistory[0]?.canMarkInError).toBe(true);
+    const shown = await read(person(steward, '/registered-in-error/consequences'), STEWARD);
+    const { seen } = (await shown.json()) as { seen: string };
+    await post(person(steward, '/registered-in-error'), STEWARD, { reason: 'ผิดคน', seen });
+    expect((await pageOf(steward, STEWARD)).adlHistory[0]?.canMarkInError).toBe(false);
   });
 });

@@ -1,5 +1,6 @@
 import type { DeathSource } from '@shared/schemas/death';
 import type { RefusalReasons } from '@/lib/failure-code';
+import { PERSON_NOT_ACTIVE } from './people-labels';
 
 /** Thai labels for the declared sources of a death (#1 story 112). */
 export const DEATH_SOURCE_LABEL: Record<DeathSource, string> = {
@@ -42,6 +43,7 @@ export const DEATH_CORRECTION_REFUSAL: RefusalReasons = {
 
 /** Why an item a mistaken death ended was not restored. */
 export const RESTORE_REFUSAL: RefusalReasons = {
+  PERSON_NOT_ACTIVE,
   NOTHING_TO_RESTORE: 'รายการนี้เรียบร้อยไปแล้ว หรือมีข้อมูลใหม่แทนแล้ว',
   PERSON_DECEASED: 'คนนี้ยืนยันการเสียชีวิตไปแล้ว',
   PERSON_NOT_FOUND: 'เปิดหน้าบุคคลนี้ไม่ได้แล้ว',
