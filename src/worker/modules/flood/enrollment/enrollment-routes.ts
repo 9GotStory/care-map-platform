@@ -129,6 +129,13 @@ const enrollmentChange = (c: Context<AppEnv>, eventId: string, personId: string)
  * none, and no other Module turns on it.
  */
 export const enrollmentRoutes = new Hono<AppEnv>()
+  // What the form starts from: no Person is in it, so only a refusal is recorded.
+  .get('/:eventId/enrollment-form', requireEnroller, async (c) => {
+    const event = await openEventOf(c);
+    if ('refusal' in event) return refuse(c, ENROL, event.refusal);
+    const { eventId, name, villageCodes } = event;
+    return c.json({ event: { eventId, name }, villageCodes });
+  })
   .post(
     '/:eventId/emergency-enrollments',
     requireEnroller,

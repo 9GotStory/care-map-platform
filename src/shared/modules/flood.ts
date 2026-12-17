@@ -33,5 +33,9 @@ export const FLOOD_EVENT_PATH = `${FLOOD_SECTION_PATH}/events/:eventId`;
 export const floodEventPath = (eventId: string) =>
   FLOOD_EVENT_PATH.replace(':eventId', encodeURIComponent(eventId));
 
+/** Where a Person found during the event is added to its list (#34). */
+export const FLOOD_ADD_PERSON_PATH = `${FLOOD_EVENT_PATH}/add-person`;
+export const addPersonPath = (eventId: string) => `${floodEventPath(eventId)}/add-person`;
+
 /** Where an Event Coordinator declares a Flood Event. */
 export const FLOOD_DECLARE_PATH = `${FLOOD_SECTION_PATH}/declare`;

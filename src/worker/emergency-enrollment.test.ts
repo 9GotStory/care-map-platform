@@ -743,3 +743,39 @@ describe('what stops a request before anyone is looked for', () => {
     ]);
   });
 });
+
+describe('what the form to add someone needs (Spec #2 stories 67, 69)', () => {
+  const formOf = (headers: Headers, event = eventId) =>
+    read(`${EVENTS}/${event}/enrollment-form`, headers);
+
+  it("names the event, and the villages of its area, which are all a new Person's address may be in", async () => {
+    const response = await formOf(UNIT_A);
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      event: { eventId, name: 'น้ำท่วมสมมติ' },
+      villageCodes: [VILLAGE],
+    });
+  });
+
+  it.each([
+    ['District Health Office Staff who are no Event Coordinator', DHO],
+    ['a System Administrator', ADMIN],
+  ])('is refused to %s', async (_label, headers) => {
+    expect(await refusalOf(await formOf(headers))).toEqual({ status: 403, code: 'FORBIDDEN' });
+  });
+
+  it('is refused for an event that is closed, or that there is not', async () => {
+    const closed = eventId;
+    await closeAll();
+
+    expect(await refusalOf(await formOf(UNIT_A, closed))).toEqual({
+      status: 409,
+      code: 'EVENT_CLOSED',
+    });
+    expect(await refusalOf(await formOf(UNIT_A, 'no-such-event'))).toEqual({
+      status: 404,
+      code: 'EVENT_NOT_FOUND',
+    });
+  });
+});

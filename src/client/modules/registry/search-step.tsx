@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { FailureMessage } from '@/components/shell/failure-message';
 import { focusField } from '@/components/shell/focus-field';
 import {
@@ -14,7 +14,12 @@ import { saveOutcomeOf } from '@/lib/failure-code';
 import { VillageFields } from './dwelling-picker';
 import { FoundPeople } from './found-people';
 import { SEARCH_REFUSAL } from './people-labels';
-import type { PeopleFound, RegistrationOptions, usePeopleSearch } from './people-queries';
+import type {
+  FoundPerson,
+  PeopleFound,
+  RegistrationOptions,
+  usePeopleSearch,
+} from './people-queries';
 import { searchOf, type SearchDraft, type SearchField } from './search-draft';
 
 const searchId = (field: string) => `search-${field}`;
@@ -30,6 +35,7 @@ export function SearchStep({
   showsUnit,
   formBegun,
   formUnsaved,
+  actionFor,
   onChange,
   onRegister,
   onReturn,
@@ -42,6 +48,8 @@ export function SearchStep({
   formBegun: boolean;
   /** Saving the form was tried and did not succeed, which nobody on this step would see. */
   formUnsaved: boolean;
+  /** What can be done about someone found, besides opening their page. */
+  actionFor?: (person: FoundPerson) => ReactNode;
   onChange: (change: Partial<SearchDraft>) => void;
   onRegister: (searched: SearchDraft) => void;
   onReturn: () => void;
@@ -145,6 +153,7 @@ export function SearchStep({
           found={search.data.found}
           byBirthYear={search.data.query.birthYear !== undefined}
           showsUnit={showsUnit}
+          actionFor={actionFor}
           onRegister={() => onRegister(search.data.searched)}
         />
       )}
@@ -162,11 +171,13 @@ function SearchResults({
   found,
   byBirthYear,
   showsUnit,
+  actionFor,
   onRegister,
 }: {
   found: PeopleFound;
   byBirthYear: boolean;
   showsUnit: boolean;
+  actionFor?: (person: FoundPerson) => ReactNode;
   onRegister: () => void;
 }) {
   const { people, hasMore } = found;
@@ -196,7 +207,7 @@ function SearchResults({
       {byBirthYear && people.some((person) => person.age === null) && (
         <p className="text-sm text-pretty text-mute">รวมคนที่ไม่ทราบปีเกิดด้วย</p>
       )}
-      {!nobody && <FoundPeople people={people} showsUnit={showsUnit} inNewTab />}
+      {!nobody && <FoundPeople people={people} showsUnit={showsUnit} inNewTab action={actionFor} />}
       <button
         type="button"
         onClick={onRegister}

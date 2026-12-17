@@ -3,6 +3,7 @@ import { ceYearOf } from '@/lib/thai-date';
 import type {
   NoNationalIdReason,
   RecordedAgeSource,
+  RegisterInEmergency,
   RegisterPerson,
   Sex,
 } from '@shared/schemas/person';
@@ -101,16 +102,44 @@ export function adlScoreOf(text: string) {
   return score !== undefined && score <= 20 ? score : undefined;
 }
 
+/** What checking a draft gives: a registration to send, or what stops each field. */
+export type Checked<Registration> = { registration: Registration } | { problems: Problem[] };
+
+interface Checking {
+  /** Says what stops a field, and answers undefined. */
+  problem: (field: DraftField, message: string) => undefined;
+  dated: (field: DraftField, value: DateDraft) => string | undefined;
+}
+
 /**
  * The registration a draft makes, or what stops each field from being saved. The
  * server decides again; this keeps an incomplete or impossible form from being
  * sent and says which field to fix. `choosesUnit` is true for District Health
  * Office Staff, who name the unit.
  */
-export function registrationOf(
+export const registrationOf = (draft: Draft, choosesUnit: boolean): Checked<RegisterPerson> =>
+  checked(draft, choosesUnit, ({ problem, dated }) => {
+    const totalScore =
+      adlScoreOf(draft.adlScore) ??
+      problem('adlScore', draft.adlScore.trim() === '' ? NOT_ENTERED : 'ต้องเป็นตัวเลข 0–20');
+    const carriedOutOn = dated('adlDate', draft.adlDate);
+    return totalScore === undefined || !carriedOutOn
+      ? undefined
+      : { adl: { totalScore, carriedOutOn } };
+  });
+
+/** The same of someone found during an event, whose ADL Assessment waits (#34). */
+export const registrationInEmergencyOf = (
   draft: Draft,
   choosesUnit: boolean,
-): { registration: RegisterPerson } | { problems: Problem[] } {
+): Checked<RegisterInEmergency> => checked(draft, choosesUnit, () => ({}));
+
+function checked<Reason extends object>(
+  draft: Draft,
+  choosesUnit: boolean,
+  /** What gives a reason to be in the registry, as far as the form asks for it. */
+  reasonOf: (checking: Checking) => Reason | undefined,
+): Checked<Omit<RegisterInEmergency, 'adl'> & Reason> {
   const problems: Problem[] = [];
   const problem = (field: DraftField, message: string) => {
     problems.push({ field, message });
@@ -148,21 +177,10 @@ export function registrationOf(
   }
   const noNumberReason = draft.noNumberReason || problem('noNumberReason', NOT_CHOSEN);
   const dwelling = dwellingChoiceOf(draft, problem);
-  const adlScore =
-    adlScoreOf(draft.adlScore) ??
-    problem('adlScore', draft.adlScore.trim() === '' ? NOT_ENTERED : 'ต้องเป็นตัวเลข 0–20');
-  const carriedOutOn = dated('adlDate', draft.adlDate);
+  const reason = reasonOf({ problem, dated });
   if (choosesUnit && !draft.responsibleUnit) problem('responsibleUnit', NOT_CHOSEN);
 
-  if (
-    problems.length > 0 ||
-    !fullName ||
-    !sex ||
-    !noNumberReason ||
-    !dwelling ||
-    adlScore === undefined ||
-    !carriedOutOn
-  ) {
+  if (problems.length > 0 || !fullName || !sex || !noNumberReason || !dwelling || !reason) {
     return { problems };
   }
   return {
@@ -178,7 +196,7 @@ export function registrationOf(
       ...(recordedAge ? { recordedAge } : {}),
       dwelling,
       nationalId: { answer: 'reason', reason: noNumberReason },
-      adl: { totalScore: adlScore, carriedOutOn },
+      ...reason,
       ...(choosesUnit
         ? {
             responsibleUnit: responsibleUnitOf(draft.responsibleUnit),

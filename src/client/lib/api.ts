@@ -25,6 +25,7 @@ import type {
   AppType,
   DwellingRoutes,
   EvacuationStatusRoutes,
+  FloodEnrollmentRoutes,
   FloodEventListRoutes,
   FloodEventRoutes,
   FollowUpRoutes,
@@ -110,6 +111,12 @@ export const floodEventListClient = hc<FloodEventListRoutes>(
 
 /** Recording an Evacuation Status (#29) for someone on a Flood Event's list. */
 export const evacuationStatusClient = hc<EvacuationStatusRoutes>(
+  `/api/modules/${FLOOD_MODULE.moduleId}${FLOOD_EVENTS_PATH}`,
+  { headers: REQUEST_HEADERS },
+);
+
+/** Adding a Person found during a Flood Event (#34). */
+export const floodEnrollmentClient = hc<FloodEnrollmentRoutes>(
   `/api/modules/${FLOOD_MODULE.moduleId}${FLOOD_EVENTS_PATH}`,
   { headers: REQUEST_HEADERS },
 );
