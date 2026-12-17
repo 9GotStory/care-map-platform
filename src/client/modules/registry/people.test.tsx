@@ -199,7 +199,7 @@ describe("my unit's people (#12)", () => {
       '/person#handle-one',
     );
     expect(within(rows[1]!).getByText('ประมาณ 78 ปี')).toBeVisible();
-    expect(within(rows[1]!).getByText('ม.1 บ้านทดสอบเหนือ ต.สมมติหนึ่ง')).toBeVisible();
+    expect(rows[1]!).toHaveTextContent('ม.1 บ้านทดสอบเหนือ ต.สมมติหนึ่ง');
     expect(within(rows[2]!).getByText('ไม่ทราบอายุ')).toBeVisible();
   });
 

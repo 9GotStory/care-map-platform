@@ -52,7 +52,9 @@ export function PeopleListRow({
         <Level level={person.dependencyLevel} />
       </LabelledCell>
       <LabelledCell label={PEOPLE_COLUMNS.devices}>
-        <Devices dependency={person.medicalDeviceDependency} />
+        <div className="lg:min-w-36">
+          <Devices dependency={person.medicalDeviceDependency} />
+        </div>
       </LabelledCell>
       {showsUnit && (
         <LabelledCell label={PEOPLE_COLUMNS.unit}>
@@ -70,7 +72,13 @@ function Place({ person: { village, subdistrict, location } }: { person: ListedP
     <>
       <span className="text-pretty break-words">
         ม.{village.villageNumber} {village.name}
-        {subdistrict && ` ต.${subdistrict.name}`}
+        {subdistrict && (
+          <>
+            {' '}
+            {/* Thai has no spaces to break at, so the subdistrict is kept whole. */}
+            <span className="inline-block">ต.{subdistrict.name}</span>
+          </>
+        )}
       </span>
       {/* The list works without the map: no location is marked, never dropped (#17). */}
       {location === 'none' && (

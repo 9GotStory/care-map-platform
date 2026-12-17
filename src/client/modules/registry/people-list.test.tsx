@@ -286,6 +286,19 @@ describe('what the list is kept to (#1 stories 65 and 66)', () => {
     expect(screen.getByRole('heading', { name: 'รายชื่อ' })).toHaveFocus();
   });
 
+  it('keeps the filters behind a button on a phone, which says how many are in use', async () => {
+    serve(UNIT, ONE);
+    renderAt('/people?level=bed_bound&device=dependent');
+
+    const button = await screen.findByRole('button', { name: 'ตัวกรอง ใช้อยู่ 2' });
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(button);
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+
+    await userEvent.click(screen.getByRole('button', { name: 'ล้างตัวกรอง' }));
+    expect(screen.getByRole('button', { name: 'ตัวกรอง' })).toBeInTheDocument();
+  });
+
   it('gives a unit no choice of unit, whatever an address it was given names', async () => {
     const { readings } = serve(UNIT, ONE);
     renderAt('/people?unit=SU-SYN-02');

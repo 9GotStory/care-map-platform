@@ -21,8 +21,11 @@ const FILTERS = [
 /** What is chosen of them; an empty one is let go. */
 export type PeopleChoice = Partial<Record<(typeof FILTERS)[number], string>>;
 
-export const isFiltered = (query: PeopleChoice) =>
-  FILTERS.some((filter) => query[filter] !== undefined);
+/** How many filters are in use. */
+export const filtersIn = (query: PeopleChoice) =>
+  FILTERS.filter((filter) => query[filter] !== undefined).length;
+
+export const isFiltered = (query: PeopleChoice) => filtersIn(query) > 0;
 
 /** Whether two lists are kept to the same people, whichever page or order they are read in. */
 export const sameFilters = (one: PeopleChoice, other: PeopleChoice) =>

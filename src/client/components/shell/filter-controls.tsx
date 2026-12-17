@@ -2,8 +2,9 @@ import { useId, type FormEvent, type ReactNode } from 'react';
 import { focusRing, linkClass } from './form-controls';
 
 /** The white box every filter stands in: 38px, 44px on a phone. */
-const boxClass =
-  'inline-flex h-11 max-w-full items-center rounded-lg border border-ctl bg-card text-sm tabular-nums focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-flood hover:bg-soft max-sm:w-full sm:h-[38px]';
+const plainBoxClass =
+  'inline-flex h-11 max-w-full items-center rounded-lg border border-ctl bg-card text-sm tabular-nums max-sm:w-full sm:h-[38px]';
+const boxClass = `${plainBoxClass} focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-flood hover:bg-soft`;
 
 /** DESIGN.md's Filter select: one white box holding its Pencil Grey label and its value. */
 export function FilterSelect({
@@ -111,7 +112,11 @@ export function SearchFilter({
     onSearch(value);
   };
   return (
-    <form role="search" onSubmit={onSubmit} className={boxClass}>
+    <form
+      role="search"
+      onSubmit={onSubmit}
+      className={`${plainBoxClass} has-[input:focus]:outline-2 has-[input:focus]:outline-offset-2 has-[input:focus]:outline-flood`}
+    >
       <label htmlFor={id} className="shrink-0 pl-3 text-mute max-sm:w-20">
         {label}
       </label>
@@ -119,6 +124,7 @@ export function SearchFilter({
         id={id}
         type="search"
         autoComplete="off"
+        spellCheck={false}
         maxLength={200}
         value={value}
         onChange={(event) => {

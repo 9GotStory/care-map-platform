@@ -13,7 +13,7 @@ export function PeopleFigures({
   counts: PeoplePage['counts'] | undefined;
 }) {
   return (
-    <div className="space-y-3">
+    <div className="flex flex-wrap gap-3 max-sm:flex-col">
       <CountGroup label="จำนวนคนในรายชื่อ">
         <CountCell count={counts?.people ?? null}>คน</CountCell>
         <CountCell count={counts?.deviceDependent ?? null}>พึ่งอุปกรณ์การแพทย์</CountCell>

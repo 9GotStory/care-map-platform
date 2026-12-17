@@ -1,5 +1,6 @@
 import { LEVEL_FILTERS, type PeopleListQuery } from '@shared/schemas/person';
 import { useQuery } from '@tanstack/react-query';
+import { useId, useState } from 'react';
 import {
   CheckboxFilter,
   ClearFilters,
@@ -7,10 +8,11 @@ import {
   NamedFilter,
   SearchFilter,
 } from '@/components/shell/filter-controls';
+import { secondaryButtonClass } from '@/components/shell/form-controls';
 import { smallLinkClass } from '@/components/shell/page-style';
 import { usePageRead } from '@/lib/use-page-read';
 import { LEVEL_FILTER_LABEL, NO_UNIT } from './people-labels';
-import { isFiltered, type PeopleChoice } from './people-list-address';
+import { filtersIn, type PeopleChoice } from './people-list-address';
 import { registrationOptionsQueryOptions, type RegistrationOptions } from './people-queries';
 
 /** The name looked for in the list. It is held by the page and goes with it (Spec #1). */
@@ -22,7 +24,10 @@ export interface NameLookedFor {
   lookFor: (name: string) => void;
 }
 
-/** What the list is kept to: a name, and what the address holds (#1 stories 65 and 66). */
+/**
+ * What the list is kept to: a name, and what the address holds (#1 stories 65 and 66). On a
+ * phone all but the name wait behind a button, so that the list is not pushed out of sight.
+ */
 export function PeopleFilters({
   query,
   looked: { typed, type, name, lookFor },
@@ -36,6 +41,9 @@ export function PeopleFilters({
   choose: (choice: PeopleChoice) => void;
   clear: () => void;
 }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const inUse = filtersIn(query);
   const only = (key: 'device' | 'caregiver' | 'incomplete' | 'review', value: string) => ({
     checked: query[key] !== undefined,
     onChange: (checked: boolean) => choose({ [key]: checked ? value : '' }),
@@ -43,24 +51,38 @@ export function PeopleFilters({
   return (
     <div role="group" aria-label="ตัวกรองรายชื่อ" className="flex flex-wrap items-center gap-2">
       <SearchFilter label="ค้นชื่อ" value={typed} onChange={type} onSearch={lookFor} />
-      <PlaceFilters query={query} ofDistrict={ofDistrict} choose={choose} />
-      <FilterSelect
-        label="ระดับพึ่งพิง"
-        value={query.level ?? ''}
-        onChange={(level) => choose({ level })}
-        all="ทุกระดับ"
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen(!open)}
+        className={`${secondaryButtonClass} sm:hidden`}
       >
-        {LEVEL_FILTERS.map((level) => (
-          <option key={level} value={level}>
-            {LEVEL_FILTER_LABEL[level]}
-          </option>
-        ))}
-      </FilterSelect>
-      <CheckboxFilter {...only('device', 'dependent')}>พึ่งอุปกรณ์การแพทย์</CheckboxFilter>
-      <CheckboxFilter {...only('caregiver', 'none')}>ไม่มีผู้ดูแล</CheckboxFilter>
-      <CheckboxFilter {...only('incomplete', 'yes')}>ข้อมูลไม่ครบ</CheckboxFilter>
-      <CheckboxFilter {...only('review', 'due')}>ถึงรอบทบทวน</CheckboxFilter>
-      {(isFiltered(query) || name !== undefined) && <ClearFilters onClear={clear} />}
+        ตัวกรอง{inUse > 0 && ` ใช้อยู่ ${inUse}`}
+      </button>
+      <div
+        id={id}
+        className={`flex w-full flex-wrap items-center gap-2 sm:contents ${open ? '' : 'max-sm:hidden'}`}
+      >
+        <PlaceFilters query={query} ofDistrict={ofDistrict} choose={choose} />
+        <FilterSelect
+          label="ระดับพึ่งพิง"
+          value={query.level ?? ''}
+          onChange={(level) => choose({ level })}
+          all="ทุกระดับ"
+        >
+          {LEVEL_FILTERS.map((level) => (
+            <option key={level} value={level}>
+              {LEVEL_FILTER_LABEL[level]}
+            </option>
+          ))}
+        </FilterSelect>
+        <CheckboxFilter {...only('device', 'dependent')}>พึ่งอุปกรณ์การแพทย์</CheckboxFilter>
+        <CheckboxFilter {...only('caregiver', 'none')}>ไม่มีผู้ดูแล</CheckboxFilter>
+        <CheckboxFilter {...only('incomplete', 'yes')}>ข้อมูลไม่ครบ</CheckboxFilter>
+        <CheckboxFilter {...only('review', 'due')}>ถึงรอบทบทวน</CheckboxFilter>
+      </div>
+      {(inUse > 0 || name !== undefined) && <ClearFilters onClear={clear} />}
     </div>
   );
 }
