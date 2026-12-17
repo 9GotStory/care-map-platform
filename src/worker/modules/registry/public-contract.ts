@@ -6,15 +6,19 @@ import type { MedicalDevice } from '@shared/schemas/medical-device';
 import type {
   DwellingLocation,
   LocationState,
+  NewDwelling,
+  RegisterInEmergency,
   RegistrationStatus,
   VitalStatus,
 } from '@shared/schemas/person';
 import type { AuthorizationContext } from '../../platform/authorization/authorization';
+import type { MembershipRequestOutcome } from './people/membership-request';
 import type { Age } from './people/person-age';
 import type { GivenAlias } from './aliases/alias-repository';
 import type { RaisedItem, RaisedPair } from './work-items/work-item-repository';
 import type { AppEnv } from '../../platform/http/app-env';
 import type { PublicContracts } from '../../platform/modules/public-contract';
+import type { ModuleChange } from '../../platform/transactions';
 
 /**
  * The registry's Public Contract for Feature Modules (ADR-0013, #24): the only
@@ -256,6 +260,72 @@ export interface RaisedStatements {
   aliases: GivenAlias[];
 }
 
+/** The minimum facts of a Person found during an event, their Dwelling by its ID or new (#114). */
+export type PersonFound = Omit<RegisterInEmergency, 'dwelling' | 'registerAnyway'> & {
+  dwelling: NewDwelling | { dwellingId: string | null };
+};
+
+/** An Emergency Enrollment registration, as the Module whose event it is asks for it. */
+export interface EmergencyRegistration {
+  person: PersonFound;
+  /** The Module's event, by a reference of its own the registry keeps and never reads. */
+  temporaryReason: { eventReference: string };
+  /** The `seen` of an earlier answer: whoever registers was shown those possible duplicates. */
+  seen?: string;
+  /**
+   * The Module's own change about the new Person, such as their enrollment, saved with the
+   * registration or not at all. A statement of it that matches nothing stops nothing: what
+   * must hold, such as the event still being open, has to fail in the database.
+   */
+  alongside?: (personId: string) => ModuleChange;
+}
+
+/**
+ * What an Emergency Enrollment registration comes to. When the Person may already be registered
+ * nothing is saved: whoever registers is shown the Persons in reach, and of any others only the
+ * units that hold them, and asks again with `seen` to go on (ADR-0006). `seen` names the same
+ * people the same way each time, so a Module gives the browser a session-bound handle of it.
+ */
+export type EmergencyRegistrationResult =
+  | { outcome: 'registered'; personId: string }
+  | {
+      outcome: 'possible_duplicate';
+      personIds: string[];
+      elsewhere: PrimaryResponsibleUnit[];
+      seen: string;
+    };
+
+/** The end of a temporary reason the calling Module gave, when its event no longer stands. */
+export interface TemporaryReasonEnd {
+  personId: string;
+  /** The reference the reason was given with. */
+  eventReference: string;
+  /** Why it ends, in words; never left empty. */
+  reason: string;
+  /** The Module's own change, saved with the ending or not at all, as at registration. */
+  alongside?: ModuleChange;
+}
+
+/** A Module's request that a Person in reach belong to a Vulnerability Group (ADR-0002). */
+export interface MembershipRequested {
+  personId: string;
+  vulnerabilityGroup: VulnerabilityGroup;
+  /** The Module's own change, given what was decided, saved with it or not at all. */
+  alongside?: (outcome: MembershipRequestOutcome) => ModuleChange;
+}
+
+/**
+ * What a command refuses with, beside an authorization it lacks (#114). A refusal is recorded
+ * and nothing is saved, the Module's own change included. It is thrown, and answered by its
+ * code: as a ContractRefusal, or as a ChangeRefusedError when the database found it at saving.
+ *
+ * - any: INVALID_CONTRACT_QUERY, where the Module may only read.
+ * - one about a Person: PERSON_NOT_FOUND, out of reach as for one who never existed.
+ * - registerInEmergency: INVALID_CONTRACT_QUERY without an event; what the registry's own form refuses, such as SERVICE_UNIT_NOT_FOUND.
+ * - endTemporaryReason: TEMPORARY_REASON_NOT_FOUND, also for another Module's; ALREADY_ENDED;
+ *   REASON_REQUIRED.
+ * - requestMembership: PERSON_DECEASED; CHANGED_MEANWHILE, to ask again.
+ */
 export interface RegistryContract {
   /** Subdistrict names: registry master data, which says nothing of any Person (#41). */
   subdistrictNames(context: AuthorizationContext): Promise<SubdistrictName[]>;
@@ -339,6 +409,33 @@ export interface RegistryContract {
     context: AuthorizationContext,
     pairs: readonly RaisedPair[],
   ): Promise<RaisedStatements>;
+  /**
+   * Registers a Person found during the calling Module's event (#114; #1 story 91): the
+   * minimum facts, with the event as a temporary reason for being in the registry. An ADL
+   * Assessment, when there is one, begins the membership it places them in.
+   */
+  registerInEmergency(
+    context: AuthorizationContext,
+    registration: EmergencyRegistration,
+  ): Promise<EmergencyRegistrationResult>;
+  /**
+   * Ends the temporary reason the calling Module gave a Person in reach (#114). The Person
+   * stays Active; one no Vulnerability Membership and no other temporary reason explains goes
+   * to Registration Review, for the office to decide.
+   */
+  endTemporaryReason(
+    context: AuthorizationContext,
+    end: TemporaryReasonEnd,
+  ): Promise<{ underRegistrationReview: boolean; aliases: GivenAlias[] }>;
+  /**
+   * Requests a Vulnerability Membership for a Person in reach (ADR-0002, #114). The registry
+   * records the request and decides it at once: granted when their Current Assessment places
+   * them in the group, declined otherwise. A Module never writes a membership.
+   */
+  requestMembership(
+    context: AuthorizationContext,
+    request: MembershipRequested,
+  ): Promise<{ outcome: MembershipRequestOutcome; aliases: GivenAlias[] }>;
   /**
    * Persons by area: one page of the Active, not Deceased Persons in scope whose
    * Primary Residence is in the villages, as the People list counts them.

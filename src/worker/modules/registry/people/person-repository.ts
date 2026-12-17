@@ -13,7 +13,8 @@ import {
 } from '@shared/schemas/person';
 import type { VulnerabilityGroup } from '@shared/modules/adl-criteria';
 import { standingIdOf, stands } from '../aliases/alias-repository';
-import { currentAssessmentIdOf } from './adl-repository';
+import type { ScoredAssessment } from './adl';
+import { assessmentStatement, currentAssessmentIdOf, membershipStatement } from './adl-repository';
 import type { OrganizationScope } from '../../../platform/authorization/authorization';
 import type {
   CurrentMembership,
@@ -374,12 +375,13 @@ export interface Registration {
   personId: string;
   /** The Dwelling the Person lives at: one that exists, or one created in the same batch first. */
   dwellingId: string;
-  assessmentId: string;
-  person: RegisterPerson;
+  person: Pick<RegisterPerson, 'fullName' | 'sex' | 'dateOfBirth' | 'recordedAge' | 'nationalId'>;
+  /** Their first ADL Assessment, or null when they were registered without one (#114). */
+  assessment: (ScoredAssessment & { assessmentId: string }) | null;
+  /** The group that assessment places them in, or null for none. */
+  vulnerabilityGroup: VulnerabilityGroup | null;
   /** The Primary Responsible Unit, or null for Unassigned. */
   serviceUnitId: string | null;
-  criteriaVersion: string;
-  vulnerabilityGroup: VulnerabilityGroup;
   recorded: Recorded;
 }
 
@@ -476,7 +478,7 @@ export function registrationStatements(
   db: D1Database,
   registration: Registration,
 ): D1PreparedStatement[] {
-  const { personId, dwellingId, assessmentId, person, recorded } = registration;
+  const { personId, dwellingId, person, assessment, vulnerabilityGroup, recorded } = registration;
   const { at, by, source } = recorded;
   const stamp = [at, at, by, source] as const;
   return [
@@ -523,38 +525,35 @@ export function registrationStatements(
       )
       .bind(personId, person.nationalId.reason, ...stamp),
     residenceStatement(db, personId, 1, dwellingId, { ...recorded, effectiveFrom: at }),
-    db
-      .prepare(
-        `INSERT INTO registry_adl_assessment (assessment_id, person_id, carried_out_on, assessor,
-           data_source, criteria_version, total_score, recorded_at, recorded_by)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      )
-      .bind(
-        assessmentId,
-        personId,
-        person.adl.carriedOutOn,
-        by,
-        source,
-        registration.criteriaVersion,
-        person.adl.totalScore,
-        at,
-        by,
-      ),
-    db
-      .prepare(
-        `INSERT INTO registry_vulnerability_membership_version (person_id, vulnerability_group,
-           version, state, assessment_id, effective_from, recorded_at, recorded_by)
-         VALUES (?, ?, 1, 'member', ?, ?, ?, ?)`,
-      )
-      // The membership begins on the day its Current Assessment was carried out (Spec #1).
-      .bind(
-        personId,
-        registration.vulnerabilityGroup,
-        assessmentId,
-        registration.person.adl.carriedOutOn,
-        at,
-        by,
-      ),
+    ...(assessment
+      ? [
+          assessmentStatement(db, {
+            ...assessment,
+            personId,
+            assessor: { kind: 'account', userId: by },
+            dataSource: 'registration',
+            recordedAt: at,
+            recordedBy: by,
+          }),
+        ]
+      : []),
+    ...(assessment && vulnerabilityGroup
+      ? [
+          membershipStatement(
+            db,
+            personId,
+            assessment.assessmentId,
+            {
+              vulnerabilityGroup,
+              version: 1,
+              state: 'member',
+              // The membership begins on the day its Current Assessment was carried out (Spec #1).
+              effectiveFrom: assessment.carriedOutOn,
+            },
+            recorded,
+          ),
+        ]
+      : []),
     db
       .prepare(
         `INSERT INTO registry_care_responsibility_version (person_id, version,

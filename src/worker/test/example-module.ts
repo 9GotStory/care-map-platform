@@ -11,6 +11,7 @@ import type { BackendModuleManifest } from '../platform/modules/manifest';
 import type { OpenEvent, OpenEventViewer } from '../platform/modules/open-events';
 import {
   registryContractOf,
+  type EmergencyRegistration,
   type PersonBatch,
   type RegistryContract,
 } from '../modules/registry/public-contract';
@@ -38,6 +39,17 @@ const LOOKUP_ACTION = { moduleId: 'example', action: 'person.lookup' };
 /** The example Module's own check, before any registry call, for the fields its calls read. */
 const lookup = requirePermission(EXAMPLE_PERMISSIONS, 'person.lookup', LOOKUP_ACTION, ALL_FIELDS);
 
+const NO_REASON = { personId: '', eventReference: 'EVENT-SYN', reason: 'ข้อมูลสมมติ' };
+const SOMEONE_FOUND: EmergencyRegistration = {
+  person: {
+    fullName: 'นางสมมติ ไม่ควรถูกบันทึก',
+    sex: 'unknown',
+    dateOfBirth: { precision: 'unknown' },
+    dwelling: { dwellingId: null },
+    nationalId: { answer: 'reason', reason: 'not_yet_known' },
+  },
+  temporaryReason: { eventReference: 'EVENT-SYN' },
+};
 const NOTHING = { villageCodes: [], page: { number: 1, size: 1 } };
 
 /** The events the example Module reports as open, as a test arranges them for each viewer (#26). */
@@ -95,6 +107,9 @@ const CALLS: Record<
   'standing-dwellings': { field: 'residence' },
   'raise-items': { field: 'identity' },
   'raise-duplicates': { field: 'identity' },
+  'register-in-emergency': { field: 'care' },
+  'end-temporary-reason': { field: 'health' },
+  'request-membership': { field: 'identity' },
 };
 
 /** For each call, a check that issues a context with every field but one that call reads. */
@@ -166,6 +181,11 @@ async function callWith(c: Context<AppEnv>, context: AuthorizationContext) {
     return contract.standingDwellings(context, { dwellingIds: [] });
   if (call === 'raise-items') return contract.raiseDataQualityItems(context, []);
   if (call === 'raise-duplicates') return contract.raisePossibleDuplicates(context, []);
+  if (call === 'register-in-emergency') return contract.registerInEmergency(context, SOMEONE_FOUND);
+  if (call === 'end-temporary-reason') return contract.endTemporaryReason(context, NO_REASON);
+  if (call === 'request-membership') {
+    return contract.requestMembership(context, { personId: '', vulnerabilityGroup: 'bed_bound' });
+  }
   if (call === 'subdistricts') return contract.subdistricts(context);
   if (call === 'service-unit-names') return contract.serviceUnitNames(context);
   const query = CALLS[call]?.batched;

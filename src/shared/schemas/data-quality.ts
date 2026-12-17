@@ -29,6 +29,15 @@ export const POSSIBLE_DUPLICATE_PERSON = {
   version: 1,
 } as const;
 
+/**
+ * A Person no Vulnerability Membership and no temporary reason explains (#114; GLOSSARY:
+ * Registration Review). Its items wait in the queue of that name (#58).
+ */
+export const UNEXPLAINED_REGISTRATION = {
+  itemType: 'unexplained_registration',
+  version: 1,
+} as const;
+
 /** Where an item came from (Spec #4 story 41). */
 export const WORK_ITEM_ORIGINS = [
   'migration',

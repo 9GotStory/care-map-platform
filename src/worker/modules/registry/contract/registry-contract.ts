@@ -1,3 +1,4 @@
+import type { AuditedAction } from '../../../platform/audit/audit-log';
 import type {
   AuthorizationContext,
   OrganizationScope,
@@ -5,11 +6,14 @@ import type {
 import { whereFrom } from '../work-queues/queue-row';
 import {
   checkedContext,
+  recordRefusal,
+  refuseCommand,
   refuseQuery,
   type ContractCall,
   type ContractRequest,
 } from '../../../platform/modules/public-contract';
 import { resolveIds } from '../aliases/alias-repository';
+import { digestOf, POSSIBLE_DUPLICATE, tellingOf } from '../duplicates/duplicate-detection';
 import { listServiceUnitNames, listSubdistricts } from '../master-data/master-data-repository';
 import { adlStateFrom } from '../people/adl';
 import {
@@ -32,6 +36,10 @@ import {
   summariesOf,
   type SummaryRow,
 } from '../people/person-repository';
+import { requestMembership } from '../people/membership-request';
+import { registerPerson } from '../people/registration';
+import { endTemporaryReason } from '../people/temporary-reason';
+import type { RegistryWriter } from '../registry-writer';
 import { openItemsAbout } from '../work-items/open-items';
 import {
   possibleDuplicateStatement,
@@ -96,6 +104,23 @@ const CALL = {
   raisePossibleDuplicates: {
     action: 'contract.registry.raise-possible-duplicates',
     fields: ['identity'],
+  },
+  // What registration writes (#114), as the registry's own form is decided on.
+  registerInEmergency: {
+    action: 'contract.registry.register-in-emergency',
+    fields: ['identity', 'residence', 'care', 'health'],
+  },
+  // Why a Person is in the registry is identity, as personStates is; whether a review follows
+  // says if a Vulnerability Membership explains them, which is health.
+  endTemporaryReason: {
+    action: 'contract.registry.end-temporary-reason',
+    fields: ['identity', 'health'],
+  },
+  // What is decided says how dependent a Person is, as their memberships do; a refusal says
+  // that they are Deceased, as latestStatuses does.
+  requestMembership: {
+    action: 'contract.registry.request-membership',
+    fields: ['identity', 'health'],
   },
 } as const satisfies Record<string, ContractCall>;
 
@@ -182,6 +207,24 @@ function careNetworkContactOf(row: CareNetworkContactRow): PersonCareNetworkCont
           },
   };
 }
+
+/** What a command writes with, once its context is checked: in the context's scope, and no wider. */
+async function writerFor(
+  request: ContractRequest,
+  call: ContractCall,
+  context: AuthorizationContext,
+): Promise<RegistryWriter> {
+  const { organizationScope } = await checkedContext(request, call, context);
+  const { db, audit, now, writing } = request;
+  if (writing === undefined) return refuseQuery(request, call);
+  return { db, audit, now, organizationScope, ...writing };
+}
+
+/** What a command is recorded as: the calling Module's action, as its refusals are. */
+const auditedAs = (request: ContractRequest, call: ContractCall): AuditedAction => ({
+  moduleId: request.callerModuleId,
+  action: call.action,
+});
 
 /** Whether the caller reaches every subject it raises an item about. */
 async function reachesEach(
@@ -348,6 +391,53 @@ export function registryContract(request: ContractRequest): RegistryContract {
         statements: pairs.map((pair) => possibleDuplicateStatement(request.db, pair)),
         aliases,
       };
+    },
+    async registerInEmergency(context, { person, temporaryReason, seen, alongside }) {
+      const call = CALL.registerInEmergency;
+      const writer = await writerFor(request, call, context);
+      if (temporaryReason.eventReference.trim() === '') return refuseQuery(request, call);
+      const result = await registerPerson(writer, {
+        person,
+        temporaryReason: { moduleId: request.callerModuleId, ...temporaryReason },
+        wereShown: async (matches) => seen !== undefined && seen === (await digestOf(matches)),
+        action: auditedAs(request, call),
+        alongside,
+      });
+      if ('refusal' in result) return refuseCommand(request, call, result.refusal);
+      if ('possibleDuplicates' in result) {
+        const { people, elsewhere, target } = tellingOf(result.possibleDuplicates);
+        await recordRefusal(request, call, POSSIBLE_DUPLICATE, target);
+        return {
+          outcome: 'possible_duplicate',
+          personIds: people.map(({ personId }) => personId),
+          elsewhere,
+          seen: await digestOf(result.possibleDuplicates),
+        };
+      }
+      return { outcome: 'registered', personId: result.registered };
+    },
+    async endTemporaryReason(context, { personId, eventReference, reason, alongside }) {
+      const call = CALL.endTemporaryReason;
+      const writer = await writerFor(request, call, context);
+      const result = await endTemporaryReason(writer, {
+        personId,
+        ended: { moduleId: request.callerModuleId, eventReference },
+        reason,
+        action: auditedAs(request, call),
+        alongside,
+      });
+      return 'refusal' in result ? refuseCommand(request, call, result.refusal) : result;
+    },
+    async requestMembership(context, { personId, vulnerabilityGroup, alongside }) {
+      const call = CALL.requestMembership;
+      const writer = await writerFor(request, call, context);
+      const result = await requestMembership(writer, {
+        personId,
+        vulnerabilityGroup,
+        action: auditedAs(request, call),
+        alongside,
+      });
+      return 'refusal' in result ? refuseCommand(request, call, result.refusal) : result;
     },
     async personsByArea(context, query) {
       const authorization = await checkedContext(request, CALL.personsByArea, context);

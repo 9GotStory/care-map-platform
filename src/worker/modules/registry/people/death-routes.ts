@@ -185,7 +185,7 @@ export const deathRoutes = new Hono<AppEnv>()
         ],
         events: [
           ...membershipEvents(
-            c,
+            c.var.outbox,
             personId,
             facts.memberships.map((held) => ({
               ...held,

@@ -7,7 +7,10 @@ import {
   type ModulePermissions,
   type ProtectedField,
 } from '../authorization/authorization';
+import type { SubdistrictBoundaries } from '../geography/subdistrict-boundaries';
 import type { AppEnv } from '../http/app-env';
+import type { Refusal } from '../http/refusal';
+import type { Outbox } from '../outbox/outbox';
 import type { BackendModuleManifest } from './manifest';
 
 /**
@@ -30,6 +33,17 @@ export interface ContractRequest {
   currentContext(): AuthorizationContext | undefined;
   /** The request's clock, for what is worked out as of today, such as an age. */
   now(): number;
+  /** What a command writes with; left out where a Module may only read, as for its open events. */
+  writing?: ContractWriting;
+}
+
+/** What a command of a contract writes with, for one request (#114). */
+export interface ContractWriting {
+  /** The User ID of whoever the calling Module acts for. */
+  userId: string;
+  outbox: Outbox;
+  subdistrictBoundaries: SubdistrictBoundaries;
+  newId(): string;
 }
 
 /** A Public Contract a Module offers, built anew for each request. */
@@ -94,6 +108,12 @@ export function provideContracts(
         // Read when the call is made: the Module's own check sets it after this runs.
         currentContext: () => c.get('authorization') as AuthorizationContext | undefined,
         now: () => c.var.now(),
+        writing: {
+          userId: c.var.account.userId,
+          outbox: c.var.outbox,
+          subdistrictBoundaries: c.var.configuration.subdistrictBoundaries,
+          newId: () => c.var.newId(),
+        },
       }),
     );
     await next();
@@ -103,9 +123,9 @@ export function provideContracts(
 /** A contract call the offering Module refused; it was recorded before this was thrown. */
 export class ContractRefusal extends Error {
   constructor(
-    readonly code: 'FORBIDDEN' | 'INVALID_CONTRACT_QUERY',
+    readonly code: string,
     message: string,
-    readonly status: 400 | 403,
+    readonly status: Refusal['status'],
   ) {
     super(message);
   }
@@ -141,11 +161,18 @@ function refusalOf(
   return undefined;
 }
 
-async function recordRefusal(request: ContractRequest, call: ContractCall, reason: string) {
+/** Records under the calling Module that a call was refused, and why. */
+export async function recordRefusal(
+  request: ContractRequest,
+  call: ContractCall,
+  reason: string,
+  targetReference?: string,
+) {
   await request.audit.record({
     moduleId: request.callerModuleId,
     action: call.action,
     outcome: 'refused',
+    targetReference,
     reason,
   });
 }
@@ -165,6 +192,16 @@ export async function checkedContext(
   if (context !== undefined && reason === undefined) return context;
   await recordRefusal(request, call, reason ?? 'NO_AUTHORIZATION_CONTEXT');
   throw new ContractRefusal('FORBIDDEN', 'This call is not authorized', 403);
+}
+
+/** Refuses, and records, a command for the reason its named operation gives (#114). */
+export async function refuseCommand(
+  request: ContractRequest,
+  call: ContractCall,
+  refusal: Refusal,
+): Promise<never> {
+  await recordRefusal(request, call, refusal.auditedAs ?? refusal.code, refusal.target);
+  throw new ContractRefusal(refusal.code, refusal.message, refusal.status);
 }
 
 /** Refuses, and records, a query outside the bounds the contract serves. */

@@ -700,6 +700,9 @@ const CALLS = {
   'open-items': 'contract.registry.open-data-quality-items',
   'raise-items': 'contract.registry.raise-data-quality-items',
   'raise-duplicates': 'contract.registry.raise-possible-duplicates',
+  'register-in-emergency': 'contract.registry.register-in-emergency',
+  'end-temporary-reason': 'contract.registry.end-temporary-reason',
+  'request-membership': 'contract.registry.request-membership',
 } as const;
 
 /**

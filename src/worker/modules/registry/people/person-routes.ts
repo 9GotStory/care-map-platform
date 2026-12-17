@@ -1,38 +1,24 @@
 import { zValidator } from '@hono/zod-validator';
 import { Hono } from 'hono';
-import { CURRENT_ADL_CRITERIA } from '@shared/modules/adl-criteria';
-import { MEMBERSHIP_STARTED, PERSON_REGISTERED, PERSON_RELOCATED } from '@shared/modules/registry';
-import { subdistrictCodeOf } from '@shared/schemas/master-data';
-import {
-  registerPersonSchema,
-  relocationSchema,
-  type RegisterPerson,
-  type ResponsibleUnit,
-} from '@shared/schemas/person';
+import { PERSON_RELOCATED } from '@shared/modules/registry';
+import { registerPersonSchema, relocationSchema } from '@shared/schemas/person';
 import type { AuditedAction } from '../../../platform/audit/audit-log';
-import type { OrganizationScope } from '../../../platform/authorization/authorization';
 import { requirePermission } from '../../../platform/authorization/require-permission';
 import type { AppEnv } from '../../../platform/http/app-env';
-import { checkedBody, refuse, type Refusal } from '../../../platform/http/refusal';
-import { ChangeRefusedError, commitChange } from '../../../platform/transactions';
+import { checkedBody, refuse } from '../../../platform/http/refusal';
+import { commitChange } from '../../../platform/transactions';
 import { effectiveTimeOn, thaiDateOf, todayInThailand } from '../../../platform/thai-calendar';
-import {
-  checkForDuplicates,
-  refuseAsPossibleDuplicate,
-  wereShown,
-} from '../duplicates/duplicate-detection';
-import { REGISTERED_SINCE } from '../duplicates/found-person';
+import { refuseAsPossibleDuplicate, wereShown } from '../duplicates/duplicate-detection';
 import { peopleSearchRoutes } from '../duplicates/people-search-routes';
-import { exists, SERVICE_UNIT_NOT_FOUND } from '../master-data/master-data-repository';
 import { PERSON_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
-import { possibleDuplicateStatement } from '../work-items/work-item-repository';
+import { writerOf } from '../registry-writer';
 import { adlRoutes } from './adl-routes';
 import { careNetworkRoutes } from './care-network-routes';
 import { contactNumberRoutes } from './contact-number-routes';
 import { deathCorrectionRoutes } from './death-correction-routes';
 import { deathRoutes } from './death-routes';
 import { deviceRoutes } from './device-routes';
-import { createdDwellingStatements, settleDwelling } from './dwelling-choice';
+import { createdDwellingStatements, dwellingNamedIn, settleDwelling } from './dwelling-choice';
 import { peopleListRoutes } from './people-list-routes';
 import {
   DECEASED_MEANWHILE,
@@ -41,16 +27,9 @@ import {
   registryAction,
 } from './person-operation';
 import { personPageOf } from './person-page';
-import {
-  findPerson,
-  lastResidence,
-  registrationStatements,
-  residenceStatement,
-} from './person-repository';
+import { findPerson, lastResidence, residenceStatement } from './person-repository';
+import { registerPerson } from './registration';
 import { transferRoutes } from './transfer-routes';
-
-/** How often a registration looks again when others are registered as it is saved. */
-const REGISTRATION_TRIES = 3;
 
 /** The actions Person work records in the Audit Log. */
 const ACTION = {
@@ -64,53 +43,6 @@ const ACTION = {
  * Primary Responsible Unit and the Dependency Level (Field-level Access, ADR-0009).
  */
 const PERSON_PAGE_FIELDS = ['identity', 'residence', 'care', 'health'] as const;
-
-/**
- * Who becomes responsible for a new Person (ADR-0007): a Service Unit Staff
- * member's own unit, or for District Health Office Staff the unit they choose or
- * Unassigned. The office itself is never the unit, so nothing is assumed.
- */
-function responsibleUnitFor(
-  scope: OrganizationScope,
-  requested: ResponsibleUnit | undefined,
-): { serviceUnitId: string | null } | { refusal: Refusal } {
-  if (scope.kind === 'geographic-scope') {
-    if (!requested) return { refusal: RESPONSIBLE_UNIT_REQUIRED };
-    return { serviceUnitId: requested.kind === 'unit' ? requested.serviceUnitId : null };
-  }
-  if (!requested) {
-    const [only, ...others] = scope.serviceUnitIds;
-    return only !== undefined && others.length === 0
-      ? { serviceUnitId: only }
-      : { refusal: RESPONSIBLE_UNIT_REQUIRED };
-  }
-  return requested.kind === 'unit' && scope.serviceUnitIds.includes(requested.serviceUnitId)
-    ? { serviceUnitId: requested.serviceUnitId }
-    : {
-        refusal: {
-          code: 'NOT_YOUR_UNIT',
-          message: 'Service Unit Staff register Persons for their own unit only',
-          status: 403,
-        },
-      };
-}
-
-const RESPONSIBLE_UNIT_REQUIRED: Refusal = {
-  code: 'RESPONSIBLE_UNIT_REQUIRED',
-  message: 'Choose the Primary Responsible Unit, or Unassigned',
-  status: 422,
-};
-
-/** Whether anything the registration dates falls after today (GLOSSARY: Effective Time). */
-function datesAfter(today: string, person: RegisterPerson): boolean {
-  const { dateOfBirth, recordedAge, adl } = person;
-  return (
-    (dateOfBirth.precision === 'date' && dateOfBirth.date > today) ||
-    (dateOfBirth.precision === 'year' && dateOfBirth.year > Number(today.slice(0, 4))) ||
-    (recordedAge !== undefined && recordedAge.asOf > today) ||
-    adl.carriedOutOn > today
-  );
-}
 
 /**
  * The registry's application service for Persons (ADR-0032; #12). Every request
@@ -129,104 +61,17 @@ export const personRoutes = new Hono<AppEnv>()
     checkedBody(registerPersonSchema, ACTION.register),
     zValidator('json', registerPersonSchema),
     async (c) => {
-      const person = c.req.valid('json');
-      if (datesAfter(todayInThailand(c.var.now()), person)) {
-        return refuse(c, ACTION.register, {
-          code: 'FUTURE_DATE',
-          message: 'Nothing is recorded as happening after today',
-          status: 422,
-        });
+      const { dwelling, registerAnyway, ...person } = c.req.valid('json');
+      const result = await registerPerson(writerOf(c), {
+        person: { ...person, dwelling: await dwellingNamedIn(c, dwelling) },
+        wereShown: (matches) => wereShown(c, matches, registerAnyway?.seen),
+        action: ACTION.register,
+      });
+      if ('refusal' in result) return refuse(c, ACTION.register, result.refusal);
+      if ('possibleDuplicates' in result) {
+        return refuseAsPossibleDuplicate(c, result.possibleDuplicates);
       }
-      const unit = responsibleUnitFor(c.var.organizationScope, person.responsibleUnit);
-      if ('refusal' in unit) return refuse(c, ACTION.register, unit.refusal);
-      const { serviceUnitId } = unit;
-      if (serviceUnitId !== null && !(await exists(c.env.DB, 'service-unit', serviceUnitId))) {
-        return refuse(c, ACTION.register, SERVICE_UNIT_NOT_FOUND);
-      }
-      const level = CURRENT_ADL_CRITERIA.levelOf(person.adl.totalScore);
-      if (level === 'socially_active') {
-        return refuse(c, ACTION.register, {
-          code: 'NO_REGISTRY_REASON',
-          message: 'This ADL Assessment places the Person in no Vulnerability Group',
-          status: 422,
-        });
-      }
-      const dwelling = await settleDwelling(c, person.dwelling);
-      if ('refusal' in dwelling) return refuse(c, ACTION.register, dwelling.refusal);
-      const candidate = {
-        fullName: person.fullName,
-        dateOfBirth: person.dateOfBirth,
-        subdistrictCode: subdistrictCodeOf(dwelling.villageCode),
-      };
-      for (let tries = 1; ; tries += 1) {
-        // Duplicate Detection only warns: the one registering decides, and nothing is merged (ADR-0006).
-        const { matches, nobodyElse } = await checkForDuplicates(c, candidate);
-        if (matches.length > 0 && !(await wereShown(c, matches, person.registerAnyway?.seen))) {
-          return refuseAsPossibleDuplicate(c, matches);
-        }
-        const personId = c.var.newId();
-        const recorded = {
-          at: new Date(c.var.now()).toISOString(),
-          by: c.var.account.userId,
-          source: 'registration',
-        };
-        try {
-          await commitChange(c.env.DB, {
-            changes: [
-              nobodyElse,
-              ...createdDwellingStatements(c, dwelling, recorded),
-              ...matches.map((match) =>
-                possibleDuplicateStatement(c.env.DB, {
-                  itemId: c.var.newId(),
-                  person: { personId, sourceRecord: null },
-                  mayBe: { personId: match.personId, sourceRecord: null },
-                  origin: 'registration',
-                  opened: recorded,
-                }),
-              ),
-              ...registrationStatements(c.env.DB, {
-                personId,
-                dwellingId: dwelling.dwellingId,
-                assessmentId: c.var.newId(),
-                person,
-                serviceUnitId,
-                criteriaVersion: CURRENT_ADL_CRITERIA.version,
-                vulnerabilityGroup: level,
-                recorded,
-              }),
-            ],
-            events: [
-              c.var.outbox.event({
-                ...PERSON_REGISTERED,
-                aggregateId: personId,
-                aggregateVersion: 1,
-                payload: {},
-              }),
-              // The registration's ADL Assessment begins its first membership (Spec #1, Domain Events).
-              c.var.outbox.event({
-                ...MEMBERSHIP_STARTED,
-                aggregateId: personId,
-                aggregateVersion: 1,
-                payload: { vulnerabilityGroup: level },
-              }),
-            ],
-            audit: c.var.audit,
-            entry: { ...ACTION.register, outcome: 'granted', targetReference: personId },
-            refusals: [REGISTERED_SINCE],
-          });
-        } catch (error) {
-          // Someone was registered meanwhile: look again, for they may be the same individual.
-          if (
-            error instanceof ChangeRefusedError &&
-            error.code === REGISTERED_SINCE.code &&
-            tries < REGISTRATION_TRIES
-          ) {
-            continue;
-          }
-          throw error;
-        }
-        return c.json({ handle: await c.var.handles.issue('person', personId) }, 201);
-      }
+      return c.json({ handle: await c.var.handles.issue('person', result.registered) }, 201);
     },
   )
   .get(
@@ -265,6 +110,7 @@ export const personRoutes = new Hono<AppEnv>()
         return refuse(c, ACTION.relocate, { ...PERSON_NOT_FOUND, target: row.personId });
       }
       const relocation = c.req.valid('json');
+      const writer = writerOf(c);
       const now = c.var.now();
       if (relocation.effectiveDate > todayInThailand(now)) {
         return refuse(c, ACTION.relocate, {
@@ -281,7 +127,7 @@ export const personRoutes = new Hono<AppEnv>()
           status: 422,
         });
       }
-      const dwelling = await settleDwelling(c, relocation.dwelling);
+      const dwelling = await settleDwelling(writer, await dwellingNamedIn(c, relocation.dwelling));
       if ('refusal' in dwelling) return refuse(c, ACTION.relocate, dwelling.refusal);
       if (residence.endedFrom === null && dwelling.dwellingId === residence.dwellingId) {
         return refuse(c, ACTION.relocate, {
@@ -298,7 +144,7 @@ export const personRoutes = new Hono<AppEnv>()
       };
       await commitChange(c.env.DB, {
         changes: [
-          ...createdDwellingStatements(c, dwelling, recorded),
+          ...createdDwellingStatements(writer, dwelling, recorded),
           // The next Residence ends the one before it; the Dwellings themselves do not change.
           residenceStatement(c.env.DB, row.personId, version, dwelling.dwellingId, {
             ...recorded,
