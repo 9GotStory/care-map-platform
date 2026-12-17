@@ -13,7 +13,13 @@ import {
   type ModuleChange,
 } from '../../../platform/transactions';
 import { registryContractOf, type ListReader } from '../../registry/public-contract';
-import { LIST_FIELDS, PERSON_NOT_FOUND, standingOnList } from '../event-list/event-list';
+import {
+  isInArea,
+  LIST_FIELDS,
+  nobodyToEvacuate,
+  PERSON_NOT_FOUND,
+  standingOnList,
+} from '../event-list/event-list';
 import { EVENT_NOT_FOUND, findFloodEvent, type ListedEventRow } from '../events/event-repository';
 import { decideEmergencyEnrollment, FLOOD_ACTIONS } from '../permissions';
 import { emergencyEnrollmentStatement } from './enrollment-repository';
@@ -47,19 +53,21 @@ const ALREADY_ON_LIST = {
  */
 const NOT_ENROLLABLE = 'NOT_ENROLLABLE';
 
-/** Neither is anyone to evacuate, so neither is ever on the list (Product Owner, #28). */
-const PERSON_DECEASED: Refusal = {
-  code: 'PERSON_DECEASED',
-  message: 'A Deceased Person is not enrolled',
-  status: 409,
-  auditedAs: NOT_ENROLLABLE,
-};
-const REGISTERED_IN_ERROR: Refusal = {
-  code: 'REGISTERED_IN_ERROR',
-  message: 'A record Registered in Error is not enrolled',
-  status: 409,
-  auditedAs: NOT_ENROLLABLE,
-};
+/** Neither is anyone to evacuate, so neither is ever on the list. */
+const NOBODY_TO_EVACUATE = {
+  deceased: {
+    code: 'PERSON_DECEASED',
+    message: 'A Deceased Person is not enrolled',
+    status: 409,
+    auditedAs: NOT_ENROLLABLE,
+  },
+  registered_in_error: {
+    code: 'REGISTERED_IN_ERROR',
+    message: 'A record Registered in Error is not enrolled',
+    status: 409,
+    auditedAs: NOT_ENROLLABLE,
+  },
+} as const satisfies Record<string, Refusal>;
 
 /** The list holds only whoever lives in the area (Spec #2; Product Owner, 2026-12-17, #34). */
 const OUTSIDE_AREA = {
@@ -135,15 +143,10 @@ export const enrollmentRoutes = new Hono<AppEnv>()
         personIds: named ? [named] : [],
       });
       if (!state) return refuse(c, ENROL, { ...PERSON_NOT_FOUND, target: named });
-      const { vitalStatus, registrationStatus } = state;
       // Recorded under the ID that stands, when the one named was merged away (BEH-018).
       const personId = state.aliasOf ?? state.personId;
-      if (vitalStatus === 'deceased') {
-        return refuse(c, ENROL, { ...PERSON_DECEASED, target: personId });
-      }
-      if (registrationStatus === 'registered_in_error') {
-        return refuse(c, ENROL, { ...REGISTERED_IN_ERROR, target: personId });
-      }
+      const nobody = nobodyToEvacuate(state);
+      if (nobody) return refuse(c, ENROL, { ...NOBODY_TO_EVACUATE[nobody], target: personId });
       if ((await standingOnList(reader, event, personId)) === 'listed') {
         return refuse(c, ENROL, { ...ALREADY_ON_LIST, target: personId });
       }
@@ -151,7 +154,7 @@ export const enrollmentRoutes = new Hono<AppEnv>()
         personIds: [personId],
       });
       if (!dwelling) return refuse(c, ENROL, { ...NO_PRIMARY_RESIDENCE, target: personId });
-      if (!event.villageCodes.includes(dwelling.villageCode)) {
+      if (!isInArea(event, dwelling)) {
         return refuse(c, ENROL, { ...OUTSIDE_AREA, target: personId });
       }
       await commitChange(c.env.DB, {
