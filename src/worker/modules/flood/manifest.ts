@@ -3,14 +3,15 @@ import { REGISTRY_MODULE } from '@shared/modules/registry';
 import { Hono } from 'hono';
 import type { AppEnv } from '../../platform/http/app-env';
 import type { BackendModuleManifest } from '../../platform/modules/manifest';
+import { enrollmentRoutes } from './enrollment/enrollment-routes';
 import { evacuationStatusRoutes } from './evacuation-status/status-routes';
 import { eventListRoutes } from './event-list/event-list-routes';
 import { openFloodEvents } from './event-list/open-events';
 import { eventRoutes } from './events/event-routes';
 import { FLOOD_PERMISSIONS } from './permissions';
 
-/** The Flood Feature Module (Spec #2): Flood Events, declared and listed (#27), each one's list (#28), and how
- * far each Person's evacuation has come (#29). */
+/** The Flood Feature Module (Spec #2): Flood Events, declared and listed (#27), each one's list (#28), how
+ * far each Person's evacuation has come (#29), and who is added during one (#34). */
 export const floodModule: BackendModuleManifest = {
   ...FLOOD_MODULE,
   dependencies: [REGISTRY_MODULE.moduleId],
@@ -29,7 +30,8 @@ export const floodModule: BackendModuleManifest = {
   routes: new Hono<AppEnv>()
     .route(FLOOD_EVENTS_PATH, eventRoutes)
     .route(FLOOD_EVENTS_PATH, eventListRoutes)
-    .route(FLOOD_EVENTS_PATH, evacuationStatusRoutes),
+    .route(FLOOD_EVENTS_PATH, evacuationStatusRoutes)
+    .route(FLOOD_EVENTS_PATH, enrollmentRoutes),
   permissions: FLOOD_PERMISSIONS,
   eventSubscriptions: [],
   // DEC-008: a confirmed death and Data Disposition are handled with #38, once #21 delivers them.

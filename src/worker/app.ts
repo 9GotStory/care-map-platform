@@ -316,6 +316,7 @@ export type { DwellingRoutes } from './modules/registry/people/dwelling-routes';
 export type { PersonRoutes } from './modules/registry/people/person-routes';
 export type { RegistrationOptionsRoutes } from './modules/registry/people/registration-options-routes';
 export type { EvacuationStatusRoutes } from './modules/flood/evacuation-status/status-routes';
+export type { FloodEnrollmentRoutes } from './modules/flood/enrollment/enrollment-routes';
 export type { FloodEventListRoutes } from './modules/flood/event-list/event-list-routes';
 export type { FloodEventRoutes } from './modules/flood/events/event-routes';
 export type { Pm25EpisodeRoutes } from './modules/pm25/episodes/episode-routes';

@@ -1,7 +1,7 @@
 /**
  * Records a Flood enrollment for the Person of this name, ended when `to` is given, and an
- * Emergency Enrollment when it names an event. Test arrangement only: Flood has no command
- * that enrols anyone yet (#34). Synthetic Data only (ADR-0018).
+ * Emergency Enrollment when it names an event. Test arrangement only: Flood has no command for
+ * an ordinary one yet (9GotStory/care-map#201). Synthetic Data only (ADR-0018).
  */
 export async function recordEnrollment(
   db: D1Database,

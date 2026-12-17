@@ -392,13 +392,15 @@ export function registryContract(request: ContractRequest): RegistryContract {
         aliases,
       };
     },
-    async registerInEmergency(context, { person, temporaryReason, seen, alongside }) {
+    async registerInEmergency(context, registration) {
+      const { person, temporaryReason, withinVillages, seen, alongside } = registration;
       const call = CALL.registerInEmergency;
       const writer = await writerFor(request, call, context);
       if (temporaryReason.eventReference.trim() === '') return refuseQuery(request, call);
       const result = await registerPerson(writer, {
         person,
         temporaryReason: { moduleId: request.callerModuleId, ...temporaryReason },
+        withinVillages,
         wereShown: async (matches) => seen !== undefined && seen === (await digestOf(matches)),
         action: auditedAs(request, call),
         alongside,

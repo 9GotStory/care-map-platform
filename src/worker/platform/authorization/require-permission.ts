@@ -2,7 +2,13 @@ import { createMiddleware } from 'hono/factory';
 import type { AuditedAction } from '../audit/audit-log';
 import type { AppEnv } from '../http/app-env';
 import { refuse } from '../http/refusal';
-import { authorize, type ModulePermissions, type ProtectedField } from './authorization';
+import type { SignedInAccount } from '../accounts/account-repository';
+import {
+  authorize,
+  type AuthorizationDecision,
+  type ModulePermissions,
+  type ProtectedField,
+} from './authorization';
 
 /**
  * Lets a request through only when the central service allows its action, and
@@ -14,9 +20,15 @@ export const requirePermission = (
   action: string,
   audited: AuditedAction,
   fields: readonly ProtectedField[] = [],
+) => requireDecision((account) => authorize(account, { permissions, action, fields }), audited);
+
+/** The same, for an action that takes more than a role: the Module asks the central service itself. */
+export const requireDecision = (
+  decide: (account: SignedInAccount) => AuthorizationDecision,
+  audited: AuditedAction,
 ) =>
   createMiddleware<AppEnv>(async (c, next) => {
-    const decision = authorize(c.var.account, { permissions, action, fields });
+    const decision = decide(c.var.account);
     if (!decision.allowed) {
       return refuse(c, audited, {
         code: 'FORBIDDEN',

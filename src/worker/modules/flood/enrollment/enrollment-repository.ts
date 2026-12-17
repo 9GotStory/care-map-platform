@@ -25,3 +25,24 @@ export async function emergencyEnrolledIn(db: D1Database, eventId: string): Prom
     .all<{ personId: string }>();
   return results.map(({ personId }) => personId);
 }
+
+/** An Emergency Enrollment as it is written: who, in which event, when and by whom. */
+export interface EmergencyEnrollmentRow {
+  enrollmentId: string;
+  personId: string;
+  eventId: string;
+  startedAt: string;
+  startedBy: string;
+}
+
+/** Enrols a Person in the event from now on. Being found during it is the reason (GLOSSARY). */
+export const emergencyEnrollmentStatement = (
+  db: D1Database,
+  { enrollmentId, personId, eventId, startedAt, startedBy }: EmergencyEnrollmentRow,
+): D1PreparedStatement =>
+  db
+    .prepare(
+      `INSERT INTO flood_enrollment (enrollment_id, person_id, event_id, reason, started_at, started_by)
+       VALUES (?, ?, ?, 'found_during_event', ?, ?)`,
+    )
+    .bind(enrollmentId, personId, eventId, startedAt, startedBy);

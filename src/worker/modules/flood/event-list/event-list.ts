@@ -1,5 +1,6 @@
 import { itemTypeKey } from '@shared/schemas/data-quality';
 import type { ProtectedField } from '../../../platform/authorization/authorization';
+import type { Refusal } from '../../../platform/http/refusal';
 import {
   batchesOf,
   byPerson,
@@ -7,6 +8,7 @@ import {
   type ListReader,
   type MedicalDeviceDependency,
   type PersonDwelling,
+  type PersonState,
   type PrimaryResponsibleUnit,
 } from '../../registry/public-contract';
 import { isFloodEligible } from '../enrollment/enrollment-criteria';
@@ -88,9 +90,27 @@ async function membersAmong(
 }
 
 /**
+ * Why a record stands for nobody to evacuate, if it does: a Deceased Person, or one Registered
+ * in Error (Product Owner, 2026-12-15, #116 and #28).
+ */
+export function nobodyToEvacuate({
+  registrationStatus,
+  vitalStatus,
+}: Pick<PersonState, 'registrationStatus' | 'vitalStatus'>):
+  'deceased' | 'registered_in_error' | undefined {
+  if (vitalStatus === 'deceased') return 'deceased';
+  return registrationStatus === 'registered_in_error' ? 'registered_in_error' : undefined;
+}
+
+/** Whether a Dwelling is in an event's area as it stands. */
+export const isInArea = (
+  { villageCodes }: Pick<ListedEvent, 'villageCodes'>,
+  { villageCode }: Pick<PersonDwelling, 'villageCode'>,
+) => villageCodes.includes(villageCode);
+
+/**
  * The Dwellings of those of this batch who are in the area only by their Emergency
- * Enrollment: not Active, so "Persons by area" leaves them out. A Deceased Person or one
- * Registered in Error is nobody to evacuate (Product Owner, 2026-12-15, #116 and #28).
+ * Enrollment: not Active, so "Persons by area" leaves them out.
  */
 async function dwellingsByEnrollment(
   { registry, context }: ListReader,
@@ -98,14 +118,11 @@ async function dwellingsByEnrollment(
   personIds: readonly string[],
 ): Promise<PersonDwelling[]> {
   const states = await registry.personStates(context, { personIds });
-  const stillThere = states.filter(
-    ({ registrationStatus, vitalStatus }) =>
-      vitalStatus !== 'deceased' && registrationStatus !== 'registered_in_error',
-  );
+  const stillThere = states.filter((state) => !nobodyToEvacuate(state));
   const dwellings = await registry.dwellings(context, {
     personIds: stillThere.map(({ personId }) => personId),
   });
-  return dwellings.filter(({ villageCode }) => villageCodes.includes(villageCode));
+  return dwellings.filter((dwelling) => isInArea({ villageCodes }, dwelling));
 }
 
 /** Where one Person in the area lives, and whose they are: one for each of them. */
@@ -186,6 +203,16 @@ export async function membersOf(
   };
 }
 
+/** What it takes to say whether a Person is on the event's list, and whose they are. */
+export const LIST_FIELDS: readonly ProtectedField[] = ['identity', 'residence', 'care', 'health'];
+
+/** What a refused or unknown handle gets: nothing that says whether a Person exists. */
+export const PERSON_NOT_FOUND: Refusal = {
+  code: 'PERSON_NOT_FOUND',
+  message: 'No such Person in reach',
+  status: 404,
+};
+
 /**
  * Whether this Person is on the event's list as it stands, by the rules membersOf reads it
  * with; `out_of_reach` for one this reader may not know of, as for one who never existed.
@@ -203,8 +230,8 @@ export async function standingOnList(
   // "Persons by area" answers for the Active, not Deceased; anyone else is there by enrollment.
   const counted = state.registrationStatus === 'active' && state.vitalStatus !== 'deceased';
   const dwellings = counted
-    ? (await registry.dwellings(context, batch)).filter(({ villageCode }) =>
-        villageCodes.includes(villageCode),
+    ? (await registry.dwellings(context, batch)).filter((dwelling) =>
+        isInArea({ villageCodes }, dwelling),
       )
     : await dwellingsByEnrollment(
         reader,
