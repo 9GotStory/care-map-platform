@@ -14,6 +14,7 @@ import type { AddDevice } from '@shared/schemas/medical-device';
 import {
   possibleDuplicatesSchema,
   type DwellingCorrection,
+  type PeopleListQuery,
   type PeopleSearch,
   type PossibleDuplicates,
   type RegisterPerson,
@@ -30,7 +31,13 @@ import {
 import type { SearchDraft } from './search-draft';
 import { personSectionsKey } from '../person-page-sections';
 
-export type PeoplePage = InferResponseType<(typeof peopleClient)['index']['$get'], 200>;
+/** One page of the people list, with what it was asked for: another may stand in for it. */
+export type PeoplePage = InferResponseType<(typeof peopleClient)['index']['$get'], 200> & {
+  asked: PeopleListQuery;
+  name: string | undefined;
+  /** When it was read. */
+  readAt: string;
+};
 export type ListedPerson = PeoplePage['people'][number];
 export type PersonView = InferResponseType<(typeof peopleClient)[':handle']['$get'], 200>['person'];
 export type RegistrationOptions = InferResponseType<
@@ -64,11 +71,23 @@ export const PEOPLE_KEY = ['people'] as const;
 export const PERSON_KEY = ['person'] as const;
 export const DWELLINGS_KEY = ['dwellings'] as const;
 
-export const peoplePageQueryOptions = (page: number) =>
+/**
+ * One page of the people list (#19). A name it is kept to goes in the body, never in an
+ * address, and what was found by it is forgotten once it is no longer shown.
+ */
+export const peopleListQueryOptions = (asked: PeopleListQuery, name: string | undefined) =>
   queryOptions({
-    queryKey: [...PEOPLE_KEY, page] as const,
+    queryKey: [...PEOPLE_KEY, asked, name] as const,
     retry: false,
-    queryFn: async () => unwrap(await peopleClient.index.$get({ query: { page: String(page) } })),
+    ...(name === undefined ? {} : { gcTime: 0 }),
+    queryFn: async (): Promise<PeoplePage> => {
+      const query = { ...asked, page: String(asked.page) };
+      const read =
+        name === undefined
+          ? await unwrap(await peopleClient.index.$get({ query }))
+          : await unwrap(await peopleClient.list.$post({ query, json: { name } }));
+      return { ...read, asked, name, readAt: new Date().toISOString() };
+    },
   });
 
 /** A person page, by its session-bound handle; held no longer than it is shown. */

@@ -506,6 +506,13 @@ While another unit's figures are being read, each shows an ellipsis: the figure 
 ### Priority List and Person Cards
 A white panel with 12px corners. The header band is 40px of 13px/600 Pencil Grey labels; sortable headers carry a small sort glyph that strengthens when that column is sorted. Rows have 9px vertical padding, a Row Rule between them, Row Hover on hover and River Wash when selected. The first column is the order pin: a 28px white circle with a 1.5px ink outline and the order number in 14px/700. Missing values show a Faint Grey dash. People who are listed though a fact the list goes by is not recorded, such as a Primary Residence, stand last as a group of their own, under a Violet Wash band that counts them and says why they are there. On a phone each row becomes a card (12px corners, 12px by 14px padding) with a River Blue outline when selected.
 
+**The people list (approved by the Product Owner, 2026-12-17; 9GotStory/care-map#19).** The registry's working list is the same panel without order pins: name with its flags, age, village and subdistrict, Dependency Level, medical device and, for the District Health Office, the Primary Responsible Unit. Name, age, village and Dependency Level can be sorted by; whoever it is not known of stands last either way, and the line above the table says so. Below 1024px the rows are cards and nothing is sorted from them.
+- **Figures:** people and those on a device in one Count Group; Not Assessed, device not recorded and incomplete in the violet group beside it. They follow every filter.
+- **Left out unasked:** a filter that asks for what is not recorded of everyone says in violet how many it leaves out for that reason ("อีก 20 คนยังไม่บันทึกผู้ดูแล จึงไม่อยู่ในรายชื่อนี้").
+- **Due for review:** until an interval is set, the filter says so in words and shows no figures, never a nought.
+- **Name search:** the filter box with "ค้น" at its end. The name is never in the address and is forgotten when the list is left.
+- **On a phone** every filter but the name waits behind a "ตัวกรอง" button that says how many are in use, so that the list stays near the top.
+
 ### Map Companion
 A white panel with a Header Band header ("แผนที่ · 7 จาก 8 หลัง") and 30px zoom buttons. The map shows sub-districts as white shapes on Header Band ground with Map Boundary outlines, the river in River Blue at low opacity, and place names in Sarabun. Pins repeat the list's order numbers. The map provider is not yet decided (ADR-0031); the specimen's map is a schematic drawing.
 

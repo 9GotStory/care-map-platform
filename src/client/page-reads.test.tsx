@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { COMPLETE, peoplePage } from '@/test/people-page';
 import { App } from './App';
 
 /**
@@ -29,21 +30,9 @@ let peopleReads: (() => Response | Promise<Response>)[] = [];
 beforeEach(() => {
   peopleReads = [
     () =>
-      Response.json({
-        people: [
-          {
-            handle: 'handle-one',
-            fullName: 'นางสมมติ ทดสอบ',
-            age: { years: 78, basis: 'year' },
-            responsibleUnit: { kind: 'unit', serviceUnitId: 'SU-SYN-01', name: 'รพ.สต.ทดสอบหนึ่ง' },
-            village: { code: '99010101', villageNumber: 1, name: 'บ้านทดสอบเหนือ' },
-            dataQualityReviews: [],
-          },
-        ],
-        page: 1,
-        pageSize: 50,
-        hasMore: true,
-      }),
+      Response.json(
+        peoplePage([{ ...COMPLETE, fullName: 'นางสมมติ ทดสอบ' }], { counts: { people: 51 } }),
+      ),
     UNREADABLE,
   ];
 });
@@ -116,7 +105,7 @@ describe('trying again to read a page', () => {
     let available = false;
     respond((path) =>
       path === '/api/modules/registry/people' && available
-        ? Response.json({ people: [], hasMore: false })
+        ? Response.json(peoplePage([]))
         : UNREADABLE(),
     );
     renderAt('/people');

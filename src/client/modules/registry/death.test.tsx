@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/App';
+import { COMPLETE, peoplePage } from '@/test/people-page';
 import { HUB } from '@/test/person-hub';
 
 /** Recording and correcting a death (#21), with the API faked at the fetch boundary. Synthetic Data only. */
@@ -128,7 +129,7 @@ function serve(me: unknown, person: () => unknown, handler: Handler = () => unde
       return Response.json({ consequences: CONSEQUENCES, seen: 'seen-one' });
     }
     if (call.path === '/api/modules/registry/people') {
-      return Response.json({ people: [], page: 1, pageSize: 50, hasMore: false });
+      return Response.json(peoplePage([]));
     }
     return refusal('NOT_FOUND', 404);
   });
@@ -696,15 +697,7 @@ describe('when something else happens meanwhile', () => {
 
   it('never shows the Person in the list that says they are gone, even if it cannot be read', async () => {
     let confirmed = false;
-    const listed = {
-      handle: 'handle-one',
-      fullName: ALIVE.fullName,
-      age: ALIVE.age,
-      responsibleUnit: ALIVE.responsibleUnit,
-      village: ADDRESS.village,
-      location: 'none',
-      dataQualityReviews: [],
-    };
+    const listed = { ...COMPLETE, handle: 'handle-one', fullName: ALIVE.fullName };
     serve(
       UNIT_STAFF,
       () => ALIVE,
@@ -714,9 +707,7 @@ describe('when something else happens meanwhile', () => {
           return Response.json({ confirmed: true }, { status: 201 });
         }
         if (call.path !== '/api/modules/registry/people') return undefined;
-        return confirmed
-          ? refusal('X', 500)
-          : Response.json({ people: [listed], page: 1, pageSize: 50, hasMore: false });
+        return confirmed ? refusal('X', 500) : Response.json(peoplePage([listed]));
       },
     );
     renderAt('/people');

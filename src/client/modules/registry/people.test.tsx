@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/App';
+import { COMPLETE, peoplePage } from '@/test/people-page';
 import { HUB } from '@/test/person-hub';
 
 /** The registry's people screens (#12), with the API faked at the fetch boundary. Synthetic Data only. */
@@ -41,31 +42,27 @@ const OPTIONS = {
   ],
 };
 
-const PAGE_ONE = {
-  people: [
+const PAGE_ONE = peoplePage(
+  [
     {
+      ...COMPLETE,
       handle: 'handle-one',
       fullName: 'นางสมมติ ทดสอบ',
       age: { years: 78, basis: 'year' },
-      responsibleUnit: { kind: 'unit', serviceUnitId: 'SU-SYN-01', name: 'รพ.สต.ทดสอบหนึ่ง' },
-      village: { code: '99010101', villageNumber: 1, name: 'บ้านทดสอบเหนือ' },
-      location: 'verified',
       dataQualityReviews: ['registry.village_location_mismatch'],
     },
     {
+      ...COMPLETE,
       handle: 'handle-two',
       fullName: 'นายตัวอย่าง ไม่ทราบอายุ',
       age: null,
       responsibleUnit: { kind: 'unassigned' },
       village: { code: '99010102', villageNumber: 2, name: 'บ้านทดสอบใต้' },
       location: 'none',
-      dataQualityReviews: [],
     },
   ],
-  page: 1,
-  pageSize: 50,
-  hasMore: true,
-};
+  { counts: { people: 51 } },
+);
 
 const RECORDED = { at: '2026-12-13T03:00:00.000Z', by: 'สมศรี ทดสอบ' };
 
@@ -202,26 +199,33 @@ describe("my unit's people (#12)", () => {
       '/person#handle-one',
     );
     expect(within(rows[1]!).getByText('ประมาณ 78 ปี')).toBeVisible();
-    expect(within(rows[1]!).getByText('บ้านทดสอบเหนือ ม.1')).toBeVisible();
+    expect(rows[1]!).toHaveTextContent('ม.1 บ้านทดสอบเหนือ ต.สมมติหนึ่ง');
     expect(within(rows[2]!).getByText('ไม่ทราบอายุ')).toBeVisible();
   });
 
   it('reads the next page when there is one', async () => {
-    const calls = serve(UNIT_STAFF_ME);
+    // jsdom has no scrolling: a page turned starts from its top.
+    Element.prototype.scrollIntoView = vi.fn();
+    const calls = serve(UNIT_STAFF_ME, (call) =>
+      call.search.includes('page=2') ? Response.json({ ...PAGE_ONE, page: 2 }) : undefined,
+    );
     renderAt('/people');
 
     await userEvent.click(await screen.findByRole('button', { name: 'หน้าถัดไป' }));
 
-    await screen.findByText('หน้า 2');
-    expect(calls.some((call) => call.path.endsWith('/people') && call.search === '?page=2')).toBe(
-      true,
-    );
+    await screen.findByText('หน้า 2 / 2');
+    expect(
+      calls.some(
+        ({ path, search }) =>
+          path.endsWith('/people') && new URLSearchParams(search).get('page') === '2',
+      ),
+    ).toBe(true);
   });
 
   it('says plainly when the unit has nobody yet, and offers to register', async () => {
     serve(UNIT_STAFF_ME, (call) =>
       call.path.endsWith('/people') && call.method === 'GET'
-        ? Response.json({ people: [], page: 1, pageSize: 50, hasMore: false })
+        ? Response.json(peoplePage([]))
         : undefined,
     );
     renderAt('/people');
