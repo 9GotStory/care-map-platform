@@ -12,6 +12,9 @@ export type VulnerabilityGroup = Exclude<DependencyLevel, 'socially_active'>;
 /** Every Vulnerability Group an ADL Assessment can place a Person in, or take them out of. */
 export const VULNERABILITY_GROUPS: readonly VulnerabilityGroup[] = ['bed_bound', 'home_bound'];
 
+/** The highest ADL total score; the lowest is nought. */
+export const ADL_MAX_SCORE = 20;
+
 export interface AssessmentCriteria {
   version: string;
   provisional: boolean;

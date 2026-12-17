@@ -30,6 +30,7 @@ import {
   type CareNetworkView,
   type DevicesView,
 } from './care-network-view';
+import { sectionsToComplete } from './completeness';
 import { contactNumbersFor } from './contact-number-repository';
 import { correctedDeath, endedByDeath } from './death-correction-repository';
 import { checklistView } from './death-correction-view';
@@ -191,29 +192,6 @@ function personView(row: PersonRow, now: number) {
   };
 }
 
-/**
- * The sections a person page asks to complete, in the order the spec names them
- * (Spec #1, Completeness). The national ID number is not recorded until #13.
- */
-function toComplete(
-  row: PersonRow,
-  more: PersonDetailsRows,
-  care: CareNetworkView,
-  devices: DevicesView,
-): PersonSection[] {
-  // Nothing is left to complete about someone who died (#21).
-  if (row.vitalStatus === 'deceased') return [];
-  return [
-    row.birthDatePrecision === 'unknown' && 'date_of_birth',
-    more.nationalId !== null && 'national_id',
-    (more.dwelling === null || more.dwelling.locationState === 'none') && 'dwelling_location',
-    care.caregiver.state === 'not_recorded' && 'caregiver',
-    more.assessment === null && 'adl',
-    devices.devices.state === 'not_recorded' && 'medical_device_dependency',
-    row.serviceUnitId === null && 'responsible_unit',
-  ].filter((section): section is PersonSection => section !== false);
-}
-
 /** The person page below its header: health, Dwelling, the national ID answer, what is left. */
 function detailsView(
   row: PersonRow,
@@ -228,6 +206,7 @@ function detailsView(
   devices: DevicesView,
   records: SectionRecords,
   reviews: readonly OpenItemRow[],
+  missing: readonly PersonSection[],
 ) {
   const stamp = (recorded: RecordedRow | null) => recorded && stampOf(recorded, names);
   const { dwelling } = more;
@@ -318,7 +297,8 @@ function detailsView(
     },
     ...care,
     ...devices,
-    toComplete: toComplete(row, more, care, devices),
+    // Nothing is left to complete about someone who died (#21).
+    toComplete: row.vitalStatus === 'deceased' ? [] : missing,
     // Who was responsible from when, newest first: an assignment is kept, never overwritten.
     careHistory: more.careHistory.map((entry, index) => ({
       responsibleUnit: responsibleUnitOf(entry),
@@ -580,6 +560,7 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
       devicesView(devices, noDevice, names),
       records,
       reviews,
+      await sectionsToComplete(c.env.DB, row.personId),
     ),
   };
 }

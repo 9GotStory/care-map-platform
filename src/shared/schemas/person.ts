@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { serviceUnitIdSchema, villageCodeSchema } from './master-data';
+import { ADL_MAX_SCORE, type DependencyLevel } from '../modules/adl-criteria';
+import {
+  serviceUnitIdSchema,
+  subdistrictCodeSchema,
+  unitFilterSchema,
+  villageCodeSchema,
+} from './master-data';
 import { REASON_MAX_LENGTH } from './work-queues';
 
 /**
@@ -185,7 +191,7 @@ export const registerPersonSchema = z
       .strict(),
     adl: z
       .object({
-        totalScore: z.number().int().min(0).max(20),
+        totalScore: z.number().int().min(0).max(ADL_MAX_SCORE),
         carriedOutOn: calendarDateSchema,
       })
       .strict(),
@@ -208,13 +214,16 @@ export const dwellingsQuerySchema = z.object({ village: villageCodeSchema }).str
 /** How many Persons a search shows; more than that asks for a narrower search. */
 export const PEOPLE_SEARCH_SIZE = 20;
 
+/** A Person Name, or part of one, as it is looked for. */
+const nameLookedForSchema = z.string().trim().min(1).max(200);
+
 /**
  * Looking for a Person before registering one (#14; #1 story 71): by name, birth year or
  * village, at least one. It travels in the body, so that no name is ever in an address.
  */
 export const peopleSearchSchema = z
   .object({
-    name: z.string().trim().min(1).max(200).optional(),
+    name: nameLookedForSchema.optional(),
     birthYear: birthYearSchema.optional(),
     village: villageCodeSchema.optional(),
   })
@@ -224,10 +233,51 @@ export const peopleSearchSchema = z
   });
 export type PeopleSearch = z.infer<typeof peopleSearchSchema>;
 
-/** A page of a people list (#12): pages are numbered from 1. */
+/**
+ * What the people list may be kept to by Dependency Level: each level, and the two ways of
+ * having none, told apart (GLOSSARY: Not Assessed, Assessment Unknown).
+ */
+export const LEVEL_FILTERS = [
+  'bed_bound',
+  'home_bound',
+  'socially_active',
+  'not_assessed',
+  'unknown',
+] as const satisfies readonly (DependencyLevel | 'not_assessed' | 'unknown')[];
+export type LevelFilter = (typeof LEVEL_FILTERS)[number];
+
+/** What the people list goes by, and which way. Whoever it is not known of stands last either way. */
+export const PEOPLE_SORTS = ['name', 'age', 'village', 'level'] as const;
+export type PeopleSort = (typeof PEOPLE_SORTS)[number];
+export const SORT_ORDERS = ['asc', 'desc'] as const;
+export type SortOrder = (typeof SORT_ORDERS)[number];
+
+/**
+ * Which of the people list to read (#19; #1 stories 65 and 66). It may stand in an address, so
+ * it holds no name or identifier; pages are numbered from 1.
+ */
 export const peopleListQuerySchema = z
-  .object({ page: z.coerce.number().int().min(1).max(10_000).default(1) })
+  .object({
+    page: z.coerce.number().int().min(1).max(10_000).default(1),
+    /** The people of this unit only, or those with none. A unit only ever sees its own. */
+    unit: unitFilterSchema.optional(),
+    subdistrict: subdistrictCodeSchema.optional(),
+    village: villageCodeSchema.optional(),
+    level: z.enum(LEVEL_FILTERS).optional(),
+    /** Those recorded as relying on a medical device. Not recorded is told apart, never taken for none. */
+    device: z.literal('dependent').optional(),
+    /** Those with No Caregiver, an established fact. Caregiver Not Recorded is told apart. */
+    caregiver: z.literal('none').optional(),
+    incomplete: z.literal('yes').optional(),
+    review: z.literal('due').optional(),
+    sort: z.enum(PEOPLE_SORTS).default('name'),
+    order: z.enum(SORT_ORDERS).default('asc'),
+  })
   .strict();
+export type PeopleListQuery = z.infer<typeof peopleListQuerySchema>;
+
+/** The name the people list is kept to as well: it travels in the body, never in an address. */
+export const peopleListNameSchema = z.object({ name: nameLookedForSchema }).strict();
 
 /** The sections a person page can ask to complete (Spec #1, Completeness), in its order. */
 export const PERSON_SECTIONS = [

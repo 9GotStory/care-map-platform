@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ADL_MAX_SCORE } from '../modules/adl-criteria';
 import { calendarDateSchema } from './person';
 
 /**
@@ -19,7 +20,7 @@ export type StoredAdlDataSource = AdlDataSource | 'registration' | 'import';
  */
 export const recordAdlAssessmentSchema = z
   .object({
-    totalScore: z.number().int().min(0).max(20),
+    totalScore: z.number().int().min(0).max(ADL_MAX_SCORE),
     carriedOutOn: calendarDateSchema,
     assessor: z.discriminatedUnion('kind', [
       z.object({ kind: z.literal('account') }).strict(),

@@ -1,5 +1,6 @@
 import type { MedicalDevice } from '@shared/schemas/medical-device';
 import type { MedicalDeviceDependency } from '../public-contract';
+import type { DeviceDependencyRow } from './person-repository';
 
 /**
  * What is known of a fact that may be "none" (#16; #1 stories 107, 108): something
@@ -21,3 +22,7 @@ export function medicalDeviceDependencyOf(
   const state = factStateOf(devicesInEffect.length, noDeviceState);
   return state === 'recorded' ? { state, devices: [...devicesInEffect] } : { state };
 }
+
+/** The same from a row as the repository reads it. */
+export const deviceDependencyFrom = (row: DeviceDependencyRow) =>
+  medicalDeviceDependencyOf(JSON.parse(row.devicesJson) as MedicalDevice[], row.noDeviceState);

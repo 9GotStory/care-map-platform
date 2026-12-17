@@ -1,3 +1,4 @@
+import { ADL_CRITERIA_BY_VERSION, ADL_MAX_SCORE } from '@shared/modules/adl-criteria';
 import type { StoredAdlDataSource } from '@shared/schemas/adl';
 import type { RecordedRow } from './person-repository';
 import type { MembershipChange, MembershipVersion, ScoredAssessment } from './adl';
@@ -19,6 +20,25 @@ export const currentAssessmentIdOf = (personId: string) => `(
    WHERE x.person_id = ${personId}
      AND x.assessment_id NOT IN (SELECT assessment_id FROM registry_adl_assessment_error)
    ORDER BY x.carried_out_on DESC, x.recorded_at DESC, x.rowid DESC LIMIT 1)`;
+
+/** Every score an ADL Assessment can have. */
+const SCORES = Array.from({ length: ADL_MAX_SCORE + 1 }, (_, score) => score);
+
+/**
+ * The Dependency Level the Current Assessment `ca` gives, or which way there is none, as
+ * adlStateOf tells it: worked out from the same criteria, so that a query can filter and count by it.
+ */
+export const DEPENDENCY_LEVEL = `CASE
+  WHEN ca.assessment_id IS NULL THEN 'not_assessed'
+  ${Object.values(ADL_CRITERIA_BY_VERSION)
+    .flatMap(({ version, levelOf }) =>
+      SCORES.map(
+        (score) =>
+          `WHEN ca.criteria_version = '${version}' AND ca.total_score = ${score} THEN '${levelOf(score)}'`,
+      ),
+    )
+    .join(' ')}
+  ELSE 'unknown' END`;
 
 export interface AssessmentRow extends ScoredAssessment {
   assessmentId: string;

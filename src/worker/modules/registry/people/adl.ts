@@ -49,6 +49,18 @@ export function adlStateOf(current: ScoredAssessment | null): AdlState {
   };
 }
 
+/** The same from a row that has the Current Assessment beside other facts, empty when there is none. */
+export const adlStateFrom = (row: {
+  [K in keyof ScoredAssessment]: ScoredAssessment[K] | null;
+}) => {
+  const { totalScore, criteriaVersion, carriedOutOn } = row;
+  return adlStateOf(
+    totalScore === null || criteriaVersion === null || carriedOutOn === null
+      ? null
+      : { totalScore, criteriaVersion, carriedOutOn },
+  );
+};
+
 /** One version of a Vulnerability Membership, as recorded. */
 export interface MembershipVersion {
   vulnerabilityGroup: VulnerabilityGroup;

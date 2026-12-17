@@ -9,16 +9,15 @@ import {
   type ContractCall,
   type ContractRequest,
 } from '../../../platform/modules/public-contract';
-import type { MedicalDevice } from '@shared/schemas/medical-device';
 import { resolveIds } from '../aliases/alias-repository';
 import { listServiceUnitNames, listSubdistricts } from '../master-data/master-data-repository';
-import { adlStateOf } from '../people/adl';
+import { adlStateFrom } from '../people/adl';
 import {
   careNetworkContactRows,
   type CareNetworkContactRow,
 } from '../people/care-network-repository';
 import { dwellingsInReach } from '../people/dwelling-repository';
-import { factStateOf, medicalDeviceDependencyOf, type FactState } from '../people/fact-state';
+import { deviceDependencyFrom, factStateOf, type FactState } from '../people/fact-state';
 import { ageOf, dateOfBirthFrom } from '../people/person-age';
 import {
   deviceDependenciesOf,
@@ -31,7 +30,6 @@ import {
   personStatesOf,
   responsibleUnitsOf,
   summariesOf,
-  type DeviceDependencyRow,
   type SummaryRow,
 } from '../people/person-repository';
 import { openItemsAbout } from '../work-items/open-items';
@@ -135,20 +133,9 @@ async function batched<T extends { personId: string } & MaybeAlias>(
   ]);
 }
 
-const deviceDependencyFrom = (row: DeviceDependencyRow) =>
-  medicalDeviceDependencyOf(JSON.parse(row.devicesJson) as MedicalDevice[], row.noDeviceState);
-
 /** A Person summary from what the registry holds, with the age as of now. */
 function summaryOf(row: SummaryRow, now: number): PersonSummary {
-  const adl = adlStateOf(
-    row.totalScore === null || row.criteriaVersion === null || row.carriedOutOn === null
-      ? null
-      : {
-          totalScore: row.totalScore,
-          criteriaVersion: row.criteriaVersion,
-          carriedOutOn: row.carriedOutOn,
-        },
-  );
+  const adl = adlStateFrom(row);
   return {
     personId: row.personId,
     fullName: row.fullName,
