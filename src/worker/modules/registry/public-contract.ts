@@ -314,6 +314,18 @@ export interface MembershipRequested {
   alongside?: (outcome: MembershipRequestOutcome) => ModuleChange;
 }
 
+/**
+ * What a command refuses with, beside an authorization it lacks (#114). A refusal is recorded
+ * and nothing is saved, the Module's own change included. It is thrown, and answered by its
+ * code: as a ContractRefusal, or as a ChangeRefusedError when the database found it at saving.
+ *
+ * - any: INVALID_CONTRACT_QUERY, where the Module may only read.
+ * - one about a Person: PERSON_NOT_FOUND, out of reach as for one who never existed.
+ * - registerInEmergency: INVALID_CONTRACT_QUERY without an event; what the registry's own form refuses, such as SERVICE_UNIT_NOT_FOUND.
+ * - endTemporaryReason: TEMPORARY_REASON_NOT_FOUND, also for another Module's; ALREADY_ENDED;
+ *   REASON_REQUIRED.
+ * - requestMembership: PERSON_DECEASED; CHANGED_MEANWHILE, to ask again.
+ */
 export interface RegistryContract {
   /** Subdistrict names: registry master data, which says nothing of any Person (#41). */
   subdistrictNames(context: AuthorizationContext): Promise<SubdistrictName[]>;

@@ -45,6 +45,14 @@ CREATE TABLE registry_membership_request (
   CHECK (outcome = 'declined' OR assessment_id IS NOT NULL)
 );
 
+-- Held by the database, as for a membership itself (BEH-014; migration 0023): no request is
+-- decided for a Person who is Deceased, however close together the two are saved.
+CREATE TRIGGER registry_membership_request_not_after_death
+BEFORE INSERT ON registry_membership_request
+WHEN (SELECT status FROM registry_vital_status_version WHERE person_id = NEW.person_id
+       ORDER BY version DESC LIMIT 1) = 'deceased'
+BEGIN SELECT RAISE(ABORT, 'nothing begins for a deceased person'); END;
+
 -- Append-only, as every fact about a Person is.
 CREATE TRIGGER registry_temporary_reason_no_update BEFORE UPDATE ON registry_temporary_reason
 BEGIN SELECT RAISE(ABORT, 'registry person data is append-only'); END;

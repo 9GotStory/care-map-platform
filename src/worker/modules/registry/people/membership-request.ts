@@ -3,11 +3,21 @@ import { MEMBERSHIP_REQUEST_DECIDED } from '@shared/modules/registry';
 import type { AuditedAction } from '../../../platform/audit/audit-log';
 import type { Refusal } from '../../../platform/http/refusal';
 import { todayInThailand } from '../../../platform/thai-calendar';
-import { commitChange, type ModuleChange } from '../../../platform/transactions';
+import {
+  ChangeRefusedError,
+  commitChange,
+  type ExpectedRefusal,
+  type ModuleChange,
+} from '../../../platform/transactions';
 import { resolveIds, type GivenAlias } from '../aliases/alias-repository';
 import type { RegistryWriter } from '../registry-writer';
 import { adlStateOf, membershipChanges } from './adl';
-import { currentAssessment, membershipStatement, membershipVersions } from './adl-repository';
+import {
+  currentAssessment,
+  currentAssessmentIdOf,
+  membershipStatement,
+  membershipVersions,
+} from './adl-repository';
 import { membershipEvents } from './membership-events';
 import { DECEASED_MEANWHILE, PERSON_DECEASED, PERSON_NOT_FOUND } from './person-operation';
 import { findPerson } from './person-repository';
@@ -18,14 +28,28 @@ export type MembershipRequestOutcome = 'granted' | 'declined';
 export interface MembershipRequest {
   personId: string;
   vulnerabilityGroup: VulnerabilityGroup;
-  /** The Module that asks. */
-  moduleId: string;
-  /** What the Audit Log records it as. */
+  /** What the Audit Log records it as, under the Module that asks. */
   action: AuditedAction;
   /** The calling Module's own change, given what was decided, saved with it or not at all. */
   alongside?: (outcome: MembershipRequestOutcome) => ModuleChange;
 }
 
+/**
+ * What it was decided on changed before it was saved: another assessment counts by now, or
+ * another request began the membership. It is then decided again, a few times at most.
+ */
+const DECIDED_TOO_EARLY: ExpectedRefusal = {
+  matches:
+    /NOT NULL constraint failed: registry_membership_request\.outcome|UNIQUE constraint failed: registry_vulnerability_membership_version\./,
+  code: 'CHANGED_MEANWHILE',
+  message: 'What the request is decided on changed meanwhile; ask again',
+};
+const DECISION_TRIES = 3;
+
+/**
+ * The request and its outcome, which holds only for the Current Assessment it was decided on:
+ * when another counts by now the outcome is left empty, which the database refuses.
+ */
 function requestStatement(
   db: D1Database,
   request: {
@@ -43,13 +67,15 @@ function requestStatement(
     .prepare(
       `INSERT INTO registry_membership_request (request_id, person_id, vulnerability_group,
          module_id, outcome, assessment_id, requested_at, requested_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, CASE WHEN ${currentAssessmentIdOf('?')} IS ? THEN ? END, ?, ?, ?)`,
     )
     .bind(
       request.requestId,
       request.personId,
       request.vulnerabilityGroup,
       request.moduleId,
+      request.personId,
+      request.assessmentId,
       request.outcome,
       request.assessmentId,
       request.at,
@@ -65,15 +91,37 @@ function requestStatement(
  */
 export async function requestMembership(
   writer: RegistryWriter,
-  { personId, vulnerabilityGroup, moduleId, action, alongside }: MembershipRequest,
+  request: MembershipRequest,
 ): Promise<{ outcome: MembershipRequestOutcome; aliases: GivenAlias[] } | { refusal: Refusal }> {
+  const { db } = writer;
+  const { standingOf, aliases } = await resolveIds(db, 'person', [request.personId]);
+  const target = standingOf(request.personId);
+  for (let tries = 1; ; tries += 1) {
+    const person = await findPerson(db, target, writer.organizationScope);
+    if (!person) return { refusal: { ...PERSON_NOT_FOUND, target } };
+    if (person.vitalStatus === 'deceased') return { refusal: { ...PERSON_DECEASED, target } };
+    try {
+      return { outcome: await decide(writer, { ...request, personId: target }), aliases };
+    } catch (error) {
+      if (
+        error instanceof ChangeRefusedError &&
+        error.code === DECIDED_TOO_EARLY.code &&
+        tries < DECISION_TRIES
+      ) {
+        continue;
+      }
+      throw error;
+    }
+  }
+}
+
+/** Decides a request on the Current Assessment of the moment, and saves what was decided. */
+async function decide(
+  writer: RegistryWriter,
+  { personId, vulnerabilityGroup, action, alongside }: MembershipRequest,
+): Promise<MembershipRequestOutcome> {
   const { db, audit, outbox } = writer;
-  const { standingOf, aliases } = await resolveIds(db, 'person', [personId]);
-  const target = standingOf(personId);
-  const person = await findPerson(db, target, writer.organizationScope);
-  if (!person) return { refusal: { ...PERSON_NOT_FOUND, target } };
-  if (person.vitalStatus === 'deceased') return { refusal: { ...PERSON_DECEASED, target } };
-  const assessment = await currentAssessment(db, target);
+  const assessment = await currentAssessment(db, personId);
   const adl = adlStateOf(assessment);
   /** The assessment that places them in the group, if it does. */
   const placing = adl.state === 'assessed' && adl.level === vulnerabilityGroup ? assessment : null;
@@ -81,7 +129,7 @@ export async function requestMembership(
   const recorded = { at: new Date(writer.now()).toISOString(), by: writer.userId };
   const begun = placing
     ? membershipChanges(
-        await membershipVersions(db, target),
+        await membershipVersions(db, personId),
         adl,
         todayInThailand(writer.now()),
       ).filter((change) => change.vulnerabilityGroup === vulnerabilityGroup)
@@ -92,14 +140,14 @@ export async function requestMembership(
     changes: [
       ...(placing
         ? begun.map((change) =>
-            membershipStatement(db, target, placing.assessmentId, change, recorded),
+            membershipStatement(db, personId, placing.assessmentId, change, recorded),
           )
         : []),
       requestStatement(db, {
         requestId,
-        personId: target,
+        personId,
         vulnerabilityGroup,
-        moduleId,
+        moduleId: action.moduleId,
         outcome,
         assessmentId: assessment?.assessmentId ?? null,
         ...recorded,
@@ -112,11 +160,11 @@ export async function requestMembership(
         aggregateVersion: 1,
         payload: { outcome },
       }),
-      ...membershipEvents(outbox, target, begun),
+      ...membershipEvents(outbox, personId, begun),
     ],
     audit,
-    entry: { ...action, outcome: 'granted', targetReference: target },
-    refusals: [DECEASED_MEANWHILE],
+    entry: { ...action, outcome: 'granted', targetReference: personId },
+    refusals: [DECEASED_MEANWHILE, DECIDED_TOO_EARLY],
   });
-  return { outcome, aliases };
+  return outcome;
 }

@@ -56,6 +56,7 @@ function send(
   headers: Record<string, string>,
   body: unknown,
   overrides: AppDependencies = {},
+  bindings: Env = env,
 ) {
   return createApp({ ...dependencies, ...overrides }).request(
     url,
@@ -69,8 +70,29 @@ function send(
       },
       body: JSON.stringify(body),
     },
-    env,
+    bindings,
   );
+}
+
+/** The bindings of a request that something else gets in before: between what it reads and saves. */
+function overtakenBy(something: () => unknown): Env {
+  let overtaken = false;
+  const DB = new Proxy(env.DB, {
+    get(db, property) {
+      if (property === 'batch') {
+        return async (statements: D1PreparedStatement[]) => {
+          if (!overtaken) {
+            overtaken = true;
+            await something();
+          }
+          return db.batch(statements);
+        };
+      }
+      const value: unknown = Reflect.get(db, property, db);
+      return typeof value === 'function' ? (value.bind(db) as unknown) : value;
+    },
+  });
+  return { ...env, DB };
 }
 
 const read = (url: string, headers: Record<string, string>) =>
@@ -117,9 +139,13 @@ interface Entry {
 }
 
 /** A Module's Audit Log entries for one command, newest first, read through the Audit Viewer. */
-async function auditEntries(action: string, moduleId = 'rescue'): Promise<Entry[]> {
+async function auditEntries(
+  action: string,
+  moduleId = 'rescue',
+  targetReference?: string,
+): Promise<Entry[]> {
   const response = await send(`${BASE}/api/audit/search`, AUDITOR, {
-    filters: { moduleId, action },
+    filters: { moduleId, action, targetReference },
   });
   expect(response.status).toBe(200);
   return ((await response.json()) as { entries: Entry[] }).entries;
@@ -455,8 +481,15 @@ const REQUEST = 'contract.registry.request-membership';
 const requestMembership = (
   handle: string,
   group: string,
-  { headers = UNIT_A, note = 'ขอกลุ่ม' as string | null, overrides = {} } = {},
-) => send(`${RESCUE}/people/${handle}/membership-requests`, headers, { group, note }, overrides);
+  { headers = UNIT_A, note = 'ขอกลุ่ม' as string | null, overrides = {}, bindings = env } = {},
+) =>
+  send(
+    `${RESCUE}/people/${handle}/membership-requests`,
+    headers,
+    { group, note },
+    overrides,
+    bindings,
+  );
 
 describe('requesting a membership (ADR-0002, ADR-0005; #114)', () => {
   it('is granted when the Current Assessment places the Person in the group, and the membership begins', async () => {
@@ -526,6 +559,65 @@ describe('requesting a membership (ADR-0002, ADR-0005; #114)', () => {
     });
     expect(await refusals(REQUEST, 'STATUS_FORBIDS')).toBe(before + 1);
     expect(await notesOf(handle)).toEqual(['พบ']);
+  });
+
+  it('goes by the assessment that counts when it is saved, not by one just superseded (ADR-0005)', async () => {
+    const handle = await found('นายสมมติ ประเมินแทรก', {
+      more: { adl: { totalScore: 3, carriedOutOn: '2026-12-11' } },
+    });
+    const bindings = overtakenBy(async () => {
+      const recorded = await send(`${REGISTRY}/people/${handle}/adl-assessments`, UNIT_A, {
+        totalScore: 20,
+        carriedOutOn: '2026-12-13',
+        assessor: { kind: 'account' },
+        dataSource: 'home_visit',
+        criteriaVersion: 'adl-provisional-1',
+      });
+      expect(recorded.status).toBe(201);
+    });
+
+    const response = await requestMembership(handle, 'bed_bound', { bindings });
+
+    expect(await response.json()).toEqual({ outcome: 'declined' });
+    expect((await personPage(handle)).memberships.current).toEqual([]);
+    expect(await notesOf(handle)).toEqual(['พบ', 'ขอกลุ่ม declined']);
+  });
+
+  it('is refused when the death is confirmed while it is being saved (BEH-014)', async () => {
+    const name = 'นางสมมติ เสียชีวิตแทรก';
+    const handle = await found(name, {
+      more: { adl: { totalScore: 3, carriedOutOn: '2026-12-11' } },
+    });
+    const bindings = overtakenBy(() =>
+      recordStatus(env.DB, name, { kind: 'vital', status: 'deceased' }),
+    );
+
+    expect(await refusalOf(await requestMembership(handle, 'bed_bound', { bindings }))).toEqual({
+      status: 409,
+      code: 'PERSON_DECEASED',
+    });
+    expect(await notesOf(handle)).toEqual(['พบ']);
+  });
+
+  it('grants both of two requests made at the same time, and begins one membership', async () => {
+    const name = 'นายสมมติ ขอพร้อมกัน';
+    const handle = await found(name, {
+      more: { adl: { totalScore: 3, carriedOutOn: '2026-12-11' } },
+    });
+    await recordMembership(env.DB, name, {
+      group: 'bed_bound',
+      state: 'ended',
+      effectiveFrom: '2026-12-12',
+    });
+    const bindings = overtakenBy(() => requestMembership(handle, 'bed_bound', { note: 'อีกคำขอ' }));
+
+    const response = await requestMembership(handle, 'bed_bound', { bindings });
+
+    expect(await response.json()).toEqual({ outcome: 'granted' });
+    expect((await personPage(handle)).memberships.current).toMatchObject([
+      { vulnerabilityGroup: 'bed_bound', since: '2026-12-14' },
+    ]);
+    expect(await notesOf(handle)).toEqual(['พบ', 'อีกคำขอ granted', 'ขอกลุ่ม granted']);
   });
 
   it("is refused for a Person outside the caller's scope, and recorded", async () => {
@@ -662,16 +754,11 @@ describe('what a command records and announces (BEH-006, BEH-048, BEH-063)', () 
       [REQUEST, null],
       [END, 'ปิดเหตุการณ์สมมติ'],
     ] as const) {
-      const entries = (await auditEntries(action)).filter(
-        (entry) => entry.targetReference === personId,
-      );
-      expect(entries).toEqual([
+      expect(await auditEntries(action, 'rescue', personId)).toEqual([
         expect.objectContaining({ outcome: 'granted', reason, actorId: UNIT_A_STAFF_ID }),
       ]);
     }
-    const own = (await auditEntries('command')).filter(
-      (entry) => entry.targetReference === personId,
-    );
+    const own = await auditEntries('command', 'rescue', personId);
     expect(own).toHaveLength(3);
 
     const events = await heard();
@@ -726,7 +813,7 @@ describe('a command a Module may not give', () => {
     const writesWhileReporting: typeof rescue = {
       ...rescue,
       openEvents: async ({ reachFor }) => {
-        const reach = reachFor('command', ['identity']);
+        const reach = reachFor('command', ['identity', 'health']);
         if (reach) {
           await registryContractFrom(reach.contracts).endTemporaryReason(reach.context, {
             personId,

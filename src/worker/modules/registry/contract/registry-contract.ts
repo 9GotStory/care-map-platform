@@ -1,3 +1,4 @@
+import type { AuditedAction } from '../../../platform/audit/audit-log';
 import type {
   AuthorizationContext,
   OrganizationScope,
@@ -109,15 +110,17 @@ const CALL = {
     action: 'contract.registry.register-in-emergency',
     fields: ['identity', 'residence', 'care', 'health'],
   },
-  // Why a Person is in the registry is their standing in it: identity, as personStates is.
+  // Why a Person is in the registry is identity, as personStates is; whether a review follows
+  // says if a Vulnerability Membership explains them, which is health.
   endTemporaryReason: {
     action: 'contract.registry.end-temporary-reason',
-    fields: ['identity'],
+    fields: ['identity', 'health'],
   },
-  // What is decided says how dependent a Person is, as their memberships do.
+  // What is decided says how dependent a Person is, as their memberships do; a refusal says
+  // that they are Deceased, as latestStatuses does.
   requestMembership: {
     action: 'contract.registry.request-membership',
-    fields: ['health'],
+    fields: ['identity', 'health'],
   },
 } as const satisfies Record<string, ContractCall>;
 
@@ -216,6 +219,12 @@ async function writerFor(
   if (writing === undefined) return refuseQuery(request, call);
   return { db, audit, now, organizationScope, ...writing };
 }
+
+/** What a command is recorded as: the calling Module's action, as its refusals are. */
+const auditedAs = (request: ContractRequest, call: ContractCall): AuditedAction => ({
+  moduleId: request.callerModuleId,
+  action: call.action,
+});
 
 /** Whether the caller reaches every subject it raises an item about. */
 async function reachesEach(
@@ -391,7 +400,7 @@ export function registryContract(request: ContractRequest): RegistryContract {
         person,
         temporaryReason: { moduleId: request.callerModuleId, ...temporaryReason },
         wereShown: async (matches) => seen !== undefined && seen === (await digestOf(matches)),
-        action: { moduleId: request.callerModuleId, action: call.action },
+        action: auditedAs(request, call),
         alongside,
       });
       if ('refusal' in result) return refuseCommand(request, call, result.refusal);
@@ -414,7 +423,7 @@ export function registryContract(request: ContractRequest): RegistryContract {
         personId,
         ended: { moduleId: request.callerModuleId, eventReference },
         reason,
-        action: { moduleId: request.callerModuleId, action: call.action },
+        action: auditedAs(request, call),
         alongside,
       });
       return 'refusal' in result ? refuseCommand(request, call, result.refusal) : result;
@@ -425,8 +434,7 @@ export function registryContract(request: ContractRequest): RegistryContract {
       const result = await requestMembership(writer, {
         personId,
         vulnerabilityGroup,
-        moduleId: request.callerModuleId,
-        action: { moduleId: request.callerModuleId, action: call.action },
+        action: auditedAs(request, call),
         alongside,
       });
       return 'refusal' in result ? refuseCommand(request, call, result.refusal) : result;

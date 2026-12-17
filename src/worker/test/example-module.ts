@@ -108,8 +108,8 @@ const CALLS: Record<
   'raise-items': { field: 'identity' },
   'raise-duplicates': { field: 'identity' },
   'register-in-emergency': { field: 'care' },
-  'end-temporary-reason': { field: 'identity' },
-  'request-membership': { field: 'health' },
+  'end-temporary-reason': { field: 'health' },
+  'request-membership': { field: 'identity' },
 };
 
 /** For each call, a check that issues a context with every field but one that call reads. */

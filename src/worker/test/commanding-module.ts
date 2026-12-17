@@ -1,5 +1,7 @@
+import { zValidator } from '@hono/zod-validator';
 import { Hono } from 'hono';
-import type { VulnerabilityGroup } from '@shared/modules/adl-criteria';
+import { z } from 'zod';
+import { VULNERABILITY_GROUPS } from '@shared/modules/adl-criteria';
 import { registerInEmergencySchema } from '@shared/schemas/person';
 import { requirePermission } from '../platform/authorization/require-permission';
 import type { ModulePermissions } from '../platform/authorization/authorization';
@@ -8,6 +10,13 @@ import type { BackendModuleManifest } from '../platform/modules/manifest';
 import type { ModuleChange } from '../platform/transactions';
 import { registryContractOf } from '../modules/registry/public-contract';
 import { exampleModule } from './example-module';
+
+/** What the Module notes of its own; null, which its table refuses, makes its change fail. */
+const note = z.string().nullable();
+/** The event and the reason reach the registry as given: refusing an empty one is its rule. */
+const foundSchema = z.object({ person: registerInEmergencySchema, event: z.string(), note });
+const endSchema = z.object({ event: z.string(), reason: z.string(), note });
+const requestSchema = z.object({ group: z.enum(VULNERABILITY_GROUPS), note });
 
 /**
  * A test-only Module that calls the commands of the registry's Public Contract (OI-40; #114),
@@ -43,13 +52,9 @@ export function commandingModule(moduleId: string): BackendModuleManifest {
     permissions,
     openEvents: undefined,
     routes: new Hono<AppEnv>()
-      .post('/found-people', mayCommand, async (c) => {
-        const { person, event, note } = await c.req.json<{
-          person: unknown;
-          event: string;
-          note: string | null;
-        }>();
-        const { dwelling, registerAnyway, ...facts } = registerInEmergencySchema.parse(person);
+      .post('/found-people', mayCommand, zValidator('json', foundSchema), async (c) => {
+        const { person, event, note } = c.req.valid('json');
+        const { dwelling, registerAnyway, ...facts } = person;
         const result = await registryContractOf(c).registerInEmergency(c.var.authorization, {
           person: {
             ...facts,
@@ -77,38 +82,41 @@ export function commandingModule(moduleId: string): BackendModuleManifest {
         }
         return c.json({ handle: await c.var.handles.issue('person', result.personId) }, 201);
       })
-      .post('/people/:handle/temporary-reason-end', mayCommand, async (c) => {
-        const personId = (await c.var.handles.resolve('person', c.req.param('handle'))) ?? '';
-        const { event, reason, note } = await c.req.json<{
-          event: string;
-          reason: string;
-          note: string | null;
-        }>();
-        const { underRegistrationReview } = await registryContractOf(c).endTemporaryReason(
-          c.var.authorization,
-          {
+      .post(
+        '/people/:handle/temporary-reason-end',
+        mayCommand,
+        zValidator('json', endSchema),
+        async (c) => {
+          const personId = (await c.var.handles.resolve('person', c.req.param('handle'))) ?? '';
+          const { event, reason, note } = c.req.valid('json');
+          const { underRegistrationReview } = await registryContractOf(c).endTemporaryReason(
+            c.var.authorization,
+            {
+              personId,
+              eventReference: event,
+              reason,
+              alongside: noting(c.env.DB, personId, note),
+            },
+          );
+          return c.json({ underRegistrationReview });
+        },
+      )
+      .post(
+        '/people/:handle/membership-requests',
+        mayCommand,
+        zValidator('json', requestSchema),
+        async (c) => {
+          const personId = (await c.var.handles.resolve('person', c.req.param('handle'))) ?? '';
+          const { group, note } = c.req.valid('json');
+          const { outcome } = await registryContractOf(c).requestMembership(c.var.authorization, {
             personId,
-            eventReference: event,
-            reason,
-            alongside: noting(c.env.DB, personId, note),
-          },
-        );
-        return c.json({ underRegistrationReview });
-      })
-      .post('/people/:handle/membership-requests', mayCommand, async (c) => {
-        const personId = (await c.var.handles.resolve('person', c.req.param('handle'))) ?? '';
-        const { group, note } = await c.req.json<{
-          group: VulnerabilityGroup;
-          note: string | null;
-        }>();
-        const { outcome } = await registryContractOf(c).requestMembership(c.var.authorization, {
-          personId,
-          vulnerabilityGroup: group,
-          alongside: (decided) =>
-            noting(c.env.DB, personId, note === null ? null : `${note} ${decided}`),
-        });
-        return c.json({ outcome });
-      })
+            vulnerabilityGroup: group,
+            alongside: (decided) =>
+              noting(c.env.DB, personId, note === null ? null : `${note} ${decided}`),
+          });
+          return c.json({ outcome });
+        },
+      )
       .get('/people/:handle/notes', mayCommand, async (c) => {
         const personId = await c.var.handles.resolve('person', c.req.param('handle'));
         if (!personId) return c.json(errorBody('PERSON_NOT_FOUND', 'No such Person'), 404);
