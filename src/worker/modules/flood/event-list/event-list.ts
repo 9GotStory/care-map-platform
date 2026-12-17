@@ -12,7 +12,11 @@ import {
 import { isFloodEligible } from '../enrollment/enrollment-criteria';
 import { emergencyEnrolledIn, enrolledAmong } from '../enrollment/enrollment-repository';
 import type { EvacuationStatus } from '@shared/schemas/evacuation-status';
-import { currentOf, type StatusRecord } from '../evacuation-status/evacuation-status';
+import {
+  recordsByPerson,
+  statusBy,
+  type StatusRecord,
+} from '../evacuation-status/evacuation-status';
 import { statusRecordsOf } from '../evacuation-status/status-repository';
 import { statusesFrom } from '../evacuation-status/status-view';
 import { personsInArea } from '../events/area-persons';
@@ -33,7 +37,6 @@ export interface StandingMember extends ListMember {
   responsibleUnit: PrimaryResponsibleUnit;
   /** Every one of theirs in the event. */
   records: readonly StatusRecord[];
-  /** With no record at all, not yet contacted (GLOSSARY). */
   status: EvacuationStatus;
 }
 
@@ -105,7 +108,7 @@ async function dwellingsByEnrollment(
   return dwellings.filter(({ villageCode }) => villageCodes.includes(villageCode));
 }
 
-/** Where one Person in the area lives, and whose they are. */
+/** Where one Person in the area lives, and whose they are: one for each of them. */
 export interface Home {
   dwellingId: string;
   responsibleUnit: PrimaryResponsibleUnit;
@@ -164,19 +167,20 @@ export async function membersOf(
   for (const batch of batchesOf([...notYetMet])) {
     await add(await dwellingsByEnrollment(reader, villageCodes, batch));
   }
-  const records = await statusRecordsOf(
-    db,
-    eventId,
-    members.map(({ personId }) => personId),
+  const recordsOf = recordsByPerson(
+    await statusRecordsOf(
+      db,
+      eventId,
+      members.map(({ personId }) => personId),
+    ),
   );
   return {
     members: members.sort(byPlace).flatMap((member) => {
       const responsibleUnit = unitOf.get(member.personId);
       // Someone who left the reader's reach between two reads is left out whole.
       if (!responsibleUnit) return [];
-      const own = records.filter(({ personId }) => personId === member.personId);
-      const status = currentOf(own)?.status ?? 'not_contacted';
-      return [{ ...member, responsibleUnit, records: own, status }];
+      const records = recordsOf(member.personId);
+      return [{ ...member, responsibleUnit, records, status: statusBy(records) }];
     }),
     homes,
   };

@@ -48,6 +48,9 @@ export const serviceUnitKindSchema = z.enum(SERVICE_UNIT_KINDS);
 /** The permanent ID a Service Unit is known by, also named by a Service Unit Staff role. */
 export const serviceUnitIdSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9-]{0,49}$/);
 
+/** A list kept to the people of one unit, or to those with none. */
+export const unitFilterSchema = z.union([z.literal('unassigned'), serviceUnitIdSchema]);
+
 /** A Service Unit's name and kind, as added or corrected. */
 const serviceUnitDetailsSchema = z.object({
   name: nameSchema,

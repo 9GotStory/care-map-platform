@@ -69,7 +69,7 @@ const PLACES = [
   { code: '990183', name: 'ทดสอบลำธาร', villages: ['บ้านธารหนึ่ง', 'บ้านธารสอง', 'บ้านธารสาม'] },
   { code: '990182', name: 'ทดสอบหนอง', villages: ['บ้านหนองหนึ่ง', 'บ้านหนองสอง'] },
   { code: '990181', name: 'ทดสอบบึง', villages: ['บ้านบึงหนึ่ง', 'บ้านบึงสอง', 'บ้านบึงสาม'] },
-  { code: '990186', name: 'ทดสอบวัง', villages: ['บ้านวังหนึ่ง', 'บ้านวังสอง', 'บ้านวังสาม'] },
+  { code: '990186', name: 'ทดสอบวัง', villages: ['บ้านวังหนึ่ง', 'บ้านวังสอง', 'บ้านวังสาม', 'บ้านวังสี่'] },
 ] as const;
 const VILLAGE_1 = '99018001';
 /** Where the people of the membership tests live. */
@@ -171,6 +171,7 @@ interface EventList {
   dwellingsNotAssessed: number;
   statusCounts: Record<string, number>;
   unassigned: number | null;
+  unassignedNotListed: number | null;
   overview: { units: unknown[]; villages: unknown[] } | null;
   loadedAt: string;
 }
@@ -867,6 +868,14 @@ describe('counts, filters and the district overview (#30; Spec #2 stories 26 and
   const A = (name: string) => `นางสมมติ วังเอ ${name}`;
   const B = (name: string) => `นางสมมติ วังบี ${name}`;
   const NOBODYS = 'นางสมมติ วังไม่มีหน่วย';
+  /** Everyone on the list by status, once the statuses below are saved. */
+  const EVERYONE = {
+    not_contacted: 2,
+    awaiting: 1,
+    evacuated: 2,
+    staying_in_place: 1,
+    unreachable: 1,
+  };
   const handles = new Map<string, string>();
 
   beforeAll(async () => {
@@ -925,13 +934,7 @@ describe('counts, filters and the district overview (#30; Spec #2 stories 26 and
   });
 
   it('counts everyone by status, and those with no record as not yet contacted, never as awaiting', async () => {
-    expect((await listOf(eventId, DHO)).statusCounts).toEqual({
-      not_contacted: 2,
-      awaiting: 1,
-      evacuated: 2,
-      staying_in_place: 1,
-      unreachable: 1,
-    });
+    expect((await listOf(eventId, DHO)).statusCounts).toEqual(EVERYONE);
   });
 
   const namesIn = ({ people }: EventList) => people.map(({ fullName }) => fullName);
@@ -954,14 +957,6 @@ describe('counts, filters and the district overview (#30; Spec #2 stories 26 and
     expect(namesIn(nobodys)).toEqual([NOBODYS]);
     expect(nobodys).toMatchObject({ total: 1, statusCounts: { not_contacted: 1, evacuated: 0 } });
   });
-
-  const EVERYONE = {
-    not_contacted: 2,
-    awaiting: 1,
-    evacuated: 2,
-    staying_in_place: 1,
-    unreachable: 1,
-  };
 
   it.each([
     ['evacuated', [A('ออกแล้วหนึ่ง'), A('ออกแล้วสอง')]],
@@ -1148,5 +1143,61 @@ describe('counts, filters and the district overview (#30; Spec #2 stories 26 and
 
     expect(response.status).toBe(400);
     expect(await codeOf(response)).toBe('VALIDATION_ERROR');
+  });
+
+  describe('in a village with people nobody would otherwise see', () => {
+    const QUIET = '99018604';
+    beforeAll(async () => {
+      for (const [houseNumber, headers, fullName, over] of [
+        ['1', DHO, 'นางสมมติ วังสี่นอกรายชื่อ', { responsibleUnit: { kind: 'unassigned' } }],
+        ['2', UNIT_A, A('วังสี่นอกรายชื่อ'), {}],
+      ] as const) {
+        await register(headers, fullName, { houseNumber, villageCode: QUIET, ...over });
+        await recordMembership(env.DB, fullName, {
+          group: 'bed_bound',
+          state: 'ended',
+          effectiveFrom: '2026-12-14',
+        });
+      }
+      await register(UNIT_B, B('วังสี่ยังไม่ติดต่อ'), { houseNumber: '3', villageCode: QUIET });
+    });
+    beforeEach(async () => {
+      await closeAll();
+      eventId = await declare([QUIET]);
+    });
+
+    it('says how many Unassigned people there are not on the list', async () => {
+      expect(await listOf(eventId, DHO)).toMatchObject({
+        total: 1,
+        unassigned: 0,
+        unassignedNotListed: 1,
+      });
+      expect((await listOf(eventId, DHO, 1, { unit: UNIT_B_ID })).unassignedNotListed).toBeNull();
+      expect((await listOf(eventId, UNIT_A)).unassignedNotListed).toBeNull();
+    });
+
+    it('shows the district a unit with nobody listed, and one that never saved a status', async () => {
+      const none = {
+        not_contacted: 0,
+        awaiting: 0,
+        evacuated: 0,
+        staying_in_place: 0,
+        unreachable: 0,
+      };
+
+      expect((await listOf(eventId, DHO)).overview?.units).toEqual([
+        {
+          unit: { kind: 'unit', serviceUnitId: UNIT_A_ID, name: `หน่วยทดสอบ ${UNIT_A_ID}` },
+          statusCounts: none,
+          lastSavedAt: null,
+        },
+        {
+          unit: { kind: 'unit', serviceUnitId: UNIT_B_ID, name: `หน่วยทดสอบ ${UNIT_B_ID}` },
+          statusCounts: { ...none, not_contacted: 1 },
+          lastSavedAt: null,
+        },
+        { unit: { kind: 'unassigned' }, statusCounts: none, lastSavedAt: null },
+      ]);
+    });
   });
 });

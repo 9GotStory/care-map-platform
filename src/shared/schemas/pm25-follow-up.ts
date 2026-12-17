@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { serviceUnitIdSchema } from './master-data';
+import { unitFilterSchema } from './master-data';
 
 /**
  * Where following a Person up stands in one PM2.5 Episode (Spec #3 story 34), in the order
@@ -33,7 +33,7 @@ export const followUpListQuerySchema = z
     page: z.coerce.number().int().min(1).max(10_000).default(1),
     sort: z.enum(FOLLOW_UP_SORTS).default('place'),
     /** The people of this unit only, or those with none. A unit only ever sees its own. */
-    unit: z.union([z.literal('unassigned'), serviceUnitIdSchema]).optional(),
+    unit: unitFilterSchema.optional(),
   })
   .strict();
 export type FollowUpListQuery = z.infer<typeof followUpListQuerySchema>;

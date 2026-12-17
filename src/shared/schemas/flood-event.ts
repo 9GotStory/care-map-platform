@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { EVACUATION_STATUSES } from './evacuation-status';
-import { serviceUnitIdSchema, subdistrictCodeSchema, villageCodeSchema } from './master-data';
+import { subdistrictCodeSchema, unitFilterSchema, villageCodeSchema } from './master-data';
 
 /** The most places of one kind an area may name: more than any one district has. */
 const MAX_AREA_PLACES = 500;
@@ -40,7 +40,7 @@ export const eventListQuerySchema = z
   .object({
     page: z.coerce.number().int().min(1).max(10_000).default(1),
     /** The people of this unit only, or those with none. A unit only ever sees its own. */
-    unit: z.union([z.literal('unassigned'), serviceUnitIdSchema]).optional(),
+    unit: unitFilterSchema.optional(),
     /** Where the overview's figures by village lead. */
     village: villageCodeSchema.optional(),
     status: z.enum(EVACUATION_STATUSES).optional(),

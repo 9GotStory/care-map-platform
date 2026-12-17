@@ -34,6 +34,23 @@ export const currentOf = (records: readonly StatusRecord[]): StatusRecord | unde
     undefined,
   );
 
+/** Where these records of one Person leave them: with none at all, not yet contacted (GLOSSARY). */
+export const statusBy = (records: readonly StatusRecord[]): EvacuationStatus =>
+  currentOf(records)?.status ?? 'not_contacted';
+
+/** Each Person's own records among these, in the order they come. */
+export function recordsByPerson(
+  records: readonly StatusRecord[],
+): (personId: string) => readonly StatusRecord[] {
+  const byPerson = new Map<string, StatusRecord[]>();
+  for (const record of records) {
+    const own = byPerson.get(record.personId);
+    if (own) own.push(record);
+    else byPerson.set(record.personId, [record]);
+  }
+  return (personId) => byPerson.get(personId) ?? [];
+}
+
 /** Instants are ISO timestamps in UTC, so their text sorts as they do. */
 const supersedes = (a: StatusRecord, b: StatusRecord) =>
   a.effectiveAt !== b.effectiveAt
