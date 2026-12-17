@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Link } from 'react-router';
 import { registryPrimaryButtonClass } from '@/components/shell/form-controls';
 import { DateFields, ErrorSummary } from '@/components/shell/form-fields';
+import { smallLinkClass } from '@/components/shell/page-style';
 import { SaveButton } from '@/components/shell/save-button';
 import { SaveFailure } from '@/components/shell/save-failure';
 import { thaiCalendarDateAt } from '@/lib/thai-date';
@@ -115,16 +117,24 @@ function InactiveForm({ handle, person }: { handle: string; person: PersonView }
   ].filter((reason) => reason !== false);
   if (standing.length > 0) {
     return (
-      <div
-        role="status"
-        className="space-y-1 rounded-xl border border-line bg-card p-4 text-pretty"
-      >
-        <p className="font-semibold">ยังตั้งเป็นไม่ใช้งานไม่ได้ เพราะคนนี้</p>
-        <ul className="list-disc space-y-1 pl-5">
-          {standing.map((reason) => (
-            <li key={reason}>{reason}</li>
-          ))}
-        </ul>
+      <div className="space-y-5">
+        <div
+          role="status"
+          className="space-y-1 rounded-xl border border-line bg-card p-4 text-pretty"
+        >
+          <p className="font-semibold">ตั้งเป็น “ไม่ใช้งาน” ยังไม่ได้ เพราะคนนี้</p>
+          <ul className="list-disc space-y-1 pl-5">
+            {standing.map((reason) => (
+              <li key={reason}>{reason}</li>
+            ))}
+          </ul>
+          {current.length > 0 && (
+            <Link to={`/person/adl-assessment#${handle}`} className={smallLinkClass}>
+              บันทึกการประเมิน ADL ใหม่
+            </Link>
+          )}
+        </div>
+        <StatusFormActions handle={handle} />
       </div>
     );
   }

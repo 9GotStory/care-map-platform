@@ -83,7 +83,7 @@ export function ErrorMarkForm({
       )}
       {/* Nothing can be confirmed before what it does is on the page. */}
       {reversal ? (
-        <StatusFormActions handle={handle}>
+        <StatusFormActions handle={handle} exit="กลับหน้าบุคคล">
           {shown && (
             <SaveButton
               label="ยกเลิกการทำเครื่องหมาย"
@@ -100,7 +100,10 @@ export function ErrorMarkForm({
           {shown && (
             <>
               {/* The follow-up it closes does not come back, so it stands last, behind a line (DESIGN.md). */}
-              <span aria-hidden="true" className="mx-1.5 h-[30px] w-px bg-rule max-sm:hidden" />
+              <span
+                aria-hidden="true"
+                className="mx-1.5 h-[30px] w-px bg-line max-sm:mx-0 max-sm:h-px max-sm:w-full"
+              />
               <SaveButton
                 label="ยืนยันว่าขึ้นทะเบียนผิดพลาด"
                 saving={saving.isPending}
@@ -130,7 +133,8 @@ function Consequences({
       ]
     : [
         'ชื่อนี้จะไม่อยู่ในรายชื่อและยอดนับคนในความดูแลอีก แต่ยังค้นหาเจอพร้อมสถานะนี้',
-        'การติดตามในโมดูลอื่นที่ยังเปิดอยู่จะปิด และไม่เปิดคืนแม้ยกเลิกภายหลัง',
+        // The one thing a reversal does not undo.
+        <strong className="font-bold">การติดตามในโมดูลอื่นที่ยังเปิดอยู่จะปิด และไม่เปิดคืนแม้ยกเลิกภายหลัง</strong>,
       ];
   const { memberships, residence, responsibleUnit, supportingUnits } = kept;
   const keepsAny =

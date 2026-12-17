@@ -21,6 +21,7 @@ import {
   type RegistrationOptions,
 } from './people-queries';
 import { ReasonField } from './reason-field';
+import { CurrentStatus } from './registration-status-lines';
 import { ResponsibleUnitField } from './responsible-unit-field';
 import {
   emptyReturn,
@@ -118,6 +119,7 @@ function ReturnForm({
 
   return (
     <form noValidate onSubmit={onSubmit} className="space-y-5">
+      <CurrentStatus person={person} />
       <StillStands person={person} />
       <DateFields
         id={fieldId('on')}

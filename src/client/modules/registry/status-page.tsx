@@ -61,12 +61,21 @@ export function StatusPage({
 export const LOOK_AT_STATUS = 'เปิดหน้าบุคคลเพื่อดูสถานะการขึ้นทะเบียนก่อนบันทึกอีกครั้ง';
 
 /** The way out of a form beside its one action, stacked on a phone. */
-export function StatusFormActions({ handle, children }: { handle: string; children: ReactNode }) {
+export function StatusFormActions({
+  handle,
+  exit = 'ยกเลิก',
+  children,
+}: {
+  handle: string;
+  /** What the way out is called, where the action itself cancels something. */
+  exit?: string;
+  children?: ReactNode;
+}) {
   return (
     <div className="flex flex-wrap items-center gap-4 max-sm:flex-col max-sm:items-stretch">
       {children}
       <Link to={`/person#${handle}`} className={`${smallLinkClass} justify-center`}>
-        ยกเลิก
+        {exit}
       </Link>
     </div>
   );

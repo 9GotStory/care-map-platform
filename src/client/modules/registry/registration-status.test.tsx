@@ -119,7 +119,9 @@ describe('the Registration Status at the head of the person page', () => {
     };
     serve(OFFICE, () => person);
     const first = renderAt('/person#handle-one');
-    expect(await linkTo('ขึ้นทะเบียนผิดพลาด…')).toBe('/person/registration-status#handle-one');
+    expect(await linkTo('ทำเครื่องหมายว่าขึ้นทะเบียนผิดพลาด…')).toBe(
+      '/person/registration-status#handle-one',
+    );
     first.unmount();
 
     person = {
@@ -358,6 +360,8 @@ describe('setting Inactive', () => {
     const first = renderAt('/person/registration-status#handle-one');
     await choose(/^ไม่ใช้งาน/);
     expect(screen.getByText(/ยังอยู่ในกลุ่มติดเตียง/)).toBeVisible();
+    expect(await linkTo('บันทึกการประเมิน ADL ใหม่')).toBe('/person/adl-assessment#handle-one');
+    expect(await linkTo('ยกเลิก')).toBe('/person#handle-one');
     expect(screen.queryByRole('button', { name: /^บันทึก/ })).toBeNull();
     first.unmount();
 
@@ -365,6 +369,7 @@ describe('setting Inactive', () => {
     renderAt('/person/registration-status#handle-one');
     await choose(/^ไม่ใช้งาน/);
     expect(screen.getByText(/ยังมีเหตุผลชั่วคราว/)).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'บันทึกการประเมิน ADL ใหม่' })).toBeNull();
     expect(screen.queryByRole('button', { name: /^บันทึก/ })).toBeNull();
   });
 
@@ -523,6 +528,9 @@ describe('reversing a mark of Registered in Error', () => {
     expect(told).not.toHaveTextContent('กลับเข้ารายชื่อ');
     expect(told).toHaveTextContent('การติดตามที่ปิดไปแล้วจะไม่เปิดใหม่');
     expect(screen.getByText('เหตุผลที่ทำเครื่องหมายไว้: บันทึกซ้ำคน')).toBeVisible();
+    // The way out is never named like the action beside it.
+    expect(screen.queryByRole('link', { name: 'ยกเลิก' })).toBeNull();
+    expect(await linkTo('กลับหน้าบุคคล')).toBe('/person#handle-one');
 
     await type('เหตุผล', 'ตรวจแล้วเป็นคนจริง');
     await press('ยกเลิกการทำเครื่องหมาย');
@@ -607,7 +615,7 @@ describe('what should end after moving out (#1 story 115)', () => {
     renderAt('/person#handle-one');
 
     expect(await checklist()).toHaveTextContent(
-      'หลังสิ้นสุดหน่วย คุณจะเปิดหน้าบุคคลนี้ไม่ได้อีก ทำรายการอื่นให้ครบก่อน',
+      'หลังสิ้นสุดหน่วย คุณจะเปิดหน้าบุคคลนี้ไม่ได้อีก ทำรายการอื่นให้ครบก่อน ถ้ากดผิด ต้องให้ สสอ. แก้',
     );
     const reads = () =>
       calls.filter(({ path, method }) => path === PERSON_PATH && method === 'GET');
@@ -729,6 +737,9 @@ describe('Return to Active (#1 story 116)', () => {
     renderAt('/person/return-to-active#handle-one');
 
     expect(await heading('สิ่งที่ยังไม่สิ้นสุด')).toBeVisible();
+    expect(screen.getByText(/^สถานะตอนนี้:/)).toHaveTextContent(
+      'สถานะตอนนี้: ย้ายออกนอกพื้นที่ ตั้งแต่ 12 ธ.ค. 2569 · เหตุผล: ไปอยู่กับลูกที่ต่างจังหวัด',
+    );
     expect(screen.getByText('21 บ้านทดสอบเหนือ ม.1 ต.สมมติหนึ่ง')).toBeVisible();
     expect(screen.getByText('รพ.สต.ทดสอบหนึ่ง')).toBeVisible();
     expect(screen.queryByLabelText('ตำบล')).toBeNull();

@@ -1,5 +1,9 @@
 import { useId, useRef, useState, type ReactNode } from 'react';
-import { focusRing, secondaryButtonClass } from '@/components/shell/form-controls';
+import {
+  focusRing,
+  irreversibleButtonClass,
+  secondaryButtonClass,
+} from '@/components/shell/form-controls';
 import { SaveButton } from '@/components/shell/save-button';
 import { SaveFailure } from '@/components/shell/save-failure';
 import type { RefusalReasons } from '@/lib/failure-code';
@@ -45,6 +49,7 @@ export function FactChecklist<T extends Fact>({
   isSettled = () => false,
   actionOf,
   noteOf,
+  isFinal = () => false,
   settle,
   leave,
   reasons,
@@ -61,6 +66,8 @@ export function FactChecklist<T extends Fact>({
   actionOf: Record<T['kind'], string>;
   /** What to know before settling it. */
   noteOf?: (item: T) => string | undefined;
+  /** Whether whoever settles it cannot take it back, which its button then shows (DESIGN.md). */
+  isFinal?: (item: T) => boolean;
   settle: (item: T) => Promise<unknown>;
   /** Takes the reader away where settling the item closed the page to them, and says it did. */
   leave?: (item: T) => boolean;
@@ -107,6 +114,7 @@ export function FactChecklist<T extends Fact>({
               settled={isSettled(item)}
               action={actionOf[item.kind as T['kind']]}
               note={noteOf?.(item)}
+              final={isFinal(item)}
               settle={settle}
               onSettled={onSettled}
               reasons={reasons}
@@ -125,6 +133,7 @@ function ChecklistItem<T extends Fact>({
   settled,
   action,
   note,
+  final,
   settle,
   onSettled,
   reasons,
@@ -134,6 +143,7 @@ function ChecklistItem<T extends Fact>({
   settled: boolean;
   action: string;
   note: string | undefined;
+  final: boolean;
   settle: (item: T) => Promise<unknown>;
   onSettled: (item: T) => Promise<void>;
   reasons: RefusalReasons;
@@ -163,7 +173,7 @@ function ChecklistItem<T extends Fact>({
             saving={settling.isPending}
             describedBy={id}
             onPress={() => settling.mutate(item)}
-            className={`${secondaryButtonClass} shrink-0`}
+            className={`${final ? irreversibleButtonClass : secondaryButtonClass} shrink-0`}
           />
         )}
       </div>

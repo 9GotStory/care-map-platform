@@ -34,9 +34,10 @@ export function MovedOutChecklist({
       }}
       noteOf={(item) =>
         closesPage(item)
-          ? `หลังสิ้นสุดหน่วย คุณจะเปิดหน้าบุคคลนี้ไม่ได้อีก${checklist.length > 1 ? ' ทำรายการอื่นให้ครบก่อน' : ''}`
+          ? `หลังสิ้นสุดหน่วย คุณจะเปิดหน้าบุคคลนี้ไม่ได้อีก${checklist.length > 1 ? ' ทำรายการอื่นให้ครบก่อน' : ''} ถ้ากดผิด ต้องให้ สสอ. แก้`
           : undefined
       }
+      isFinal={closesPage}
       settle={(item) => endItem(handle, item)}
       leave={(item) => {
         if (!closesPage(item)) return false;

@@ -55,6 +55,20 @@ export function RegistrationStatusLines({
   );
 }
 
+/** The status a form is about to change, with since when and why, for a page that asks for a day. */
+export function CurrentStatus({
+  person: { registrationStatus, registrationStatusRecord: record },
+}: {
+  person: PersonView;
+}) {
+  return (
+    <p className="text-sm text-pretty break-words tabular-nums">
+      สถานะตอนนี้: {REGISTRATION_STATUS_LABEL[registrationStatus]}
+      {record && `${sinceText(record)} · ${whyText(record)}`}
+    </p>
+  );
+}
+
 /** The day a status took effect; a reversal's day is when it was given back, never when it began. */
 const sinceText = ({ operation, effectiveOn }: StatusRecord) =>
   operation === 'error_reversal' ? '' : ` ตั้งแต่ ${thaiDate(effectiveOn)}`;
@@ -90,7 +104,7 @@ function StatusChanges({
       {/* Where that page has only this change to make, the link names it. */}
       {offered.includes('registered_in_error') &&
         !offered.includes('moved_out') &&
-        link('registration-status', 'ขึ้นทะเบียนผิดพลาด…')}
+        link('registration-status', 'ทำเครื่องหมายว่าขึ้นทะเบียนผิดพลาด…')}
       {offered.includes('error_reversal') && link('error-reversal', 'ยกเลิกการทำเครื่องหมายผิดพลาด…')}
     </>
   );
