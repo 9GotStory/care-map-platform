@@ -31,11 +31,11 @@ gh issue view <n> --repo 9GotStory/care-map --json blockedBy \
 
 A ticket's **wave** is 0 when it has no open blocker, and otherwise one more than its highest-wave blocker. Tickets in one wave do not block each other.
 
-## Snapshot (2026-12-17, recomputed live after `#45` closed)
+## Snapshot (2026-12-17, recomputed live after `#30` closed)
 
-Live query against `9GotStory/care-map`: `176` open issues in total.
+Live query against `9GotStory/care-map`: `175` open issues in total.
 - `4` open Specs (`#1`–`#4`).
-- `35` V1 feature tickets under Specs `#1`–`#4`. `#45` closed.
+- `34` V1 feature tickets under Specs `#1`–`#4`. `#30` closed.
 - `28` `ready-for-agent` fix-up tickets.
 - `109` `needs-triage` issues:
   - `#117`–`#137` (19 open), follow-ups from the delivery of `#26`;
@@ -61,29 +61,28 @@ Live query against `9GotStory/care-map`: `176` open issues in total.
 
 `#92`–`#96` are closed, and `Spec #91` closed with Product Owner Final Acceptance. No governance ticket remains open; the V1 Feature Track is active.
 
-### V1 Feature Track (`Specs #1–#4`, 35 open tickets, active)
+### V1 Feature Track (`Specs #1–#4`, 34 open tickets, active)
 
-`#45` closed (9GotStory/care-map-platform#92 and 9GotStory/care-map-platform#93), so `#47` and `#48` can start, and `#46` waits only for `#32`. The longest chain is still three tickets, and four tickets start one (`*`):
+`#30` closed (9GotStory/care-map-platform#95 and 9GotStory/care-map-platform#96), so `#32` can start, and `#36` waits only for `#31`. The longest chain is still three tickets, and three tickets start one (`*`):
 - `#19 → #22 →` one of `#38`, `#52`, `#58`, `#59`
-- `#30 → #32 → #46`
 - `#61 → #62 → #63`
 - `#114 → #34 →` one of `#35`, `#37`
 
 | Wave | Tickets |
 | --- | --- |
-| 0 | `#13` `#19*` `#23` `#25` `#30*` `#31` `#33` `#39` `#42` `#47` `#48` `#49` `#50` `#54` `#56` `#57` `#61*` `#114*` `#115` |
-| 1 | `#18` `#22` `#32` `#34` `#36` `#40` `#51` `#62` |
-| 2 | `#35` `#37` `#38` `#46` `#52` `#58` `#59` `#63` |
+| 0 | `#13` `#19*` `#23` `#25` `#31` `#32` `#33` `#39` `#42` `#47` `#48` `#49` `#50` `#54` `#56` `#57` `#61*` `#114*` `#115` |
+| 1 | `#18` `#22` `#34` `#36` `#40` `#46` `#51` `#62` |
+| 2 | `#35` `#37` `#38` `#52` `#58` `#59` `#63` |
 
 - **Highest fan-out** (open blockers, fix-ups included):
   - 4: `#22`.
-  - 2: `#30`, `#31`, `#34` and `#77`.
+  - 2: `#31`, `#34` and `#77`.
 - **Wave 0 fan-out:**
-  - `#30`: 2 (`#32`, `#36`)
   - `#31`: 2 (`#36`, `#37`)
   - `#13`: 1 (`#18`)
   - `#19`: 1 (`#22`)
   - `#25`: 1 (`#52`)
+  - `#32`: 1 (`#46`)
   - `#39`: 1 (`#40`)
   - `#47`: 1 (`#51`)
   - `#49`: 1 (`#51`)
@@ -96,8 +95,8 @@ Live query against `9GotStory/care-map`: `176` open issues in total.
   - `#41` (PM2.5): closed, so the PM2.5 track is open.
   - `#53` (Work Queues): closed, so the Work Queues track is open.
 - **Next recommended tickets:**
-  - **Primary worktree:** `#30` (counts, filters and the district overview; fan-out 2). It starts a longest chain, has the highest fan-out of the tickets that do, and continues the Flood track from the statuses `#29` records.
-  - **Optional second worktree:** `#19` (fan-out 1), which also starts a longest chain and is the last blocker of `#22`, the ticket with the highest fan-out of all (4).
+  - **Primary worktree:** `#19` (the full people list, filters and honest figures; fan-out 1). It starts a longest chain and is the last blocker of `#22`, the ticket with the highest fan-out of all (4). The Count Group and the filter controls `#30` moved to `components/shell` serve it too.
+  - **Optional second worktree:** `#31` (Evacuation Priority and Priority Override; fan-out 2), off the critical path, with the highest fan-out of the startable tickets. Its real criteria and fallback order wait for the health officer (OI-25), so it starts with none loaded.
   - **Then:** `#47` (recording a follow-up; fan-out 1), which makes the list `#45` built usable: until it, no follow-up can be recorded. After it, `#61` (Person Merge; fan-out 1).
   - **Before `#61`:** `#223` and `#224` need the Product Owner's decision: what the comparison shows, and which device entries and memberships a merged Person shows.
   - **Before `#39`:** `#201` (ordinary Flood enrollment) needs triage, because nothing can enroll a Person in Flood yet.
