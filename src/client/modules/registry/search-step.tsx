@@ -1,12 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { FailureMessage } from '@/components/shell/failure-message';
 import { focusField } from '@/components/shell/focus-field';
-import {
-  controlClass,
-  focusRing,
-  registryPrimaryButtonClass,
-  secondaryButtonClass,
-} from '@/components/shell/form-controls';
+import { controlClass, focusRing, secondaryButtonClass } from '@/components/shell/form-controls';
 import { Field, invalidControl, Part } from '@/components/shell/form-fields';
 import { smallLinkClass } from '@/components/shell/page-style';
 import { SaveButton } from '@/components/shell/save-button';
@@ -36,6 +31,7 @@ export function SearchStep({
   formBegun,
   formUnsaved,
   actionFor,
+  primaryButton,
   onChange,
   onRegister,
   onReturn,
@@ -50,6 +46,8 @@ export function SearchStep({
   formUnsaved: boolean;
   /** What can be done about someone found, besides opening their page. */
   actionFor?: (person: FoundPerson) => ReactNode;
+  /** The look of its primary action, in the cover colour of the Module whose page it is on. */
+  primaryButton: string;
   onChange: (change: Partial<SearchDraft>) => void;
   onRegister: (searched: SearchDraft) => void;
   onReturn: () => void;
@@ -126,7 +124,7 @@ export function SearchStep({
               label="ค้นหา"
               busyLabel="กำลังค้นหา…"
               saving={search.isPending}
-              className={`${registryPrimaryButtonClass} max-sm:w-full`}
+              className={`${primaryButton} max-sm:w-full`}
             />
             {formBegun && (
               <button type="button" onClick={onReturn} className={smallLinkClass}>
@@ -154,6 +152,7 @@ export function SearchStep({
           byBirthYear={search.data.query.birthYear !== undefined}
           showsUnit={showsUnit}
           actionFor={actionFor}
+          primaryButton={primaryButton}
           onRegister={() => onRegister(search.data.searched)}
         />
       )}
@@ -172,12 +171,14 @@ function SearchResults({
   byBirthYear,
   showsUnit,
   actionFor,
+  primaryButton,
   onRegister,
 }: {
   found: PeopleFound;
   byBirthYear: boolean;
   showsUnit: boolean;
   actionFor?: (person: FoundPerson) => ReactNode;
+  primaryButton: string;
   onRegister: () => void;
 }) {
   const { people, hasMore } = found;
@@ -211,7 +212,7 @@ function SearchResults({
       <button
         type="button"
         onClick={onRegister}
-        className={`${nobody ? registryPrimaryButtonClass : secondaryButtonClass} max-sm:w-full`}
+        className={`${nobody ? primaryButton : secondaryButtonClass} max-sm:w-full`}
       >
         {nobody ? 'ลงทะเบียนคนใหม่' : 'ไม่ใช่คนเหล่านี้ ลงทะเบียนคนใหม่'}
       </button>

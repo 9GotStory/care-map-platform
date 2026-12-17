@@ -1,6 +1,7 @@
 import { addPersonPath, floodEventPath } from '@shared/modules/flood';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router';
+import { primaryButtonClass } from '@/components/shell/form-controls';
 import { PageReadState } from '@/components/shell/page-read-state';
 import { pageTitleClass, smallLinkClass } from '@/components/shell/page-style';
 import { openEventsQueryOptions } from '@/features/open-events/queries';
@@ -25,7 +26,7 @@ export function AddPersonPage() {
   const form = useQuery(enrollmentFormQueryOptions(eventId));
   const read = usePageRead(form);
   return (
-    <section className="max-w-2xl space-y-5">
+    <section className="max-w-2xl space-y-5 [--color-module:var(--color-flood)]">
       <div className="space-y-1">
         <Link to={floodEventPath(eventId)} className={`${smallLinkClass} break-words`}>
           ‹ {form.data?.event.name ?? 'เหตุการณ์น้ำท่วม'}
@@ -72,6 +73,7 @@ function AddPerson({
       onRegistered={onAdded}
       reasons={ADD_REFUSAL}
       saveLabel="ลงทะเบียนและเพิ่มเข้ารายชื่อ"
+      primaryButton={primaryButtonClass}
       actionFor={(person) => <AddFoundPerson person={person} enrol={enrol} />}
     />
   );

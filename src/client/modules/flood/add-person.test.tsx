@@ -197,7 +197,6 @@ describe('adding a Person already in the registry (Spec #2 stories 67, 72)', () 
   };
 
   it.each([
-    [409, 'ALREADY_ON_LIST', 'คนนี้อยู่ในรายชื่อของเหตุการณ์นี้แล้ว'],
     [409, 'OUTSIDE_AREA', /นอกพื้นที่ของเหตุการณ์/],
     [409, 'NO_PRIMARY_RESIDENCE', /ยังไม่มีที่อยู่ในทะเบียน/],
     [409, 'EVENT_CLOSED', /เหตุการณ์นี้ปิดแล้ว/],
@@ -218,6 +217,20 @@ describe('adding a Person already in the registry (Spec #2 stories 67, 72)', () 
     expect(told).toHaveFocus();
     expect((await itemOf(ANOTHER.fullName)).queryByRole('group')).toBeNull();
     expect(screen.getByTestId('address')).toHaveTextContent(ADD_PAGE);
+  });
+
+  it('says plainly, and not as a failure, that someone is on the list already', async () => {
+    serve(UNIT, { [ENROL]: () => refuse(409, 'ALREADY_ON_LIST') });
+    const user = userEvent.setup();
+    renderAt(ADD_PAGE);
+    await lookFor(user);
+
+    await user.click(await screen.findByRole('button', { name: 'เพิ่มเข้ารายชื่อ' }));
+
+    const told = await screen.findByRole('group', { name: 'อยู่ในรายชื่อนี้แล้ว' });
+    expect(told).toHaveTextContent('ไม่ต้องเพิ่มอีก');
+    expect(told).toHaveFocus();
+    expect(screen.queryByText('ยังไม่ได้เพิ่ม')).toBeNull();
   });
 
   it('says that it may have been done when no answer came, and where to look', async () => {

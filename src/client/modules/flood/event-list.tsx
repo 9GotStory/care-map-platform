@@ -5,7 +5,7 @@ import { DataQualityTag, NotRecorded } from '@/components/shell/data-quality-tag
 import { focusRing, linkClass, secondaryButtonClass } from '@/components/shell/form-controls';
 import { LOADING } from '@/components/shell/loading-placeholder';
 import { RereadButton } from '@/components/shell/page-read-state';
-import { pageTitleClass } from '@/components/shell/page-style';
+import { pageTitleClass, smallLinkClass } from '@/components/shell/page-style';
 import { ListPages, listBodyClass, PeopleTable } from '@/components/shell/people-list';
 import { RereadPage } from '@/components/shell/reread-page';
 import { SavedNotice } from '@/components/shell/saved-notice';
@@ -177,12 +177,10 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
       {added && !refused && (
         <SavedNotice>
           <strong className="min-w-0 break-words">เพิ่ม {added.fullName} เข้ารายชื่อแล้ว</strong>
-          <span className="text-sm">
-            ข้อมูลที่ยังขาดเพิ่มได้จากหน้าบุคคล{' '}
-            <Link to={`/person#${added.handle}`} className={linkClass}>
-              เปิดหน้าบุคคล
-            </Link>
-          </span>
+          <span className="text-sm">ข้อมูลที่ยังขาดเพิ่มได้จากหน้าบุคคล</span>
+          <Link to={`/person#${added.handle}`} className={smallLinkClass}>
+            เปิดหน้าบุคคล
+          </Link>
         </SavedNotice>
       )}
       <RereadPage

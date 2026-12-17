@@ -30,6 +30,8 @@
 @theme {
   --font-sans: 'Sarabun', 'Noto Sans Thai', sans-serif;
   --color-registry: #1f5a46;
+  /* What is chosen takes its Module's cover colour (Cover Colour Rule): the registry's, until a page sets its own. */
+  --color-module: var(--color-registry);
   --color-flood: #1e4f86;
   --color-flood-deep: #173f6c;
   --color-flood-tint: #e7eef7;

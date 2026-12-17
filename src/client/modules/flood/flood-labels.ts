@@ -61,7 +61,6 @@ export const ADD_PAGE_REFUSAL = {
 export const ADD_REFUSAL = {
   ...ADD_PAGE_REFUSAL,
   PERSON_NOT_FOUND: 'ไม่พบคนนี้ในความดูแลของคุณแล้ว ค้นหาอีกครั้ง',
-  ALREADY_ON_LIST: 'คนนี้อยู่ในรายชื่อของเหตุการณ์นี้แล้ว',
   PERSON_DECEASED: 'คนนี้เสียชีวิตแล้ว จึงเพิ่มเข้ารายชื่อไม่ได้',
   REGISTERED_IN_ERROR: 'คนนี้ขึ้นทะเบียนผิดพลาด จึงเพิ่มเข้ารายชื่อไม่ได้',
   OUTSIDE_AREA: 'บ้านที่อยู่ประจำอยู่นอกพื้นที่ของเหตุการณ์ จึงเพิ่มเข้ารายชื่อไม่ได้',

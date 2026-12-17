@@ -1,4 +1,5 @@
 import { Link, useNavigate } from 'react-router';
+import { registryPrimaryButtonClass } from '@/components/shell/form-controls';
 import { pageTitleClass, smallLinkClass } from '@/components/shell/page-style';
 import { useDocumentTitle } from '@/lib/use-document-title';
 import { REGISTRATION_REFUSAL } from './people-labels';
@@ -33,6 +34,7 @@ export function RegisterPersonPage() {
         }
         reasons={REGISTRATION_REFUSAL}
         saveLabel="บันทึกการลงทะเบียน"
+        primaryButton={registryPrimaryButtonClass}
       />
     </section>
   );

@@ -307,7 +307,7 @@ function DwellingOption({
         // Chosen from the typed-number warning: the keyboard follows to the house it named.
         autoFocus={takesFocus}
         onChange={onChange}
-        className="mt-1 size-4 shrink-0 accent-registry"
+        className="mt-1 size-4 shrink-0 accent-module"
       />
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">

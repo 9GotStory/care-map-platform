@@ -2,12 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { focusField } from '@/components/shell/focus-field';
-import {
-  controlClass,
-  focusRing,
-  linkClass,
-  registryPrimaryButtonClass,
-} from '@/components/shell/form-controls';
+import { controlClass, focusRing, linkClass } from '@/components/shell/form-controls';
 import {
   DateFields,
   ErrorSummary,
@@ -96,6 +91,8 @@ export interface RegistrationFlowProps<Registration extends RegisterInEmergency>
   /** Why the server refused, by its code. */
   reasons: RefusalReasons;
   saveLabel: string;
+  /** The look of its primary action, in the cover colour of the Module whose page it is on. */
+  primaryButton: string;
   /** What the form begins with, where that is not empty. */
   startingWith?: Partial<Draft>;
   /** An ADL Assessment is not asked for: another reason stands for being in the registry. */
@@ -119,6 +116,7 @@ export function RegistrationFlow<Registration extends RegisterInEmergency>({
   onRegistered,
   reasons,
   saveLabel,
+  primaryButton,
   startingWith,
   adlWaits = false,
   villageCodes,
@@ -239,6 +237,7 @@ export function RegistrationFlow<Registration extends RegisterInEmergency>({
           formBegun={searched !== undefined}
           formUnsaved={register.isError}
           actionFor={actionFor}
+          primaryButton={primaryButton}
           onChange={(changed) => setSearchDraft((current) => ({ ...current, ...changed }))}
           onRegister={(asked) => {
             const earlier = searched ?? EMPTY_SEARCH;
@@ -516,7 +515,7 @@ export function RegistrationFlow<Registration extends RegisterInEmergency>({
               <SaveButton
                 label={saveLabel}
                 saving={register.isPending}
-                className={`${registryPrimaryButtonClass} max-sm:w-full`}
+                className={`${primaryButton} max-sm:w-full`}
               />
             )}
             <Link to={cancelTo} className={`${backLinkClass} justify-center`}>
