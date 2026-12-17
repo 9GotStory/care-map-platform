@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { ClearFilters } from '@/components/shell/filter-controls';
 import { Pager } from '@/components/shell/pager';
 import { smallLinkClass } from '@/components/shell/page-style';
 import { RereadPage } from '@/components/shell/reread-page';
@@ -11,7 +12,7 @@ import { DWELLINGS_KEY, PEOPLE_KEY, PERSON_KEY } from './people-queries';
 import { itemAfter, sameList, type QueueLists, type QueuePage } from './queue-lists';
 import { QueueRows, type QueueItem, type RowOpening } from './queue-rows';
 import type { ReviewAddress } from './review-address';
-import { ClearFilters, ReviewFilters } from './review-filters';
+import { ReviewFilters } from './review-filters';
 import { queueCountsQueryOptions } from './work-queue-queries';
 
 /** What opening an item gives its view. */

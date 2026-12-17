@@ -64,13 +64,29 @@ export const BARE = {
   caregiver: { state: 'not_recorded' },
 };
 
-export const listing = (over: object = {}) => ({
+/** Nobody in any status. */
+export const NOBODY = {
+  not_contacted: 0,
+  awaiting: 0,
+  evacuated: 0,
+  staying_in_place: 0,
+  unreachable: 0,
+};
+
+/** A list as a unit reads it: everyone on it is not yet contacted, unless a test says otherwise. */
+export const listing = (over: { total?: number } & Record<string, unknown> = {}) => ({
   event: EVENT,
   people: [RECORDED],
   page: 1,
   pageSize: 50,
   total: 1,
+  statusCounts: { ...NOBODY, not_contacted: over.total ?? 1 },
+  peopleNotAssessed: over.total ?? 1,
   dwellingsNotAssessed: 1,
+  unassigned: null,
+  unassignedNotListed: null,
+  devicesNotRecorded: 0,
+  overview: null,
   evacuationLocations: [
     {
       locationId: 'el-temple',
@@ -103,7 +119,7 @@ export const failure =
   () =>
     Response.json({ error: { code, message: 'x' } }, { status });
 export const answerWith =
-  (over: object = {}): Answer =>
+  (over: Parameters<typeof listing>[0] = {}): Answer =>
   () =>
     Response.json(listing(over));
 

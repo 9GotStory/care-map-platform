@@ -8,7 +8,6 @@ import type { RecordedStamp } from '@shared/schemas/recorded-stamp';
 import { effectiveText, organizationText } from '@/lib/recorded-by';
 import type { RecordedStatus } from './flood-queries';
 
-/** The five statuses in the order they are always shown: not yet contacted first (DESIGN.md). */
 export const STATUS_WORD: Record<EvacuationStatus, string> = {
   not_contacted: 'ยังไม่ได้ติดต่อ',
   awaiting: 'รออพยพ',
@@ -16,7 +15,6 @@ export const STATUS_WORD: Record<EvacuationStatus, string> = {
   staying_in_place: 'อยู่ที่เดิม',
   unreachable: 'ติดต่อไม่ได้',
 };
-export const STATUSES = Object.keys(STATUS_WORD) as EvacuationStatus[];
 
 export const STAYING_REASON: Record<StayingReason, string> = {
   refused_to_move: 'ไม่ยอมย้าย',

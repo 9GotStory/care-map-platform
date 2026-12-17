@@ -234,7 +234,7 @@ describe('reading the list', () => {
         ? Response.json(listing())
         : failure(400, 'VALIDATION_ERROR')(url),
     );
-    renderAt('/flood/events/e-1?page=99999');
+    renderAt('/flood/events/e-1?page=9999');
 
     await user.click(await button('ไปหน้าแรกของรายชื่อ'));
     expect(await rowOf(RECORDED.fullName)).toBeVisible();

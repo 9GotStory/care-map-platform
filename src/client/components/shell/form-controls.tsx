@@ -30,6 +30,13 @@ export const secondaryButtonClass = `${buttonClass} border border-ctl bg-card te
  */
 export const irreversibleButtonClass = `${buttonClass} border-[1.5px] border-ink bg-card text-ink enabled:hover:bg-ink enabled:hover:text-white enabled:focus-visible:bg-ink enabled:focus-visible:text-white`;
 
+/** A few choices of which one is always pressed (DESIGN.md, the List / Map toggle). */
+export const segmentedClass =
+  'inline-flex rounded-lg border border-ctl bg-card p-0.5 max-sm:w-full';
+
+/** One of them; pressed, it takes the Module's cover colour from an `aria-pressed:bg-` class beside this. */
+export const segmentClass = `h-11 rounded-[4px] px-3.5 text-control font-semibold text-ink hover:bg-soft aria-pressed:text-white max-sm:flex-1 sm:h-8 ${focusRing}`;
+
 /** A checkbox; its tick takes the Module's cover colour from an `accent-` class beside this. */
 export const checkboxClass =
   'size-5 shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flood disabled:cursor-not-allowed';

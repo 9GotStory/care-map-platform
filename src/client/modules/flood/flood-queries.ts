@@ -1,5 +1,6 @@
 import { FLOOD_MODULE } from '@shared/modules/flood';
 import {
+  EVACUATION_STATUSES,
   statusChangedDetailsSchema,
   type EvacuationStatusView,
   type RecordEvacuationStatus,
@@ -7,6 +8,7 @@ import {
 import {
   overlapDetailsSchema,
   type DeclareFloodEvent,
+  type EventListQuery,
   type FloodArea,
 } from '@shared/schemas/flood-event';
 import { queryOptions } from '@tanstack/react-query';
@@ -70,25 +72,40 @@ export const declareFloodEvent = async (declaration: DeclareFloodEvent) =>
 export type EventListPage = InferResponseType<
   (typeof floodEventListClient)[':eventId']['people']['$get'],
   200
->;
+> & {
+  /** What it was read for: while another list is read, this one may stand in for it. */
+  asked: EventListQuery;
+};
 export type ListedPerson = EventListPage['people'][number];
+export type StatusCounts = EventListPage['statusCounts'];
+
+export type ResponsibleUnit = ListedPerson['responsibleUnit'];
+/** A unit as the list is kept to it, and told apart from the others. */
+export const unitKeyOf = (unit: ResponsibleUnit) =>
+  unit.kind === 'unit' ? unit.serviceUnitId : unit.kind;
+
+/** Everyone counted, whichever status they are in. */
+export const totalOf = (counts: StatusCounts) =>
+  EVACUATION_STATUSES.reduce((total, status) => total + counts[status], 0);
 
 /** Every page of one event's list. */
 export const eventListKey = (eventId: string) =>
   [FLOOD_MODULE.moduleId, 'event-list', eventId] as const;
 
 /** One page of an event's list, as the registry and Flood hold it when it is read. */
-export const eventListQueryOptions = (eventId: string, page: number) =>
+export const eventListQueryOptions = (eventId: string, query: EventListQuery) =>
   queryOptions({
-    queryKey: [...eventListKey(eventId), page] as const,
-    queryFn: async () =>
-      okBody(
+    queryKey: [...eventListKey(eventId), query] as const,
+    queryFn: async (): Promise<EventListPage> => ({
+      ...(await okBody(
         await floodEventListClient[':eventId'].people.$get({
           param: { eventId },
-          query: { page: String(page) },
+          query: { ...query, page: String(query.page) },
         }),
         floodError,
-      ),
+      )),
+      asked: query,
+    }),
   });
 
 /** The answer to a saved status: how the person stands now, and whether by this record. */

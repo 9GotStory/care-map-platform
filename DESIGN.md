@@ -474,6 +474,12 @@ Two records that may be one Person, compared fact by fact (9GotStory/care-map#60
 ### Count Groups
 Counts sit in white grouped strips with hairline dividers, each cell a label (glyph plus word, 14px/600 Pencil Grey) over a Figure. On a PM2.5 Episode's follow-up list the group is not yet followed up, referred, followed up, unreachable, then the total; the District Health Office also sees it unit by unit in a table, with the people nobody is responsible for last. The status group always begins with not yet contacted, then awaiting, evacuated, staying and unreachable, then the total on a Header Band cell. Data-quality counts are a separate group with a Violet Hairline border, violet labels and dotted underlines. On a phone each group becomes a two-column grid.
 
+The status counts follow the chosen unit and no other filter. On a phone, not yet contacted takes the first row to itself, and a last cell with nothing beside it fills its row. A cell that opens a list shows its figure in River Blue, underlined.
+
+**District overview (approved by the Product Owner, 2026-12-17).** On a Flood Event's page the District Health Office sees, below the counts and above the filters, one table with a segmented switch, by unit (first) or by village. Its columns keep the order of the status counts, then the total and, by unit, when that unit last saved a status. Every figure opens the list behind it: River Blue and underlined, a nought in Pencil Grey. The Unassigned stand last, with a link to the queue where a unit is assigned. A unit that has saved nothing and a unit or village with nobody listed say so in the Third Language, never as a row of noughts. The overview always covers the whole area, whatever the list is kept to. On a phone the whole waits behind a button and each row is a card; a tablet (below 1024px), too narrow for the table, does the same.
+
+While another unit's figures are being read, each shows an ellipsis: the figure before it is never left standing under the new choice.
+
 **The Unknown Is Counted Rule.** "Not yet contacted" is always counted on its own and shown first. It is never folded into a total, a safe count or a progress figure.
 
 ### Buttons
@@ -483,7 +489,7 @@ Counts sit in white grouped strips with hairline dividers, each cell a label (gl
 - **Disabled:** Faint Grey text with a Ruled Line outline and a not-allowed cursor.
 - **Text link button:** River Blue 600 text without a box (ล้างตัวกรอง).
 - **Irreversible action:** the close-event action sits apart from the other actions, after a 1px by 30px Ruled Line separator with 22px space before it, as the last item. It is outlined only (1.5px) in ink, never filled at rest, its label ends with an ellipsis ("ปิดเหตุการณ์…") because a confirmation follows, and it fills with ink on hover or focus. Its weight comes from isolation and the confirmation, not from red.
-- **Focus:** every interactive element shows a 2px Focus Blue outline offset 2px with 4px corners.
+- **Focus:** every interactive element shows a 2px Focus Blue outline offset 2px with 4px corners. Where its container clips what falls outside, as a Count Group does, the outline is drawn 2px inside instead.
 
 ### Inputs / Fields
 - **Filter select:** a Card White box with a Control Hairline outline and 8px corners, 38px tall, holding a 14px Pencil Grey label and the 600-weight value inline.

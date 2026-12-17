@@ -1,8 +1,9 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { DataQualityTag, NotRecorded } from '@/components/shell/data-quality-tag';
-import { linkClass, secondaryButtonClass } from '@/components/shell/form-controls';
+import { focusRing, linkClass, secondaryButtonClass } from '@/components/shell/form-controls';
+import { LOADING } from '@/components/shell/loading-placeholder';
 import { RereadButton } from '@/components/shell/page-read-state';
 import { pageTitleClass } from '@/components/shell/page-style';
 import { ListPages, listBodyClass, PeopleTable } from '@/components/shell/people-list';
@@ -11,21 +12,33 @@ import { sessionQueryOptions } from '@/features/session/queries';
 import { failureCode, isRefused } from '@/lib/failure-code';
 import { thaiDateTimeOfInstant } from '@/lib/thai-date';
 import { useDocumentTitle } from '@/lib/use-document-title';
-import { usePageInAddress } from '@/lib/use-page-in-address';
 import { usePageTurn } from '@/lib/use-page-turn';
 import { FLOOD_SECTION_PATH } from '@shared/modules/flood';
 import type { EvacuationStatusView } from '@shared/schemas/evacuation-status';
+import { EventCounts } from './event-counts';
+import {
+  isFiltered,
+  sameFilters,
+  useEventListAddress,
+  type EventListChoice,
+  type ListLink,
+} from './event-list-address';
+import { EventFilters } from './event-filters';
 import { EventListRow } from './event-list-row';
+import { EventOverview } from './event-overview';
 import { LIST_COLUMNS, LIST_REFUSAL } from './flood-labels';
 import {
   eventListKey,
   eventListQueryOptions,
+  totalOf,
   type EventListPage,
   type ListedPerson,
   type RecordedStatus,
 } from './flood-queries';
+import { withStatus } from './recorded-in-list';
 import { savedText } from './status-labels';
 import { savedStatusClass } from './status-style';
+import { UnassignedQueueLink } from './unassigned-queue-link';
 import { UpdatePanel } from './update-panel';
 
 const COLUMNS = Object.values(LIST_COLUMNS).map((label) => ({ label }));
@@ -59,18 +72,21 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
     session.data?.kind === 'signed-in' &&
     session.data.roles.some((role) => role.role === 'district_health_office_staff');
   const { pathname, search } = useLocation();
-  const [page, setPage] = usePageInAddress();
+  const { query: asked, setPage, choose, clear, only } = useEventListAddress();
+  // A unit has only its own people to list, whatever an address it was given names.
+  const query = showsUnit ? asked : { ...asked, unit: undefined, village: undefined };
+  const { page } = query;
   const [updating, setUpdating] = useState<ListedPerson>();
   const [saved, setSaved] = useState<SavedStatus>();
   const open = updating !== undefined;
   const list = useQuery({
-    ...eventListQueryOptions(eventId, page),
+    ...eventListQueryOptions(eventId, query),
     // Every reading names people by new handles, so none is made of itself while one is updated.
     refetchOnWindowFocus: !open,
     refetchOnReconnect: !open,
-    // The page before stands in while the next one is read, unless it was refused since.
-    placeholderData: (previous, query) =>
-      isRefused(query?.state.error, LIST_REFUSAL) ? undefined : previous,
+    // The list before stands in while the next one is read, unless it was refused since.
+    placeholderData: (previous, before) =>
+      isRefused(before?.state.error, LIST_REFUSAL) ? undefined : previous,
   });
   const refused = isRefused(list.error, LIST_REFUSAL);
   // A refusal is of the whole list, so the pages read before it go too.
@@ -79,6 +95,20 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
     if (refused) queryClient.removeQueries({ queryKey: eventListKey(eventId), type: 'inactive' });
   }, [refused, queryClient, eventId]);
 
+  // What clears the filters goes away with them, so the keyboard goes on from the list's heading.
+  const heading = useRef<HTMLHeadingElement>(null);
+  const clearFilters = () => {
+    clear();
+    heading.current?.focus();
+  };
+  const listOf = (choice: EventListChoice): ListLink => ({
+    to: only(choice),
+    onClick: () => {
+      // Open already, it may still show whom a status saved since has moved out of it.
+      if (sameFilters(choice, query)) void list.refetch();
+      heading.current?.focus();
+    },
+  });
   const { table, turnTo } = usePageTurn(page, list.data?.page, setPage);
 
   const openUpdate = (person: ListedPerson) => {
@@ -91,11 +121,10 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
     queryClient.setQueriesData<EventListPage>({ queryKey }, (read) => {
       if (!read?.people.some((row) => row.handle === handle)) return read;
       shown = true;
-      const people = read.people.map((row) =>
-        row.handle === handle ? { ...row, evacuationStatus: current } : row,
-      );
-      return { ...read, people };
+      return withStatus(read, handle, current);
     });
+    // Kept to something else, or another page, the list was read before this: read it again when asked for.
+    void queryClient.invalidateQueries({ queryKey, type: 'inactive', refetchType: 'none' });
     // Read anew since, the list has new handles and no row to change; a read still on its way
     // may hold the status from before this one. Either way it is read once more.
     if (!shown || queryClient.isFetching({ queryKey }) > 0) {
@@ -142,77 +171,143 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
         refusals={LIST_REFUSAL}
         outdated={(readAt) => `รายชื่อนี้อ่านเมื่อ ${readAt} อาจมีคนหรือข้อมูลเปลี่ยนไปแล้ว`}
       >
-        {(read) => (
-          <>
-            <AboutList
-              read={read}
-              reading={list.isFetching}
-              readAgain={() => void list.refetch()}
-            />
-            {/* Said beside the stamp it changed, and here only to be heard, while that row is on screen. */}
-            <p
-              role="status"
-              className={
-                saved && !read.people.some(({ handle }) => handle === saved.handle)
-                  ? savedStatusClass
-                  : 'sr-only'
-              }
-            >
-              {saved && `${saved.fullName} ${saved.text}`}
-            </p>
-            {read.total === 0 ? (
-              <NobodyListed
-                dwellingsNotAssessed={read.dwellingsNotAssessed}
-                ofDistrict={showsUnit}
-              />
-            ) : read.people.length === 0 ? (
-              <div className="max-w-xl space-y-3 rounded-xl border border-line bg-card p-6">
-                <p className="font-semibold">หน้านี้ไม่มีรายชื่อแล้ว</p>
-                {toFirstPage}
-              </div>
-            ) : (
-              <>
-                <PeopleTable ref={table} label="รายชื่อคนในเหตุการณ์" columns={COLUMNS}>
-                  <tbody className={listBodyClass}>
-                    {read.people.map((person) => (
-                      <EventListRow
-                        key={person.handle}
-                        person={person}
-                        saved={saved?.handle === person.handle ? saved.text : undefined}
-                        showsUnit={showsUnit}
-                        wayBack={{ path: pathname + search, label: 'รายชื่อในเหตุการณ์น้ำท่วม' }}
-                        readAt={read.loadedAt}
-                        onUpdate={openUpdate}
-                      />
-                    ))}
-                  </tbody>
-                </PeopleTable>
-                <ListPages
-                  shown={read.people.length}
-                  page={read.page}
-                  pageSize={read.pageSize}
-                  total={read.total}
-                  turning={list.isPlaceholderData}
-                  turnTo={turnTo}
+        {(read) => {
+          const everyone = totalOf(read.statusCounts);
+          // The list before stands in while this one is read: its figures and people are not these.
+          const ofThisUnit = read.asked.unit === query.unit;
+          const ofThisChoice = sameFilters(read.asked, query);
+          return (
+            <>
+              {(everyone > 0 || !ofThisUnit) && (
+                <EventCounts
+                  read={ofThisUnit ? read : undefined}
+                  unassignedList={listOf({ unit: 'unassigned' })}
                 />
-              </>
-            )}
-            {updating && (
-              <UpdatePanel
-                event={read.event}
-                locations={read.evacuationLocations}
-                person={updating}
-                onSaved={(update, answer) =>
-                  onSaved(updating, savedText(update, answer, Date.parse(read.loadedAt)), answer)
-                }
-                onNewer={(status) => onNewer(updating, status)}
-                onClose={() => setUpdating(undefined)}
+              )}
+              {ofThisUnit && read.unassignedNotListed !== null && read.unassignedNotListed > 0 && (
+                <p className="text-pretty tabular-nums">
+                  <NotRecorded>
+                    อีก {countFormat.format(read.unassignedNotListed)}{' '}
+                    คนในพื้นที่ไม่มีหน่วยรับผิดชอบและไม่อยู่ในรายชื่อนี้
+                  </NotRecorded>{' '}
+                  <UnassignedQueueLink>ดูคิวที่ยังไม่มีหน่วย</UnassignedQueueLink>
+                </p>
+              )}
+              {read.overview?.units.some(({ statusCounts }) => totalOf(statusCounts) > 0) && (
+                <EventOverview overview={read.overview} readAt={read.loadedAt} listOf={listOf} />
+              )}
+              <h2
+                ref={heading}
+                tabIndex={-1}
+                className={`w-fit scroll-mt-4 pt-1 text-title font-bold ${focusRing}`}
+              >
+                รายชื่อ
+              </h2>
+              {(everyone > 0 || isFiltered(query)) && (
+                <EventFilters
+                  query={query}
+                  overview={read.overview}
+                  choose={choose}
+                  clear={clearFilters}
+                />
+              )}
+              {query.unit === 'unassigned' && (
+                <p>
+                  <UnassignedQueueLink>ไปกำหนดหน่วยให้คนเหล่านี้</UnassignedQueueLink>
+                </p>
+              )}
+              {query.device !== undefined && ofThisChoice && read.devicesNotRecorded > 0 && (
+                <p className="text-pretty tabular-nums">
+                  <NotRecorded>
+                    อีก {countFormat.format(read.devicesNotRecorded)} คนยังไม่บันทึกอุปกรณ์ จึงไม่อยู่ในรายชื่อนี้
+                  </NotRecorded>
+                </p>
+              )}
+              <AboutList
+                read={read}
+                shown={ofThisChoice}
+                filtered={isFiltered(query)}
+                reading={list.isFetching}
+                readAgain={() => void list.refetch()}
               />
-            )}
-          </>
-        )}
+              {/* Said beside the stamp it changed, and here only to be heard, while that row is on screen. */}
+              <p
+                role="status"
+                className={
+                  saved && !read.people.some(({ handle }) => handle === saved.handle)
+                    ? savedStatusClass
+                    : 'sr-only'
+                }
+              >
+                {saved && `${saved.fullName} ${saved.text}`}
+              </p>
+              {!ofThisChoice ? (
+                <p>{LOADING}</p>
+              ) : read.total === 0 ? (
+                <Nobody
+                  read={read}
+                  filtered={isFiltered(query)}
+                  clear={clearFilters}
+                  ofDistrict={showsUnit}
+                />
+              ) : read.people.length === 0 ? (
+                <div className="max-w-xl space-y-3 rounded-xl border border-line bg-card p-6">
+                  <p className="font-semibold">หน้านี้ไม่มีรายชื่อแล้ว</p>
+                  {toFirstPage}
+                </div>
+              ) : (
+                <>
+                  <PeopleTable ref={table} label="รายชื่อคนในเหตุการณ์" columns={COLUMNS}>
+                    <tbody className={listBodyClass}>
+                      {read.people.map((person) => (
+                        <EventListRow
+                          key={person.handle}
+                          person={person}
+                          saved={saved?.handle === person.handle ? saved.text : undefined}
+                          showsUnit={showsUnit}
+                          wayBack={{ path: pathname + search, label: 'รายชื่อในเหตุการณ์น้ำท่วม' }}
+                          readAt={read.loadedAt}
+                          onUpdate={openUpdate}
+                        />
+                      ))}
+                    </tbody>
+                  </PeopleTable>
+                  <ListPages
+                    shown={read.people.length}
+                    page={read.page}
+                    pageSize={read.pageSize}
+                    total={read.total}
+                    turning={list.isPlaceholderData}
+                    turnTo={turnTo}
+                  />
+                </>
+              )}
+              {updating && (
+                <UpdatePanel
+                  event={read.event}
+                  locations={read.evacuationLocations}
+                  person={updating}
+                  onSaved={(update, answer) =>
+                    onSaved(updating, savedText(update, answer, Date.parse(read.loadedAt)), answer)
+                  }
+                  onNewer={(status) => onNewer(updating, status)}
+                  onClose={() => setUpdating(undefined)}
+                />
+              )}
+            </>
+          );
+        }}
       </RereadPage>
-      {list.isError && !list.data && !refused && page > 1 && toFirstPage}
+      {list.isError && !list.data && !refused && (
+        <div className="flex flex-wrap gap-2 empty:hidden">
+          {page > 1 && toFirstPage}
+          {isFiltered(query) && (
+            <button type="button" className={secondaryButtonClass} onClick={clear}>
+              ล้างตัวกรอง
+            </button>
+          )}
+        </div>
+      )}
       {(code === 'EVENT_CLOSED' || code === 'EVENT_NOT_FOUND') && (
         <Link to={FLOOD_SECTION_PATH} className={`inline-flex min-h-11 items-center ${linkClass}`}>
           ดูเหตุการณ์น้ำท่วมทั้งหมด
@@ -225,19 +320,26 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
 /** How many it holds, in what order, and how current it is. */
 function AboutList({
   read: { total, page, loadedAt },
+  shown,
+  filtered,
   reading,
   readAgain,
 }: {
   read: EventListPage;
+  /** Whether it is the list asked for, and not the one before standing in for it. */
+  shown: boolean;
+  filtered: boolean;
   reading: boolean;
   readAgain: () => void;
 }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
       <div className="min-w-0 space-y-1">
-        {total > 0 && (
+        {shown && total > 0 && (
           <>
-            <p className="font-semibold tabular-nums">ทั้งหมด {countFormat.format(total)} คน</p>
+            <p className="font-semibold tabular-nums">
+              {filtered ? 'ตรงกับตัวกรอง' : 'ทั้งหมด'} {countFormat.format(total)} คน
+            </p>
             <p className="text-sm text-pretty text-mute">
               เรียงตามหมู่บ้านและบ้านเลขที่ ยังไม่ได้เรียงตามความเร่งด่วน เพราะยังไม่มีเกณฑ์
             </p>
@@ -258,31 +360,44 @@ function AboutList({
   );
 }
 
-/** An empty list, said so that it never reads as "nobody at risk" (Spec #2 story 28). */
-function NobodyListed({
-  dwellingsNotAssessed,
+/**
+ * An empty list, said so that it never reads as "nobody at risk" or "all safe" (Spec #2
+ * stories 27 and 28): nobody listed yet, or nobody the filters keep.
+ */
+function Nobody({
+  read: { statusCounts, dwellingsNotAssessed },
+  filtered,
+  clear,
   ofDistrict,
 }: {
-  dwellingsNotAssessed: number;
+  read: EventListPage;
+  filtered: boolean;
+  clear: () => void;
   /** A unit is told only of its own people, so it is never told that nobody lives there. */
   ofDistrict: boolean;
 }) {
-  const id = useId();
+  const notAssessed = dwellingsNotAssessed > 0 && (
+    <DataQualityTag>บ้านที่ยังไม่ประเมิน {countFormat.format(dwellingsNotAssessed)} หลัง</DataQualityTag>
+  );
+  if (filtered) {
+    return (
+      <EmptyList title="ไม่มีคนตรงกับตัวกรองนี้">
+        <p className="text-pretty">การไม่มีรายชื่อไม่ได้แปลว่าทุกคนปลอดภัย</p>
+        {/* With anybody counted, the counts above say it. */}
+        {totalOf(statusCounts) === 0 && notAssessed && (
+          <p className="tabular-nums">{notAssessed}</p>
+        )}
+        <button type="button" className={`${secondaryButtonClass} mt-1.5`} onClick={clear}>
+          ล้างตัวกรอง
+        </button>
+      </EmptyList>
+    );
+  }
   return (
-    <section
-      aria-labelledby={id}
-      className="max-w-xl space-y-1.5 rounded-xl border border-line bg-card p-6"
-    >
-      <h2 id={id} className="text-title font-bold">
-        ยังไม่มีคนในรายชื่อนี้
-      </h2>
+    <EmptyList title="ยังไม่มีคนในรายชื่อนี้">
       <p className="text-pretty">ไม่ได้แปลว่าไม่มีคนเสี่ยง</p>
       <p className="text-pretty tabular-nums">
-        {dwellingsNotAssessed > 0 ? (
-          <DataQualityTag>
-            บ้านที่ยังไม่ประเมิน {countFormat.format(dwellingsNotAssessed)} หลัง
-          </DataQualityTag>
-        ) : (
+        {notAssessed || (
           <>
             <NotRecorded>
               {ofDistrict ? 'ยังไม่มีคนในทะเบียนที่อยู่ในพื้นที่นี้' : 'ไม่พบคนในความดูแลของหน่วยคุณในพื้นที่นี้'}
@@ -291,6 +406,21 @@ function NobodyListed({
           </>
         )}
       </p>
+    </EmptyList>
+  );
+}
+
+function EmptyList({ title, children }: { title: string; children: ReactNode }) {
+  const id = useId();
+  return (
+    <section
+      aria-labelledby={id}
+      className="max-w-xl space-y-1.5 rounded-xl border border-line bg-card p-6"
+    >
+      <h3 id={id} className="text-title font-bold">
+        {title}
+      </h3>
+      {children}
     </section>
   );
 }

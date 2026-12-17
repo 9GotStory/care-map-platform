@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, type ReactNode, type Ref } from 'react';
 import { useLocation } from 'react-router';
 import { DataQualityTag, NotRecorded } from '@/components/shell/data-quality-tag';
-import { FilterSelect } from '@/components/shell/filter-select';
+import { NamedFilter } from '@/components/shell/filter-controls';
 import { focusRing, linkClass, secondaryButtonClass } from '@/components/shell/form-controls';
 import { LOADING } from '@/components/shell/loading-placeholder';
 import { RereadButton } from '@/components/shell/page-read-state';
@@ -224,22 +224,18 @@ function UnitFilter({
   unit: string | undefined;
   choose: (unit: string) => void;
 }) {
-  const units = progress.map(({ unit: of }) => ({
-    key: unitKeyOf(of),
-    name: of.kind === 'unit' ? of.name : NO_UNIT,
-  }));
   return (
-    <FilterSelect label="หน่วย" value={unit ?? ''} onChange={choose} all="ทุกหน่วย">
-      {units.map(({ key, name }) => (
-        <option key={key} value={key}>
-          {name}
-        </option>
-      ))}
-      {/* Chosen by an address kept from before, and with nobody left on the list. */}
-      {unit !== undefined && !units.some(({ key }) => key === unit) && (
-        <option value={unit}>หน่วยที่เลือกไว้</option>
-      )}
-    </FilterSelect>
+    <NamedFilter
+      label="หน่วย"
+      value={unit}
+      onChange={choose}
+      all="ทุกหน่วย"
+      named={progress.map(({ unit: of }) => ({
+        key: unitKeyOf(of),
+        name: of.kind === 'unit' ? of.name : NO_UNIT,
+      }))}
+      gone="หน่วยที่เลือกไว้"
+    />
   );
 }
 

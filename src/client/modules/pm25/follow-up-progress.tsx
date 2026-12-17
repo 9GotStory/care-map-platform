@@ -1,5 +1,6 @@
 import { FOLLOW_UP_STATES } from '@shared/schemas/pm25-follow-up';
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useState } from 'react';
+import { CountCell, CountGroup } from '@/components/shell/count-group';
 import { DataQualityTag, NotRecorded } from '@/components/shell/data-quality-tag';
 import { secondaryButtonClass } from '@/components/shell/form-controls';
 import { FOLLOW_UP_WORD, NO_UNIT } from './follow-up-labels';
@@ -34,20 +35,17 @@ export function FollowUpProgress({
       <h2 id={id} className="text-title font-bold">
         ความคืบหน้า
       </h2>
-      <ul
-        aria-label="ความคืบหน้ารวม"
-        className="grid grid-cols-2 overflow-hidden rounded-xl border border-line bg-card tabular-nums sm:flex sm:w-fit"
-      >
+      <CountGroup label="ความคืบหน้ารวม" leading>
         {FOLLOW_UP_STATES.map((state) => (
-          <Count key={state} count={sums[state]} first={state === 'not_followed_up'}>
+          <CountCell key={state} count={sums[state]}>
             <FollowUpGlyph state={state} />
             {FOLLOW_UP_WORD[state]}
-          </Count>
+          </CountCell>
         ))}
-        <Count count={totalOf(sums)} total>
+        <CountCell count={totalOf(sums)} total>
           รวม
-        </Count>
-      </ul>
+        </CountCell>
+      </CountGroup>
       {byUnit && (
         <>
           <button
@@ -65,33 +63,6 @@ export function FollowUpProgress({
         </>
       )}
     </section>
-  );
-}
-
-/** One cell of DESIGN.md's Count Group: what is counted, over its figure. */
-function Count({
-  count,
-  first = false,
-  total = false,
-  children,
-}: {
-  count: number;
-  first?: boolean;
-  total?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <li
-      className={`border-line px-[18px] pt-[9px] pb-2.5 max-sm:border-t max-sm:px-3.5 max-sm:even:border-r sm:not-first:border-l ${first ? 'max-sm:col-span-2 max-sm:border-t-0' : ''} ${total ? 'bg-soft' : ''}`}
-    >
-      <span className="flex items-center gap-1.5 text-(length:--text-secondary) font-semibold whitespace-nowrap text-mute">
-        {children}
-      </span>{' '}
-      <span className="text-figure-phone font-bold sm:text-figure">
-        {countFormat.format(count)}
-      </span>{' '}
-      <span className="text-(length:--text-secondary) font-medium text-mute">คน</span>
-    </li>
   );
 }
 

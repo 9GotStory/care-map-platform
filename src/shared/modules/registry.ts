@@ -182,3 +182,6 @@ export const SUPPORTING_CARE_UNIT_RESTORED = {
   eventType: 'registry.supporting-care-unit-restored',
   schemaVersion: 1,
 };
+
+/** The Unassigned queue's own page, where a hazard Module's list leads to have a unit assigned (#30). */
+export const UNASSIGNED_QUEUE_PATH = '/district-work?tab=unassigned';
