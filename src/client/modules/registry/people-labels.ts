@@ -154,7 +154,7 @@ export const SEARCH_REFUSAL: RefusalReasons = {
 export const PERSON_DECEASED = 'คนนี้ยืนยันการเสียชีวิตแล้ว จึงบันทึกเพิ่มไม่ได้';
 
 /** What a change that only an Active registration allows is told (#22). */
-export const PERSON_NOT_ACTIVE = 'คนนี้ไม่ได้ใช้งานอยู่ในทะเบียน ให้กลับเข้าทะเบียนก่อนจึงบันทึกได้';
+export const PERSON_NOT_ACTIVE = 'คนนี้ไม่ได้ใช้งานอยู่ในทะเบียน จึงบันทึกไม่ได้ ดูสถานะและสิ่งที่ทำได้ในหน้าบุคคล';
 
 /** Why a Relocation was refused, as the one save-failure message says it. */
 export const RELOCATION_REFUSAL: RefusalReasons = {

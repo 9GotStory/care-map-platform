@@ -62,8 +62,6 @@ interface Planned {
   consequences: {
     from: RegistrationStatus;
     to: RegistrationStatus;
-    /** Whether the Person is on operational lists and counts now, and leaves them. */
-    leavesLists: boolean;
     /** What the registry keeps on the record as it is. */
     kept: ReturnType<typeof factsView>;
   };
@@ -89,7 +87,6 @@ async function planned(
     consequences: {
       from: row.registrationStatus,
       to,
-      leavesLists: row.registrationStatus === 'active' && row.vitalStatus !== 'deceased',
       kept: factsView(facts),
     },
     seen: await seenToken([`status ${version}`, await factsSeen(facts)]),

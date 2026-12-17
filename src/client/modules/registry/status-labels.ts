@@ -4,10 +4,13 @@ import type { PersonView } from './people-queries';
 
 export type StatusOperation = PersonView['statusChangesOffered'][number];
 
+/** The reversal of Registered in Error, as a thing that was done. */
+export const ERROR_REVERSAL = 'ยกเลิกการทำเครื่องหมายผิดพลาด';
+
 /** What was done, where the status that followed does not say it by itself (#22). */
 export const STATUS_OPERATION_LABEL: Partial<Record<StatusOperation, string>> = {
   return_to_active: 'กลับเข้าทะเบียน',
-  error_reversal: 'ยกเลิกการทำเครื่องหมายผิดพลาด',
+  error_reversal: ERROR_REVERSAL,
 };
 
 const CHANGED_MEANWHILE = 'มีผู้อื่นแก้สถานะหรือข้อมูลของคนนี้ไปก่อน เปิดหน้าบุคคลเพื่อดูข้อมูลล่าสุด';

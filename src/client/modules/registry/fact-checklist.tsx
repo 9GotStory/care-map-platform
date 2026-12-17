@@ -1,4 +1,3 @@
-import { useMutation } from '@tanstack/react-query';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { focusRing, secondaryButtonClass } from '@/components/shell/form-controls';
 import { SaveButton } from '@/components/shell/save-button';
@@ -7,8 +6,17 @@ import type { RefusalReasons } from '@/lib/failure-code';
 import { addressLine } from './address-line';
 import { DEPENDENCY_LEVEL_LABEL } from './people-labels';
 import { usePersonReread, type EndableItem, type RestorableItem } from './people-queries';
+import { useRetriedSave } from './use-retried-save';
 
 type Fact = EndableItem | RestorableItem;
+
+/** What an item is told when it was settled already, perhaps by its own first try. */
+const SETTLED_ALREADY: ReadonlySet<string> = new Set([
+  'NOTHING_TO_RESTORE',
+  'NOTHING_TO_END',
+  // Settling it may have closed the page to whoever did.
+  'PERSON_NOT_FOUND',
+]);
 
 /** What each item is, and what it says. */
 function factText(item: Fact): { what: string; value: string } {
@@ -57,7 +65,8 @@ export function FactChecklist<T extends Fact>({
   /** Takes the reader away where settling the item closed the page to them, and says it did. */
   leave?: (item: T) => boolean;
   reasons: RefusalReasons;
-  whenUnsure: string;
+  /** What to do about an item that may have been settled. */
+  whenUnsure: (item: T) => string;
   children?: ReactNode;
 }) {
   const titleId = useId();
@@ -101,7 +110,7 @@ export function FactChecklist<T extends Fact>({
               settle={settle}
               onSettled={onSettled}
               reasons={reasons}
-              whenUnsure={whenUnsure}
+              whenUnsure={whenUnsure(item)}
             />
           ))}
         </ul>
@@ -132,7 +141,11 @@ function ChecklistItem<T extends Fact>({
 }) {
   const id = useId();
   const { what, value } = factText(item);
-  const settling = useMutation({ mutationFn: settle, onSuccess: () => onSettled(item) });
+  const settling = useRetriedSave({
+    save: settle,
+    savedAlready: SETTLED_ALREADY,
+    onSaved: onSettled,
+  });
   return (
     <li className="space-y-2 py-2">
       <div className="flex items-center justify-between gap-3">
@@ -154,9 +167,9 @@ function ChecklistItem<T extends Fact>({
           />
         )}
       </div>
-      {settling.isError && (
+      {settling.failure && (
         <SaveFailure
-          failure={settling.error}
+          failure={settling.failure}
           reasons={reasons}
           whenNotSaved="โหลดหน้านี้ใหม่เพื่อดูรายการล่าสุด"
           whenUnsure={whenUnsure}

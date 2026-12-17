@@ -89,7 +89,7 @@ function StatusChange({ handle, person }: { handle: string; person: PersonView }
   );
 }
 
-/** Moved Out ends nothing by itself: what should end is confirmed item by item afterwards. */
+/** Moved Out ends nothing in the registry by itself: what should end is confirmed item by item afterwards. */
 function MovedOutForm({ handle }: { handle: string }) {
   return (
     <DatedStatusForm
@@ -100,7 +100,7 @@ function MovedOutForm({ handle }: { handle: string }) {
       saved="movedOut"
       does={[
         'ชื่อนี้จะหายจากรายชื่อคนในความดูแล แต่ยังค้นหาเจอ',
-        'ยังไม่มีอะไรสิ้นสุดตอนบันทึก หน้าบุคคลจะแสดงรายการที่ควรสิ้นสุดให้คุณตรวจทีละรายการ',
+        'ข้อมูลในทะเบียนยังไม่สิ้นสุดตอนบันทึก หน้าบุคคลจะแสดงรายการที่ควรสิ้นสุดให้คุณตรวจทีละรายการ',
       ]}
     />
   );

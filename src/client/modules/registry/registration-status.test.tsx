@@ -171,7 +171,7 @@ describe('the page of someone who is not Active', () => {
     for (const path of ['/person/relocation', '/person/adl-assessment']) {
       const page = renderAt(`${path}#handle-one`);
       expect(
-        await screen.findByText('คนนี้ไม่ได้ใช้งานอยู่ในทะเบียน ให้กลับเข้าทะเบียนก่อนจึงบันทึกได้'),
+        await screen.findByText('คนนี้ไม่ได้ใช้งานอยู่ในทะเบียน จึงบันทึกไม่ได้ ดูสถานะและสิ่งที่ทำได้ในหน้าบุคคล'),
       ).toBeVisible();
       page.unmount();
     }
@@ -218,7 +218,7 @@ const KEPT = {
   supportingUnits: [UNIT_TWO],
 };
 const ERROR_CONSEQUENCES = {
-  consequences: { from: 'active', to: 'registered_in_error', leavesLists: true, kept: KEPT },
+  consequences: { from: 'active', to: 'registered_in_error', kept: KEPT },
   seen: 'seen-one',
 };
 const type = async (label: string, text: string) =>
@@ -236,7 +236,7 @@ describe('recording Moved Out', () => {
     expect(await heading('ย้ายออกนอกพื้นที่')).toBeVisible();
     expect(screen.queryByRole('radio')).toBeNull();
     expect(screen.getByText('ไปอยู่นอกอำเภอแล้ว ไม่ใช่ย้ายบ้านภายในอำเภอ')).toBeVisible();
-    expect(screen.getByText(/ยังไม่มีอะไรสิ้นสุดตอนบันทึก/)).toBeVisible();
+    expect(screen.getByText(/ข้อมูลในทะเบียนยังไม่สิ้นสุดตอนบันทึก/)).toBeVisible();
 
     await press('บันทึกการย้ายออก');
     expect(screen.getByRole('alert')).toHaveTextContent('เหตุผล: ยังไม่ได้กรอก');
@@ -425,7 +425,7 @@ describe('marking a record Registered in Error (#1 story 117)', () => {
     answer(Response.json(ERROR_CONSEQUENCES));
 
     const told = (await heading('เมื่อยืนยันแล้ว')).closest('section')!;
-    expect(told).toHaveTextContent('ชื่อนี้จะหายจากรายชื่อและยอดนับทั้งหมด');
+    expect(told).toHaveTextContent('ชื่อนี้จะไม่อยู่ในรายชื่อและยอดนับคนในความดูแลอีก');
     expect(told).toHaveTextContent('การติดตามในโมดูลอื่นที่ยังเปิดอยู่จะปิด และไม่เปิดคืนแม้ยกเลิกภายหลัง');
     expect(told).toHaveTextContent('21 บ้านทดสอบเหนือ ม.1 ต.สมมติหนึ่ง');
     expect(told).toHaveTextContent('รพ.สต.ทดสอบหนึ่ง');
@@ -476,7 +476,6 @@ describe('marking a record Registered in Error (#1 story 117)', () => {
               consequences: {
                 ...ERROR_CONSEQUENCES.consequences,
                 from: 'moved_out',
-                leavesLists: false,
               },
             })
           : undefined,
@@ -484,7 +483,7 @@ describe('marking a record Registered in Error (#1 story 117)', () => {
     renderAt('/person/registration-status#handle-one');
     expect(await heading('ขึ้นทะเบียนผิดพลาด')).toBeVisible();
     expect(screen.queryByRole('radio')).toBeNull();
-    expect(await screen.findByText(/ชื่อนี้ไม่อยู่ในรายชื่อและยอดนับอยู่แล้ว/)).toBeVisible();
+    expect(await screen.findByText(/ชื่อนี้จะไม่อยู่ในรายชื่อและยอดนับคนในความดูแลอีก/)).toBeVisible();
   });
 });
 
@@ -510,7 +509,6 @@ describe('reversing a mark of Registered in Error', () => {
           consequences: {
             from: 'registered_in_error',
             to: 'moved_out',
-            leavesLists: false,
             kept: KEPT,
           },
           seen: 'seen-two',
@@ -646,6 +644,27 @@ describe('what should end after moving out (#1 story 115)', () => {
     expect(screen.queryByRole('heading', { name: 'ข้อมูลที่ควรสิ้นสุดเมื่อย้ายออก' })).toBeNull();
   });
 
+  it('never says an item was not ended once a try without an answer may have ended it', async () => {
+    let tries = 0;
+    serve(
+      UNIT_STAFF,
+      () => leaving([RESPONSIBLE]),
+      ({ method }) => {
+        if (method !== 'POST') return undefined;
+        tries += 1;
+        if (tries === 1) throw new TypeError('network');
+        return refusal('PERSON_NOT_FOUND', 404);
+      },
+    );
+    renderAt('/person#handle-one');
+    await press('สิ้นสุดหน่วย');
+    expect(await screen.findByText('ยังไม่แน่ใจว่าบันทึกแล้ว')).toBeVisible();
+    await press('สิ้นสุดหน่วย');
+    await vi.waitFor(() => expect(tries).toBe(2));
+    expect(await screen.findByText(/ถ้าเปิดไม่ได้แล้ว แปลว่าสิ้นสุดแล้ว/)).toBeVisible();
+    expect(screen.queryByText('ยังไม่ได้บันทึก')).toBeNull();
+  });
+
   it('says why an item was not ended', async () => {
     serve(
       UNIT_STAFF,
@@ -709,7 +728,7 @@ describe('Return to Active (#1 story 116)', () => {
     const calls = returning(UNIT_STAFF, STILL_HERE);
     renderAt('/person/return-to-active#handle-one');
 
-    expect(await heading('สิ่งที่ยังเป็นเหมือนเดิม')).toBeVisible();
+    expect(await heading('สิ่งที่ยังไม่สิ้นสุด')).toBeVisible();
     expect(screen.getByText('21 บ้านทดสอบเหนือ ม.1 ต.สมมติหนึ่ง')).toBeVisible();
     expect(screen.getByText('รพ.สต.ทดสอบหนึ่ง')).toBeVisible();
     expect(screen.queryByLabelText('ตำบล')).toBeNull();
@@ -726,6 +745,46 @@ describe('Return to Active (#1 story 116)', () => {
         body: { returnedOn: '2026-12-16', reason: 'กลับมาอยู่บ้าน' },
       },
     ]);
+  });
+
+  it('shows every fact that never ended, also a group and a supporting unit', async () => {
+    returning(UNIT_STAFF, {
+      ...STILL_HERE,
+      memberships: {
+        current: [{ vulnerabilityGroup: 'bed_bound', since: '2026-12-01', recorded: RECORDED }],
+        earlier: [],
+      },
+      supportingUnits: {
+        current: [{ ...UNIT_TWO, from: '2026-12-01', recorded: RECORDED }],
+        earlier: [],
+      },
+    });
+    renderAt('/person/return-to-active#handle-one');
+    const stands = (await heading('สิ่งที่ยังไม่สิ้นสุด')).closest('section')!;
+    expect(stands).toHaveTextContent('ติดเตียง');
+    expect(stands).toHaveTextContent('สสช.ทดสอบสอง');
+    expect(screen.getByText('เมื่อกลับเข้าทะเบียน: กลุ่มเปราะบางไม่เปลี่ยน')).toBeVisible();
+  });
+
+  it('is never dated before a reversal gave the status back', async () => {
+    const calls = returning(UNIT_STAFF, {
+      ...STILL_HERE,
+      registrationStatusRecord: {
+        ...MOVED_OUT_RECORD,
+        operation: 'error_reversal',
+        effectiveOn: '2026-12-16',
+      },
+    });
+    renderAt('/person/return-to-active#handle-one');
+    await type('เหตุผล', 'กลับมา');
+    const day = screen.getByLabelText('วัน');
+    await userEvent.clear(day);
+    await userEvent.type(day, '15');
+    await press('บันทึกการกลับเข้าทะเบียน');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'ต้องไม่ก่อนวันที่ยกเลิกการทำเครื่องหมายผิดพลาด (16 ธ.ค. 2569)',
+    );
+    expect(saves(calls)).toEqual([]);
   });
 
   it('asks the office for what ended: where they live and who is responsible', async () => {
@@ -784,7 +843,7 @@ describe('Return to Active (#1 story 116)', () => {
     renderAt('/person/return-to-active#handle-one');
 
     expect(
-      await screen.findByText(/ผลประเมินล่าสุดยังไม่มีเหตุให้อยู่ในทะเบียน จึงต้องประเมินใหม่/),
+      await screen.findByText(/ยังไม่มีผลประเมินที่เป็นเหตุให้อยู่ในทะเบียน จึงต้องประเมินใหม่/),
     ).toBeVisible();
     expect(screen.queryByRole('radio', { name: 'ประเมินใหม่' })).toBeNull();
     await type('เหตุผล', 'กลับมาอยู่บ้าน');

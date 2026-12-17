@@ -115,7 +115,7 @@ export function ErrorMarkForm({
 }
 
 function Consequences({
-  consequences: { to, leavesLists, kept },
+  consequences: { to, kept },
   reversal,
   rejoinsLists,
 }: {
@@ -129,9 +129,7 @@ function Consequences({
         'การติดตามที่ปิดไปแล้วจะไม่เปิดใหม่ ถ้ายังต้องติดตาม ให้เริ่มใหม่ในโมดูลนั้น',
       ]
     : [
-        leavesLists
-          ? 'ชื่อนี้จะหายจากรายชื่อและยอดนับทั้งหมด แต่ยังค้นหาเจอพร้อมสถานะนี้'
-          : 'ชื่อนี้ไม่อยู่ในรายชื่อและยอดนับอยู่แล้ว และยังค้นหาเจอพร้อมสถานะนี้',
+        'ชื่อนี้จะไม่อยู่ในรายชื่อและยอดนับคนในความดูแลอีก แต่ยังค้นหาเจอพร้อมสถานะนี้',
         'การติดตามในโมดูลอื่นที่ยังเปิดอยู่จะปิด และไม่เปิดคืนแม้ยกเลิกภายหลัง',
       ];
   const { memberships, residence, responsibleUnit, supportingUnits } = kept;

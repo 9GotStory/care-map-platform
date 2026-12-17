@@ -26,6 +26,7 @@ import { FIELD_LABEL, NOT_CHOSEN, responsibleUnitOf } from './registration-draft
 import {
   emptyStatusDraft,
   statusChangeOf,
+  type StatusDays,
   type StatusDraft,
   type StatusField,
 } from './status-draft';
@@ -91,17 +92,14 @@ export function returnOf(
   draft: ReturnDraft,
   needs: ReturnNeeds,
   today: string,
-  inactiveSince: string | undefined,
+  notBefore: StatusDays['notBefore'],
 ): { returning: ReturnToActive } | { problems: { field: ReturnField; message: string }[] } {
   const problems: { field: ReturnField; message: string }[] = [];
   const problem = (field: ReturnField, message: string) => {
     problems.push({ field, message });
     return undefined;
   };
-  const change = statusChangeOf(draft, {
-    today,
-    notBefore: inactiveSince ? { day: inactiveSince, what: 'สถานะปัจจุบันเริ่มมีผล' } : undefined,
-  });
+  const change = statusChangeOf(draft, { today, notBefore });
   if ('problems' in change) problems.push(...change.problems);
 
   let dwelling: ReturnToActive['dwelling'];

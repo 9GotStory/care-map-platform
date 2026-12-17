@@ -12,7 +12,7 @@ import { groupChangesText } from './adl-draft';
 import { AdlFields } from './adl-fields';
 import { Choice } from './choice';
 import { DwellingPicker } from './dwelling-picker';
-import { FactRow } from './facts-list';
+import { FactRows } from './facts-list';
 import { DEPENDENCY_LEVEL_LABEL } from './people-labels';
 import {
   registrationOptionsQueryOptions,
@@ -32,7 +32,7 @@ import {
   type ReturnField,
   type ReturnNeeds,
 } from './return-draft';
-import { RETURN_REFUSAL } from './status-labels';
+import { ERROR_REVERSAL, RETURN_REFUSAL } from './status-labels';
 import { LOOK_AT_STATUS, StatusFormActions, StatusPage } from './status-page';
 import { useStatusSave } from './use-status-save';
 
@@ -92,8 +92,13 @@ function ReturnForm({
     draft,
     needs,
     today,
-    // A reversal is dated the day it was made, not the day the status it gave back began.
-    record && record.operation !== 'error_reversal' ? record.effectiveOn : undefined,
+    record
+      ? {
+          day: record.effectiveOn,
+          // A reversal is dated the day it was made, not the day the status it gave back began.
+          what: record.operation === 'error_reversal' ? ERROR_REVERSAL : 'สถานะปัจจุบันเริ่มมีผล',
+        }
+      : undefined,
   );
   const problems = attempts > 0 && 'problems' in checked ? checked.problems : [];
   const errorOf = (field: ReturnField) => problems.find((item) => item.field === field)?.message;
@@ -183,7 +188,7 @@ function ReturnForm({
             onChange={(assessment) => change({ assessment })}
           />
         ) : (
-          <p className="text-pretty">ผลประเมินล่าสุดยังไม่มีเหตุให้อยู่ในทะเบียน จึงต้องประเมินใหม่</p>
+          <p className="text-pretty">ยังไม่มีผลประเมินที่เป็นเหตุให้อยู่ในทะเบียน จึงต้องประเมินใหม่</p>
         )}
         {draft.assessment === 'new' && (
           <AdlFields
@@ -219,23 +224,29 @@ function ReturnForm({
   );
 }
 
-/** What never ended, which the return leaves as it began. */
+/** What never ended, and so is not asked for; only a new ADL Assessment may still end a group. */
 function StillStands({ person }: { person: PersonView }) {
   const { dwelling, responsibleUnit } = person;
-  if (dwelling === null && responsibleUnit.kind !== 'unit') return null;
+  const memberships = person.memberships.current.map(
+    ({ vulnerabilityGroup }) => vulnerabilityGroup,
+  );
+  const supportingUnits = person.supportingUnits.current;
+  const none =
+    memberships.length === 0 &&
+    dwelling === null &&
+    responsibleUnit.kind !== 'unit' &&
+    supportingUnits.length === 0;
+  if (none) return null;
   return (
     <section
       aria-labelledby="return-stands"
       className="space-y-1 rounded-xl border border-line bg-card p-4"
     >
       <h2 id="return-stands" className="text-title font-bold">
-        สิ่งที่ยังเป็นเหมือนเดิม
+        สิ่งที่ยังไม่สิ้นสุด
       </h2>
       <dl className="divide-y divide-rule">
-        {dwelling && <FactRow what="ที่พักอาศัย">{addressLine(dwelling)}</FactRow>}
-        {responsibleUnit.kind === 'unit' && (
-          <FactRow what={RETURN_FIELD_LABEL.responsibleUnit}>{responsibleUnit.name}</FactRow>
-        )}
+        <FactRows facts={{ memberships, residence: dwelling, responsibleUnit, supportingUnits }} />
       </dl>
     </section>
   );

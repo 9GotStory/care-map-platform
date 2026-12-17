@@ -87,7 +87,7 @@ function StatusChanges({
     <>
       {offered.includes('moved_out') && link('registration-status', 'เปลี่ยนสถานะ…')}
       {offered.includes('return_to_active') && link('return-to-active', 'กลับเข้าทะเบียน…')}
-      {/* Where nothing else changes it, the link says the one thing it is for. */}
+      {/* Where that page has only this change to make, the link names it. */}
       {offered.includes('registered_in_error') &&
         !offered.includes('moved_out') &&
         link('registration-status', 'ขึ้นทะเบียนผิดพลาด…')}

@@ -38,7 +38,7 @@ export function RestoreChecklist({
       }}
       settle={(item) => restoreItem(handle, item)}
       reasons={RESTORE_REFUSAL}
-      whenUnsure="โหลดหน้านี้ใหม่เพื่อดูว่าคืนแล้วหรือยัง ก่อนลองอีกครั้ง"
+      whenUnsure={() => 'โหลดหน้านี้ใหม่เพื่อดูว่าคืนแล้วหรือยัง ก่อนลองอีกครั้ง'}
     >
       {checklist.some(({ kind, state }) => kind === 'residence' && state === 'to_confirm') && (
         <p className="flex flex-wrap items-center gap-x-1.5 border-t border-rule pt-2 text-sm">

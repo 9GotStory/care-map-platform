@@ -71,7 +71,7 @@ A section the user has no permission for is not shown at all (ADR-0009).
 
 - It starts from links beside the status, and only those the reader may use. Under the status stand the day it took effect, the reason and who recorded it, then every earlier status, collapsed.
 - One page asks first what happened: `Moved Out`, `Inactive` (District Health Office) or `Registered in Error` (`Registry Steward`). A reader with one choice is not asked. What stands in the way of `Inactive` is said instead of the form.
-- `Moved Out` ends nothing. The list of what should end stands above every other section until each item is ended by its own press. The `Primary Responsible Unit` comes last, with a warning to its own staff that they can no longer open the page afterwards.
+- `Moved Out` ends nothing in the registry by itself. The list of what should end stands above every other section until each item is ended by its own press. The `Primary Responsible Unit` comes last, with a warning to its own staff that they can no longer open the page afterwards.
 - `Registered in Error` shows what it does before it can be confirmed, as an irreversible action. Its reversal has its own page.
 - `Return to Active` shows what never ended and asks only for what did: where the Person lives, the unit, and a new ADL Assessment only when the last one explains nothing.
 - The page of a Person who is not `Active` offers no Relocation, ADL Assessment or `Transfer`, and calls nothing that ended missing. Caregivers, numbers, devices and a death can still be recorded.

@@ -834,7 +834,6 @@ describe('Registered in Error and its reversal (#1 stories 22, 117)', () => {
     expect(consequences).toEqual({
       from: 'active',
       to: 'registered_in_error',
-      leavesLists: true,
       // What the record keeps as it is: nothing is deleted or ended by it.
       kept: {
         memberships: ['bed_bound'],
@@ -869,7 +868,6 @@ describe('Registered in Error and its reversal (#1 stories 22, 117)', () => {
     expect((await consequencesOf(handle, REVERSAL)).consequences).toMatchObject({
       from: 'registered_in_error',
       to: 'active',
-      leavesLists: false,
     });
     const reversed = await confirm(handle, REVERSAL, { reason: 'เป็นบุคคลจริง' });
 
