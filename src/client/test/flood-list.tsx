@@ -47,7 +47,9 @@ export const RECORDED = {
   enrollment: 'not_enrolled',
   dwellingAssessment: 'not_assessed',
   dataQualityReviews: [],
-  priority: { state: 'not_calculable', reasons: ['no_criteria'] },
+  orderNumber: null,
+  priority: { state: 'not_calculable', reasons: ['no_criteria'], criteriaVersion: null },
+  priorityOverride: null,
   plannedEvacuationLocation: null,
   evacuationStatus: { status: 'not_contacted', version: 0, recorded: null },
 };

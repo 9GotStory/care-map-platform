@@ -72,6 +72,30 @@ describe("a Flood Event's page", () => {
     expect(screen.getByText(/ยังไม่ได้เรียงตามความเร่งด่วน/)).toBeVisible();
   });
 
+  it('names a calculated priority by its word, and each fact a priority waits for', async () => {
+    const calculated = {
+      ...RECORDED,
+      priority: { state: 'calculated', level: 'high', criteriaVersion: 'synthetic-1' },
+    };
+    const waiting = {
+      ...BARE,
+      priority: {
+        state: 'not_calculable',
+        reasons: ['devices_not_recorded', 'adl_not_assessed'],
+        criteriaVersion: 'synthetic-1',
+      },
+    };
+    serve(DHO, answerWith({ people: [calculated, waiting] }));
+    renderAt();
+
+    const high = await cellOf(RECORDED.fullName, 'ความสำคัญ');
+    expect(high).toHaveTextContent('สูง');
+    expect(high).not.toHaveTextContent('ยังคำนวณไม่ได้');
+    expect(await cellOf(BARE.fullName, 'ความสำคัญ')).toHaveTextContent(
+      /ยังคำนวณไม่ได้\s*อุปกรณ์ยังไม่บันทึก\s*ยังไม่ประเมิน ADL/,
+    );
+  });
+
   it('names each thing that is not recorded, and keeps the person on the list', async () => {
     serve(DHO, answerWith({ people: [BARE] }));
     renderAt();

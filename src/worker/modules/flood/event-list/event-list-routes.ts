@@ -8,10 +8,20 @@ import type { AppEnv } from '../../../platform/http/app-env';
 import { checkedQuery, refuse, type Refusal } from '../../../platform/http/refusal';
 import { registryContractOf } from '../../registry/public-contract';
 import { EVENT_NOT_FOUND, findFloodEvent } from '../events/event-repository';
-import { FLOOD_ACTIONS, FLOOD_PERMISSIONS, decideEmergencyEnrollment } from '../permissions';
+import {
+  FLOOD_ACTIONS,
+  FLOOD_PERMISSIONS,
+  decideEmergencyEnrollment,
+  mayOverridePriority,
+} from '../permissions';
 import { evacuationLocations } from '../evacuation-status/status-view';
 import { keptTo, notAssessedIn, ofUnit, statusCountsOf, unassignedIn } from './counts';
-import { membersOf, rowsOf } from './event-list';
+import {
+  criteriaStatementOf,
+  priorityCriteriaInForce,
+  type PriorityCriteria,
+} from '../priority/criteria';
+import { membersOf, rowsOf, sortedBy } from './event-list';
 import { overviewOf } from './overview';
 
 const VIEW_LIST = { moduleId: FLOOD_MODULE.moduleId, action: FLOOD_ACTIONS.viewList };
@@ -37,65 +47,76 @@ const LIST_FIELDS: readonly ProtectedField[] = [
 
 /** A Flood Event's list (Spec #2 stories 13–28 and 33–38): a unit's own people in the area,
  * or everyone for the district, with the counts of them and the district's overview. */
-export const eventListRoutes = new Hono<AppEnv>().get(
-  '/:eventId/people',
-  requirePermission(FLOOD_PERMISSIONS, FLOOD_ACTIONS.viewList, VIEW_LIST, LIST_FIELDS),
-  checkedQuery(eventListQuerySchema, VIEW_LIST),
-  zValidator('query', eventListQuerySchema),
-  async (c) => {
-    const query = c.req.valid('query');
-    const { page, unit } = query;
-    const event = await findFloodEvent(c.env.DB, c.req.param('eventId'));
-    if (!event) return refuse(c, VIEW_LIST, EVENT_NOT_FOUND);
-    const { eventId, name, areaDescription, startedAt, closedAt } = event;
-    if (closedAt !== null) return refuse(c, VIEW_LIST, { ...EVENT_CLOSED, target: eventId });
-    const reader = {
-      db: c.env.DB,
-      registry: registryContractOf(c),
-      context: c.var.authorization,
-    };
-    const ofDistrict = reader.context.organizationScope.kind === 'geographic-scope';
-    const loadedAt = new Date(c.var.now()).toISOString();
-    const everyone = await membersOf(reader, event);
-    // The statuses and the gaps are counted by unit alone; the rest only narrows the list (story 36).
-    const counted = ofUnit(everyone, unit);
-    const { members, devicesNotRecorded } = keptTo(counted.members, query);
-    const locations = await evacuationLocations(reader);
-    const start = (page - 1) * LIST_PAGE_SIZE;
-    const rows = await rowsOf(reader, members.slice(start, start + LIST_PAGE_SIZE));
-    const overview = ofDistrict ? await overviewOf(reader, event, everyone) : null;
-    // A list read records the list, its filters and the count, before anything is returned.
-    await c.var.audit.record({
-      ...VIEW_LIST,
-      outcome: 'granted',
-      targetReference: eventId,
-      details: { list: 'flood-event', filters: query, resultCount: rows.length },
-    });
-    const people = await Promise.all(
-      rows.map(async ({ personId, ...row }) => ({
-        handle: await c.var.handles.issue('person', personId),
-        ...row,
-      })),
-    );
-    c.header('Cache-Control', 'no-store');
-    return c.json({
-      event: { eventId, name, area: areaDescription, startedAt },
-      people,
-      page,
-      pageSize: LIST_PAGE_SIZE,
-      total: members.length,
-      statusCounts: statusCountsOf(counted.members),
-      ...notAssessedIn(counted),
-      ...unassignedIn(counted, { ofDistrict, unit }),
-      devicesNotRecorded,
-      overview,
-      // With the list, so that a status can be chosen where the signal has gone since.
-      evacuationLocations: locations,
-      mayEnrolInEmergency: decideEmergencyEnrollment(c.var.account).allowed,
-      loadedAt,
-    });
-  },
-);
+export const eventListRoutes = (priorityCriteria: readonly PriorityCriteria[]) =>
+  new Hono<AppEnv>().get(
+    '/:eventId/people',
+    requirePermission(FLOOD_PERMISSIONS, FLOOD_ACTIONS.viewList, VIEW_LIST, LIST_FIELDS),
+    checkedQuery(eventListQuerySchema, VIEW_LIST),
+    zValidator('query', eventListQuerySchema),
+    async (c) => {
+      const query = c.req.valid('query');
+      const { page, unit } = query;
+      const event = await findFloodEvent(c.env.DB, c.req.param('eventId'));
+      if (!event) return refuse(c, VIEW_LIST, EVENT_NOT_FOUND);
+      const { eventId, name, areaDescription, startedAt, closedAt } = event;
+      if (closedAt !== null) return refuse(c, VIEW_LIST, { ...EVENT_CLOSED, target: eventId });
+      const reader = {
+        db: c.env.DB,
+        registry: registryContractOf(c),
+        context: c.var.authorization,
+      };
+      const ofDistrict = reader.context.organizationScope.kind === 'geographic-scope';
+      const loadedAt = new Date(c.var.now()).toISOString();
+      const criteria = priorityCriteriaInForce(priorityCriteria, c.var.configuration);
+      const everyone = await membersOf(reader, event, criteria);
+      // The statuses and the gaps are counted by unit alone; the rest only narrows the list (story 36).
+      const counted = ofUnit(everyone, unit);
+      // Numbered before any other filter, so that each Person keeps theirs (stories 18 and 29).
+      const orderNumbers = criteria
+        ? new Map(counted.members.map(({ personId }, index) => [personId, index + 1]))
+        : null;
+      const { members, devicesNotRecorded } = keptTo(counted.members, query);
+      const locations = await evacuationLocations(reader);
+      const start = (page - 1) * LIST_PAGE_SIZE;
+      const sorted = await sortedBy(reader, members, query.sort ?? 'order');
+      const rows = await rowsOf(reader, sorted.slice(start, start + LIST_PAGE_SIZE));
+      const overview = ofDistrict ? await overviewOf(reader, event, everyone) : null;
+      // A list read records the list, its filters and the count, before anything is returned.
+      await c.var.audit.record({
+        ...VIEW_LIST,
+        outcome: 'granted',
+        targetReference: eventId,
+        details: { list: 'flood-event', filters: query, resultCount: rows.length },
+      });
+      const people = await Promise.all(
+        rows.map(async ({ personId, ...row }) => ({
+          handle: await c.var.handles.issue('person', personId),
+          // Only under criteria: until then the order is not one of urgency (DESIGN.md).
+          orderNumber: orderNumbers?.get(personId) ?? null,
+          ...row,
+        })),
+      );
+      c.header('Cache-Control', 'no-store');
+      return c.json({
+        event: { eventId, name, area: areaDescription, startedAt },
+        people,
+        page,
+        pageSize: LIST_PAGE_SIZE,
+        total: members.length,
+        statusCounts: statusCountsOf(counted.members),
+        ...notAssessedIn(counted),
+        ...unassignedIn(counted, { ofDistrict, unit }),
+        devicesNotRecorded,
+        overview,
+        priorityCriteria: criteriaStatementOf(criteria),
+        // With the list, so that a status can be chosen where the signal has gone since.
+        evacuationLocations: locations,
+        mayEnrolInEmergency: decideEmergencyEnrollment(c.var.account).allowed,
+        mayOverridePriority: mayOverridePriority(c.var.account),
+        loadedAt,
+      });
+    },
+  );
 
 /** The routes' type, for the client's Hono RPC client (codegen-free). */
-export type FloodEventListRoutes = typeof eventListRoutes;
+export type FloodEventListRoutes = ReturnType<typeof eventListRoutes>;

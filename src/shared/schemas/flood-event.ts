@@ -35,6 +35,10 @@ export type DeclareFloodEvent = z.infer<typeof declareFloodEventSchema>;
 export const overlapDetailsSchema = z.object({ events: z.array(z.string()).min(1) });
 export type OverlapDetails = z.infer<typeof overlapDetailsSchema>;
 
+/** What the list can be sorted by: its order (by Evacuation Priority, when there are criteria), the name, or the status. */
+export const EVENT_LIST_SORTS = ['order', 'name', 'status'] as const;
+export type EventListSort = (typeof EVENT_LIST_SORTS)[number];
+
 /** Which of an event's list to read (Spec #2 story 26). */
 export const eventListQuerySchema = z
   .object({
@@ -46,6 +50,8 @@ export const eventListQuerySchema = z
     status: z.enum(EVACUATION_STATUSES).optional(),
     /** Those recorded as relying on a medical device. Not recorded is told apart, never taken for none. */
     device: z.literal('dependent').optional(),
+    /** By another column than the order, which is the default; each Person keeps their order number (story 29). */
+    sort: z.enum(EVENT_LIST_SORTS).optional(),
   })
   .strict();
 export type EventListQuery = z.infer<typeof eventListQuerySchema>;

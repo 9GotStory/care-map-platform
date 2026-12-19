@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import type { PriorityGap, PriorityLevel } from '@shared/schemas/evacuation-priority';
 import { DataQualityTag, NotRecorded } from '@/components/shell/data-quality-tag';
 import { LocationText } from '@/components/shell/location-text';
 import {
@@ -16,9 +17,13 @@ import type { ListedPerson } from './flood-queries';
 import { StatusStamp } from './status-stamp';
 import { savedStatusClass } from './status-style';
 
-const PRIORITY_GAP: Record<ListedPerson['priority']['reasons'][number], string> = {
+const PRIORITY_GAP: Record<PriorityGap, string> = {
   no_criteria: 'ยังไม่มีเกณฑ์',
+  devices_not_recorded: 'อุปกรณ์ยังไม่บันทึก',
+  adl_not_assessed: 'ยังไม่ประเมิน ADL',
 };
+
+const PRIORITY_WORD: Record<PriorityLevel, string> = { high: 'สูง', mid: 'กลาง', low: 'ต่ำ' };
 
 /** What every row of one list is shown with. */
 export interface RowContext {
@@ -53,15 +58,7 @@ export function EventListRow({
         <NameAndPlace person={person} showsUnit={showsUnit} wayBack={wayBack} />
       </td>
       <LabelledCell label={LIST_COLUMNS.priority}>
-        <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-          {/* No bars and no word: what cannot be worked out is never drawn as low (DESIGN.md, Priority Mark). */}
-          <DataQualityTag>ยังคำนวณไม่ได้</DataQualityTag>{' '}
-          {person.priority.reasons.map((reason) => (
-            <span key={reason} className="text-sm whitespace-nowrap">
-              <NotRecorded>{PRIORITY_GAP[reason]}</NotRecorded>
-            </span>
-          ))}
-        </span>
+        <PriorityText priority={person.priority} />
       </LabelledCell>
       <LabelledCell label={LIST_COLUMNS.devices}>
         <Devices dependency={person.medicalDeviceDependency} />
@@ -78,6 +75,22 @@ export function EventListRow({
         {saved && <SavedStatusNotice>{saved}</SavedStatusNotice>}
       </td>
     </tr>
+  );
+}
+
+/** A calculated priority by its word; its Priority Mark and any override come with #31's screens. */
+function PriorityText({ priority }: { priority: ListedPerson['priority'] }) {
+  if (priority.state === 'calculated') return <span>{PRIORITY_WORD[priority.level]}</span>;
+  return (
+    <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+      {/* No bars and no word: what cannot be worked out is never drawn as low (DESIGN.md, Priority Mark). */}
+      <DataQualityTag>ยังคำนวณไม่ได้</DataQualityTag>{' '}
+      {priority.reasons.map((reason) => (
+        <span key={reason} className="text-sm whitespace-nowrap">
+          <NotRecorded>{PRIORITY_GAP[reason]}</NotRecorded>
+        </span>
+      ))}
+    </span>
   );
 }
 

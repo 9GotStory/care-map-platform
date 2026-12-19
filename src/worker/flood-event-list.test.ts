@@ -242,7 +242,10 @@ describe("a row of a Flood Event's list holds what is needed to act (Spec #2 sto
         eligible: true,
         enrollment: 'not_enrolled',
         dwellingAssessment: 'not_assessed',
-        priority: { state: 'not_calculable', reasons: ['no_criteria'] },
+        // No criteria are in force in this suite, so the list is not ordered by urgency.
+        orderNumber: null,
+        priority: { state: 'not_calculable', reasons: ['no_criteria'], criteriaVersion: null },
+        priorityOverride: null,
         plannedEvacuationLocation: null,
         evacuationStatus: { status: 'not_contacted', version: 0, recorded: null },
         // Its subdistrict has no configured boundary, so a position anywhere is questioned (#17).
