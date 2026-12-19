@@ -34,6 +34,7 @@ import {
   READS_ONLY,
   registrationOptionsClient,
 } from '@/lib/api';
+import { failureCode, failureDetails } from '@/lib/failure-code';
 import type { SearchDraft } from './search-draft';
 import { personSectionsKey } from '../person-page-sections';
 
@@ -66,10 +67,9 @@ const unwrap = <R extends { ok: boolean; status: number; json(): Promise<unknown
 
 /** Who a refused registration may already be, when that is why it was refused (#14). */
 export function possibleDuplicatesIn(failure: unknown): PossibleDuplicates | undefined {
-  if (!(failure instanceof PeopleRequestError) || failure.code !== 'POSSIBLE_DUPLICATE') {
-    return undefined;
-  }
-  return possibleDuplicatesSchema.safeParse(failure.details).data;
+  // Whichever Module's request it was: a Feature Module registers through its own (#34).
+  if (failureCode(failure) !== 'POSSIBLE_DUPLICATE') return undefined;
+  return possibleDuplicatesSchema.safeParse(failureDetails(failure)).data;
 }
 
 /** The roots of the registry's query keys, so a save can invalidate what it changed. */

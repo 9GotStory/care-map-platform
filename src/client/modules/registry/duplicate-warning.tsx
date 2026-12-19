@@ -1,8 +1,9 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { focusRing, secondaryButtonClass } from '@/components/shell/form-controls';
 import { SaveButton } from '@/components/shell/save-button';
 import type { PossibleDuplicates } from '@shared/schemas/person';
 import { FoundPeople } from './found-people';
+import type { FoundPerson } from './people-queries';
 
 /**
  * A registration stopped because the Person may already be registered (#14; #1 stories 72,
@@ -16,11 +17,17 @@ export function DuplicateWarning({
   shown,
   showsUnit,
   saving,
+  blocked,
+  actionFor,
   onRegisterAnyway,
 }: {
   shown: PossibleDuplicates;
   showsUnit: boolean;
   saving: boolean;
+  /** Something is being saved, this or an action on one of those shown. */
+  blocked: boolean;
+  /** What can be done about one of those in reach, besides opening their page. */
+  actionFor?: (person: FoundPerson) => ReactNode;
   onRegisterAnyway: () => void;
 }) {
   const warning = useRef<HTMLDivElement>(null);
@@ -47,6 +54,7 @@ export function DuplicateWarning({
           people={shown.people}
           showsUnit={showsUnit}
           inNewTab
+          action={actionFor}
           dividers="divide-dq-line"
         />
       )}
@@ -64,6 +72,7 @@ export function DuplicateWarning({
       <SaveButton
         label="ลงทะเบียนต่อ และส่งให้ สสอ. ตรวจ"
         saving={saving}
+        blocked={blocked}
         onPress={onRegisterAnyway}
         className={`${secondaryButtonClass} max-sm:w-full`}
       />

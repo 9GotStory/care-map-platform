@@ -49,6 +49,24 @@ export const reasonsFor = (failure: unknown): RefusalReasons =>
       }
     : DECLARE_REFUSAL;
 
+/** Refusals of the page that adds someone, and the same of each attempt. */
+export const ADD_PAGE_REFUSAL = {
+  ...PAGE_REFUSAL,
+  FORBIDDEN: 'เฉพาะเจ้าหน้าที่หน่วยบริการและผู้ประสานเหตุการณ์ภัยเพิ่มคนเข้ารายชื่อได้',
+  EVENT_NOT_FOUND: 'ไม่พบเหตุการณ์น้ำท่วมนี้',
+  EVENT_CLOSED: 'เหตุการณ์นี้ปิดแล้ว จึงเพิ่มคนเข้ารายชื่อไม่ได้',
+} as const satisfies Refusals;
+
+/** Why someone was not added, by the server's code. The registry gives its own besides. */
+export const ADD_REFUSAL = {
+  ...ADD_PAGE_REFUSAL,
+  PERSON_NOT_FOUND: 'ไม่พบคนนี้ในความดูแลของคุณแล้ว ค้นหาอีกครั้ง',
+  PERSON_DECEASED: 'คนนี้เสียชีวิตแล้ว จึงเพิ่มเข้ารายชื่อไม่ได้',
+  REGISTERED_IN_ERROR: 'คนนี้ขึ้นทะเบียนผิดพลาด จึงเพิ่มเข้ารายชื่อไม่ได้',
+  OUTSIDE_AREA: 'บ้านที่อยู่ประจำอยู่นอกพื้นที่ของเหตุการณ์ จึงเพิ่มเข้ารายชื่อไม่ได้',
+  NO_PRIMARY_RESIDENCE: 'คนนี้ยังไม่มีที่อยู่ในทะเบียน บันทึกที่อยู่ในหน้าบุคคลก่อน',
+} as const satisfies RefusalReasons;
+
 /** Why the server refused a status, by its code. The same code can mean another thing to a list. */
 export const STATUS_REFUSAL: RefusalReasons = {
   EVENT_NOT_FOUND: 'ไม่พบเหตุการณ์น้ำท่วมนี้',

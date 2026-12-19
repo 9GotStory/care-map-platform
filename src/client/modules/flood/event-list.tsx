@@ -5,15 +5,16 @@ import { DataQualityTag, NotRecorded } from '@/components/shell/data-quality-tag
 import { focusRing, linkClass, secondaryButtonClass } from '@/components/shell/form-controls';
 import { LOADING } from '@/components/shell/loading-placeholder';
 import { RereadButton } from '@/components/shell/page-read-state';
-import { pageTitleClass } from '@/components/shell/page-style';
+import { pageTitleClass, smallLinkClass } from '@/components/shell/page-style';
 import { ListPages, listBodyClass, PeopleTable } from '@/components/shell/people-list';
 import { RereadPage } from '@/components/shell/reread-page';
+import { SavedNotice } from '@/components/shell/saved-notice';
 import { sessionQueryOptions } from '@/features/session/queries';
 import { failureCode, isRefused } from '@/lib/failure-code';
 import { thaiDateTimeOfInstant } from '@/lib/thai-date';
 import { useDocumentTitle } from '@/lib/use-document-title';
 import { usePageTurn } from '@/lib/use-page-turn';
-import { FLOOD_SECTION_PATH } from '@shared/modules/flood';
+import { addPersonPath, FLOOD_SECTION_PATH } from '@shared/modules/flood';
 import type { EvacuationStatusView } from '@shared/schemas/evacuation-status';
 import { EventCounts } from './event-counts';
 import {
@@ -28,9 +29,11 @@ import { EventListRow } from './event-list-row';
 import { EventOverview } from './event-overview';
 import { LIST_COLUMNS, LIST_REFUSAL } from './flood-labels';
 import {
+  addedPersonKey,
   eventListKey,
   eventListQueryOptions,
   totalOf,
+  type AddedPerson,
   type EventListPage,
   type ListedPerson,
   type RecordedStatus,
@@ -149,6 +152,12 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
     };
   }, [open, table]);
 
+  const [added] = useState(() => queryClient.getQueryData<AddedPerson>(addedPersonKey(eventId)));
+  useEffect(() => {
+    // Said once: it is gone when the list is next opened.
+    queryClient.removeQueries({ queryKey: addedPersonKey(eventId), exact: true });
+  }, [queryClient, eventId]);
+
   // Once refused, not even the event's name stays.
   const event = refused ? undefined : list.data?.event;
   const code = failureCode(list.error);
@@ -165,6 +174,15 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
         </h1>
         {!atHome && event && <p className="text-pretty break-words">{event.area}</p>}
       </div>
+      {added && !refused && (
+        <SavedNotice>
+          <strong className="min-w-0 break-words">เพิ่ม {added.fullName} เข้ารายชื่อแล้ว</strong>
+          <span className="text-sm">ข้อมูลที่ยังขาดเพิ่มได้จากหน้าบุคคล</span>
+          <Link to={`/person#${added.handle}`} className={smallLinkClass}>
+            เปิดหน้าบุคคล
+          </Link>
+        </SavedNotice>
+      )}
       <RereadPage
         query={list}
         title="โหลดรายชื่อของเหตุการณ์ไม่สำเร็จ"
@@ -196,13 +214,23 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
               {read.overview?.units.some(({ statusCounts }) => totalOf(statusCounts) > 0) && (
                 <EventOverview overview={read.overview} readAt={read.loadedAt} listOf={listOf} />
               )}
-              <h2
-                ref={heading}
-                tabIndex={-1}
-                className={`w-fit scroll-mt-4 pt-1 text-title font-bold ${focusRing}`}
-              >
-                รายชื่อ
-              </h2>
+              <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 pt-1">
+                <h2
+                  ref={heading}
+                  tabIndex={-1}
+                  className={`w-fit scroll-mt-4 text-title font-bold ${focusRing}`}
+                >
+                  รายชื่อ
+                </h2>
+                {read.mayEnrolInEmergency && (
+                  <Link
+                    to={addPersonPath(eventId)}
+                    className={`${secondaryButtonClass} inline-flex items-center justify-center hover:bg-soft max-sm:w-full`}
+                  >
+                    เพิ่มคนที่พบ
+                  </Link>
+                )}
+              </div>
               {(everyone > 0 || isFiltered(query)) && (
                 <EventFilters
                   query={query}

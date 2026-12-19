@@ -11,9 +11,16 @@ import {
   type EventListQuery,
   type FloodArea,
 } from '@shared/schemas/flood-event';
+import type { RegisterInEmergency } from '@shared/schemas/person';
 import { queryOptions } from '@tanstack/react-query';
 import type { InferResponseType } from 'hono/client';
-import { evacuationStatusClient, floodEventListClient, floodEventsClient, okBody } from '@/lib/api';
+import {
+  evacuationStatusClient,
+  floodEnrollmentClient,
+  floodEventListClient,
+  floodEventsClient,
+  okBody,
+} from '@/lib/api';
 
 export type FloodEvents = InferResponseType<typeof floodEventsClient.index.$get, 200>;
 export type FloodEvent = FloodEvents['open'][number];
@@ -26,6 +33,8 @@ export class FloodError extends Error {
     readonly overlapping: readonly string[] = [],
     /** The newer Evacuation Status, when the one an update was made on has changed. */
     readonly newerStatus?: EvacuationStatusView,
+    /** The answer's details as they came, read through `failureDetails`. */
+    readonly details?: unknown,
   ) {
     super(code ?? 'UNKNOWN');
   }
@@ -38,6 +47,7 @@ function floodError(code: string | undefined, details?: unknown) {
     code,
     overlap.success ? overlap.data.events : [],
     changed.success ? changed.data.current : undefined,
+    details,
   );
 }
 
@@ -108,6 +118,21 @@ export const eventListQueryOptions = (eventId: string, query: EventListQuery) =>
     }),
   });
 
+export type EnrollmentForm = InferResponseType<
+  (typeof floodEnrollmentClient)[':eventId']['enrollment-form']['$get'],
+  200
+>;
+/** The event someone is added to, and what a new Person's form needs to know of it. */
+export const enrollmentFormQueryOptions = (eventId: string) =>
+  queryOptions({
+    queryKey: [FLOOD_MODULE.moduleId, 'enrollment-form', eventId] as const,
+    queryFn: async () =>
+      okBody(
+        await floodEnrollmentClient[':eventId']['enrollment-form'].$get({ param: { eventId } }),
+        floodError,
+      ),
+  });
+
 /** The answer to a saved status: how the person stands now, and whether by this record. */
 export type RecordedStatus = InferResponseType<
   (typeof evacuationStatusClient)[':eventId']['evacuation-status']['$post'],
@@ -117,11 +142,42 @@ export type RecordedStatus = InferResponseType<
 /** A save with no answer after this long is told as one, rather than waited for in a dead spot. */
 const SAVE_TIMEOUT_MS = 20_000;
 
+const saveInit = () => ({ init: { signal: AbortSignal.timeout(SAVE_TIMEOUT_MS) } });
+
+/** Adds a Person already in the registry to the event's list, by their handle (#34). */
+export const enrolInEmergency = async (eventId: string, person: string) =>
+  okBody(
+    await floodEnrollmentClient[':eventId']['emergency-enrollments'].$post(
+      { param: { eventId }, json: { person } },
+      saveInit(),
+    ),
+    floodError,
+  );
+
+/** Registers a Person found during the event and adds them to its list, both or neither. */
+export const registerAndEnrol = async (eventId: string, registration: RegisterInEmergency) =>
+  okBody(
+    await floodEnrollmentClient[':eventId']['found-people'].$post(
+      { param: { eventId }, json: registration },
+      saveInit(),
+    ),
+    floodError,
+  );
+
+/** Whom the list was last added to, for it to say so once. */
+export interface AddedPerson {
+  handle: string;
+  fullName: string;
+}
+/** Held in memory only: a name is never kept in the browser's history. */
+export const addedPersonKey = (eventId: string) =>
+  [FLOOD_MODULE.moduleId, 'added-person', eventId] as const;
+
 export const recordEvacuationStatus = async (eventId: string, update: RecordEvacuationStatus) =>
   okBody(
     await evacuationStatusClient[':eventId']['evacuation-status'].$post(
       { param: { eventId }, json: update },
-      { init: { signal: AbortSignal.timeout(SAVE_TIMEOUT_MS) } },
+      saveInit(),
     ),
     floodError,
   );

@@ -3,7 +3,7 @@ import { choiceOutline } from './choice-style';
 
 /**
  * A radio group as DESIGN.md's options: 44px targets on a phone, label and radio
- * one target. The checked option takes the registry cover colour as its outline;
+ * one target. The checked option takes the cover colour of the page's Module as its outline;
  * no registry wash is approved yet (#106), so it borrows none.
  */
 export function Choice<T extends string>({
@@ -47,7 +47,7 @@ export function Choice<T extends string>({
               value={option.value}
               checked={value === option.value}
               onChange={() => onChange(option.value)}
-              className="size-4 accent-registry"
+              className="size-4 accent-module"
             />
             {option.hint ? (
               <span className="py-2">

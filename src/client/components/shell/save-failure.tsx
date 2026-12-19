@@ -4,12 +4,13 @@ import { FailureMessage } from './failure-message';
 /** The three lines of each outcome: what happened, why, and what to do now. */
 function linesOf(
   outcome: SaveOutcome,
-  whenNotSaved: string,
+  doing: string,
+  whenNotSaved: string | null,
   whenUnsure: string,
-): readonly [string, string, string] {
+): readonly [string, ...string[]] {
   return outcome.saved === 'no'
-    ? ['ยังไม่ได้บันทึก', outcome.reason, whenNotSaved]
-    : ['ยังไม่แน่ใจว่าบันทึกแล้ว', 'ไม่ได้รับคำตอบจากระบบ', whenUnsure];
+    ? [`ยังไม่ได้${doing}`, outcome.reason, ...(whenNotSaved ? [whenNotSaved] : [])]
+    : [`ยังไม่แน่ใจว่า${doing}แล้ว`, 'ไม่ได้รับคำตอบจากระบบ', whenUnsure];
 }
 
 /**
@@ -20,14 +21,17 @@ function linesOf(
  */
 export function SaveFailure({
   takesFocus,
+  doing = 'บันทึก',
   whenNotSaved = 'ข้อมูลที่กรอกยังอยู่ แก้ไขแล้วบันทึกอีกครั้งได้',
   whenUnsure = 'ตรวจในรายการก่อนบันทึกอีกครั้ง',
   ...from
 }: ({ reason: string } | { failure: unknown; reasons: RefusalReasons }) & {
   /** False only where the form already puts the keyboard on the one field to correct. */
   takesFocus?: boolean;
-  /** What to do when nothing was saved, where what was entered is gone with its form. */
-  whenNotSaved?: string;
+  /** What the button pressed does, in its own word, where that is not to save a form. */
+  doing?: string;
+  /** What to do when nothing was saved, where nothing entered is still there; null for nothing. */
+  whenNotSaved?: string | null;
   /** What to do when it may have been saved, where that is not to look before saving again. */
   whenUnsure?: string;
 }) {
@@ -35,6 +39,6 @@ export function SaveFailure({
     'reason' in from
       ? { saved: 'no', reason: from.reason }
       : saveOutcomeOf(from.failure, from.reasons);
-  const [what, ...details] = linesOf(outcome, whenNotSaved, whenUnsure);
+  const [what, ...details] = linesOf(outcome, doing, whenNotSaved, whenUnsure);
   return <FailureMessage tone="critical" what={what} details={details} takesFocus={takesFocus} />;
 }
