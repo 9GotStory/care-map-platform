@@ -9,10 +9,17 @@ import { eventListRoutes } from './event-list/event-list-routes';
 import { openFloodEvents } from './event-list/open-events';
 import { eventRoutes } from './events/event-routes';
 import { FLOOD_PERMISSIONS } from './permissions';
+import { DECLARED_PRIORITY_CRITERIA, type PriorityCriteria } from './priority/criteria';
+import { priorityOverrideRoutes } from './priority/override-routes';
 
-/** The Flood Feature Module (Spec #2): Flood Events, declared and listed (#27), each one's list (#28), how
- * far each Person's evacuation has come (#29), and who is added during one (#34). */
-export const floodModule: BackendModuleManifest = {
+/**
+ * The Flood Feature Module (Spec #2): Flood Events, declared and listed (#27), each one's list (#28), how
+ * far each Person's evacuation has come (#29), who is added during one (#34), and the Evacuation
+ * Priority the list is ordered by, with its overrides (#31), under the criteria it is given.
+ */
+export const createFloodModule = (
+  priorityCriteria: readonly PriorityCriteria[] = DECLARED_PRIORITY_CRITERIA,
+): BackendModuleManifest => ({
   ...FLOOD_MODULE,
   dependencies: [REGISTRY_MODULE.moduleId],
   publicContracts: [],
@@ -25,13 +32,15 @@ export const floodModule: BackendModuleManifest = {
       'flood_enrollment',
       'flood_evacuation_location',
       'flood_evacuation_status',
+      'flood_priority_override',
     ],
   },
   routes: new Hono<AppEnv>()
     .route(FLOOD_EVENTS_PATH, eventRoutes)
-    .route(FLOOD_EVENTS_PATH, eventListRoutes)
+    .route(FLOOD_EVENTS_PATH, eventListRoutes(priorityCriteria))
     .route(FLOOD_EVENTS_PATH, evacuationStatusRoutes)
-    .route(FLOOD_EVENTS_PATH, enrollmentRoutes),
+    .route(FLOOD_EVENTS_PATH, enrollmentRoutes)
+    .route(FLOOD_EVENTS_PATH, priorityOverrideRoutes(priorityCriteria)),
   permissions: FLOOD_PERMISSIONS,
   eventSubscriptions: [],
   // DEC-008: a confirmed death and Data Disposition are handled with #38, once #21 delivers them.
@@ -49,7 +58,7 @@ export const floodModule: BackendModuleManifest = {
       'พิกัดบ้าน',
       'การพึ่งพาอุปกรณ์ทางการแพทย์',
       'กลุ่มเปราะบาง',
-      // Person summary carries it, though no Flood response does.
+      // The Evacuation Priority is worked out from it (#31), though no Flood response carries it.
       'ระดับภาวะพึ่งพิง',
       'ชื่อและอายุ',
       'สถานะทะเบียนและสถานะการมีชีวิต',
@@ -61,4 +70,6 @@ export const floodModule: BackendModuleManifest = {
     recipients: ['เจ้าหน้าที่ตามสิทธิ์ของตน', 'ผู้ช่วยเหลือภายนอก ผ่านการส่งออกเพื่อส่งต่อภารกิจเท่านั้น'],
     retention: { pending: 'OI-12' },
   },
-};
+});
+
+export const floodModule = createFloodModule();

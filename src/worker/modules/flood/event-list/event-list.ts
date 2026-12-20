@@ -13,7 +13,8 @@ import {
 } from '../../registry/public-contract';
 import { isFloodEligible } from '../enrollment/enrollment-criteria';
 import { emergencyEnrolledIn, enrolledAmong } from '../enrollment/enrollment-repository';
-import type { EvacuationStatus } from '@shared/schemas/evacuation-status';
+import { EVACUATION_STATUSES, type EvacuationStatus } from '@shared/schemas/evacuation-status';
+import type { EventListSort } from '@shared/schemas/flood-event';
 import {
   recordsByPerson,
   statusBy,
@@ -22,6 +23,12 @@ import {
 import { statusRecordsOf } from '../evacuation-status/status-repository';
 import { statusesFrom } from '../evacuation-status/status-view';
 import { personsInArea } from '../events/area-persons';
+import type { PriorityCriteria } from '../priority/criteria';
+import { byPriority } from '../priority/evacuation-priority';
+import { overridesInForce, type OverrideInForce } from '../priority/override-repository';
+import { overrideViewsOf } from '../priority/override-view';
+import { prioritiesOf } from '../priority/priorities';
+import type { CalculatedPriority } from '@shared/schemas/evacuation-priority';
 
 /** A Person on the list, with the facts that put them there. */
 export interface ListMember {
@@ -40,6 +47,10 @@ export interface StandingMember extends ListMember {
   /** Every one of theirs in the event. */
   records: readonly StatusRecord[];
   status: EvacuationStatus;
+  /** Worked out under the criteria in force as the list is read, never stored as typed (BEH-040). */
+  priority: CalculatedPriority;
+  /** The Priority Override in force in this event, which leaves the calculated value as it is. */
+  override: OverrideInForce | undefined;
 }
 
 /** The event a list belongs to: its ID, and the villages of its area as it stands. */
@@ -139,9 +150,10 @@ export interface EventMembers {
 }
 
 /**
- * By village, then by house number as people count them. This is an order to find people in,
- * never one of urgency: that waits for the Evacuation Priority criteria (OI-25, #31; Product
- * Owner, 2026-12-15).
+ * By village, then by house number as people count them: an order to find people in, never one
+ * of urgency. It is the list's order while no Evacuation Priority criteria are in force, until the
+ * health officer supplies one (OI-25; Product Owner, 2026-12-15 and 2026-12-19), and the order
+ * within each priority under criteria.
  */
 const houseNumbers = new Intl.Collator('th', { numeric: true });
 const byPlace = (a: ListMember, b: ListMember) =>
@@ -157,6 +169,7 @@ const byPlace = (a: ListMember, b: ListMember) =>
 export async function membersOf(
   reader: ListReader,
   { eventId, villageCodes }: ListedEvent,
+  criteria: PriorityCriteria | undefined,
 ): Promise<EventMembers> {
   const { db, registry, context } = reader;
   const emergency = new Set(await emergencyEnrolledIn(db, eventId));
@@ -184,23 +197,25 @@ export async function membersOf(
   for (const batch of batchesOf([...notYetMet])) {
     await add(await dwellingsByEnrollment(reader, villageCodes, batch));
   }
-  const recordsOf = recordsByPerson(
-    await statusRecordsOf(
-      db,
-      eventId,
-      members.map(({ personId }) => personId),
-    ),
-  );
-  return {
-    members: members.sort(byPlace).flatMap((member) => {
-      const responsibleUnit = unitOf.get(member.personId);
-      // Someone who left the reader's reach between two reads is left out whole.
-      if (!responsibleUnit) return [];
-      const records = recordsOf(member.personId);
-      return [{ ...member, responsibleUnit, records, status: statusBy(records) }];
-    }),
-    homes,
-  };
+  const personIds = members.map(({ personId }) => personId);
+  const [statusRecords, priorities, overrides] = await Promise.all([
+    statusRecordsOf(db, eventId, personIds),
+    prioritiesOf(reader, personIds, criteria),
+    overridesInForce(db, eventId, personIds),
+  ]);
+  const recordsOf = recordsByPerson(statusRecords);
+  const standing: StandingMember[] = members.sort(byPlace).flatMap((member) => {
+    const responsibleUnit = unitOf.get(member.personId);
+    const priority = priorities.get(member.personId);
+    // Someone who left the reader's reach between two reads is left out whole.
+    if (!responsibleUnit || !priority) return [];
+    const records = recordsOf(member.personId);
+    const status = statusBy(records);
+    const override = overrides.get(member.personId);
+    return [{ ...member, responsibleUnit, records, status, priority, override }];
+  });
+  // Without criteria the list stays an order to find people in, never one of urgency (OI-25).
+  return { members: criteria ? standing.sort(byPriority(criteria)) : standing, homes };
 }
 
 /** What it takes to say whether a Person is on the event's list, and whose they are. */
@@ -266,7 +281,7 @@ export async function holdsAnyone(
 export async function rowsOf(reader: ListReader, members: readonly StandingMember[]) {
   const { registry, context } = reader;
   const batch = { personIds: members.map(({ personId }) => personId) };
-  const [summaries, locations, contacts, reviews, statusOf] = await Promise.all([
+  const [summaries, locations, contacts, reviews, statusOf, overrides] = await Promise.all([
     registry.personSummaries(context, batch).then(byPerson),
     registry.dwellingLocations(context, batch).then(byPerson),
     registry.careNetworkContact(context, batch).then(byPerson),
@@ -275,43 +290,79 @@ export async function rowsOf(reader: ListReader, members: readonly StandingMembe
       reader,
       members.flatMap(({ records }) => records),
     ),
+    overrideViewsOf(
+      reader,
+      members.flatMap(({ override }) => (override ? [override] : [])),
+    ),
   ]);
-  return members.flatMap(({ personId, dwelling, eligible, enrollment, responsibleUnit }) => {
-    const summary = summaries.get(personId);
-    const location = locations.get(personId)?.location;
-    const contact = contacts.get(personId);
-    // Someone who left the reader's reach between two reads is left out whole, never half shown.
-    if (!summary || !location || !contact) return [];
-    return [
-      {
-        personId,
-        fullName: summary.fullName,
-        age: summary.age,
-        houseNumber: dwelling.houseNumber,
-        // Of the Dwelling that put them on the list, which a summary may have none of.
-        village: {
-          code: dwelling.villageCode,
-          villageNumber: dwelling.villageNumber,
-          name: dwelling.villageName,
+  return members.flatMap(
+    ({ personId, dwelling, eligible, enrollment, responsibleUnit, priority }) => {
+      const summary = summaries.get(personId);
+      const location = locations.get(personId)?.location;
+      const contact = contacts.get(personId);
+      // Someone who left the reader's reach between two reads is left out whole, never half shown.
+      if (!summary || !location || !contact) return [];
+      return [
+        {
+          personId,
+          fullName: summary.fullName,
+          age: summary.age,
+          houseNumber: dwelling.houseNumber,
+          // Of the Dwelling that put them on the list, which a summary may have none of.
+          village: {
+            code: dwelling.villageCode,
+            villageNumber: dwelling.villageNumber,
+            name: dwelling.villageName,
+          },
+          subdistrictName: dwelling.subdistrictName,
+          location,
+          responsibleUnit,
+          medicalDeviceDependency: summary.medicalDeviceDependency,
+          caregiver: caregiverContactOf(contact),
+          // Three separate facts, never folded into one (Spec #2, Eligibility and enrollment).
+          eligible,
+          enrollment,
+          // No Flood Exposure Assessment can be recorded yet (#39), so no Dwelling is assessed.
+          dwellingAssessment: 'not_assessed' as const,
+          // As calculated, never altered; an override stands beside it (ADR-0023, story 57).
+          priority,
+          priorityOverride: overrides.get(personId) ?? null,
+          // No Evacuation Plan can be recorded yet (#40). Once one can, its place comes chosen in an update.
+          plannedEvacuationLocation: null as { locationId: string } | null,
+          evacuationStatus: statusOf(personId),
+          // What about them waits for the office to review: flagged, never hiding anyone (#55).
+          dataQualityReviews: (reviews.get(personId)?.items ?? []).map(itemTypeKey),
         },
-        subdistrictName: dwelling.subdistrictName,
-        location,
-        responsibleUnit,
-        medicalDeviceDependency: summary.medicalDeviceDependency,
-        caregiver: caregiverContactOf(contact),
-        // Three separate facts, never folded into one (Spec #2, Eligibility and enrollment).
-        eligible,
-        enrollment,
-        // No Flood Exposure Assessment can be recorded yet (#39), so no Dwelling is assessed.
-        dwellingAssessment: 'not_assessed' as const,
-        // No Evacuation Priority criteria exist yet (#31, OI-25): never shown as low.
-        priority: { state: 'not_calculable' as const, reasons: ['no_criteria' as const] },
-        // No Evacuation Plan can be recorded yet (#40). Once one can, its place comes chosen in an update.
-        plannedEvacuationLocation: null as { locationId: string } | null,
-        evacuationStatus: statusOf(personId),
-        // What about them waits for the office to review: flagged, never hiding anyone (#55).
-        dataQualityReviews: (reviews.get(personId)?.items ?? []).map(itemTypeKey),
-      },
-    ];
-  });
+      ];
+    },
+  );
+}
+
+const names = new Intl.Collator('th');
+
+/**
+ * These members sorted by another column than the order they come in, which breaks every tie,
+ * so each keeps their order number (story 29). Statuses go as they are always counted.
+ */
+export async function sortedBy(
+  { registry, context }: ListReader,
+  members: readonly StandingMember[],
+  sort: EventListSort,
+): Promise<StandingMember[]> {
+  const ordered = [...members];
+  if (sort === 'status') {
+    const rankOf = ({ status }: StandingMember) => EVACUATION_STATUSES.indexOf(status);
+    return ordered.sort((a, b) => rankOf(a) - rankOf(b));
+  }
+  if (sort === 'name') {
+    const fullNames = new Map<string, string>();
+    for (const personIds of batchesOf(members.map(({ personId }) => personId))) {
+      for (const { personId, fullName } of await registry.personSummaries(context, { personIds })) {
+        fullNames.set(personId, fullName);
+      }
+    }
+    const nameOf = ({ personId }: StandingMember) => fullNames.get(personId) ?? '';
+    return ordered.sort((a, b) => names.compare(nameOf(a), nameOf(b)));
+  }
+  return ordered;
 }

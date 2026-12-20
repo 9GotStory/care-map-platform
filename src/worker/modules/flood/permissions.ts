@@ -20,6 +20,7 @@ export const FLOOD_ACTIONS = {
   recordStatus: 'evacuation-status.record',
   enrolInEmergency: 'emergency-enrollment.record',
   declareEvent: 'event.declare',
+  overridePriority: 'priority-override.record',
 } as const;
 
 const VIEWING = [FLOOD_ACTIONS.viewEvents, FLOOD_ACTIONS.viewList];
@@ -30,12 +31,22 @@ const FOLLOWING = [...VIEWING, FLOOD_ACTIONS.recordStatus, FLOOD_ACTIONS.enrolIn
 /** District Health Office Staff's, and only with the Event Coordinator permission set besides (OI-52). */
 const COORDINATING = [FLOOD_ACTIONS.declareEvent];
 
+/**
+ * Its own permission (Spec #2 story 59): District Health Office Staff's, for anyone in the
+ * district ("ปรับโดย สสอ.", DESIGN.md). Provisional until OI-52 names the holder (Product
+ * Owner, 2026-12-19, #31).
+ */
+const OVERRIDING = [FLOOD_ACTIONS.overridePriority];
+
+/** How a withdrawal of an override is recorded in the Audit Log: it needs the same permission. */
+export const WITHDRAW_OVERRIDE_AUDIT_ACTION = 'priority-override.withdraw';
+
 export const FLOOD_PERMISSIONS: ModulePermissions = {
   namespace: 'flood',
-  actions: [...FOLLOWING, ...COORDINATING],
+  actions: [...FOLLOWING, ...COORDINATING, ...OVERRIDING],
   roleGrants: {
     service_unit_staff: FOLLOWING,
-    district_health_office_staff: [...FOLLOWING, ...COORDINATING],
+    district_health_office_staff: [...FOLLOWING, ...COORDINATING, ...OVERRIDING],
   },
 };
 
@@ -59,3 +70,8 @@ export function decideEmergencyEnrollment(
     { permissions: FLOOD_PERMISSIONS, action: FLOOD_ACTIONS.enrolInEmergency, fields },
   );
 }
+
+/** Whether this account may override an Evacuation Priority: its own permission (story 59). */
+export const mayOverridePriority = ({ roles }: SignedInAccount): boolean =>
+  authorize({ roles }, { permissions: FLOOD_PERMISSIONS, action: FLOOD_ACTIONS.overridePriority })
+    .allowed;

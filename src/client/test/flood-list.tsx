@@ -47,7 +47,9 @@ export const RECORDED = {
   enrollment: 'not_enrolled',
   dwellingAssessment: 'not_assessed',
   dataQualityReviews: [],
-  priority: { state: 'not_calculable', reasons: ['no_criteria'] },
+  orderNumber: null,
+  priority: { state: 'not_calculable', reasons: ['no_criteria'], criteriaVersion: null },
+  priorityOverride: null,
   plannedEvacuationLocation: null,
   evacuationStatus: { status: 'not_contacted', version: 0, recorded: null },
 };
@@ -87,6 +89,9 @@ export const listing = (over: { total?: number } & Record<string, unknown> = {})
   unassignedNotListed: null,
   devicesNotRecorded: 0,
   overview: null,
+  // No criteria are in force unless a test says otherwise: the list is not ordered by urgency.
+  priorityCriteria: null,
+  mayOverridePriority: false,
   evacuationLocations: [
     {
       locationId: 'el-temple',

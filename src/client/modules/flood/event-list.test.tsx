@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -70,6 +70,54 @@ describe("a Flood Event's page", () => {
     expect(priority).toHaveTextContent(/ยังคำนวณไม่ได้\s*ยังไม่มีเกณฑ์/);
     expect(priority).not.toHaveTextContent(/ต่ำ|กลาง|สูง/);
     expect(screen.getByText(/ยังไม่ได้เรียงตามความเร่งด่วน/)).toBeVisible();
+  });
+
+  it('names a calculated priority by its word, and each fact a priority waits for', async () => {
+    const calculated = {
+      ...RECORDED,
+      priority: { state: 'calculated', level: 'high', criteriaVersion: 'synthetic-1' },
+    };
+    const waiting = {
+      ...BARE,
+      priority: {
+        state: 'not_calculable',
+        reasons: ['devices_not_recorded', 'adl_not_assessed', 'caregiver_not_recorded'],
+        criteriaVersion: 'synthetic-1',
+      },
+    };
+    serve(DHO, answerWith({ people: [calculated, waiting] }));
+    renderAt();
+
+    const high = await cellOf(RECORDED.fullName, 'ความสำคัญ');
+    expect(high).toHaveTextContent('สูง');
+    expect(high).not.toHaveTextContent('ยังคำนวณไม่ได้');
+    expect(await cellOf(BARE.fullName, 'ความสำคัญ')).toHaveTextContent(
+      /ยังคำนวณไม่ได้\s*อุปกรณ์ยังไม่บันทึก\s*ยังไม่ประเมิน ADL\s*ผู้ดูแลยังไม่บันทึก/,
+    );
+  });
+
+  it('says the order is by priority, and provisional while the criteria are not approved', async () => {
+    const criteria = {
+      version: 'synthetic-1',
+      inputs: ['devices'],
+      statement: 'เกณฑ์สมมติ',
+    };
+    serve(UNIT, answerWith({ priorityCriteria: { ...criteria, approval: 'provisional' } }));
+    renderAt();
+
+    expect(await screen.findByText('เรียงตามความสำคัญ (ลำดับชั่วคราว: เกณฑ์ยังรออนุมัติ)')).toBeVisible();
+    expect(screen.queryByText(/ยังไม่ได้เรียงตามความเร่งด่วน/)).toBeNull();
+    cleanup();
+
+    serve(
+      UNIT,
+      answerWith({
+        priorityCriteria: { ...criteria, approval: 'approved', approvedOn: '2026-12-18' },
+      }),
+    );
+    renderAt();
+    expect(await screen.findByText('เรียงตามความสำคัญ')).toBeVisible();
+    expect(screen.queryByText(/ลำดับชั่วคราว/)).toBeNull();
   });
 
   it('names each thing that is not recorded, and keeps the person on the list', async () => {

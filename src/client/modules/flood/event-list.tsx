@@ -345,9 +345,19 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
   );
 }
 
+/** The order the list is in: by priority under criteria, provisional until they are approved (story 54). */
+function orderStatement(criteria: EventListPage['priorityCriteria']) {
+  if (criteria === null) {
+    return 'เรียงตามหมู่บ้านและบ้านเลขที่ ยังไม่ได้เรียงตามความเร่งด่วน เพราะยังไม่มีเกณฑ์';
+  }
+  return criteria.approval === 'approved'
+    ? 'เรียงตามความสำคัญ'
+    : 'เรียงตามความสำคัญ (ลำดับชั่วคราว: เกณฑ์ยังรออนุมัติ)';
+}
+
 /** How many it holds, in what order, and how current it is. */
 function AboutList({
-  read: { total, page, loadedAt },
+  read: { total, page, loadedAt, priorityCriteria },
   shown,
   filtered,
   reading,
@@ -368,9 +378,7 @@ function AboutList({
             <p className="font-semibold tabular-nums">
               {filtered ? 'ตรงกับตัวกรอง' : 'ทั้งหมด'} {countFormat.format(total)} คน
             </p>
-            <p className="text-sm text-pretty text-mute">
-              เรียงตามหมู่บ้านและบ้านเลขที่ ยังไม่ได้เรียงตามความเร่งด่วน เพราะยังไม่มีเกณฑ์
-            </p>
+            <p className="text-sm text-pretty text-mute">{orderStatement(priorityCriteria)}</p>
           </>
         )}
       </div>

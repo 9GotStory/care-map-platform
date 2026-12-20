@@ -11,9 +11,8 @@ import { requirePermission } from '../../../platform/authorization/require-permi
 import { errorBody, type AppEnv } from '../../../platform/http/app-env';
 import { checkedBody, refuse, type Refusal } from '../../../platform/http/refusal';
 import { ChangeRefusedError, commitChange } from '../../../platform/transactions';
-import { registryContractOf } from '../../registry/public-contract';
-import { LIST_FIELDS, PERSON_NOT_FOUND, standingOnList } from '../event-list/event-list';
-import { EVENT_NOT_FOUND, findFloodEvent } from '../events/event-repository';
+import { LIST_FIELDS } from '../event-list/event-list';
+import { personOnOpenList } from '../event-list/person-on-list';
 import { FLOOD_ACTIONS, FLOOD_PERMISSIONS } from '../permissions';
 import { toTheMinute } from '../to-the-minute';
 import { currentOf, isRepeat, type StatusRecord } from './evacuation-status';
@@ -28,13 +27,6 @@ const EVENT_CLOSED = {
   message: 'A closed Flood Event takes no more statuses',
   status: 409,
 } as const satisfies Refusal;
-
-/** They moved, left or died since the list was read, or were never in this event. */
-const PERSON_NOT_ON_LIST: Refusal = {
-  code: 'PERSON_NOT_ON_LIST',
-  message: "This Person is not on the event's list",
-  status: 409,
-};
 
 const EFFECTIVE_IN_FUTURE: Refusal = {
   code: 'EFFECTIVE_IN_FUTURE',
@@ -87,25 +79,14 @@ export const evacuationStatusRoutes = new Hono<AppEnv>().post(
   async (c) => {
     const update = c.req.valid('json');
     const { person, seenVersion } = update;
-    const event = await findFloodEvent(c.env.DB, c.req.param('eventId'));
-    if (!event) return refuse(c, RECORD_STATUS, EVENT_NOT_FOUND);
-    const { eventId } = event;
-    if (event.closedAt !== null) {
-      return refuse(c, RECORD_STATUS, { ...EVENT_CLOSED, target: eventId });
-    }
-    const reader = { db: c.env.DB, registry: registryContractOf(c), context: c.var.authorization };
-    const personId = await c.var.handles.resolve('person', person);
-    if (!personId) return refuse(c, RECORD_STATUS, PERSON_NOT_FOUND);
-    // Read first: whoever is out of reach has no row here, and is never taken for Unassigned.
-    const [responsible] = await reader.registry.responsibleUnits(reader.context, {
-      personIds: [personId],
+    const found = await personOnOpenList(c, RECORD_STATUS, {
+      eventId: c.req.param('eventId'),
+      person,
+      closed: EVENT_CLOSED,
     });
-    if (!responsible) return refuse(c, RECORD_STATUS, { ...PERSON_NOT_FOUND, target: personId });
-    const standing = await standingOnList(reader, event, personId);
-    if (standing !== 'listed') {
-      const refusal = standing === 'not_listed' ? PERSON_NOT_ON_LIST : PERSON_NOT_FOUND;
-      return refuse(c, RECORD_STATUS, { ...refusal, target: personId });
-    }
+    if (found instanceof Response) return found;
+    const { event, personId, responsibleUnit, reader } = found;
+    const { eventId } = event;
     const recorded = statusAndDetails(update);
     const { evacuationLocationId } = recorded;
     if (
@@ -132,7 +113,7 @@ export const evacuationStatusRoutes = new Hono<AppEnv>().post(
       effectiveAt: new Date(effectiveAt).toISOString(),
       enteredAt: new Date(now).toISOString(),
       enteredBy: c.var.account.userId,
-      serviceUnitId: recordingUnit(c.var.account, responsible.responsibleUnit),
+      serviceUnitId: recordingUnit(c.var.account, responsibleUnit),
     };
     const currentStatus = async (): Promise<StatusChangedDetails> => ({
       current: (await statusesOf(reader, eventId, [personId]))(personId),

@@ -20,6 +20,6 @@ SUBDISTRICT_BOUNDARIES='{"990101":[[[[0,0],[0.1,0],[0.1,0.1],[0,0.1],[0,0]]]],"9
 # What the mock air-quality provider plays (#41), local runs only: current (when unset),
 # old, partial, absent, invalid, future, zero, repeated, rising, falling or failure.
 # AIR_QUALITY_MOCK_SCRIPT=failure
-# Criteria marked synthetic (#43, #44), for local runs and staging; production refuses them. With
+# Criteria marked synthetic (#43, #44, #31), for local runs and staging; production refuses them. With
 # them on and the mock set to rising, a PM2.5 Episode is proposed from 10:00 Thai time.
 # SYNTHETIC_CRITERIA=on
