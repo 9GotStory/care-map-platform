@@ -1,4 +1,8 @@
-import { eventListQuerySchema, type EventListQuery } from '@shared/schemas/flood-event';
+import {
+  eventListQuerySchema,
+  type EventListQuery,
+  type EventListSort,
+} from '@shared/schemas/flood-event';
 import { useSearchParams } from 'react-router';
 import { askedIn, choosing } from '@/lib/list-address';
 import { usePageInAddress } from '@/lib/use-page-in-address';
@@ -39,6 +43,9 @@ export function useEventListAddress() {
     /** Keeps the list to this besides what it is kept to already, from the first page. */
     choose,
     clear: () => choose(Object.fromEntries(FILTERS.map((filter) => [filter, '']))),
+    /** Sorts it by another column, from the first page; by its own order, the address says nothing. */
+    sortBy: (sort: EventListSort) =>
+      setSearch(choosing(search, { sort: sort === 'order' ? '' : sort }), { replace: true }),
     /** The address of the list kept to this and nothing else. */
     only: (choice: EventListChoice): ListLink['to'] => ({
       search: choosing(new URLSearchParams(), choice).toString(),

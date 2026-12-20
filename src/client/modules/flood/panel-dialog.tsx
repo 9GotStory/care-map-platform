@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { secondaryButtonClass } from '@/components/shell/form-controls';
 
 /**
  * Where the update panel opens: a sheet from the bottom on a phone, a centred panel on a
@@ -44,3 +45,24 @@ export function PanelDialog({
     </dialog>
   );
 }
+
+/** The panel's buttons, always in reach: on a short phone the fields scroll behind them. */
+export const PanelActions = ({ children }: { children: ReactNode }) => (
+  <div className="sticky bottom-0 -mx-4 mt-4 flex flex-wrap items-center gap-2 border-t border-rule bg-card px-4 pt-3 pb-4 max-sm:pb-[22px]">
+    {children}
+  </div>
+);
+
+/** Closes the panel, unless a save is under way; it stays focusable meanwhile (#26). */
+export const PanelCancel = ({ held, onClose }: { held: boolean; onClose: () => void }) => (
+  <button
+    type="button"
+    aria-disabled={held}
+    onClick={() => {
+      if (!held) onClose();
+    }}
+    className={`${secondaryButtonClass} h-[46px] flex-1 sm:h-[46px] aria-disabled:cursor-not-allowed aria-disabled:border-rule aria-disabled:text-faint aria-disabled:hover:bg-card`}
+  >
+    ยกเลิก
+  </button>
+);

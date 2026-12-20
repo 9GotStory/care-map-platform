@@ -460,6 +460,13 @@ It looks like neither a reading, which is a figure with violet data-quality tags
 ### Priority Mark
 Priority is three ascending bars (7, 11 and 15px tall, 4px wide, 2px apart) followed by the Thai word. High fills all three bars and the word in Critical Red; mid fills two bars in ink with an ink word; low fills one bar in Pencil Grey with a Pencil Grey word at 600. Unfilled bars are Empty Bar. A district override shows as a 13px Pencil Grey line beneath ("ปรับโดย สสอ."). When priority cannot be calculated, no bars are drawn at all: the cell shows a data-quality tag ("ยังคำนวณไม่ได้") and the reason with a dotted underline. It never falls back to low.
 
+**Priority Override (approved by the Product Owner, 2026-12-20; 9GotStory/care-map#31).**
+- **In the cell:** with an override in force, the bars and the word show the level in force, which is the level the list is ordered by. The 13px Pencil Grey line beneath names who made it and keeps the calculated value: "ปรับโดย สสอ.สอง · คำนวณได้ กลาง", or "คำนวณได้: ยังคำนวณไม่ได้".
+- **The control:** only someone who holds the permission sees it, and only while criteria are in force. It is a small "ปรับ…" button under the mark, at least 44px tall on a phone. It opens a panel like the Update Panel: a centred dialog on desktop and a bottom sheet on a phone.
+- **The panel:** a Title (ปรับความสำคัญ), the line naming the person (order · name · village), then the override in force with its reason, time and maker, if there is one. Next come the calculated value with its criteria version, the three levels as 46px option rows each with its Priority Mark, a required reason (up to 200 characters), and then ยกเลิก and บันทึก.
+- **Withdrawing:** with an override in force, "ถอนการปรับ…" stands apart after a separator. It is an Irreversible action, ink-outlined. It turns the panel to a required reason and a "ถอนการปรับ" button. Once the override is withdrawn, the calculated value stands alone.
+- **Sorting:** on a desktop, the ลำดับ, ชื่อ and สถานะ headings sort the list. ความสำคัญ is not a sort of its own, because ลำดับ is already the priority order. The line above the table names the sort and leads back to the default order. Every person keeps their order number under any sort. The order-pin column is there only while criteria are in force.
+
 ### Data-Quality Marks
 - **Tag:** 13px/600 Data-Quality Violet text on Violet Wash, 1px violet outline, 4px corners, 20px tall. Used for states such as "ไม่มีหน่วยรับผิดชอบ" and "ไม่มีพิกัด". A flag for a Data Quality Review item still waiting for its decision has the same tag with a dotted outline.
 - **Dotted underline:** a 1.5px dotted violet underline on inline text that names something missing ("ผู้ดูแลยังไม่บันทึก", "จุดอพยพยังไม่บันทึก").

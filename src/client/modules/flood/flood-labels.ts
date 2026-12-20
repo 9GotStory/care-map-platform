@@ -13,6 +13,9 @@ export const PAGE_REFUSAL: Refusals = {
   MODULE_NOT_ACTIVATED: 'โมดูลน้ำท่วมยังไม่ได้เปิดใช้',
 };
 
+/** The order pins' column, there only while the list is ordered by priority (DESIGN.md). */
+export const ORDER_COLUMN = 'ลำดับ';
+
 /** The columns of an event's list in order; on a phone each row is a card, and these name its lines. */
 export const LIST_COLUMNS = {
   person: 'ชื่อและที่อยู่',
@@ -78,5 +81,20 @@ export const STATUS_REFUSAL: RefusalReasons = {
   EFFECTIVE_BEFORE_START: 'เวลาที่กรอกอยู่ก่อนเหตุการณ์เริ่ม',
   VALIDATION_ERROR: 'ข้อมูลที่กรอกไม่ถูกต้อง',
   FORBIDDEN: 'บัญชีนี้ไม่มีสิทธิ์บันทึกสถานะ',
+  MODULE_NOT_ACTIVATED: 'โมดูลน้ำท่วมยังไม่ได้เปิดใช้',
+};
+
+/** Why the server refused an override or its withdrawal, by its code. */
+export const OVERRIDE_REFUSAL: RefusalReasons = {
+  EVENT_NOT_FOUND: 'ไม่พบเหตุการณ์น้ำท่วมนี้',
+  EVENT_CLOSED: 'เหตุการณ์นี้ปิดแล้ว จึงปรับความสำคัญไม่ได้',
+  PERSON_NOT_FOUND: 'ไม่พบคนนี้แล้ว โหลดรายชื่อใหม่',
+  PERSON_NOT_ON_LIST: 'คนนี้ไม่อยู่ในรายชื่อของเหตุการณ์แล้ว',
+  OVERRIDE_CHANGED: 'มีคนปรับความสำคัญของคนนี้พร้อมกัน โหลดรายชื่อใหม่แล้วดูอีกครั้ง',
+  NO_OVERRIDE: 'ไม่มีการปรับที่ใช้อยู่ให้ถอนแล้ว โหลดรายชื่อใหม่',
+  NO_PRIORITY_CRITERIA: 'ยังไม่มีเกณฑ์ที่ใช้อยู่ จึงยังไม่มีระดับให้เลือก',
+  LEVEL_NOT_IN_CRITERIA: 'เกณฑ์ที่ใช้อยู่ไม่มีระดับนี้',
+  VALIDATION_ERROR: 'ข้อมูลที่กรอกไม่ถูกต้อง',
+  FORBIDDEN: 'บัญชีนี้ไม่มีสิทธิ์ปรับความสำคัญ',
   MODULE_NOT_ACTIVATED: 'โมดูลน้ำท่วมยังไม่ได้เปิดใช้',
 };
