@@ -89,6 +89,9 @@ export const listing = (over: { total?: number } & Record<string, unknown> = {})
   unassignedNotListed: null,
   devicesNotRecorded: 0,
   overview: null,
+  // No criteria are in force unless a test says otherwise: the list is not ordered by urgency.
+  priorityCriteria: null,
+  mayOverridePriority: false,
   evacuationLocations: [
     {
       locationId: 'el-temple',

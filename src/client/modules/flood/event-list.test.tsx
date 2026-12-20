@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -94,6 +94,30 @@ describe("a Flood Event's page", () => {
     expect(await cellOf(BARE.fullName, 'ความสำคัญ')).toHaveTextContent(
       /ยังคำนวณไม่ได้\s*อุปกรณ์ยังไม่บันทึก\s*ยังไม่ประเมิน ADL\s*ผู้ดูแลยังไม่บันทึก/,
     );
+  });
+
+  it('says the order is by priority, and provisional while the criteria are not approved', async () => {
+    const criteria = {
+      version: 'synthetic-1',
+      inputs: ['devices'],
+      statement: 'เกณฑ์สมมติ',
+    };
+    serve(UNIT, answerWith({ priorityCriteria: { ...criteria, approval: 'provisional' } }));
+    renderAt();
+
+    expect(await screen.findByText('เรียงตามความสำคัญ (ลำดับชั่วคราว: เกณฑ์ยังรออนุมัติ)')).toBeVisible();
+    expect(screen.queryByText(/ยังไม่ได้เรียงตามความเร่งด่วน/)).toBeNull();
+    cleanup();
+
+    serve(
+      UNIT,
+      answerWith({
+        priorityCriteria: { ...criteria, approval: 'approved', approvedOn: '2026-12-18' },
+      }),
+    );
+    renderAt();
+    expect(await screen.findByText('เรียงตามความสำคัญ')).toBeVisible();
+    expect(screen.queryByText(/ลำดับชั่วคราว/)).toBeNull();
   });
 
   it('names each thing that is not recorded, and keeps the person on the list', async () => {
