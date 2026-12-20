@@ -33,6 +33,7 @@ import type {
   MonitoringRoutes,
   PersonRoutes,
   Pm25EpisodeRoutes,
+  PriorityOverrideRoutes,
   RegistrationOptionsRoutes,
   WatchRoutes,
   WorkQueueRoutes,
@@ -111,6 +112,12 @@ export const floodEventListClient = hc<FloodEventListRoutes>(
 
 /** Recording an Evacuation Status (#29) for someone on a Flood Event's list. */
 export const evacuationStatusClient = hc<EvacuationStatusRoutes>(
+  `/api/modules/${FLOOD_MODULE.moduleId}${FLOOD_EVENTS_PATH}`,
+  { headers: REQUEST_HEADERS },
+);
+
+/** Overriding a Person's Evacuation Priority within a Flood Event, and withdrawing it (#31). */
+export const priorityOverrideClient = hc<PriorityOverrideRoutes>(
   `/api/modules/${FLOOD_MODULE.moduleId}${FLOOD_EVENTS_PATH}`,
   { headers: REQUEST_HEADERS },
 );

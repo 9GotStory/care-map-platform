@@ -6,7 +6,13 @@ import { focusRing, linkClass, secondaryButtonClass } from '@/components/shell/f
 import { LOADING } from '@/components/shell/loading-placeholder';
 import { RereadButton } from '@/components/shell/page-read-state';
 import { pageTitleClass, smallLinkClass } from '@/components/shell/page-style';
-import { ListPages, listBodyClass, PeopleTable } from '@/components/shell/people-list';
+import {
+  ListPages,
+  listBodyClass,
+  PeopleTable,
+  type ListColumn,
+} from '@/components/shell/people-list';
+import { SortHeading } from '@/components/shell/sort-heading';
 import { RereadPage } from '@/components/shell/reread-page';
 import { SavedNotice } from '@/components/shell/saved-notice';
 import { sessionQueryOptions } from '@/features/session/queries';
@@ -16,6 +22,7 @@ import { useDocumentTitle } from '@/lib/use-document-title';
 import { usePageTurn } from '@/lib/use-page-turn';
 import { addPersonPath, FLOOD_SECTION_PATH } from '@shared/modules/flood';
 import type { EvacuationStatusView } from '@shared/schemas/evacuation-status';
+import type { EventListSort } from '@shared/schemas/flood-event';
 import { EventCounts } from './event-counts';
 import {
   isFiltered,
@@ -27,7 +34,7 @@ import {
 import { EventFilters } from './event-filters';
 import { EventListRow } from './event-list-row';
 import { EventOverview } from './event-overview';
-import { LIST_COLUMNS, LIST_REFUSAL } from './flood-labels';
+import { LIST_COLUMNS, LIST_REFUSAL, ORDER_COLUMN } from './flood-labels';
 import {
   addedPersonKey,
   eventListKey,
@@ -42,9 +49,37 @@ import { withStatus } from './recorded-in-list';
 import { savedText } from './status-labels';
 import { savedStatusClass } from './status-style';
 import { UnassignedQueueLink } from './unassigned-queue-link';
+import { OverridePanel } from './override-panel';
 import { UpdatePanel } from './update-panel';
 
-const COLUMNS = Object.values(LIST_COLUMNS).map((label) => ({ label }));
+/** The columns the list can be sorted by, and what each sorts it by. */
+const SORTS: Partial<Record<string, EventListSort>> = {
+  order: 'order',
+  person: 'name',
+  status: 'status',
+};
+
+/**
+ * The list's columns, led by the order pins while it is ordered by priority. Sorting is a
+ * desktop job, one way only: each person keeps their order number (story 29; DESIGN.md).
+ */
+const columnsOf = (
+  ordered: boolean,
+  sort: EventListSort,
+  sortBy: (sort: EventListSort) => void,
+): ListColumn[] =>
+  Object.entries({ ...(ordered ? { order: ORDER_COLUMN } : {}), ...LIST_COLUMNS }).map(
+    ([column, label]) => {
+      const by = SORTS[column];
+      if (by === undefined) return { label };
+      const sorted = by === sort ? 'ascending' : undefined;
+      return {
+        label,
+        sorted,
+        heading: <SortHeading label={label} sorted={sorted} onSort={() => sortBy(by)} />,
+      };
+    },
+  );
 
 const countFormat = new Intl.NumberFormat('th-TH');
 
@@ -75,11 +110,19 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
     session.data?.kind === 'signed-in' &&
     session.data.roles.some((role) => role.role === 'district_health_office_staff');
   const { pathname, search } = useLocation();
-  const { query: asked, setPage, choose, clear, only } = useEventListAddress();
+  const { query: asked, setPage, choose, clear, only, sortBy } = useEventListAddress();
   // A unit has only its own people to list, whatever an address it was given names.
   const query = showsUnit ? asked : { ...asked, unit: undefined, village: undefined };
   const { page } = query;
   const [updating, setUpdating] = useState<ListedPerson>();
+  const [overriding, setOverriding] = useState<ListedPerson>();
+  // What the last override or withdrawal did: said by name, since the list is read anew for it,
+  // and only of the list it was done in: sorted, filtered or turned, that list is gone.
+  const [overriddenIn, setOverriddenIn] = useState<{ text: string; address: string }>();
+  const address = JSON.stringify(asked);
+  if (overriddenIn && overriddenIn.address !== address) setOverriddenIn(undefined);
+  const overridden = overriddenIn?.address === address ? overriddenIn.text : undefined;
+  const overriddenNotice = useRef<HTMLParagraphElement>(null);
   const [saved, setSaved] = useState<SavedStatus>();
   const open = updating !== undefined;
   const list = useQuery({
@@ -116,8 +159,24 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
 
   const openUpdate = (person: ListedPerson) => {
     setSaved(undefined);
+    setOverriddenIn(undefined);
     setUpdating(person);
   };
+  const openOverride = (person: ListedPerson) => {
+    setSaved(undefined);
+    setOverriddenIn(undefined);
+    setOverriding(person);
+  };
+  const onOverridden = (text: string) => {
+    setOverriding(undefined);
+    setOverriddenIn({ text, address });
+    // The order goes by the level in force, so the whole list is read again.
+    void queryClient.invalidateQueries({ queryKey: eventListKey(eventId) });
+  };
+  // The row that opened the panel is read anew: the keyboard goes on from what it did.
+  useEffect(() => {
+    if (overriddenIn) overriddenNotice.current?.focus();
+  }, [overriddenIn]);
   const showStatus = ({ handle }: ListedPerson, current: EvacuationStatusView) => {
     const queryKey = eventListKey(eventId);
     let shown = false;
@@ -193,7 +252,11 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
           const everyone = totalOf(read.statusCounts);
           // The list before stands in while this one is read: its figures and people are not these.
           const ofThisUnit = read.asked.unit === query.unit;
-          const ofThisChoice = sameFilters(read.asked, query);
+          const ofThisChoice = sameFilters(read.asked, query) && read.asked.sort === query.sort;
+          // Numbered only under criteria: until then the order is not one of urgency (DESIGN.md).
+          const ordered = read.priorityCriteria !== null;
+          // A level comes from the criteria in force: with none, there is none to give.
+          const mayOverride = ordered && read.mayOverridePriority;
           return (
             <>
               {(everyone > 0 || !ofThisUnit) && (
@@ -255,6 +318,8 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
                 read={read}
                 shown={ofThisChoice}
                 filtered={isFiltered(query)}
+                sort={query.sort ?? 'order'}
+                byOrder={() => sortBy('order')}
                 reading={list.isFetching}
                 readAgain={() => void list.refetch()}
               />
@@ -269,6 +334,16 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
               >
                 {saved && `${saved.fullName} ${saved.text}`}
               </p>
+              {overridden && (
+                <p
+                  ref={overriddenNotice}
+                  tabIndex={-1}
+                  role="status"
+                  className={`${savedStatusClass} w-fit ${focusRing}`}
+                >
+                  {overridden}
+                </p>
+              )}
               {!ofThisChoice ? (
                 <p>{LOADING}</p>
               ) : read.total === 0 ? (
@@ -285,7 +360,11 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
                 </div>
               ) : (
                 <>
-                  <PeopleTable ref={table} label="รายชื่อคนในเหตุการณ์" columns={COLUMNS}>
+                  <PeopleTable
+                    ref={table}
+                    label="รายชื่อคนในเหตุการณ์"
+                    columns={columnsOf(ordered, query.sort ?? 'order', sortBy)}
+                  >
                     <tbody className={listBodyClass}>
                       {read.people.map((person) => (
                         <EventListRow
@@ -293,9 +372,11 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
                           person={person}
                           saved={saved?.handle === person.handle ? saved.text : undefined}
                           showsUnit={showsUnit}
+                          ordered={ordered}
                           wayBack={{ path: pathname + search, label: 'รายชื่อในเหตุการณ์น้ำท่วม' }}
                           readAt={read.loadedAt}
                           onUpdate={openUpdate}
+                          onOverride={mayOverride ? openOverride : undefined}
                         />
                       ))}
                     </tbody>
@@ -309,6 +390,14 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
                     turnTo={turnTo}
                   />
                 </>
+              )}
+              {overriding && (
+                <OverridePanel
+                  eventId={eventId}
+                  person={overriding}
+                  onSaved={onOverridden}
+                  onClose={() => setOverriding(undefined)}
+                />
               )}
               {updating && (
                 <UpdatePanel
@@ -345,14 +434,31 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
   );
 }
 
-/** The order the list is in: by priority under criteria, provisional until they are approved (story 54). */
-function orderStatement(criteria: EventListPage['priorityCriteria']) {
+const BY_PLACE = 'เรียงตามหมู่บ้านและบ้านเลขที่';
+const AWAITING_APPROVAL = 'เกณฑ์ยังรออนุมัติ';
+const SORTED_BY: Record<Exclude<EventListSort, 'order'>, string> = {
+  name: 'เรียงตามชื่อ',
+  status: 'เรียงตามสถานะการอพยพ',
+};
+
+/**
+ * The order the list is in: by priority under criteria, or by another column asked for; while
+ * the criteria are not approved, the order numbers are said to be provisional (story 54).
+ */
+function orderStatement(criteria: EventListPage['priorityCriteria'], sort: EventListSort) {
   if (criteria === null) {
-    return 'เรียงตามหมู่บ้านและบ้านเลขที่ ยังไม่ได้เรียงตามความเร่งด่วน เพราะยังไม่มีเกณฑ์';
+    return sort === 'order'
+      ? `${BY_PLACE} ยังไม่ได้เรียงตามความเร่งด่วน เพราะยังไม่มีเกณฑ์`
+      : SORTED_BY[sort];
   }
-  return criteria.approval === 'approved'
-    ? 'เรียงตามความสำคัญ'
-    : 'เรียงตามความสำคัญ (ลำดับชั่วคราว: เกณฑ์ยังรออนุมัติ)';
+  const provisional = criteria.approval !== 'approved';
+  if (sort === 'order') {
+    return `เรียงตามความสำคัญ${provisional ? ` (ลำดับชั่วคราว: ${AWAITING_APPROVAL})` : ''}`;
+  }
+  // Sorted by another column, it is the numbers, not this order, that are provisional.
+  return `${SORTED_BY[sort]}${
+    provisional ? ` · เลขลำดับยังเป็นลำดับชั่วคราว (${AWAITING_APPROVAL})` : ''
+  }`;
 }
 
 /** How many it holds, in what order, and how current it is. */
@@ -360,6 +466,8 @@ function AboutList({
   read: { total, page, loadedAt, priorityCriteria },
   shown,
   filtered,
+  sort,
+  byOrder,
   reading,
   readAgain,
 }: {
@@ -367,6 +475,9 @@ function AboutList({
   /** Whether it is the list asked for, and not the one before standing in for it. */
   shown: boolean;
   filtered: boolean;
+  sort: EventListSort;
+  /** Back to the list's own order. */
+  byOrder: () => void;
   reading: boolean;
   readAgain: () => void;
 }) {
@@ -378,7 +489,21 @@ function AboutList({
             <p className="font-semibold tabular-nums">
               {filtered ? 'ตรงกับตัวกรอง' : 'ทั้งหมด'} {countFormat.format(total)} คน
             </p>
-            <p className="text-sm text-pretty text-mute">{orderStatement(priorityCriteria)}</p>
+            <p className="text-sm text-pretty text-mute">
+              <span>{orderStatement(priorityCriteria, sort)}</span>
+              {sort !== 'order' && (
+                <>
+                  {' '}
+                  <button
+                    type="button"
+                    onClick={byOrder}
+                    className={`${linkClass} min-h-11 sm:min-h-0`}
+                  >
+                    {priorityCriteria === null ? 'เรียงตามหมู่บ้านและบ้านเลขที่' : 'เรียงตามลำดับความสำคัญ'}
+                  </button>
+                </>
+              )}
+            </p>
           </>
         )}
       </div>

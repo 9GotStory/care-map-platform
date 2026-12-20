@@ -61,6 +61,7 @@
   --color-dq: #5b4b8a;
   --color-dq-tint: #f4f2f9;
   --color-dq-line: #d9d3e8;
+  --color-bar-empty: #d3dad7;
 
   /* DESIGN.md: a phone is 760px and below, so the one breakpoint opens at 761px. */
   --breakpoint-sm: 47.5625rem;

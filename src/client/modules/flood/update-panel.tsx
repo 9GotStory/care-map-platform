@@ -5,7 +5,7 @@ import {
 } from '@shared/schemas/evacuation-status';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { primaryButtonClass, secondaryButtonClass } from '@/components/shell/form-controls';
+import { primaryButtonClass } from '@/components/shell/form-controls';
 import { SaveButton } from '@/components/shell/save-button';
 import { SyntheticDataLabel } from '@/components/shell/synthetic-data-label';
 import { sessionQueryOptions, showsSyntheticDataLabel } from '@/features/session/queries';
@@ -17,7 +17,7 @@ import {
   type RecordedStatus,
 } from './flood-queries';
 import { MomentFields } from './moment-fields';
-import { PanelDialog } from './panel-dialog';
+import { PanelActions, PanelCancel, PanelDialog } from './panel-dialog';
 import { RadioRows } from './radio-rows';
 import { StatusDetails } from './status-details';
 import { StatusFailure } from './status-failure';
@@ -154,24 +154,14 @@ export function UpdatePanel({
             />
           )}
         </div>
-        {/* Always in reach: on a short phone the fields scroll behind it. */}
-        <div className="sticky bottom-0 -mx-4 mt-4 flex gap-2 border-t border-rule bg-card px-4 pt-3 pb-4 max-sm:pb-[22px]">
-          <button
-            type="button"
-            aria-disabled={save.isPending}
-            onClick={() => {
-              if (!save.isPending) onClose();
-            }}
-            className={`${secondaryButtonClass} h-[46px] flex-1 sm:h-[46px] aria-disabled:cursor-not-allowed aria-disabled:border-rule aria-disabled:text-faint aria-disabled:hover:bg-card`}
-          >
-            ยกเลิก
-          </button>
+        <PanelActions>
+          <PanelCancel held={save.isPending} onClose={onClose} />
           <SaveButton
             label="บันทึก"
             saving={save.isPending}
             className={`${primaryButtonClass} h-[46px] flex-1 sm:h-[46px]`}
           />
-        </div>
+        </PanelActions>
       </form>
     </PanelDialog>
   );

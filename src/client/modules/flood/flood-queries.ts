@@ -11,6 +11,10 @@ import {
   type EventListQuery,
   type FloodArea,
 } from '@shared/schemas/flood-event';
+import type {
+  RecordPriorityOverride,
+  WithdrawPriorityOverride,
+} from '@shared/schemas/evacuation-priority';
 import type { RegisterInEmergency } from '@shared/schemas/person';
 import { queryOptions } from '@tanstack/react-query';
 import type { InferResponseType } from 'hono/client';
@@ -20,6 +24,7 @@ import {
   floodEventListClient,
   floodEventsClient,
   okBody,
+  priorityOverrideClient,
 } from '@/lib/api';
 
 export type FloodEvents = InferResponseType<typeof floodEventsClient.index.$get, 200>;
@@ -177,6 +182,26 @@ export const recordEvacuationStatus = async (eventId: string, update: RecordEvac
   okBody(
     await evacuationStatusClient[':eventId']['evacuation-status'].$post(
       { param: { eventId }, json: update },
+      saveInit(),
+    ),
+    floodError,
+  );
+
+/** Overrides a Person's priority within this event, with a reason (#31). */
+export const overridePriority = async (eventId: string, override: RecordPriorityOverride) =>
+  okBody(
+    await priorityOverrideClient[':eventId']['priority-override'].$post(
+      { param: { eventId }, json: override },
+      saveInit(),
+    ),
+    floodError,
+  );
+
+/** Withdraws the override in force, with a reason (#31). */
+export const withdrawOverride = async (eventId: string, withdrawal: WithdrawPriorityOverride) =>
+  okBody(
+    await priorityOverrideClient[':eventId']['priority-override'].withdrawal.$post(
+      { param: { eventId }, json: withdrawal },
       saveInit(),
     ),
     floodError,

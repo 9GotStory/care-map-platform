@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
-import type { PriorityGap, PriorityLevel } from '@shared/schemas/evacuation-priority';
+import { cn } from '@/lib/utils';
 import { DataQualityTag, NotRecorded } from '@/components/shell/data-quality-tag';
+import { focusRing } from '@/components/shell/form-controls';
 import { LocationText } from '@/components/shell/location-text';
 import {
   CaregiverContact,
@@ -14,27 +15,23 @@ import { ReviewFlags } from '@/components/shell/review-flags';
 import { LIST_COLUMNS, NO_UNIT } from './flood-labels';
 import type { WayBack } from '@/lib/way-back';
 import type { ListedPerson } from './flood-queries';
+import { PriorityCell } from './priority-mark';
 import { StatusStamp } from './status-stamp';
 import { savedStatusClass } from './status-style';
-
-const PRIORITY_GAP: Record<PriorityGap, string> = {
-  no_criteria: 'ยังไม่มีเกณฑ์',
-  devices_not_recorded: 'อุปกรณ์ยังไม่บันทึก',
-  adl_not_assessed: 'ยังไม่ประเมิน ADL',
-  caregiver_not_recorded: 'ผู้ดูแลยังไม่บันทึก',
-};
-
-const PRIORITY_WORD: Record<PriorityLevel, string> = { high: 'สูง', mid: 'กลาง', low: 'ต่ำ' };
 
 /** What every row of one list is shown with. */
 export interface RowContext {
   showsUnit: boolean;
+  /** Ordered by priority, so each person carries their order number. */
+  ordered: boolean;
   /** Where the person page leads back to. */
   wayBack: WayBack;
   /** When the list was read. */
   readAt: string;
   /** The stamp was pressed: their status is to be recorded. */
   onUpdate: (person: ListedPerson) => void;
+  /** Their priority is to be overridden; absent for whoever may not (story 59). */
+  onOverride: ((person: ListedPerson) => void) | undefined;
 }
 
 /**
@@ -45,21 +42,41 @@ export function EventListRow({
   person,
   saved,
   showsUnit,
+  ordered,
   wayBack,
   readAt,
   onUpdate,
+  onOverride,
 }: RowContext & {
   person: ListedPerson;
   /** What the save just made of their status did. */
   saved: string | undefined;
 }) {
   return (
-    <tr className={listRowClass}>
+    <tr className={ordered ? cn(listRowClass, 'max-lg:pl-[50px]') : listRowClass}>
+      {ordered && (
+        <td className={`${cellClass} max-lg:absolute max-lg:top-3 max-lg:left-3.5`}>
+          <OrderPin number={person.orderNumber} />
+        </td>
+      )}
       <td className={cellClass}>
         <NameAndPlace person={person} showsUnit={showsUnit} wayBack={wayBack} />
       </td>
       <LabelledCell label={LIST_COLUMNS.priority}>
-        <PriorityText priority={person.priority} />
+        <PriorityCell priority={person.priority} override={person.priorityOverride}>
+          {onOverride && (
+            <button
+              type="button"
+              onClick={() => onOverride(person)}
+              aria-haspopup="dialog"
+              aria-label={`ปรับความสำคัญของ ${person.fullName}`}
+              // Above the row's own link to the person page.
+              className={`relative z-10 mt-1 flex h-11 w-fit items-center rounded-lg border border-ctl bg-card px-2.5 text-sm font-semibold text-ink hover:bg-soft sm:h-8 ${focusRing}`}
+            >
+              ปรับ…
+            </button>
+          )}
+        </PriorityCell>
       </LabelledCell>
       <LabelledCell label={LIST_COLUMNS.devices}>
         <Devices dependency={person.medicalDeviceDependency} />
@@ -79,18 +96,12 @@ export function EventListRow({
   );
 }
 
-/** A calculated priority by its word; its Priority Mark and any override come with #31's screens. */
-function PriorityText({ priority }: { priority: ListedPerson['priority'] }) {
-  if (priority.state === 'calculated') return <span>{PRIORITY_WORD[priority.level]}</span>;
+/** DESIGN.md's order pin: a 28px ring holding the person's place in the priority order. */
+function OrderPin({ number }: { number: number | null }) {
   return (
-    <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-      {/* No bars and no word: what cannot be worked out is never drawn as low (DESIGN.md, Priority Mark). */}
-      <DataQualityTag>ยังคำนวณไม่ได้</DataQualityTag>{' '}
-      {priority.reasons.map((reason) => (
-        <span key={reason} className="text-sm whitespace-nowrap">
-          <NotRecorded>{PRIORITY_GAP[reason]}</NotRecorded>
-        </span>
-      ))}
+    <span className="inline-flex size-7 items-center justify-center rounded-full border-[1.5px] border-ink bg-card text-sm font-bold text-ink">
+      <span className="sr-only">ลำดับ </span>
+      {number ?? <span className="text-faint">–</span>}
     </span>
   );
 }

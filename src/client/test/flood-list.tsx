@@ -134,6 +134,8 @@ export function serve(
   list: Answer,
   openEvents: unknown[] = [],
   save?: SaveAnswer,
+  /** Other saves, by the path they are sent to. */
+  posts: Record<string, SaveAnswer> = {},
 ) {
   const asked: string[] = [];
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
@@ -149,6 +151,10 @@ export function serve(
     if (url.pathname === LIST) return list(url);
     if (save && url.pathname === SAVE && init?.method === 'POST') {
       return save(JSON.parse(String(init.body)) as Record<string, unknown>);
+    }
+    const post = posts[url.pathname];
+    if (post && init?.method === 'POST') {
+      return post(JSON.parse(String(init.body)) as Record<string, unknown>);
     }
     return Response.json({ error: { code: 'NOT_FOUND', message: 'x' } }, { status: 404 });
   });
@@ -172,6 +178,9 @@ export const rowOf = (name: string) => screen.findByRole('row', { name: new RegE
 /** The cell under this column heading, in the row of this person. */
 export async function cellOf(name: string, column: string) {
   const row = await rowOf(name);
-  const headings = screen.getAllByRole('columnheader').map((heading) => heading.textContent);
+  // A heading that sorts holds its label twice, one for each width: its name says it once.
+  const headings = screen
+    .getAllByRole('columnheader')
+    .map((heading) => heading.getAttribute('aria-label') ?? heading.textContent);
   return within(row).getAllByRole('cell')[headings.indexOf(column)]!;
 }
