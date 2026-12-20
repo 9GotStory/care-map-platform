@@ -140,14 +140,18 @@ describe('sorting the list', () => {
 
     await user.click(screen.getByRole('button', { name: 'ชื่อและที่อยู่' }));
     await waitFor(() => expect(asked).toContain(`${LIST}?page=1&sort=name`));
-    expect(await screen.findByText('เรียงตามชื่อ (ลำดับชั่วคราว: เกณฑ์ยังรออนุมัติ)')).toBeVisible();
+    expect(
+      await screen.findByText('เรียงตามชื่อ · เลขลำดับยังเป็นลำดับชั่วคราว (เกณฑ์ยังรออนุมัติ)'),
+    ).toBeVisible();
     expect(sorted('ชื่อและที่อยู่')).toBe('ascending');
     expect(sorted('ลำดับ')).toBeNull();
     expect(await cellOf(RECORDED.fullName, 'ลำดับ')).toHaveTextContent('7');
 
     await user.click(screen.getByRole('button', { name: 'สถานะการอพยพ' }));
     await waitFor(() => expect(asked).toContain(`${LIST}?page=1&sort=status`));
-    expect(await screen.findByText('เรียงตามสถานะการอพยพ (ลำดับชั่วคราว: เกณฑ์ยังรออนุมัติ)')).toBeVisible();
+    expect(
+      await screen.findByText('เรียงตามสถานะการอพยพ · เลขลำดับยังเป็นลำดับชั่วคราว (เกณฑ์ยังรออนุมัติ)'),
+    ).toBeVisible();
 
     await user.click(screen.getByRole('button', { name: 'เรียงตามลำดับความสำคัญ' }));
     expect(await screen.findByText(/^เรียงตามความสำคัญ/)).toBeVisible();
@@ -165,7 +169,9 @@ describe('sorting the list', () => {
     );
     renderAt('/flood/events/e-1?sort=status');
 
-    expect(await screen.findByText('เรียงตามสถานะการอพยพ (ลำดับชั่วคราว: เกณฑ์ยังรออนุมัติ)')).toBeVisible();
+    expect(
+      await screen.findByText('เรียงตามสถานะการอพยพ · เลขลำดับยังเป็นลำดับชั่วคราว (เกณฑ์ยังรออนุมัติ)'),
+    ).toBeVisible();
   });
 
   it('leads back to the order by place while no criteria are in force', async () => {
@@ -218,6 +224,7 @@ const OVERRIDE_PATH = '/api/modules/flood/events/e-1/priority-override';
 const WITHDRAW_PATH = `${OVERRIDE_PATH}/withdrawal`;
 const PANEL = 'ปรับความสำคัญ';
 const panel = () => screen.getByRole('dialog', { name: PANEL });
+const withdrawalPanel = () => screen.getByRole('dialog', { name: 'ถอนการปรับความสำคัญ' });
 
 /** The list as an overriding reader sees it, first as `before`, then as `after` once anything is saved. */
 async function openPanel(
@@ -299,6 +306,45 @@ describe('making an override', () => {
     expect(panel()).toHaveTextContent('ระบุเหตุผลที่ปรับ');
   });
 
+  it.each([
+    ['sorted another way', () => screen.getByRole('button', { name: 'ชื่อและที่อยู่' })],
+    ['filtered', () => screen.getByRole('checkbox', { name: 'พึ่งอุปกรณ์การแพทย์' })],
+  ])('lets the saved message go once the list is %s', async (_, change) => {
+    const { user } = await openPanel(ORDERED, {
+      override: saved('override'),
+      after: { ...ORDERED, priorityOverride: OVERRIDE },
+    });
+    await user.click(within(panel()).getByRole('radio', { name: 'สูง' }));
+    await user.type(within(panel()).getByLabelText('เหตุผล'), 'ติดเตียง');
+    await user.click(within(panel()).getByRole('button', { name: 'บันทึก' }));
+    const notice = `ปรับความสำคัญของ ${RECORDED.fullName} เป็น สูง แล้ว`;
+    expect(await screen.findByText(notice)).toBeVisible();
+
+    await user.click(change());
+
+    expect(screen.queryByText(notice)).toBeNull();
+  });
+
+  it('marks the calculated level as the one in force while nothing overrides it', async () => {
+    await openPanel(ORDERED);
+
+    expect(within(panel()).getByRole('radio', { name: 'กลาง' })).toHaveAccessibleDescription(
+      'ระดับตอนนี้ · ค่าที่คำนวณได้',
+    );
+  });
+
+  it('clears only what was put right, so what is still missing stays said', async () => {
+    const { user } = await openPanel(ORDERED);
+
+    await user.click(within(panel()).getByRole('button', { name: 'บันทึก' }));
+    await user.click(within(panel()).getByRole('radio', { name: 'สูง' }));
+
+    expect(panel()).not.toHaveTextContent('เลือกระดับความสำคัญ');
+    expect(panel()).toHaveTextContent('ระบุเหตุผลที่ปรับ');
+    await user.type(within(panel()).getByLabelText('เหตุผล'), 'ติดเตียง');
+    expect(panel()).not.toHaveTextContent('ระบุเหตุผลที่ปรับ');
+  });
+
   it('says why the server refused, and keeps what was chosen', async () => {
     const { user } = await openPanel(ORDERED, { override: refused(403, 'FORBIDDEN') });
 
@@ -333,16 +379,22 @@ describe('withdrawing an override', () => {
     expect(panel()).toHaveTextContent('เหตุผล: ติดเตียง น้ำขึ้นเร็ว');
     await user.type(within(panel()).getByLabelText('เหตุผล'), 'เหตุผลของการปรับ');
     await user.click(within(panel()).getByRole('button', { name: 'ถอนการปรับ…' }));
-    expect(within(panel()).queryByRole('radio')).toBeNull();
+    const withdrawal = withdrawalPanel();
+    expect(within(withdrawal).queryByRole('radio')).toBeNull();
+    expect(withdrawal).toHaveTextContent('ความสำคัญจะกลับเป็น กลาง ตามที่คำนวณได้ และลำดับอาจเปลี่ยน');
     // A reason written for another change is never sent as this one's.
-    expect(within(panel()).getByLabelText('เหตุผล')).toHaveValue('');
-    expect(within(panel()).getByLabelText('เหตุผล')).toHaveFocus();
-    await user.click(within(panel()).getByRole('button', { name: 'ถอนการปรับ' }));
+    expect(within(withdrawal).getByLabelText('เหตุผล')).toHaveValue('');
+    expect(within(withdrawal).getByLabelText('เหตุผล')).toHaveFocus();
+    // Where the keyboard lands, what the withdrawal does is heard.
+    expect(within(withdrawal).getByLabelText('เหตุผล')).toHaveAccessibleDescription(
+      'ความสำคัญจะกลับเป็น กลาง ตามที่คำนวณได้ และลำดับอาจเปลี่ยน',
+    );
+    await user.click(within(withdrawal).getByRole('button', { name: 'ถอนการปรับ' }));
     expect(sent).toEqual([]);
-    expect(panel()).toHaveTextContent('ระบุเหตุผลที่ถอนการปรับ');
+    expect(withdrawal).toHaveTextContent('ระบุเหตุผลที่ถอนการปรับ');
 
-    await user.type(within(panel()).getByLabelText('เหตุผล'), 'ย้ายไปอยู่บ้านญาติแล้ว');
-    await user.click(within(panel()).getByRole('button', { name: 'ถอนการปรับ' }));
+    await user.type(within(withdrawal).getByLabelText('เหตุผล'), 'ย้ายไปอยู่บ้านญาติแล้ว');
+    await user.click(within(withdrawal).getByRole('button', { name: 'ถอนการปรับ' }));
 
     expect(sent).toEqual([
       { path: WITHDRAW_PATH, body: { person: RECORDED.handle, reason: 'ย้ายไปอยู่บ้านญาติแล้ว' } },
@@ -351,6 +403,46 @@ describe('withdrawing an override', () => {
     const cell = await cellOf(RECORDED.fullName, 'ความสำคัญ');
     await waitFor(() => expect(cell).not.toHaveTextContent('ปรับโดย'));
     expect(cell).toHaveTextContent('กลาง');
+  });
+
+  it('leads back from the withdrawal to the levels, sending nothing', async () => {
+    const { user, sent } = await openPanel(OVERRIDDEN);
+
+    await user.click(within(panel()).getByRole('radio', { name: 'ต่ำ' }));
+    await user.click(within(panel()).getByRole('button', { name: 'ถอนการปรับ…' }));
+    await user.type(within(withdrawalPanel()).getByLabelText('เหตุผล'), 'ย้ายไปแล้ว');
+    await user.click(within(withdrawalPanel()).getByRole('button', { name: 'กลับไปปรับระดับ' }));
+
+    // The keyboard goes back to the level that was chosen.
+    expect(within(panel()).getByRole('radio', { name: 'ต่ำ' })).toHaveFocus();
+    expect(within(panel()).getByLabelText('เหตุผล')).toHaveValue('');
+    expect(sent).toEqual([]);
+  });
+
+  it('marks which level is in force and which was calculated', async () => {
+    await openPanel(OVERRIDDEN);
+
+    const level = (name: string) => within(panel()).getByRole('radio', { name });
+    expect(level('สูง')).toHaveAccessibleDescription('ระดับตอนนี้');
+    expect(level('กลาง')).toHaveAccessibleDescription('ค่าที่คำนวณได้');
+    expect(level('ต่ำ')).toHaveAccessibleDescription('');
+  });
+
+  it('says a withdrawal leaves a priority it cannot work out, and why, never a level', async () => {
+    const { user } = await openPanel({
+      ...OVERRIDDEN,
+      priority: {
+        state: 'not_calculable',
+        reasons: ['adl_not_assessed'],
+        criteriaVersion: 'synthetic-1',
+      },
+    });
+
+    await user.click(within(panel()).getByRole('button', { name: 'ถอนการปรับ…' }));
+
+    expect(withdrawalPanel()).toHaveTextContent(
+      'ความสำคัญจะกลับเป็นยังคำนวณไม่ได้ เพราะยังไม่ประเมิน ADL และลำดับอาจเปลี่ยน',
+    );
   });
 
   it('offers no withdrawal while no override is in force', async () => {

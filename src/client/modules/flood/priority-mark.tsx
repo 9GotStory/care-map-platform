@@ -61,8 +61,10 @@ export function PriorityCell({
       {override ? (
         <>
           <PriorityMark level={override.level} />
+          {/* The calculated value kept whole, and the "·" with what it follows: it breaks after it. */}
           <span className="block text-label text-mute">
-            {overriddenBy(override)} · {calculatedText(priority)}
+            {overriddenBy(override)}&nbsp;·{' '}
+            <span className="whitespace-nowrap">{calculatedText(priority)}</span>
           </span>
         </>
       ) : priority.state === 'calculated' ? (

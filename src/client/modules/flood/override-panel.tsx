@@ -7,6 +7,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import {
   irreversibleButtonClass,
+  linkClass,
   primaryButtonClass,
   textareaClass,
 } from '@/components/shell/form-controls';
@@ -19,7 +20,14 @@ import { effectiveText } from '@/lib/recorded-by';
 import { OVERRIDE_REFUSAL } from './flood-labels';
 import { overridePriority, withdrawOverride, type ListedPerson } from './flood-queries';
 import { PanelActions, PanelCancel, PanelDialog } from './panel-dialog';
-import { calculatedText, overriddenBy, PRIORITY_WORD } from './priority-labels';
+import {
+  CALCULATED_NOTE,
+  calculatedText,
+  IN_FORCE_NOTE,
+  overriddenBy,
+  PRIORITY_WORD,
+  withdrawalText,
+} from './priority-labels';
 import { PriorityBars } from './priority-mark';
 import { RadioRows } from './radio-rows';
 import { recorderText } from './status-labels';
@@ -31,6 +39,11 @@ interface Problems {
   level?: string;
   reason?: string;
 }
+
+const TITLE: Record<Mode, string> = {
+  override: 'ปรับความสำคัญ',
+  withdrawal: 'ถอนการปรับความสำคัญ',
+};
 
 const MISSING_REASON: Record<Mode, string> = {
   override: 'ระบุเหตุผลที่ปรับ',
@@ -87,16 +100,30 @@ export function OverridePanel({
       ),
   });
   const reasonField = useRef<HTMLTextAreaElement>(null);
-  // Turned to a withdrawal: a reason written for the override is never sent as its own, and
-  // the keyboard, whose button has gone, goes to the reason it needs.
+  // Turned either way, a reason written for one change is never sent as the other's.
   const choose = (next: Mode) => {
     setMode(next);
     setReason('');
     setProblems({});
     save.reset();
   };
+  /** A press that does nothing while a save is on its way. */
+  const whenFree = (action: () => void) => () => {
+    if (!save.isPending) action();
+  };
+  // The button pressed has gone: to a withdrawal, the keyboard goes to the reason it needs;
+  // back from one, to the level chosen before, or the first.
+  const wasWithdrawing = useRef(false);
   useEffect(() => {
-    if (mode === 'withdrawal') reasonField.current?.focus();
+    if (mode === 'withdrawal') {
+      wasWithdrawing.current = true;
+      reasonField.current?.focus();
+    } else if (wasWithdrawing.current) {
+      const levels = [
+        ...(form.current?.querySelectorAll<HTMLInputElement>('input[type="radio"]') ?? []),
+      ];
+      (levels.find((radio) => radio.checked) ?? levels[0])?.focus();
+    }
   }, [mode]);
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -112,6 +139,16 @@ export function OverridePanel({
     }
     save.mutate(mode === 'override' && level !== '' ? { level, reason: given } : { reason: given });
   };
+  // What each level already is, so the one in force is not chosen again unawares.
+  const calculatedLevel = priority.state === 'calculated' ? priority.level : undefined;
+  const levelInForce = inForce?.level ?? calculatedLevel;
+  const noteOn = (value: PriorityLevel) => {
+    const notes = [
+      ...(levelInForce === value ? [IN_FORCE_NOTE] : []),
+      ...(calculatedLevel === value ? [CALCULATED_NOTE] : []),
+    ];
+    return notes.length === 0 ? {} : { note: notes.join(' · ') };
+  };
   const { villageNumber, name: villageName } = person.village;
   const calculated = `${calculatedText(priority)}${
     priority.criteriaVersion === null ? '' : ` (เกณฑ์ ${priority.criteriaVersion})`
@@ -121,7 +158,7 @@ export function OverridePanel({
       <form ref={form} noValidate onSubmit={onSubmit}>
         <div className="flex items-start justify-between gap-3">
           <h2 id={`${id}-title`} className="text-title font-bold">
-            ปรับความสำคัญ
+            {TITLE[mode]}
           </h2>
           {/* The sheet covers the one in the event strip, and this names a person. */}
           {showsSyntheticDataLabel(session.data) && <SyntheticDataLabel />}
@@ -154,26 +191,45 @@ export function OverridePanel({
                 value,
                 label: PRIORITY_WORD[value],
                 glyph: <PriorityBars level={value} />,
+                ...noteOn(value),
               }))}
               error={problems.level}
               onChange={(chosen) => {
                 setLevel(chosen);
-                setProblems({});
+                setProblems((found) => ({ ...found, level: undefined }));
               }}
             />
           ) : (
-            <p className="font-semibold text-pretty">ถอนการปรับ ความสำคัญจะกลับเป็นค่าที่คำนวณได้</p>
+            <div>
+              <p id={`${id}-withdrawal`} className="font-semibold text-pretty">
+                {withdrawalText(priority)}
+              </p>
+              <button
+                type="button"
+                aria-disabled={save.isPending}
+                onClick={whenFree(() => choose('override'))}
+                className={`${linkClass} min-h-11 sm:min-h-0 aria-disabled:cursor-not-allowed`}
+              >
+                กลับไปปรับระดับ
+              </button>
+            </div>
           )}
           <Field id={`${id}-reason`} label="เหตุผล" error={problems.reason}>
             {(control) => (
               <textarea
                 {...control}
+                // In a withdrawal, the keyboard lands here: what it does is heard with it.
+                aria-describedby={
+                  [control['aria-describedby'], mode === 'withdrawal' ? `${id}-withdrawal` : '']
+                    .filter(Boolean)
+                    .join(' ') || undefined
+                }
                 ref={reasonField}
                 value={reason}
                 maxLength={MAX_OVERRIDE_REASON_LENGTH}
                 onChange={(event) => {
                   setReason(event.target.value);
-                  setProblems({});
+                  setProblems((found) => ({ ...found, reason: undefined }));
                 }}
                 className={`${textareaClass} ${invalidControl}`}
               />
@@ -217,9 +273,7 @@ export function OverridePanel({
               <button
                 type="button"
                 aria-disabled={save.isPending}
-                onClick={() => {
-                  if (!save.isPending) choose('withdrawal');
-                }}
+                onClick={whenFree(() => choose('withdrawal'))}
                 className={`${irreversibleButtonClass} h-[46px] sm:h-[46px] max-sm:w-full aria-disabled:cursor-not-allowed`}
               >
                 ถอนการปรับ…

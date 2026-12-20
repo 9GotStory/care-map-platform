@@ -116,8 +116,12 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
   const { page } = query;
   const [updating, setUpdating] = useState<ListedPerson>();
   const [overriding, setOverriding] = useState<ListedPerson>();
-  // What the last override or withdrawal did: said by name, since the list is read anew for it.
-  const [overridden, setOverridden] = useState<string>();
+  // What the last override or withdrawal did: said by name, since the list is read anew for it,
+  // and only of the list it was done in: sorted, filtered or turned, that list is gone.
+  const [overriddenIn, setOverriddenIn] = useState<{ text: string; address: string }>();
+  const address = JSON.stringify(asked);
+  if (overriddenIn && overriddenIn.address !== address) setOverriddenIn(undefined);
+  const overridden = overriddenIn?.address === address ? overriddenIn.text : undefined;
   const overriddenNotice = useRef<HTMLParagraphElement>(null);
   const [saved, setSaved] = useState<SavedStatus>();
   const open = updating !== undefined;
@@ -155,24 +159,24 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
 
   const openUpdate = (person: ListedPerson) => {
     setSaved(undefined);
-    setOverridden(undefined);
+    setOverriddenIn(undefined);
     setUpdating(person);
   };
   const openOverride = (person: ListedPerson) => {
     setSaved(undefined);
-    setOverridden(undefined);
+    setOverriddenIn(undefined);
     setOverriding(person);
   };
   const onOverridden = (text: string) => {
     setOverriding(undefined);
-    setOverridden(text);
+    setOverriddenIn({ text, address });
     // The order goes by the level in force, so the whole list is read again.
     void queryClient.invalidateQueries({ queryKey: eventListKey(eventId) });
   };
   // The row that opened the panel is read anew: the keyboard goes on from what it did.
   useEffect(() => {
-    if (overridden) overriddenNotice.current?.focus();
-  }, [overridden]);
+    if (overriddenIn) overriddenNotice.current?.focus();
+  }, [overriddenIn]);
   const showStatus = ({ handle }: ListedPerson, current: EvacuationStatusView) => {
     const queryKey = eventListKey(eventId);
     let shown = false;
@@ -431,6 +435,7 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
 }
 
 const BY_PLACE = 'เรียงตามหมู่บ้านและบ้านเลขที่';
+const AWAITING_APPROVAL = 'เกณฑ์ยังรออนุมัติ';
 const SORTED_BY: Record<Exclude<EventListSort, 'order'>, string> = {
   name: 'เรียงตามชื่อ',
   status: 'เรียงตามสถานะการอพยพ',
@@ -446,8 +451,14 @@ function orderStatement(criteria: EventListPage['priorityCriteria'], sort: Event
       ? `${BY_PLACE} ยังไม่ได้เรียงตามความเร่งด่วน เพราะยังไม่มีเกณฑ์`
       : SORTED_BY[sort];
   }
-  const by = sort === 'order' ? 'เรียงตามความสำคัญ' : SORTED_BY[sort];
-  return criteria.approval === 'approved' ? by : `${by} (ลำดับชั่วคราว: เกณฑ์ยังรออนุมัติ)`;
+  const provisional = criteria.approval !== 'approved';
+  if (sort === 'order') {
+    return `เรียงตามความสำคัญ${provisional ? ` (ลำดับชั่วคราว: ${AWAITING_APPROVAL})` : ''}`;
+  }
+  // Sorted by another column, it is the numbers, not this order, that are provisional.
+  return `${SORTED_BY[sort]}${
+    provisional ? ` · เลขลำดับยังเป็นลำดับชั่วคราว (${AWAITING_APPROVAL})` : ''
+  }`;
 }
 
 /** How many it holds, in what order, and how current it is. */

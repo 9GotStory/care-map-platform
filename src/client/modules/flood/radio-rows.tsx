@@ -15,7 +15,8 @@ export function RadioRows<T extends string>({
   legend: string;
   legendClass: string;
   value: T | '';
-  options: readonly { value: T; label: string; glyph?: ReactNode }[];
+  /** `note`: a word on what the option already is, after its label and read out after it. */
+  options: readonly { value: T; label: string; glyph?: ReactNode; note?: string }[];
   error?: string;
   onChange: (value: T) => void;
 }) {
@@ -37,11 +38,24 @@ export function RadioRows<T extends string>({
               value={option.value}
               checked={value === option.value}
               onChange={() => onChange(option.value)}
+              // A note is the option's description, not part of its name.
+              {...(option.note !== undefined && {
+                'aria-labelledby': `${id}-${option.value}-label`,
+                'aria-describedby': `${id}-${option.value}-note`,
+              })}
               // The whole row is outlined for it.
               className="size-[18px] shrink-0 accent-flood outline-none"
             />
             {option.glyph}
-            {option.label}
+            <span id={`${id}-${option.value}-label`}>{option.label}</span>
+            {option.note !== undefined && (
+              <span
+                id={`${id}-${option.value}-note`}
+                className="ml-auto text-sm font-normal text-mute"
+              >
+                {option.note}
+              </span>
+            )}
           </label>
         ))}
       </div>

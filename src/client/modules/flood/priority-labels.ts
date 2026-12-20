@@ -18,6 +18,18 @@ export const PRIORITY_GAP: Record<PriorityGap, string> = {
 
 export const NOT_CALCULABLE = 'ยังคำนวณไม่ได้';
 
+/** What a level already is, beside it among the levels to choose from. */
+export const IN_FORCE_NOTE = 'ระดับตอนนี้';
+export const CALCULATED_NOTE = 'ค่าที่คำนวณได้';
+
+/** What withdrawing an override leaves: the calculated level, or what keeps it from one. */
+export const withdrawalText = (priority: CalculatedPriority) =>
+  priority.state === 'calculated'
+    ? `ความสำคัญจะกลับเป็น ${PRIORITY_WORD[priority.level]} ตามที่คำนวณได้ และลำดับอาจเปลี่ยน`
+    : `ความสำคัญจะกลับเป็น${NOT_CALCULABLE} เพราะ${priority.reasons
+        .map((reason) => PRIORITY_GAP[reason])
+        .join(', ')} และลำดับอาจเปลี่ยน`;
+
 /** The calculated value in words, for beside an override. */
 export const calculatedText = (priority: CalculatedPriority) =>
   priority.state === 'calculated'
