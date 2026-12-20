@@ -1,21 +1,18 @@
 import type { PriorityLevel } from '@shared/schemas/evacuation-priority';
 
-/** One row of a Person's Priority Override history in one event. */
-export interface OverrideRecord {
+/** One row of a Person's Priority Override history in one event: an override gives a level, a withdrawal none. */
+export type OverrideRecord = {
   personId: string;
   version: number;
-  kind: 'override' | 'withdrawal';
-  /** The level an override gives; a withdrawal gives none. */
-  level: PriorityLevel | null;
   reason: string;
   enteredAt: string;
   enteredBy: string;
   /** None when the District Health Office made it. */
   serviceUnitId: string | null;
-}
+} & ({ kind: 'override'; level: PriorityLevel } | { kind: 'withdrawal'; level: null });
 
 /** An override in force: the latest row of a Person's history, when it is not a withdrawal. */
-export type OverrideInForce = OverrideRecord & { kind: 'override'; level: PriorityLevel };
+export type OverrideInForce = Extract<OverrideRecord, { kind: 'override' }>;
 
 /** The whole history of these Persons in this event, each one's in the order it was entered. */
 export async function overrideRecordsOf(
@@ -48,13 +45,12 @@ export async function overridesInForce(
   }
   const inForce = new Map<string, OverrideInForce>();
   for (const [personId, record] of latest) {
-    if (record.kind === 'override' && record.level !== null) {
-      inForce.set(personId, { ...record, kind: 'override', level: record.level });
-    }
+    if (record.kind === 'override') inForce.set(personId, record);
   }
   return inForce;
 }
 
+/** Adds one row to a Person's history; the database refuses one on a version already taken. */
 export function overrideStatement(
   db: D1Database,
   eventId: string,

@@ -69,12 +69,13 @@ export const eventListRoutes = (priorityCriteria: readonly PriorityCriteria[]) =
       const loadedAt = new Date(c.var.now()).toISOString();
       const criteria = priorityCriteriaInForce(priorityCriteria, c.var.configuration);
       const everyone = await membersOf(reader, event, criteria);
+      // Numbered over everyone this reader reaches, before any filter, so each Person keeps theirs
+      // whatever the list is kept to or sorted by (stories 18 and 29; Product Owner, 2026-12-20).
+      const orderNumbers = criteria
+        ? new Map(everyone.members.map(({ personId }, index) => [personId, index + 1]))
+        : null;
       // The statuses and the gaps are counted by unit alone; the rest only narrows the list (story 36).
       const counted = ofUnit(everyone, unit);
-      // Numbered before any other filter, so that each Person keeps theirs (stories 18 and 29).
-      const orderNumbers = criteria
-        ? new Map(counted.members.map(({ personId }, index) => [personId, index + 1]))
-        : null;
       const { members, devicesNotRecorded } = keptTo(counted.members, query);
       const locations = await evacuationLocations(reader);
       const start = (page - 1) * LIST_PAGE_SIZE;

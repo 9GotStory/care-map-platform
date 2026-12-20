@@ -6,13 +6,19 @@ import type { PriorityCriteria, PriorityFacts } from './criteria';
  * Cloudflare runtime (ADR-0012). It is always calculated, never typed (BEH-040).
  */
 
+/** Every priority where no criteria are in force (Spec #2, Domain model). */
+export const NOT_CALCULABLE: CalculatedPriority = {
+  state: 'not_calculable',
+  reasons: ['no_criteria'],
+  criteriaVersion: null,
+};
+
 /** A Person's priority under the criteria in force, carrying their version; with none, not calculable. */
 export function calculatePriority(
   criteria: PriorityCriteria | undefined,
   facts: PriorityFacts,
 ): CalculatedPriority {
-  if (!criteria)
-    return { state: 'not_calculable', reasons: ['no_criteria'], criteriaVersion: null };
+  if (!criteria) return NOT_CALCULABLE;
   return { ...criteria.calculate(facts), criteriaVersion: criteria.version };
 }
 

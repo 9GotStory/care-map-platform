@@ -34,7 +34,6 @@ describe('the Evacuation Priority of a Person (Spec #2 story 53)', () => {
     ['is home-bound', { adl: { state: 'assessed', level: 'home_bound', provisional: true } }, 'mid'],
     ['has no caregiver', { caregiver: { state: 'no_caregiver' } }, 'mid'],
     ['is none of these', {}, 'low'],
-    ['has a caregiver not recorded, which the criteria do not read as none', { caregiver: { state: 'not_recorded' } }, 'low'],
   ] satisfies [string, Partial<PriorityFacts>, PriorityLevel][])('is %s', (_, facts, level) => {
     expect(calculatePriority(SYNTHETIC_PRIORITY_CRITERIA_1, { ...SOUND, ...facts })).toEqual({
       state: 'calculated',
@@ -49,10 +48,11 @@ describe('the Evacuation Priority of a Person (Spec #2 story 53)', () => {
         ...SOUND,
         medicalDeviceDependency: { state: 'not_recorded' },
         adl: { state: 'unknown' },
+        caregiver: { state: 'not_recorded' },
       }),
     ).toEqual({
       state: 'not_calculable',
-      reasons: ['devices_not_recorded', 'adl_not_assessed'],
+      reasons: ['devices_not_recorded', 'adl_not_assessed', 'caregiver_not_recorded'],
       criteriaVersion: VERSION,
     });
     expect(
@@ -61,6 +61,13 @@ describe('the Evacuation Priority of a Person (Spec #2 story 53)', () => {
         adl: { state: 'not_assessed' },
       }),
     ).toMatchObject({ state: 'not_calculable', reasons: ['adl_not_assessed'] });
+    // A caregiver not recorded may be none at all, which would make it mid (Product Owner, 2026-12-20).
+    expect(
+      calculatePriority(SYNTHETIC_PRIORITY_CRITERIA_1, {
+        ...SOUND,
+        caregiver: { state: 'not_recorded' },
+      }),
+    ).toMatchObject({ state: 'not_calculable', reasons: ['caregiver_not_recorded'] });
   });
 
   // What is not recorded could only raise it, and nothing is above high (story 55).
@@ -70,6 +77,7 @@ describe('the Evacuation Priority of a Person (Spec #2 story 53)', () => {
         ...SOUND,
         medicalDeviceDependency: { state: 'not_recorded' },
         adl: { state: 'assessed', level: 'bed_bound', provisional: false },
+        caregiver: { state: 'not_recorded' },
       }),
     ).toMatchObject({ state: 'calculated', level: 'high' });
   });

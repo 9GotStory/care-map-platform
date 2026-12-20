@@ -26,9 +26,11 @@ const as = (subject: string) => ({ 'X-Test-Identity': `test|${subject}`, 'X-Test
 const COORDINATOR = as('priority-coordinator');
 const DHO = as('priority-dho');
 const UNIT_A = as('priority-unit-a');
+const UNIT_B = as('priority-unit-b');
 const ADMIN = as('priority-admin');
 
 const UNIT_A_ID = 'SU-T31-A';
+const UNIT_B_ID = 'SU-T31-B';
 
 const SUBDISTRICT = '990190';
 const VILLAGE_1 = '99019001';
@@ -89,6 +91,7 @@ beforeAll(async () => {
     [2, 'priority-dho', [{ role: 'district_health_office_staff' }], []],
     [3, 'priority-unit-a', [{ role: 'service_unit_staff', serviceUnitId: UNIT_A_ID }], []],
     [4, 'priority-admin', [{ role: 'system_administrator' }], ['audit_viewer']],
+    [5, 'priority-unit-b', [{ role: 'service_unit_staff', serviceUnitId: UNIT_B_ID }], []],
   ] as const) {
     await seedAccount(env.DB, {
       userId: `0b9f6a2e-0000-4000-8000-0000000031a${index}`,
@@ -106,11 +109,13 @@ beforeAll(async () => {
   for (const [index, name] of ['บ้านเร่งหนึ่ง', 'บ้านเร่งสอง', 'บ้านเร่งสาม'].entries()) {
     await masterData('/villages', { subdistrictCode: SUBDISTRICT, villageNumber: index + 1, name });
   }
-  await masterData('/service-units', {
-    serviceUnitId: UNIT_A_ID,
-    name: `หน่วยทดสอบ ${UNIT_A_ID}`,
-    kind: 'health_promoting_hospital',
-  });
+  for (const serviceUnitId of [UNIT_A_ID, UNIT_B_ID]) {
+    await masterData('/service-units', {
+      serviceUnitId,
+      name: `หน่วยทดสอบ ${serviceUnitId}`,
+      kind: 'health_promoting_hospital',
+    });
+  }
 });
 
 /** Closes every open event, as closing will (#37). Test arrangement only. */
@@ -123,13 +128,13 @@ beforeEach(async () => {
   await closeAll();
 });
 
-/** Registers a Person in unit A's care; bed-bound (ADL 3) unless a test says otherwise. */
+/** Registers a Person in unit A's care, or that of whoever registers; bed-bound (ADL 3) unless a test says otherwise. */
 async function register(
   fullName: string,
-  over: { houseNumber: string; villageCode?: string } & Record<string, unknown>,
+  over: { houseNumber: string; villageCode?: string; by?: Headers } & Record<string, unknown>,
 ): Promise<string> {
-  const { houseNumber, villageCode = VILLAGE_1, ...rest } = over;
-  const response = await registeringAnyway((body) => send(`${REGISTRY}/people`, UNIT_A, body), {
+  const { houseNumber, villageCode = VILLAGE_1, by = UNIT_A, ...rest } = over;
+  const response = await registeringAnyway((body) => send(`${REGISTRY}/people`, by, body), {
     fullName,
     sex: 'female',
     dateOfBirth: { precision: 'date', date: '1944-12-01' },
@@ -160,6 +165,7 @@ async function declare(villageCodes: string[]): Promise<string> {
 interface AuditEntry {
   action: string;
   outcome: string;
+  reason?: string;
   occurredAt: string;
   targetReference?: string;
 }
@@ -262,6 +268,7 @@ describe('a priority is never typed (BEH-040)', () => {
       adl: { totalScore: 8, carriedOutOn: '2026-12-13' },
     });
     await record(handle, 'no-device');
+    await record(handle, 'no-caregiver');
     const eventId = await declare([VILLAGE_1]);
     const priorityOf = async () =>
       (await listOf(eventId, UNIT_A)).people.find(
@@ -280,6 +287,8 @@ describe('the list is ordered by Evacuation Priority, each Person with an order 
   const MID = 'นางสมมติ กลาง';
   const UNKNOWN = 'นายสมมติ ยังไม่รู้';
   const HIGH = 'นางสมมติ สูง';
+  /** High too, but unit B's: by house number after unit A's. */
+  const OF_B = 'นางสมมติ สูงของหน่วยบี';
 
   beforeAll(async () => {
     // By house number the order is the other way round, so the two can be told apart.
@@ -292,6 +301,11 @@ describe('the list is ordered by Evacuation Priority, each Person with an order 
       criteriaVersion: 'adl-provisional-1',
     });
     await record(low, 'no-device');
+    await record(low, 'caregivers', {
+      who: { name: 'นางสมมติ ผู้ดูแลต่ำ' },
+      role: 'child',
+      primary: true,
+    });
     await recordEnrollment(env.DB, LOW, { from: '2026-12-01T00:00:00.000Z' });
     const mid = await register(MID, {
       houseNumber: '2',
@@ -299,12 +313,37 @@ describe('the list is ordered by Evacuation Priority, each Person with an order 
       adl: { totalScore: 8, carriedOutOn: '2026-12-13' },
     });
     await record(mid, 'no-device');
+    await record(mid, 'no-caregiver');
     await register(UNKNOWN, {
       houseNumber: '3',
       villageCode: VILLAGE_2,
       adl: { totalScore: 8, carriedOutOn: '2026-12-13' },
     });
     await register(HIGH, { houseNumber: '4', villageCode: VILLAGE_2 });
+    await register(OF_B, { houseNumber: '5', villageCode: VILLAGE_2, by: UNIT_B });
+  });
+
+  it('keeps the district numbers when the District Health Office keeps to one unit', async () => {
+    const eventId = await declare([VILLAGE_2]);
+    const numbered = async (filters: Record<string, string>) =>
+      (await listOf(eventId, DHO, { filters })).people.map(({ fullName, orderNumber }) => [
+        orderNumber,
+        fullName,
+      ]);
+
+    expect(await numbered({})).toEqual([
+      [1, HIGH],
+      [2, OF_B],
+      [3, UNKNOWN],
+      [4, MID],
+      [5, LOW],
+    ]);
+    expect(await numbered({ unit: UNIT_A_ID })).toEqual([
+      [1, HIGH],
+      [3, UNKNOWN],
+      [4, MID],
+      [5, LOW],
+    ]);
   });
 
   it('puts high first, then the not calculable where the criteria place them, then mid and low', async () => {
@@ -399,6 +438,7 @@ describe('the list says when its order is provisional (story 54)', () => {
     expect((await listOf(eventId, UNIT_A)).priorityCriteria).toEqual({
       version: 'evacuation-priority-synthetic-1',
       approval: 'provisional',
+      inputs: ['dependency', 'devices', 'care_network'],
       statement: expect.stringContaining('ยังคำนวณไม่ได้') as string,
     });
   });
@@ -415,6 +455,7 @@ describe('the list says when its order is provisional (story 54)', () => {
       version: 'evacuation-priority-test-approved',
       approval: 'approved',
       approvedOn: '2026-12-18',
+      inputs: ['devices'],
       statement: 'เกณฑ์สมมติสำหรับทดสอบ',
     });
     expect(people[0]?.priority).toMatchObject({ criteriaVersion: APPROVED.version });
@@ -445,6 +486,7 @@ describe('a Priority Override (stories 56–59)', () => {
       adl: { totalScore: 8, carriedOutOn: '2026-12-13' },
     });
     await record(second, 'no-device');
+    await record(second, 'no-caregiver');
   });
 
   /** A new event over the override village, and the handle of each of its people by name. */
@@ -647,5 +689,23 @@ describe('a Priority Override (stories 56–59)', () => {
     expect([none.status, await codeOf(none)]).toEqual([409, 'NO_PRIORITY_CRITERIA']);
     expect([unknown.status, await codeOf(unknown)]).toEqual([422, 'LEVEL_NOT_IN_CRITERIA']);
     expect(known.status).toBe(201);
+  });
+
+  it('records a refused withdrawal as a withdrawal, never as an override', async () => {
+    const { eventId, handleOf } = await scene();
+    const person = handleOf(FIRST);
+    const before = (await audited('priority-override.record')).length;
+
+    await send(withdrawalIn(eventId), DHO, { person, reason: 'ไม่มีให้ถอน' });
+    await send(withdrawalIn(eventId), UNIT_A, { person, reason: 'ไม่มีสิทธิ์' });
+
+    const refused = (await audited('priority-override.withdraw')).filter(
+      ({ outcome }) => outcome === 'refused',
+    );
+    expect(refused.map(({ reason }) => reason)).toEqual(
+      expect.arrayContaining(['NO_OVERRIDE', expect.any(String)]),
+    );
+    expect(refused.length).toBeGreaterThanOrEqual(2);
+    expect(await audited('priority-override.record')).toHaveLength(before);
   });
 });

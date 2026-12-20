@@ -38,6 +38,9 @@ const COORDINATING = [FLOOD_ACTIONS.declareEvent];
  */
 const OVERRIDING = [FLOOD_ACTIONS.overridePriority];
 
+/** How a withdrawal of an override is recorded in the Audit Log: it needs the same permission. */
+export const WITHDRAW_OVERRIDE_AUDIT_ACTION = 'priority-override.withdraw';
+
 export const FLOOD_PERMISSIONS: ModulePermissions = {
   namespace: 'flood',
   actions: [...FOLLOWING, ...COORDINATING, ...OVERRIDING],

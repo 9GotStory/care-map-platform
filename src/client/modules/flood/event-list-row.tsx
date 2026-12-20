@@ -21,6 +21,7 @@ const PRIORITY_GAP: Record<PriorityGap, string> = {
   no_criteria: 'ยังไม่มีเกณฑ์',
   devices_not_recorded: 'อุปกรณ์ยังไม่บันทึก',
   adl_not_assessed: 'ยังไม่ประเมิน ADL',
+  caregiver_not_recorded: 'ผู้ดูแลยังไม่บันทึก',
 };
 
 const PRIORITY_WORD: Record<PriorityLevel, string> = { high: 'สูง', mid: 'กลาง', low: 'ต่ำ' };

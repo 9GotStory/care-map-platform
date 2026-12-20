@@ -66,6 +66,8 @@ export const criteriaStatementOf = (criteria: PriorityCriteria | undefined) =>
     ? null
     : {
         version: criteria.version,
+        // What it reads, so that staff can tell why a priority waits for a fact (story 53).
+        inputs: criteria.inputs,
         statement: criteria.statement,
         ...(criteria.approval === 'approved'
           ? { approval: criteria.approval, approvedOn: criteria.approvedOn }

@@ -1,7 +1,7 @@
 import type { CalculatedPriority } from '@shared/schemas/evacuation-priority';
 import { batchesOf, byPerson, type ListReader } from '../../registry/public-contract';
 import type { PriorityCriteria } from './criteria';
-import { calculatePriority } from './evacuation-priority';
+import { calculatePriority, NOT_CALCULABLE } from './evacuation-priority';
 
 /**
  * The Evacuation Priority of each of these Persons, worked out afresh from what the registry
@@ -15,7 +15,8 @@ export async function prioritiesOf(
 ): Promise<Map<string, CalculatedPriority>> {
   const priorities = new Map<string, CalculatedPriority>();
   if (!criteria) {
-    for (const personId of personIds) priorities.set(personId, calculatePriority(undefined, NONE));
+    // Nothing is read: with no criteria there is nothing to weigh.
+    for (const personId of personIds) priorities.set(personId, NOT_CALCULABLE);
     return priorities;
   }
   for (const batch of batchesOf(personIds)) {
@@ -37,10 +38,3 @@ export async function prioritiesOf(
   }
   return priorities;
 }
-
-/** With no criteria, no fact is read: none is weighed. */
-const NONE = {
-  medicalDeviceDependency: { state: 'not_recorded' },
-  adl: { state: 'not_assessed' },
-  caregiver: { state: 'not_recorded' },
-} as const;

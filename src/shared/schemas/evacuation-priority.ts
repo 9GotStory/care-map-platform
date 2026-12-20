@@ -6,7 +6,12 @@ export const PRIORITY_LEVELS = ['high', 'mid', 'low'] as const;
 export type PriorityLevel = (typeof PRIORITY_LEVELS)[number];
 
 /** Why a priority cannot be worked out: no criteria in force, or a fact they need is not recorded. */
-export const PRIORITY_GAPS = ['no_criteria', 'devices_not_recorded', 'adl_not_assessed'] as const;
+export const PRIORITY_GAPS = [
+  'no_criteria',
+  'devices_not_recorded',
+  'adl_not_assessed',
+  'caregiver_not_recorded',
+] as const;
 export type PriorityGap = (typeof PRIORITY_GAPS)[number];
 
 /** A calculated Evacuation Priority: a level under a criteria version, or why there is none. */

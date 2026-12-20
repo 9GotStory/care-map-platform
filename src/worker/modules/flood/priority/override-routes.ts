@@ -11,16 +11,17 @@ import { requirePermission } from '../../../platform/authorization/require-permi
 import { errorBody, type AppEnv } from '../../../platform/http/app-env';
 import { checkedBody, refuse, type Refusal } from '../../../platform/http/refusal';
 import { ChangeRefusedError, commitChange } from '../../../platform/transactions';
-import { registryContractOf } from '../../registry/public-contract';
-import { LIST_FIELDS, PERSON_NOT_FOUND, standingOnList } from '../event-list/event-list';
-import { EVENT_NOT_FOUND, findFloodEvent } from '../events/event-repository';
-import { FLOOD_ACTIONS, FLOOD_PERMISSIONS } from '../permissions';
+import { LIST_FIELDS } from '../event-list/event-list';
+import { personOnOpenList } from '../event-list/person-on-list';
+import { FLOOD_ACTIONS, FLOOD_PERMISSIONS, WITHDRAW_OVERRIDE_AUDIT_ACTION } from '../permissions';
 import { priorityCriteriaInForce, type PriorityCriteria } from './criteria';
 import { overrideRecordsOf, overrideStatement, type OverrideRecord } from './override-repository';
 
-const OVERRIDE = { moduleId: FLOOD_MODULE.moduleId, action: FLOOD_ACTIONS.overridePriority };
-/** How a withdrawal is recorded in the Audit Log. It needs the same permission as an override. */
-const WITHDRAWN_ACTION = 'priority-override.withdraw';
+/** How each is recorded in the Audit Log, refused or granted: an override, and its withdrawal. */
+const AUDITED = {
+  override: { moduleId: FLOOD_MODULE.moduleId, action: FLOOD_ACTIONS.overridePriority },
+  withdrawal: { moduleId: FLOOD_MODULE.moduleId, action: WITHDRAW_OVERRIDE_AUDIT_ACTION },
+} as const;
 
 /** After closing, only a correction with a reason is added (Spec #2 stories 88 and 89, #37). */
 const EVENT_CLOSED = {
@@ -28,13 +29,6 @@ const EVENT_CLOSED = {
   message: 'A closed Flood Event takes no more overrides',
   status: 409,
 } as const satisfies Refusal;
-
-/** They moved, left or died since the list was read, or were never in this event. */
-const PERSON_NOT_ON_LIST: Refusal = {
-  code: 'PERSON_NOT_ON_LIST',
-  message: "This Person is not on the event's list",
-  status: 409,
-};
 
 /** Another override or withdrawal was saved for this Person at the same moment. */
 const OVERRIDE_CHANGED = {
@@ -64,7 +58,7 @@ const LEVEL_NOT_IN_CRITERIA = {
 } as const satisfies Refusal;
 
 /** An override to make, or the one in force to withdraw, with the reason for it. */
-type Change = { person: string; reason: string } & (
+type Change = { eventId: string; person: string; reason: string } & (
   { kind: 'override'; level: PriorityLevel } | { kind: 'withdrawal'; level: null }
 );
 
@@ -75,56 +69,41 @@ type Change = { person: string; reason: string } & (
 async function save(
   c: Context<AppEnv>,
   priorityCriteria: readonly PriorityCriteria[],
-  { person, reason, kind, level }: Change,
+  change: Change,
 ) {
-  const event = await findFloodEvent(c.env.DB, c.req.param('eventId') ?? '');
-  if (!event) return refuse(c, OVERRIDE, EVENT_NOT_FOUND);
-  const { eventId } = event;
-  if (event.closedAt !== null) return refuse(c, OVERRIDE, { ...EVENT_CLOSED, target: eventId });
-  if (level !== null) {
+  const { eventId, person, reason } = change;
+  const audited = AUDITED[change.kind];
+  if (change.kind === 'override') {
     const criteria = priorityCriteriaInForce(priorityCriteria, c.var.configuration);
-    if (!criteria) return refuse(c, OVERRIDE, { ...NO_PRIORITY_CRITERIA, target: eventId });
-    if (!criteria.levels.includes(level)) {
-      return refuse(c, OVERRIDE, { ...LEVEL_NOT_IN_CRITERIA, target: eventId });
+    if (!criteria) return refuse(c, audited, { ...NO_PRIORITY_CRITERIA, target: eventId });
+    if (!criteria.levels.includes(change.level)) {
+      return refuse(c, audited, { ...LEVEL_NOT_IN_CRITERIA, target: eventId });
     }
   }
-  const reader = { db: c.env.DB, registry: registryContractOf(c), context: c.var.authorization };
-  const personId = await c.var.handles.resolve('person', person);
-  if (!personId) return refuse(c, OVERRIDE, PERSON_NOT_FOUND);
-  const [responsible] = await reader.registry.responsibleUnits(reader.context, {
-    personIds: [personId],
-  });
-  if (!responsible) return refuse(c, OVERRIDE, { ...PERSON_NOT_FOUND, target: personId });
-  const standing = await standingOnList(reader, event, personId);
-  if (standing !== 'listed') {
-    const refusal = standing === 'not_listed' ? PERSON_NOT_ON_LIST : PERSON_NOT_FOUND;
-    return refuse(c, OVERRIDE, { ...refusal, target: personId });
-  }
+  const found = await personOnOpenList(c, audited, { eventId, person, closed: EVENT_CLOSED });
+  if (found instanceof Response) return found;
+  const { personId, responsibleUnit } = found;
   const history = await overrideRecordsOf(c.env.DB, eventId, [personId]);
-  if (kind === 'withdrawal' && history.at(-1)?.kind !== 'override') {
-    return refuse(c, OVERRIDE, { ...NO_OVERRIDE, target: personId });
+  if (change.kind === 'withdrawal' && history.at(-1)?.kind !== 'override') {
+    return refuse(c, audited, { ...NO_OVERRIDE, target: personId });
   }
   const record: OverrideRecord = {
     personId,
     version: history.length + 1,
-    kind,
-    level,
+    ...(change.kind === 'override'
+      ? { kind: change.kind, level: change.level }
+      : { kind: change.kind, level: null }),
     reason,
     enteredAt: new Date(c.var.now()).toISOString(),
     enteredBy: c.var.account.userId,
-    serviceUnitId: recordingUnit(c.var.account, responsible.responsibleUnit),
+    serviceUnitId: recordingUnit(c.var.account, responsibleUnit),
   };
   try {
     await commitChange(c.env.DB, {
       changes: [overrideStatement(c.env.DB, eventId, record)],
       audit: c.var.audit,
-      entry: {
-        ...OVERRIDE,
-        // What was done, as its own action; never the level or the reason (BEH-050).
-        ...(kind === 'withdrawal' ? { action: WITHDRAWN_ACTION } : {}),
-        outcome: 'granted',
-        targetReference: personId,
-      },
+      // References only: never the level or the reason (BEH-050).
+      entry: { ...audited, outcome: 'granted', targetReference: personId },
       refusals: [
         { matches: /UNIQUE constraint failed: flood_priority_override\./, ...OVERRIDE_CHANGED },
         { matches: /a closed Flood Event is read-only/, ...EVENT_CLOSED },
@@ -135,15 +114,12 @@ async function save(
     // Already recorded as refused.
     return c.json(errorBody(error.code, error.message), error.status);
   }
-  return c.json({ saved: kind }, 201);
+  return c.json({ saved: change.kind }, 201);
 }
 
-const MAY_OVERRIDE = requirePermission(
-  FLOOD_PERMISSIONS,
-  FLOOD_ACTIONS.overridePriority,
-  OVERRIDE,
-  LIST_FIELDS,
-);
+/** Both need the one permission (story 59); each is audited as what it is. */
+const mayChange = (kind: Change['kind']) =>
+  requirePermission(FLOOD_PERMISSIONS, FLOOD_ACTIONS.overridePriority, AUDITED[kind], LIST_FIELDS);
 
 /**
  * Overriding a Person's Evacuation Priority within one Flood Event, and withdrawing it (Spec #2
@@ -153,17 +129,28 @@ export const priorityOverrideRoutes = (priorityCriteria: readonly PriorityCriter
   new Hono<AppEnv>()
     .post(
       '/:eventId/priority-override',
-      MAY_OVERRIDE,
-      checkedBody(recordPriorityOverrideSchema, OVERRIDE),
+      mayChange('override'),
+      checkedBody(recordPriorityOverrideSchema, AUDITED.override),
       zValidator('json', recordPriorityOverrideSchema),
-      (c) => save(c, priorityCriteria, { ...c.req.valid('json'), kind: 'override' }),
+      (c) =>
+        save(c, priorityCriteria, {
+          ...c.req.valid('json'),
+          eventId: c.req.param('eventId'),
+          kind: 'override',
+        }),
     )
     .post(
       '/:eventId/priority-override/withdrawal',
-      MAY_OVERRIDE,
-      checkedBody(withdrawPriorityOverrideSchema, OVERRIDE),
+      mayChange('withdrawal'),
+      checkedBody(withdrawPriorityOverrideSchema, AUDITED.withdrawal),
       zValidator('json', withdrawPriorityOverrideSchema),
-      (c) => save(c, priorityCriteria, { ...c.req.valid('json'), kind: 'withdrawal', level: null }),
+      (c) =>
+        save(c, priorityCriteria, {
+          ...c.req.valid('json'),
+          eventId: c.req.param('eventId'),
+          kind: 'withdrawal',
+          level: null,
+        }),
     );
 
 /** The routes' type, for the client's Hono RPC client (codegen-free). */

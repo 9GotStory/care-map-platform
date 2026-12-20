@@ -24,13 +24,16 @@ export const SYNTHETIC_PRIORITY_CRITERIA_1: PriorityCriteria = {
   order: ['high', 'not_calculable', 'mid', 'low'],
   statement:
     'สูง: พึ่งพาอุปกรณ์ทางการแพทย์ หรือติดเตียง · กลาง: ติดบ้าน หรือไม่มีผู้ดูแล · ต่ำ: นอกนั้น · ' +
-    'ยังคำนวณไม่ได้ เมื่อยังไม่บันทึกอุปกรณ์หรือยังไม่ประเมิน ADL',
+    'ยังคำนวณไม่ได้ เมื่อยังไม่บันทึกอุปกรณ์ ยังไม่ประเมิน ADL หรือยังไม่บันทึกผู้ดูแล ' +
+    'เว้นแต่ที่ทราบแล้วทำให้เป็นสูง',
   calculate(facts) {
     const level = levelOf(facts);
     const reasons: PriorityGap[] = [];
     if (facts.medicalDeviceDependency.state === 'not_recorded')
       reasons.push('devices_not_recorded');
     if (facts.adl.state !== 'assessed') reasons.push('adl_not_assessed');
+    // Not recorded may be none at all (Product Owner, 2026-12-20).
+    if (facts.caregiver.state === 'not_recorded') reasons.push('caregiver_not_recorded');
     // What is not recorded could only raise it: high stands, anything lower is not known (story 55).
     return level === 'high' || reasons.length === 0
       ? { state: 'calculated', level }

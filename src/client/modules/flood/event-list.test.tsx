@@ -81,7 +81,7 @@ describe("a Flood Event's page", () => {
       ...BARE,
       priority: {
         state: 'not_calculable',
-        reasons: ['devices_not_recorded', 'adl_not_assessed'],
+        reasons: ['devices_not_recorded', 'adl_not_assessed', 'caregiver_not_recorded'],
         criteriaVersion: 'synthetic-1',
       },
     };
@@ -92,7 +92,7 @@ describe("a Flood Event's page", () => {
     expect(high).toHaveTextContent('สูง');
     expect(high).not.toHaveTextContent('ยังคำนวณไม่ได้');
     expect(await cellOf(BARE.fullName, 'ความสำคัญ')).toHaveTextContent(
-      /ยังคำนวณไม่ได้\s*อุปกรณ์ยังไม่บันทึก\s*ยังไม่ประเมิน ADL/,
+      /ยังคำนวณไม่ได้\s*อุปกรณ์ยังไม่บันทึก\s*ยังไม่ประเมิน ADL\s*ผู้ดูแลยังไม่บันทึก/,
     );
   });
 
