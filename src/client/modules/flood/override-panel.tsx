@@ -19,7 +19,7 @@ import { sessionQueryOptions, showsSyntheticDataLabel } from '@/features/session
 import { effectiveText } from '@/lib/recorded-by';
 import { OVERRIDE_REFUSAL } from './flood-labels';
 import { overridePriority, withdrawOverride, type ListedPerson } from './flood-queries';
-import { PanelActions, PanelCancel, PanelDialog } from './panel-dialog';
+import { PanelActions, PanelCancel, PanelDialog } from '@/components/shell/panel-dialog';
 import {
   CALCULATED_NOTE,
   calculatedText,
@@ -29,7 +29,7 @@ import {
   withdrawalText,
 } from './priority-labels';
 import { PriorityBars } from './priority-mark';
-import { RadioRows } from './radio-rows';
+import { RadioRows } from '@/components/shell/radio-rows';
 import { recorderText } from './status-labels';
 
 /** Overriding the priority, or withdrawing the override in force: both need a reason (stories 56 and 58). */

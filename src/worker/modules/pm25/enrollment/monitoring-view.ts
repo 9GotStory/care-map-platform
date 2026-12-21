@@ -98,10 +98,20 @@ export async function monitoringView(
     },
     followUps: await Promise.all(
       history.map(
-        async ({ recordId, episodeId, episodeName, values, recorded, outcome, corrections }) => ({
+        async ({
+          recordId,
+          episodeId,
+          episodeName,
+          episodeOpen,
+          values,
+          recorded,
+          outcome,
+          corrections,
+        }) => ({
           // Names this follow-up when its referral's outcome is recorded, or it is corrected.
           handle: await c.var.handles.issue('monitoring-record', recordId),
-          episode: { episodeId, name: episodeName },
+          // Corrected here only while it is open; once closed, that is #51's.
+          episode: { episodeId, name: episodeName, open: episodeOpen },
           ...valuesView(values),
           referral: values.referral && {
             ...referralView(values.referral),

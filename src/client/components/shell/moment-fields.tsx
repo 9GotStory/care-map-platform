@@ -1,6 +1,6 @@
 import { controlClass } from '@/components/shell/form-controls';
 import { DateFields, Field, invalidControl } from '@/components/shell/form-fields';
-import type { MomentDraft, MomentPart } from './moment-draft';
+import type { MomentDraft, MomentPart } from '@/lib/moment-draft';
 
 /** When something happened: its day, and beside it the time, typed on the 24-hour clock. */
 export function MomentFields({

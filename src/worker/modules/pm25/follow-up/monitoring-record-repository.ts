@@ -254,6 +254,8 @@ export interface FollowUpEntry {
   recordId: string;
   episodeId: string;
   episodeName: string | null;
+  /** Whether its episode is open still: only then may it be corrected here. */
+  episodeOpen: boolean;
   values: FollowUpValues;
   /** Who first recorded it, and when it took effect as it stands. */
   recorded: RecordedMoment;
@@ -266,6 +268,7 @@ interface HistoryRow {
   recordId: string;
   episodeId: string;
   episodeName: string | null;
+  episodeOpen: 0 | 1;
   channel: MonitoringRecord['channel'];
   result: FollowUpResult;
   effectiveAt: string;
@@ -335,7 +338,7 @@ export async function followUpHistoryOf(
   const { results } = await db
     .prepare(
       `SELECT m.record_id AS recordId, m.episode_id AS episodeId, e.name AS episodeName,
-              m.channel, m.result, m.effective_at AS effectiveAt,
+              e.status = 'confirmed' AS episodeOpen, m.channel, m.result, m.effective_at AS effectiveAt,
               m.entered_at AS enteredAt, m.entered_by AS enteredBy,
               m.service_unit_id AS serviceUnitId,
               k.corrects_record_id AS correctsRecordId, k.reason,
@@ -381,6 +384,7 @@ export async function followUpHistoryOf(
         recordId: standing.recordId,
         episodeId: standing.episodeId,
         episodeName: standing.episodeName,
+        episodeOpen: standing.episodeOpen === 1,
         values: valuesOf(standing),
         recorded: { ...momentOf(original), effectiveAt: standing.effectiveAt },
         outcome: line.map(outcomeOf).find((outcome) => outcome !== null) ?? null,

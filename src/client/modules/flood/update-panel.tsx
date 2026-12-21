@@ -16,9 +16,9 @@ import {
   type ListedPerson,
   type RecordedStatus,
 } from './flood-queries';
-import { MomentFields } from './moment-fields';
-import { PanelActions, PanelCancel, PanelDialog } from './panel-dialog';
-import { RadioRows } from './radio-rows';
+import { MomentFields } from '@/components/shell/moment-fields';
+import { PanelActions, PanelCancel, PanelDialog } from '@/components/shell/panel-dialog';
+import { RadioRows } from '@/components/shell/radio-rows';
 import { StatusDetails } from './status-details';
 import { StatusFailure } from './status-failure';
 import { StatusGlyph } from './status-glyph';

@@ -5,6 +5,7 @@ colors:
   registry: "#1f5a46"
   flood: "#1e4f86"
   haze: "#8a6416"
+  haze-tint: "#f5efe2"
   flood-tint: "#e7eef7"
   flood-line: "#c6d5e8"
   flood-deep: "#173f6c"
@@ -326,6 +327,7 @@ A restrained booklet palette: neutral paper and ink carry almost everything, thr
 - **River Wash** (flood-tint): the open-event strip, the selected list row and the checked status option.
 - **River Hairline** (flood-line): the strip's bottom rule and the text-selection highlight.
 - **Deep River** (flood-deep): primary button hover only.
+- **Haze Wash** (haze-tint): the checked option row in a PM2.5 panel, under a Haze Ochre outline (Product Owner, 2026-12-21; 9GotStory/care-map#47). Haze Ochre reads 4.7:1 on it.
 
 ### Tertiary
 - **Critical Red** (crit): high `Evacuation Priority`. It colours the priority word and all three priority bars, and nothing else in the list, the counts or the map.
@@ -440,13 +442,26 @@ The same five glyphs label the status count group and the options in the update 
 **The Dated Stamp Rule.** A recorded status always shows when it took effect and who recorded it (for example "10:12 · รพ.สต.ห้วยหม้าย"). The effective time is entered by the person recording, separately from the time of saving.
 
 ### Follow-up Stamp
-Where following one Person up stands in a PM2.5 Episode, on its follow-up list (9GotStory/care-map#45; Product Owner, 2026-12-17). It is a Status Stamp in form: the same glyphs, 1.5px outline and bold word. Until a follow-up can be recorded from it (9GotStory/care-map#47) it is not a button. So it has no edit pencil and no hover, is 36px tall, and on a phone card is only as wide as its words. What dates it stands in the column beside it: the channel and result, the effective time and the recorder's organisation. The accessible name states the person and the state ("การติดตามของ…: ติดตามแล้ว").
+Where following one Person up stands in a PM2.5 Episode, on its follow-up list (9GotStory/care-map#45; Product Owner, 2026-12-17). It is a Status Stamp in form: the same glyphs, 1.5px outline and bold word. It is the button that records the next follow-up (Product Owner, 2026-12-21; 9GotStory/care-map#47): at least 44px tall, 188px wide on desktop and the full width of a phone card, with the edit pencil in Faint Grey at the far right that darkens to ink on hover. What dates it stands in the column beside it: the channel and result, the effective time and the recorder's organisation. The accessible name states the person and the state ("บันทึกการติดตามของ… (ตอนนี้: ติดตามแล้ว)"). A saved follow-up says so beneath it in the saved message, and the keyboard returns to it.
 - **ยังไม่ได้ติดตาม (not yet followed up):** dotted empty box; dotted outline, squared 3px corners, no fill; ink.
 - **ส่งต่อแล้ว รอผล (referred, outcome pending):** dashed ring; dashed outline; Haze Ochre.
 - **ติดตามแล้ว (followed up):** solid ring with a check; solid outline; Haze Ochre. Never green, which means evacuated to safety: a follow-up does not say that the person is safe.
 - **ติดต่อไม่ได้ (unreachable):** struck ring; solid outline; ink, never red.
 
 **The Nobody Is Due Rule.** No stamp, count or order says that a follow-up is due or overdue. The list is in order of place and says so; sorting by the last follow-up is an order the reader asks for. The health officer's guidance is shown as text only. Sorting is a desktop job: on a phone or a tablet the column's heading is not a button.
+
+### Follow-up Panel
+Recording one follow-up (Product Owner, 2026-12-21; 9GotStory/care-map#47). It is the Update Panel, a bottom sheet on a phone and a centred dialog on desktop, in the PM2.5 cover colour: a checked option row takes a Haze Ochre outline over Haze Wash, and บันทึก is Haze Ochre. From the top:
+- The title บันทึกการติดตาม with the Synthetic Data label, the line naming the person (name · village), and how they stand now ("ตอนนี้: …" with the last channel, result, time and unit). Someone whose referral waits for its outcome is told it is recorded in their history on the person page.
+- ช่องทาง (โทรศัพท์, เยี่ยมบ้าน) and ผล (ติดต่อได้, ติดต่อไม่ได้), each two option rows side by side.
+- Only once ติดต่อได้ is chosen: คำแนะนำที่ให้ and สิ่งที่มอบให้ as checkbox option rows from the declared lists, none chosen allowed, marked made up while the lists are synthetic; คัดกรองสัญญาณเตือน, which says that no item is approved while none is, and otherwise asks every approved item as a ใช่ / ไม่ใช่ pair; and ส่งต่อ as three rows (ไม่ส่งต่อ, หน่วยบริการหรือโรงพยาบาล with a select of master data, ที่อื่น with the one text field, up to 200 characters). Where no lists are in force it says so, and the channel and result are still recorded.
+- วันที่ติดตามจริง and เวลา: left unchanged, it is the moment of saving; never later than now nor before the episode was confirmed.
+- A save that got no answer says that saving again records it once.
+
+### Follow-up History
+Every follow-up of a Person, the latest first, in the PM2.5 section of their page (Product Owner, 2026-12-21; 9GotStory/care-map#47). Each is a card on Card White with a Ruled Line outline: the episode's name in Pencil Grey; the channel and result in bold; the advice, measures and screening in words; the dated stamp (effective time · unit · recorder); then any referral. A referral waiting for its outcome shows a dashed Haze Ochre "รอผลการส่งต่อ" beside a "บันทึกผลการส่งต่อ…" button; once recorded it reads "ผล: …" with its own stamp, and "(บันทึกหลังปิดเหตุการณ์)" when it came after the episode closed. Corrections fold under "แก้ไขแล้ว N ครั้ง", each with its reason, its stamp and every value it replaced. "แก้ไข…" is offered only while the episode is open.
+- **บันทึกผลการส่งต่อ:** a panel like the Follow-up Panel: where and when the referral went, the outcomes as option rows, and when it happened, never before the referral.
+- **แก้ไขบันทึกการติดตาม:** the Follow-up Panel's fields, filled with what stands, then a required เหตุผลที่แก้ไข (up to 200 characters) and the line "บันทึกเดิมจะถูกเก็บไว้ในประวัติ". A referral whose outcome is recorded is not offered for change: it says so in its place, and keeps its destination.
 
 ### Episode Capsule
 Where a PM2.5 Episode stands, beside its name on its own page and on the watch view (Product Owner, 2026-12-16). A fully round capsule, at least 28px tall, 13px/600 text and a 1.5px outline, in Haze Ochre while the episode is live. It is never a button. Its form says the state before its colour:
@@ -502,7 +517,7 @@ While another unit's figures are being read, each shows an ellipsis: the figure 
 - **Filter select:** a Card White box with a Control Hairline outline and 8px corners, 38px tall, holding a 14px Pencil Grey label and the 600-weight value inline.
 - **Checkbox filter:** the same box with a 17px native checkbox tinted River Blue.
 - **Field:** 42px tall, 10px side padding, Card White, Control Hairline outline, 8px corners, with its 14px Pencil Grey label above.
-- **Status option:** a 46px row (8px corners, Ruled Line outline) holding a radio, the state glyph and the word. Checked, it takes a River Blue outline and River Wash fill.
+- **Status option:** a 46px row (8px corners, Ruled Line outline) holding a radio, the state glyph and the word. Checked, it takes its Module's cover colour: a River Blue outline and River Wash fill in Flood, a Haze Ochre outline and Haze Wash in PM2.5. Where several may be chosen, the same row holds a checkbox instead.
 - **Messages:** saved is Saved Wash with a 1.5px Evacuated Green outline and Saved Ink text; it names the state and the time saved. A failure message says what failed and that the status kept its old value.
 
 ### Navigation

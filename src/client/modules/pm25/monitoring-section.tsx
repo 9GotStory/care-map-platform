@@ -13,6 +13,7 @@ import { isRefused } from '@/lib/failure-code';
 import { MEDICAL_DEVICE_LABEL } from '@/lib/person-labels';
 import { organizationText } from '@/lib/recorded-by';
 import { thaiDateOfInstant } from '@/lib/thai-date';
+import { FollowUpHistory } from './follow-up-history';
 import { EndMonitoringAction, StartMonitoringAction } from './monitoring-actions';
 import {
   monitoringQueryOptions,
@@ -88,6 +89,7 @@ export function MonitoringSection({ handle }: { handle: string }) {
         {() =>
           monitoring && (
             <MonitoringFacts
+              handle={handle}
               monitoring={monitoring}
               end={
                 monitoring.enrollment && (
@@ -173,8 +175,16 @@ function OutcomeNotice({
 }
 
 /** Enrolment, eligibility and risk, each said on its own: none is ever read from another. */
-function MonitoringFacts({ monitoring, end }: { monitoring: Monitoring; end: ReactNode }) {
-  const { approvedCriteria, enrollment, earlier } = monitoring;
+function MonitoringFacts({
+  handle,
+  monitoring,
+  end,
+}: {
+  handle: string;
+  monitoring: Monitoring;
+  end: ReactNode;
+}) {
+  const { approvedCriteria, enrollment, earlier, followUps } = monitoring;
   return (
     <>
       <dl className="space-y-3">
@@ -201,10 +211,9 @@ function MonitoringFacts({ monitoring, end }: { monitoring: Monitoring; end: Rea
             <DataQualityTag>ยังไม่ได้ประเมินความเสี่ยง</DataQualityTag>
           )}
         </Fact>
-        {/* Recording one comes with #47. */}
-        {(enrollment !== null || earlier.length > 0) && (
+        {(enrollment !== null || earlier.length > 0 || followUps.length > 0) && (
           <Fact term="บันทึกการติดตาม">
-            <p>ยังไม่มีบันทึกการติดตาม</p>
+            <FollowUpHistory handle={handle} followUps={followUps} />
           </Fact>
         )}
       </dl>

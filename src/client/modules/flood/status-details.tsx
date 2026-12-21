@@ -2,7 +2,7 @@ import { MAX_STATUS_NOTE_LENGTH, STAYING_REASONS } from '@shared/schemas/evacuat
 import { controlClass } from '@/components/shell/form-controls';
 import { Field, invalidControl } from '@/components/shell/form-fields';
 import type { EventListPage } from './flood-queries';
-import { RadioRows } from './radio-rows';
+import { RadioRows } from '@/components/shell/radio-rows';
 import { ELSEWHERE, type StatusDraft, type StatusField, type StatusProblems } from './status-draft';
 import { STAYING_REASON } from './status-labels';
 
