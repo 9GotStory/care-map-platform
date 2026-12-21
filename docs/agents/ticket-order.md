@@ -31,13 +31,13 @@ gh issue view <n> --repo 9GotStory/care-map --json blockedBy \
 
 A ticket's **wave** is 0 when it has no open blocker, and otherwise one more than its highest-wave blocker. Tickets in one wave do not block each other.
 
-## Snapshot (2026-12-19, recomputed live after `#34` closed)
+## Snapshot (2026-12-21, recomputed live after `#31` closed)
 
-Live query against `9GotStory/care-map`: `180` open issues in total.
+Live query against `9GotStory/care-map`: `190` open issues in total.
 - `4` open Specs (`#1`–`#4`).
-- `30` V1 feature tickets under Specs `#1`–`#4`. `#34` closed.
+- `29` V1 feature tickets under Specs `#1`–`#4`. `#31` closed.
 - `28` `ready-for-agent` fix-up tickets.
-- `118` `needs-triage` issues:
+- `129` `needs-triage` issues:
   - `#117`–`#137` (19 open), follow-ups from the delivery of `#26`;
   - `#139`–`#150` (11 open), follow-ups from the delivery of `#17`; `#138` was delivered with `#55`, and `#141` with `#22`;
   - `#151`–`#165` (14 open), follow-ups from the delivery of `#53`; `#161` was delivered with `#20`;
@@ -59,27 +59,27 @@ Live query against `9GotStory/care-map`: `180` open issues in total.
   - `#234` and `#235`, follow-ups from the delivery of `#19`;
   - `#236`–`#238`, follow-ups from the delivery of `#114`;
   - `#239`–`#241`, follow-ups from the delivery of `#22`;
-  - `#242` and `#243`, follow-ups from the delivery of `#34`.
+  - `#242` and `#243`, follow-ups from the delivery of `#34`;
+  - `#244`–`#254`, follow-ups from the delivery of `#31`.
 
 ### Governance Track (`Spec #91`): closed
 
 `#92`–`#96` are closed, and `Spec #91` closed with Product Owner Final Acceptance. No governance ticket remains open; the V1 Feature Track is active.
 
-### V1 Feature Track (`Specs #1–#4`, 30 open tickets, active)
+### V1 Feature Track (`Specs #1–#4`, 29 open tickets, active)
 
-`#34` closed (9GotStory/care-map-platform#107 and 9GotStory/care-map-platform#108), so `#37` waits only for `#31`, and `#35` only for `#115`. One chain of three tickets remains (`*`); every other chain is two:
+`#31` closed (9GotStory/care-map-platform#110 and 9GotStory/care-map-platform#111), so `#36` and `#37` have no open blocker. `#35` still waits for `#115`. One chain of three tickets remains (`*`); every other chain is two:
 - `#61 → #62 → #63`
 
 | Wave | Tickets |
 | --- | --- |
-| 0 | `#13` `#23` `#25` `#31` `#32` `#33` `#38` `#39` `#42` `#47` `#48` `#49` `#50` `#54` `#56` `#57` `#58` `#59` `#61*` `#115` |
-| 1 | `#18` `#35` `#36` `#37` `#40` `#46` `#51` `#52` `#62` |
+| 0 | `#13` `#23` `#25` `#32` `#33` `#36` `#37` `#38` `#39` `#42` `#47` `#48` `#49` `#50` `#54` `#56` `#57` `#58` `#59` `#61*` `#115` |
+| 1 | `#18` `#35` `#40` `#46` `#51` `#52` `#62` |
 | 2 | `#63` |
 
 - **Highest fan-out** (open blockers, fix-ups included):
-  - 2: `#31` and `#77`.
+  - 2: `#77` (a fix-up; it blocks `#90` and `#101`). No feature ticket blocks more than one.
 - **Wave 0 fan-out:**
-  - `#31`: 2 (`#36`, `#37`)
   - `#13`: 1 (`#18`)
   - `#25`: 1 (`#52`)
   - `#32`: 1 (`#46`)
@@ -88,20 +88,20 @@ Live query against `9GotStory/care-map`: `180` open issues in total.
   - `#49`: 1 (`#51`)
   - `#61`: 1 (`#62`)
   - `#115`: 1 (`#35`)
-  - `#23`, `#33`, `#38`, `#42`, `#48`, `#50`, `#54`, `#56`, `#57`, `#58` and `#59`: 0
+  - `#23`, `#33`, `#36`, `#37`, `#38`, `#42`, `#48`, `#50`, `#54`, `#56`, `#57`, `#58` and `#59`: 0
 - **Tracer bullets:**
   - `#27` (Flood): closed, so the Flood track is open.
   - `#41` (PM2.5): closed, so the PM2.5 track is open.
   - `#53` (Work Queues): closed, so the Work Queues track is open.
 - **Next recommended tickets:**
-  - **Primary worktree:** `#31` (Evacuation Priority and Priority Override; fan-out 2), which unblocks `#36` and `#37`. Its real criteria and fallback order wait for the health officer (OI-25), so it starts with none loaded. The one critical path starts with `#61`, which waits for the Product Owner (below).
+  - **Primary worktree:** `#47` (recording a follow-up; fan-out 1), which makes the list `#45` built usable and, with `#49`, unblocks `#51`. The one critical path starts with `#61`, which still waits for the Product Owner (below), so rule 2 picks among the fan-out-1 tickets.
   - **Optional second worktree:** `#38` (Flood follows the registry lifecycle). Since `#22`, the Registered in Error screen says that follow-up in other Modules closes, and a Person who moved out stays on the Flood list; `#38` makes the first true for Flood and ends the second. `#78` and `#227` come before it, because it adds the first real event handler.
-  - **Then:** `#47` (recording a follow-up; fan-out 1), which makes the list `#45` built usable, and `#61` (Person Merge; fan-out 1).
-  - **Before `#37`:** a Person who was already registered gets no temporary reason from an Emergency Enrollment (`#34`), so "everyone added" at closing is found from the enrollments.
+  - **Then:** `#49` (Area-based Protection; fan-out 1), the other blocker of `#51`, and `#61` (Person Merge; fan-out 1) once the Product Owner has decided. `#36` (Handoff Export) and `#37` (closing an event) are now startable, with fan-out 0.
+  - **Before `#37`:** a Person who was already registered gets no temporary reason from an Emergency Enrollment (`#34`), so "everyone added" at closing is found from the enrollments. `#244` (the Evacuation Priority in force kept with each Evacuation Status record) needs triage first, because `#31`'s spec keeps the result in force "at each status record and at closing".
   - **Before `#61`:** `#223` and `#224` need the Product Owner's decision: what the comparison shows, and which device entries and memberships a merged Person shows.
   - **Before `#39`:** `#201` (ordinary Flood enrollment) needs triage, because only an Emergency Enrollment (`#34`) enrolls a Person in Flood yet.
   - **Before `#35`:** `#115`, its last open blocker.
-  - **Triage:** `#117`–`#243` wait in `needs-triage`. Several are Product Owner questions:
+  - **Triage:** `#117`–`#254` wait in `needs-triage`. Several are Product Owner questions:
     - from earlier deliveries: `#119`, `#123`, `#129`, `#131`, `#136`, `#158` and `#159`;
     - from `#15`: `#166` (how an Assessment Unknown is recorded), `#169` (two ADL events), `#170` (a membership undone by an error mark) and `#172` (the Public Contract change);
     - from `#16`: `#177` (a description for "อุปกรณ์อื่น"), `#183` (the contact number format) and `#185` (how "no phone" is recorded);
@@ -119,9 +119,12 @@ Live query against `9GotStory/care-map`: `180` open issues in total.
     - from `#45`: `#233` (one Thai wording for Unassigned). `#232` (PM2.5 reads the Dependency Level without showing it) is best settled before `pm25-draft-4` is approved for real data;
     - from `#19`: `#235` (whether the name search in the people list finds near matches);
     - from `#114`: `#238` (whether the registry's contract answers while the registry is not Activated), best settled before real data;
-    - from `#22`: `#240` (points of the Registration Status screens that would change the approved design).
+    - from `#22`: `#240` (points of the Registration Status screens that would change the approved design);
+    - from `#31`: `#248` (a band for people whose Evacuation Priority cannot be calculated, and whether they carry order numbers), `#249` (refusing or naming an override to the level already in force) and `#253` (three Priority Override details: wording, the "ปรับ…" button, withdrawing on a phone).
 
     From `#34`: `#242` (a registry change saved between a Module's check and its write, BEH-064) is a gap to weigh before real data, and `#243` (a check on client imports between Modules) is a harness rule.
+
+    From `#31`: `#244` (the priority in force at each status record) is best settled before `#37`. `#247` (an override's time and reason for everyone on the list) and `#252` (where a Person moved after an override) are screen gaps; `#250` (the criteria's levels and a readable name), `#251` (sort headings that sort one way) and `#246` (one registry read per list read) tidy the Flood Event list; `#245` (one vocabulary for versioned criteria) is a refactor. `#254` repeats `#118` (`text-secondary` as a font size on the module activation page) and can be closed as its duplicate.
 
     `#140` (subdistrict boundary data size) must be settled before real boundary data is loaded. `#167` (ADL writes racing) and `#186` (personal data left on screen after a refused re-read) are gaps to weigh before real data, as is `#210` (offline saves sent later, unseen). `#187` (an outcome for each averaging period) is best settled before `#42`, and `#227` (task-specific access for lifecycle handlers) before `#38` and `#52`, which add the first real ones.
 
