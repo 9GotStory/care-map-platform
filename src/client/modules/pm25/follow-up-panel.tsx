@@ -17,12 +17,12 @@ import {
   recordFollowUp,
   type RecordedFollowUp,
 } from './follow-up-record-queries';
-import { FollowUpSheet } from './follow-up-sheet';
+import { Pm25Sheet } from './pm25-sheet';
 import { useFirstProblem } from './use-first-problem';
 
 /**
  * Recording one follow-up of one Person on an episode's list (Spec #3 stories 40 and 44–50), in
- * a FollowUpSheet.
+ * a Pm25Sheet.
  */
 export function FollowUpPanel({
   episodeId,
@@ -75,7 +75,7 @@ export function FollowUpPanel({
   };
   const { state, last } = person.followUp;
   return (
-    <FollowUpSheet
+    <Pm25Sheet
       title="บันทึกการติดตาม"
       about={
         <>
@@ -119,6 +119,6 @@ export function FollowUpPanel({
           whenUnsure={SAVE_AGAIN}
         />
       )}
-    </FollowUpSheet>
+    </Pm25Sheet>
   );
 }

@@ -3,10 +3,11 @@ import { PM25_MODULE } from '@shared/modules/pm25';
 import {
   recordProtectionActionSchema,
   type ProtectionActionView,
+  type ProtectionSubdistrictChoice,
 } from '@shared/schemas/pm25-protection';
 import { Hono, type Context } from 'hono';
 import { displayNamesOf } from '../../../platform/accounts/account-repository';
-import { recordedStampOf } from '../../../platform/accounts/recorded-stamp';
+import { organizationOf, recordedStampOf } from '../../../platform/accounts/recorded-stamp';
 import { ownOrganization } from '../../../platform/accounts/recording-unit';
 import { requirePermission } from '../../../platform/authorization/require-permission';
 import type { AppEnv } from '../../../platform/http/app-env';
@@ -108,9 +109,11 @@ export const protectionRoutes = new Hono<AppEnv>()
     async (c) => {
       const found = await visibleEpisode(c, c.req.param('episodeId'));
       if ('refusal' in found) return refuse(c, VIEW, found.refusal);
-      const rows = await protectionActionsOf(c.env.DB, found.episode.episodeId);
+      const { episodeId, subdistrictCodes } = found.episode;
+      const rows = await protectionActionsOf(c.env.DB, episodeId);
       const naming = await namingFor(c, rows);
       const declared = protectionTypesInForce()?.types ?? [];
+      const nameOf = namingOf(naming.subdistricts);
       const counted = rows.map((row) => ({ row, view: viewOf(row, naming) }));
       return c.json({
         types: declared,
@@ -119,6 +122,14 @@ export const protectionRoutes = new Hono<AppEnv>()
           counted,
           declared.map(({ code }) => code),
         ),
+        subdistricts: subdistrictsOf(c.var.configuration).map(
+          (code): ProtectionSubdistrictChoice => ({
+            code,
+            name: nameOf(code),
+            inArea: subdistrictCodes.includes(code),
+          }),
+        ),
+        recorder: organizationOf(ownOrganization(c.var.account), naming.units),
       });
     },
   )

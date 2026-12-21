@@ -199,6 +199,8 @@ interface ProtectionList {
   types: { code: string; label: string; unit: string }[];
   actions: Record<string, unknown>[];
   totals: Record<string, unknown>[];
+  subdistricts: Record<string, unknown>[];
+  recorder: Record<string, unknown>;
 }
 
 const protectionOf = async (episodeId: string, headers: Headers = DHO) => {
@@ -538,7 +540,8 @@ describe('seeing them by subdistrict, type and unit (Spec #3 stories 64, 69 and 
       expect(response.status).toBe(201);
     }
 
-    const { types, actions, totals, ...rest } = await protectionOf(episodeId);
+    const { types, actions, totals, subdistricts, recorder, ...rest } =
+      await protectionOf(episodeId);
 
     expect(rest).toEqual({});
     expect(types).toEqual([
@@ -611,6 +614,30 @@ async function monitored(fullName: string): Promise<void> {
   ).json<{ eligibility: { reasons: { handle: string }[] } }>();
   expect((await send(path, UNIT_A, { reason: eligibility.reasons[0]?.handle })).status).toBe(201);
 }
+
+describe('what recording one offers (Spec #3 stories 63, 65 and 66)', () => {
+  it('names every subdistrict of the Geographic Scope, and says which are in the episode area', async () => {
+    const episodeId = await confirmed([WIND]);
+
+    expect((await protectionOf(episodeId, UNIT_A)).subdistricts).toEqual([
+      { code: SMOKE, name: 'ทดสอบหมอกควัน', inArea: false },
+      { code: WIND, name: 'ทดสอบลมแรง', inArea: true },
+      { code: FAR, name: 'ทดสอบห่างไกล', inArea: false },
+    ]);
+  });
+
+  it('says for which organisation this account would record', async () => {
+    const episodeId = await confirmed();
+
+    expect((await protectionOf(episodeId, UNIT_A)).recorder).toEqual({
+      kind: 'unit',
+      name: UNIT_A_NAME,
+    });
+    expect((await protectionOf(episodeId, DHO)).recorder).toEqual({
+      kind: 'district_health_office',
+    });
+  });
+});
 
 describe('never one figure with Individual Monitoring (Spec #3 story 70; BEH-044)', () => {
   it('leaves the follow-up list and the episode counting people alone, and counts no people here', async () => {

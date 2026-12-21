@@ -13,6 +13,8 @@ import { episodeQueryOptions, type Episode } from './episode-queries';
 import { EpisodeCapsule } from './episode-status';
 import { FollowUpList } from './follow-up-list';
 import { PAGE_REFUSAL, UNNAMED_EPISODE } from './pm25-labels';
+import { PROTECTION_HEADING_ID, PROTECTION_TITLE } from './protection-labels';
+import { ProtectionSection } from './protection-section';
 import { TriggeringReadings } from './triggering-readings';
 
 /**
@@ -52,7 +54,15 @@ function EpisodeRecord({ episodeId }: { episodeId: string }) {
             <>
               <div className="space-y-1">
                 <EpisodeHeading episode={read} />
-                {open && <p className="text-pretty break-words">{read.area}</p>}
+                {open && (
+                  <>
+                    <p className="text-pretty break-words">{read.area}</p>
+                    {/* Past a follow-up list that may be long, above all on a phone. */}
+                    <a href={`#${PROTECTION_HEADING_ID}`} className={smallLinkClass}>
+                      {PROTECTION_TITLE}
+                    </a>
+                  </>
+                )}
               </div>
               {outcome && (
                 <div className="max-w-3xl">
@@ -61,6 +71,12 @@ function EpisodeRecord({ episodeId }: { episodeId: string }) {
               )}
               {open && (
                 <FollowUpList
+                  episodeId={episodeId}
+                  confirmedAt={read.decidedAt ?? read.proposedAt}
+                />
+              )}
+              {open && (
+                <ProtectionSection
                   episodeId={episodeId}
                   confirmedAt={read.decidedAt ?? read.proposedAt}
                 />

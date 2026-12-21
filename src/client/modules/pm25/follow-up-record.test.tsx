@@ -118,6 +118,15 @@ const standing = (state: string, result: string, channel = 'phone') => ({
 const refusal = (code: string, status: number) =>
   Response.json({ error: { code, message: 'x' } }, { status });
 
+/** No Protection Action yet: its section is tested in protection.test.tsx. */
+const NO_PROTECTION = {
+  types: [],
+  actions: [],
+  totals: [],
+  subdistricts: [],
+  recorder: { kind: 'unit', name: 'รพ.สต.สมมติเอ' },
+};
+
 /** Fakes the API, and keeps every follow-up sent to be recorded. */
 function serve({
   options = OFFERED,
@@ -135,6 +144,7 @@ function serve({
       if (url.pathname === '/api/open-events') return { entries: [], incomplete: false };
       if (url.pathname === EPISODE) return CONFIRMED;
       if (url.pathname === LIST) return listing();
+      if (url.pathname === `${EPISODE}/protection-actions`) return NO_PROTECTION;
       if (url.pathname === OPTIONS) return options;
       if (url.pathname === RECORD && method === 'POST') {
         const body = await read();

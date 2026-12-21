@@ -10,10 +10,9 @@ import { SaveFailure } from '@/components/shell/save-failure';
 import { NOT_ENTERED } from '@/lib/date-draft';
 import { momentNow, type MomentDraft } from '@/lib/moment-draft';
 import { thaiDateTimeOfInstant } from '@/lib/thai-date';
+import { effectiveOf, NOT_CHOSEN } from './effective-draft';
 import {
-  effectiveOf,
   followUpOf,
-  NOT_CHOSEN,
   type FollowUpDraft,
   type FollowUpProblems,
   type ScreeningInForce,
@@ -32,7 +31,7 @@ import {
   recordReferralOutcome,
   type FollowUpOptions,
 } from './follow-up-record-queries';
-import { FollowUpSheet } from './follow-up-sheet';
+import { Pm25Sheet } from './pm25-sheet';
 import { useFirstProblem } from './use-first-problem';
 
 const About = ({ children }: { children: string }) => (
@@ -107,7 +106,7 @@ export function OutcomePanel({
   };
   const referral = entry.referral;
   return (
-    <FollowUpSheet
+    <Pm25Sheet
       title="บันทึกผลการส่งต่อ"
       about={
         referral && (
@@ -167,7 +166,7 @@ export function OutcomePanel({
           whenUnsure="ดูในประวัติก่อนบันทึกอีกครั้ง"
         />
       )}
-    </FollowUpSheet>
+    </Pm25Sheet>
   );
 }
 
@@ -270,7 +269,7 @@ export function CorrectionPanel({
     save.mutate({ correction, record: entry.handle, reason: why, ...followUp.values });
   };
   return (
-    <FollowUpSheet
+    <Pm25Sheet
       title="แก้ไขบันทึกการติดตาม"
       about={<About>{`บันทึกที่มีผล ${thaiDateTimeOfInstant(entry.recorded.effectiveAt)}`}</About>}
       saving={save.isPending}
@@ -311,6 +310,6 @@ export function CorrectionPanel({
           whenUnsure={SAVE_AGAIN}
         />
       )}
-    </FollowUpSheet>
+    </Pm25Sheet>
   );
 }

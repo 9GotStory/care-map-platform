@@ -39,6 +39,7 @@ import type {
   PersonRoutes,
   Pm25EpisodeRoutes,
   PriorityOverrideRoutes,
+  ProtectionRoutes,
   RecordRoutes,
   ReferralOutcomeRoutes,
   RegistrationOptionsRoutes,
@@ -120,6 +121,12 @@ export const referralOutcomeClient = hc<ReferralOutcomeRoutes>(
 /** Putting a mistaken follow-up right (#47), keeping the original. */
 export const followUpCorrectionClient = hc<CorrectionRoutes>(
   `/api/modules/${PM25_MODULE.moduleId}${PM25_FOLLOW_UP_CORRECTIONS_PATH}`,
+  { headers: REQUEST_HEADERS },
+);
+
+/** An open episode's Protection Actions (#49), seen and recorded; none of them names a Person. */
+export const protectionClient = hc<ProtectionRoutes>(
+  `/api/modules/${PM25_MODULE.moduleId}${PM25_EPISODES_PATH}`,
   { headers: REQUEST_HEADERS },
 );
 
