@@ -4,6 +4,7 @@ import { recordedStampOf, type RecordedMoment } from '../../../platform/accounts
 import type { AppEnv } from '../../../platform/http/app-env';
 import { registryContractOf } from '../../registry/public-contract';
 import { versionsInForce, type DeclaredCriteria } from '../criteria/criteria';
+import { followUpHistoryOf, type FollowUpValues } from '../follow-up/monitoring-record-repository';
 import type { Enrollment } from './enrollment-repository';
 import type { PersonMonitoring } from './person-monitoring';
 
@@ -15,18 +16,48 @@ import type { PersonMonitoring } from './person-monitoring';
 export async function monitoringView(
   c: Context<AppEnv>,
   criteria: DeclaredCriteria,
-  { criteriaInForce, acceptedEntries, deviceEntries, current, earlier, standing }: PersonMonitoring,
+  {
+    personId,
+    criteriaInForce,
+    acceptedEntries,
+    deviceEntries,
+    current,
+    earlier,
+    standing,
+  }: PersonMonitoring,
 ) {
+  const history = await followUpHistoryOf(c.env.DB, personId);
   const [names, units] = await Promise.all([
-    displayNamesOf(
-      c.env.DB,
-      [...(current ? [current] : []), ...earlier].flatMap(({ started, ended }) =>
+    displayNamesOf(c.env.DB, [
+      ...[...(current ? [current] : []), ...earlier].flatMap(({ started, ended }) =>
         ended ? [started.enteredBy, ended.enteredBy] : [started.enteredBy],
       ),
-    ),
+      ...history.flatMap(({ recorded, outcome, corrections }) => [
+        recorded.enteredBy,
+        ...(outcome ? [outcome.enteredBy] : []),
+        ...corrections.map(({ corrected }) => corrected.enteredBy),
+      ]),
+    ]),
     registryContractOf(c).serviceUnitNames(c.var.authorization),
   ]);
   const stampOf = (moment: RecordedMoment) => recordedStampOf(moment, names, units);
+  const referralView = ({ serviceUnitId, other }: NonNullable<FollowUpValues['referral']>) => ({
+    destination:
+      serviceUnitId === null
+        ? { kind: 'other' as const, description: other }
+        : {
+            kind: 'service_unit' as const,
+            serviceUnitId,
+            name: units.find((unit) => unit.serviceUnitId === serviceUnitId)?.name ?? null,
+          },
+  });
+  const valuesView = ({ channel, result, advice, measures, screening }: FollowUpValues) => ({
+    channel,
+    result,
+    advice,
+    measures,
+    screening,
+  });
   const viewOf = ({ criteriaVersion, reasonEntryId, started }: Enrollment) => {
     const cited = deviceEntries.find(({ entryId }) => entryId === reasonEntryId);
     return {
@@ -65,6 +96,36 @@ export async function monitoringView(
       handle: await c.var.handles.issue('monitoring-enrollment', current.enrollmentId),
       ...viewOf(current),
     },
+    followUps: await Promise.all(
+      history.map(
+        async ({ recordId, episodeId, episodeName, values, recorded, outcome, corrections }) => ({
+          // Names this follow-up when its referral's outcome is recorded, or it is corrected.
+          handle: await c.var.handles.issue('monitoring-record', recordId),
+          episode: { episodeId, name: episodeName },
+          ...valuesView(values),
+          referral: values.referral && {
+            ...referralView(values.referral),
+            outcome: outcome && {
+              outcome: outcome.outcome,
+              // Recorded once the episode had closed: person-level history, not a correction.
+              afterClose: outcome.afterClose,
+              recorded: stampOf(outcome),
+            },
+          },
+          recorded: stampOf(recorded),
+          // Each kept as it was, with what it replaced (story 52).
+          corrections: corrections.map(({ reason, corrected, replaced }) => ({
+            reason,
+            recorded: stampOf(corrected),
+            replaced: {
+              ...valuesView(replaced),
+              referral: replaced.referral && referralView(replaced.referral),
+              effectiveAt: replaced.effectiveAt,
+            },
+          })),
+        }),
+      ),
+    ),
     earlier: earlier.flatMap((enrollment) =>
       enrollment.ended
         ? [

@@ -12,7 +12,7 @@ import {
   type PrimaryResponsibleUnit,
 } from '../../registry/public-contract';
 import { monitoredNow } from '../enrollment/enrollment-repository';
-import { standingBy, type FollowUpStanding } from './follow-up-state';
+import { standingBy, type FollowUpStanding, type MonitoringRecord } from './follow-up-state';
 import { monitoringRecordsIn } from './monitoring-record-repository';
 
 /** A Person on the list, with what their place in it goes by. */
@@ -23,6 +23,8 @@ export interface ListMember {
   /** Of the Primary Residence; null when none is recorded, which never drops anyone (story 38). */
   dwelling: PersonDwelling | null;
   responsibleUnit: PrimaryResponsibleUnit;
+  /** Their Monitoring Records in the episode, whichever ID each was made under. */
+  records: MonitoringRecord[];
   followUp: FollowUpStanding;
 }
 
@@ -128,14 +130,33 @@ export async function membersOf(
       const responsibleUnit = units.get(personId)?.responsibleUnit;
       // Someone who left the reader's reach between two reads is left out whole.
       if (!summary || !responsibleUnit) continue;
-      const followUp = standingBy(
-        records.filter((record) => canonicalIds.get(record.personId) === personId),
-      );
-      members.push({ personId, summary, dwelling, responsibleUnit, followUp });
+      const ownRecords = records.filter((record) => canonicalIds.get(record.personId) === personId);
+      members.push({
+        personId,
+        summary,
+        dwelling,
+        responsibleUnit,
+        records: ownRecords,
+        followUp: standingBy(ownRecords),
+      });
     }
   }
   return members;
 }
+
+/** Where a Person stands as staff read it: the state, and the last follow-up with its dated stamp. */
+export const followUpViewOf = (
+  { state, last }: FollowUpStanding,
+  names: ReadonlyMap<string, string>,
+  units: readonly { serviceUnitId: string; name: string }[],
+) => ({
+  state,
+  last: last && {
+    result: last.result,
+    channel: last.channel,
+    recorded: recordedStampOf(last, names, units),
+  },
+});
 
 /** The rows of these members: what it takes to judge whom to contact next (Spec #3 story 33). */
 export async function rowsOf(
@@ -155,7 +176,6 @@ export async function rowsOf(
   return members.flatMap(({ personId, summary, dwelling, responsibleUnit, followUp }) => {
     const contact = contacts.get(personId);
     if (!contact) return [];
-    const { state, last } = followUp;
     return [
       {
         personId,
@@ -173,14 +193,7 @@ export async function rowsOf(
         medicalDeviceDependency: summary.medicalDeviceDependency,
         contactNumbers: contact.contactNumbers,
         caregiver: caregiverContactOf(contact),
-        followUp: {
-          state,
-          last: last && {
-            result: last.result,
-            channel: last.channel,
-            recorded: recordedStampOf(last, names, units),
-          },
-        },
+        followUp: followUpViewOf(followUp, names, units),
         // What about them waits for the office to review: flagged, never hiding anyone (#55).
         dataQualityReviews: (reviews.get(personId)?.items ?? []).map(itemTypeKey),
       },

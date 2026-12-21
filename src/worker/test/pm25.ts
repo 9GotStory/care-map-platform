@@ -47,7 +47,8 @@ export async function recordMonitoring(db: D1Database, personId: string): Promis
 
 /**
  * Records a follow-up of a Person within an episode, with a referral and its outcome where the
- * test needs them. Test arrangement only: no command writes one yet (#47). Synthetic Data only.
+ * test needs them, for a test about something else. Test arrangement only: the command that
+ * records one is tested on its own (#47). Synthetic Data only.
  */
 export async function recordFollowUp(
   db: D1Database,

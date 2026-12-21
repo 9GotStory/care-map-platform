@@ -50,3 +50,12 @@ export const PM25_EPISODE_CONFIRMED = { eventType: 'pm25.episode-confirmed', sch
 
 /** The Domain Event written when an Event Coordinator dismisses a proposal; the reason stays in the Module. */
 export const PM25_EPISODE_DISMISSED = { eventType: 'pm25.episode-dismissed', schemaVersion: 1 };
+
+/** Where the Module serves what a follow-up is recorded by choosing from (#47), under its Module path. */
+export const PM25_FOLLOW_UP_OPTIONS_PATH = '/follow-up-options';
+
+/** Where the Module records what became of a referral (#47), even after its episode closed. */
+export const PM25_REFERRAL_OUTCOMES_PATH = '/referral-outcomes';
+
+/** Where the Module puts a mistaken follow-up right (#47), keeping the original. */
+export const PM25_FOLLOW_UP_CORRECTIONS_PATH = '/follow-up-corrections';

@@ -61,11 +61,21 @@ export type EnrollmentCriteria = CriteriaVersion & {
  */
 export type FollowUpGuidance = CriteriaVersion & { text: string };
 
+/**
+ * What a follow-up asks of a Person's warning signs, and no more (GLOSSARY: Warning-sign
+ * Screening). Each item is answered yes or no; none is a diagnosis. The items are the health
+ * officer's (OI-26): none is declared for use until then, not even made-up ones.
+ */
+export type WarningSignScreening = CriteriaVersion & {
+  items: readonly { code: string; label: string }[];
+};
+
 /** The kinds whose content the Module reads; the others declare only their versions so far. */
 interface CriteriaContent {
   enrollment: EnrollmentCriteria;
   episode_rules: EpisodeRules;
   follow_up_guidance: FollowUpGuidance;
+  warning_sign_screening: WarningSignScreening;
 }
 
 /** Every version of each kind. */
