@@ -155,8 +155,8 @@ async function announce(what: string) {
 }
 
 /** One run of the scheduler, which hands out events and Lifecycle Commands. */
-const tick = (now = NOW) =>
-  createScheduledHandler({ ...dependencies, now: () => now })(
+const tick = (now = NOW, overrides: AppDependencies = {}) =>
+  createScheduledHandler({ ...dependencies, now: () => now, ...overrides })(
     createScheduledController(),
     env,
     createExecutionContext(),
@@ -302,6 +302,19 @@ describe('Retirement (#1 story 46; BEH-010)', () => {
     await tick();
 
     // Nobody listens any more: were it opened, its delivery would wait for good.
+    expect(await waitingFor('gone_care')).toBe(0);
+  });
+
+  it('hands it none either while the statuses cannot be read, though everything else waits', async () => {
+    await announce('gone_care-happened');
+    await tick(NOW, {
+      moduleStatuses: {
+        read: async () => {
+          throw new Error('status store unavailable');
+        },
+      },
+    });
+
     expect(await waitingFor('gone_care')).toBe(0);
   });
 

@@ -8,8 +8,7 @@ import {
 import { PLATFORM_MODULE_ID, type AuditedAction } from '../audit/audit-log';
 import type { AppEnv } from '../http/app-env';
 import { requirePermissionSet } from '../http/permission-guard';
-import { checkedBody, refuse, type Refusal } from '../http/refusal';
-import { createMiddleware } from 'hono/factory';
+import { checkedBody, refuse } from '../http/refusal';
 import { commitChange, type ExpectedRefusal } from '../transactions';
 import type { BackendModuleManifest } from './manifest';
 import { anythingLeft, leftInModule } from './retirement';
@@ -25,16 +24,16 @@ const ACTION = {
   changeStatus: { moduleId: PLATFORM_MODULE_ID, action: 'module.status.change' },
 } satisfies Record<string, AuditedAction>;
 
-const MODULE_NOT_FOUND: Refusal = {
-  code: 'MODULE_NOT_FOUND',
-  message: 'No Module with this ID is registered',
-  status: 404,
-};
-
 /** Nothing is orphaned: a Module that holds data or has duties pending is not Retired (BEH-010). */
 const RETIREMENT_NOT_AVAILABLE = {
   code: 'RETIREMENT_NOT_AVAILABLE',
   message: 'The Module still holds data or has duties pending, so it cannot be Retired',
+};
+
+/** Something came to be left in the Module while its Retirement was being saved. */
+const LEFT_MEANWHILE: ExpectedRefusal = {
+  matches: REFUSED_MEANWHILE,
+  ...RETIREMENT_NOT_AVAILABLE,
 };
 
 /** Another change from the same status landed first; this one is not applied. */
@@ -57,13 +56,8 @@ export function moduleActivationRoutes(modules: readonly BackendModuleManifest[]
   const registered = new Map(modules.map((manifest) => [manifest.moduleId, manifest]));
 
   /** Only a registered Module's ID is ever recorded as the target. */
-  const requireRegistered = createMiddleware<AppEnv>(async (c, next) => {
-    if (!registered.has(c.req.param('moduleId') ?? '')) {
-      return refuse(c, ACTION.changeStatus, MODULE_NOT_FOUND);
-    }
-    await next();
-    return undefined;
-  });
+  const registeredId = (moduleId: string | undefined) =>
+    moduleId !== undefined && registered.has(moduleId) ? moduleId : undefined;
 
   return new Hono<AppEnv>()
     .get('/', requireApprover(ACTION.list), async (c) => {
@@ -93,14 +87,21 @@ export function moduleActivationRoutes(modules: readonly BackendModuleManifest[]
     .post(
       '/:moduleId',
       requireApprover(ACTION.changeStatus),
-      requireRegistered,
-      checkedBody(moduleStatusChangeSchema, ACTION.changeStatus, (c) => c.req.param('moduleId')),
+      checkedBody(moduleStatusChangeSchema, ACTION.changeStatus, (c) =>
+        registeredId(c.req.param('moduleId')),
+      ),
       zValidator('json', moduleStatusChangeSchema),
       async (c) => {
         const moduleId = c.req.param('moduleId');
         const change = c.req.valid('json');
         const manifest = registered.get(moduleId);
-        if (!manifest) return refuse(c, ACTION.changeStatus, MODULE_NOT_FOUND);
+        if (!manifest) {
+          return refuse(c, ACTION.changeStatus, {
+            code: 'MODULE_NOT_FOUND',
+            message: 'No Module with this ID is registered',
+            status: 404,
+          });
+        }
         const declared = manifest.processingDeclaration.version;
         if (change.processingDeclarationVersion !== declared) {
           return refuse(c, ACTION.changeStatus, {
@@ -120,7 +121,8 @@ export function moduleActivationRoutes(modules: readonly BackendModuleManifest[]
             target: moduleId,
           });
         }
-        if (change.status === 'retired') {
+        const retiring = change.status === 'retired';
+        if (retiring) {
           const pending = await leftInModule(c.env.DB, manifest, modules);
           if (pending.length > 0) {
             return refuse(c, ACTION.changeStatus, {
@@ -140,11 +142,11 @@ export function moduleActivationRoutes(modules: readonly BackendModuleManifest[]
               change,
               approvedBy: c.var.account.userId,
               changedAt: new Date(c.var.now()).toISOString(),
-              unless: change.status === 'retired' ? anythingLeft(manifest, modules) : undefined,
+              unless: retiring ? anythingLeft(manifest, modules) : undefined,
             }),
           ],
           audit: c.var.audit,
-          refusals: [STATUS_CHANGED, { matches: REFUSED_MEANWHILE, ...RETIREMENT_NOT_AVAILABLE }],
+          refusals: retiring ? [STATUS_CHANGED, LEFT_MEANWHILE] : [STATUS_CHANGED],
           entry: {
             ...ACTION.changeStatus,
             outcome: 'granted',

@@ -3,6 +3,7 @@ import {
   LIFECYCLE_COMMANDS,
   type LifecycleCommandType,
 } from '../lifecycle/lifecycle';
+import type { Condition } from '../condition';
 import type { EventPayload, RecordedEvent } from './outbox';
 
 /**
@@ -90,7 +91,9 @@ export interface RaisedCommand {
 /**
  * Opens a pending delivery of the event to each subscriber, issues the Lifecycle Commands it
  * raises with a delivery to each Module concerned, and marks the event fanned out: one batch.
- * A command's ID is made from its cause, so overlapping runs issue it once.
+ * A command's ID is made from its cause, so overlapping runs issue it once. A Retired Module
+ * has finished for good, so a delivery to it would wait for ever: none is opened, whatever
+ * the caller could tell of its status when it asked (#25).
  */
 export async function openDeliveries(
   db: D1Database,
@@ -103,9 +106,11 @@ export async function openDeliveries(
     db
       .prepare(
         `INSERT OR IGNORE INTO platform_outbox_delivery (event_id, subscriber, state, next_attempt_at)
-         VALUES (?, ?, 'pending', ?)`,
+         SELECT ?, ?, 'pending', ?
+          WHERE NOT EXISTS (SELECT 1 FROM platform_module_status_change
+                             WHERE module_id = ? AND to_status = 'retired')`,
       )
-      .bind(id, subscriber, at);
+      .bind(id, subscriber, at, subscriber);
   const issued = await Promise.all(
     commands.map(async (raised) => ({
       ...raised,
@@ -251,6 +256,31 @@ export async function commandDeliveries(
     .all<CommandDelivery>();
   return results;
 }
+
+/**
+ * Whether any Domain Event, or any Lifecycle Command, is yet to reach the Module (#25): one
+ * whose delivery is not made, a failed one included, or one not handed out yet. `raisedBy` is
+ * the event types that will open such a delivery when they are.
+ */
+export const undelivered = (
+  kind: 'events' | 'commands',
+  moduleId: string,
+  raisedBy: readonly string[],
+): Condition => ({
+  sql: `EXISTS (SELECT 1 FROM platform_outbox_delivery d
+                  JOIN platform_outbox_event e ON e.event_id = d.event_id
+                 WHERE d.subscriber = ? AND d.state <> 'delivered'
+                   AND (e.event_type IN (SELECT value FROM json_each(?))) = ?)
+     OR EXISTS (SELECT 1 FROM platform_outbox_event
+                 WHERE fanned_out_at IS NULL
+                   AND event_type IN (SELECT value FROM json_each(?)))`,
+  binds: [
+    moduleId,
+    JSON.stringify(LIFECYCLE_COMMANDS.map(commandEventType)),
+    kind === 'commands' ? 1 : 0,
+    JSON.stringify(raisedBy),
+  ],
+});
 
 /** Records a failed attempt, unless an overlapping run has delivered it meanwhile. */
 export async function recordFailedAttempt(

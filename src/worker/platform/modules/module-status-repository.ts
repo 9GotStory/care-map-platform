@@ -1,6 +1,6 @@
 import type { ModuleActivationStatus, ModuleStatusChange } from '@shared/schemas/modules';
+import type { Condition } from '../condition';
 import type { ModuleStatusSource } from './module-status';
-import type { Condition } from './retirement';
 
 /** The Module status history in D1: Platform Layer tables only (ADR-0014). */
 
@@ -89,7 +89,7 @@ export function recordStatusChangeStatement(
     unless?: Condition;
   },
 ): D1PreparedStatement {
-  const { sql, bindings } = entry.unless ?? { sql: '0', bindings: [] };
+  const { sql, binds } = entry.unless ?? { sql: '0', binds: [] };
   return db
     .prepare(
       `INSERT INTO platform_module_status_change (module_id, sequence, from_status, to_status,
@@ -98,7 +98,7 @@ export function recordStatusChangeStatement(
     )
     .bind(
       entry.moduleId,
-      ...bindings,
+      ...binds,
       entry.sequence,
       entry.fromStatus,
       entry.change.status,

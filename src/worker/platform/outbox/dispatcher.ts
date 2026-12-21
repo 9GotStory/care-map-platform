@@ -128,13 +128,10 @@ async function fanOut(
   const at = new Date(now()).toISOString();
   for (const event of await eventsToFanOut(db, BATCH_LIMIT)) {
     const subscribers = modules
-      // A Retired Module has finished: a delivery to it would wait for good (#25).
-      .filter(
-        (manifest) =>
-          statuses.get(manifest.moduleId) !== 'retired' &&
-          manifest.eventSubscriptions.some(
-            (subscription) => subscription.eventType === event.eventType,
-          ),
+      .filter((manifest) =>
+        manifest.eventSubscriptions.some(
+          (subscription) => subscription.eventType === event.eventType,
+        ),
       )
       .map((manifest) => manifest.moduleId);
     const commands = commandsRaisedBy(event.eventType, modules, statuses);

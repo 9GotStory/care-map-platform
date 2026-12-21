@@ -1,5 +1,6 @@
-import { commandEventType, LIFECYCLE_COMMANDS } from '../lifecycle/lifecycle';
+import type { Condition } from '../condition';
 import { eventTypesObliging } from '../lifecycle/coordinator';
+import { undelivered } from '../outbox/delivery-repository';
 import type { BackendModuleManifest } from './manifest';
 
 /**
@@ -9,39 +10,15 @@ import type { BackendModuleManifest } from './manifest';
 const KINDS = ['data', 'events', 'commands', 'holds'] as const;
 export type LeftInModule = (typeof KINDS)[number];
 
-/** A condition in SQL, with what it is bound to. */
-export interface Condition {
-  sql: string;
-  bindings: readonly string[];
-}
-
 /**
- * Whether the Module holds any row at all, in any table its manifest declares. The platform
- * asks only that, and reads nothing of what a row says (ADR-0014). The names come from the
- * registered manifest, never from a request.
+ * Whether the Module holds any row at all, in any table its manifest declares. The platform is
+ * no Module, and asks this itself so that none can be Retired by forgetting to answer: only
+ * whether a row exists, never what it says. The names come from the registered manifest, never
+ * from a request.
  */
 const holdsData = ({ ownedTables }: BackendModuleManifest): Condition => ({
   sql: ownedTables.tables.map((table) => `EXISTS (SELECT 1 FROM "${table}")`).join(' OR ') || '0',
-  bindings: [],
-});
-
-/** Whether something of these types is not delivered yet, a failed one included, or not yet handed out. */
-const undelivered = (
-  moduleId: string,
-  { delivered, raisedBy }: { delivered: string; raisedBy: readonly string[] },
-): Condition => ({
-  sql: `EXISTS (SELECT 1 FROM platform_outbox_delivery d
-                  JOIN platform_outbox_event e ON e.event_id = d.event_id
-                 WHERE d.subscriber = ? AND d.state <> 'delivered'
-                   AND e.event_type ${delivered} (SELECT value FROM json_each(?)))
-     OR EXISTS (SELECT 1 FROM platform_outbox_event
-                 WHERE fanned_out_at IS NULL
-                   AND event_type IN (SELECT value FROM json_each(?)))`,
-  bindings: [
-    moduleId,
-    JSON.stringify(LIFECYCLE_COMMANDS.map(commandEventType)),
-    JSON.stringify(raisedBy),
-  ],
+  binds: [],
 });
 
 /** Whether a Retention Hold on any of the Module's records has not been ended. */
@@ -50,7 +27,7 @@ const underHold = (moduleId: string): Condition => ({
                  WHERE h.module_id = ?
                    AND NOT EXISTS (SELECT 1 FROM platform_retention_hold_end e
                                     WHERE e.hold_id = h.hold_id))`,
-  bindings: [moduleId],
+  binds: [moduleId],
 });
 
 const conditions = (
@@ -58,14 +35,12 @@ const conditions = (
   modules: readonly BackendModuleManifest[],
 ): Record<LeftInModule, Condition> => ({
   data: holdsData(manifest),
-  events: undelivered(manifest.moduleId, {
-    delivered: 'NOT IN',
-    raisedBy: manifest.eventSubscriptions.map(({ eventType }) => eventType),
-  }),
-  commands: undelivered(manifest.moduleId, {
-    delivered: 'IN',
-    raisedBy: eventTypesObliging(manifest, modules),
-  }),
+  events: undelivered(
+    'events',
+    manifest.moduleId,
+    manifest.eventSubscriptions.map(({ eventType }) => eventType),
+  ),
+  commands: undelivered('commands', manifest.moduleId, eventTypesObliging(manifest, modules)),
   holds: underHold(manifest.moduleId),
 });
 
@@ -78,7 +53,7 @@ export async function leftInModule(
   const asked = conditions(manifest, modules);
   const left = await db
     .prepare(`SELECT ${KINDS.map((kind) => `(${asked[kind].sql}) AS ${kind}`).join(', ')}`)
-    .bind(...KINDS.flatMap((kind) => asked[kind].bindings))
+    .bind(...KINDS.flatMap((kind) => asked[kind].binds))
     .first<Record<LeftInModule, number>>();
   // Whatever could not be told counts as left: Retirement fails closed.
   return KINDS.filter((kind) => left?.[kind] !== 0);
@@ -92,6 +67,6 @@ export function anythingLeft(
   const asked = Object.values(conditions(manifest, modules));
   return {
     sql: asked.map(({ sql }) => `(${sql})`).join(' OR '),
-    bindings: asked.flatMap(({ bindings }) => bindings),
+    binds: asked.flatMap(({ binds }) => binds),
   };
 }

@@ -16,6 +16,7 @@ import { standingIdOf, stands } from '../aliases/alias-repository';
 import type { ScoredAssessment } from './adl';
 import { assessmentStatement, currentAssessmentIdOf, membershipStatement } from './adl-repository';
 import type { OrganizationScope } from '../../../platform/authorization/authorization';
+import type { Condition } from '../../../platform/condition';
 import type {
   CurrentMembership,
   MedicalDeviceEntry,
@@ -36,17 +37,13 @@ import type {
  * Organization Scope applied inside the query (ADR-0009), never afterwards.
  */
 
+export type { Condition };
+
 /** Who recorded a fact, when, and from what source. Registration facts take effect then. */
 export interface Recorded {
   at: string;
   by: string;
   source: string;
-}
-
-/** A SQL condition on the rows a query names, with the values it binds. */
-export interface Condition {
-  sql: string;
-  binds: readonly unknown[];
 }
 
 /** The SQL condition that keeps a query to the Persons in scope, on the responsibility row `c`. */
