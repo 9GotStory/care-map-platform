@@ -138,11 +138,12 @@ export const evacuationStatusRoutes = new Hono<AppEnv>().post(
       const details = await currentStatus();
       return refuse(c, RECORD_STATUS, { ...STATUS_CHANGED, target: personId, details });
     }
+    const guard = await reader.registry.newReferences(reader.context, { personIds: [personId] });
     // Worked out before the save, so that nothing after it can fail and deny it.
     const outcome = await outcomeOf([...history, record], record);
     try {
       await commitChange(c.env.DB, {
-        changes: [statusStatement(c.env.DB, eventId, record)],
+        changes: [...guard.changes, statusStatement(c.env.DB, eventId, record)],
         events: [
           c.var.outbox.event({
             ...EVACUATION_STATUS_RECORDED,
@@ -154,6 +155,7 @@ export const evacuationStatusRoutes = new Hono<AppEnv>().post(
         audit: c.var.audit,
         entry: { ...RECORD_STATUS, outcome: 'granted', targetReference: personId },
         refusals: [
+          ...guard.refusals,
           // Two updates on the same version: the second finds the first already written.
           { matches: /UNIQUE constraint failed: flood_evacuation_status\./, ...STATUS_CHANGED },
           { matches: /a closed Flood Event is read-only/, ...EVENT_CLOSED },

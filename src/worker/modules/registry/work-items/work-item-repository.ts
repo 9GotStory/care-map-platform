@@ -2,6 +2,7 @@ import { REGISTRY_MODULE } from '@shared/modules/registry';
 import { POSSIBLE_DUPLICATE_PERSON, type WorkItemOrigin } from '@shared/schemas/data-quality';
 import type { ItemOutcome, PairOutcome } from '@shared/schemas/work-queues';
 import type { ExpectedRefusal } from '../../../platform/transactions';
+import { startedForAny } from '../disposition/disposition-started';
 import { idsLeadingTo, standingIdOf } from '../aliases/alias-repository';
 import { pairInOrder } from '../duplicates/not-same-mark';
 import {
@@ -88,7 +89,8 @@ export function raiseItemStatement(db: D1Database, item: RaisedItem): D1Prepared
            WHERE w.subject_kind = new.subject_kind
              AND w.subject_id IN ${SUBJECT_IDS[item.subject.kind]}
              AND w.owner_module_id = new.owner_module_id AND w.item_type = new.item_type
-             AND (d.item_id IS NULL OR d.values_key = new.values_key))`,
+             AND (d.item_id IS NULL OR d.values_key = new.values_key))
+          AND NOT (new.subject_kind = 'person' AND ${startedForAny('new.subject_id')})`,
     )
     .bind(
       item.itemTypeVersion,
@@ -134,7 +136,8 @@ const namesPair = (one: string, other: string) => {
  * Raising a pair of possible duplicates (#14, #60): one item for each Person someone may be.
  * It merges nothing (ADR-0006). The pair is looked for by its two Persons under every ID that
  * leads to them, which `values_key`, written with the IDs of its day, cannot answer. It writes nothing while the same two are open, whichever was
- * named first, or once they were marked as not the same Person (Spec #4 story 58), so never
+ * named first, once they were marked as not the same Person (Spec #4 story 58), or once the
+ * Data Disposition of either started, so never
  * put it last in a change whose event describes another statement.
  */
 export function possibleDuplicateStatement(db: D1Database, pair: RaisedPair): D1PreparedStatement {
@@ -160,7 +163,8 @@ export function possibleDuplicateStatement(db: D1Database, pair: RaisedPair): D1
                                     WHERE d.item_id = w.item_id))
           AND NOT EXISTS (
                 SELECT 1 FROM registry_not_same_mark m
-                 WHERE m.subject_kind = 'person' AND ${namesPair('m.first_id', 'm.second_id')})`,
+                 WHERE m.subject_kind = 'person' AND ${namesPair('m.first_id', 'm.second_id')})
+          AND NOT ${startedForAny('pair.first_id, pair.second_id')}`,
     )
     .bind(
       itemId,

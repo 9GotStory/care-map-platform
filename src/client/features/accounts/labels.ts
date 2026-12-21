@@ -21,6 +21,7 @@ export const PERMISSION_SET_LABEL: Record<HeldPermissionSet, string> = {
   audit_viewer: 'ดูบันทึกการตรวจสอบ',
   module_activation_approver: 'อนุมัติการเปิดใช้โมดูล',
   delivery_reviewer: 'ทบทวนการส่งต่อระหว่างโมดูลที่ค้าง',
+  disposition_approver: 'อนุมัติการกำจัดข้อมูล',
 };
 
 /** What each permission set needs; the server enforces the same rule. */

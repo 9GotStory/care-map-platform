@@ -30,6 +30,12 @@ export interface LifecycleHandler {
   ): Promise<readonly D1PreparedStatement[]>;
 }
 
+/**
+ * Raised when what a command was sent for still stands but may not be acted on yet: it is asked
+ * again later, however long that takes, and never counted as an attempt that failed.
+ */
+export class CommandPostponed extends Error {}
+
 /** A Domain Event of a Module that puts every Module concerned under a command. */
 export interface LifecycleCause {
   eventType: string;
@@ -37,6 +43,7 @@ export interface LifecycleCause {
   /**
    * Whether what the event announced is still so, asked of its owner right before each
    * Module acts (BEH-014): once it is not, the command is withdrawn from those yet to act.
+   * Throws `CommandPostponed` while none may act yet.
    */
   stillStands(
     event: Pick<RecordedEvent, 'aggregateId' | 'aggregateVersion'>,

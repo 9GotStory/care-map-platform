@@ -146,6 +146,20 @@ export const REGISTERED_IN_ERROR_ACTIONS = {
   reverse: 'registration-status.reverse-registered-in-error',
 } as const;
 
+/**
+ * Data Disposition of a Person (ADR-0011; #25): District Health Office Staff. Approving also needs
+ * the disposition approver permission set, which the routes ask for (OI-52).
+ */
+export const DISPOSITION_ACTIONS = {
+  read: 'disposition.read',
+  preview: 'disposition.preview',
+  review: 'disposition.review',
+  approve: 'disposition.approve',
+} as const;
+
+/** What the registry records its own final step as (#25): the system's doing, granted to no role. */
+export const COMPLETE_DISPOSITION_AUDIT_ACTION = 'disposition.complete';
+
 const UNIT_WORK = Object.values(TRANSFER_ACTIONS);
 
 const OFFICE_WORK = [
@@ -153,6 +167,7 @@ const OFFICE_WORK = [
   ...Object.values(DEATH_CORRECTION_ACTIONS),
   ...Object.values(INACTIVE_ACTIONS),
   ...Object.values(REGISTERED_IN_ERROR_ACTIONS),
+  ...Object.values(DISPOSITION_ACTIONS),
 ];
 
 export const REGISTRY_PERMISSIONS: ModulePermissions = {

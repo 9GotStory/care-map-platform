@@ -12,6 +12,7 @@ import { checkedBody, refuse, type Refusal } from '../../../platform/http/refusa
 import { effectiveTimeOn, thaiDateOf, todayInThailand } from '../../../platform/thai-calendar';
 import { commitChange } from '../../../platform/transactions';
 import type { DeclaredCriteria } from '../criteria/criteria';
+import { registryContractOf } from '../../registry/public-contract';
 import { MONITORING_ACTIONS, PM25_PERMISSIONS } from '../permissions';
 import { endStatement, enrollStatement } from './enrollment-repository';
 import { monitoringView } from './monitoring-view';
@@ -196,8 +197,12 @@ export const monitoringRoutes = (criteria: DeclaredCriteria) => {
         ]);
         if ('refusal' in started)
           return refuse(c, ENROLL, { ...started.refusal, target: personId });
+        const guard = await registryContractOf(c).newReferences(c.var.authorization, {
+          personIds: [personId],
+        });
         await commitChange(c.env.DB, {
           changes: [
+            ...guard.changes,
             enrollStatement(c.env.DB, personId, {
               enrollmentId: c.var.newId(),
               criteriaVersion: criteriaInForce.version,
@@ -208,6 +213,7 @@ export const monitoringRoutes = (criteria: DeclaredCriteria) => {
           audit: c.var.audit,
           entry: { ...ENROLL, outcome: 'granted', targetReference: personId },
           refusals: [
+            ...guard.refusals,
             // Two at once: the second finds the first already written.
             {
               matches: /UNIQUE constraint failed: pm25_enrollment\.person_id/,
@@ -239,12 +245,21 @@ export const monitoringRoutes = (criteria: DeclaredCriteria) => {
           { instant: current.started.effectiveAt, refusal: BEFORE_START },
         ]);
         if ('refusal' in ended) return refuse(c, END, { ...ended.refusal, target: personId });
+        const guard = await registryContractOf(c).newReferences(c.var.authorization, {
+          personIds: [personId],
+        });
         await commitChange(c.env.DB, {
-          changes: [endStatement(c.env.DB, current.enrollmentId, { ...ended, reason })],
+          changes: [
+            ...guard.changes,
+            endStatement(c.env.DB, current.enrollmentId, { ...ended, reason }),
+          ],
           audit: c.var.audit,
           // The reason stays in the Module: it is free text, and may say something of health.
           entry: { ...END, outcome: 'granted', targetReference: personId },
-          refusals: [{ matches: /the PM2\.5 enrollment was already ended/, ...ALREADY_ENDED }],
+          refusals: [
+            ...guard.refusals,
+            { matches: /the PM2\.5 enrollment was already ended/, ...ALREADY_ENDED },
+          ],
         });
         return c.json({ ended: true as const });
       },

@@ -698,6 +698,7 @@ const CALLS = {
   subdistricts: 'contract.registry.subdistricts',
   'service-unit-names': 'contract.registry.service-unit-names',
   'open-items': 'contract.registry.open-data-quality-items',
+  'new-references': 'contract.registry.new-references',
   'raise-items': 'contract.registry.raise-data-quality-items',
   'raise-duplicates': 'contract.registry.raise-possible-duplicates',
   'register-in-emergency': 'contract.registry.register-in-emergency',

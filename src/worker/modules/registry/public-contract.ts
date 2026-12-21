@@ -18,7 +18,7 @@ import type { GivenAlias } from './aliases/alias-repository';
 import type { RaisedItem, RaisedPair } from './work-items/work-item-repository';
 import type { AppEnv } from '../../platform/http/app-env';
 import type { PublicContracts } from '../../platform/modules/public-contract';
-import type { ModuleChange } from '../../platform/transactions';
+import type { ExpectedRefusal, ModuleChange } from '../../platform/transactions';
 
 /**
  * The registry's Public Contract for Feature Modules (ADR-0013, #24): the only
@@ -265,6 +265,12 @@ export type PersonFound = Omit<RegisterInEmergency, 'dwelling' | 'registerAnyway
   dwelling: NewDwelling | { dwellingId: string | null };
 };
 
+/** What keeps a change from naming a Person whose Data Disposition starts as it is saved (#25). */
+export interface ReferenceGuard {
+  changes: D1PreparedStatement[];
+  refusals: ExpectedRefusal[];
+}
+
 /** An Emergency Enrollment registration, as the Module whose event it is asks for it. */
 export interface EmergencyRegistration {
   person: PersonFound;
@@ -323,6 +329,7 @@ export interface MembershipRequested {
  *
  * - any: INVALID_CONTRACT_QUERY, where the Module may only read.
  * - one about a Person: PERSON_NOT_FOUND, out of reach as for one who never existed.
+ * - newReferences, endTemporaryReason and requestMembership: DISPOSITION_STARTED.
  * - registerInEmergency: INVALID_CONTRACT_QUERY without an event; OUTSIDE_AREA; what the
  *   registry's own form refuses, such as SERVICE_UNIT_NOT_FOUND.
  * - endTemporaryReason: TEMPORARY_REASON_NOT_FOUND, also for another Module's; ALREADY_ENDED;
@@ -342,6 +349,12 @@ export interface RegistryContract {
    * as one who never existed is.
    */
   personStates(context: AuthorizationContext, query: PersonBatch): Promise<PersonState[]>;
+  /**
+   * What a Module puts first in every change that records something new about Persons in reach,
+   * at most CONTRACT_LIMIT of them (#25): it fails that change, with its refusal, when the Data
+   * Disposition of one of them starts meanwhile. Refuses at once when one has started.
+   */
+  newReferences(context: AuthorizationContext, query: PersonBatch): Promise<ReferenceGuard>;
   /**
    * Alias resolution (#113): the Canonical Person ID of each Person in scope, for a Module that
    * holds IDs recorded before a Person Merge.

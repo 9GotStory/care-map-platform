@@ -5,6 +5,7 @@ import type { AppEnv } from '../../../platform/http/app-env';
 import { refuse, type Refusal } from '../../../platform/http/refusal';
 import { commitChange, type ExpectedRefusal } from '../../../platform/transactions';
 import { effectiveTimeOn, thaiDateOf, todayInThailand } from '../../../platform/thai-calendar';
+import { hasStarted, STARTED_ERROR } from '../disposition/disposition-started';
 import { latestNoneFact, noneFactStatement, type NoneSubject } from './fact-repository';
 import { findPerson, type PersonRow } from './person-repository';
 
@@ -77,6 +78,22 @@ export const NOT_ACTIVE_MEANWHILE: ExpectedRefusal = {
   auditedAs: PERSON_NOT_ACTIVE.auditedAs,
 };
 
+/** Nothing new is recorded about a Person whose Data Disposition has started (BEH-016). */
+export const DISPOSITION_STARTED = {
+  code: 'DISPOSITION_STARTED',
+  message: "The Person's Data Disposition has started",
+  status: 409,
+  auditedAs: STATUS_FORBIDS,
+} as const;
+
+/** It started while something about the Person was being saved. */
+export const DISPOSITION_STARTED_MEANWHILE: ExpectedRefusal = {
+  matches: STARTED_ERROR,
+  code: DISPOSITION_STARTED.code,
+  message: DISPOSITION_STARTED.message,
+  auditedAs: DISPOSITION_STARTED.auditedAs,
+};
+
 /** A change of Registration Status states why (ADR-0008). */
 export const REASON_REQUIRED = {
   code: 'REASON_REQUIRED',
@@ -128,14 +145,19 @@ export const BEFORE_NONE_RECORDED = {
 
 /**
  * The Person a request is about, by the handle in its path, in the caller's scope;
- * a Person out of reach is answered as none, though the refusal names them (BEH-006).
+ * a Person out of reach is answered as none, though the refusal names them (BEH-006). Every
+ * operation on the path of a Person's page comes through here, so none begins once their
+ * disposition started.
  */
 export async function personOf(
   c: Context<AppEnv>,
 ): Promise<{ row: PersonRow } | { refusal: Refusal }> {
   const personId = await c.var.handles.resolve('person', c.req.param('handle') ?? '');
   const row = personId ? await findPerson(c.env.DB, personId, c.var.organizationScope) : null;
-  return row ? { row } : { refusal: { ...PERSON_NOT_FOUND, target: personId } };
+  if (!row) return { refusal: { ...PERSON_NOT_FOUND, target: personId } };
+  return (await hasStarted(c.env.DB, row.personId))
+    ? { refusal: { ...DISPOSITION_STARTED, target: row.personId } }
+    : { row };
 }
 
 /** The same Person, for something a death rules out: refused once theirs is confirmed. */
@@ -281,6 +303,7 @@ export async function recordNone(
     events: [await factsChanged(c, event, row.personId, factCount)],
     audit: c.var.audit,
     entry: { ...audited, outcome: 'granted', targetReference: row.personId },
+    refusals: [DISPOSITION_STARTED_MEANWHILE],
   });
   return c.json({ recorded: true as const }, 201);
 }

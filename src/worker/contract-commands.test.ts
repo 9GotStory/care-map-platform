@@ -10,7 +10,13 @@ import { moveToServiceUnit, seedAccount } from './test/accounts';
 import { commandingModule, createFoundTable } from './test/commanding-module';
 import { activateModule } from './test/modules';
 import { overtakenBy } from './test/overtaken';
-import { mergeAway, recordedIdOf, recordMembership, recordStatus } from './test/registry';
+import {
+  mergeAway,
+  recordedIdOf,
+  recordMembership,
+  recordStatus,
+  startDisposition,
+} from './test/registry';
 
 /**
  * The commands of the registry's Public Contract (#114), called by test-only Modules through
@@ -593,6 +599,20 @@ describe('requesting a membership (ADR-0002, ADR-0005; #114)', () => {
       code: 'PERSON_DECEASED',
     });
     expect(await refusals(REQUEST, 'STATUS_FORBIDS')).toBe(before + 1);
+    expect(await notesOf(handle)).toEqual(['พบ']);
+  });
+
+  it('is refused once the Data Disposition of the Person started, as ending a reason is (BEH-016)', async () => {
+    const name = 'นางสมมติ กำลังกำจัดข้อมูล';
+    const handle = await found(name);
+    const refused = { status: 409, code: 'DISPOSITION_STARTED' };
+    const bindings = overtakenBy(() => startDisposition(env.DB, name));
+
+    expect(await refusalOf(await requestMembership(handle, 'bed_bound', { bindings }))).toEqual(
+      refused,
+    );
+    expect(await refusalOf(await requestMembership(handle, 'bed_bound'))).toEqual(refused);
+    expect(await refusalOf(await endReason(handle))).toEqual(refused);
     expect(await notesOf(handle)).toEqual(['พบ']);
   });
 

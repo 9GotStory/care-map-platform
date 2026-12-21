@@ -1,5 +1,6 @@
 import { AuditLog, type AuditSink } from '../audit/audit-log';
 import type { PlatformConfiguration } from '../configuration';
+import { PersonHoldings } from '../lifecycle/person-holdings';
 import { writeOperationalLog } from '../operational-log';
 import { Outbox } from '../outbox/outbox';
 import type { BackendModuleManifest } from './manifest';
@@ -23,6 +24,8 @@ export interface ScheduledJobContext extends SchedulerEnvironment {
   /** Records what the job changes as the system's own doing, under no one's authority. */
   audit: AuditLog;
   outbox: Outbox;
+  /** What the registered Modules hold about a Person, for disposing of it (#25). */
+  personHoldings: PersonHoldings;
 }
 
 /**
@@ -31,12 +34,18 @@ export interface ScheduledJobContext extends SchedulerEnvironment {
  */
 export interface ScheduledJob {
   jobId: string;
+  /**
+   * Whether it is part of a Lifecycle Obligation, and so runs in any status but Retired, as the
+   * Module's lifecycle handlers do (BEH-009).
+   */
+  obligation?: true;
   run(context: ScheduledJobContext): Promise<void>;
 }
 
 /**
  * Runs the Modules' scheduled jobs for one tick of the scheduler: only an Activated
- * Module's, and an unknown status counts as not (BEH-008, BEH-009).
+ * Module's, but for those that are part of a Lifecycle Obligation. No job runs on an unknown
+ * status (BEH-008, BEH-009).
  */
 export async function runScheduledJobs(
   modules: readonly BackendModuleManifest[],
@@ -51,8 +60,10 @@ export async function runScheduledJobs(
     withJobs.map((manifest) => manifest.moduleId),
   );
   for (const { moduleId, scheduledJobs } of withJobs) {
-    if (current.get(moduleId) !== 'activated') continue;
+    const status = current.get(moduleId);
+    const obliged = status === 'suspended' || status === 'not_activated';
     for (const job of scheduledJobs) {
+      if (status !== 'activated' && !(obliged && job.obligation)) continue;
       const process = `${moduleId}/${job.jobId}`;
       const correlationId = newId();
       try {
@@ -68,6 +79,7 @@ export async function runScheduledJobs(
             newId,
           }),
           outbox: new Outbox({ db, now, newId }),
+          personHoldings: new PersonHoldings(modules),
         });
       } catch {
         // One failed job must not stop the others. The error's message may carry data and is never kept.

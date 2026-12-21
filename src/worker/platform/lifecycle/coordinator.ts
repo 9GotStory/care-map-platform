@@ -1,4 +1,6 @@
+import type { Condition } from '../condition';
 import type { BackendModuleManifest } from '../modules/manifest';
+import { holdsData } from '../modules/owned-data';
 import type { KnownOrUnknownStatus } from '../modules/module-status';
 import type { CommandOutcome, RaisedCommand, Recipients } from '../outbox/delivery-repository';
 import type { HandlerContext, RecordedEvent } from '../outbox/outbox';
@@ -13,7 +15,7 @@ import type { LifecycleCommandType } from './lifecycle';
 type Statuses = ReadonlyMap<string, KnownOrUnknownStatus>;
 
 /** Whether the Module declares Person data, and so has Lifecycle Obligations (BEH-066). */
-const holdsPersonData = ({ processingDeclaration }: BackendModuleManifest): boolean =>
+export const holdsPersonData = ({ processingDeclaration }: BackendModuleManifest): boolean =>
   processingDeclaration.requiredData.length > 0;
 
 /** The event types that will put this Module under a Lifecycle Command once handed out. */
@@ -64,6 +66,23 @@ export const reachableObligations = (
       lifecycleHandlers.map(({ command }) => ({ moduleId, command })),
     );
 
+/** What carrying out a command writes, and how it is confirmed. */
+export interface CarriedOut {
+  effect: readonly D1PreparedStatement[];
+  outcome: CommandOutcome;
+  /** What must not hold once the effect is written, or nothing is confirmed (BEH-016). */
+  unless?: Condition;
+}
+
+/**
+ * Whether the Module still holds anything about a Person, asked of its own tables. One that
+ * declares Person data and not how to tell counts as holding it while it holds anything at all.
+ */
+export const stillHolds = (manifest: BackendModuleManifest, personId: string): Condition =>
+  holdsPersonData(manifest)
+    ? (manifest.recordsAbout?.(personId) ?? holdsData(manifest))
+    : { sql: '0', binds: [] };
+
 /**
  * What one Module does with its command, if what it was sent for still stands: a command
  * whose cause was corrected meanwhile is withdrawn, and the Module changes nothing (BEH-014).
@@ -72,15 +91,14 @@ export async function carryOut(
   modules: readonly BackendModuleManifest[],
   sent: { command: LifecycleCommandType; moduleId: string; event: RecordedEvent },
   context: HandlerContext,
-): Promise<{ effect: readonly D1PreparedStatement[]; outcome: CommandOutcome }> {
+): Promise<CarriedOut> {
   const { command, event } = sent;
   const cause = modules
     .flatMap(({ lifecycleCauses = [] }) => lifecycleCauses)
     .find((one) => one.command === command && one.eventType === event.payload.cause);
-  const handler = modules
-    .find(({ moduleId }) => moduleId === sent.moduleId)
-    ?.lifecycleHandlers.find((one) => one.command === command);
-  if (!cause || !handler) throw new UnknownCause();
+  const module = modules.find(({ moduleId }) => moduleId === sent.moduleId);
+  const handler = module?.lifecycleHandlers.find((one) => one.command === command);
+  if (!cause || !module || !handler) throw new UnknownCause();
   if (!(await cause.stillStands(event, context))) return { effect: [], outcome: 'withdrawn' };
   const effect = await handler.handle(
     {
@@ -91,7 +109,12 @@ export async function carryOut(
     },
     context,
   );
-  return { effect, outcome: 'carried_out' };
+  return {
+    effect,
+    outcome: 'carried_out',
+    // A Module's word is not enough here: what it disposed of is looked for in the same change.
+    unless: command === 'data-disposition' ? stillHolds(module, event.aggregateId) : undefined,
+  };
 }
 
 /** No registered Module declares what the command was sent for, so nobody can say it still stands. */

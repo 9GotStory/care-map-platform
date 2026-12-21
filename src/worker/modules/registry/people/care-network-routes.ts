@@ -1,3 +1,4 @@
+import { hasStarted } from '../disposition/disposition-started';
 import { zValidator } from '@hono/zod-validator';
 import { Hono, type Context } from 'hono';
 import { CARE_NETWORK_CHANGED } from '@shared/modules/registry';
@@ -29,6 +30,8 @@ import {
   ALREADY_ENDED,
   ALREADY_RECORDED,
   BEFORE_START,
+  DISPOSITION_STARTED,
+  DISPOSITION_STARTED_MEANWHILE,
   effectiveDateOf,
   factsChanged,
   FUTURE_DATE,
@@ -101,6 +104,7 @@ export const careNetworkRoutes = new Hono<AppEnv>()
         events: [await careNetworkChanged(c, row.personId)],
         audit: c.var.audit,
         entry: { ...ACTION.addCaregiver, outcome: 'granted', targetReference: row.personId },
+        refusals: [DISPOSITION_STARTED_MEANWHILE],
       });
       return c.json({ added: true as const }, 201);
     },
@@ -183,6 +187,7 @@ export const careNetworkRoutes = new Hono<AppEnv>()
         events: [await careNetworkChanged(c, row.personId)],
         audit: c.var.audit,
         entry: { ...audited, outcome: 'granted', targetReference: row.personId },
+        refusals: [DISPOSITION_STARTED_MEANWHILE],
       });
       return c.json({ set: true as const });
     },
@@ -220,6 +225,7 @@ export const careNetworkRoutes = new Hono<AppEnv>()
         events: [await careNetworkChanged(c, row.personId)],
         audit: c.var.audit,
         entry: { ...audited, outcome: 'granted', targetReference: row.personId },
+        refusals: [DISPOSITION_STARTED_MEANWHILE],
       });
       return c.json({ added: true as const }, 201);
     },
@@ -266,6 +272,9 @@ async function caregiverOf(
         target: personId,
       },
     };
+  }
+  if (await hasStarted(c.env.DB, linked.personId)) {
+    return { refusal: { ...DISPOSITION_STARTED, target: linked.personId } };
   }
   const members = await careNetworkMembers(c.env.DB, personId);
   if (members.some((m) => m.linkedPersonId === linked.personId && m.endedFrom === null)) {
@@ -336,6 +345,7 @@ async function endMember(
     entry: { ...audited, outcome: 'granted', targetReference: row.personId },
     // Two ends at once: the second finds the first already written.
     refusals: [
+      DISPOSITION_STARTED_MEANWHILE,
       { matches: /UNIQUE constraint failed: registry_care_network_member_end\./, ...ALREADY_ENDED },
     ],
   });

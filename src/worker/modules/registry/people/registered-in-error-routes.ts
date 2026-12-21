@@ -16,7 +16,13 @@ import { REGISTERED_IN_ERROR_ACTIONS, REGISTRY_PERMISSIONS } from '../permission
 import { seenToken } from '../seen-token';
 import { factsInEffect, factsSeen } from './facts-in-effect';
 import { factsView } from './facts-view';
-import { personOf, REGISTERED_IN_ERROR, registryAction, STATUS_FORBIDS } from './person-operation';
+import {
+  DISPOSITION_STARTED_MEANWHILE,
+  personOf,
+  REGISTERED_IN_ERROR,
+  registryAction,
+  STATUS_FORBIDS,
+} from './person-operation';
 import type { PersonRow } from './person-repository';
 import { statusChangeOf } from './registration-status-change';
 import {
@@ -158,7 +164,7 @@ async function makeChange(
     events: [change.event],
     audit: c.var.audit,
     entry: { ...audited, outcome: 'granted', targetReference: personId, reason: change.reason },
-    refusals: [REGISTRATION_STATUS_CHANGED_MEANWHILE],
+    refusals: [REGISTRATION_STATUS_CHANGED_MEANWHILE, DISPOSITION_STARTED_MEANWHILE],
   });
   return c.json({ registrationStatus: made.to }, 201);
 }

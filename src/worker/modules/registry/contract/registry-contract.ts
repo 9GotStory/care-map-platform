@@ -20,6 +20,8 @@ import {
   careNetworkContactRows,
   type CareNetworkContactRow,
 } from '../people/care-network-repository';
+import { noneStartedStatement, startedAmong } from '../disposition/disposition-started';
+import { DISPOSITION_STARTED, DISPOSITION_STARTED_MEANWHILE } from '../people/person-operation';
 import { dwellingsInReach } from '../people/dwelling-repository';
 import { deviceDependencyFrom, factStateOf, type FactState } from '../people/fact-state';
 import { ageOf, dateOfBirthFrom } from '../people/person-age';
@@ -65,6 +67,8 @@ const CALL = {
   serviceUnitNames: { action: 'contract.registry.service-unit-names', fields: [] },
   // A Person's standing in the registry is identity (Product Owner, 2026-12-15, #116).
   personStates: { action: 'contract.registry.person-states', fields: ['identity'] },
+  // Refused or not, it says something of their standing in the registry, as personStates does.
+  newReferences: { action: 'contract.registry.new-references', fields: ['identity'] },
   canonicalPersons: { action: 'contract.registry.canonical-persons', fields: ['identity'] },
   standingDwellings: { action: 'contract.registry.standing-dwellings', fields: ['residence'] },
   latestStatuses: { action: 'contract.registry.latest-statuses', fields: ['identity'] },
@@ -275,6 +279,23 @@ export function registryContract(request: ContractRequest): RegistryContract {
     },
     personStates: (context, query) =>
       batched(request, CALL.personStates, context, query, personStatesOf),
+    async newReferences(context, { personIds }) {
+      const call = CALL.newReferences;
+      const { organizationScope } = await checkedContext(request, call, context);
+      if (personIds.length > CONTRACT_LIMIT) return refuseQuery(request, call);
+      const { standingOf } = await resolveIds(request.db, 'person', personIds);
+      const named = [...new Set(personIds.map(standingOf))];
+      const inReach = await personStatesOf(request.db, organizationScope, named);
+      if (inReach.length !== named.length) return refuseQuery(request, call);
+      const [started] = await startedAmong(request.db, named);
+      if (started !== undefined) {
+        return refuseCommand(request, call, { ...DISPOSITION_STARTED, target: started });
+      }
+      return {
+        changes: [noneStartedStatement(request.db, named)],
+        refusals: [DISPOSITION_STARTED_MEANWHILE],
+      };
+    },
     canonicalPersons: async (context, query) =>
       (await batched(request, CALL.canonicalPersons, context, query, personStatesOf)).map(
         ({ personId, aliasOf }) => ({ personId, canonicalPersonId: aliasOf ?? personId }),

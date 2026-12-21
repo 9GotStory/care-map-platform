@@ -25,6 +25,7 @@ export type PermissionSet = (typeof PERMISSION_SETS)[number];
 export const UNGRANTABLE_PERMISSION_SETS = [
   'module_activation_approver',
   'delivery_reviewer',
+  'disposition_approver',
 ] as const;
 
 /** Every permission set an account may hold. */

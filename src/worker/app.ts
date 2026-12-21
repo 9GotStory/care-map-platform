@@ -33,6 +33,7 @@ import { bypassesAccessPolicy, failsCsrfCheck } from './platform/http/request-gu
 import { ChangeNotSavedError, ChangeRefusedError } from './platform/transactions';
 import { readConfiguration, type PlatformConfiguration } from './platform/configuration';
 import { writeOperationalLog } from './platform/operational-log';
+import { PersonHoldings } from './platform/lifecycle/person-holdings';
 import { Outbox } from './platform/outbox/outbox';
 import { Handles } from './platform/handles/handles';
 import { deliveryReviewRoutes } from './platform/outbox/delivery-review-routes';
@@ -136,6 +137,7 @@ const signedIn = (dependencies: Required<AppDependencies>) =>
       'moduleNames',
       new Map(dependencies.modules.map(({ moduleId, displayName }) => [moduleId, displayName])),
     );
+    c.set('personHoldings', new PersonHoldings(dependencies.modules));
     const correlationId = dependencies.newId();
     c.header('X-Correlation-Id', correlationId);
     c.set(

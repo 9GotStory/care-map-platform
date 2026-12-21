@@ -19,6 +19,7 @@ import {
 import {
   ALREADY_ENDED,
   BEFORE_START,
+  DISPOSITION_STARTED_MEANWHILE,
   effectiveDateOf,
   factsChanged,
   FUTURE_DATE,
@@ -88,6 +89,7 @@ export const contactNumberRoutes = new Hono<AppEnv>()
         events: [await numbersChanged(c, holder.personId)],
         audit: c.var.audit,
         entry: { ...ACTION.add, outcome: 'granted', targetReference: holder.personId },
+        refusals: [DISPOSITION_STARTED_MEANWHILE],
       });
       return c.json({ added: true as const }, 201);
     },
@@ -131,6 +133,7 @@ export const contactNumberRoutes = new Hono<AppEnv>()
         entry: { ...ACTION.end, outcome: 'granted', targetReference: number.personId },
         // Two ends at once: the second finds the first already written.
         refusals: [
+          DISPOSITION_STARTED_MEANWHILE,
           { matches: /UNIQUE constraint failed: registry_contact_number_end\./, ...ALREADY_ENDED },
         ],
       });

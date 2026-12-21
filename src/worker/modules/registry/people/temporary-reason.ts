@@ -3,12 +3,18 @@ import type { AuditedAction } from '../../../platform/audit/audit-log';
 import type { Refusal } from '../../../platform/http/refusal';
 import { commitChange, type ModuleChange } from '../../../platform/transactions';
 import { resolveIds, type GivenAlias } from '../aliases/alias-repository';
+import { hasStarted } from '../disposition/disposition-started';
 import type { RegistryWriter } from '../registry-writer';
 import {
   isUnderRegistrationReview,
   registrationReviewStatement,
 } from '../work-items/registration-review';
-import { ALREADY_ENDED, PERSON_NOT_FOUND } from './person-operation';
+import {
+  ALREADY_ENDED,
+  DISPOSITION_STARTED,
+  DISPOSITION_STARTED_MEANWHILE,
+  PERSON_NOT_FOUND,
+} from './person-operation';
 import { findPerson } from './person-repository';
 import {
   temporaryReasonEndStatement,
@@ -62,6 +68,7 @@ export async function endTemporaryReason(
   if (!(await findPerson(db, target, writer.organizationScope))) {
     return { refusal: { ...PERSON_NOT_FOUND, target } };
   }
+  if (await hasStarted(db, target)) return { refusal: { ...DISPOSITION_STARTED, target } };
   const why = reason.trim();
   if (why === '') return { refusal: { ...REASON_REQUIRED, target } };
   const given = await temporaryReasonsOf(db, target);
@@ -99,6 +106,7 @@ export async function endTemporaryReason(
     entry: { ...action, outcome: 'granted', targetReference: target, reason: why },
     // Two endings at once: the second finds the first already written.
     refusals: [
+      DISPOSITION_STARTED_MEANWHILE,
       {
         matches: /UNIQUE constraint failed: registry_temporary_reason_end\./,
         code: ALREADY_ENDED.code,

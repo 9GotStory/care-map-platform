@@ -8,7 +8,7 @@ import type { PriorityCriteria } from './modules/flood/priority/criteria';
 import { registryModule } from './modules/registry/manifest';
 import { seedAccount } from './test/accounts';
 import { recordEnrollment } from './test/flood';
-import { registeringAnyway } from './test/registry';
+import { registeringAnyway, startDisposition } from './test/registry';
 
 /**
  * Evacuation Priority and Priority Override (#31; Spec #2 stories 18, 29 and 53–59), through
@@ -645,6 +645,23 @@ describe('a Priority Override (stories 56–59)', () => {
 
     expect((await rowOf(next, SECOND))?.priorityOverride).toBeNull();
     expect((await rowOf(next, SECOND))?.priority).toMatchObject({ level: 'mid' });
+  });
+
+  it('is refused for a Person whose Data Disposition has started (BEH-016)', async () => {
+    const fullName = 'นางสมมติ กำลังกำจัดข้อมูล';
+    await register(fullName, { houseNumber: '3', villageCode: VILLAGE_3 });
+    const { eventId, handleOf } = await scene();
+    await startDisposition(env.DB, fullName);
+
+    const response = await send(overrideIn(eventId), DHO, {
+      person: handleOf(fullName),
+      level: 'high',
+      reason: 'สายไป',
+    });
+
+    expect(response.status).toBe(409);
+    expect(await codeOf(response)).toBe('DISPOSITION_STARTED');
+    expect((await rowOf(eventId, fullName))?.priorityOverride).toBeNull();
   });
 
   it('is refused once the event is closed', async () => {

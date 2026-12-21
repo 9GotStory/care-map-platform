@@ -214,21 +214,36 @@ export const ALREADY_HANDLED = /UNIQUE constraint failed: platform_outbox_proces
 /** How a delivered Lifecycle Command ended; a Domain Event's delivery has no outcome. */
 export type CommandOutcome = 'carried_out' | 'withdrawn';
 
+/**
+ * Marks a delivery made. `unless` is what must not hold once the subscriber's effect is written:
+ * when it does, the state is left empty, which the database refuses, and nothing is saved.
+ */
 export function markDelivered(
   db: D1Database,
   key: DeliveryKey,
   at: string,
   outcome: CommandOutcome | null,
+  unless: Condition = { sql: '0', binds: [] },
 ) {
   return db
     .prepare(
       `UPDATE platform_outbox_delivery
-          SET state = 'delivered', attempts = attempts + 1, last_attempt_at = ?,
-              last_error_code = NULL, outcome = ?
+          SET state = CASE WHEN ${unless.sql} THEN NULL ELSE 'delivered' END,
+              attempts = attempts + 1, last_attempt_at = ?, last_error_code = NULL, outcome = ?
         WHERE ${THIS_DELIVERY}`,
     )
-    .bind(at, outcome, key.eventId, key.subscriber);
+    .bind(...unless.binds, at, outcome, key.eventId, key.subscriber);
 }
+
+/** Puts a delivery off, without counting an attempt. */
+export const postpone = (db: D1Database, key: DeliveryKey, until: string) =>
+  db
+    .prepare(`UPDATE platform_outbox_delivery SET next_attempt_at = ? WHERE ${THIS_DELIVERY}`)
+    .bind(until, key.eventId, key.subscriber)
+    .run();
+
+/** The error a batch fails with when what must not hold did. */
+export const NOT_DELIVERED = /NOT NULL constraint failed: platform_outbox_delivery\.state/;
 
 /** A Lifecycle Command's delivery to one Module, as it stands. */
 export interface CommandDelivery {
@@ -256,6 +271,24 @@ export async function commandDeliveries(
     .all<CommandDelivery>();
   return results;
 }
+
+/**
+ * Whether every Module concerned has carried out the command that this version of the record of
+ * the Person in this column raised, and none is left to. Not so until the command is issued.
+ */
+export const carriedOutByAll = (
+  command: LifecycleCommandType,
+  personColumn: string,
+  aggregateVersion: number,
+): Condition => ({
+  sql: `EXISTS (SELECT 1 FROM platform_outbox_event e
+                 WHERE e.event_type = ? AND e.aggregate_id = ${personColumn}
+                   AND e.aggregate_version = ?
+                   AND NOT EXISTS (SELECT 1 FROM platform_outbox_delivery d
+                                    WHERE d.event_id = e.event_id
+                                      AND (d.state <> 'delivered' OR d.outcome IS NOT 'carried_out')))`,
+  binds: [commandEventType(command), aggregateVersion],
+});
 
 /**
  * Whether any Domain Event, or any Lifecycle Command, is yet to reach the Module (#25): one

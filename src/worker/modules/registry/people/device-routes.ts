@@ -19,6 +19,7 @@ import {
 import {
   ALREADY_ENDED,
   BEFORE_START,
+  DISPOSITION_STARTED_MEANWHILE,
   effectiveDateOf,
   factsChanged,
   FUTURE_DATE,
@@ -80,6 +81,7 @@ export const deviceRoutes = new Hono<AppEnv>()
         events: [await deviceChanged(c, row.personId)],
         audit: c.var.audit,
         entry: { ...ACTION.add, outcome: 'granted', targetReference: row.personId },
+        refusals: [DISPOSITION_STARTED_MEANWHILE],
       });
       return c.json({ added: true as const }, 201);
     },
@@ -149,6 +151,7 @@ export const deviceRoutes = new Hono<AppEnv>()
         entry: { ...audited, outcome: 'granted', targetReference: row.personId },
         // Two ends at once: the second finds the first already written.
         refusals: [
+          DISPOSITION_STARTED_MEANWHILE,
           {
             matches: /UNIQUE constraint failed: registry_device_dependency_end\./,
             ...ALREADY_ENDED,
