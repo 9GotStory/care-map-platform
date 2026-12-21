@@ -31,13 +31,13 @@ gh issue view <n> --repo 9GotStory/care-map --json blockedBy \
 
 A ticket's **wave** is 0 when it has no open blocker, and otherwise one more than its highest-wave blocker. Tickets in one wave do not block each other.
 
-## Snapshot (2026-12-21, recomputed live after `#47` closed)
+## Snapshot (2026-12-21, recomputed live after `#49` closed)
 
-Live query against `9GotStory/care-map`: `193` open issues in total.
+Live query against `9GotStory/care-map`: `198` open issues in total.
 - `4` open Specs (`#1`–`#4`).
-- `28` V1 feature tickets under Specs `#1`–`#4`. `#47` closed.
+- `27` V1 feature tickets under Specs `#1`–`#4`. `#49` closed.
 - `28` `ready-for-agent` fix-up tickets.
-- `133` `needs-triage` issues:
+- `139` `needs-triage` issues:
   - `#117`–`#137` (19 open), follow-ups from the delivery of `#26`;
   - `#139`–`#150` (11 open), follow-ups from the delivery of `#17`; `#138` was delivered with `#55`, and `#141` with `#22`;
   - `#151`–`#165` (14 open), follow-ups from the delivery of `#53`; `#161` was delivered with `#20`;
@@ -61,21 +61,22 @@ Live query against `9GotStory/care-map`: `193` open issues in total.
   - `#239`–`#241`, follow-ups from the delivery of `#22`;
   - `#242` and `#243`, follow-ups from the delivery of `#34`;
   - `#244`–`#254`, follow-ups from the delivery of `#31`;
-  - `#255`–`#258`, follow-ups from the delivery of `#47`.
+  - `#255`–`#258`, follow-ups from the delivery of `#47`;
+  - `#259`–`#264`, follow-ups from the delivery of `#49`.
 
 ### Governance Track (`Spec #91`): closed
 
 `#92`–`#96` are closed, and `Spec #91` closed with Product Owner Final Acceptance. No governance ticket remains open; the V1 Feature Track is active.
 
-### V1 Feature Track (`Specs #1–#4`, 28 open tickets, active)
+### V1 Feature Track (`Specs #1–#4`, 27 open tickets, active)
 
-`#47` closed (9GotStory/care-map-platform#113 and 9GotStory/care-map-platform#114), so `#51` waits only for `#49`. `#35` still waits for `#115`. One chain of three tickets remains (`*`); every other chain is two:
+`#49` closed (9GotStory/care-map-platform#116 and 9GotStory/care-map-platform#117), so `#51` is startable. `#35` still waits for `#115`. One chain of three tickets remains (`*`); every other chain is two:
 - `#61 → #62 → #63`
 
 | Wave | Tickets |
 | --- | --- |
-| 0 | `#13` `#23` `#25` `#32` `#33` `#36` `#37` `#38` `#39` `#42` `#48` `#49` `#50` `#54` `#56` `#57` `#58` `#59` `#61*` `#115` |
-| 1 | `#18` `#35` `#40` `#46` `#51` `#52` `#62` |
+| 0 | `#13` `#23` `#25` `#32` `#33` `#36` `#37` `#38` `#39` `#42` `#48` `#50` `#51` `#54` `#56` `#57` `#58` `#59` `#61*` `#115` |
+| 1 | `#18` `#35` `#40` `#46` `#52` `#62` |
 | 2 | `#63` |
 
 - **Highest fan-out** (open blockers, fix-ups included):
@@ -85,23 +86,23 @@ Live query against `9GotStory/care-map`: `193` open issues in total.
   - `#25`: 1 (`#52`)
   - `#32`: 1 (`#46`)
   - `#39`: 1 (`#40`)
-  - `#49`: 1 (`#51`)
   - `#61`: 1 (`#62`)
   - `#115`: 1 (`#35`)
-  - `#23`, `#33`, `#36`, `#37`, `#38`, `#42`, `#48`, `#50`, `#54`, `#56`, `#57`, `#58` and `#59`: 0
+  - `#23`, `#33`, `#36`, `#37`, `#38`, `#42`, `#48`, `#50`, `#51`, `#54`, `#56`, `#57`, `#58` and `#59`: 0
 - **Tracer bullets:**
   - `#27` (Flood): closed, so the Flood track is open.
   - `#41` (PM2.5): closed, so the PM2.5 track is open.
   - `#53` (Work Queues): closed, so the Work Queues track is open.
 - **Next recommended tickets:**
-  - **Primary worktree:** `#49` (Area-based Protection; fan-out 1), now the last blocker of `#51`. The one critical path starts with `#61`, which still waits for the Product Owner (below), so rule 2 picks among the fan-out-1 tickets; `#49` stays on the PM2.5 track `#45` and `#47` opened.
-  - **Optional second worktree:** `#38` (Flood follows the registry lifecycle). Since `#22`, the Registered in Error screen says that follow-up in other Modules closes, and a Person who moved out stays on the Flood list; `#38` makes the first true for Flood and ends the second. `#78` and `#227` come before it, because it adds the first real event handler.
-  - **Then:** `#51` (closing a PM2.5 Episode) once `#49` closes, and `#61` (Person Merge; fan-out 1) once the Product Owner has decided. `#36` (Handoff Export) and `#37` (closing an event) are startable, with fan-out 0.
+  - **Primary worktree:** `#115` (bounded grants in the authorization service; fan-out 1), the last blocker of `#35` (Emergency Access). The one critical path starts with `#61`, which still waits for the Product Owner (below), so rule 2 picks among the fan-out-1 tickets: `#13`, `#25`, `#32`, `#39` and `#115`. Of these `#115` has no screen, so no design approval to wait for, and nothing to triage first.
+  - **Optional second worktree:** `#51` (closing a PM2.5 Episode and its review; fan-out 0), startable since `#49` closed. It finishes the episode that `#43`, `#45`, `#47` and `#49` built.
+  - **Then:** `#61` (Person Merge; fan-out 1) once the Product Owner has decided, and `#38` (Flood follows the registry lifecycle), which `#78` and `#227` come before, because it adds the first real event handler. `#36` (Handoff Export) and `#37` (closing an event) are startable, with fan-out 0.
+  - **Before `#51`:** `#262` (putting a mistaken Protection Action right) needs the Product Owner's decision, because the review fixes the totals at close.
   - **Before `#37`:** a Person who was already registered gets no temporary reason from an Emergency Enrollment (`#34`), so "everyone added" at closing is found from the enrollments. `#244` (the Evacuation Priority in force kept with each Evacuation Status record) needs triage first, because `#31`'s spec keeps the result in force "at each status record and at closing".
   - **Before `#61`:** `#223` and `#224` need the Product Owner's decision: what the comparison shows, and which device entries and memberships a merged Person shows.
   - **Before `#39`:** `#201` (ordinary Flood enrollment) needs triage, because only an Emergency Enrollment (`#34`) enrolls a Person in Flood yet.
   - **Before `#35`:** `#115`, its last open blocker.
-  - **Triage:** `#117`–`#258` wait in `needs-triage`. Several are Product Owner questions:
+  - **Triage:** `#117`–`#264` wait in `needs-triage`. Several are Product Owner questions:
     - from earlier deliveries: `#119`, `#123`, `#129`, `#131`, `#136`, `#158` and `#159`;
     - from `#15`: `#166` (how an Assessment Unknown is recorded), `#169` (two ADL events), `#170` (a membership undone by an error mark) and `#172` (the Public Contract change);
     - from `#16`: `#177` (a description for "อุปกรณ์อื่น"), `#183` (the contact number format) and `#185` (how "no phone" is recorded);
@@ -116,14 +117,17 @@ Live query against `9GotStory/care-map`: `193` open issues in total.
     - from `#60`: `#221` (whether the other Person of a pair carries the flag) and `#223` (whether the comparison needs full histories, best settled before `#61`);
     - from `#113`: `#224` (which device entries and memberships a merged Person shows, best settled before `#61`). `#225` (the migration an undo needs) belongs with `#62`;
     - from `#21`: `#226` (whether a death's declared source stands for the reason ADR-0008 asks for), `#229` (which facts the API still accepts for a Deceased Person) and `#230` (declining a checklist item that is no longer true). `#228` (a move before a mistaken date of death) is a small gap beside them;
-    - from `#45`: `#233` (one Thai wording for Unassigned). `#232` (PM2.5 reads the Dependency Level without showing it) is best settled before `pm25-draft-4` is approved for real data;
+    - from `#45`: `#233` (one Thai wording for Unassigned). `#232` (PM2.5 reads the Dependency Level without showing it) is best settled before `pm25-draft-5` is approved for real data;
     - from `#19`: `#235` (whether the name search in the people list finds near matches);
     - from `#114`: `#238` (whether the registry's contract answers while the registry is not Activated), best settled before real data;
     - from `#22`: `#240` (points of the Registration Status screens that would change the approved design);
     - from `#47`: `#257` (whether a reached follow-up must answer the approved Warning-sign Screening), best settled before a screening is approved;
+    - from `#49`: `#262` (who may correct a Protection Action, and whether one can be withdrawn), best settled before `#51` and before real use, and `#264` (what a panel says of the time before saving);
     - from `#31`: `#248` (a band for people whose Evacuation Priority cannot be calculated, and whether they carry order numbers), `#249` (refusing or naming an override to the level already in force) and `#253` (three Priority Override details: wording, the "ปรับ…" button, withdrawing on a phone).
 
     From `#47`: `#255` (follow-ups under a merged-away Person ID missing from the history) is best settled with `#61`; `#256` (where the history view is shaped) and `#258` (one way for option rows to take a cover colour) are refactors.
+
+    From `#49`: `#259` (a save sent again is answered in different ways) is a gap to weigh before real data: a follow-up sent again after its episode closed is told it was not recorded. `#260` (small points of the API), `#261` (migrations cite the wrong ADR) and `#263` (the steps of a recording panel, written once) are tidying.
 
     From `#34`: `#242` (a registry change saved between a Module's check and its write, BEH-064) is a gap to weigh before real data, and `#243` (a check on client imports between Modules) is a harness rule.
 
