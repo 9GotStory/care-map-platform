@@ -19,6 +19,7 @@ import type { ListedPerson } from './flood-queries';
 import { PriorityCell } from './priority-mark';
 import { StatusStamp } from './status-stamp';
 import { savedStatusClass } from './status-style';
+import type { Reveal } from './use-map-selection';
 
 /** What every row of one list is shown with. */
 export interface RowContext {
@@ -60,8 +61,8 @@ export function EventListRow({
   person: ListedPerson;
   /** Chosen, here or on the map. */
   selected: boolean;
-  /** Chosen on the map, their row comes into view; `focus` takes the keyboard to it as well. */
-  reveal: 'scroll' | 'focus' | undefined;
+  /** Chosen on the map, their row comes into view. */
+  reveal: Reveal | undefined;
   /** What the save just made of their status did. */
   saved: string | undefined;
 }) {
@@ -80,7 +81,7 @@ export function EventListRow({
         listRowClass,
         'scroll-my-4',
         ordered && 'max-lg:pl-[50px]',
-        selected && 'bg-flood-tint hover:bg-flood-tint max-lg:bg-flood-tint',
+        selected && 'bg-flood-tint hover:bg-flood-tint max-lg:border-flood max-lg:bg-flood-tint',
       )}
     >
       {ordered && (
@@ -92,7 +93,8 @@ export function EventListRow({
           />
         </td>
       )}
-      <td className={cellClass}>
+      {/* Where there is room, wide enough for coordinates and the way to the map on one line. */}
+      <td className={`${cellClass} lg:w-[218px]`}>
         <NameAndPlace
           person={person}
           showsUnit={showsUnit}
@@ -194,12 +196,6 @@ function NameAndPlace({
           <span className="relative z-10 whitespace-nowrap select-text">
             {location.latitude.toFixed(5)}, {location.longitude.toFixed(5)}
           </span>{' '}
-          <LocationText
-            location={{
-              state: location.state,
-              accuracyMeters: location.state === 'verified' ? location.accuracyMeters : null,
-            }}
-          />
           <button
             type="button"
             aria-pressed={selected}
@@ -209,6 +205,12 @@ function NameAndPlace({
           >
             ดูบนแผนที่
           </button>
+          <LocationText
+            location={{
+              state: location.state,
+              accuracyMeters: location.state === 'verified' ? location.accuracyMeters : null,
+            }}
+          />
         </div>
       )}
       {showsUnit && person.responsibleUnit.kind === 'unit' && (

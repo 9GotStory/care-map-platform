@@ -33,7 +33,7 @@ export function Boundaries({
         />
       ))}
       {drawn.map(({ code, name, rings }) => {
-        const at = name === null ? undefined : labelPoint(rings, size);
+        const at = name === null ? undefined : labelPoint(rings, size, widthOf(`ต.${name}`));
         return (
           at && (
             <text
@@ -53,14 +53,18 @@ export function Boundaries({
 }
 
 const LINES = 9;
-/** The room a name needs, at least. */
-const NAME_WIDTH = 72;
+/** The room a name takes: its letters, without the marks above and below them. */
+const widthOf = (name: string) => name.replace(/\p{M}/gu, '').length * 8 + 8;
 
 /**
  * Where a subdistrict's name goes: the middle of its widest stretch on screen, so that it is
- * never written over a neighbour. Nowhere when none is wide enough.
+ * never written over a neighbour. Nowhere when none is wide enough for it.
  */
-function labelPoint(rings: readonly Point[][], { width, height }: Size): Point | undefined {
+function labelPoint(
+  rings: readonly Point[][],
+  { width, height }: Size,
+  room: number,
+): Point | undefined {
   let widest: { at: Point; length: number } | undefined;
   for (let line = 1; line <= LINES; line += 1) {
     const y = (height * line) / (LINES + 1);
@@ -77,7 +81,7 @@ function labelPoint(rings: readonly Point[][], { width, height }: Size): Point |
       const left = Math.max(crossings[index]!, 0);
       const right = Math.min(crossings[index + 1]!, width);
       const length = right - left;
-      if (length >= NAME_WIDTH && length > (widest?.length ?? 0)) {
+      if (length >= room && length > (widest?.length ?? 0)) {
         widest = { at: { x: (left + right) / 2, y }, length };
       }
     }

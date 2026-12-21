@@ -2,6 +2,7 @@ import { queryOptions, useQuery } from '@tanstack/react-query';
 import type { InferResponseType } from 'hono/client';
 import { REGISTRY_MODULE } from '@shared/modules/registry';
 import { boundariesClient, okBody } from '@/lib/api';
+import { usePageRead } from '@/lib/use-page-read';
 import type { Basemap, BasemapSource } from './basemap';
 import { Boundaries, type Outline } from './boundaries';
 import { extentOf, worldOf } from './viewport';
@@ -21,17 +22,12 @@ const boundariesQueryOptions = queryOptions({
 
 /** The self-hosted subdistrict boundaries, a reference layer only (story 64). */
 export function useBoundaryBasemap(): BasemapSource {
-  const { data, isError, isFetching, refetch } = useQuery({
+  const query = useQuery({
     ...boundariesQueryOptions,
     // Boundaries that cannot be drawn are an error of this read, like none at all.
     select: boundaryBasemap,
   });
-  return {
-    state: data
-      ? { status: 'ready', basemap: data }
-      : { status: isError && !isFetching ? 'unavailable' : 'loading' },
-    retry: () => void refetch(),
-  };
+  return { read: usePageRead(query), basemap: query.data };
 }
 
 function boundaryBasemap({ subdistricts }: { subdistricts: Subdistrict[] }): Basemap {

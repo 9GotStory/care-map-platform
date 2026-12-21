@@ -73,7 +73,7 @@ export function App({
   const hasStrip = openEvents.entries.length > 0 || openEvents.knowledge !== 'all';
 
   return (
-    <div className="min-h-screen bg-paper text-ink [--shell-width:64rem] has-data-wide:beside:[--shell-width:80rem]">
+    <div className="min-h-screen bg-paper text-ink [--shell-width:64rem] has-data-wide:beside:[--shell-width:82rem]">
       <header className="border-b border-line bg-card">
         <div className="mx-auto flex max-w-(--shell-width) items-center gap-4 px-4 py-3">
           <div className="leading-tight whitespace-nowrap">

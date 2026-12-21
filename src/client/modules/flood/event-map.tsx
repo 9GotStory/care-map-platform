@@ -1,4 +1,3 @@
-import type { RefObject } from 'react';
 import { NotRecorded } from '@/components/shell/data-quality-tag';
 import { focusRing, secondaryButtonClass } from '@/components/shell/form-controls';
 import { selectedRingClass } from '@/components/shell/selection-mark';
@@ -7,6 +6,7 @@ import { CompanionMap } from '@/features/map/companion-map';
 import type { EventListPage, MappedPerson } from './flood-queries';
 import { StatusGlyph } from './status-glyph';
 import { STATUS_WORD } from './status-labels';
+import type { MapSelection } from './use-map-selection';
 
 const countFormat = new Intl.NumberFormat('th-TH');
 
@@ -15,40 +15,39 @@ const countFormat = new Intl.NumberFormat('th-TH');
  * stories 60–66). What is chosen here is marked in the list and never keeps the list to anything.
  */
 export function EventMap({
-  ref,
   map: { places, unplaced },
-  nameOf,
-  selected,
-  onSelect,
-  onShowInList,
+  people,
+  selection: { panel, selected, selectOnMap, showInList },
 }: {
-  ref: RefObject<HTMLElement | null>;
   map: EventListPage['map'];
-  /** Whose key this is, from the list: the map's own data names nobody (story 66). */
-  nameOf: (personKey: string) => string | undefined;
-  selected: string | undefined;
-  /** Chosen on the map, or let go. */
-  onSelect: (person: MappedPerson) => void;
-  onShowInList: () => void;
+  /** The page of the list on screen: whom it names, the map can name (story 66). */
+  people: EventListPage['people'];
+  selection: MapSelection;
 }) {
-  const selectedName = selected === undefined ? undefined : nameOf(selected);
+  const nameOf = (key: string) => people.find(({ personKey }) => personKey === key)?.fullName;
+  const place = places.find((each) =>
+    each.people.some(({ personKey }) => personKey === selected?.personKey),
+  );
+  const name = selected && nameOf(selected.personKey);
   return (
     <CompanionMap
-      ref={ref}
+      ref={panel}
       basemap={useBoundaryBasemap()}
       places={places.map(({ placeKey, latitude, longitude, people }) => ({
         key: placeKey,
         position: { latitude, longitude },
         room: roomOf(people),
         pin: (
-          <DwellingPin people={people} nameOf={nameOf} selected={selected} onSelect={onSelect} />
+          <DwellingPin
+            people={people}
+            nameOf={nameOf}
+            selected={selected?.personKey}
+            onSelect={selectOnMap}
+          />
         ),
       }))}
       dwellings={places.length + unplaced.dwellings}
-      selectedKey={
-        places.find(({ people }) => people.some(({ personKey }) => personKey === selected))
-          ?.placeKey
-      }
+      selected={selected && place && { who: selected.personKey, placeKey: place.placeKey, name }}
     >
       {unplaced.dwellings > 0 && (
         <div className="border-t border-line px-3.5 py-2.5 text-sm text-pretty text-mute tabular-nums">
@@ -60,14 +59,14 @@ export function EventMap({
         </div>
       )}
       {selected !== undefined && (
-        // Beside the map, the list itself shows whom.
-        <div className="border-t border-line p-3.5 beside:hidden">
+        // Beside the map, their row says it by itself, while it is on the page shown.
+        <div className={`border-t border-line p-3.5 ${name === undefined ? '' : 'beside:hidden'}`}>
           <button
             type="button"
-            onClick={onShowInList}
+            onClick={showInList}
             className={`${secondaryButtonClass} h-auto min-h-11 w-full py-2 break-words sm:h-auto`}
           >
-            ดู {selectedName ?? 'คนที่เลือก'} ในรายชื่อ
+            ดู {name ?? 'คนที่เลือก'} ในรายชื่อ
           </button>
         </div>
       )}
@@ -87,51 +86,43 @@ function DwellingPin({
   selected: string | undefined;
   onSelect: (person: MappedPerson) => void;
 }) {
-  const chosen = people.find(({ personKey }) => personKey === selected);
-  const name = chosen && nameOf(chosen.personKey);
+  const holdsSelected = people.some(({ personKey }) => personKey === selected);
   return (
-    <>
-      <div
-        {...(people.length > 1 ? { role: 'group', 'aria-label': `บ้านที่มี ${people.length} คน` } : {})}
-        style={{ gridTemplateColumns: `repeat(${Math.min(people.length, PIN_COLUMNS)}, auto)` }}
-        className={`grid w-max rounded-[15px] border-[1.5px] bg-card p-px max-sm:gap-y-5 ${chosen ? selectedRingClass : 'border-ink'}`}
-      >
-        {people.map((person) => {
-          const { personKey, orderNumber, status } = person;
-          return (
-            <button
-              key={personKey}
-              type="button"
-              aria-pressed={personKey === selected}
-              aria-label={[
-                orderNumber !== null && `ลำดับ ${orderNumber}`,
-                nameOf(personKey),
-                STATUS_WORD[status],
-              ]
-                .filter(Boolean)
-                .join(' ')}
-              onClick={() => onSelect(person)}
-              // On a phone it takes a press 44px tall, though the pin is drawn no larger.
-              className={`relative flex h-6 min-w-6 items-center justify-center gap-1 rounded-full px-[5px] text-label font-bold text-ink tabular-nums hover:bg-soft max-sm:min-w-11 max-sm:before:absolute max-sm:before:inset-x-0 max-sm:before:-inset-y-2.5 aria-pressed:bg-flood aria-pressed:text-white aria-pressed:[&_svg]:text-white ${focusRing}`}
-            >
-              <StatusGlyph status={status} />
-              {orderNumber}
-            </button>
-          );
-        })}
-      </div>
-      {name !== undefined && (
-        <p className="pointer-events-none absolute top-full left-1/2 mt-1.5 w-max max-w-44 -translate-x-1/2 rounded-[4px] border border-flood bg-card px-2 py-0.5 text-center text-label font-semibold break-words text-ink">
-          {name}
-        </p>
-      )}
-    </>
+    <div
+      {...(people.length > 1 ? { role: 'group', 'aria-label': `บ้านที่มี ${people.length} คน` } : {})}
+      style={{ gridTemplateColumns: `repeat(${Math.min(people.length, PIN_COLUMNS)}, auto)` }}
+      className={`grid w-max rounded-2xl border-[1.5px] bg-card p-px max-sm:gap-y-5 ${holdsSelected ? selectedRingClass : 'border-ink'}`}
+    >
+      {people.map((person) => {
+        const { personKey, orderNumber, status } = person;
+        return (
+          <button
+            key={personKey}
+            type="button"
+            aria-pressed={personKey === selected}
+            aria-label={[
+              orderNumber !== null && `ลำดับ ${orderNumber}`,
+              nameOf(personKey),
+              STATUS_WORD[status],
+            ]
+              .filter(Boolean)
+              .join(' ')}
+            onClick={() => onSelect(person)}
+            // On a phone it takes a press 44px tall, though the pin is drawn no larger.
+            className={`relative flex h-6 min-w-6 items-center justify-center gap-1 rounded-full px-[5px] text-label font-bold text-ink tabular-nums hover:bg-soft max-sm:min-w-11 max-sm:before:absolute max-sm:before:inset-x-0 max-sm:before:-inset-y-2.5 aria-pressed:bg-flood aria-pressed:text-white aria-pressed:[&_svg]:text-white ${focusRing}`}
+          >
+            <StatusGlyph status={status} />
+            {orderNumber}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 /** How many people a pin holds side by side before it goes on in a new row. */
 const PIN_COLUMNS = 3;
 
-/** The room a pin takes at a phone's 44px targets, so that no two can be pressed for each other. */
+/** The room a pin takes, by the sizes its classes above give it at a phone's 44px targets, so that no two can be pressed for each other. */
 const roomOf = (people: readonly MappedPerson[]) => {
   const digits = Math.max(...people.map(({ orderNumber }) => String(orderNumber ?? '').length));
   return {

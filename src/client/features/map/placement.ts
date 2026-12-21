@@ -12,7 +12,7 @@ export type Marker<P extends Placed> =
   | { kind: 'pin'; place: P; at: Point; /** In pixels from there. */ aside: Point }
   | { kind: 'group'; places: P[]; at: Point };
 
-/** The room the name under the selected pin takes, at the most. */
+/** The room the name under the selected pin takes, at the most: `SelectedName` is drawn no larger. */
 export const SELECTED_NAME: Size = { width: 176, height: 32 };
 
 /** The least room a marker takes, so that a group's own fits where its first pin stood. */

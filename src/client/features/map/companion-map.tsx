@@ -1,14 +1,31 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { focusRing, secondaryButtonClass } from '@/components/shell/form-controls';
+import { focusRing, linkClass } from '@/components/shell/form-controls';
 import { LOADING } from '@/components/shell/loading-placeholder';
+import { RereadButton } from '@/components/shell/page-read-state';
 import { selectedMarkClass } from '@/components/shell/selection-mark';
+import type { PageRead } from '@/lib/use-page-read';
 import type { Basemap, BasemapSource } from './basemap';
 import { markersOf, SELECTED_NAME } from './placement';
 import { useMapView } from './use-map-view';
-import { isWithin, onScreen, worldOf, type Position, type Size, type View } from './viewport';
+import {
+  isWithin,
+  onScreen,
+  worldOf,
+  type Point,
+  type Position,
+  type Size,
+  type View,
+} from './viewport';
 
 /** The panel's own size in DESIGN.md, until the page has laid it out. */
 const PANEL: Size = { width: 286, height: 352 };
+/** How far an arrow key moves the map: the other way than what is on it. */
+const ARROWS: Partial<Record<string, Point>> = {
+  ArrowLeft: { x: 80, y: 0 },
+  ArrowRight: { x: -80, y: 0 },
+  ArrowUp: { x: 0, y: 80 },
+  ArrowDown: { x: 0, y: -80 },
+};
 const countFormat = new Intl.NumberFormat('th-TH');
 
 /** One place on the map, and the pin that stands on it. */
@@ -20,12 +37,20 @@ export interface MapPlace {
   room: Size;
 }
 
+export interface Selected {
+  /** Tells one person from another, in one place or not. */
+  who: string;
+  placeKey: string;
+  /** As the list has it; the map itself names nobody. */
+  name: string | undefined;
+}
+
 interface Contents {
   places: readonly MapPlace[];
   /** How many Dwellings the list holds, placed or not. */
   dwellings: number;
-  /** The place that is selected: brought into view, clear of the others. */
-  selectedKey: string | undefined;
+  /** Who is selected: their place is brought into view, clear of the others. */
+  selected: Selected | undefined;
   /** What stands under the map. */
   children?: ReactNode;
 }
@@ -36,13 +61,21 @@ interface Contents {
  */
 export function CompanionMap({
   ref,
-  basemap: { state, retry },
+  basemap: { read, basemap },
   ...contents
 }: Contents & {
   /** Takes the keyboard where whatever held it is gone. */
   ref: RefObject<HTMLElement | null>;
   basemap: BasemapSource;
 }) {
+  // Shown again at last, the way to try again is gone, and with it what had the keyboard.
+  const triedAgain = useRef(false);
+  const ready = basemap !== undefined;
+  useEffect(() => {
+    if (!ready || !triedAgain.current) return;
+    triedAgain.current = false;
+    if (document.activeElement === document.body) ref.current?.focus({ preventScroll: true });
+  }, [ready, ref]);
   return (
     <section
       ref={ref}
@@ -50,18 +83,21 @@ export function CompanionMap({
       aria-label="แผนที่"
       className={`scroll-my-4 overflow-hidden rounded-xl border border-line bg-card ${focusRing}`}
     >
-      {state.status === 'unavailable' && <Unavailable retry={retry} />}
-      {state.status === 'loading' && (
+      {basemap ? (
+        <ReadyMap {...contents} basemap={basemap} />
+      ) : read.status === 'loading' && read.retrying ? (
         <>
           <Header title="แผนที่" />
           <p className="p-3.5 text-mute">{LOADING}</p>
         </>
-      )}
-      {state.status === 'ready' && (
-        <ReadyMap
-          {...contents}
-          basemap={state.basemap}
-          takeKeyboard={() => ref.current?.focus({ preventScroll: true })}
+      ) : (
+        // It failed, or with no signal it is not even being read.
+        <Unavailable
+          read={read}
+          onRetry={() => {
+            triedAgain.current = true;
+            read.retry();
+          }}
         />
       )}
     </section>
@@ -81,17 +117,16 @@ function ReadyMap({
   basemap,
   places,
   dwellings,
-  selectedKey,
+  selected,
   children,
-  takeKeyboard,
-}: Contents & { basemap: Basemap; takeKeyboard: () => void }) {
+}: Contents & { basemap: Basemap }) {
   const { ground, size } = useGroundSize();
   const placed = places.map((place) => ({ ...place, at: worldOf(place.position) }));
   const holdsSelected = ({ places: grouped }: { places: readonly MapPlace[] }) =>
-    grouped.some(({ key }) => key === selectedKey);
+    grouped.some(({ key }) => key === selected?.placeKey);
   // The pin is in the middle of its room, so its name below takes as much again above.
   const withName = placed.map((place) =>
-    place.key === selectedKey
+    place.key === selected?.placeKey
       ? {
           ...place,
           room: {
@@ -101,15 +136,23 @@ function ReadyMap({
         }
       : place,
   );
-  const { view, zoomIn, zoomOut, isClosest, isWidest, zoomTo, drag } = useMapView({
-    covers: basemap.extent,
-    places: placed.map(({ at }) => at),
-    selected: placed.find(({ key }) => key === selectedKey),
-    isCrowded: (scale) =>
-      markersOf(withName, scale).some((marker) => marker.kind === 'group' && holdsSelected(marker)),
-    size,
-  });
-  const dragging = useRef<{ from: View; x: number; y: number }>(null);
+  const followed = placed.find(({ key }) => key === selected?.placeKey);
+  const { view, zoomIn, zoomOut, isClosest, isWidest, isCloser, zoomTo, showAll, drag } =
+    useMapView({
+      covers: basemap.extent,
+      places: placed.map(({ at }) => at),
+      selected: selected && followed && { who: selected.who, at: followed.at },
+      isCrowded: (scale) =>
+        markersOf(withName, scale).some(
+          (marker) => marker.kind === 'group' && holdsSelected(marker),
+        ),
+      size,
+    });
+  const outOfSight = placed.filter(({ at }) => !isWithin(size, onScreen(view, size, at))).length;
+  const dragging = useRef<{ pointer: number; from: View; x: number; y: number }>(null);
+  const letGo = () => (dragging.current = null);
+  // Where whatever was pressed is gone, the keyboard goes on from the map itself, before its pins.
+  const takeKeyboard = () => ground.current?.focus({ preventScroll: true });
   return (
     <>
       <Header
@@ -120,19 +163,36 @@ function ReadyMap({
       </Header>
       <div
         ref={ground}
-        // At its widest there is nowhere to drag it, so a finger on it scrolls the page.
-        className={`relative h-[352px] cursor-grab overflow-hidden bg-soft select-none active:cursor-grabbing ${isWidest ? '' : 'touch-none'}`}
+        role="group"
+        aria-label="เลื่อนแผนที่ด้วยปุ่มลูกศร"
+        tabIndex={0}
+        onKeyDown={(event) => {
+          const by = ARROWS[event.key];
+          if (!by || event.target !== event.currentTarget) return;
+          event.preventDefault();
+          drag(view, by);
+        }}
+        // Until it is brought closer, a finger on it scrolls the page.
+        className={`relative h-[352px] cursor-grab overflow-hidden bg-soft select-none active:cursor-grabbing focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-flood ${isCloser ? 'touch-none' : ''}`}
         onPointerDown={(event) => {
           if (event.button !== 0 || (event.target as Element).closest('button')) return;
-          dragging.current = { from: view, x: event.clientX, y: event.clientY };
+          // A second finger is no drag: the map stays where it is.
+          if (dragging.current) return letGo();
+          dragging.current = {
+            pointer: event.pointerId,
+            from: view,
+            x: event.clientX,
+            y: event.clientY,
+          };
           event.currentTarget.setPointerCapture(event.pointerId);
         }}
-        onPointerMove={({ clientX, clientY }) => {
+        onPointerMove={({ pointerId, clientX, clientY }) => {
           const start = dragging.current;
-          if (start) drag(start.from, { x: clientX - start.x, y: clientY - start.y });
+          if (start?.pointer === pointerId)
+            drag(start.from, { x: clientX - start.x, y: clientY - start.y });
         }}
-        onPointerUp={() => (dragging.current = null)}
-        onPointerCancel={() => (dragging.current = null)}
+        onPointerUp={letGo}
+        onPointerCancel={letGo}
       >
         {basemap.draw(view, size)}
         {markersOf(placed, view.scale).map((marker) => {
@@ -164,12 +224,33 @@ function ReadyMap({
           return (
             // Out of sight, it is out of the keyboard's way too.
             isWithin(size, at) && (
-              <Spot key={place.key} {...at} above={place.key === selectedKey}>
+              <Spot key={place.key} {...at} above={place.key === selected?.placeKey}>
                 {place.pin}
+                {place.key === selected?.placeKey && selected.name !== undefined && (
+                  <SelectedName>{selected.name}</SelectedName>
+                )}
               </Spot>
             )
           );
         })}
+      </div>
+      {/* Heard as it changes; the line itself is there only while something is out of sight. */}
+      <div role="status">
+        {outOfSight > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-x-3 border-t border-line py-1 pr-2 pl-3.5 text-sm text-mute tabular-nums">
+            <p>อีก {countFormat.format(outOfSight)} หลังอยู่นอกกรอบ</p>
+            <button
+              type="button"
+              onClick={() => {
+                showAll();
+                takeKeyboard();
+              }}
+              className={`${linkClass} min-h-11 px-1.5 sm:min-h-[30px]`}
+            >
+              ดูทั้งหมด
+            </button>
+          </div>
+        )}
       </div>
       {children}
     </>
@@ -238,8 +319,15 @@ function useGroundSize() {
   return { ground, size };
 }
 
+/** The name under the selected pin (DESIGN.md, The One Selection Mark Rule). */
+const SelectedName = ({ children }: { children: string }) => (
+  <p className="pointer-events-none absolute top-full left-1/2 mt-1.5 w-max max-w-44 -translate-x-1/2 rounded-[4px] border border-flood bg-card px-2 py-0.5 text-center text-label font-semibold break-words text-ink">
+    {children}
+  </p>
+);
+
 /** Said plainly, with the way to try again; the list beside it is untouched. */
-function Unavailable({ retry }: { retry: () => void }) {
+function Unavailable({ read, onRetry }: { read: PageRead; onRetry: () => void }) {
   return (
     <>
       <Header title="แผนที่" />
@@ -248,9 +336,9 @@ function Unavailable({ retry }: { retry: () => void }) {
           <p className="font-semibold">แสดงแผนที่ไม่ได้ตอนนี้</p>
           <p className="text-sm">รายชื่อยังใช้งานได้ตามปกติ</p>
         </div>
-        <button type="button" className={`${secondaryButtonClass} w-full`} onClick={retry}>
+        <RereadButton reading={read.retrying} readAgain={onRetry} className="w-full">
           ลองอีกครั้ง
-        </button>
+        </RereadButton>
       </div>
     </>
   );

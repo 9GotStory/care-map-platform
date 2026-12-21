@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import type { PageRead } from '@/lib/use-page-read';
 import type { Extent, Size, View } from './viewport';
 
 /**
@@ -13,11 +14,8 @@ export interface Basemap {
   draw: (view: View, size: Size) => ReactNode;
 }
 
-export type BasemapState =
-  { status: 'loading' } | { status: 'unavailable' } | { status: 'ready'; basemap: Basemap };
-
-/** A basemap as it is read, and the way to try again when it could not be. */
+/** A basemap as it is read; `basemap` is there once the read is ready. */
 export interface BasemapSource {
-  state: BasemapState;
-  retry: () => void;
+  read: PageRead;
+  basemap: Basemap | undefined;
 }

@@ -390,7 +390,7 @@ Tokens are named so they map one-to-one onto Tailwind CSS v4 theme variables (`-
 
 The desktop shell is a two-column grid: a 200px rail in the module cover colour, sticky at full height, and the main column. The main column opens with the open-event strip (46px, River Wash, hairline below), then the page at 22px top and 28px side padding, stacking its blocks with a 16px gap: title and actions, count groups, filters, then the work area.
 
-The work area puts the priority list and the map side by side: the list takes the remaining width and the map a fixed 288px column, 16px apart, with the map sticky 16px from the top. The table fills its panel width; the status stamp column sits at the far right. A page with a map may be wider than the others, up to 1280px where the others stop at 1024px, and the shell widens with it (Product Owner, 2026-12-21; 9GotStory/care-map#32).
+The work area puts the priority list and the map side by side: the list takes the remaining width and the map a fixed 288px column, 16px apart, with the map sticky 16px from the top. The table fills its panel width; the status stamp column sits at the far right. A page with a map may be wider than the others, up to 1312px where the others stop at 1024px, and the shell widens with it (Product Owner, 2026-12-21; 9GotStory/care-map#32).
 
 Spacing is a dense form rhythm, not a strict 4/8 grid. The structural steps are 2, 4, 8, 12, 16, 22 and 28px; inside controls 6, 10 and 14px also occur. Control heights carry the touch contract: 38px on desktop, 42px for fields and rail links, 44px minimum for every target on a phone, 46px for status options and the sheet's buttons.
 
@@ -549,9 +549,10 @@ As built (Product Owner, 2026-12-21; 9GotStory/care-map#32):
 - **A pin is a Dwelling.** A white capsule with a 1.5px ink outline holds, for each person on the list who lives there, their status glyph and order number, three to a row. While no criteria are in force there is no number, only the glyph. Each person is a button of their own.
 - **Pins that would cover each other** stand as one marker, "18 หลัง", with 8px corners. Pressing it goes closer until they part. Dwellings at one position are set side by side at the closest zoom.
 - **Selecting.** "ดูบนแผนที่" stands beside the coordinates in the row; pressing the row still opens the person page. The map goes closer until the chosen pin and its name stand clear. Choosing a pin turns the list to that person's page and brings their row into view; it never filters the list. Pressing again lets go. A group that holds the chosen person takes the selection mark.
-- **Moving.** The zoom buttons (44px on a phone) and dragging. At its widest the map does not catch a finger, so the page scrolls.
+- **Moving.** The zoom buttons (44px on a phone), dragging, and the arrow keys when the map has the keyboard. Until it is brought closer the map does not catch a finger, so the page scrolls.
+- **Out of sight.** While any placed Dwelling is outside the frame, a line under the map says how many ("อีก 27 หลังอยู่นอกกรอบ"), with "ดูทั้งหมด" back to where the map opened.
 - **Under the map**, in violet: "3 หลังไม่มีพิกัด", their order numbers when there are any, and that they are still on the list.
-- **Below 1240px** "ดู <ชื่อ> ในรายชื่อ" under the map leads back to the row, and the keyboard goes with it.
+- **Below 1240px** "ดู <ชื่อ> ในรายชื่อ" under the map leads back to the row, and the keyboard goes with it. Beside the list it is there only while the row is on another page. The toggle brings the list back at the chosen row, or where it was left.
 - **When it cannot be shown:** "แสดงแผนที่ไม่ได้ตอนนี้", "รายชื่อยังใช้งานได้ตามปกติ" and ลองอีกครั้ง, in the map's place. The list is untouched.
 
 **The One Selection Mark Rule.** The selected person carries the same mark in the list and on the map: a River Blue filled pin with an outer ring. The map pin adds a white name label outlined in River Blue, and the list row takes River Wash. The name comes from the list, never from the map's data. The row's "ดูบนแผนที่" is filled River Blue too, which is the mark in a list with no order pins. No other colour or shape means "selected".

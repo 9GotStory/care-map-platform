@@ -29,7 +29,8 @@ export function useMapView({
   /** What the basemap covers. */
   covers: Extent | null;
   places: readonly Point[];
-  selected: { key: string; at: Point } | undefined;
+  /** Whom the map follows, and where they are. */
+  selected: { who: string; at: Point } | undefined;
   /** Whether the selected place is lost in a group at this scale, or its name covers another. */
   isCrowded: (scale: number) => boolean;
   size: Size;
@@ -56,8 +57,8 @@ export function useMapView({
 
   // Once chosen, a place out of sight or crowded comes to the middle, as close as parts it from the rest.
   const [followed, setFollowed] = useState<string>();
-  if (selected?.key !== followed) {
-    setFollowed(selected?.key);
+  if (selected?.who !== followed) {
+    setFollowed(selected?.who);
     if (selected) {
       let { scale } = view;
       while (scale < CLOSEST_SCALE && isCrowded(scale)) scale *= ZOOM_STEP;
@@ -85,6 +86,10 @@ export function useMapView({
     zoomOut: () => zoomBy(1 / ZOOM_STEP),
     isClosest: view.scale >= CLOSEST_SCALE,
     isWidest: view.scale <= widest.scale,
+    /** Closer than it opened. */
+    isCloser: view.scale > opening.scale,
+    /** Back to where it opened, on every place. */
+    showAll: () => setMoved(undefined),
     /** As close as still shows all of these, and always closer than now. */
     zoomTo: (points: readonly Point[]) => {
       const extent = extentOf(points);

@@ -66,7 +66,7 @@ describe('the stamp', () => {
     const stamp = await stampOf(RECORDED.fullName);
     expect(stamp).toHaveTextContent(new RegExp(`${word}\\s*10:12 · รพ\\.สต\\.สมมติ`));
     expect(stamp).toHaveAccessibleName(
-      `อัปเดตสถานะของ ${RECORDED.fullName} ตอนนี้ ${word} 10:12 · รพ.สต.สมมติ`,
+      `อัปเดตสถานะของ ${RECORDED.fullName} ตอนนี้: ${word} 10:12 · รพ.สต.สมมติ`,
     );
   });
 
@@ -77,7 +77,7 @@ describe('the stamp', () => {
     const stamp = await stampOf(RECORDED.fullName);
     expect(stamp).toHaveTextContent(/ยังไม่ได้ติดต่อ\s*ยังไม่มีบันทึก/);
     expect(stamp).toHaveAccessibleName(
-      `อัปเดตสถานะของ ${RECORDED.fullName} ตอนนี้ ยังไม่ได้ติดต่อ ยังไม่มีบันทึก`,
+      `อัปเดตสถานะของ ${RECORDED.fullName} ตอนนี้: ยังไม่ได้ติดต่อ ยังไม่มีบันทึก`,
     );
   });
 

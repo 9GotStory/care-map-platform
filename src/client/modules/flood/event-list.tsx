@@ -1,6 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { flushSync } from 'react-dom';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { DataQualityTag, NotRecorded } from '@/components/shell/data-quality-tag';
 import {
@@ -52,12 +51,12 @@ import {
   type AddedPerson,
   type EventListPage,
   type ListedPerson,
-  type MappedPerson,
   type RecordedStatus,
 } from './flood-queries';
 import { withStatus } from './recorded-in-list';
 import { savedText } from './status-labels';
 import { savedStatusClass } from './status-style';
+import { useMapSelection } from './use-map-selection';
 import { UnassignedQueueLink } from './unassigned-queue-link';
 import { OverridePanel } from './override-panel';
 import { UpdatePanel } from './update-panel';
@@ -105,7 +104,7 @@ export const EventListHome = ({ eventId }: { eventId: string }) => (
 );
 
 /** The List / Map toggle (DESIGN.md, Layout). */
-const SHOWING = { list: 'รายการ', map: 'แผนที่' };
+const SIDE = { list: 'รายการ', map: 'แผนที่' };
 
 /** The last status saved from this list, said beside the stamp it changed. */
 interface SavedStatus {
@@ -170,28 +169,11 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
   });
   const { table, turnTo } = usePageTurn(page, list.data?.page, setPage);
 
-  // Whoever is chosen, in the list or on the map: the same person in both (story 61).
-  const [chosen, setChosen] = useState<string>();
-  // Too narrow for both, the page shows one of the two at a time.
-  const [showing, setShowing] = useState<'list' | 'map'>('list');
-  const [reveal, setReveal] = useState<{ personKey: string; how: 'scroll' | 'focus' }>();
-  const onRevealed = useCallback(() => setReveal(undefined), []);
-  const mapPanel = useRef<HTMLElement>(null);
-  const selectInList = ({ personKey }: ListedPerson, button: HTMLElement) => {
-    if (personKey === chosen) return setChosen(undefined);
-    flushSync(() => {
-      setChosen(personKey);
-      setShowing('map');
-    });
-    // The list has given way to the map, and the button with it: the keyboard goes on from there.
-    if (button.getClientRects().length === 0) mapPanel.current?.focus();
-  };
-  const selectOnMap = ({ personKey, page: theirs }: MappedPerson) => {
-    if (personKey === chosen) return setChosen(undefined);
-    setChosen(personKey);
-    setReveal({ personKey, how: 'scroll' });
-    if (theirs !== page) setPage(theirs);
-  };
+  const selection = useMapSelection({
+    read: list.isPlaceholderData ? undefined : list.data,
+    page,
+    setPage,
+  });
 
   const openUpdate = (person: ListedPerson) => {
     setSaved(undefined);
@@ -294,11 +276,8 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
           const ordered = read.priorityCriteria !== null;
           // A level comes from the criteria in force: with none, there is none to give.
           const mayOverride = ordered && read.mayOverridePriority;
-          // Read again, the list may no longer have them, nor the map.
-          const mapped = read.map.places
-            .flatMap(({ people }) => people)
-            .find(({ personKey }) => personKey === chosen);
-          const selected = mapped?.personKey;
+          // The map is of everyone the filters keep, whatever the page or the order.
+          const mapStands = sameFilters(read.asked, query) && read.total > 0;
           return (
             <>
               {(everyone > 0 || !ofThisUnit) && (
@@ -386,20 +365,17 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
                   {overridden}
                 </p>
               )}
-              {!ofThisChoice ? (
-                <p>{LOADING}</p>
-              ) : read.total === 0 ? (
-                <Nobody
-                  read={read}
-                  filtered={isFiltered(query)}
-                  clear={clearFilters}
-                  ofDistrict={showsUnit}
-                />
-              ) : read.people.length === 0 ? (
-                <div className="max-w-xl space-y-3 rounded-xl border border-line bg-card p-6">
-                  <p className="font-semibold">หน้านี้ไม่มีรายชื่อแล้ว</p>
-                  {toFirstPage}
-                </div>
+              {!mapStands ? (
+                ofThisChoice ? (
+                  <Nobody
+                    read={read}
+                    filtered={isFiltered(query)}
+                    clear={clearFilters}
+                    ofDistrict={showsUnit}
+                  />
+                ) : (
+                  <p>{LOADING}</p>
+                )
               ) : (
                 <>
                   <div
@@ -407,75 +383,87 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
                     aria-label="แสดงเป็น"
                     className={`${segmentedClass} beside:hidden`}
                   >
-                    {(['list', 'map'] as const).map((each) => (
+                    {(['list', 'map'] as const).map((side) => (
                       <button
-                        key={each}
+                        key={side}
                         type="button"
-                        aria-pressed={showing === each}
-                        onClick={() => setShowing(each)}
+                        aria-pressed={selection.side === side}
+                        onClick={() => selection.showSide(side)}
                         className={`${segmentClass} aria-pressed:bg-flood`}
                       >
-                        {SHOWING[each]}
+                        {SIDE[side]}
                       </button>
                     ))}
                   </div>
                   <div className="grid items-start gap-4 beside:grid-cols-[minmax(0,1fr)_288px]">
-                    <div className={`space-y-4 ${showing === 'list' ? '' : 'max-beside:hidden'}`}>
-                      <PeopleTable
-                        ref={table}
-                        label="รายชื่อคนในเหตุการณ์"
-                        columns={columnsOf(ordered, query.sort ?? 'order', sortBy)}
-                      >
-                        <tbody className={listBodyClass}>
-                          {read.people.map((person) => (
-                            <EventListRow
-                              key={person.handle}
-                              person={person}
-                              saved={saved?.handle === person.handle ? saved.text : undefined}
-                              showsUnit={showsUnit}
-                              ordered={ordered}
-                              wayBack={{ path: pathname + search, label: 'รายชื่อในเหตุการณ์น้ำท่วม' }}
-                              readAt={read.loadedAt}
-                              selected={person.personKey === selected}
-                              reveal={
-                                person.personKey === reveal?.personKey ? reveal.how : undefined
-                              }
-                              onUpdate={openUpdate}
-                              onSelect={selectInList}
-                              onRevealed={onRevealed}
-                              onOverride={mayOverride ? openOverride : undefined}
-                            />
-                          ))}
-                        </tbody>
-                      </PeopleTable>
-                      <ListPages
-                        shown={read.people.length}
-                        page={read.page}
-                        pageSize={read.pageSize}
-                        total={read.total}
-                        turning={list.isPlaceholderData}
-                        turnTo={turnTo}
-                      />
+                    <div
+                      className={`space-y-4 ${selection.side === 'list' ? '' : 'max-beside:hidden'}`}
+                    >
+                      {!ofThisChoice ? (
+                        <p>{LOADING}</p>
+                      ) : read.people.length === 0 ? (
+                        <div className="max-w-xl space-y-3 rounded-xl border border-line bg-card p-6">
+                          <p className="font-semibold">หน้านี้ไม่มีรายชื่อแล้ว</p>
+                          {toFirstPage}
+                        </div>
+                      ) : (
+                        <>
+                          {/* The list is long: the keyboard need not go through it to the map. */}
+                          <button
+                            type="button"
+                            onClick={() => selection.panel.current?.focus()}
+                            className={`${secondaryButtonClass} sr-only focus-visible:not-sr-only max-beside:hidden`}
+                          >
+                            ข้ามไปแผนที่
+                          </button>
+                          <PeopleTable
+                            ref={table}
+                            label="รายชื่อคนในเหตุการณ์"
+                            columns={columnsOf(ordered, query.sort ?? 'order', sortBy)}
+                          >
+                            <tbody className={listBodyClass}>
+                              {read.people.map((person) => (
+                                <EventListRow
+                                  key={person.handle}
+                                  person={person}
+                                  saved={saved?.handle === person.handle ? saved.text : undefined}
+                                  showsUnit={showsUnit}
+                                  ordered={ordered}
+                                  wayBack={{
+                                    path: pathname + search,
+                                    label: 'รายชื่อในเหตุการณ์น้ำท่วม',
+                                  }}
+                                  readAt={read.loadedAt}
+                                  selected={person.personKey === selection.selected?.personKey}
+                                  reveal={selection.revealOf(person)}
+                                  onUpdate={openUpdate}
+                                  onSelect={selection.selectInList}
+                                  onRevealed={selection.onRevealed}
+                                  onOverride={mayOverride ? openOverride : undefined}
+                                />
+                              ))}
+                            </tbody>
+                          </PeopleTable>
+                          <ListPages
+                            shown={read.people.length}
+                            page={read.page}
+                            pageSize={read.pageSize}
+                            total={read.total}
+                            turning={list.isPlaceholderData}
+                            turnTo={turnTo}
+                          />
+                        </>
+                      )}
                     </div>
                     <div
-                      className={`beside:sticky beside:top-4 ${showing === 'map' ? '' : 'max-beside:hidden'}`}
+                      className={`beside:sticky beside:top-4 ${selection.side === 'map' ? '' : 'max-beside:hidden'}`}
                     >
                       <EventMap
                         // Kept to other people, it opens on them anew.
                         key={filterKey(query)}
-                        ref={mapPanel}
                         map={read.map}
-                        nameOf={(key) =>
-                          read.people.find(({ personKey }) => personKey === key)?.fullName
-                        }
-                        selected={selected}
-                        onSelect={selectOnMap}
-                        onShowInList={() => {
-                          if (!mapped) return;
-                          setShowing('list');
-                          setReveal({ personKey: mapped.personKey, how: 'focus' });
-                          if (mapped.page !== page) setPage(mapped.page);
-                        }}
+                        people={read.people}
+                        selection={selection}
                       />
                     </div>
                   </div>
