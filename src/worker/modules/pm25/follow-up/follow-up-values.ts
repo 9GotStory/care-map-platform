@@ -25,9 +25,10 @@ const EFFECTIVE_IN_FUTURE: Refusal = {
   status: 422,
 };
 
-const EFFECTIVE_BEFORE_EPISODE: Refusal = {
+/** What is recorded within an episode happened once someone confirmed it. */
+export const EFFECTIVE_BEFORE_EPISODE: Refusal = {
   code: 'EFFECTIVE_BEFORE_EPISODE',
-  message: 'A follow-up took effect once the episode was confirmed',
+  message: 'It took effect once the episode was confirmed',
   status: 422,
 };
 

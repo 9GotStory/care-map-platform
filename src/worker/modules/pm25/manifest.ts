@@ -25,6 +25,7 @@ import { correctionRoutes } from './follow-up/correction-routes';
 import { followUpOptionsRoutes, recordRoutes } from './follow-up/record-routes';
 import { referralOutcomeRoutes } from './follow-up/referral-outcome-routes';
 import { PM25_PERMISSIONS } from './permissions';
+import { protectionRoutes } from './protection/protection-routes';
 
 /**
  * The PM2.5 Feature Module (Spec #3), with the one air-quality provider it reads from and
@@ -55,6 +56,7 @@ export const createPm25Module = (
       'pm25_monitoring_measure',
       'pm25_screening_answer',
       'pm25_monitoring_correction',
+      'pm25_protection_action',
     ],
   },
   routes: new Hono<AppEnv>()
@@ -62,6 +64,7 @@ export const createPm25Module = (
     .route(PM25_EPISODES_PATH, episodeRoutes(providerFor, criteria))
     .route(PM25_EPISODES_PATH, followUpRoutes(criteria))
     .route(PM25_EPISODES_PATH, recordRoutes(criteria))
+    .route(PM25_EPISODES_PATH, protectionRoutes)
     .route(PM25_FOLLOW_UP_OPTIONS_PATH, followUpOptionsRoutes(criteria))
     .route(PM25_REFERRAL_OUTCOMES_PATH, referralOutcomeRoutes)
     .route(PM25_FOLLOW_UP_CORRECTIONS_PATH, correctionRoutes(criteria))
@@ -85,9 +88,10 @@ export const createPm25Module = (
   openEvents: openPm25Episodes,
   processingDeclaration: {
     // A draft until the Purpose and Legal Basis Review (OI-18); Synthetic Data only.
-    version: 'pm25-draft-4',
+    version: 'pm25-draft-5',
+    // Area-based Protection names no Person, so it adds no required data (#49).
     purpose:
-      'เฝ้าระวังคุณภาพอากาศรายตำบล เสนอช่วงสถานการณ์ฝุ่นให้ผู้ประสานเหตุการณ์ตัดสิน และติดตามรายบุคคลเฉพาะคนที่มีเหตุผลด้านสุขภาพที่ยืนยันแล้วตามเกณฑ์ที่อนุมัติ',
+      'เฝ้าระวังคุณภาพอากาศรายตำบล เสนอช่วงสถานการณ์ฝุ่นให้ผู้ประสานเหตุการณ์ตัดสิน ติดตามรายบุคคลเฉพาะคนที่มีเหตุผลด้านสุขภาพที่ยืนยันแล้วตามเกณฑ์ที่อนุมัติ และบันทึกมาตรการป้องกันระดับพื้นที่',
     legalBasis: { pending: 'OI-18' },
     // Every field its calls on the registry's Public Contract read (#44, #45).
     requiredData: [

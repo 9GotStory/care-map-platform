@@ -36,7 +36,19 @@ export const MONITORING_ACTIONS = {
   correct: 'monitoring.correct',
 } as const;
 
+/**
+ * Area-based Protection (#49): what was done for the public in a subdistrict. Any unit and the
+ * District Health Office record it for any subdistrict, and see every unit's, as none names a
+ * Person (Spec #3 stories 63–69).
+ */
+export const PROTECTION_ACTIONS = {
+  view: 'protection.view',
+  record: 'protection.record',
+} as const;
+
 const WATCHING = [READING_ACTIONS.view, EPISODE_ACTIONS.view];
+
+const PROTECTING = Object.values(PROTECTION_ACTIONS);
 
 const MONITORING = Object.values(MONITORING_ACTIONS);
 
@@ -45,10 +57,10 @@ const COORDINATING = [EPISODE_ACTIONS.viewDismissed, EPISODE_ACTIONS.decide];
 
 export const PM25_PERMISSIONS: ModulePermissions = {
   namespace: 'pm25',
-  actions: [...WATCHING, ...MONITORING, ...COORDINATING],
+  actions: [...WATCHING, ...MONITORING, ...PROTECTING, ...COORDINATING],
   roleGrants: {
-    service_unit_staff: [...WATCHING, ...MONITORING],
-    district_health_office_staff: [...WATCHING, ...MONITORING, ...COORDINATING],
+    service_unit_staff: [...WATCHING, ...MONITORING, ...PROTECTING],
+    district_health_office_staff: [...WATCHING, ...MONITORING, ...PROTECTING, ...COORDINATING],
   },
 };
 
