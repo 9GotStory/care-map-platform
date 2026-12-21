@@ -11,27 +11,57 @@ import type { SignedInAccount } from '../accounts/account-repository';
 
 /** Whose Persons a request may reach; applied inside each query, never afterwards. */
 export type OrganizationScope =
-  { kind: 'geographic-scope' } | { kind: 'service-units'; serviceUnitIds: readonly string[] };
+  | { kind: 'geographic-scope' }
+  | {
+      kind: 'service-units';
+      serviceUnitIds: readonly string[];
+      /** The villages bounded grants reach besides, whichever unit their Persons are with (#115). */
+      villageCodes: readonly string[];
+    };
 
 /**
  * The parts of a record whose access is decided field by field. Contact numbers
  * are their own field (#1, Authorization service; #16).
  */
-export type ProtectedField = 'identity' | 'residence' | 'care' | 'health' | 'contact';
+export const PROTECTED_FIELDS = ['identity', 'residence', 'care', 'health', 'contact'] as const;
+export type ProtectedField = (typeof PROTECTED_FIELDS)[number];
 
 /** A Module's permissions (ADR-0015): its actions, in its own namespace, and who holds each. */
 export interface ModulePermissions {
   namespace: string;
   actions: readonly string[];
+  /** Those of them that take data out of the platform: a bounded grant never adds one (#115). */
+  exportActions?: readonly string[];
+  /** Those of them a bounded grant may add: none unless the Module opens them (BEH-007, #115). */
+  grantableActions?: readonly string[];
   /** The actions each role holds in this Module; a role not named here holds none. */
   roleGrants?: Partial<Record<Role, readonly string[]>>;
 }
+
+/** What a bounded grant in force adds for the user who holds it (BEH-007, #115). */
+export interface BoundedGrant {
+  grantId: string;
+  /** The permissions of the Module whose event it is for. */
+  permissions: ModulePermissions;
+  /** That event, by the Module's own reference. */
+  eventReference: string;
+  villageCodes: readonly string[];
+  fields: readonly ProtectedField[];
+  actions: readonly string[];
+}
+
+/** Whether a bounded grant may ever add this action of the Module: denied by default. */
+export const isGrantable = (permissions: ModulePermissions, action: string): boolean =>
+  permissions.grantableActions?.includes(action) === true &&
+  permissions.exportActions?.includes(action) !== true;
 
 export interface AuthorizationRequest {
   /** The Module the request is for: its permissions decide, and no other Module's. */
   permissions: ModulePermissions;
   action: string;
   fields?: readonly ProtectedField[];
+  /** The Module's event the request is within; a bounded grant adds nothing without one (#115). */
+  event?: string;
 }
 
 /**
@@ -59,7 +89,13 @@ export const permissionsDeciding = (value: unknown): ModulePermissions | undefin
     : undefined;
 
 export type AuthorizationDecision =
-  | { allowed: true; organizationScope: OrganizationScope; context: AuthorizationContext }
+  | {
+      allowed: true;
+      organizationScope: OrganizationScope;
+      context: AuthorizationContext;
+      /** The bounded grants that widened it, by their IDs: each use is recorded (#115). */
+      grantsUsed: readonly string[];
+    }
   | { allowed: false };
 
 const DENIED: AuthorizationDecision = { allowed: false };
@@ -68,10 +104,12 @@ const DENIED: AuthorizationDecision = { allowed: false };
  * The Persons a role reaches (Spec #1 role table, the working baseline for OI-52).
  * A System Administrator reaches none (BEH-004).
  */
-function personsReachedBy(assignment: RoleAssignment): OrganizationScope | undefined {
+function personsReachedBy(
+  assignment: RoleAssignment,
+): { kind: 'geographic-scope' } | { kind: 'service-unit'; serviceUnitId: string } | undefined {
   switch (assignment.role) {
     case 'service_unit_staff':
-      return { kind: 'service-units', serviceUnitIds: [assignment.serviceUnitId] };
+      return { kind: 'service-unit', serviceUnitId: assignment.serviceUnitId };
     case 'district_health_office_staff':
       return { kind: 'geographic-scope' };
     case 'system_administrator':
@@ -87,10 +125,10 @@ const FIELDS_BY_ROLE: Record<Role, readonly ProtectedField[]> = {
 };
 
 export function authorize(
-  account: Pick<SignedInAccount, 'roles'>,
+  account: Pick<SignedInAccount, 'roles' | 'boundedGrants'>,
   request: AuthorizationRequest,
 ): AuthorizationDecision {
-  const { permissions, action, fields = [] } = request;
+  const { permissions, action, fields = [], event } = request;
   if (!permissions.actions.includes(action)) return DENIED;
   const scopes = account.roles
     .filter((assignment) => permissions.roleGrants?.[assignment.role]?.includes(action))
@@ -99,19 +137,32 @@ export function authorize(
     )
     .map(personsReachedBy)
     .filter((scope) => scope !== undefined);
-  if (scopes.length === 0) return DENIED;
+  const grants = (account.boundedGrants ?? []).filter(
+    (grant) =>
+      grant.permissions === permissions &&
+      grant.eventReference === event &&
+      grant.actions.includes(action) &&
+      isGrantable(permissions, action) &&
+      fields.every((field) => grant.fields.includes(field)),
+  );
+  if (scopes.length === 0 && grants.length === 0) return DENIED;
+  // Whoever reaches everyone already is widened by no grant.
+  const everyone = scopes.some((scope) => scope.kind === 'geographic-scope');
   // Frozen all the way down: a Module that holds the context cannot widen it.
   const organizationScope: OrganizationScope = Object.freeze(
-    scopes.some((scope) => scope.kind === 'geographic-scope')
+    everyone
       ? { kind: 'geographic-scope' }
       : {
           kind: 'service-units',
           serviceUnitIds: Object.freeze([
             ...new Set(
               scopes.flatMap((scope) =>
-                scope.kind === 'service-units' ? scope.serviceUnitIds : [],
+                scope.kind === 'service-unit' ? [scope.serviceUnitId] : [],
               ),
             ),
+          ]),
+          villageCodes: Object.freeze([
+            ...new Set(grants.flatMap(({ villageCodes }) => villageCodes)),
           ]),
         },
   );
@@ -122,5 +173,6 @@ export function authorize(
     organizationScope,
   });
   ISSUED.set(context, permissions);
-  return { allowed: true, organizationScope, context };
+  const grantsUsed = everyone ? [] : grants.map(({ grantId }) => grantId);
+  return { allowed: true, organizationScope, context, grantsUsed };
 }

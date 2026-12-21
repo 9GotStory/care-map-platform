@@ -2,6 +2,7 @@ import type { JSONValue } from 'hono/utils/types';
 import type { SignedInAccount } from '../accounts/account-repository';
 import type { AuditLog } from '../audit/audit-log';
 import type { AuthorizationContext, OrganizationScope } from '../authorization/authorization';
+import type { BoundedGrants } from '../authorization/bounded-grants';
 import type { PlatformConfiguration } from '../configuration';
 import type { Handles } from '../handles/handles';
 import type { PublicContracts } from '../modules/public-contract';
@@ -22,6 +23,8 @@ export interface AppEnv {
     authorization: AuthorizationContext;
     /** Set for a Module's routes: the Public Contracts of the Modules it depends on. */
     publicContracts: PublicContracts;
+    /** Set for a Module's routes: the bounded grants it gives for its own events (#115). */
+    boundedGrants: BoundedGrants;
     /** What each registered Module is called, by its ID, so no Module has to know another's name. */
     moduleNames: ReadonlyMap<string, string>;
     now: () => number;

@@ -319,7 +319,7 @@ export interface MembershipRequested {
 /**
  * What a command refuses with, beside an authorization it lacks (#114). A refusal is recorded
  * and nothing is saved, the Module's own change included. It is thrown, and answered by its
- * code: as a ContractRefusal, or as a ChangeRefusedError when the database found it at saving.
+ * code: as a RecordedRefusal, or as a ChangeRefusedError when the database found it at saving.
  *
  * - any: INVALID_CONTRACT_QUERY, where the Module may only read.
  * - one about a Person: PERSON_NOT_FOUND, out of reach as for one who never existed.

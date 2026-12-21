@@ -83,6 +83,7 @@ export function validateManifests(manifests: readonly BackendModuleManifest[]): 
         `${manifest.moduleId} declares the table ${stray} outside its prefix ${prefix}`,
       );
     }
+    checkGrantable(manifest);
     for (const dependency of manifest.dependencies) {
       const offering = seen.get(dependency);
       if (offering === undefined) {
@@ -97,6 +98,23 @@ export function validateManifests(manifests: readonly BackendModuleManifest[]): 
         );
       }
     }
+  }
+}
+
+/** What a bounded grant may add is declared without a slip, and never an export (BEH-007). */
+function checkGrantable({ moduleId, permissions }: BackendModuleManifest): void {
+  const { actions, exportActions = [], grantableActions = [] } = permissions;
+  const undeclared = actions.find((a) => /export/i.test(a) && !exportActions.includes(a));
+  if (undeclared !== undefined) {
+    throw new ManifestError(`${moduleId} does not declare its action ${undeclared} as an export`);
+  }
+  const unknown = [...exportActions, ...grantableActions].find((a) => !actions.includes(a));
+  if (unknown !== undefined) {
+    throw new ManifestError(`${moduleId} declares ${unknown}, which is not one of its actions`);
+  }
+  const opened = grantableActions.find((a) => exportActions.includes(a));
+  if (opened !== undefined) {
+    throw new ManifestError(`${moduleId} opens its export ${opened} to bounded grants`);
   }
 }
 

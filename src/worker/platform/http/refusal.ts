@@ -22,6 +22,18 @@ export interface Refusal {
   auditedAs?: string;
 }
 
+/** A refusal by a service a Module called; it was recorded before this was thrown. */
+export class RecordedRefusal extends Error {
+  readonly code: string;
+  readonly status: Refusal['status'];
+
+  constructor({ code, message, status }: Refusal) {
+    super(message);
+    this.code = code;
+    this.status = status;
+  }
+}
+
 /** Every refused request is recorded with its code as the reason (BEH-006), then answered. */
 export async function refuse(c: Context<AppEnv>, action: AuditedAction, refusal: Refusal) {
   await c.var.audit.record({

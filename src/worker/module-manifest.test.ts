@@ -40,6 +40,48 @@ describe('the composition root', () => {
     );
   });
 
+  it('refuses an action named as an export that its Module does not declare as one (BEH-007)', () => {
+    const exporting = (exportActions?: string[]) => ({
+      ...another,
+      permissions: { namespace: 'another', actions: ['handoff-export.print'], exportActions },
+    });
+    expect(() => createApp({ modules: [...MODULES, exporting()] })).toThrow(
+      /another does not declare its action handoff-export.print as an export/,
+    );
+    expect(() =>
+      createApp({ modules: [...MODULES, exporting(['handoff-export.print'])] }),
+    ).not.toThrow();
+  });
+
+  it('refuses export or grantable actions its Module does not have, or an export that is grantable (BEH-007)', () => {
+    const declaring = (declared: { exportActions?: string[]; grantableActions?: string[] }) => () =>
+      createApp({
+        modules: [
+          ...MODULES,
+          {
+            ...another,
+            permissions: {
+              namespace: 'another',
+              actions: ['list.print', 'list.read'],
+              ...declared,
+            },
+          },
+        ],
+      });
+    expect(declaring({ exportActions: ['list.pirnt'] })).toThrow(
+      /another declares list.pirnt, which is not one of its actions/,
+    );
+    expect(declaring({ grantableActions: ['list.raed'] })).toThrow(
+      /another declares list.raed, which is not one of its actions/,
+    );
+    expect(declaring({ exportActions: ['list.print'], grantableActions: ['list.print'] })).toThrow(
+      /another opens its export list.print to bounded grants/,
+    );
+    expect(
+      declaring({ exportActions: ['list.print'], grantableActions: ['list.read'] }),
+    ).not.toThrow();
+  });
+
   it('refuses a dependency on a Module that is not registered', () => {
     const dependent = { ...another, dependencies: ['unknown'] };
     expect(() => createApp({ modules: [...MODULES, dependent] })).toThrow(
