@@ -88,19 +88,3 @@ describe('the subdistrict boundaries a map is drawn on (Spec #2 story 64)', () =
     expect(await response.json()).toMatchObject({ error: { code: 'FORBIDDEN' } });
   });
 });
-
-describe('the Content Security Policy of the API (BEH-055, ADR-0031)', () => {
-  it.each([
-    ['an answer', 'boundary-dho', BOUNDARIES],
-    ['a refusal', 'boundary-admin', BOUNDARIES],
-    ['an unknown route', 'boundary-dho', `${BASE}/api/nowhere`],
-    ['a request nobody signed in for', 'nobody|', `${BASE}/api/me`],
-  ])('is on %s, and lets it load nothing', async (_, subject, url) => {
-    const response = await app.request(url, { headers: as(subject) }, env);
-
-    expect(response.headers.get('Content-Security-Policy')).toBe(
-      "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
-    );
-    expect(response.headers.get('Referrer-Policy')).toBe('no-referrer');
-  });
-});

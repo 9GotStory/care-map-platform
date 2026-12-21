@@ -63,10 +63,10 @@ export interface AppDependencies {
 }
 
 /**
- * An API answer is data: a browser that opens one as a page may load, send and frame nothing
+ * Whatever the Worker answers is data: a browser that opens it may load, send and frame nothing
  * (BEH-055). The pages have their own policy, in public/_headers (ADR-0031).
  */
-const API_HEADERS: Parameters<typeof secureHeaders>[0] = {
+const WORKER_HEADERS: Parameters<typeof secureHeaders>[0] = {
   contentSecurityPolicy: {
     defaultSrc: ["'none'"],
     baseUri: ["'none'"],
@@ -202,7 +202,7 @@ export function createApp(overrides: AppDependencies = {}) {
   validateManifests(dependencies.modules);
   const baseApp = new Hono<AppEnv>();
 
-  baseApp.use('/api/*', secureHeaders(API_HEADERS));
+  baseApp.use('*', secureHeaders(WORKER_HEADERS));
   baseApp.use('/api/*', signedIn(dependencies));
 
   baseApp.onError((err, c) => {

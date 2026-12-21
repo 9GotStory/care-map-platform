@@ -227,7 +227,7 @@ describe("a row of a Flood Event's list holds what is needed to act (Spec #2 sto
     expect(people).toEqual([
       {
         handle: expect.any(String) as string,
-        mapKey: expect.any(String) as string,
+        personKey: expect.any(String) as string,
         fullName: 'นางสมมติ คลองครบถ้วน',
         age: { years: 82, basis: 'date' },
         houseNumber: '28/1',

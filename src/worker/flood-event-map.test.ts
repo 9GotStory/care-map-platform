@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { ModuleActivationStatus } from '@shared/schemas/modules';
-import { createApp, type AppDependencies } from './app';
+import { createApp } from './app';
 import { MODULES } from './modules';
 import { seedAccount } from './test/accounts';
 import { registeringAnyway } from './test/registry';
@@ -34,47 +34,35 @@ const UNIT_B_ID = 'SU-T32-B';
 const SUBDISTRICT = '990195';
 const [SHARED_VILLAGE, UNITS_VILLAGE] = ['99019501', '99019502'];
 
-interface Scene {
-  /** Whether synthetic criteria are in force, so that the list has order numbers. */
-  synthetic?: 'on' | 'off';
-  extra?: AppDependencies;
-}
-
-function careMap({ synthetic = 'on', extra }: Scene = {}) {
-  const deployment = { ...env, SYNTHETIC_CRITERIA: synthetic } as unknown as Cloudflare.Env;
-  const app = createApp({
-    now: () => NOW,
-    modules: MODULES,
-    moduleStatuses: {
-      read: async () =>
-        new Map<string, ModuleActivationStatus>([
-          ['registry', 'activated'],
-          ['flood', 'activated'],
-        ]),
+// Synthetic criteria are in force, so that the list has order numbers.
+const deployment = { ...env, SYNTHETIC_CRITERIA: 'on' } as unknown as Cloudflare.Env;
+const app = createApp({
+  now: () => NOW,
+  modules: MODULES,
+  moduleStatuses: {
+    read: async () =>
+      new Map<string, ModuleActivationStatus>([
+        ['registry', 'activated'],
+        ['flood', 'activated'],
+      ]),
+  },
+});
+const read = (url: string, headers: Headers) => app.request(url, { headers }, deployment);
+const send = (url: string, headers: Headers, body: unknown) =>
+  app.request(
+    url,
+    {
+      method: 'POST',
+      headers: {
+        ...headers,
+        Origin: BASE,
+        'X-Care-Map-Request': '1',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify(body),
     },
-    ...extra,
-  });
-  return {
-    read: (url: string, headers: Headers) => app.request(url, { headers }, deployment),
-    send: (url: string, headers: Headers, body: unknown) =>
-      app.request(
-        url,
-        {
-          method: 'POST',
-          headers: {
-            ...headers,
-            Origin: BASE,
-            'X-Care-Map-Request': '1',
-            'content-type': 'application/json',
-          },
-          body: JSON.stringify(body),
-        },
-        deployment,
-      ),
-  };
-}
-
-const { read, send } = careMap();
+    deployment,
+  );
 
 beforeAll(async () => {
   for (const [index, subject, roles, permissionSets] of [
@@ -134,7 +122,7 @@ async function register(headers: Headers, fullName: string, dwelling: unknown): 
   expect(response.status).toBe(201);
 }
 
-/** The handle of the Dwelling with this house number, to register another resident at. */
+/** The handle of the Dwelling with this house number, to register someone else at. */
 async function dwellingAt(villageCode: string, houseNumber: string) {
   const options = await read(`${REGISTRY}/dwellings?village=${villageCode}`, UNIT_A);
   const { dwellings } = (await options.json()) as {
@@ -153,7 +141,7 @@ async function declare(villageCodes: string[]): Promise<string> {
   return ((await response.json()) as { eventId: string }).eventId;
 }
 
-/** A house two people share, one with one resident, and one nobody has placed. */
+/** A Dwelling two Persons share, one with one Person, and one with no coordinates. */
 beforeAll(async () => {
   await register(UNIT_A, 'นางสมมติ บ้านร่วมหนึ่ง', {
     houseNumber: '1',
@@ -170,20 +158,20 @@ beforeAll(async () => {
 });
 
 interface MappedList {
-  people: { handle: string; fullName: string; mapKey: string; orderNumber: number | null }[];
+  people: { handle: string; fullName: string; personKey: string; orderNumber: number | null }[];
   map: {
     places: {
-      place: string;
+      placeKey: string;
       latitude: number;
       longitude: number;
-      people: { person: string; orderNumber: number | null; status: string; page: number }[];
+      people: { personKey: string; orderNumber: number | null; status: string; page: number }[];
     }[];
     unplaced: { dwellings: number; orderNumbers: number[] };
   };
 }
 
-async function listOf(eventId: string, headers: Headers, query = '', scene?: Scene) {
-  const response = await careMap(scene).read(`${EVENTS}/${eventId}/people?${query}`, headers);
+async function listOf(eventId: string, headers: Headers, query = '') {
+  const response = await read(`${EVENTS}/${eventId}/people?${query}`, headers);
   expect(response.status).toBe(200);
   return (await response.json()) as MappedList;
 }
@@ -218,10 +206,10 @@ describe('the places on the map (Spec #2 stories 60, 62 and 63)', () => {
   });
 });
 
-describe('what ties the map to the list, and what the map never says (story 66, BEH-035, BEH-051)', () => {
+describe('what ties the map to the list, and what the map never says (story 66, BEH-051)', () => {
   const placeOf = ({ people, map }: MappedList, fullName: string) => {
-    const key = people.find((row) => row.fullName === fullName)?.mapKey;
-    return map.places.find((place) => place.people.some(({ person }) => person === key));
+    const key = people.find((row) => row.fullName === fullName)?.personKey;
+    return map.places.find((place) => place.people.some(({ personKey }) => personKey === key));
   };
 
   it('finds the place of a row by its key, the same each time the list is read in a session', async () => {
@@ -233,9 +221,9 @@ describe('what ties the map to the list, and what the map never says (story 66, 
     expect(placeOf(again, 'นางสมมติ อยู่ลำพัง')).toEqual(alone);
     expect(placeOf(first, 'นางสมมติ บ้านร่วมหนึ่ง')).toBe(placeOf(first, 'นายสมมติ บ้านร่วมสอง'));
     // Every key is its own, so that no two people or places are ever taken for one.
-    const keys = first.map.places.flatMap(({ place, people }) => [
-      place,
-      ...people.map(({ person }) => person),
+    const keys = first.map.places.flatMap(({ placeKey, people }) => [
+      placeKey,
+      ...people.map(({ personKey }) => personKey),
     ]);
     expect(new Set(keys).size).toBe(5);
   });
@@ -246,8 +234,8 @@ describe('what ties the map to the list, and what the map never says (story 66, 
     const later = await listOf(eventId, as('map-unit-a', 's2'));
 
     const keysOf = ({ people, map }: MappedList) => [
-      ...people.map(({ mapKey }) => mapKey),
-      ...map.places.map(({ place }) => place),
+      ...people.map(({ personKey }) => personKey),
+      ...map.places.map(({ placeKey }) => placeKey),
     ];
     expect(keysOf(later).filter((key) => keysOf(mine).includes(key))).toEqual([]);
   });
@@ -272,7 +260,13 @@ describe('what ties the map to the list, and what the map never says (story 66, 
       'latitude',
       'longitude',
       'people',
-      'place',
+      'placeKey',
+    ]);
+    expect(Object.keys(list.map.places[0]?.people[0] ?? {}).sort()).toEqual([
+      'orderNumber',
+      'page',
+      'personKey',
+      'status',
     ]);
   });
 });
@@ -304,7 +298,9 @@ describe('whose places the map shows (BEH-002; Spec #2 story 60)', () => {
     const eventId = await declare([UNITS_VILLAGE]);
 
     expect(longitudesOf(await listOf(eventId, DHO, `unit=${UNIT_B_ID}`))).toEqual([0.02]);
-    const none = await listOf(eventId, DHO, 'status=evacuated');
-    expect(none.map).toEqual({ places: [], unplaced: { dwellings: 0, orderNumbers: [] } });
+    for (const filter of ['status=evacuated', 'device=dependent']) {
+      const none = await listOf(eventId, DHO, filter);
+      expect(none.map).toEqual({ places: [], unplaced: { dwellings: 0, orderNumbers: [] } });
+    }
   });
 });

@@ -278,12 +278,15 @@ export async function holdsAnyone(
   return false;
 }
 
+/** Where each Person's Dwelling is, by Person ID. */
+export type LocationsByPerson = ReadonlyMap<string, PersonDwellingLocation['location']>;
+
 /** The rows of these members: what is needed to act, and every gap as what it is (Spec #2 story 19). */
 export async function rowsOf(
   reader: ListReader,
   members: readonly StandingMember[],
   /** Read once for the rows and the map, so that the two never place anyone differently (#32). */
-  locations: ReadonlyMap<string, PersonDwellingLocation['location']>,
+  locations: LocationsByPerson,
 ) {
   const { registry, context } = reader;
   const batch = { personIds: members.map(({ personId }) => personId) };

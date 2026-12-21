@@ -6,13 +6,13 @@ import {
   type ListReader,
   type PersonDwellingLocation,
 } from '../../registry/public-contract';
-import type { StandingMember } from './event-list';
+import type { LocationsByPerson, StandingMember } from './event-list';
 
 /** Where each of these members' Dwellings is, read a batch at a time. */
 export async function locationsOf(
   { registry, context }: ListReader,
   members: readonly StandingMember[],
-): Promise<ReadonlyMap<string, PersonDwellingLocation['location']>> {
+): Promise<LocationsByPerson> {
   const locations = new Map<string, PersonDwellingLocation['location']>();
   for (const personIds of batchesOf(members.map(({ personId }) => personId))) {
     for (const row of await registry.dwellingLocations(context, { personIds })) {
@@ -25,7 +25,7 @@ export async function locationsOf(
 /** Someone at a place on the map: by their order number and status, never by name (story 66). */
 interface MappedPerson {
   /** The same key as their row on the list carries, all session long. */
-  person: string;
+  personKey: string;
   orderNumber: number | null;
   status: EvacuationStatus;
   /** The page of the list they are on, so that choosing them on the map leads to their row. */
@@ -35,7 +35,7 @@ interface MappedPerson {
 /** One Dwelling on the map, with everyone on the list who lives there (story 62). */
 interface MapPlace {
   /** Tells this Dwelling from the others; never its Dwelling ID (BEH-051). */
-  place: string;
+  placeKey: string;
   latitude: number;
   longitude: number;
   people: MappedPerson[];
@@ -56,7 +56,7 @@ export async function mapOf(
     /** How many of these members a page of the list holds, in this order. */
     pageSize: number;
     handles: Handles;
-    locations: ReadonlyMap<string, PersonDwellingLocation['location']>;
+    locations: LocationsByPerson;
     orderNumbers: ReadonlyMap<string, number> | null;
   },
 ) {
@@ -77,13 +77,13 @@ export async function mapOf(
     const { latitude, longitude } = position;
     const { dwellingId } = dwelling;
     const place = places.get(dwellingId) ?? {
-      place: await handles.mark('dwelling', dwellingId),
+      placeKey: await handles.mark('dwelling', dwellingId),
       latitude,
       longitude,
       people: [],
     };
     place.people.push({
-      person: await handles.mark('person', personId),
+      personKey: await handles.mark('person', personId),
       orderNumber,
       status,
       page: Math.floor(index / pageSize) + 1,

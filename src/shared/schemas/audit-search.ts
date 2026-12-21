@@ -11,7 +11,7 @@ export const listReadDetailsSchema = z.object({
   list: z.string(),
   filters: z.record(z.string(), z.union([z.string(), z.number()])),
   resultCount: z.number(),
-  /** How many people's homes the map beside the list placed (#32): more than the page names. */
+  /** How many Persons the map beside the list placed (#32): more than the page names. */
   mappedCount: z.number().optional(),
 });
 export type ListReadDetails = z.infer<typeof listReadDetailsSchema>;

@@ -106,7 +106,7 @@ export const eventListRoutes = (priorityCriteria: readonly PriorityCriteria[]) =
       const people = await Promise.all(
         rows.map(async ({ personId, ...row }) => ({
           handle: await c.var.handles.issue('person', personId),
-          mapKey: await c.var.handles.mark('person', personId),
+          personKey: await c.var.handles.mark('person', personId),
           // Only under criteria: until then the order is not one of urgency (DESIGN.md).
           orderNumber: orderNumbers?.get(personId) ?? null,
           ...row,
