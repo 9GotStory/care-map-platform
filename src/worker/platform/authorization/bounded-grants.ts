@@ -192,7 +192,13 @@ export class BoundedGrants {
   /** Records the refusal under the Module that asked, then throws it (BEH-006). */
   private async refuse(action: string, refusal: Refusal): Promise<never> {
     const { audit, moduleId } = this.context;
-    await audit.record({ moduleId, action, outcome: 'refused', reason: refusal.code });
+    await audit.record({
+      moduleId,
+      action,
+      outcome: 'refused',
+      targetReference: refusal.target,
+      reason: refusal.auditedAs ?? refusal.code,
+    });
     throw new RecordedRefusal(refusal);
   }
 
