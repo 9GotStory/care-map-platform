@@ -1,4 +1,5 @@
 import type { RefusalReasons, Refusals } from '@/lib/failure-code';
+import { NO_SUBDISTRICT_NAME } from './pm25-labels';
 
 /** What Area-based Protection is called on screen (GLOSSARY.md). */
 export const PROTECTION_TITLE = 'มาตรการป้องกันระดับพื้นที่';
@@ -14,7 +15,7 @@ export const quantityText = ({ quantity, unit }: { quantity: number; unit: strin
 
 /** A subdistrict where only words fit; one with no name recorded says so beside its code. */
 export const subdistrictText = ({ code, name }: { code: string; name: string | null }) =>
-  name === null ? `${code} (ยังไม่บันทึกชื่อตำบล)` : `ต.${name}`;
+  name === null ? `${code} (${NO_SUBDISTRICT_NAME})` : `ต.${name}`;
 
 /** What was done, how much and where: "แจกหน้ากาก 1,500 ชิ้น ต.…". */
 export const doneText = ({
@@ -45,6 +46,12 @@ export const RECORD_PROTECTION_REFUSAL: RefusalReasons = {
   TYPE_NOT_DECLARED: 'มาตรการที่เลือกไม่อยู่ในรายการที่ใช้อยู่แล้ว',
   EFFECTIVE_IN_FUTURE: 'วันเวลาที่ทำต้องไม่เลยเวลานี้',
   EFFECTIVE_BEFORE_EPISODE: 'วันเวลาที่ทำต้องไม่ก่อนยืนยันเหตุการณ์',
-  ACTION_ID_TAKEN: 'ระบบได้รับบันทึกอื่นด้วยรหัสเดียวกัน ปิดแล้วเปิดแผงบันทึกใหม่',
+  ACTION_ID_TAKEN: 'การกดครั้งก่อนบันทึกไปแล้ว ค่าที่แก้หลังจากนั้นไม่ได้บันทึก',
   VALIDATION_ERROR: 'ข้อมูลที่กรอกไม่ถูกต้อง',
 };
+
+/** After a first press that was recorded, though its answer never came. */
+export const CHECK_FIRST = 'ปิดแผงนี้แล้วตรวจยอดก่อนบันทึกใหม่';
+
+/** A save that got no answer can be sent again as it was; changed, it would be another action. */
+export const SAVE_AGAIN_UNCHANGED = 'กดบันทึกอีกครั้งโดยไม่แก้ค่าได้ ระบบจะบันทึกเพียงครั้งเดียว';

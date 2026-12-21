@@ -21,7 +21,6 @@ import {
   LIST_REFUSAL,
   NO_UNIT,
   ORDER_TEXT,
-  savedText,
 } from './follow-up-labels';
 import { FollowUpPanel } from './follow-up-panel';
 import { FollowUpProgress } from './follow-up-progress';
@@ -35,8 +34,10 @@ import {
   type FollowUpList as ListRead,
 } from './follow-up-queries';
 import type { RecordedFollowUp } from './follow-up-record-queries';
-import { FollowUpRow, savedClass } from './follow-up-row';
+import { FollowUpRow } from './follow-up-row';
 import { withFollowUp } from './followed-in-list';
+import { savedText } from './pm25-labels';
+import { savedClass } from './pm25-style';
 
 const countFormat = new Intl.NumberFormat('th-TH');
 

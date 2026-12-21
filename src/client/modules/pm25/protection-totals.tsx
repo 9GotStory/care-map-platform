@@ -45,9 +45,10 @@ export function ProtectionTotals({ totals }: { totals: readonly ProtectionTotal[
           key={group[0]?.subdistrict.code}
           className="border-line max-sm:block max-sm:rounded-xl max-sm:border max-sm:bg-card max-sm:px-3.5 max-sm:py-3 sm:border-t"
         >
-          {group.map(({ subdistrict, type, label, quantity, unit, organization }, index) => (
+          {group.map(({ subdistrict, label, quantity, unit, organization }, index) => (
             <tr
-              key={`${type} ${organizationText(organization)}`}
+              // Read only; two recorders may both be without a name now.
+              key={index}
               className="border-rule align-baseline max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-x-3 max-sm:py-1.5 sm:not-first:border-t"
             >
               {index === 0 && (

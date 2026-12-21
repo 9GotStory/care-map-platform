@@ -185,6 +185,27 @@ describe('seeing what was done for the public (Spec #3 stories 69 and 70)', () =
     expect(textOf(shown)).not.toMatch(/\d/);
   });
 
+  it('keeps two recorders apart where neither has a name now', async () => {
+    const complaints = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const nameless = { kind: 'unit', name: null };
+    serve({
+      protection: () => ({
+        ...DONE,
+        totals: [100, 30].map((quantity) => ({
+          subdistrict: ONE,
+          ...MASKS,
+          quantity,
+          organization: nameless,
+        })),
+      }),
+    });
+    renderEpisode();
+
+    const table = await screen.findByRole('table', { name: TITLE });
+    expect(within(table).getAllByRole('row').slice(1)).toHaveLength(2);
+    expect(complaints).not.toHaveBeenCalled();
+  });
+
   it('lists each one on request, with when it was done and who recorded it', async () => {
     serve({ protection: () => DONE });
     const user = userEvent.setup();
@@ -376,13 +397,82 @@ describe('recording a Protection Action (Spec #3 stories 63–68)', () => {
     const sheet = await opened(user);
     await user.click(save(sheet));
     expect(await within(sheet).findByText('ยังไม่แน่ใจว่าบันทึกแล้ว')).toBeVisible();
-    expect(within(sheet).getByText('กดบันทึกอีกครั้งได้ ระบบจะบันทึกเพียงครั้งเดียว')).toBeVisible();
+    expect(within(sheet).getByText('กดบันทึกอีกครั้งโดยไม่แก้ค่าได้ ระบบจะบันทึกเพียงครั้งเดียว')).toBeVisible();
     expect(within(sheet).getByRole('textbox', { name: 'จำนวน' })).toHaveValue('1500');
     await user.click(save(sheet));
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(sent).toHaveLength(2);
     expect(sent[1]).toEqual(sent[0]);
+  });
+
+  it('says the first press was recorded when what was entered is changed before pressing again', async () => {
+    let read: unknown = EMPTY;
+    let tries = 0;
+    serve({
+      protection: () => read,
+      record: () => {
+        tries += 1;
+        if (tries > 1) return refusal('ACTION_ID_TAKEN', 409);
+        // Recorded, but the answer is lost on its way back.
+        read = DONE;
+        throw new TypeError('Failed to fetch');
+      },
+    });
+    const user = userEvent.setup();
+    renderEpisode();
+
+    const sheet = await opened(user, '15000');
+    await user.click(save(sheet));
+    expect(
+      await within(sheet).findByText('กดบันทึกอีกครั้งโดยไม่แก้ค่าได้ ระบบจะบันทึกเพียงครั้งเดียว'),
+    ).toBeVisible();
+    await user.type(within(sheet).getByRole('textbox', { name: 'จำนวน' }), '{Backspace}');
+    await user.click(save(sheet));
+
+    expect(
+      await within(sheet).findByText(/การกดครั้งก่อนบันทึกไปแล้ว ค่าที่แก้หลังจากนั้นไม่ได้บันทึก/),
+    ).toBeVisible();
+    // Told to record it afresh, they would count it twice.
+    expect(within(sheet).queryByText(/แก้ไขแล้วบันทึกอีกครั้งได้/)).toBeNull();
+  });
+
+  it('shows what was recorded once the panel is left after no answer', async () => {
+    let read: unknown = EMPTY;
+    serve({
+      protection: () => read,
+      record: () => {
+        read = DONE;
+        throw new TypeError('Failed to fetch');
+      },
+    });
+    const user = userEvent.setup();
+    renderEpisode();
+
+    const sheet = await opened(user);
+    await user.click(save(sheet));
+    await within(sheet).findByText('ยังไม่แน่ใจว่าบันทึกแล้ว');
+    await user.click(within(sheet).getByRole('button', { name: 'ยกเลิก' }));
+
+    expect(await screen.findByRole('table', { name: TITLE })).toBeVisible();
+  });
+
+  it('never says that nothing was recorded beside what was just saved', async () => {
+    let read: () => unknown = () => EMPTY;
+    serve({
+      protection: () => read(),
+      record: () => {
+        read = () => refusal('INTERNAL_ERROR', 500);
+        return recordedMasks;
+      },
+    });
+    const user = userEvent.setup();
+    renderEpisode();
+
+    await user.click(save(await opened(user)));
+
+    expect(await screen.findByText(/^บันทึกแล้ว:/)).toBeVisible();
+    expect(screen.queryByText('ยังไม่มีการบันทึกมาตรการ')).toBeNull();
   });
 
   it('says why the server refused one, and records nothing', async () => {

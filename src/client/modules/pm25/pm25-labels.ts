@@ -1,5 +1,6 @@
 import type { AveragingPeriod, ReadingNature } from '@shared/schemas/air-quality';
 import type { RefusalReasons, Refusals } from '@/lib/failure-code';
+import { effectiveText } from '@/lib/recorded-by';
 
 export const PERIOD_LABEL: Record<AveragingPeriod, string> = {
   '1h': 'เฉลี่ย 1 ชั่วโมง',
@@ -19,6 +20,13 @@ const figureFormat = new Intl.NumberFormat('th-TH', {
 
 /** A reading's figure, to one decimal place wherever it is shown. */
 export const figureOf = (value: number) => figureFormat.format(value);
+
+/** A saved message: what now stands, and when it took effect (DESIGN.md, Buttons: Messages). */
+export const savedText = (what: string, effectiveAt: string, now: number) =>
+  `${what} เมื่อ ${effectiveText(effectiveAt, now)}\u00a0น.`;
+
+/** Said beside the code of a subdistrict that master data holds no name for. */
+export const NO_SUBDISTRICT_NAME = 'ยังไม่บันทึกชื่อตำบล';
 
 /** What an episode is called until an Event Coordinator names it. */
 export const UNNAMED_EPISODE = 'ข้อเสนอเหตุการณ์ฝุ่น PM2.5';

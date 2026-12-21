@@ -18,14 +18,8 @@ import {
   type ScreeningInForce,
 } from './follow-up-draft';
 import { destinationText, type FollowUpEntry } from './follow-up-entry';
-import { FollowUpFields, LEGEND, Note, type FollowUpFieldId } from './follow-up-fields';
-import {
-  CORRECTION_REFUSAL,
-  howText,
-  OUTCOME_REFUSAL,
-  SAVE_AGAIN,
-  savedText,
-} from './follow-up-labels';
+import { FollowUpFields, Note, type FollowUpFieldId } from './follow-up-fields';
+import { CORRECTION_REFUSAL, howText, OUTCOME_REFUSAL, SAVE_AGAIN } from './follow-up-labels';
 import {
   correctFollowUp,
   recordReferralOutcome,
@@ -33,6 +27,8 @@ import {
 } from './follow-up-record-queries';
 import { Pm25Sheet } from './pm25-sheet';
 import { useFirstProblem } from './use-first-problem';
+import { savedText } from './pm25-labels';
+import { legendClass } from './pm25-style';
 
 const About = ({ children }: { children: string }) => (
   <p className="text-sm break-words text-mute">{children}</p>
@@ -124,7 +120,7 @@ export function OutcomePanel({
           <RadioRows
             id={`${id}-outcome`}
             legend="ผลการส่งต่อ"
-            legendClass={LEGEND}
+            legendClass={legendClass}
             value={outcome}
             options={options.data.referralOutcomes.map(({ code, label }) => ({
               value: code,

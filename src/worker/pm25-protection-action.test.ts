@@ -540,10 +540,17 @@ describe('seeing them by subdistrict, type and unit (Spec #3 stories 64, 69 and 
       expect(response.status).toBe(201);
     }
 
-    const { types, actions, totals, subdistricts, recorder, ...rest } =
-      await protectionOf(episodeId);
+    const read = await protectionOf(episodeId);
+    const { types, actions, totals } = read;
 
-    expect(rest).toEqual({});
+    // Nothing else, so no figure that adds measures together or counts people.
+    expect(Object.keys(read).sort()).toEqual([
+      'actions',
+      'recorder',
+      'subdistricts',
+      'totals',
+      'types',
+    ]);
     expect(types).toEqual([
       { code: 'volunteer_warning', label: 'แจ้งเตือนผ่าน อสม.', unit: 'หมู่บ้าน' },
       { code: 'masks', label: 'แจกหน้ากาก', unit: 'ชิ้น' },

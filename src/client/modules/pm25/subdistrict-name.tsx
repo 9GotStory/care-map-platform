@@ -1,4 +1,5 @@
 import { NotRecorded } from '@/components/shell/data-quality-tag';
+import { NO_SUBDISTRICT_NAME } from './pm25-labels';
 
 /** A subdistrict by name, or by its code, said to be without one; a code never passes for a name. */
 export function SubdistrictName({
@@ -11,7 +12,7 @@ export function SubdistrictName({
 }) {
   return name === null ? (
     <>
-      {code} <NotRecorded>ยังไม่บันทึกชื่อตำบล</NotRecorded>
+      {code} <NotRecorded>{NO_SUBDISTRICT_NAME}</NotRecorded>
     </>
   ) : (
     `${prefix}${name}`

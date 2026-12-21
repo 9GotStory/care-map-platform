@@ -1,13 +1,13 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { pm25PrimaryButtonClass } from '@/components/shell/form-controls';
+import { focusRing, pm25PrimaryButtonClass } from '@/components/shell/form-controls';
 import { History, HistoryEntry } from '@/components/shell/history';
 import { RereadPage } from '@/components/shell/reread-page';
 import { isRefused } from '@/lib/failure-code';
 import { organizationText } from '@/lib/recorded-by';
 import { thaiDateTimeOfInstant } from '@/lib/thai-date';
-import { savedText } from './follow-up-labels';
-import { savedClass } from './follow-up-row';
+import { savedText } from './pm25-labels';
+import { savedClass } from './pm25-style';
 import {
   doneText,
   PROTECTION_HEADING_ID,
@@ -37,10 +37,11 @@ export function ProtectionSection({
   const queryClient = useQueryClient();
   const [recording, setRecording] = useState(false);
   const [saved, setSaved] = useState('');
+  const readAgain = () => void queryClient.invalidateQueries(protectionQueryOptions(episodeId));
   const onSaved = (action: ProtectionAction) => {
     setSaved(savedText(`บันทึกแล้ว: ${doneText(action)}`, action.recorded.effectiveAt, Date.now()));
     setRecording(false);
-    void queryClient.invalidateQueries(protectionQueryOptions(episodeId));
+    readAgain();
   };
   return (
     <section aria-labelledby={PROTECTION_HEADING_ID} className="space-y-2.5 pt-3">
@@ -50,7 +51,7 @@ export function ProtectionSection({
             id={PROTECTION_HEADING_ID}
             // The link at the top of the page brings the keyboard here.
             tabIndex={-1}
-            className="scroll-mt-4 text-title font-bold outline-none"
+            className={`scroll-mt-4 text-title font-bold ${focusRing}`}
           >
             {PROTECTION_TITLE}
           </h2>
@@ -83,7 +84,8 @@ export function ProtectionSection({
             {/* There before it has anything to say, so that what it says is read out. */}
             <div role="status">{saved && <p className={savedClass}>{saved}</p>}</div>
             {actions.length === 0 ? (
-              <p>ยังไม่มีการบันทึกมาตรการ</p>
+              // Just saved, one was; the list says so once it is read again.
+              !saved && <p>ยังไม่มีการบันทึกมาตรการ</p>
             ) : (
               <>
                 <ProtectionTotals totals={totals} />
@@ -101,6 +103,7 @@ export function ProtectionSection({
                 confirmedAt={confirmedAt}
                 offered={offered}
                 onSaved={onSaved}
+                onFailed={readAgain}
                 onClose={() => setRecording(false)}
               />
             )}

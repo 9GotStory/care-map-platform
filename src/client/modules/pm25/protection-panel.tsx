@@ -5,10 +5,10 @@ import { Field, invalidControl } from '@/components/shell/form-fields';
 import { MomentFields } from '@/components/shell/moment-fields';
 import { RadioRows } from '@/components/shell/radio-rows';
 import { SaveFailure } from '@/components/shell/save-failure';
+import { failureCode } from '@/lib/failure-code';
 import { organizationText } from '@/lib/recorded-by';
-import { LEGEND } from './follow-up-fields';
-import { SAVE_AGAIN } from './follow-up-labels';
 import { Pm25Sheet } from './pm25-sheet';
+import { legendClass } from './pm25-style';
 import {
   emptyProtectionDraft,
   protectionOf,
@@ -18,7 +18,13 @@ import {
   type ProtectionProblems,
   type ProtectionValues,
 } from './protection-draft';
-import { doneText, RECORD_PROTECTION_REFUSAL, subdistrictText } from './protection-labels';
+import {
+  CHECK_FIRST,
+  doneText,
+  RECORD_PROTECTION_REFUSAL,
+  SAVE_AGAIN_UNCHANGED,
+  subdistrictText,
+} from './protection-labels';
 import {
   recordProtectionAction,
   type Protection,
@@ -35,6 +41,7 @@ export function ProtectionPanel({
   confirmedAt,
   offered,
   onSaved,
+  onFailed,
   onClose,
 }: {
   episodeId: string;
@@ -42,6 +49,8 @@ export function ProtectionPanel({
   confirmedAt: string;
   offered: Pick<Protection, 'types' | 'subdistricts' | 'recorder'>;
   onSaved: (action: ProtectionAction) => void;
+  /** A save failed, though it may have been recorded. */
+  onFailed: () => void;
   onClose: () => void;
 }) {
   const id = useId();
@@ -61,6 +70,7 @@ export function ProtectionPanel({
     mutationFn: (values: ProtectionValues) =>
       recordProtectionAction(episodeId, { action, ...values }),
     onSuccess: ({ protectionAction }) => onSaved(protectionAction),
+    onError: onFailed,
   });
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -116,7 +126,7 @@ export function ProtectionPanel({
         <RadioRows
           id={idOf('type')}
           legend="มาตรการ"
-          legendClass={LEGEND}
+          legendClass={legendClass}
           value={draft.type}
           options={offered.types.map(({ code, label }) => ({ value: code, label }))}
           error={problems.type}
@@ -156,7 +166,7 @@ export function ProtectionPanel({
         />
       </div>
       {/* A slip of a nought is caught here: nothing can put it right afterwards (care-map#262). */}
-      <p id={`${id}-about-to`} className="text-sm text-pretty break-words">
+      <p id={`${id}-about-to`} className="text-sm text-pretty break-words tabular-nums">
         {type && subdistrict && 'quantity' in amount && (
           <span className="block font-semibold">
             จะบันทึก: {doneText({ ...type, ...amount, subdistrict })}
@@ -169,7 +179,8 @@ export function ProtectionPanel({
           key={save.submittedAt}
           failure={save.error}
           reasons={RECORD_PROTECTION_REFUSAL}
-          whenUnsure={SAVE_AGAIN}
+          whenNotSaved={failureCode(save.error) === 'ACTION_ID_TAKEN' ? CHECK_FIRST : undefined}
+          whenUnsure={SAVE_AGAIN_UNCHANGED}
         />
       )}
     </Pm25Sheet>
