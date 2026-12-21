@@ -35,7 +35,7 @@ import {
   previewArea,
   type AreaSubdistrict,
 } from './flood-queries';
-import { MomentFields } from './moment-fields';
+import { MomentFields } from '@/components/shell/moment-fields';
 import { PreviewCounts } from './preview-counts';
 
 const fieldId = (field: DeclareField) => `declare-${field}`;

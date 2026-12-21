@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { DataQualityTag, NotRecorded } from '@/components/shell/data-quality-tag';
 import {
   CallLink,
@@ -22,6 +23,8 @@ export interface RowContext {
   wayBack: WayBack;
   /** When the list was read: a follow-up from another day says which. */
   readAt: string;
+  /** Opens the panel that records a follow-up of this person. */
+  onRecord: (person: FollowedPerson) => void;
 }
 
 /**
@@ -33,7 +36,13 @@ export function FollowUpRow({
   showsUnit,
   wayBack,
   readAt,
-}: RowContext & { person: FollowedPerson }) {
+  onRecord,
+  saved,
+}: RowContext & {
+  person: FollowedPerson;
+  /** What the last save from this list did, said beside the stamp it changed. */
+  saved: string | undefined;
+}) {
   const { fullName, contactNumbers, followUp } = person;
   return (
     <tr className={listRowClass}>
@@ -67,7 +76,8 @@ export function FollowUpRow({
         <LastFollowUp last={followUp.last} readAt={readAt} />
       </LabelledCell>
       <td className={cellClass}>
-        <FollowUpStamp state={followUp.state} of={fullName} />
+        <FollowUpStamp state={followUp.state} of={fullName} onPress={() => onRecord(person)} />
+        {saved && <SavedNotice>{saved}</SavedNotice>}
       </td>
     </tr>
   );
@@ -106,7 +116,7 @@ function NameAndPlace({
   person,
   showsUnit,
   wayBack,
-}: Omit<RowContext, 'readAt'> & { person: FollowedPerson }) {
+}: Pick<RowContext, 'showsUnit' | 'wayBack'> & { person: FollowedPerson }) {
   const { residence, responsibleUnit } = person;
   return (
     <div className="space-y-0.5">
@@ -127,3 +137,20 @@ function NameAndPlace({
     </div>
   );
 }
+
+/** What the save did, beside the stamp it changed. The keyboard is on the stamp, so this only comes into view. */
+function SavedNotice({ children }: { children: string }) {
+  const notice = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    notice.current?.scrollIntoView({ block: 'nearest' });
+  }, [children]);
+  return (
+    <p ref={notice} className={`mt-1.5 scroll-my-4 sm:w-[188px] ${savedClass}`}>
+      {children}
+    </p>
+  );
+}
+
+/** DESIGN.md's saved message: Saved Wash, a 1.5px outline and Saved Ink. */
+export const savedClass =
+  'rounded-[8px] border-[1.5px] border-ok bg-ok-tint px-3 py-2.5 text-sm text-pretty text-ok-ink';

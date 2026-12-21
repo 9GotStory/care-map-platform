@@ -1,0 +1,35 @@
+import type { FollowUpState } from '@shared/schemas/pm25-follow-up';
+import type { Counts, FollowUpList } from './follow-up-queries';
+
+/**
+ * A list as read, once this person on it stands as they do now: on their row and in their
+ * unit's counts, so that the figures never lag behind the stamp beside them. Someone with no
+ * recorded address is counted apart, so only their row changes.
+ */
+export function withFollowUp(
+  read: FollowUpList,
+  handle: string,
+  followUp: FollowUpList['people'][number]['followUp'],
+): FollowUpList {
+  const person = read.people.find((row) => row.handle === handle);
+  if (!person) return read;
+  const before: FollowUpState = person.followUp.state;
+  const moved = (counts: Counts): Counts => {
+    const left = { ...counts, [before]: counts[before] - 1 };
+    return { ...left, [followUp.state]: left[followUp.state] + 1 };
+  };
+  const whose = person.responsibleUnit;
+  const sameUnit = (unit: FollowUpList['progress'][number]['unit']) =>
+    unit.kind === whose.kind &&
+    (unit.kind !== 'unit' || (whose.kind === 'unit' && unit.serviceUnitId === whose.serviceUnitId));
+  return {
+    ...read,
+    people: read.people.map((row) => (row === person ? { ...row, followUp } : row)),
+    progress:
+      person.residence === null
+        ? read.progress
+        : read.progress.map((row) =>
+            sameUnit(row.unit) ? { ...row, inArea: moved(row.inArea) } : row,
+          ),
+  };
+}

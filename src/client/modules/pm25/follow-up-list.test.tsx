@@ -236,11 +236,12 @@ describe("a row of an episode's follow-up list", () => {
     renderEpisode();
 
     const row = await rowOf(RECORDED.fullName);
+    // The stamp is the button that records the next follow-up (#47).
     expect(
-      within(row).getByRole('img', { name: `การติดตามของนางบัวเรียน สมมุติ: ${word}` }),
+      within(row).getByRole('button', {
+        name: `บันทึกการติดตามของนางบัวเรียน สมมุติ (ตอนนี้: ${word})`,
+      }),
     ).toBeVisible();
-    // Recording a follow-up comes with #47, so nothing here looks pressable yet.
-    expect(within(row).queryByRole('button')).not.toBeInTheDocument();
     expect(screen.getByRole('main')).not.toHaveTextContent(/เกินกำหนด|ครบกำหนด|เลยกำหนด/);
   });
 

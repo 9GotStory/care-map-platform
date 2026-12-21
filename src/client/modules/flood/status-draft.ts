@@ -7,7 +7,7 @@ import { effectiveText } from '@/lib/recorded-by';
 import { NOT_ENTERED } from '@/lib/date-draft';
 import { thaiCalendarDateAt } from '@/lib/thai-date';
 import type { ListedPerson } from './flood-queries';
-import { momentNow, momentOf, type MomentDraft } from './moment-draft';
+import { momentNow, momentOf, type MomentDraft } from '@/lib/moment-draft';
 
 /** The choice of a place that is on no list; no Evacuation Location has this for an ID. */
 export const ELSEWHERE = '*elsewhere*';

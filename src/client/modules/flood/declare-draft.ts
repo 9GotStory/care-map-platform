@@ -1,7 +1,7 @@
 import type { DeclareFloodEvent, FloodArea } from '@shared/schemas/flood-event';
 import { NOT_ENTERED } from '@/lib/date-draft';
 import type { AreaSubdistrict } from './flood-queries';
-import { momentNow, momentOf, type MomentDraft } from './moment-draft';
+import { momentNow, momentOf, type MomentDraft } from '@/lib/moment-draft';
 
 /** The declare form as typed. The area is the villages ticked: a whole subdistrict is all of its. */
 export interface DeclareDraft {

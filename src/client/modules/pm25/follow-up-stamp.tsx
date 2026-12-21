@@ -1,4 +1,5 @@
 import type { FollowUpState } from '@shared/schemas/pm25-follow-up';
+import { focusRing } from '@/components/shell/form-controls';
 import { StampGlyph, type StampForm } from '@/components/shell/stamp-glyph';
 import { FOLLOW_UP_WORD } from './follow-up-labels';
 
@@ -34,19 +35,41 @@ export const FollowUpGlyph = ({ state }: { state: FollowUpState }) => (
 );
 
 /**
- * DESIGN.md's Follow-up Stamp: where following one Person up stands in this episode. Not a
- * button until a follow-up can be recorded from it (#47), so it carries no pencil and no hover,
- * and on a phone card it is only as wide as its words.
+ * DESIGN.md's Follow-up Stamp: where following one Person up stands in this episode, and the
+ * button that records the next follow-up (#47). What dates it stands in the column beside it.
  */
-export function FollowUpStamp({ state, of }: { state: FollowUpState; of: string }) {
+export function FollowUpStamp({
+  state,
+  of,
+  onPress,
+}: {
+  state: FollowUpState;
+  of: string;
+  onPress: () => void;
+}) {
   return (
-    <span
-      role="img"
-      aria-label={`การติดตามของ${of}: ${FOLLOW_UP_WORD[state]}`}
-      className={`inline-flex min-h-9 items-center gap-2 border-[1.5px] border-current px-[9px] py-1 leading-[1.3] font-bold whitespace-nowrap lg:w-[164px] ${COLOUR[state]} ${OUTLINE[state]}`}
+    <button
+      type="button"
+      onClick={onPress}
+      aria-haspopup="dialog"
+      aria-label={`บันทึกการติดตามของ${of} (ตอนนี้: ${FOLLOW_UP_WORD[state]})`}
+      // Above the row's own link to the person page.
+      className={`group relative z-10 flex min-h-11 w-full cursor-pointer items-center gap-2 border-[1.5px] border-current px-[9px] py-1 text-left leading-[1.3] font-bold sm:w-[188px] ${COLOUR[state]} ${OUTLINE[state]} ${focusRing}`}
     >
       <FollowUpGlyph state={state} />
-      {FOLLOW_UP_WORD[state]}
-    </span>
+      <span className="min-w-0 flex-1">{FOLLOW_UP_WORD[state]}</span>
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 16 16"
+        className="size-4 shrink-0 text-faint group-hover:text-ink"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M10.5 2.5l3 3L6 13H3v-3z" />
+      </svg>
+    </button>
   );
 }

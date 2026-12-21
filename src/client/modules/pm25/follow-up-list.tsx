@@ -1,6 +1,6 @@
 import type { FollowUpSort } from '@shared/schemas/pm25-follow-up';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useRef, type ReactNode, type Ref } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react';
 import { useLocation } from 'react-router';
 import { DataQualityTag, NotRecorded } from '@/components/shell/data-quality-tag';
 import { NamedFilter } from '@/components/shell/filter-controls';
@@ -15,7 +15,14 @@ import { isRefused } from '@/lib/failure-code';
 import { thaiDateTimeOfInstant } from '@/lib/thai-date';
 import { usePageInAddress } from '@/lib/use-page-in-address';
 import { usePageTurn } from '@/lib/use-page-turn';
-import { LIST_COLUMNS, LIST_REFUSAL, NO_UNIT, ORDER_TEXT } from './follow-up-labels';
+import {
+  FOLLOW_UP_WORD,
+  LIST_COLUMNS,
+  LIST_REFUSAL,
+  NO_UNIT,
+  ORDER_TEXT,
+} from './follow-up-labels';
+import { FollowUpPanel } from './follow-up-panel';
 import { FollowUpProgress } from './follow-up-progress';
 import {
   followUpListKey,
@@ -26,7 +33,9 @@ import {
   type FollowedPerson,
   type FollowUpList as ListRead,
 } from './follow-up-queries';
-import { FollowUpRow } from './follow-up-row';
+import type { RecordedFollowUp } from './follow-up-record-queries';
+import { FollowUpRow, savedClass } from './follow-up-row';
+import { withFollowUp } from './followed-in-list';
 
 const countFormat = new Intl.NumberFormat('th-TH');
 
@@ -34,7 +43,14 @@ const countFormat = new Intl.NumberFormat('th-TH');
  * An open episode's follow-up list (Spec #3 stories 29–36 and 38): a unit's own people under
  * Individual Monitoring in the area, or everyone there for the district.
  */
-export function FollowUpList({ episodeId }: { episodeId: string }) {
+export function FollowUpList({
+  episodeId,
+  confirmedAt,
+}: {
+  episodeId: string;
+  /** When the episode was confirmed: no follow-up in it took effect before. */
+  confirmedAt: string;
+}) {
   const session = useQuery(sessionQueryOptions);
   // District Health Office Staff see many units' people, so each row says whose they are.
   const ofDistrict =
@@ -45,8 +61,14 @@ export function FollowUpList({ episodeId }: { episodeId: string }) {
   // A unit has only its own people to list, whatever an address it was given names.
   const query = ofDistrict ? asked : { ...asked, unit: undefined };
   const [, setPage] = usePageInAddress();
+  const [recording, setRecording] = useState<FollowedPerson>();
+  const [saved, setSaved] = useState<{ handle: string; fullName: string; text: string }>();
+  const open = recording !== undefined;
   const list = useQuery({
     ...followUpListQueryOptions(episodeId, query),
+    // Every reading names people by new handles, so none is made while one is being recorded.
+    refetchOnWindowFocus: !open,
+    refetchOnReconnect: !open,
     // The list before stands in while the next one is read, unless it was refused since.
     placeholderData: (previous, before) =>
       isRefused(before?.state.error, LIST_REFUSAL) ? undefined : previous,
@@ -66,6 +88,43 @@ export function FollowUpList({ episodeId }: { episodeId: string }) {
     heading.current?.focus();
   };
   const { table, turnTo } = usePageTurn(query.page, list.data?.page, setPage);
+  const openRecord = (person: FollowedPerson) => {
+    setSaved(undefined);
+    setRecording(person);
+  };
+  const showFollowUp = (handle: string, followUp: FollowedPerson['followUp']) => {
+    const queryKey = followUpListKey(episodeId);
+    let shown = false;
+    queryClient.setQueriesData<ListRead>({ queryKey }, (read) => {
+      if (!read?.people.some((row) => row.handle === handle)) return read;
+      shown = true;
+      return withFollowUp(read, handle, followUp);
+    });
+    // Kept to another unit, order or page, the list was read before this: read it again when asked for.
+    void queryClient.invalidateQueries({ queryKey, type: 'inactive', refetchType: 'none' });
+    // Read anew since, the list has new handles and no row to change; a read still on its way
+    // may hold what stood before this. Either way it is read once more.
+    if (!shown || queryClient.isFetching({ queryKey }) > 0) {
+      void queryClient.invalidateQueries({ queryKey });
+    }
+  };
+  const onSaved = (person: FollowedPerson, answer: RecordedFollowUp) => {
+    showFollowUp(person.handle, answer.followUp);
+    setSaved({
+      handle: person.handle,
+      fullName: person.fullName,
+      text: `บันทึกแล้ว: ${FOLLOW_UP_WORD[answer.followUp.state]}`,
+    });
+    setRecording(undefined);
+  };
+  // Whoever closes the panel goes on from its stamp, or from the list if that row was read anew.
+  useEffect(() => {
+    if (!open) return;
+    const people = table.current;
+    return () => {
+      if (document.activeElement === document.body) people?.focus();
+    };
+  }, [open, table]);
 
   return (
     <RereadPage
@@ -147,6 +206,8 @@ export function FollowUpList({ episodeId }: { episodeId: string }) {
                           showsUnit={ofDistrict}
                           wayBack={{ path: pathname + search, label: 'รายชื่อติดตามฝุ่น PM2.5' }}
                           readAt={read.loadedAt}
+                          onRecord={openRecord}
+                          saved={saved?.handle === person.handle ? saved.text : undefined}
                         />
                       )}
                     </PeopleByPlace>
@@ -160,6 +221,26 @@ export function FollowUpList({ episodeId }: { episodeId: string }) {
                     turnTo={turnTo}
                   />
                 </>
+              )}
+              {/* Said beside the stamp it changed, and here only to be heard, while that row is on screen. */}
+              <p
+                role="status"
+                className={
+                  saved && !read.people.some(({ handle }) => handle === saved.handle)
+                    ? `${savedClass} w-fit`
+                    : 'sr-only'
+                }
+              >
+                {saved && `${saved.fullName} ${saved.text}`}
+              </p>
+              {recording && (
+                <FollowUpPanel
+                  episodeId={episodeId}
+                  confirmedAt={confirmedAt}
+                  person={recording}
+                  onSaved={(_, answer) => onSaved(recording, answer)}
+                  onClose={() => setRecording(undefined)}
+                />
               )}
             </ListSection>
           </>

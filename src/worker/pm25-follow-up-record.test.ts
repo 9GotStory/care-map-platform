@@ -709,7 +709,7 @@ describe('the follow-up history on the person page (Spec #3 stories 51 and 61)',
     expect(history).toEqual([
       {
         handle: expect.any(String) as string,
-        episode: { episodeId, name: 'ฝุ่นสมมติ' },
+        episode: { episodeId, name: 'ฝุ่นสมมติ', open: true },
         channel: 'home_visit',
         result: 'reached',
         advice: ['stay_indoors', 'device_ready'],
@@ -730,7 +730,7 @@ describe('the follow-up history on the person page (Spec #3 stories 51 and 61)',
       },
       {
         handle: expect.any(String) as string,
-        episode: { episodeId, name: 'ฝุ่นสมมติ' },
+        episode: { episodeId, name: 'ฝุ่นสมมติ', open: true },
         channel: 'phone',
         result: 'unreachable',
         advice: [],
@@ -741,6 +741,18 @@ describe('the follow-up history on the person page (Spec #3 stories 51 and 61)',
         corrections: [],
       },
     ]);
+  });
+  it('says of each follow-up whether its episode is still open, and so whether it may be corrected here', async () => {
+    const person = await monitored('นางสมมติ ปิดแล้ว');
+    const episodeId = await confirmed();
+    now += 3 * 3_600_000;
+    await careMap().followUp(episodeId, UNIT_A, reached(person));
+    const [open] = await historyOf(person);
+    await closeEpisodes(env.DB);
+    const [closed] = await historyOf(person);
+
+    expect(open?.episode).toEqual({ episodeId, name: 'ฝุ่นสมมติ', open: true });
+    expect(closed?.episode).toEqual({ episodeId, name: 'ฝุ่นสมมติ', open: false });
   });
 });
 

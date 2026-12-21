@@ -15,7 +15,10 @@ import {
 import { FLOOD_EVENTS_PATH, FLOOD_MODULE } from '@shared/modules/flood';
 import {
   PM25_EPISODES_PATH,
+  PM25_FOLLOW_UP_CORRECTIONS_PATH,
+  PM25_FOLLOW_UP_OPTIONS_PATH,
   PM25_MODULE,
+  PM25_REFERRAL_OUTCOMES_PATH,
   PM25_PEOPLE_PATH,
   PM25_WATCH_PATH,
 } from '@shared/modules/pm25';
@@ -23,17 +26,21 @@ import { hc } from 'hono/client';
 import type { SuccessStatusCode } from 'hono/utils/http-status';
 import type {
   AppType,
+  CorrectionRoutes,
   DwellingRoutes,
   EvacuationStatusRoutes,
   FloodEnrollmentRoutes,
   FloodEventListRoutes,
   FloodEventRoutes,
+  FollowUpOptionsRoutes,
   FollowUpRoutes,
   MasterDataRoutes,
   MonitoringRoutes,
   PersonRoutes,
   Pm25EpisodeRoutes,
   PriorityOverrideRoutes,
+  RecordRoutes,
+  ReferralOutcomeRoutes,
   RegistrationOptionsRoutes,
   WatchRoutes,
   WorkQueueRoutes,
@@ -89,6 +96,30 @@ export const pm25EpisodesClient = hc<Pm25EpisodeRoutes>(
 /** An open episode's follow-up list (#45), its people reached only by session-bound handles. */
 export const followUpClient = hc<FollowUpRoutes>(
   `/api/modules/${PM25_MODULE.moduleId}${PM25_EPISODES_PATH}`,
+  { headers: REQUEST_HEADERS },
+);
+
+/** What a follow-up is recorded by choosing from (#47): declared lists, destinations, screening. */
+export const followUpOptionsClient = hc<FollowUpOptionsRoutes>(
+  `/api/modules/${PM25_MODULE.moduleId}${PM25_FOLLOW_UP_OPTIONS_PATH}`,
+  { headers: REQUEST_HEADERS },
+);
+
+/** Recording a follow-up within an open episode (#47), of a Person named by the list's handle. */
+export const followUpRecordClient = hc<RecordRoutes>(
+  `/api/modules/${PM25_MODULE.moduleId}${PM25_EPISODES_PATH}`,
+  { headers: REQUEST_HEADERS },
+);
+
+/** What became of a referral (#47), named by the handle a Person's history gave. */
+export const referralOutcomeClient = hc<ReferralOutcomeRoutes>(
+  `/api/modules/${PM25_MODULE.moduleId}${PM25_REFERRAL_OUTCOMES_PATH}`,
+  { headers: REQUEST_HEADERS },
+);
+
+/** Putting a mistaken follow-up right (#47), keeping the original. */
+export const followUpCorrectionClient = hc<CorrectionRoutes>(
+  `/api/modules/${PM25_MODULE.moduleId}${PM25_FOLLOW_UP_CORRECTIONS_PATH}`,
   { headers: REQUEST_HEADERS },
 );
 
