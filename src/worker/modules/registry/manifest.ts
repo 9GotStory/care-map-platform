@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import {
   DATA_DISPOSITION_STARTED,
   DEATH_CONFIRMED,
+  REGISTRY_BOUNDARIES_PATH,
   REGISTRY_DISPOSITIONS_PATH,
   REGISTRY_DWELLINGS_PATH,
   REGISTRY_MASTER_DATA_PATH,
@@ -20,6 +21,7 @@ import {
   DECLARED_RETENTION_POLICIES,
   type DataRetentionPolicy,
 } from './disposition/retention-policy';
+import { boundaryRoutes } from './master-data/boundary-routes';
 import { masterDataRoutes } from './master-data/master-data-routes';
 import { dwellingRoutes } from './people/dwelling-routes';
 import { personRoutes } from './people/person-routes';
@@ -92,6 +94,7 @@ export const createRegistryModule = (
   },
   routes: new Hono<AppEnv>()
     .route(REGISTRY_MASTER_DATA_PATH, masterDataRoutes)
+    .route(REGISTRY_BOUNDARIES_PATH, boundaryRoutes)
     .route(REGISTRY_PEOPLE_PATH, personRoutes)
     .route(REGISTRY_REGISTRATION_OPTIONS_PATH, registrationOptionsRoutes)
     .route(REGISTRY_DWELLINGS_PATH, dwellingRoutes)

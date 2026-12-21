@@ -173,6 +173,10 @@ interface EventList {
   unassigned: number | null;
   unassignedNotListed: number | null;
   overview: { units: unknown[]; villages: unknown[] } | null;
+  map: {
+    places: { longitude: number; people: { page: number; orderNumber: number | null }[] }[];
+    unplaced: { dwellings: number; orderNumbers: number[] };
+  };
   loadedAt: string;
 }
 
@@ -223,6 +227,7 @@ describe("a row of a Flood Event's list holds what is needed to act (Spec #2 sto
     expect(people).toEqual([
       {
         handle: expect.any(String) as string,
+        personKey: expect.any(String) as string,
         fullName: 'นางสมมติ คลองครบถ้วน',
         age: { years: 82, basis: 'date' },
         houseNumber: '28/1',
@@ -522,6 +527,9 @@ describe('the list as it is read (Spec #2 stories 28 and 31)', () => {
         villageCode: LONG_VILLAGE,
         // Born in different years, so none is stopped as a possible duplicate of the rest.
         dateOfBirth: { precision: 'year', year: 1900 + house },
+        ...(house === 1 || house === 101
+          ? { location: { state: 'unverified', latitude: 0.05, longitude: house / 1000 } }
+          : {}),
       });
     }
     const eventId = await declare([LONG_VILLAGE]);
@@ -540,6 +548,19 @@ describe('the list as it is read (Spec #2 stories 28 and 31)', () => {
     expect(pages.flatMap(houseNumbersOf).map(([, houseNumber]) => houseNumber)).toEqual(
       Array.from({ length: 101 }, (_, index) => String(index + 1)),
     );
+    // The map covers everyone on every page, and says which page each is on (#32, story 60).
+    for (const { map } of pages) {
+      expect(map.unplaced).toEqual({ dwellings: 99, orderNumbers: [] });
+      expect(
+        map.places.map(({ longitude, people }) => [
+          longitude,
+          people.map(({ page, orderNumber }) => [page, orderNumber]),
+        ]),
+      ).toEqual([
+        [0.001, [[1, null]]],
+        [0.101, [[3, null]]],
+      ]);
+    }
   });
 
   it('names the event and says when it was read', async () => {
@@ -743,7 +764,7 @@ describe('a list that is refused, and one that is read (BEH-006, BEH-047)', () =
     const entries = await audited('granted');
 
     expect(entries.filter(({ targetReference }) => targetReference === eventId)).toMatchObject([
-      { details: { list: 'flood-event', filters: { page: 1 }, resultCount: 1 } },
+      { details: { list: 'flood-event', filters: { page: 1 }, resultCount: 1, mappedCount: 0 } },
     ]);
   });
 
@@ -1131,6 +1152,7 @@ describe('counts, filters and the district overview (#30; Spec #2 stories 26 and
       list: 'flood-event',
       filters: { page: 2, ...filters },
       resultCount: 0,
+      mappedCount: 0,
     });
   });
 

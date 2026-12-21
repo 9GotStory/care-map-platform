@@ -22,6 +22,7 @@ import {
   type PriorityCriteria,
 } from '../priority/criteria';
 import { membersOf, rowsOf, sortedBy } from './event-list';
+import { locationsOf, mapOf } from './event-map';
 import { overviewOf } from './overview';
 
 const VIEW_LIST = { moduleId: FLOOD_MODULE.moduleId, action: FLOOD_ACTIONS.viewList };
@@ -77,21 +78,35 @@ export const eventListRoutes = (priorityCriteria: readonly PriorityCriteria[]) =
       // The statuses and the gaps are counted by unit alone; the rest only narrows the list (story 36).
       const counted = ofUnit(everyone, unit);
       const { members, devicesNotRecorded } = keptTo(counted.members, query);
-      const locations = await evacuationLocations(reader);
+      const destinations = await evacuationLocations(reader);
       const start = (page - 1) * LIST_PAGE_SIZE;
       const sorted = await sortedBy(reader, members, query.sort ?? 'order');
-      const rows = await rowsOf(reader, sorted.slice(start, start + LIST_PAGE_SIZE));
+      const locations = await locationsOf(reader, members);
+      const rows = await rowsOf(reader, sorted.slice(start, start + LIST_PAGE_SIZE), locations);
+      const map = await mapOf(sorted, {
+        pageSize: LIST_PAGE_SIZE,
+        handles: c.var.handles,
+        locations,
+        orderNumbers,
+      });
       const overview = ofDistrict ? await overviewOf(reader, event, everyone) : null;
       // A list read records the list, its filters and the count, before anything is returned.
       await c.var.audit.record({
         ...VIEW_LIST,
         outcome: 'granted',
         targetReference: eventId,
-        details: { list: 'flood-event', filters: query, resultCount: rows.length },
+        details: {
+          list: 'flood-event',
+          filters: query,
+          resultCount: rows.length,
+          // The map tells where more people live than the page names.
+          mappedCount: map.places.reduce((count, { people }) => count + people.length, 0),
+        },
       });
       const people = await Promise.all(
         rows.map(async ({ personId, ...row }) => ({
           handle: await c.var.handles.issue('person', personId),
+          personKey: await c.var.handles.mark('person', personId),
           // Only under criteria: until then the order is not one of urgency (DESIGN.md).
           orderNumber: orderNumbers?.get(personId) ?? null,
           ...row,
@@ -101,6 +116,7 @@ export const eventListRoutes = (priorityCriteria: readonly PriorityCriteria[]) =
       return c.json({
         event: { eventId, name, area: areaDescription, startedAt },
         people,
+        map,
         page,
         pageSize: LIST_PAGE_SIZE,
         total: members.length,
@@ -111,7 +127,7 @@ export const eventListRoutes = (priorityCriteria: readonly PriorityCriteria[]) =
         overview,
         priorityCriteria: criteriaStatementOf(criteria),
         // With the list, so that a status can be chosen where the signal has gone since.
-        evacuationLocations: locations,
+        evacuationLocations: destinations,
         mayEnrolInEmergency: decideEmergencyEnrollment(c.var.account).allowed,
         mayOverridePriority: mayOverridePriority(c.var.account),
         loadedAt,

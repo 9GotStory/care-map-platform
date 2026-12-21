@@ -62,6 +62,20 @@ export interface AppDependencies {
   moduleStatuses?: ModuleStatusSource;
 }
 
+/**
+ * Whatever the Worker answers is data: a browser that opens it may load, send and frame nothing
+ * (BEH-055). The pages have their own policy, in public/_headers (ADR-0031).
+ */
+const WORKER_HEADERS: Parameters<typeof secureHeaders>[0] = {
+  contentSecurityPolicy: {
+    defaultSrc: ["'none'"],
+    baseUri: ["'none'"],
+    formAction: ["'none'"],
+    frameAncestors: ["'none'"],
+  },
+  referrerPolicy: 'no-referrer',
+};
+
 function adapterFor(
   configuration: PlatformConfiguration,
   dependencies: Required<AppDependencies>,
@@ -188,7 +202,7 @@ export function createApp(overrides: AppDependencies = {}) {
   validateManifests(dependencies.modules);
   const baseApp = new Hono<AppEnv>();
 
-  baseApp.use('/api/*', secureHeaders());
+  baseApp.use('*', secureHeaders(WORKER_HEADERS));
   baseApp.use('/api/*', signedIn(dependencies));
 
   baseApp.onError((err, c) => {
@@ -315,6 +329,7 @@ export function createApp(overrides: AppDependencies = {}) {
 
 export type AppType = ReturnType<typeof createApp>;
 /** A Module's routes are mounted at run time, so the client types each Module's own routes. */
+export type { BoundaryRoutes } from './modules/registry/master-data/boundary-routes';
 export type { MasterDataRoutes } from './modules/registry/master-data/master-data-routes';
 export type { DwellingRoutes } from './modules/registry/people/dwelling-routes';
 export type { PersonRoutes } from './modules/registry/people/person-routes';
