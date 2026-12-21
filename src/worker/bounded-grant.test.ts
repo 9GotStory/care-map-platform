@@ -255,6 +255,17 @@ describe('a bounded grant adds only what it bounds (BEH-007)', () => {
     expect(await foundAt(START + 2 * HOUR)).toBe(0);
   });
 
+  it('reaches a Person by the handle it showed only while it is in force', async () => {
+    await given('EVENT-HANDLE');
+    const [handle] = ((await (await ask(HOLDER, 'EVENT-HANDLE')).json()) as { people: string[] })
+      .people;
+    const byHandle = () => read(`${events()}/EVENT-HANDLE/people/${handle}`, HOLDER);
+
+    expect((await byHandle()).status).toBe(200);
+    now = START + HOUR;
+    expect((await byHandle()).status).toBe(404);
+  });
+
   it('adds nothing for another user', async () => {
     await given('EVENT-USER', { userId: GIVER_ID, actions: ['person.mark'] });
 
@@ -292,10 +303,19 @@ describe('what a grant must name (#115)', () => {
     ['no start', { startsAt: undefined }],
     ['no expiry', { expiresAt: undefined }],
     ['an expiry that is not after its start', { expiresAt: START }],
+    ['an expiry no calendar holds', { expiresAt: 8.7e15 }],
+    ['an expiry past the year 9999', { expiresAt: START * 1000 }],
     ['an expiry already past', { startsAt: START - 2 * HOUR, expiresAt: START - HOUR }],
   ])('refuses one with %s, and gives nothing', async (_missing, changed) => {
     expect(await refusal(changed)).toEqual({ status: 400, code: 'INVALID_GRANT' });
     expect(await found(HOLDER, 'EVENT-REFUSED')).toBe(0);
+  });
+
+  it('adds no action its Module does not open to grants, so never everything', async () => {
+    expect(await refusal({ actions: ['person.assist', 'grant.give'] })).toEqual({
+      status: 403,
+      code: 'ACTION_NOT_GRANTABLE',
+    });
   });
 
   it('never includes an export, whatever else it names (Spec #1 story 25)', async () => {
@@ -419,6 +439,12 @@ describe('a grant ends early when its event closes (#115)', () => {
     expect(
       (await audited({ action: 'bounded-grant.give', outcome: 'refused' })).map((e) => e.reason),
     ).toContain('EVENT_ENDED');
+  });
+
+  it('is not ended for an event the Module does not name, and nothing is saved', async () => {
+    const refused = await close('%20');
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toMatchObject({ error: { code: 'INVALID_EVENT' } });
   });
 
   it('ends with the closing the Module saves, or not at all, and once', async () => {

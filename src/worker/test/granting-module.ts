@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { ModulePermissions, ProtectedField } from '../platform/authorization/authorization';
 import type { GrantBounds } from '../platform/authorization/bounded-grants';
 import { requirePermission } from '../platform/authorization/require-permission';
-import type { AppEnv } from '../platform/http/app-env';
+import { errorBody, type AppEnv } from '../platform/http/app-env';
 import type { BackendModuleManifest } from '../platform/modules/manifest';
 import { registryContractOf } from '../modules/registry/public-contract';
 import { exampleModule } from './example-module';
@@ -22,6 +22,7 @@ export function grantingModule(moduleId: string): BackendModuleManifest {
     namespace: moduleId,
     actions: ['grant.give', 'person.assist', 'person.mark', 'person.export'],
     exportActions: ['person.export'],
+    grantableActions: ['person.assist', 'person.mark'],
     // No role holds person.mark: only a grant can add it.
     roleGrants: {
       service_unit_staff: ['person.assist'],
@@ -70,6 +71,15 @@ export function grantingModule(moduleId: string): BackendModuleManifest {
         return c.json({ closed: true });
       })
       .get('/events/:event/people', within('person.assist', ['identity', 'residence']), people)
+      .get('/events/:event/people/:handle', within('person.assist', ['identity']), async (c) => {
+        const personId = await c.var.handles.resolve('person', c.req.param('handle'));
+        const [state] = await registryContractOf(c).personStates(c.var.authorization, {
+          personIds: personId ? [personId] : [],
+        });
+        return state
+          ? c.json({ vitalStatus: state.vitalStatus })
+          : c.json(errorBody('PERSON_NOT_FOUND', 'No such Person in reach'), 404);
+      })
       .get('/events/:event/marking', within('person.mark', ['identity', 'residence']), people)
       .get('/events/:event/export', within('person.export', ['identity', 'residence']), people)
       // A check on permissions that are not the Module's own.

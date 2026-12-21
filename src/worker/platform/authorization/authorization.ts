@@ -32,6 +32,8 @@ export interface ModulePermissions {
   actions: readonly string[];
   /** Those of them that take data out of the platform: a bounded grant never adds one (#115). */
   exportActions?: readonly string[];
+  /** Those of them a bounded grant may add: none unless the Module opens them (BEH-007, #115). */
+  grantableActions?: readonly string[];
   /** The actions each role holds in this Module; a role not named here holds none. */
   roleGrants?: Partial<Record<Role, readonly string[]>>;
 }
@@ -47,6 +49,11 @@ export interface BoundedGrant {
   fields: readonly ProtectedField[];
   actions: readonly string[];
 }
+
+/** Whether a bounded grant may ever add this action of the Module: denied by default. */
+export const isGrantable = (permissions: ModulePermissions, action: string): boolean =>
+  permissions.grantableActions?.includes(action) === true &&
+  permissions.exportActions?.includes(action) !== true;
 
 export interface AuthorizationRequest {
   /** The Module the request is for: its permissions decide, and no other Module's. */
@@ -135,7 +142,7 @@ export function authorize(
       grant.permissions === permissions &&
       grant.eventReference === event &&
       grant.actions.includes(action) &&
-      !permissions.exportActions?.includes(action) &&
+      isGrantable(permissions, action) &&
       fields.every((field) => grant.fields.includes(field)),
   );
   if (scopes.length === 0 && grants.length === 0) return DENIED;

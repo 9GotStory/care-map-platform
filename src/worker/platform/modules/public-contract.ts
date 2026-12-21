@@ -9,7 +9,7 @@ import {
 } from '../authorization/authorization';
 import type { SubdistrictBoundaries } from '../geography/subdistrict-boundaries';
 import type { AppEnv } from '../http/app-env';
-import type { Refusal } from '../http/refusal';
+import { RecordedRefusal, type Refusal } from '../http/refusal';
 import type { Outbox } from '../outbox/outbox';
 import type { BackendModuleManifest } from './manifest';
 
@@ -120,17 +120,6 @@ export function provideContracts(
   });
 }
 
-/** A contract call the offering Module refused; it was recorded before this was thrown. */
-export class ContractRefusal extends Error {
-  constructor(
-    readonly code: string,
-    message: string,
-    readonly status: Refusal['status'],
-  ) {
-    super(message);
-  }
-}
-
 /** One call of a contract: what it is recorded as, and the protected fields it reads. */
 export interface ContractCall {
   action: string;
@@ -191,7 +180,11 @@ export async function checkedContext(
   const reason = refusalOf(request, call, context);
   if (context !== undefined && reason === undefined) return context;
   await recordRefusal(request, call, reason ?? 'NO_AUTHORIZATION_CONTEXT');
-  throw new ContractRefusal('FORBIDDEN', 'This call is not authorized', 403);
+  throw new RecordedRefusal({
+    code: 'FORBIDDEN',
+    message: 'This call is not authorized',
+    status: 403,
+  });
 }
 
 /** Refuses, and records, a command for the reason its named operation gives (#114). */
@@ -201,15 +194,15 @@ export async function refuseCommand(
   refusal: Refusal,
 ): Promise<never> {
   await recordRefusal(request, call, refusal.auditedAs ?? refusal.code, refusal.target);
-  throw new ContractRefusal(refusal.code, refusal.message, refusal.status);
+  throw new RecordedRefusal(refusal);
 }
 
 /** Refuses, and records, a query outside the bounds the contract serves. */
 export async function refuseQuery(request: ContractRequest, call: ContractCall): Promise<never> {
   await recordRefusal(request, call, 'INVALID_CONTRACT_QUERY');
-  throw new ContractRefusal(
-    'INVALID_CONTRACT_QUERY',
-    'This query is outside what the contract serves',
-    400,
-  );
+  throw new RecordedRefusal({
+    code: 'INVALID_CONTRACT_QUERY',
+    message: 'This query is outside what the contract serves',
+    status: 400,
+  });
 }

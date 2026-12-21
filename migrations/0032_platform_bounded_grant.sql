@@ -29,8 +29,8 @@ BEGIN SELECT RAISE(ABORT, 'a bounded grant is never removed'); END;
 
 -- The events their Modules closed: a grant for one of them ends then, whatever its expiry.
 CREATE TABLE platform_bounded_grant_event_end (
-  module_id TEXT NOT NULL,
-  event_reference TEXT NOT NULL,
+  module_id TEXT NOT NULL CHECK (length(trim(module_id)) > 0),
+  event_reference TEXT NOT NULL CHECK (length(trim(event_reference)) > 0),
   ended_at TEXT NOT NULL,
   ended_by TEXT NOT NULL,
   PRIMARY KEY (module_id, event_reference)

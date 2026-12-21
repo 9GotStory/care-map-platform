@@ -5,10 +5,11 @@ import { z } from 'zod';
 import { findAccount } from '../accounts/account-repository';
 import type { AuditLog } from '../audit/audit-log';
 import type { AppEnv } from '../http/app-env';
-import type { Refusal } from '../http/refusal';
+import { RecordedRefusal, type Refusal } from '../http/refusal';
 import type { BackendModuleManifest } from '../modules/manifest';
 import { commitChange, type ExpectedRefusal, type ModuleChange } from '../transactions';
 import {
+  isGrantable,
   PROTECTED_FIELDS,
   type BoundedGrant,
   type ModulePermissions,
@@ -22,14 +23,8 @@ import {
  */
 
 /** Everything that bounds a grant. The Module whose event it is comes from its manifest. */
-export interface GrantBounds {
+export interface GrantBounds extends Omit<BoundedGrant, 'grantId' | 'permissions'> {
   userId: string;
-  /** The event, by the Module's own reference. */
-  eventReference: string;
-  /** The villages whose Persons it reaches. */
-  villageCodes: readonly string[];
-  fields: readonly ProtectedField[];
-  actions: readonly string[];
   reason: string;
   /** From this instant, in epoch milliseconds, until just before `expiresAt`. */
   startsAt: number;
@@ -37,6 +32,9 @@ export interface GrantBounds {
 }
 
 const notBlank = z.string().regex(/\S/);
+
+/** An instant the database orders as text: none outside the years it writes with four digits. */
+const instant = z.number().int().min(0).max(Date.parse('9999-12-31T23:59:59.999Z'));
 
 /** Every bound is required; what is empty or malformed bounds nothing. */
 const grantBoundsSchema = z.object({
@@ -47,8 +45,8 @@ const grantBoundsSchema = z.object({
   fields: z.array(z.enum(PROTECTED_FIELDS)).min(1),
   actions: z.array(z.string()).min(1),
   reason: reasonSchema,
-  startsAt: z.number().int(),
-  expiresAt: z.number().int(),
+  startsAt: instant,
+  expiresAt: instant,
 }) satisfies z.ZodType<GrantBounds>;
 
 const INVALID_GRANT: Refusal = {
@@ -63,6 +61,18 @@ const EXPORT_NEVER_GRANTED: Refusal = {
   status: 403,
 };
 
+const ACTION_NOT_GRANTABLE: Refusal = {
+  code: 'ACTION_NOT_GRANTABLE',
+  message: 'The Module opens no such action to bounded grants',
+  status: 403,
+};
+
+const INVALID_EVENT: Refusal = {
+  code: 'INVALID_EVENT',
+  message: 'Name the event whose bounded grants end',
+  status: 400,
+};
+
 const ACCOUNT_NOT_FOUND: Refusal = {
   code: 'ACCOUNT_NOT_FOUND',
   message: 'No such User Account',
@@ -75,18 +85,6 @@ const EVENT_ENDED: ExpectedRefusal = {
   code: 'EVENT_ENDED',
   message: 'The event has closed, so its bounded grants have ended',
 };
-
-/** What this service refused of a grant; it was recorded before this was thrown. */
-export class GrantRefusal extends Error {
-  readonly code: string;
-  readonly status: Refusal['status'];
-
-  constructor({ code, message, status }: Refusal) {
-    super(message);
-    this.code = code;
-    this.status = status;
-  }
-}
 
 export interface GrantContext {
   db: D1Database;
@@ -119,6 +117,9 @@ export class BoundedGrants {
     }
     if (bounds.actions.some((action) => permissions.exportActions?.includes(action))) {
       return this.refuse('bounded-grant.give', EXPORT_NEVER_GRANTED);
+    }
+    if (!bounds.actions.every((action) => isGrantable(permissions, action))) {
+      return this.refuse('bounded-grant.give', ACTION_NOT_GRANTABLE);
     }
     if (!(await findAccount(db, bounds.userId)))
       return this.refuse('bounded-grant.give', ACCOUNT_NOT_FOUND);
@@ -164,6 +165,9 @@ export class BoundedGrants {
    */
   async endForEvent(eventReference: string, alongside: ModuleChange): Promise<void> {
     const { db, audit, moduleId, userId, now } = this.context;
+    if (!notBlank.safeParse(eventReference).success) {
+      return this.refuse('bounded-grant.end', INVALID_EVENT);
+    }
     await commitChange(db, {
       alongside,
       changes: [
@@ -189,7 +193,7 @@ export class BoundedGrants {
   private async refuse(action: string, refusal: Refusal): Promise<never> {
     const { audit, moduleId } = this.context;
     await audit.record({ moduleId, action, outcome: 'refused', reason: refusal.code });
-    throw new GrantRefusal(refusal);
+    throw new RecordedRefusal(refusal);
   }
 
   /** The grants in force that the user acting holds in this Module. */
