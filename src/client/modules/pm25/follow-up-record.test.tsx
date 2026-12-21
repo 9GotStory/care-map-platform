@@ -218,3 +218,206 @@ describe('recording a follow-up from the list (Spec #3 stories 44 and 45)', () =
     ]);
   });
 });
+
+/** Opens the panel from the stamp, and chooses how and with what result. */
+async function opened(
+  user: ReturnType<typeof userEvent.setup>,
+  result: string,
+  channel = 'โทรศัพท์',
+) {
+  await user.click(await stampOf());
+  const sheet = await panel();
+  await user.click(within(sheet).getByRole('radio', { name: channel }));
+  await user.click(within(sheet).getByRole('radio', { name: result }));
+  return sheet;
+}
+
+describe('a follow-up that reached the Person (Spec #3 stories 46–48)', () => {
+  it('records advice and measures from the declared lists, and a referral elsewhere in the only words typed', async () => {
+    const sent = serve({ record: () => standing('referral_pending', 'reached', 'home_visit') });
+    const user = userEvent.setup();
+    renderEpisode();
+
+    const sheet = await opened(user, 'ติดต่อได้', 'เยี่ยมบ้าน');
+    await user.click(
+      await within(sheet).findByRole('checkbox', { name: 'อยู่ในอาคาร ปิดประตูหน้าต่าง' }),
+    );
+    await user.click(within(sheet).getByRole('checkbox', { name: 'แจกหน้ากาก' }));
+    expect(within(sheet).getByText('รายการสมมติ ใช้กับข้อมูลจำลองเท่านั้น')).toBeVisible();
+    // Nothing to type until a destination elsewhere is chosen.
+    expect(within(sheet).queryByRole('textbox', { name: 'ระบุปลายทาง' })).toBeNull();
+    await user.click(within(sheet).getByRole('radio', { name: 'ที่อื่น' }));
+    await user.type(within(sheet).getByRole('textbox', { name: 'ระบุปลายทาง' }), 'คลินิกสมมติ');
+    await user.click(within(sheet).getByRole('button', { name: 'บันทึก' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(sent).toEqual([
+      {
+        record: expect.any(String) as string,
+        person: 'h-person',
+        channel: 'home_visit',
+        result: 'reached',
+        advice: ['stay_indoors'],
+        measures: ['masks'],
+        referral: { kind: 'other', description: 'คลินิกสมมติ' },
+      },
+    ]);
+    expect(await stampOf()).toHaveAccessibleName(
+      `บันทึกการติดตามของ${FULL_NAME} (ตอนนี้: ส่งต่อแล้ว รอผล)`,
+    );
+  });
+
+  it('refers to a Service Unit or hospital of master data chosen by name, and asks for one first', async () => {
+    const sent = serve({ record: () => standing('referral_pending', 'reached') });
+    const user = userEvent.setup();
+    renderEpisode();
+
+    const sheet = await opened(user, 'ติดต่อได้');
+    await user.click(await within(sheet).findByRole('radio', { name: 'หน่วยบริการหรือโรงพยาบาล' }));
+    await user.click(within(sheet).getByRole('button', { name: 'บันทึก' }));
+    const destination = within(sheet).getByRole('combobox', { name: 'ปลายทาง' });
+    expect(destination).toHaveAccessibleDescription('ยังไม่ได้เลือก');
+    expect(destination).toHaveFocus();
+    expect(sent).toEqual([]);
+    await user.selectOptions(destination, 'รพ.สมมติ');
+    await user.click(within(sheet).getByRole('button', { name: 'บันทึก' }));
+
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toMatchObject({
+      result: 'reached',
+      advice: [],
+      measures: [],
+      referral: { kind: 'service_unit', serviceUnitId: 'SU-SYN-H' },
+    });
+  });
+
+  it('says no Warning-sign Screening is approved, and asks none (OI-26)', async () => {
+    serve();
+    const user = userEvent.setup();
+    renderEpisode();
+
+    const sheet = await opened(user, 'ติดต่อได้');
+    expect(
+      await within(sheet).findByText('ยังไม่มีชุดคำถามคัดกรองสัญญาณเตือนที่อนุมัติ จึงยังบันทึกส่วนนี้ไม่ได้'),
+    ).toBeVisible();
+    expect(within(sheet).queryByRole('group', { name: /คัดกรอง/ })).toBeNull();
+  });
+
+  it('asks every approved screening item, and records the answers keyed to their version', async () => {
+    const screening = {
+      version: 'screening-synthetic-test',
+      synthetic: true,
+      items: [
+        { code: 'item_a', label: 'ข้อสมมติหนึ่ง' },
+        { code: 'item_b', label: 'ข้อสมมติสอง' },
+      ],
+    };
+    const sent = serve({
+      options: { ...OFFERED, screening },
+      record: () => standing('followed_up', 'reached'),
+    });
+    const user = userEvent.setup();
+    renderEpisode();
+
+    const sheet = await opened(user, 'ติดต่อได้');
+    const first = await within(sheet).findByRole('group', { name: 'ข้อสมมติหนึ่ง' });
+    await user.click(within(first).getByRole('radio', { name: 'ใช่' }));
+    await user.click(within(sheet).getByRole('button', { name: 'บันทึก' }));
+    const second = within(sheet).getByRole('group', { name: 'ข้อสมมติสอง' });
+    expect(second).toHaveAccessibleDescription('ตอบให้ครบทุกข้อ');
+    expect(sent).toEqual([]);
+    await user.click(within(second).getByRole('radio', { name: 'ไม่ใช่' }));
+    await user.click(within(sheet).getByRole('button', { name: 'บันทึก' }));
+
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toMatchObject({
+      screening: {
+        version: 'screening-synthetic-test',
+        answers: [
+          { item: 'item_a', answer: 'yes' },
+          { item: 'item_b', answer: 'no' },
+        ],
+      },
+    });
+  });
+
+  it('says so where no lists are in force, and still records how and with what result', async () => {
+    const sent = serve({
+      options: { ...OFFERED, lists: null, advice: [], measures: [], referralOutcomes: [] },
+      record: () => standing('followed_up', 'reached'),
+    });
+    const user = userEvent.setup();
+    renderEpisode();
+
+    const sheet = await opened(user, 'ติดต่อได้');
+    expect(
+      await within(sheet).findByText('ยังไม่มีรายการคำแนะนำและสิ่งที่มอบให้ที่อนุมัติ จึงยังบันทึกส่วนนี้ไม่ได้'),
+    ).toBeVisible();
+    expect(within(sheet).queryByRole('checkbox')).toBeNull();
+    await user.click(within(sheet).getByRole('button', { name: 'บันทึก' }));
+
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toMatchObject({ result: 'reached', advice: [], measures: [] });
+  });
+});
+
+describe('saving a follow-up (Spec #3 stories 50 and 53)', () => {
+  it('sends the time it took place once it is changed, and none while it is now', async () => {
+    const sent = serve();
+    const user = userEvent.setup();
+    renderEpisode();
+
+    const sheet = await opened(user, 'ติดต่อไม่ได้');
+    const time = within(sheet).getByRole('textbox', { name: 'เวลา' });
+    await user.clear(time);
+    await user.type(time, '00:01');
+    await user.click(within(sheet).getByRole('button', { name: 'บันทึก' }));
+
+    await waitFor(() => expect(sent).toHaveLength(1));
+    // Midnight in Thailand is 17:00 of the day before in UTC.
+    expect(sent[0]?.effectiveAt).toMatch(/T17:01:00(\.000)?Z$/);
+  });
+
+  it('says nothing was saved and why, keeps every choice, and records once when saved again', async () => {
+    let refused = true;
+    const sent = serve({
+      record: () =>
+        refused ? refusal('AUDIT_UNAVAILABLE', 503) : standing('unreachable', 'unreachable'),
+    });
+    const user = userEvent.setup();
+    renderEpisode();
+
+    const sheet = await opened(user, 'ติดต่อไม่ได้');
+    await user.click(within(sheet).getByRole('button', { name: 'บันทึก' }));
+
+    const failure = await within(sheet).findByRole('group', { name: 'ยังไม่ได้บันทึก' });
+    expect(failure).toHaveFocus();
+    expect(failure).toHaveTextContent('ระบบบันทึกการตรวจสอบไม่พร้อม');
+    expect(within(sheet).getByRole('radio', { name: 'โทรศัพท์' })).toBeChecked();
+    expect(within(sheet).getByRole('radio', { name: 'ติดต่อไม่ได้' })).toBeChecked();
+    refused = false;
+    await user.click(within(sheet).getByRole('button', { name: 'บันทึก' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(sent).toHaveLength(2);
+    // The same follow-up, by the same ID: the server records it once.
+    expect(sent[1]?.record).toBe(sent[0]?.record);
+  });
+
+  it('says a save that got no answer may have happened, and that saving again records it once', async () => {
+    serve({
+      // The answer never comes back.
+      record: () => {
+        throw new TypeError('Failed to fetch');
+      },
+    });
+    const user = userEvent.setup();
+    renderEpisode();
+
+    const sheet = await opened(user, 'ติดต่อไม่ได้');
+    await user.click(within(sheet).getByRole('button', { name: 'บันทึก' }));
+
+    const failure = await within(sheet).findByRole('group', { name: 'ยังไม่แน่ใจว่าบันทึกแล้ว' });
+    expect(failure).toHaveTextContent('กดบันทึกอีกครั้งได้ ระบบจะบันทึกเพียงครั้งเดียว');
+  });
+});
