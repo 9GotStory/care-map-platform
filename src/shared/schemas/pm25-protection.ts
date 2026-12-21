@@ -34,13 +34,17 @@ export interface ProtectionSubdistrict {
   name: string | null;
 }
 
-/** One Protection Action as staff read it. */
-export interface ProtectionActionView {
+/** How much of one type was done in one subdistrict, in that type's unit. */
+interface ProtectionQuantity {
   subdistrict: ProtectionSubdistrict;
   type: string;
   label: string;
   quantity: number;
   unit: string;
+}
+
+/** One Protection Action as staff read it. */
+export interface ProtectionActionView extends ProtectionQuantity {
   recorded: RecordedStamp;
 }
 
@@ -48,11 +52,6 @@ export interface ProtectionActionView {
  * How much of one type was done in one subdistrict by one recorder, in that type's unit. Types
  * are never added together, and nothing here counts people (story 70, BEH-044).
  */
-export interface ProtectionTotal {
-  subdistrict: ProtectionSubdistrict;
-  type: string;
-  label: string;
-  quantity: number;
-  unit: string;
+export interface ProtectionTotal extends ProtectionQuantity {
   organization: RecordedStamp['organization'];
 }

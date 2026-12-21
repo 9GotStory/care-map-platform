@@ -1,3 +1,4 @@
+import { homeRoleOf } from '@shared/schemas/access';
 import type { ResponsibleUnit } from '@shared/schemas/person';
 import type { SignedInAccount } from './account-repository';
 
@@ -13,10 +14,11 @@ export function recordingUnit(
 }
 
 /**
- * The organisation an account records for when no Person is concerned: the District Health
- * Office for its staff, whose home comes first (HOME_ORDER), else the account's own Service Unit.
+ * The organisation an account records for when no Person is concerned: the one its home is
+ * (HOME_ORDER), so the District Health Office for its staff, else the account's own Service
+ * Unit. Only those two roles hold a permission to record anything.
  */
 export function ownOrganization({ roles }: Pick<SignedInAccount, 'roles'>): string | null {
-  if (roles.some(({ role }) => role === 'district_health_office_staff')) return null;
+  if (homeRoleOf(roles) === 'district_health_office_staff') return null;
   return roles.find((role) => 'serviceUnitId' in role)?.serviceUnitId ?? null;
 }

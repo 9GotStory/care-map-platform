@@ -20,7 +20,7 @@ import {
 } from '../../registry/public-contract';
 import { namingOf } from '../episodes/area';
 import { visibleEpisode } from '../episodes/visible-episode';
-import { effectiveTimeOf } from '../follow-up/follow-up-values';
+import { EFFECTIVE_BEFORE_EPISODE, effectiveTimeOf } from '../follow-up/follow-up-values';
 import { PM25_PERMISSIONS, PROTECTION_ACTIONS } from '../permissions';
 import { declaredType, protectionTypesInForce } from './declared-protection-types';
 import {
@@ -45,12 +45,6 @@ const EPISODE_NOT_OPEN: Refusal = {
   code: 'EPISODE_NOT_OPEN',
   message: 'A Protection Action is recorded only within a confirmed, open episode',
   status: 409,
-};
-
-const EFFECTIVE_BEFORE_EPISODE: Refusal = {
-  code: 'EFFECTIVE_BEFORE_EPISODE',
-  message: 'A Protection Action took effect once the episode was confirmed',
-  status: 422,
 };
 
 /** The client gave the same ID to two different actions: neither is taken for the other. */
@@ -91,6 +85,7 @@ async function namingFor(
 }
 
 function viewOf(row: ProtectionActionRow, naming: Naming): ProtectionActionView {
+  // Every version of the list stays declared, so a type it was chosen from always has its unit.
   const type = declaredType(row.typesVersion, row.type);
   return {
     subdistrict: {
@@ -137,9 +132,7 @@ export const protectionRoutes = new Hono<AppEnv>()
       const found = await visibleEpisode(c, c.req.param('episodeId'));
       if ('refusal' in found) return refuse(c, RECORD, found.refusal);
       const { episodeId, status, decidedAt } = found.episode;
-      if (status !== 'confirmed' || decidedAt === null) {
-        return refuse(c, RECORD, { ...EPISODE_NOT_OPEN, target: episodeId });
-      }
+      // Looked for first, as a save sent again may find the episode closed since it was made.
       const earlierSave = await protectionActionById(c.env.DB, sent.action);
       if (earlierSave) {
         // Saved before, and sent again because the answer never came back: recorded once.
@@ -148,7 +141,10 @@ export const protectionRoutes = new Hono<AppEnv>()
           earlierSave.enteredBy === c.var.account.userId &&
           earlierSave.subdistrictCode === sent.subdistrictCode &&
           earlierSave.type === sent.type &&
-          earlierSave.quantity === sent.quantity;
+          earlierSave.quantity === sent.quantity &&
+          // Left out, it stands for the time first given.
+          (sent.effectiveAt === undefined ||
+            Date.parse(sent.effectiveAt) === Date.parse(earlierSave.effectiveAt));
         if (!repeat) return refuse(c, RECORD, { ...ACTION_ID_TAKEN, target: episodeId });
         await c.var.audit.record({
           ...RECORD,
@@ -158,6 +154,9 @@ export const protectionRoutes = new Hono<AppEnv>()
         });
         const naming = await namingFor(c, [earlierSave]);
         return c.json({ protectionAction: viewOf(earlierSave, naming) }, 201);
+      }
+      if (status !== 'confirmed' || decidedAt === null) {
+        return refuse(c, RECORD, { ...EPISODE_NOT_OPEN, target: episodeId });
       }
       // Any subdistrict of the Geographic Scope, not only the episode's area (story 63).
       if (!subdistrictsOf(c.var.configuration).includes(sent.subdistrictCode)) {

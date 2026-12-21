@@ -344,6 +344,23 @@ describe('no Person (Spec #3 story 67; BEH-043)', () => {
     expect((await protectionOf(episodeId)).actions).toEqual([]);
     expect((await careMap().protect(episodeId, UNIT_A, done)).status).toBe(201);
   });
+
+  it('adds nobody to the registry, whoever records it', async () => {
+    const episodeId = await confirmed();
+    const peopleKnown = async () => {
+      const response = await careMap().get(`${REGISTRY}/people`, DHO);
+      expect(response.status).toBe(200);
+      return (await response.json<{ total: number }>()).total;
+    };
+    const before = await peopleKnown();
+
+    for (const headers of [UNIT_A, DHO]) {
+      const done = { subdistrictCode: FAR, type: 'masks', quantity: 500 };
+      expect((await careMap().protect(episodeId, headers, done)).status).toBe(201);
+    }
+
+    expect(await peopleKnown()).toBe(before);
+  });
 });
 
 describe('only within a confirmed, open episode (Spec #3, Recording only within an episode)', () => {
@@ -456,6 +473,51 @@ describe('saved twice (Spec #3 story 63)', () => {
     }
     expect((await protectionOf(episodeId)).actions).toEqual([
       expect.objectContaining({ quantity: 120 }),
+    ]);
+  });
+});
+
+describe('saved twice, across a close or with another time (review of #49)', () => {
+  it('answers a save sent again after the episode closed as recorded, once', async () => {
+    const episodeId = await confirmed();
+    const done = {
+      action: crypto.randomUUID(),
+      subdistrictCode: SMOKE,
+      type: 'masks',
+      quantity: 9,
+    };
+    const first = await careMap().protect(episodeId, UNIT_A, done);
+    await closeEpisodes(env.DB);
+
+    const again = await careMap().protect(episodeId, UNIT_A, done);
+
+    expect(again.status).toBe(201);
+    expect(await again.json()).toEqual(await first.json());
+    expect((await protectionOf(episodeId)).actions).toHaveLength(1);
+  });
+
+  it('refuses the same ID sent with another Effective Time', async () => {
+    const episodeId = await confirmed();
+    now += 3 * 3_600_000;
+    const done = {
+      action: crypto.randomUUID(),
+      subdistrictCode: SMOKE,
+      type: 'masks',
+      quantity: 9,
+    };
+    expect(
+      (await careMap().protect(episodeId, UNIT_A, { ...done, effectiveAt: hoursAgo(2) })).status,
+    ).toBe(201);
+
+    const moved = await careMap().protect(episodeId, UNIT_A, { ...done, effectiveAt: hoursAgo(1) });
+    const unstated = await careMap().protect(episodeId, UNIT_A, done);
+
+    expect(moved.status).toBe(409);
+    expect(await codeOf(moved)).toBe('ACTION_ID_TAKEN');
+    // Left out, it stands for the time first given, as nothing says otherwise.
+    expect(unstated.status).toBe(201);
+    expect((await protectionOf(episodeId)).actions).toEqual([
+      expect.objectContaining({ recorded: expect.objectContaining({ effectiveAt: hoursAgo(2) }) }),
     ]);
   });
 });
