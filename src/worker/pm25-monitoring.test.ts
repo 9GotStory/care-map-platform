@@ -10,7 +10,12 @@ import { createPm25Module } from './modules/pm25/manifest';
 import { registryModule } from './modules/registry/manifest';
 import { createScheduledHandler } from './scheduled';
 import { seedAccount } from './test/accounts';
-import { recordMembership, recordStatus, registeringAnyway } from './test/registry';
+import {
+  recordMembership,
+  recordStatus,
+  registeringAnyway,
+  startDisposition,
+} from './test/registry';
 
 /**
  * Individual Monitoring: enrolling a Person and ending it (#44; Spec #3 stories 56–62),
@@ -485,6 +490,27 @@ describe('ending an enrolment (Spec #3 story 60)', () => {
     expect(response.status).toBe(status);
     expect(await codeOf(response)).toBe(code);
     expect((await careMap().section(handle)).enrollment).not.toBeNull();
+  });
+
+  it('neither begins nor ends once the Data Disposition of the Person started (BEH-016)', async () => {
+    const [monitored, other] = ['นางสมมติ กำลังกำจัดหนึ่ง', 'นางสมมติ กำลังกำจัดสอง'] as const;
+    const { handle } = await enrolled(monitored);
+    const otherHandle = await register(other, ['oxygen_cylinder']);
+    const reason = await reasonFor(otherHandle);
+    await startDisposition(env.DB, monitored);
+    await startDisposition(env.DB, other);
+
+    const responses = [
+      await careMap().end(handle, { reason: 'สายไป' }),
+      await careMap().enroll(otherHandle, { reason }),
+    ];
+
+    for (const response of responses) {
+      expect(response.status).toBe(409);
+      expect(await codeOf(response)).toBe('DISPOSITION_STARTED');
+    }
+    expect((await careMap().section(handle)).enrollment).not.toBeNull();
+    expect((await careMap().section(otherHandle)).enrollment).toBeNull();
   });
 
   it('ends only the enrolment the page showed, never a later one', async () => {

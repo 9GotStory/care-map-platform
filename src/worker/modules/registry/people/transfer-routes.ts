@@ -8,7 +8,13 @@ import { checkedBody, refuse, type Refusal } from '../../../platform/http/refusa
 import { commitChange } from '../../../platform/transactions';
 import { exists, SERVICE_UNIT_NOT_FOUND } from '../master-data/master-data-repository';
 import { REGISTRY_PERMISSIONS, TRANSFER_ACTIONS } from '../permissions';
-import { PERSON_NOT_FOUND, personOf, recordedBy, registryAction } from './person-operation';
+import {
+  DISPOSITION_STARTED_MEANWHILE,
+  PERSON_NOT_FOUND,
+  personOf,
+  recordedBy,
+  registryAction,
+} from './person-operation';
 import { hasResponsibilityToTransfer } from './transfer';
 import {
   pendingTransferRequest,
@@ -97,6 +103,7 @@ export const transferRoutes = new Hono<AppEnv>().post(
       entry: { ...REQUEST, outcome: 'granted', targetReference: personId, reason },
       // Two requests at once both take the next number; the database keeps the first.
       refusals: [
+        DISPOSITION_STARTED_MEANWHILE,
         {
           matches: /UNIQUE constraint failed: registry_transfer_request\.person_id/,
           code: TRANSFER_PENDING.code,

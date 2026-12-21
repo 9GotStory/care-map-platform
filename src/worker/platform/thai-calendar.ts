@@ -13,6 +13,16 @@ export function thaiDateOf(instant: string): string {
   return todayInThailand(Date.parse(instant));
 }
 
+/** The calendar date this many days after another, or before it when negative. */
+export function dateAfter(date: string, days: number): string {
+  return new Date(Date.parse(date) + days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+/** The moment a calendar date begins in Thailand, as an ISO timestamp. */
+export function startOfDay(date: string): string {
+  return new Date(`${date}T00:00:00.000+07:00`).toISOString();
+}
+
 /** How many days have turned in Thailand since a recorded moment: 0 on the day itself. */
 export function calendarDaysSince(instant: string, now: number): number {
   const days = Date.parse(todayInThailand(now)) - Date.parse(thaiDateOf(instant));
@@ -25,9 +35,6 @@ export function calendarDaysSince(instant: string, now: number): number {
  * before `notBefore`, so a fact that follows another never starts ahead of it.
  */
 export function effectiveTimeOn(date: string, now: number, notBefore?: string): string {
-  const time =
-    date === todayInThailand(now)
-      ? new Date(now).toISOString()
-      : new Date(`${date}T00:00:00.000+07:00`).toISOString();
+  const time = date === todayInThailand(now) ? new Date(now).toISOString() : startOfDay(date);
   return notBefore !== undefined && time < notBefore ? notBefore : time;
 }

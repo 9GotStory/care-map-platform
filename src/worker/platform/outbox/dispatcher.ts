@@ -1,5 +1,10 @@
 import type { BackendModuleManifest } from '../modules/manifest';
-import { carryOut, commandsRaisedBy, reachableObligations } from '../lifecycle/coordinator';
+import {
+  carryOut,
+  commandsRaisedBy,
+  reachableObligations,
+  type CarriedOut,
+} from '../lifecycle/coordinator';
 import { commandOf } from '../lifecycle/lifecycle';
 import {
   currentStatuses,
@@ -12,6 +17,7 @@ import {
   eventsToFanOut,
   idempotencyRecord,
   markDelivered,
+  NOT_DELIVERED,
   openDeliveries,
   recordFailedAttempt,
   type CommandOutcome,
@@ -64,12 +70,12 @@ export async function dispatchDue(context: DispatchContext): Promise<void> {
     try {
       const command = commandOf(delivery.event.eventType);
       if (command) {
-        const { effect, outcome } = await carryOut(
+        const carried = await carryOut(
           modules,
           { command, moduleId: delivery.key.subscriber, event: delivery.event },
           { db },
         );
-        await deliver(db, delivery, effect, at, outcome);
+        await deliver(db, delivery, at, carried);
         continue;
       }
       const handler = handlerFor(modules, delivery.key.subscriber, delivery.event.eventType);
@@ -78,13 +84,19 @@ export async function dispatchDue(context: DispatchContext): Promise<void> {
         await failAttempt(db, delivery, 'NO_SUBSCRIPTION', now(), { final: true });
         continue;
       }
-      await deliver(db, delivery, await handler(delivery.event, { db }), at, null);
+      const effect = await handler(delivery.event, { db });
+      await deliver(db, delivery, at, { effect, outcome: null });
     } catch (error) {
       // A failed attempt stays with this delivery: the change that raised the
       // event and every other delivery are untouched (BEH-012).
       await failAttempt(db, delivery, errorCode(error), now());
     }
   }
+}
+
+/** The Module confirmed a Data Disposition while it still holds something about the Person. */
+class StillHoldsData extends Error {
+  readonly code = 'STILL_HOLDS_DATA';
 }
 
 /** The code a handler raised, or a generic one; an error's message may carry data and is never kept. */
@@ -143,19 +155,20 @@ async function fanOut(
 async function deliver(
   db: D1Database,
   delivery: DueDelivery,
-  effect: readonly D1PreparedStatement[],
   at: string,
-  outcome: CommandOutcome | null,
+  { effect, outcome, unless }: Omit<CarriedOut, 'outcome'> & { outcome: CommandOutcome | null },
 ): Promise<void> {
   await db
     .batch([
       idempotencyRecord(db, delivery.key, at),
       ...effect,
-      markDelivered(db, delivery.key, at, outcome),
+      markDelivered(db, delivery.key, at, outcome, unless),
     ])
     .catch((error: unknown) => {
       // Another run handled it first: the effect is not written again, and it stays delivered.
-      if (ALREADY_HANDLED.test(error instanceof Error ? error.message : String(error))) return;
+      const message = error instanceof Error ? error.message : String(error);
+      if (ALREADY_HANDLED.test(message)) return;
+      if (NOT_DELIVERED.test(message)) throw new StillHoldsData();
       throw error;
     });
 }

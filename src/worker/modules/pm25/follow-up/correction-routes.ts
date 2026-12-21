@@ -96,8 +96,12 @@ export const correctionRoutes = (criteria: DeclaredCriteria) =>
       if (followUp.outcomeRecorded && !keepsReferral(followUp.referral, checked.referral)) {
         return refuse(c, CORRECT, { ...REFERRAL_OUTCOME_RECORDED, target });
       }
+      const guard = await registryContractOf(c).newReferences(c.var.authorization, {
+        personIds: [target],
+      });
       await commitChange(c.env.DB, {
         changes: [
+          ...guard.changes,
           ...followUpStatements(
             c.env.DB,
             { recordId, episodeId: followUp.episodeId, personId: target },
@@ -119,6 +123,7 @@ export const correctionRoutes = (criteria: DeclaredCriteria) =>
         // The reason stays in the Module: it is free text, and may say something of health.
         entry: { ...CORRECT, outcome: 'granted', targetReference: target },
         refusals: [
+          ...guard.refusals,
           // Two at once: the second finds the record already corrected, or its ID taken.
           {
             matches: /UNIQUE constraint failed: pm25_monitoring_correction\.corrects_record_id/,

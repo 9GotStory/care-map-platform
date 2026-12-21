@@ -10,6 +10,7 @@ import {
   type ModuleChange,
 } from '../../../platform/transactions';
 import { resolveIds, type GivenAlias } from '../aliases/alias-repository';
+import { hasStarted } from '../disposition/disposition-started';
 import type { RegistryWriter } from '../registry-writer';
 import { adlStateOf, membershipChanges } from './adl';
 import {
@@ -21,6 +22,8 @@ import {
 import { membershipEvents } from './membership-events';
 import {
   DECEASED_MEANWHILE,
+  DISPOSITION_STARTED,
+  DISPOSITION_STARTED_MEANWHILE,
   NOT_ACTIVE_MEANWHILE,
   PERSON_DECEASED,
   PERSON_NOT_ACTIVE,
@@ -105,6 +108,7 @@ export async function requestMembership(
   for (let tries = 1; ; tries += 1) {
     const person = await findPerson(db, target, writer.organizationScope);
     if (!person) return { refusal: { ...PERSON_NOT_FOUND, target } };
+    if (await hasStarted(db, target)) return { refusal: { ...DISPOSITION_STARTED, target } };
     if (person.vitalStatus === 'deceased') return { refusal: { ...PERSON_DECEASED, target } };
     if (person.registrationStatus !== 'active')
       return { refusal: { ...PERSON_NOT_ACTIVE, target } };
@@ -172,7 +176,12 @@ async function decide(
     ],
     audit,
     entry: { ...action, outcome: 'granted', targetReference: personId },
-    refusals: [DECEASED_MEANWHILE, NOT_ACTIVE_MEANWHILE, DECIDED_TOO_EARLY],
+    refusals: [
+      DECEASED_MEANWHILE,
+      NOT_ACTIVE_MEANWHILE,
+      DECIDED_TOO_EARLY,
+      DISPOSITION_STARTED_MEANWHILE,
+    ],
   });
   return outcome;
 }

@@ -14,6 +14,7 @@ import {
   recordResponsibleUnit,
   recordStatus,
   registeringAnyway,
+  startDisposition,
 } from './test/registry';
 
 /**
@@ -404,6 +405,17 @@ describe('an event that takes nobody more', () => {
     await closeAll();
 
     expect(await refusalOf(await enrol(handle))).toEqual({ status: 409, code: 'EVENT_CLOSED' });
+  });
+
+  it('is refused once the Data Disposition of the Person started, also as it is saved (BEH-016)', async () => {
+    const fullName = 'นางสมมติ กำลังกำจัดข้อมูล';
+    const handle = await registerOffList(fullName);
+    const refused = { status: 409, code: 'DISPOSITION_STARTED' };
+
+    const overtaken = overtakenBy(() => startDisposition(env.DB, fullName));
+    expect(await refusalOf(await enrol(handle, UNIT_A, {}, overtaken))).toEqual(refused);
+    expect(await refusalOf(await enrol(handle))).toEqual(refused);
+    expect(await rowsOf(fullName)).toEqual([]);
   });
 
   it('is refused when it closes as the enrollment is saved', async () => {

@@ -166,8 +166,12 @@ export const enrollmentRoutes = new Hono<AppEnv>()
       if (!isInArea(event, dwelling)) {
         return refuse(c, ENROL, { ...OUTSIDE_AREA, target: personId });
       }
+      const guard = await reader.registry.newReferences(reader.context, { personIds: [personId] });
+      const enrollment = enrollmentChange(c, event.eventId, personId);
       await commitChange(c.env.DB, {
-        ...enrollmentChange(c, event.eventId, personId),
+        ...enrollment,
+        changes: [...guard.changes, ...enrollment.changes],
+        refusals: [...guard.refusals, ...enrollment.refusals],
         audit: c.var.audit,
       });
       return c.json({ enrolled: true as const }, 201);

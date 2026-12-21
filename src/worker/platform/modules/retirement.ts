@@ -1,6 +1,7 @@
 import type { Condition } from '../condition';
 import { eventTypesObliging } from '../lifecycle/coordinator';
 import { undelivered } from '../outbox/delivery-repository';
+import { moduleUnderHold } from '../retention/retention-holds';
 import type { BackendModuleManifest } from './manifest';
 
 /**
@@ -21,15 +22,6 @@ const holdsData = ({ ownedTables }: BackendModuleManifest): Condition => ({
   binds: [],
 });
 
-/** Whether a Retention Hold on any of the Module's records has not been ended. */
-const underHold = (moduleId: string): Condition => ({
-  sql: `EXISTS (SELECT 1 FROM platform_retention_hold h
-                 WHERE h.module_id = ?
-                   AND NOT EXISTS (SELECT 1 FROM platform_retention_hold_end e
-                                    WHERE e.hold_id = h.hold_id))`,
-  binds: [moduleId],
-});
-
 const conditions = (
   manifest: BackendModuleManifest,
   modules: readonly BackendModuleManifest[],
@@ -41,7 +33,7 @@ const conditions = (
     manifest.eventSubscriptions.map(({ eventType }) => eventType),
   ),
   commands: undelivered('commands', manifest.moduleId, eventTypesObliging(manifest, modules)),
-  holds: underHold(manifest.moduleId),
+  holds: moduleUnderHold(manifest.moduleId),
 });
 
 /** Everything left in the Module, or nothing when it may be Retired. */

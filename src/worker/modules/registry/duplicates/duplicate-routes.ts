@@ -6,7 +6,7 @@ import { requirePermission } from '../../../platform/authorization/require-permi
 import type { AppEnv } from '../../../platform/http/app-env';
 import { checkedBody, checkedQuery, refuse } from '../../../platform/http/refusal';
 import { commitChange, type ExpectedRefusal } from '../../../platform/transactions';
-import { registryAction } from '../people/person-operation';
+import { DISPOSITION_STARTED_MEANWHILE, registryAction } from '../people/person-operation';
 import { responsibleUnitOf } from '../people/person-repository';
 import { PERSON_ACTIONS, QUEUE_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
 import { itemBehind, itemToDecide } from '../work-items/decision';
@@ -153,7 +153,7 @@ export const duplicateRoutes = new Hono<AppEnv>()
         ],
         audit: c.var.audit,
         entry: { ...MARK_NOT_SAME, outcome: 'granted', targetReference: item.itemId, reason },
-        refusals: [DECIDED_MEANWHILE],
+        refusals: [DECIDED_MEANWHILE, DISPOSITION_STARTED_MEANWHILE],
       });
       return c.json({ decided: true as const });
     },

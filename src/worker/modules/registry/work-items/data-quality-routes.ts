@@ -5,7 +5,7 @@ import { requirePermission } from '../../../platform/authorization/require-permi
 import type { AppEnv } from '../../../platform/http/app-env';
 import { checkedBody, checkedQuery, refuse } from '../../../platform/http/refusal';
 import { commitChange } from '../../../platform/transactions';
-import { registryAction } from '../people/person-operation';
+import { DISPOSITION_STARTED_MEANWHILE, registryAction } from '../people/person-operation';
 import { QUEUE_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
 import { placeOf, QUEUE_PAGE_SIZE, whereFrom } from '../work-queues/queue-row';
 import { listItems, placeInList, type ListedItemRow } from './data-quality-list';
@@ -125,7 +125,7 @@ export const dataQualityRoutes = new Hono<AppEnv>()
         events: [itemResolvedEvent(c, item, 'confirmed')],
         audit: c.var.audit,
         entry: { ...DECIDE, outcome: 'granted', targetReference: item.itemId, reason },
-        refusals: DECISION_REFUSALS,
+        refusals: [...DECISION_REFUSALS, DISPOSITION_STARTED_MEANWHILE],
       });
       return c.json({ decided: true as const });
     },

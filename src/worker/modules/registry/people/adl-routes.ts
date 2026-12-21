@@ -19,11 +19,12 @@ import {
 import {
   activePersonOf,
   DECEASED_MEANWHILE,
+  DISPOSITION_STARTED_MEANWHILE,
   NOT_ACTIVE_MEANWHILE,
+  personOf,
   REGISTERED_IN_ERROR,
 } from './person-operation';
 import { membershipEvents } from './membership-events';
-import { findPerson } from './person-repository';
 
 const action = (name: string): AuditedAction => ({
   moduleId: REGISTRY_MODULE.moduleId,
@@ -34,13 +35,6 @@ const ACTION = {
   record: action(ADL_ACTIONS.record),
   markInError: action(ADL_ACTIONS.markInError),
 } satisfies Record<string, AuditedAction>;
-
-/** What a refused or unknown handle gets: nothing that says whether a Person exists. */
-const PERSON_NOT_FOUND = {
-  code: 'PERSON_NOT_FOUND',
-  message: 'No such Person in reach',
-  status: 404,
-} as const;
 
 /**
  * ADL Assessments of one Person, under the person's session-bound handle (#15).
@@ -93,9 +87,9 @@ export const adlRoutes = new Hono<AppEnv>()
     checkedBody(markAdlInErrorSchema, ACTION.markInError),
     zValidator('json', markAdlInErrorSchema),
     async (c) => {
-      const personId = await c.var.handles.resolve('person', c.req.param('handle') ?? '');
-      const row = personId ? await findPerson(c.env.DB, personId, c.var.organizationScope) : null;
-      if (!row) return refuse(c, ACTION.markInError, { ...PERSON_NOT_FOUND, target: personId });
+      const person = await personOf(c);
+      if ('refusal' in person) return refuse(c, ACTION.markInError, person.refusal);
+      const { row } = person;
       // Its memberships could only end, and a reversal begins none again: it is reversed first (#22).
       if (row.registrationStatus === 'registered_in_error') {
         return refuse(c, ACTION.markInError, { ...REGISTERED_IN_ERROR, target: row.personId });
@@ -181,6 +175,7 @@ export const adlRoutes = new Hono<AppEnv>()
         refusals: [
           DECEASED_MEANWHILE,
           NOT_ACTIVE_MEANWHILE,
+          DISPOSITION_STARTED_MEANWHILE,
           {
             matches: /UNIQUE constraint failed: registry_adl_assessment_error\./,
             ...ALREADY_IN_ERROR,

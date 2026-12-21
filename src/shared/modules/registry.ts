@@ -226,5 +226,18 @@ export const MEMBERSHIP_REQUEST_DECIDED = {
   schemaVersion: 1,
 };
 
+/** Where the registry serves Data Disposition (#25). */
+export const REGISTRY_DISPOSITIONS_PATH = '/dispositions';
+
+/**
+ * The Domain Event written when a Person's Data Disposition is approved, which starts it (#25;
+ * ADR-0011): the Person ID as the aggregate, version 1, for a Person is disposed of once, and
+ * nothing else (BEH-063). The Lifecycle Coordinator follows it with a command to every Module.
+ */
+export const DATA_DISPOSITION_STARTED = {
+  eventType: 'registry.data-disposition-started',
+  schemaVersion: 1,
+};
+
 /** The Unassigned queue's own page, where a hazard Module's list leads to have a unit assigned (#30). */
 export const UNASSIGNED_QUEUE_PATH = '/district-work?tab=unassigned';

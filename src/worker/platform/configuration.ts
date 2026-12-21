@@ -46,8 +46,9 @@ export interface PlatformConfiguration {
   /** What the mock air-quality provider plays (#41): current readings, unless a local run says otherwise. */
   airQualityMockScript: MockScript;
   /**
-   * Whether criteria versions marked synthetic may be in force (#43): off unless a local run
-   * or staging turns them on, and never in production (OI-26, in the manner of BEH-038).
+   * Whether criteria versions (#43) and retention policies (#25) marked synthetic may be in
+   * force: off unless a local run or staging turns them on, and never in production (OI-26, in
+   * the manner of BEH-038).
    */
   syntheticCriteria: boolean;
 }

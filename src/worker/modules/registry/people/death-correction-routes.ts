@@ -35,6 +35,7 @@ import { checklistView } from './death-correction-view';
 import {
   activePersonOf,
   DECEASED_MEANWHILE,
+  DISPOSITION_STARTED_MEANWHILE,
   NOT_ACTIVE_MEANWHILE,
   personOf,
   recordedBy,
@@ -96,7 +97,12 @@ async function restoreItem(
     events: [c.var.outbox.event({ payload: {}, ...restoration.event, aggregateId: personId })],
     audit: c.var.audit,
     entry: { ...audited, outcome: 'granted', targetReference: personId },
-    refusals: [DECEASED_MEANWHILE, NOT_ACTIVE_MEANWHILE, SETTLED_MEANWHILE],
+    refusals: [
+      DECEASED_MEANWHILE,
+      NOT_ACTIVE_MEANWHILE,
+      SETTLED_MEANWHILE,
+      DISPOSITION_STARTED_MEANWHILE,
+    ],
   });
   return c.json({ restored: true as const }, 201);
 }
@@ -169,7 +175,7 @@ export const deathCorrectionRoutes = new Hono<AppEnv>()
         ],
         audit: c.var.audit,
         entry: { ...ACTION.correct, outcome: 'granted', targetReference: personId, reason },
-        refusals: [VITAL_STATUS_CHANGED],
+        refusals: [VITAL_STATUS_CHANGED, DISPOSITION_STARTED_MEANWHILE],
       });
       const checklist =
         mistaken.status === 'deceased'

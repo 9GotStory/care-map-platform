@@ -140,16 +140,21 @@ export const recordRoutes = (criteria: DeclaredCriteria) =>
           referralPending: checked.referral !== undefined,
         },
       ]);
+      const guard = await reader.registry.newReferences(reader.context, { personIds: [target] });
       await commitChange(c.env.DB, {
-        changes: followUpStatements(
-          c.env.DB,
-          { recordId, episodeId: episode.episodeId, personId: target },
-          checked,
-          entered,
-        ),
+        changes: [
+          ...guard.changes,
+          ...followUpStatements(
+            c.env.DB,
+            { recordId, episodeId: episode.episodeId, personId: target },
+            checked,
+            entered,
+          ),
+        ],
         audit: c.var.audit,
         entry: { ...RECORD, outcome: 'granted', targetReference: target },
         refusals: [
+          ...guard.refusals,
           // Two saves of one follow-up at once: the second finds the first already written.
           {
             matches: /UNIQUE constraint failed: pm25_monitoring_record\.record_id/,

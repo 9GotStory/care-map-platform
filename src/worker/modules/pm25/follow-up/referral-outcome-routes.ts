@@ -7,6 +7,7 @@ import { requirePermission } from '../../../platform/authorization/require-permi
 import type { AppEnv } from '../../../platform/http/app-env';
 import { checkedBody, refuse, type Refusal } from '../../../platform/http/refusal';
 import { commitChange } from '../../../platform/transactions';
+import { registryContractOf } from '../../registry/public-contract';
 import { MONITORING_ACTIONS, PM25_PERMISSIONS } from '../permissions';
 import { allDeclared, listsInForce } from './declared-follow-up-options';
 import { followUpInReach, HISTORY_FIELDS } from './follow-up-in-reach';
@@ -70,8 +71,12 @@ export const referralOutcomeRoutes = new Hono<AppEnv>().post(
     if (typeof effectiveAt !== 'number') {
       return refuse(c, RECORD_OUTCOME, { ...effectiveAt.refusal, target });
     }
+    const guard = await registryContractOf(c).newReferences(c.var.authorization, {
+      personIds: [target],
+    });
     await commitChange(c.env.DB, {
       changes: [
+        ...guard.changes,
         referralOutcomeStatement(c.env.DB, followUp.recordId, {
           outcome: body.outcome,
           listsVersion: lists.version,
@@ -85,6 +90,7 @@ export const referralOutcomeRoutes = new Hono<AppEnv>().post(
       // The outcome stays in the Module: it says something of the Person's health.
       entry: { ...RECORD_OUTCOME, outcome: 'granted', targetReference: target },
       refusals: [
+        ...guard.refusals,
         // Two at once: the second finds the first already written.
         {
           matches: /UNIQUE constraint failed: pm25_referral_outcome\.record_id/,

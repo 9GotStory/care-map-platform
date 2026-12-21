@@ -6,6 +6,8 @@ import type { LifecycleCommandType, LifecycleProgress, LifecycleProgressState } 
  * whose event raised it. This is the platform's port to it: no Module reads the outbox.
  */
 
+export { carriedOutByAll } from '../outbox/delivery-repository';
+
 function progressState({ state, outcome }: CommandDelivery): LifecycleProgressState {
   if (state === 'failed') return 'failed';
   if (state !== 'delivered') return 'waiting';

@@ -104,6 +104,7 @@ const CALLS: Record<
     batched: (contract) => contract.careNetworkContact,
   },
   'open-items': { field: 'identity', batched: (contract) => contract.openDataQualityItems },
+  'new-references': { field: 'identity' },
   'standing-dwellings': { field: 'residence' },
   'raise-items': { field: 'identity' },
   'raise-duplicates': { field: 'identity' },
@@ -179,6 +180,7 @@ async function callWith(c: Context<AppEnv>, context: AuthorizationContext) {
   if (call === 'subdistrict-names') return contract.subdistrictNames(context);
   if (call === 'standing-dwellings')
     return contract.standingDwellings(context, { dwellingIds: [] });
+  if (call === 'new-references') return contract.newReferences(context, { personIds: [] });
   if (call === 'raise-items') return contract.raiseDataQualityItems(context, []);
   if (call === 'raise-duplicates') return contract.raisePossibleDuplicates(context, []);
   if (call === 'register-in-emergency') return contract.registerInEmergency(context, SOMEONE_FOUND);

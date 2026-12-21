@@ -9,7 +9,7 @@ import { createScheduledHandler } from './scheduled';
 import { seedAccount } from './test/accounts';
 import { exampleModule } from './test/example-module';
 import { recordEnrollment, recordEvacuationLocation } from './test/flood';
-import { recordStatus, registeringAnyway } from './test/registry';
+import { recordStatus, registeringAnyway, startDisposition } from './test/registry';
 
 /**
  * Evacuation Status (#29; Spec #2 stories 39–52), through the Worker HTTP API against
@@ -767,6 +767,26 @@ describe('a status is saved whole or not at all (BEH-047, BEH-048; Spec #2 story
     expect(await codeOf(response)).toBe('AUDIT_UNAVAILABLE');
     expect(await statusOf(fullName)).toMatchObject({ status: 'not_contacted', version: 0 });
     expect(await delivered()).toEqual([]);
+  });
+});
+
+describe('a Person whose Data Disposition has started (BEH-016)', () => {
+  it('gets no new status, and the list keeps the one there was', async () => {
+    const fullName = 'นางสมมติ กำลังกำจัดข้อมูล';
+    await register(fullName);
+    expect((await record(fullName, { status: 'awaiting' })).status).toBe(201);
+    const { handle } = await rowOf(fullName);
+    await startDisposition(env.DB, fullName);
+
+    const response = await send(`${EVENTS}/${eventId}/evacuation-status`, UNIT_A, {
+      person: handle,
+      seenVersion: 1,
+      status: 'awaiting',
+    });
+
+    expect(response.status).toBe(409);
+    expect(await codeOf(response)).toBe('DISPOSITION_STARTED');
+    expect((await statusOf(fullName)).version).toBe(1);
   });
 });
 

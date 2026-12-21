@@ -20,6 +20,7 @@ import { createdDwellingStatements, dwellingNamedIn, settleDwelling } from './dw
 import { membershipEvents } from './membership-events';
 import {
   DECEASED_MEANWHILE,
+  DISPOSITION_STARTED_MEANWHILE,
   livingPersonOf,
   REGISTERED_IN_ERROR,
   registryAction,
@@ -279,7 +280,11 @@ export const returnToActiveRoutes = new Hono<AppEnv>().post(
       events: [change.event, ...begun.flatMap(({ events }) => events)],
       audit: c.var.audit,
       entry: { ...RETURN, outcome: 'granted', targetReference: personId, reason: change.reason },
-      refusals: [REGISTRATION_STATUS_CHANGED_MEANWHILE, DECEASED_MEANWHILE],
+      refusals: [
+        REGISTRATION_STATUS_CHANGED_MEANWHILE,
+        DECEASED_MEANWHILE,
+        DISPOSITION_STARTED_MEANWHILE,
+      ],
     });
     return c.json({ returned: true as const }, 201);
   },

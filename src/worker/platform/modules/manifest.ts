@@ -1,5 +1,6 @@
 import type { DataQualityItemType } from '@shared/schemas/data-quality';
 import type { Hono } from 'hono';
+import type { Condition } from '../condition';
 import type { ModulePermissions } from '../authorization/authorization';
 import type { AppEnv } from '../http/app-env';
 import type { LifecycleCause, LifecycleHandler } from '../lifecycle/lifecycle';
@@ -53,6 +54,11 @@ export interface BackendModuleManifest {
   lifecycleHandlers: readonly LifecycleHandler[];
   /** Its Domain Events that put every Module concerned under a Lifecycle Command (ADR-0013). */
   lifecycleCauses?: readonly LifecycleCause[];
+  /**
+   * Whether it holds any record about a Person, over its own tables: how the platform verifies
+   * that it disposed of them (#25). A Module that declares Person data must state it (DEC-008).
+   */
+  recordsAbout?: (personId: string) => Condition;
   /** The Data Quality Review item types it raises, each with its version (ADR-0015, #55). */
   dataQualityItemTypes?: readonly DataQualityItemType[];
   /** Run by the scheduler port, and only while the Module is Activated (BEH-008). */

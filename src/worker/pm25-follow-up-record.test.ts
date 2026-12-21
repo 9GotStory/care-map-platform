@@ -9,7 +9,7 @@ import { registryModule } from './modules/registry/manifest';
 import { createScheduledHandler } from './scheduled';
 import { seedAccount } from './test/accounts';
 import { clearPm25, closeEpisodes } from './test/pm25';
-import { registeringAnyway } from './test/registry';
+import { registeringAnyway, startDisposition } from './test/registry';
 
 /**
  * Recording a follow-up within a PM2.5 Episode (#47; Spec #3 stories 40 and 44–55), through
@@ -327,6 +327,19 @@ describe('only within a confirmed, open episode (Spec #3, Recording only within 
     expect(await codeOf(byUnit)).toBe('EPISODE_NOT_FOUND');
     expect(byCoordinator.status).toBe(409);
     expect(await codeOf(byCoordinator)).toBe('EPISODE_NOT_OPEN');
+  });
+
+  it('is refused for a Person whose Data Disposition has started (BEH-016)', async () => {
+    const fullName = 'นางสมมติ กำลังกำจัดข้อมูล';
+    const person = await monitored(fullName);
+    const episodeId = await confirmed();
+    await startDisposition(env.DB, fullName);
+
+    const response = await careMap().followUp(episodeId, UNIT_A, reached(person));
+
+    expect(response.status).toBe(409);
+    expect(await codeOf(response)).toBe('DISPOSITION_STARTED');
+    expect(await historyOf(person)).toEqual([]);
   });
 
   it('is refused once the episode is closed', async () => {
@@ -813,6 +826,18 @@ describe("a referral's outcome (Spec #3 story 49)", () => {
     });
   });
 
+  it('is refused once the Data Disposition of the Person started (BEH-016)', async () => {
+    const fullName = 'นางสมมติ กำจัดก่อนได้ผล';
+    const { person, referral } = await referred(fullName);
+    await startDisposition(env.DB, fullName);
+
+    const response = await outcome(UNIT_A, { referral, outcome: 'attended' });
+
+    expect(response.status).toBe(409);
+    expect(await codeOf(response)).toBe('DISPOSITION_STARTED');
+    expect((await historyOf(person))[0]?.referral).toMatchObject({ outcome: null });
+  });
+
   it('is recorded once, from the declared list, never in the future', async () => {
     const { referral } = await referred('นางสมมติ ผลครั้งเดียว');
 
@@ -933,6 +958,23 @@ describe('putting a mistaken follow-up right (Spec #3 story 52)', () => {
     });
     const after = await careMap().list(episodeId, UNIT_A);
     expect(after.people[0]?.followUp).toMatchObject({ state: 'referral_pending' });
+  });
+
+  it('is refused once the Data Disposition of the Person started (BEH-016)', async () => {
+    const fullName = 'นางสมมติ กำจัดก่อนแก้';
+    const { person, record } = await mistaken(fullName);
+    await startDisposition(env.DB, fullName);
+
+    const response = await correct(UNIT_A, {
+      record,
+      reason: 'กดผิด',
+      ...reached(person),
+      person: undefined,
+    });
+
+    expect(response.status).toBe(409);
+    expect(await codeOf(response)).toBe('DISPOSITION_STARTED');
+    expect(await historyOf(person)).toHaveLength(1);
   });
 
   it('needs a reason, and corrects only what stands now, within the open episode', async () => {

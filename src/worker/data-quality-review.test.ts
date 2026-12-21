@@ -14,7 +14,13 @@ import { createScheduledHandler } from './scheduled';
 import { moveToServiceUnit, seedAccount } from './test/accounts';
 import { exampleModule } from './test/example-module';
 import { activateModule } from './test/modules';
-import { mergeAway, recordedIdOf, recordStatus, registeringAnyway } from './test/registry';
+import {
+  mergeAway,
+  recordedIdOf,
+  recordStatus,
+  registeringAnyway,
+  startDisposition,
+} from './test/registry';
 
 /**
  * Work Items and Data Quality Review (#55; Spec #4 stories 5–16, 18–22, 41–46, 51),
@@ -1520,5 +1526,30 @@ describe('the queue comes a page at a time, and only while the role is held (Spe
     });
     expect(await codeOf(response)).toEqual({ status: 403, code: 'FORBIDDEN' });
     expect(await openCountOf('นางสมมติ ถอนสิทธิ์ตัดสิน')).toBe(1);
+  });
+});
+
+// Last, for the item it leaves open is of a type no Module here declares.
+describe('an item about a Person whose data is being disposed of (#25)', () => {
+  it('is refused once the Data Disposition of the Person it is about started (BEH-016)', async () => {
+    const fullName = 'นางสมมติ กำลังกำจัดข้อมูล';
+    await register(fullName, { location: { state: 'unverified', ...IN_WEST } });
+    // Test arrangement only: an item a Module raised about the Person.
+    await env.DB.prepare(
+      `INSERT INTO registry_work_item (item_id, queue, item_type, item_type_version,
+         owner_module_id, subject_kind, subject_id, origin, evidence, values_key, opened_at, opened_by)
+       VALUES ('item-t25', 'data_quality_review', 'test', 1, 'test', 'person', ?,
+         'automatic_check', '[]', 'test', ?, 'test')`,
+    )
+      .bind(await recordedIdOf(env.DB, 'person', fullName), new Date(NOW).toISOString())
+      .run();
+    const { handle } = await itemOf(fullName);
+    await startDisposition(env.DB, fullName);
+
+    expect(await codeOf(await confirm(handle))).toEqual({
+      status: 409,
+      code: 'DISPOSITION_STARTED',
+    });
+    expect((await itemOf(fullName)).state).toBe('open');
   });
 });

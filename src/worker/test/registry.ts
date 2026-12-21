@@ -270,3 +270,186 @@ export async function withUnknownAssessment(db: D1Database, fullName: string): P
     .bind(crypto.randomUUID(), fullName)
     .run();
 }
+
+/**
+ * Gives an Active Person, just registered, a row in every registry table that can hold one
+ * about them, so that whatever must reach them all is seen to (#25). Test arrangement only:
+ * some of these have no command yet. Synthetic Data only (ADR-0018).
+ */
+export async function mentionEverywhere(
+  db: D1Database,
+  personId: string,
+  others: { personId: string; serviceUnitId: string; receivingServiceUnitId: string },
+): Promise<void> {
+  const at = '2026-11-02T00:00:00.000Z';
+  const id = (what: string) => `${what}-${personId}`;
+  const insert = (table: string, row: Record<string, string | number>) =>
+    db
+      .prepare(
+        `INSERT INTO ${table} (${Object.keys(row).join(', ')})
+         VALUES (${Object.keys(row)
+           .map(() => '?')
+           .join(', ')})`,
+      )
+      .bind(...Object.values(row));
+  const recorded = { recorded_at: at, recorded_by: 'test' };
+  const since = { effective_from: at, ...recorded };
+  const evidence = (...personIds: string[]) =>
+    JSON.stringify(personIds.map((one) => ({ reference: { personId: one }, sourceRecord: null })));
+  const item = (itemId: string, subject: string, mayBe: string) =>
+    insert('registry_work_item', {
+      item_id: itemId,
+      queue: 'possible_duplicate',
+      item_type: 'test',
+      item_type_version: 1,
+      owner_module_id: 'registry',
+      subject_kind: 'person',
+      subject_id: subject,
+      origin: 'automatic_check',
+      evidence: evidence(mayBe, subject),
+      values_key: itemId,
+      opened_at: at,
+      opened_by: 'test',
+    });
+  const decided = (itemId: string) =>
+    insert('registry_work_item_resolution', {
+      item_id: itemId,
+      outcome: 'confirmed',
+      reason: 'ข้อมูลสมมติ',
+      values_key: itemId,
+      decided_at: at,
+      decided_by: 'test',
+    });
+  const assessment = await db
+    .prepare('SELECT assessment_id FROM registry_adl_assessment WHERE person_id = ?')
+    .bind(personId)
+    .first<string>('assessment_id');
+  const assessmentId = assessment ?? '';
+  const [firstId = '', secondId = ''] = [personId, others.personId].sort();
+  const reason = { module_id: 'test', event_reference: 'EVENT-SYN' };
+  await db.batch([
+    insert('registry_recorded_age_version', {
+      person_id: personId,
+      version: 1,
+      age_years: 80,
+      as_of: '2026-11-02',
+      age_source: 'test',
+      ...recorded,
+    }),
+    insert('registry_supporting_care_unit', {
+      entry_id: id('support'),
+      person_id: personId,
+      service_unit_id: others.serviceUnitId,
+      ...since,
+    }),
+    insert('registry_supporting_care_unit_end', { entry_id: id('support'), ...since }),
+    insert('registry_transfer_request', {
+      request_id: id('transfer'),
+      person_id: personId,
+      sequence: 1,
+      current_service_unit_id: others.serviceUnitId,
+      receiving_service_unit_id: others.receivingServiceUnitId,
+      requesting_service_unit_id: others.serviceUnitId,
+      reason: 'ข้อมูลสมมติ',
+      requested_at: at,
+      requested_by: 'test',
+    }),
+    insert('registry_care_network_member', {
+      member_id: id('member'),
+      person_id: personId,
+      kind: 'caregiver',
+      role: 'child',
+      linked_person_id: others.personId,
+      ...since,
+    }),
+    insert('registry_care_network_member_end', { member_id: id('member'), ...since }),
+    insert('registry_primary_caregiver_version', {
+      person_id: personId,
+      version: 1,
+      member_id: id('member'),
+      ...since,
+    }),
+    insert('registry_contact_number', {
+      number_id: id('number'),
+      person_id: personId,
+      member_id: id('member'),
+      number: '0812345629',
+      ...since,
+    }),
+    insert('registry_contact_number_end', { number_id: id('number'), ...since }),
+    insert('registry_none_fact_version', {
+      person_id: personId,
+      subject: 'device',
+      version: 1,
+      state: 'none',
+      ...since,
+    }),
+    insert('registry_device_dependency', {
+      entry_id: id('device'),
+      person_id: personId,
+      device: 'air_mattress',
+      ...since,
+    }),
+    insert('registry_device_dependency_end', { entry_id: id('device'), ...since }),
+    insert('registry_membership_request', {
+      request_id: id('request'),
+      person_id: personId,
+      vulnerability_group: 'bed_bound',
+      module_id: 'test',
+      outcome: 'granted',
+      assessment_id: assessmentId,
+      requested_at: at,
+      requested_by: 'test',
+    }),
+    insert('registry_adl_assessment_error', {
+      assessment_id: assessmentId,
+      reason: 'ข้อมูลสมมติ',
+      ...recorded,
+    }),
+    insert('registry_residence_end', { person_id: personId, version: 1, ...since }),
+    insert('registry_temporary_reason', { person_id: personId, ...reason, ...since }),
+    insert('registry_temporary_reason_end', {
+      person_id: personId,
+      ...reason,
+      reason: 'ข้อมูลสมมติ',
+      ...since,
+    }),
+    // One about them, and one about someone else who may be them.
+    item(id('about'), personId, others.personId),
+    decided(id('about')),
+    item(id('maybe'), others.personId, personId),
+    decided(id('maybe')),
+    insert('registry_not_same_mark', {
+      subject_kind: 'person',
+      first_id: firstId,
+      second_id: secondId,
+      reason: 'ข้อมูลสมมติ',
+      decided_at: at,
+      decided_by: 'test',
+    }),
+  ]);
+}
+
+/**
+ * Starts a Person's Data Disposition, as its review and approval would, whether or not they are
+ * due (#25). Test arrangement only, for what every Module must then refuse.
+ */
+export async function startDisposition(db: D1Database, fullName: string): Promise<void> {
+  const personId = await recordedIdOf(db, 'person', fullName);
+  const at = '2026-12-01T00:00:00.000Z';
+  await db.batch([
+    db
+      .prepare(
+        `INSERT INTO registry_disposition_review (disposition_id, person_id, policy_id,
+           policy_version, method, due_on, held, reviewed_at, reviewed_by)
+         VALUES (?, ?, 'test', 'test', 'permanent_deletion', '2026-12-01', '[]', ?, 'reviewer')`,
+      )
+      .bind(`disposition-${personId}`, personId, at),
+    db
+      .prepare(
+        `INSERT INTO registry_disposition_approval (disposition_id, person_id, approved_at,
+           approved_by) VALUES (?, ?, ?, 'approver')`,
+      )
+      .bind(`disposition-${personId}`, personId, at),
+  ]);
+}

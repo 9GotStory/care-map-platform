@@ -1,6 +1,8 @@
 import { Hono } from 'hono';
 import {
+  DATA_DISPOSITION_STARTED,
   DEATH_CONFIRMED,
+  REGISTRY_DISPOSITIONS_PATH,
   REGISTRY_DWELLINGS_PATH,
   REGISTRY_MASTER_DATA_PATH,
   REGISTRY_MODULE,
@@ -12,6 +14,12 @@ import { VILLAGE_LOCATION_MISMATCH } from '@shared/schemas/data-quality';
 import type { AppEnv } from '../../platform/http/app-env';
 import type { BackendModuleManifest } from '../../platform/modules/manifest';
 import { registryContract } from './contract/registry-contract';
+import { dispositionRoutes } from './disposition/disposition-routes';
+import { dispositionStands, finishDispositions } from './disposition/finish-dispositions';
+import {
+  DECLARED_RETENTION_POLICIES,
+  type DataRetentionPolicy,
+} from './disposition/retention-policy';
 import { masterDataRoutes } from './master-data/master-data-routes';
 import { dwellingRoutes } from './people/dwelling-routes';
 import { personRoutes } from './people/person-routes';
@@ -24,9 +32,12 @@ import { workQueueRoutes } from './work-queues/work-queue-routes';
 /**
  * The Vulnerable Person Registry as the Core Module. It is subject to the same
  * activation as any other Module and starts Not Activated. Its tables, routes
- * and contracts arrive with its tickets: master data first (#9), then #12 onwards.
+ * and contracts arrive with its tickets: master data first (#9), then #12 onwards. It disposes
+ * of a Person's data under the retention policies it is given (#25).
  */
-export const registryModule: BackendModuleManifest = {
+export const createRegistryModule = (
+  retentionPolicies: readonly DataRetentionPolicy[] = DECLARED_RETENTION_POLICIES,
+): BackendModuleManifest => ({
   ...REGISTRY_MODULE,
   dependencies: [],
   publicContracts: [{ contractId: REGISTRY_CONTRACT, provide: registryContract }],
@@ -74,6 +85,9 @@ export const registryModule: BackendModuleManifest = {
       'registry_temporary_reason',
       'registry_temporary_reason_end',
       'registry_membership_request',
+      'registry_disposition_review',
+      'registry_disposition_approval',
+      'registry_disposition_record',
     ],
   },
   routes: new Hono<AppEnv>()
@@ -81,7 +95,8 @@ export const registryModule: BackendModuleManifest = {
     .route(REGISTRY_PEOPLE_PATH, personRoutes)
     .route(REGISTRY_REGISTRATION_OPTIONS_PATH, registrationOptionsRoutes)
     .route(REGISTRY_DWELLINGS_PATH, dwellingRoutes)
-    .route(REGISTRY_WORK_QUEUES_PATH, workQueueRoutes),
+    .route(REGISTRY_WORK_QUEUES_PATH, workQueueRoutes)
+    .route(REGISTRY_DISPOSITIONS_PATH, dispositionRoutes(retentionPolicies)),
   permissions: REGISTRY_PERMISSIONS,
   eventSubscriptions: [],
   // The registry ends its own facts with the death itself; every other Module is told to (#21).
@@ -92,9 +107,14 @@ export const registryModule: BackendModuleManifest = {
       command: 'end-active-enrollments',
       stillStands: ({ aggregateId }, { db }) => deathStands(db, aggregateId),
     },
+    {
+      eventType: DATA_DISPOSITION_STARTED.eventType,
+      command: 'data-disposition',
+      stillStands: ({ aggregateId }, { db }) => dispositionStands(db, aggregateId),
+    },
   ],
   dataQualityItemTypes: [VILLAGE_LOCATION_MISMATCH],
-  scheduledJobs: [],
+  scheduledJobs: [{ jobId: 'finish-dispositions', obligation: true, run: finishDispositions }],
   processingDeclaration: {
     // A draft until the Purpose and Legal Basis Review (OI-08, OI-09); Synthetic Data only.
     version: 'registry-draft-3',
@@ -106,4 +126,6 @@ export const registryModule: BackendModuleManifest = {
     recipients: ['โมดูลน้ำท่วม', 'โมดูลฝุ่น PM2.5'],
     retention: { pending: 'OI-12' },
   },
-};
+});
+
+export const registryModule = createRegistryModule();

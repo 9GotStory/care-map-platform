@@ -82,7 +82,7 @@ async function save(
   }
   const found = await personOnOpenList(c, audited, { eventId, person, closed: EVENT_CLOSED });
   if (found instanceof Response) return found;
-  const { personId, responsibleUnit } = found;
+  const { personId, responsibleUnit, reader } = found;
   const history = await overrideRecordsOf(c.env.DB, eventId, [personId]);
   if (change.kind === 'withdrawal' && history.at(-1)?.kind !== 'override') {
     return refuse(c, audited, { ...NO_OVERRIDE, target: personId });
@@ -98,13 +98,15 @@ async function save(
     enteredBy: c.var.account.userId,
     serviceUnitId: recordingUnit(c.var.account, responsibleUnit),
   };
+  const guard = await reader.registry.newReferences(reader.context, { personIds: [personId] });
   try {
     await commitChange(c.env.DB, {
-      changes: [overrideStatement(c.env.DB, eventId, record)],
+      changes: [...guard.changes, overrideStatement(c.env.DB, eventId, record)],
       audit: c.var.audit,
       // References only: never the level or the reason (BEH-050).
       entry: { ...audited, outcome: 'granted', targetReference: personId },
       refusals: [
+        ...guard.refusals,
         { matches: /UNIQUE constraint failed: flood_priority_override\./, ...OVERRIDE_CHANGED },
         { matches: /a closed Flood Event is read-only/, ...EVENT_CLOSED },
       ],

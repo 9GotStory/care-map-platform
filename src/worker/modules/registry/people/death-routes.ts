@@ -18,6 +18,7 @@ import { factsInEffect, factsSeen } from './facts-in-effect';
 import { factsView } from './facts-view';
 import { membershipEvents } from './membership-events';
 import {
+  DISPOSITION_STARTED_MEANWHILE,
   effectiveDateOf,
   FUTURE_DATE,
   livingPersonOf,
@@ -97,7 +98,7 @@ export const deathRoutes = new Hono<AppEnv>()
         ],
         audit: c.var.audit,
         entry: { ...ACTION.report, outcome: 'granted', targetReference: personId },
-        refusals: [VITAL_STATUS_CHANGED],
+        refusals: [VITAL_STATUS_CHANGED, DISPOSITION_STARTED_MEANWHILE],
       });
       return c.json({ reported: true as const }, 201);
     },
@@ -203,7 +204,7 @@ export const deathRoutes = new Hono<AppEnv>()
         ],
         audit: c.var.audit,
         entry: { ...ACTION.confirm, outcome: 'granted', targetReference: personId },
-        refusals: [VITAL_STATUS_CHANGED, FACTS_CHANGED],
+        refusals: [VITAL_STATUS_CHANGED, FACTS_CHANGED, DISPOSITION_STARTED_MEANWHILE],
       });
       return c.json({ confirmed: true as const }, 201);
     },

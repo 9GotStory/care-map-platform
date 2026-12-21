@@ -30,7 +30,13 @@ import {
 } from './facts-in-effect';
 import { membershipEvents } from './membership-events';
 import { movedOutChecklist } from './moved-out-view';
-import { activePersonOf, livingPersonOf, recordedBy, registryAction } from './person-operation';
+import {
+  activePersonOf,
+  DISPOSITION_STARTED_MEANWHILE,
+  livingPersonOf,
+  recordedBy,
+  registryAction,
+} from './person-operation';
 import { statusChangeOf } from './registration-status-change';
 import {
   REGISTRATION_STATUS_CHANGED_MEANWHILE,
@@ -111,7 +117,7 @@ async function endItem(
     events: ended.events,
     audit: c.var.audit,
     entry: { ...audited, outcome: 'granted', targetReference: personId },
-    refusals: [ENDED_MEANWHILE],
+    refusals: [ENDED_MEANWHILE, DISPOSITION_STARTED_MEANWHILE],
   });
   return c.json({ ended: true as const }, 201);
 }
