@@ -94,6 +94,7 @@ const ELIGIBLE = {
   eligibility: { state: 'eligible', reasons: [CYLINDER] },
   enrolling: { open: true },
   enrollment: null,
+  followUps: [],
   earlier: [],
 };
 const ENROLLMENT = {

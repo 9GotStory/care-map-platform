@@ -64,12 +64,12 @@ export interface NotBefore {
   what: string;
 }
 
-const NOT_CHOSEN = 'ยังไม่ได้เลือก';
+export const NOT_CHOSEN = 'ยังไม่ได้เลือก';
 
 /** The Effective Time as typed, never after now nor before it may be; the server decides again. */
-function effectiveOf(
-  { at, timed }: FollowUpDraft,
-  notBefore: NotBefore,
+export function effectiveOf(
+  { at, timed }: Pick<FollowUpDraft, 'at' | 'timed'>,
+  notBefore: NotBefore | undefined,
   now: number,
 ): { effectiveAt?: string } | { problems: FollowUpProblems } {
   if (!timed) return {};
@@ -79,6 +79,8 @@ function effectiveOf(
       problems: Object.fromEntries(moment.problems.map(({ part, message }) => [part, message])),
     };
   }
+  // Where the earliest is not known here, the server says.
+  if (notBefore === undefined) return { effectiveAt: moment.instant };
   const [on, start] = [Date.parse(moment.instant), Date.parse(notBefore.instant)];
   if (on >= start) return { effectiveAt: moment.instant };
   const part = thaiCalendarDateAt(on) < thaiCalendarDateAt(start) ? 'on' : 'time';
@@ -137,7 +139,7 @@ export function followUpOf(
     screening,
     notBefore,
     now,
-  }: { screening: ScreeningInForce | null; notBefore: NotBefore; now: number },
+  }: { screening: ScreeningInForce | null; notBefore?: NotBefore; now: number },
 ): { values: FollowUpValues } | { problems: FollowUpProblems } {
   const problems: FollowUpProblems = {};
   if (draft.channel === '') problems.channel = NOT_CHOSEN;
