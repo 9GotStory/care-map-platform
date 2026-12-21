@@ -50,7 +50,7 @@ export function EventMap({
       selected={selected && place && { who: selected.personKey, placeKey: place.placeKey, name }}
     >
       {unplaced.dwellings > 0 && (
-        <div className="border-t border-line px-3.5 py-2.5 text-sm text-pretty text-mute tabular-nums">
+        <div className="border-t border-line px-3.5 py-2.5 text-sm text-pretty text-dq tabular-nums">
           <p>
             <NotRecorded>{countFormat.format(unplaced.dwellings)} หลังไม่มีพิกัด</NotRecorded>
             {unplaced.orderNumbers.length > 0 && ` (ลำดับ ${runsOf(unplaced.orderNumbers)})`}

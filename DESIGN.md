@@ -406,7 +406,7 @@ The system is flat. Depth is tonal: Booklet Paper ground, Card White panels, Hea
 
 ### Shadow Vocabulary
 - **Sheet lift** (`box-shadow: 0 -8px 28px rgba(28,38,34,.18)`): the phone bottom sheet only, the single element that sits above the page.
-- **Selection ring** (`box-shadow: 0 0 0 2px #fff, 0 0 0 4px #1e4f86`): the selected order pin in the list.
+- **Selection ring** (`box-shadow: 0 0 0 2px #fff, 0 0 0 4px #1e4f86`): the selected order pin in the list, and the pin or group that holds the selected person on the map (The One Selection Mark Rule).
 - **Evacuated inner rule** (`box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 3px rgba(31,90,70,.4)`): the second ring inside the evacuated stamp.
 - **Live halo** (`box-shadow: 0 0 0 3px rgba(30,79,134,.2)`): the dot that marks the open event in the strip.
 

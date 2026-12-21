@@ -17,6 +17,7 @@ import {
   UNIT,
   type Answer,
 } from '@/test/flood-list';
+import { SELECTED_NAME } from '@/features/map/placement';
 
 /**
  * The map beside a Flood Event's list (#32; Spec #2 stories 60–66), with the API faked at the
@@ -232,6 +233,23 @@ describe('one selection, in the list and on the map (story 61; The One Selection
 
     const row = await rowOf(RECORDED.fullName);
     expect(within(row).queryByRole('button', { name: /^ดูบนแผนที่/ })).toBeNull();
+  });
+
+  it('draws the order pin of whoever has no coordinates dotted, unlike any pin on the map', async () => {
+    serve(
+      UNIT,
+      answerWith({
+        priorityCriteria: SYNTHETIC,
+        people: [FIRST, { ...SECOND, location: { state: 'none' } }],
+        map: { places: [SHARED], unplaced: { dwellings: 1, orderNumbers: [2] } },
+      }),
+    );
+    renderAt();
+
+    const orderPin = async (name: string) =>
+      within(await rowOf(name)).getByText('ลำดับ', { exact: false }).parentElement;
+    expect(await orderPin(BARE.fullName)).toHaveClass('border-dotted');
+    expect(await orderPin(RECORDED.fullName)).not.toHaveClass('border-dotted');
   });
 });
 
@@ -482,6 +500,86 @@ describe('never losing track of whoever is chosen (story 61)', () => {
 
     expect(await screen.findByText('หน้านี้ไม่มีรายชื่อแล้ว')).toBeVisible();
     expect(await within(await theMap()).findByText('แผนที่ · 1 จาก 1 หลัง')).toBeVisible();
+  });
+});
+
+describe('the selection while the list is read again (code review, 2026-12-22)', () => {
+  it('keeps them marked, and the map where it was, while the list turns to another page', async () => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    serve(UNIT, async (url) => {
+      if (url.searchParams.get('page') === '2') await held;
+      return bothPages(url);
+    });
+    renderAt();
+
+    await userEvent.click(await pin(/^ลำดับ 1 /));
+    const where = placeOf(await pin(/^ลำดับ 1 /));
+    await userEvent.click(await screen.findByRole('button', { name: 'หน้าถัดไป' }));
+
+    expect(await pin(/^ลำดับ 1 /)).toHaveAttribute('aria-pressed', 'true');
+    expect(placeOf(await pin(/^ลำดับ 1 /))).toEqual(where);
+    expect(await pin(/ในรายชื่อ$/)).toBeInTheDocument();
+    release();
+    await rowOf(FAR_PERSON.fullName);
+    expect(await pin(/^ลำดับ 1 /)).toHaveAttribute('aria-pressed', 'true');
+    expect(placeOf(await pin(/^ลำดับ 1 /))).toEqual(where);
+  });
+
+  it('stays on the list when the map is already beside it', async () => {
+    serve(UNIT, bothPages);
+    renderAt();
+
+    // The test DOM lays nothing out: here the map is shown, as it is beside the list.
+    vi.spyOn(await theMap(), 'getClientRects').mockReturnValue([
+      new DOMRect(0, 0, 288, 400),
+    ] as unknown as DOMRectList);
+    const button = within(await rowOf(RECORDED.fullName)).getByRole('button', {
+      name: /^ดูบนแผนที่/,
+    });
+    await userEvent.click(button);
+
+    expect(screen.getByRole('button', { name: 'รายการ' })).toHaveAttribute('aria-pressed', 'true');
+    expect(button).toHaveFocus();
+  });
+
+  it('never draws a neighbour under the chosen name, however far out the map goes', async () => {
+    const at = (personKey: string, orderNumber: number, latitude: number) => ({
+      placeKey: `p-${orderNumber}`,
+      latitude,
+      longitude: 0.0625,
+      people: [{ personKey, orderNumber, status: 'not_contacted', page: 1 }],
+    });
+    serve(
+      UNIT,
+      answerWith({
+        priorityCriteria: SYNTHETIC,
+        people: [FIRST, SECOND],
+        // The first lives just south of the second, where the second's name is written.
+        map: {
+          places: [at('m-recorded', 1, 0.0496), at('m-bare', 2, 0.05), FAR],
+          unplaced: { dwellings: 0, orderNumbers: [] },
+        },
+        total: 3,
+      }),
+    );
+    renderAt();
+
+    const row = await rowOf(BARE.fullName);
+    await userEvent.click(within(row).getByRole('button', { name: /^ดูบนแผนที่/ }));
+    const zoomOut = await pin(/^ย่อแผนที่$/);
+    for (let press = 0; press < 8; press += 1) {
+      if ((await onMap()).includes('1')) {
+        const [one, two] = [placeOf(await pin(/^ลำดับ 1 /)), placeOf(await pin(/^ลำดับ 2 /))];
+        const underName =
+          Math.abs(one.x - two.x) < SELECTED_NAME.width / 2 &&
+          one.y > two.y &&
+          // A pin is 30px tall, and the name starts 6px below it.
+          one.y - two.y < 15 + 6 + SELECTED_NAME.height + 15;
+        expect(underName, `after ${press} presses`).toBe(false);
+      }
+      await userEvent.click(zoomOut);
+    }
   });
 });
 

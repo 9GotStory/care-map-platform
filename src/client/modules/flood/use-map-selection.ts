@@ -11,11 +11,14 @@ export type Reveal = 'scroll' | 'focus';
  */
 export function useMapSelection({
   read,
+  settled,
   page,
   setPage,
 }: {
-  /** The list as read for what is asked; not one that stands in for it. */
+  /** The list as read, or the one that stands in for it while the next is read. */
   read: EventListPage | undefined;
+  /** Whether `read` answers what is asked: only then may it let go of anyone. */
+  settled: boolean;
   page: number;
   setPage: (page: number) => void;
 }) {
@@ -35,11 +38,11 @@ export function useMapSelection({
     .flatMap(({ people }) => people)
     .find(({ personKey }) => personKey === chosenKey);
   // Whoever has left the list is let go, not taken up again should they come back.
-  if (chosenKey !== undefined && read && !selected) letGo();
+  if (chosenKey !== undefined && read && settled && !selected) letGo();
   // Not on the page they were on a moment ago: their row is not waited for.
   const missed =
     reveal?.page === read?.page && !read?.people.some(({ personKey }) => personKey === chosenKey);
-  if (reveal && read && missed) setReveal(undefined);
+  if (reveal && read && settled && missed) setReveal(undefined);
 
   const bringUp = (person: MappedPerson, how: Reveal) => {
     setReveal({ page: person.page, how });
@@ -58,18 +61,22 @@ export function useMapSelection({
       else if (leftAt.current > 0) window.scrollTo({ top: leftAt.current });
     },
     selected,
+    /** Takes the keyboard past the list to the map. */
+    toMap: () => panel.current?.focus(),
     onRevealed,
     /** How this person's row is to come into view, if it is. */
     revealOf: ({ personKey }: ListedPerson) => (personKey === chosenKey ? reveal?.how : undefined),
     selectInList: ({ personKey }: ListedPerson, button: HTMLElement) => {
       if (personKey === chosenKey) return letGo();
+      // Beside the list, the map is already there to show them.
+      if (shown(panel.current)) return setChosenKey(personKey);
       leftAt.current = window.scrollY;
       flushSync(() => {
         setChosenKey(personKey);
         setSide('map');
       });
       // The list has given way to the map, and the button with it: the keyboard goes on from there.
-      if (button.getClientRects().length === 0) panel.current?.focus();
+      if (!shown(button)) panel.current?.focus();
     },
     selectOnMap: (person: MappedPerson) => {
       if (person.personKey === chosenKey) return letGo();
@@ -84,4 +91,7 @@ export function useMapSelection({
     },
   };
 }
+/** Whether the page lays it out, or hides it at this width. */
+const shown = (element: Element | null) => (element?.getClientRects().length ?? 0) > 0;
+
 export type MapSelection = ReturnType<typeof useMapSelection>;

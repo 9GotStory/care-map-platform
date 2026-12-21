@@ -104,7 +104,7 @@ export const EventListHome = ({ eventId }: { eventId: string }) => (
 );
 
 /** The List / Map toggle (DESIGN.md, Layout). */
-const SIDE = { list: 'รายการ', map: 'แผนที่' };
+const SIDE_LABEL = { list: 'รายการ', map: 'แผนที่' };
 
 /** The last status saved from this list, said beside the stamp it changed. */
 interface SavedStatus {
@@ -170,7 +170,8 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
   const { table, turnTo } = usePageTurn(page, list.data?.page, setPage);
 
   const selection = useMapSelection({
-    read: list.isPlaceholderData ? undefined : list.data,
+    read: list.data,
+    settled: !list.isPlaceholderData,
     page,
     setPage,
   });
@@ -391,7 +392,7 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
                         onClick={() => selection.showSide(side)}
                         className={`${segmentClass} aria-pressed:bg-flood`}
                       >
-                        {SIDE[side]}
+                        {SIDE_LABEL[side]}
                       </button>
                     ))}
                   </div>
@@ -411,7 +412,7 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
                           {/* The list is long: the keyboard need not go through it to the map. */}
                           <button
                             type="button"
-                            onClick={() => selection.panel.current?.focus()}
+                            onClick={selection.toMap}
                             className={`${secondaryButtonClass} sr-only focus-visible:not-sr-only max-beside:hidden`}
                           >
                             ข้ามไปแผนที่

@@ -1,24 +1,9 @@
-import { queryOptions, useQuery } from '@tanstack/react-query';
-import type { InferResponseType } from 'hono/client';
-import { REGISTRY_MODULE } from '@shared/modules/registry';
-import { boundariesClient, okBody } from '@/lib/api';
+import { useQuery } from '@tanstack/react-query';
 import { usePageRead } from '@/lib/use-page-read';
 import type { Basemap, BasemapSource } from './basemap';
 import { Boundaries, type Outline } from './boundaries';
+import { boundariesQueryOptions, type Subdistrict } from './queries';
 import { extentOf, worldOf } from './viewport';
-
-type Subdistrict = InferResponseType<
-  typeof boundariesClient.index.$get,
-  200
->['subdistricts'][number];
-
-const boundariesQueryOptions = queryOptions({
-  queryKey: [REGISTRY_MODULE.moduleId, 'boundaries'] as const,
-  // They change only with the deployment's configuration.
-  staleTime: Infinity,
-  queryFn: async () =>
-    okBody(await boundariesClient.index.$get(), (code) => new Error(code ?? 'UNKNOWN')),
-});
 
 /** The self-hosted subdistrict boundaries, a reference layer only (story 64). */
 export function useBoundaryBasemap(): BasemapSource {

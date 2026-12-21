@@ -195,7 +195,8 @@ function ReadyMap({
         onPointerCancel={letGo}
       >
         {basemap.draw(view, size)}
-        {markersOf(placed, view.scale).map((marker) => {
+        {/* Kept apart by the room that following them keeps clear, their name's included. */}
+        {markersOf(withName, view.scale).map((marker) => {
           const spot = onScreen(view, size, marker.at);
           if (marker.kind === 'group') {
             const { places: grouped } = marker;
