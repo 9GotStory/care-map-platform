@@ -19,8 +19,7 @@ import type {
   ReferralChoice,
 } from './follow-up-draft';
 import type { FollowUpOptions } from './follow-up-record-queries';
-
-export const LEGEND = 'mb-1 text-sm text-mute';
+import { legendClass } from './pm25-style';
 
 /** Every field of a follow-up a panel names an ID for. */
 export type FollowUpFieldId = FollowUpField | 'advice' | 'measures' | 'referral';
@@ -59,7 +58,7 @@ export function FollowUpFields({
       <RadioRows
         id={idOf('channel')}
         legend="ช่องทาง"
-        legendClass={LEGEND}
+        legendClass={legendClass}
         value={draft.channel}
         options={CHANNELS.map((value) => ({ value, label: CHANNEL_WORD[value] }))}
         error={problems.channel}
@@ -70,7 +69,7 @@ export function FollowUpFields({
       <RadioRows
         id={idOf('result')}
         legend="ผล"
-        legendClass={LEGEND}
+        legendClass={legendClass}
         value={draft.result}
         options={RESULTS.map((value) => ({ value, label: RESULT_WORD[value] }))}
         error={problems.result}
@@ -162,7 +161,7 @@ function ChosenFrom({
       <CheckRows
         id={idOf('advice')}
         legend="คำแนะนำที่ให้ (เลือกได้หลายข้อ)"
-        legendClass={LEGEND}
+        legendClass={legendClass}
         values={draft.advice}
         options={rows(advice)}
         onChange={(chosen) => onChange({ advice: chosen })}
@@ -171,7 +170,7 @@ function ChosenFrom({
       <CheckRows
         id={idOf('measures')}
         legend="สิ่งที่มอบให้ (เลือกได้หลายข้อ)"
-        legendClass={LEGEND}
+        legendClass={legendClass}
         values={draft.measures}
         options={rows(measures)}
         onChange={(chosen) => onChange({ measures: chosen })}
@@ -199,14 +198,14 @@ function Screening({
   if (screening === null) {
     return (
       <div>
-        <p className={LEGEND}>คัดกรองสัญญาณเตือน</p>
+        <p className={legendClass}>คัดกรองสัญญาณเตือน</p>
         <Note>ยังไม่มีชุดคำถามคัดกรองสัญญาณเตือนที่อนุมัติ จึงยังบันทึกส่วนนี้ไม่ได้</Note>
       </div>
     );
   }
   return (
     <fieldset id={id} className="space-y-2">
-      <legend className={LEGEND}>คัดกรองสัญญาณเตือน</legend>
+      <legend className={legendClass}>คัดกรองสัญญาณเตือน</legend>
       {screening.items.map(({ code, label }) => (
         <RadioRows
           key={code}
@@ -244,7 +243,7 @@ function ReferralFields({
       <RadioRows
         id={idOf('referral')}
         legend="ส่งต่อ"
-        legendClass={LEGEND}
+        legendClass={legendClass}
         value={draft.referral}
         options={REFERRALS}
         onChange={(referral) => onChange({ referral })}

@@ -116,6 +116,15 @@ const listing = (over: object = {}) => ({
 const refusal = (code: string, status: number) =>
   Response.json({ error: { code, message: 'x' } }, { status });
 
+/** No Protection Action yet: its section is tested in protection.test.tsx. */
+const NO_PROTECTION = {
+  types: [],
+  actions: [],
+  totals: [],
+  subdistricts: [],
+  recorder: { kind: 'unit', name: 'รพ.สต.สมมติเอ' },
+};
+
 /** Fakes the API, and keeps every address the list was asked for by. */
 function serve(
   session: unknown,
@@ -132,6 +141,7 @@ function serve(
       if (url.pathname === '/api/me') return session;
       if (url.pathname === '/api/open-events') return { entries: [], incomplete: false };
       if (url.pathname === EPISODE) return episode;
+      if (url.pathname === `${EPISODE}/protection-actions`) return NO_PROTECTION;
       if (url.pathname !== LIST) return refusal('NOT_FOUND', 404);
       asked.push(url.search);
       return list(url.searchParams);

@@ -7,16 +7,18 @@ import { SyntheticDataLabel } from '@/components/shell/synthetic-data-label';
 import { sessionQueryOptions, showsSyntheticDataLabel } from '@/features/session/queries';
 
 /**
- * A PM2.5 panel, recording a follow-up or something done to one later: DESIGN.md's Update Panel,
+ * A panel that records something of an episode (a follow-up, what came of one, or a Protection
+ * Action): DESIGN.md's Update Panel,
  * a bottom sheet on a phone and a centred panel on a desktop, in the PM2.5 cover colour. Its
  * title, the Synthetic Data label, what it is about, and ยกเลิก / บันทึก.
  */
-export function FollowUpSheet({
+export function Pm25Sheet({
   title,
   about,
   saving,
   onClose,
   onSubmit,
+  saveDescribedBy,
   children,
 }: {
   title: string;
@@ -24,6 +26,8 @@ export function FollowUpSheet({
   saving: boolean;
   onClose: () => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  /** The id of what บันทึก is about to record, where the panel repeats it. */
+  saveDescribedBy?: string;
   children: ReactNode;
 }) {
   const id = useId();
@@ -35,7 +39,7 @@ export function FollowUpSheet({
           <h2 id={`${id}-title`} className="text-title font-bold">
             {title}
           </h2>
-          {/* The sheet covers the one in the event strip, and this is about a person. */}
+          {/* The sheet covers the one in the event strip. */}
           {showsSyntheticDataLabel(session.data) && <SyntheticDataLabel />}
         </div>
         {about}
@@ -45,6 +49,7 @@ export function FollowUpSheet({
           <SaveButton
             label="บันทึก"
             saving={saving}
+            describedBy={saveDescribedBy}
             className={`${pm25PrimaryButtonClass} h-[46px] flex-1 sm:h-[46px]`}
           />
         </PanelActions>

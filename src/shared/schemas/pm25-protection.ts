@@ -34,6 +34,12 @@ export interface ProtectionSubdistrict {
   name: string | null;
 }
 
+/** A subdistrict a Protection Action may be recorded for: any of the Geographic Scope (story 63). */
+export interface ProtectionSubdistrictChoice extends ProtectionSubdistrict {
+  /** Whether it is in the episode's area, so that a form can offer those first. */
+  inArea: boolean;
+}
+
 /** How much of one type was done in one subdistrict, in that type's unit. */
 interface ProtectionQuantity {
   subdistrict: ProtectionSubdistrict;
