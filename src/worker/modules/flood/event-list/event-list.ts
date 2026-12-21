@@ -8,6 +8,7 @@ import {
   type ListReader,
   type MedicalDeviceDependency,
   type PersonDwelling,
+  type PersonDwellingLocation,
   type PersonState,
   type PrimaryResponsibleUnit,
 } from '../../registry/public-contract';
@@ -278,12 +279,16 @@ export async function holdsAnyone(
 }
 
 /** The rows of these members: what is needed to act, and every gap as what it is (Spec #2 story 19). */
-export async function rowsOf(reader: ListReader, members: readonly StandingMember[]) {
+export async function rowsOf(
+  reader: ListReader,
+  members: readonly StandingMember[],
+  /** Read once for the rows and the map, so that the two never place anyone differently (#32). */
+  locations: ReadonlyMap<string, PersonDwellingLocation['location']>,
+) {
   const { registry, context } = reader;
   const batch = { personIds: members.map(({ personId }) => personId) };
-  const [summaries, locations, contacts, reviews, statusOf, overrides] = await Promise.all([
+  const [summaries, contacts, reviews, statusOf, overrides] = await Promise.all([
     registry.personSummaries(context, batch).then(byPerson),
-    registry.dwellingLocations(context, batch).then(byPerson),
     registry.careNetworkContact(context, batch).then(byPerson),
     registry.openDataQualityItems(context, batch).then(byPerson),
     statusesFrom(
@@ -298,7 +303,7 @@ export async function rowsOf(reader: ListReader, members: readonly StandingMembe
   return members.flatMap(
     ({ personId, dwelling, eligible, enrollment, responsibleUnit, priority }) => {
       const summary = summaries.get(personId);
-      const location = locations.get(personId)?.location;
+      const location = locations.get(personId);
       const contact = contacts.get(personId);
       // Someone who left the reader's reach between two reads is left out whole, never half shown.
       if (!summary || !location || !contact) return [];

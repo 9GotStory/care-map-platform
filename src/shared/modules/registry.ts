@@ -22,6 +22,9 @@ export const REGISTRY_PEOPLE_PATH = '/people';
 /** Where the registry serves the master data registration chooses from (#12). */
 export const REGISTRY_REGISTRATION_OPTIONS_PATH = '/registration-options';
 
+/** Where the registry serves the subdistrict boundaries every map is drawn on (#32). */
+export const REGISTRY_BOUNDARIES_PATH = '/boundaries';
+
 /**
  * The Domain Event written with every registration: the Person ID as the
  * aggregate, version 1, and nothing else (BEH-063).
