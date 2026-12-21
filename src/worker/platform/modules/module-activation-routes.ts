@@ -9,16 +9,32 @@ import { PLATFORM_MODULE_ID, type AuditedAction } from '../audit/audit-log';
 import type { AppEnv } from '../http/app-env';
 import { requirePermissionSet } from '../http/permission-guard';
 import { checkedBody, refuse } from '../http/refusal';
-import { createMiddleware } from 'hono/factory';
 import { commitChange, type ExpectedRefusal } from '../transactions';
 import type { BackendModuleManifest } from './manifest';
-import { recordStatusChangeStatement, statusHistory } from './module-status-repository';
+import { anythingLeft, leftInModule } from './retirement';
+import {
+  recordStatusChangeStatement,
+  REFUSED_MEANWHILE,
+  statusHistory,
+} from './module-status-repository';
 
 /** The actions module activation records in the Audit Log. */
 const ACTION = {
   list: { moduleId: PLATFORM_MODULE_ID, action: 'module.list' },
   changeStatus: { moduleId: PLATFORM_MODULE_ID, action: 'module.status.change' },
 } satisfies Record<string, AuditedAction>;
+
+/** Nothing is orphaned: a Module that holds data or has duties pending is not Retired (BEH-010). */
+const RETIREMENT_NOT_AVAILABLE = {
+  code: 'RETIREMENT_NOT_AVAILABLE',
+  message: 'The Module still holds data or has duties pending, so it cannot be Retired',
+};
+
+/** Something came to be left in the Module while its Retirement was being saved. */
+const LEFT_MEANWHILE: ExpectedRefusal = {
+  matches: REFUSED_MEANWHILE,
+  ...RETIREMENT_NOT_AVAILABLE,
+};
 
 /** Another change from the same status landed first; this one is not applied. */
 const STATUS_CHANGED: ExpectedRefusal = {
@@ -40,17 +56,8 @@ export function moduleActivationRoutes(modules: readonly BackendModuleManifest[]
   const registered = new Map(modules.map((manifest) => [manifest.moduleId, manifest]));
 
   /** Only a registered Module's ID is ever recorded as the target. */
-  const requireRegistered = createMiddleware<AppEnv>(async (c, next) => {
-    if (!registered.has(c.req.param('moduleId') ?? '')) {
-      return refuse(c, ACTION.changeStatus, {
-        code: 'MODULE_NOT_FOUND',
-        message: 'No Module with this ID is registered',
-        status: 404,
-      });
-    }
-    await next();
-    return undefined;
-  });
+  const registeredId = (moduleId: string | undefined) =>
+    moduleId !== undefined && registered.has(moduleId) ? moduleId : undefined;
 
   return new Hono<AppEnv>()
     .get('/', requireApprover(ACTION.list), async (c) => {
@@ -80,13 +87,22 @@ export function moduleActivationRoutes(modules: readonly BackendModuleManifest[]
     .post(
       '/:moduleId',
       requireApprover(ACTION.changeStatus),
-      requireRegistered,
-      checkedBody(moduleStatusChangeSchema, ACTION.changeStatus, (c) => c.req.param('moduleId')),
+      checkedBody(moduleStatusChangeSchema, ACTION.changeStatus, (c) =>
+        registeredId(c.req.param('moduleId')),
+      ),
       zValidator('json', moduleStatusChangeSchema),
       async (c) => {
         const moduleId = c.req.param('moduleId');
         const change = c.req.valid('json');
-        const declared = registered.get(moduleId)?.processingDeclaration.version;
+        const manifest = registered.get(moduleId);
+        if (!manifest) {
+          return refuse(c, ACTION.changeStatus, {
+            code: 'MODULE_NOT_FOUND',
+            message: 'No Module with this ID is registered',
+            status: 404,
+          });
+        }
+        const declared = manifest.processingDeclaration.version;
         if (change.processingDeclarationVersion !== declared) {
           return refuse(c, ACTION.changeStatus, {
             code: 'DECLARATION_VERSION_MISMATCH',
@@ -97,16 +113,6 @@ export function moduleActivationRoutes(modules: readonly BackendModuleManifest[]
         }
         const history = await statusHistory(c.env.DB, moduleId);
         const from = statusAfter(history);
-        if (change.status === 'retired') {
-          // Fails closed until pending data, deliveries, Lifecycle Commands and
-          // Retention Holds can be checked (#25, BEH-010).
-          return refuse(c, ACTION.changeStatus, {
-            code: 'RETIREMENT_NOT_AVAILABLE',
-            message: 'Retirement cannot yet be checked as safe, so it is refused',
-            status: 409,
-            target: moduleId,
-          });
-        }
         if (!ALLOWED_TRANSITIONS[from].includes(change.status)) {
           return refuse(c, ACTION.changeStatus, {
             code: 'TRANSITION_NOT_ALLOWED',
@@ -114,6 +120,18 @@ export function moduleActivationRoutes(modules: readonly BackendModuleManifest[]
             status: 409,
             target: moduleId,
           });
+        }
+        const retiring = change.status === 'retired';
+        if (retiring) {
+          const pending = await leftInModule(c.env.DB, manifest, modules);
+          if (pending.length > 0) {
+            return refuse(c, ACTION.changeStatus, {
+              ...RETIREMENT_NOT_AVAILABLE,
+              status: 409,
+              target: moduleId,
+              details: { pending },
+            });
+          }
         }
         await commitChange(c.env.DB, {
           changes: [
@@ -124,10 +142,11 @@ export function moduleActivationRoutes(modules: readonly BackendModuleManifest[]
               change,
               approvedBy: c.var.account.userId,
               changedAt: new Date(c.var.now()).toISOString(),
+              unless: retiring ? anythingLeft(manifest, modules) : undefined,
             }),
           ],
           audit: c.var.audit,
-          refusals: [STATUS_CHANGED],
+          refusals: retiring ? [STATUS_CHANGED, LEFT_MEANWHILE] : [STATUS_CHANGED],
           entry: {
             ...ACTION.changeStatus,
             outcome: 'granted',

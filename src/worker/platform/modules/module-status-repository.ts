@@ -1,4 +1,5 @@
 import type { ModuleActivationStatus, ModuleStatusChange } from '@shared/schemas/modules';
+import type { Condition } from '../condition';
 import type { ModuleStatusSource } from './module-status';
 
 /** The Module status history in D1: Platform Layer tables only (ADR-0014). */
@@ -68,7 +69,14 @@ export async function statusHistory(
   }));
 }
 
-/** The change as the next entry of the history; a second change from the same status collides. */
+/** The error a change fails with when what it was made on condition of no longer holds. */
+export const REFUSED_MEANWHILE = /CHECK constraint failed: sequence >= 1/;
+
+/**
+ * The change as the next entry of the history; a second change from the same status collides.
+ * With `unless`, it is written only while that condition does not hold: no entry is numbered 0,
+ * so the database refuses it, and the whole batch with it.
+ */
 export function recordStatusChangeStatement(
   db: D1Database,
   entry: {
@@ -78,16 +86,19 @@ export function recordStatusChangeStatement(
     change: ModuleStatusChange;
     approvedBy: string;
     changedAt: string;
+    unless?: Condition;
   },
 ): D1PreparedStatement {
+  const { sql, binds } = entry.unless ?? { sql: '0', binds: [] };
   return db
     .prepare(
       `INSERT INTO platform_module_status_change (module_id, sequence, from_status, to_status,
          processing_declaration_version, review_references, reason, approved_by, changed_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, CASE WHEN ${sql} THEN 0 ELSE ? END, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .bind(
       entry.moduleId,
+      ...binds,
       entry.sequence,
       entry.fromStatus,
       entry.change.status,

@@ -12,6 +12,19 @@ import type { LifecycleCommandType } from './lifecycle';
 
 type Statuses = ReadonlyMap<string, KnownOrUnknownStatus>;
 
+/** Whether the Module declares Person data, and so has Lifecycle Obligations (BEH-066). */
+const holdsPersonData = ({ processingDeclaration }: BackendModuleManifest): boolean =>
+  processingDeclaration.requiredData.length > 0;
+
+/** The event types that will put this Module under a Lifecycle Command once handed out. */
+export const eventTypesObliging = (
+  manifest: BackendModuleManifest,
+  modules: readonly BackendModuleManifest[],
+): string[] =>
+  holdsPersonData(manifest)
+    ? modules.flatMap(({ lifecycleCauses = [] }) => lifecycleCauses.map((cause) => cause.eventType))
+    : [];
+
 /**
  * The commands an event of this type raises, each to every Module that declares Person data,
  * in any status but Retired (Spec #1, Lifecycle Coordinator; BEH-066). A Module whose status
@@ -24,8 +37,7 @@ export function commandsRaisedBy(
 ): RaisedCommand[] {
   const concerned = modules
     .filter(
-      ({ moduleId, processingDeclaration }) =>
-        processingDeclaration.requiredData.length > 0 && statuses.get(moduleId) !== 'retired',
+      (manifest) => holdsPersonData(manifest) && statuses.get(manifest.moduleId) !== 'retired',
     )
     .map(({ moduleId }) => moduleId);
   return modules
