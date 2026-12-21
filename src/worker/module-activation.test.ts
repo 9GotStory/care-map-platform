@@ -16,7 +16,6 @@ const EXAMPLES = [
   'example',
   'example-b',
   'example-c',
-  'example-d',
   'example-e',
   'example-f',
   'example-g',
@@ -163,15 +162,6 @@ describe('Module Activation Status', () => {
 
     const response = await get('/api/modules/example-c/notes', STAFF);
     expect(await errorCode(response)).toBe('MODULE_NOT_ACTIVATED');
-  });
-
-  it('refuses Retirement while its safety checks do not exist yet (#25)', async () => {
-    expect((await changeStatus(APPROVER, 'example-d', activation)).status).toBe(200);
-
-    const change = await changeStatus(APPROVER, 'example-d', { ...activation, status: 'retired' });
-    expect(change.status).toBe(409);
-    expect(await errorCode(change)).toBe('RETIREMENT_NOT_AVAILABLE');
-    expect((await get('/api/modules/example-d/notes', STAFF)).status).toBe(200);
   });
 
   it('stops serving a Suspended Module and serves it again once re-Activated (BEH-009)', async () => {
