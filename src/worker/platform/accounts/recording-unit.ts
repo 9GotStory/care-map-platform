@@ -11,3 +11,12 @@ export function recordingUnit(
     ? unit.serviceUnitId
     : null;
 }
+
+/**
+ * The organisation an account records for when no Person is concerned: the District Health
+ * Office for its staff, whose home comes first (HOME_ORDER), else the account's own Service Unit.
+ */
+export function ownOrganization({ roles }: Pick<SignedInAccount, 'roles'>): string | null {
+  if (roles.some(({ role }) => role === 'district_health_office_staff')) return null;
+  return roles.find((role) => 'serviceUnitId' in role)?.serviceUnitId ?? null;
+}
