@@ -1,7 +1,10 @@
 import {
   PM25_EPISODES_PATH,
+  PM25_FOLLOW_UP_CORRECTIONS_PATH,
+  PM25_FOLLOW_UP_OPTIONS_PATH,
   PM25_MODULE,
   PM25_PEOPLE_PATH,
+  PM25_REFERRAL_OUTCOMES_PATH,
   PM25_WATCH_PATH,
 } from '@shared/modules/pm25';
 import { REGISTRY_MODULE } from '@shared/modules/registry';
@@ -18,6 +21,9 @@ import { monitoringRoutes } from './enrollment/monitoring-routes';
 import { episodeRoutes } from './episodes/episode-routes';
 import { openPm25Episodes } from './episodes/open-episodes';
 import { followUpRoutes } from './follow-up/follow-up-routes';
+import { correctionRoutes } from './follow-up/correction-routes';
+import { followUpOptionsRoutes, recordRoutes } from './follow-up/record-routes';
+import { referralOutcomeRoutes } from './follow-up/referral-outcome-routes';
 import { PM25_PERMISSIONS } from './permissions';
 
 /**
@@ -45,12 +51,20 @@ export const createPm25Module = (
       'pm25_monitoring_record',
       'pm25_referral',
       'pm25_referral_outcome',
+      'pm25_monitoring_advice',
+      'pm25_monitoring_measure',
+      'pm25_screening_answer',
+      'pm25_monitoring_correction',
     ],
   },
   routes: new Hono<AppEnv>()
     .route(PM25_WATCH_PATH, watchRoutes(providerFor, criteria))
     .route(PM25_EPISODES_PATH, episodeRoutes(providerFor, criteria))
     .route(PM25_EPISODES_PATH, followUpRoutes(criteria))
+    .route(PM25_EPISODES_PATH, recordRoutes(criteria))
+    .route(PM25_FOLLOW_UP_OPTIONS_PATH, followUpOptionsRoutes(criteria))
+    .route(PM25_REFERRAL_OUTCOMES_PATH, referralOutcomeRoutes)
+    .route(PM25_FOLLOW_UP_CORRECTIONS_PATH, correctionRoutes(criteria))
     .route(PM25_PEOPLE_PATH, monitoringRoutes(criteria)),
   permissions: PM25_PERMISSIONS,
   eventSubscriptions: [],

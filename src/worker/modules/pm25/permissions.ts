@@ -28,6 +28,12 @@ export const MONITORING_ACTIONS = {
   viewList: 'monitoring.view-list',
   enroll: 'monitoring.enroll',
   end: 'monitoring.end',
+  /** Recording a follow-up within an open episode (#47). */
+  record: 'monitoring.record',
+  /** Recording what became of a referral, even after the episode closed (#47). */
+  recordOutcome: 'monitoring.record-outcome',
+  /** Putting a mistaken follow-up right with a reason, within the open episode (#47). */
+  correct: 'monitoring.correct',
 } as const;
 
 const WATCHING = [READING_ACTIONS.view, EPISODE_ACTIONS.view];

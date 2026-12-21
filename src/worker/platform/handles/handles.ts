@@ -23,6 +23,7 @@ export type HandleKind =
   | 'device-dependency'
   | 'contact-number'
   | 'monitoring-enrollment'
+  | 'monitoring-record'
   | 'work-item'
   | 'possible-duplicates';
 
