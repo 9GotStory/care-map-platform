@@ -12,6 +12,7 @@ import {
   PersonLink,
 } from '@/components/shell/people-list';
 import { ReviewFlags } from '@/components/shell/review-flags';
+import { selectedMarkClass } from '@/components/shell/selection-mark';
 import { LIST_COLUMNS, NO_UNIT } from './flood-labels';
 import type { WayBack } from '@/lib/way-back';
 import type { ListedPerson } from './flood-queries';
@@ -30,6 +31,10 @@ export interface RowContext {
   readAt: string;
   /** The stamp was pressed: their status is to be recorded. */
   onUpdate: (person: ListedPerson) => void;
+  /** They were chosen to be shown on the map, or let go. */
+  onSelect: (person: ListedPerson, button: HTMLElement) => void;
+  /** They are in view, as asked. */
+  onRevealed: () => void;
   /** Their priority is to be overridden; absent for whoever may not (story 59). */
   onOverride: ((person: ListedPerson) => void) | undefined;
 }
@@ -45,22 +50,56 @@ export function EventListRow({
   ordered,
   wayBack,
   readAt,
+  selected,
+  reveal,
   onUpdate,
+  onSelect,
+  onRevealed,
   onOverride,
 }: RowContext & {
   person: ListedPerson;
+  /** Chosen, here or on the map. */
+  selected: boolean;
+  /** Chosen on the map, their row comes into view; `focus` takes the keyboard to it as well. */
+  reveal: 'scroll' | 'focus' | undefined;
   /** What the save just made of their status did. */
   saved: string | undefined;
 }) {
+  const row = useRef<HTMLTableRowElement>(null);
+  useEffect(() => {
+    if (reveal === undefined) return;
+    row.current?.scrollIntoView({ block: 'nearest' });
+    if (reveal === 'focus') row.current?.querySelector('a')?.focus({ preventScroll: true });
+    onRevealed();
+  }, [reveal, onRevealed]);
   return (
-    <tr className={ordered ? cn(listRowClass, 'max-lg:pl-[50px]') : listRowClass}>
+    <tr
+      ref={row}
+      aria-current={selected || undefined}
+      className={cn(
+        listRowClass,
+        'scroll-my-4',
+        ordered && 'max-lg:pl-[50px]',
+        selected && 'bg-flood-tint hover:bg-flood-tint max-lg:bg-flood-tint',
+      )}
+    >
       {ordered && (
         <td className={`${cellClass} max-lg:absolute max-lg:top-3 max-lg:left-3.5`}>
-          <OrderPin number={person.orderNumber} />
+          <OrderPin
+            number={person.orderNumber}
+            selected={selected}
+            placed={person.location.state !== 'none'}
+          />
         </td>
       )}
       <td className={cellClass}>
-        <NameAndPlace person={person} showsUnit={showsUnit} wayBack={wayBack} />
+        <NameAndPlace
+          person={person}
+          showsUnit={showsUnit}
+          wayBack={wayBack}
+          selected={selected}
+          onSelect={onSelect}
+        />
       </td>
       <LabelledCell label={LIST_COLUMNS.priority}>
         <PriorityCell priority={person.priority} override={person.priorityOverride}>
@@ -97,9 +136,21 @@ export function EventListRow({
 }
 
 /** DESIGN.md's order pin: a 28px ring holding the person's place in the priority order. */
-function OrderPin({ number }: { number: number | null }) {
+function OrderPin({
+  number,
+  selected,
+  placed,
+}: {
+  number: number | null;
+  selected: boolean;
+  /** With no coordinates it is dotted and violet: the map has no pin like it. */
+  placed: boolean;
+}) {
+  const look = placed ? 'border-ink bg-card text-ink' : 'border-dotted border-dq bg-card text-dq';
   return (
-    <span className="inline-flex size-7 items-center justify-center rounded-full border-[1.5px] border-ink bg-card text-sm font-bold text-ink">
+    <span
+      className={`inline-flex size-7 items-center justify-center rounded-full border-[1.5px] text-sm font-bold ${selected ? selectedMarkClass : look}`}
+    >
       <span className="sr-only">ลำดับ </span>
       {number ?? <span className="text-faint">–</span>}
     </span>
@@ -123,10 +174,11 @@ function NameAndPlace({
   person,
   showsUnit,
   wayBack,
-}: {
+  selected,
+  onSelect,
+}: Pick<RowContext, 'showsUnit' | 'wayBack' | 'onSelect'> & {
   person: ListedPerson;
-  showsUnit: boolean;
-  wayBack: WayBack;
+  selected: boolean;
 }) {
   const { village, location } = person;
   return (
@@ -136,8 +188,8 @@ function NameAndPlace({
         {person.houseNumber} ม.{village.villageNumber} {village.name} ต.{person.subdistrictName}
       </p>
       {location.state !== 'none' && (
-        // Text only: the system sends a position nowhere, not even to a map (Spec #2 story 25).
-        <p className="flex flex-wrap items-center gap-x-2 text-sm text-mute">
+        // Text only: no link sends a position to a service outside (Spec #2 story 25).
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-mute">
           {/* Above the row's own link, so it can be selected and copied. */}
           <span className="relative z-10 whitespace-nowrap select-text">
             {location.latitude.toFixed(5)}, {location.longitude.toFixed(5)}
@@ -148,7 +200,16 @@ function NameAndPlace({
               accuracyMeters: location.state === 'verified' ? location.accuracyMeters : null,
             }}
           />
-        </p>
+          <button
+            type="button"
+            aria-pressed={selected}
+            aria-label={`ดูบนแผนที่ ${person.fullName}`}
+            onClick={(event) => onSelect(person, event.currentTarget)}
+            className={`relative z-10 h-11 rounded-lg border border-ctl bg-card px-2.5 font-semibold text-ink hover:bg-soft aria-pressed:border-flood aria-pressed:bg-flood aria-pressed:text-white sm:h-8 ${focusRing}`}
+          >
+            ดูบนแผนที่
+          </button>
+        </div>
       )}
       {showsUnit && person.responsibleUnit.kind === 'unit' && (
         <p className="text-sm break-words text-mute">{person.responsibleUnit.name}</p>

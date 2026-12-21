@@ -73,9 +73,9 @@ export function App({
   const hasStrip = openEvents.entries.length > 0 || openEvents.knowledge !== 'all';
 
   return (
-    <div className="min-h-screen bg-paper text-ink">
+    <div className="min-h-screen bg-paper text-ink [--shell-width:64rem] has-data-wide:beside:[--shell-width:80rem]">
       <header className="border-b border-line bg-card">
-        <div className="mx-auto flex max-w-5xl items-center gap-4 px-4 py-3">
+        <div className="mx-auto flex max-w-(--shell-width) items-center gap-4 px-4 py-3">
           <div className="leading-tight whitespace-nowrap">
             <span className="block text-wordmark-phone font-bold tracking-[-0.01em] sm:text-wordmark">
               Care Map
@@ -101,7 +101,7 @@ export function App({
         <OpenEventAnnouncer entries={openEvents.entries} knowledge={openEvents.knowledge} />
       )}
 
-      <main className="mx-auto max-w-5xl px-4 py-8">
+      <main className="mx-auto max-w-(--shell-width) px-4 py-8">
         {session.isPending && <LoadingPlaceholder />}
         {session.isError && (
           <Notice role="alert" title="เปิด Care Map ไม่สำเร็จ">

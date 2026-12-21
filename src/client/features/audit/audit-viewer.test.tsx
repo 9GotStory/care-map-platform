@@ -163,6 +163,26 @@ describe('the Audit Viewer screen', () => {
     expect(within(row).getByText('actorId: user-42, page: 2')).toBeInTheDocument();
   });
 
+  it('says how many people the map beside a list placed', async () => {
+    serve(VIEWER_ME, () =>
+      Response.json({
+        entries: [
+          {
+            ...ENTRY,
+            outcome: 'granted',
+            details: { list: 'flood-event', filters: {}, resultCount: 50, mappedCount: 87 },
+          },
+        ],
+        total: 1,
+        page: 1,
+        pageSize: 50,
+      }),
+    );
+    renderAt('/audit');
+
+    expect(await screen.findByText('บนแผนที่ 87 คน')).toBeInTheDocument();
+  });
+
   it('sends the filters in the request body, never in the address', async () => {
     const bodies: unknown[] = [];
     const fetchSpy = serve(VIEWER_ME, (body) => {

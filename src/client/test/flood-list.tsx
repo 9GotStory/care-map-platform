@@ -12,6 +12,26 @@ import { Address } from './address';
 
 export const LIST = '/api/modules/flood/events/e-1/people';
 const SAVE = '/api/modules/flood/events/e-1/evacuation-status';
+export const BOUNDARIES = '/api/modules/registry/boundaries';
+
+/** One square subdistrict in open sea, 0.1 degrees a side. */
+export const SUBDISTRICTS = [
+  {
+    code: '990101',
+    name: 'สมมติหนึ่ง',
+    boundary: [
+      [
+        [
+          [0, 0],
+          [0.1, 0],
+          [0.1, 0.1],
+          [0, 0.1],
+          [0, 0],
+        ],
+      ],
+    ],
+  },
+];
 
 export const me = (role: string) => ({
   user: { userId: 'u-flood', displayName: 'สมชาย ทดสอบ' },
@@ -34,6 +54,7 @@ export const EVENT = {
 /** Someone with everything recorded that can be. */
 export const RECORDED = {
   handle: 'h-recorded',
+  personKey: 'm-recorded',
   fullName: 'นางบัวเรียน สมมุติ',
   age: { years: 82, basis: 'date' },
   houseNumber: '28/1',
@@ -58,12 +79,21 @@ export const RECORDED = {
 export const BARE = {
   ...RECORDED,
   handle: 'h-bare',
+  personKey: 'm-bare',
   fullName: 'นายแก้ว สมมุติ',
   age: null,
   location: { state: 'none' },
   responsibleUnit: { kind: 'unassigned' },
   medicalDeviceDependency: { state: 'not_recorded' },
   caregiver: { state: 'not_recorded' },
+};
+
+/** Where the first of them lives, as the map is given it. */
+export const PLACE = {
+  placeKey: 'p-recorded',
+  latitude: 0.05,
+  longitude: 0.0625,
+  people: [{ personKey: 'm-recorded', orderNumber: null, status: 'not_contacted', page: 1 }],
 };
 
 /** Nobody in any status. */
@@ -79,6 +109,7 @@ export const NOBODY = {
 export const listing = (over: { total?: number } & Record<string, unknown> = {}) => ({
   event: EVENT,
   people: [RECORDED],
+  map: { places: [PLACE], unplaced: { dwellings: 0, orderNumbers: [] } },
   page: 1,
   pageSize: 50,
   total: 1,
@@ -136,6 +167,7 @@ export function serve(
   save?: SaveAnswer,
   /** Other saves, by the path they are sent to. */
   posts: Record<string, SaveAnswer> = {},
+  boundaries: Answer = () => Response.json({ subdistricts: SUBDISTRICTS }),
 ) {
   const asked: string[] = [];
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
@@ -149,6 +181,7 @@ export function serve(
       return Response.json({ entries: openEvents, incomplete: false });
     }
     if (url.pathname === LIST) return list(url);
+    if (url.pathname === BOUNDARIES) return boundaries(url);
     if (save && url.pathname === SAVE && init?.method === 'POST') {
       return save(JSON.parse(String(init.body)) as Record<string, unknown>);
     }

@@ -1,0 +1,398 @@
+import { fireEvent, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  answerWith,
+  BARE,
+  cellOf,
+  failure,
+  LIST,
+  PLACE,
+  RECORDED,
+  renderAt,
+  rowOf,
+  serve,
+  listing,
+  UNIT,
+  type Answer,
+} from '@/test/flood-list';
+
+/**
+ * The map beside a Flood Event's list (#32; Spec #2 stories 60–66), with the API faked at the
+ * fetch boundary, for presentation rules only. Synthetic Data only (ADR-0018).
+ */
+
+beforeEach(() => {
+  // The test DOM has no layout to scroll.
+  Element.prototype.scrollIntoView = vi.fn();
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+const theMap = () => screen.findByRole('region', { name: 'แผนที่' });
+
+describe('what the map could place, and what it could not (story 63)', () => {
+  it('says how many Dwellings it placed, and that the others are still on the list', async () => {
+    serve(
+      UNIT,
+      answerWith({
+        map: { places: [PLACE], unplaced: { dwellings: 2, orderNumbers: [4, 18, 27] } },
+      }),
+    );
+    renderAt();
+
+    const map = await theMap();
+    expect(await within(map).findByText('แผนที่ · 1 จาก 3 หลัง')).toBeVisible();
+    expect(map).toHaveTextContent('2 หลังไม่มีพิกัด (ลำดับ 4, 18, 27)');
+    expect(map).toHaveTextContent('ยังอยู่ในรายชื่อ แต่วางบนแผนที่ไม่ได้');
+  });
+
+  it('writes order numbers that follow each other as one run', async () => {
+    serve(
+      UNIT,
+      answerWith({
+        map: { places: [], unplaced: { dwellings: 6, orderNumbers: [1, 2, 4, 5, 6, 9] } },
+      }),
+    );
+    renderAt();
+
+    expect(await screen.findByText(/หลังไม่มีพิกัด/)).toBeVisible();
+    expect(await theMap()).toHaveTextContent('(ลำดับ 1, 2, 4–6, 9)');
+  });
+
+  it('says nothing is missing when every Dwelling was placed', async () => {
+    serve(UNIT, answerWith());
+    renderAt();
+
+    const map = await theMap();
+    expect(await within(map).findByText('แผนที่ · 1 จาก 1 หลัง')).toBeVisible();
+    expect(map).not.toHaveTextContent('ไม่มีพิกัด');
+  });
+});
+
+describe('when the map cannot be shown (story 65)', () => {
+  it('says so, keeps the list working, and tries again when asked', async () => {
+    let up = false;
+    const boundaries: Answer = (url) =>
+      up
+        ? Response.json({ subdistricts: [] })
+        : (failure(500, 'INTERNAL_SERVER_ERROR')(url) as Response);
+    serve(UNIT, answerWith(), [], undefined, {}, boundaries);
+    renderAt();
+
+    const map = await theMap();
+    expect(await within(map).findByText('แสดงแผนที่ไม่ได้ตอนนี้')).toBeVisible();
+    expect(map).toHaveTextContent('รายชื่อยังใช้งานได้ตามปกติ');
+    expect(await rowOf(RECORDED.fullName)).toBeVisible();
+
+    up = true;
+    await userEvent.click(within(map).getByRole('button', { name: 'ลองอีกครั้ง' }));
+    expect(await within(map).findByText('แผนที่ · 1 จาก 1 หลัง')).toBeVisible();
+  });
+
+  it('says so too when what it is drawn on turns out broken', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const boundary = [[[[0, 0], null, [0.1, 0.1]]]];
+    serve(UNIT, answerWith(), [], undefined, {}, () =>
+      Response.json({ subdistricts: [{ code: '990101', name: 'สมมติหนึ่ง', boundary }] }),
+    );
+    renderAt();
+
+    expect(await within(await theMap()).findByText('แสดงแผนที่ไม่ได้ตอนนี้')).toBeVisible();
+    expect(await rowOf(RECORDED.fullName)).toBeVisible();
+  });
+});
+
+const SYNTHETIC = {
+  version: 'synthetic-1',
+  inputs: ['devices'],
+  statement: 'เกณฑ์สมมติ',
+  approval: 'provisional',
+};
+const CALCULATED = { state: 'calculated', level: 'mid', criteriaVersion: 'synthetic-1' };
+const AT = { state: 'verified', latitude: 0.05, longitude: 0.0625, accuracyMeters: 8 };
+const FIRST = { ...RECORDED, orderNumber: 1, priority: CALCULATED, location: AT };
+const SECOND = { ...BARE, orderNumber: 2, priority: CALCULATED, location: AT };
+/** The two of them in one Dwelling, and someone on the next page some kilometres away. */
+const SHARED = {
+  ...PLACE,
+  people: [
+    { personKey: 'm-recorded', orderNumber: 1, status: 'not_contacted', page: 1 },
+    { personKey: 'm-bare', orderNumber: 2, status: 'awaiting', page: 1 },
+  ],
+};
+const FAR = {
+  placeKey: 'p-far',
+  latitude: 0.09,
+  longitude: 0.02,
+  people: [{ personKey: 'm-far', orderNumber: 51, status: 'unreachable', page: 2 }],
+};
+const FAR_PERSON = {
+  ...SECOND,
+  handle: 'h-far',
+  personKey: 'm-far',
+  fullName: 'นางสมมติ หน้าสอง',
+  orderNumber: 51,
+};
+const bothPages: Answer = (url) => {
+  const second = url.searchParams.get('page') === '2';
+  return Response.json(
+    listing({
+      priorityCriteria: SYNTHETIC,
+      people: second ? [FAR_PERSON] : [FIRST, SECOND],
+      map: { places: [SHARED, FAR], unplaced: { dwellings: 0, orderNumbers: [] } },
+      page: second ? 2 : 1,
+      total: 51,
+    }),
+  );
+};
+const pin = async (name: RegExp) => within(await theMap()).findByRole('button', { name });
+
+describe('one selection, in the list and on the map (story 61; The One Selection Mark Rule)', () => {
+  it('shows a Dwelling once, with the order number and status of each who lives there', async () => {
+    serve(UNIT, bothPages);
+    renderAt();
+
+    const shared = await within(await theMap()).findByRole('group', { name: 'บ้านที่มี 2 คน' });
+    expect(
+      within(shared)
+        .getAllByRole('button')
+        .map((each) => each.textContent),
+    ).toEqual(['1', '2']);
+    expect(within(shared).getByRole('button', { name: /^ลำดับ 1 .* ยังไม่ได้ติดต่อ$/ })).toBeVisible();
+    expect(within(shared).getByRole('button', { name: /^ลำดับ 2 .* รออพยพ$/ })).toBeVisible();
+  });
+
+  it('marks on the map whoever is chosen in the list, by name, and lets go when pressed again', async () => {
+    serve(UNIT, bothPages);
+    renderAt();
+
+    const row = await rowOf(RECORDED.fullName);
+    const show = within(row).getByRole('button', { name: `ดูบนแผนที่ ${RECORDED.fullName}` });
+    expect(show).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.click(show);
+
+    expect(show).toHaveAttribute('aria-pressed', 'true');
+    // Where the map takes the list's place, the keyboard goes with it: here nothing is laid out.
+    expect(await theMap()).toHaveFocus();
+    expect(row).toHaveAttribute('aria-current', 'true');
+    expect(await rowOf(BARE.fullName)).not.toHaveAttribute('aria-current');
+    expect(await pin(/^ลำดับ 1 /)).toHaveAttribute('aria-pressed', 'true');
+    expect(await pin(/^ลำดับ 2 /)).toHaveAttribute('aria-pressed', 'false');
+    // The name comes from the list: the map's own data names nobody (story 66).
+    expect(within(await theMap()).getByText(RECORDED.fullName)).toBeVisible();
+
+    await userEvent.click(show);
+    expect(row).not.toHaveAttribute('aria-current');
+    expect(await pin(/^ลำดับ 1 /)).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('marks in the list whoever is chosen on the map, turning to the page they are on', async () => {
+    const asked = serve(UNIT, bothPages);
+    renderAt();
+
+    await userEvent.click(await pin(/^ลำดับ 51 /));
+
+    const row = await rowOf(FAR_PERSON.fullName);
+    expect(row).toHaveAttribute('aria-current', 'true');
+    expect(await pin(/^ลำดับ 51 /)).toHaveAttribute('aria-pressed', 'true');
+    // The list is turned to them, never kept to them: a press on the map filters nothing (story 64).
+    expect(asked.filter((url) => url.startsWith(LIST)).at(-1)).toBe(`${LIST}?page=2`);
+  });
+
+  it('leads from the map back to their row, and the keyboard with it', async () => {
+    serve(UNIT, bothPages);
+    renderAt();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'แผนที่' }));
+    await userEvent.click(await pin(/^ลำดับ 2 /));
+    await userEvent.click(
+      within(await theMap()).getByRole('button', { name: `ดู ${BARE.fullName} ในรายชื่อ` }),
+    );
+
+    expect(screen.getByRole('button', { name: 'รายการ' })).toHaveAttribute('aria-pressed', 'true');
+    expect(
+      within(await rowOf(BARE.fullName)).getByRole('link', { name: BARE.fullName }),
+    ).toHaveFocus();
+  });
+
+  it('offers no way to the map to whoever has no coordinates', async () => {
+    serve(
+      UNIT,
+      answerWith({
+        people: [{ ...RECORDED, location: { state: 'none' } }],
+        map: { places: [], unplaced: { dwellings: 1, orderNumbers: [] } },
+      }),
+    );
+    renderAt();
+
+    const row = await rowOf(RECORDED.fullName);
+    expect(within(row).queryByRole('button', { name: /^ดูบนแผนที่/ })).toBeNull();
+  });
+});
+
+describe('the map as statuses are saved and criteria are not in force', () => {
+  it('shows a status glyph and no number while no criteria are in force', async () => {
+    serve(UNIT, answerWith());
+    renderAt();
+
+    const only = await pin(/ยังไม่ได้ติดต่อ$/);
+    expect(only).toHaveAccessibleName(`${RECORDED.fullName} ยังไม่ได้ติดต่อ`);
+    expect(only).toHaveTextContent('');
+  });
+
+  it('shows a status just saved, without the list being read again', async () => {
+    const asked = serve(UNIT, bothPages, [], () =>
+      Response.json(
+        {
+          becameCurrent: true,
+          current: {
+            status: 'awaiting',
+            recorded: {
+              effectiveAt: '2026-12-15T03:00:00.000Z',
+              enteredAt: '2026-12-15T03:00:00.000Z',
+              organization: { kind: 'unit', name: 'รพ.สต.สมมติ' },
+              by: 'ผู้ใช้สมมติ',
+            },
+          },
+        },
+        { status: 201 },
+      ),
+    );
+    renderAt();
+
+    expect(await pin(/^ลำดับ 1 /)).toHaveAccessibleName(/ยังไม่ได้ติดต่อ$/);
+    await userEvent.click(
+      within(await cellOf(RECORDED.fullName, 'สถานะการอพยพ')).getByRole('button'),
+    );
+    const panel = await screen.findByRole('dialog');
+    await userEvent.click(within(panel).getByRole('radio', { name: /รออพยพ/ }));
+    await userEvent.click(within(panel).getByRole('button', { name: /บันทึก/ }));
+
+    expect(await pin(/^ลำดับ 1 .*รออพยพ$/)).toBeVisible();
+    expect(asked.filter((url) => url.startsWith(LIST))).toHaveLength(1);
+  });
+});
+
+/** Three Dwellings: two some 15 metres apart, or at one position, and one some kilometres away. */
+const neighbours = (apart = 0.00014) => {
+  const near = (personKey: string, orderNumber: number, longitude: number) => ({
+    placeKey: `p-${orderNumber}`,
+    latitude: 0.05,
+    longitude,
+    people: [{ personKey, orderNumber, status: 'not_contacted', page: 1 }],
+  });
+  return answerWith({
+    priorityCriteria: SYNTHETIC,
+    people: [FIRST, SECOND],
+    map: {
+      places: [near('m-recorded', 1, 0.0625), near('m-bare', 2, 0.0625 + apart), FAR],
+      unplaced: { dwellings: 0, orderNumbers: [] },
+    },
+    total: 3,
+  });
+};
+const onMap = async () =>
+  within(await theMap())
+    .queryAllByRole('button', { name: /^ลำดับ/ })
+    .map((each) => each.textContent);
+
+describe('Dwellings too close to tell apart (the map as approved, 2026-12-21)', () => {
+  it.each([
+    ['near each other', 0.00014],
+    ['at one position', 0],
+  ])('counts those %s as one group, and shows each when it is pressed', async (_, apart) => {
+    serve(UNIT, neighbours(apart));
+    renderAt();
+
+    const group = await pin(/^2 หลัง/);
+    expect(await onMap()).toEqual(['51']);
+    await userEvent.click(group);
+
+    expect(await onMap()).toEqual(['1', '2']);
+    const [one, two] = [await pin(/^ลำดับ 1 /), await pin(/^ลำดับ 2 /)];
+    expect(placeOf(one)).not.toEqual(placeOf(two));
+    // What was pressed is gone, so the keyboard goes on from the map.
+    expect(await theMap()).toHaveFocus();
+  });
+
+  it('goes in to whoever is chosen until their pin is clear of others, and marks their group from afar', async () => {
+    serve(UNIT, neighbours());
+    renderAt();
+
+    const row = await rowOf(BARE.fullName);
+    await pin(/^2 หลัง/);
+    await userEvent.click(within(row).getByRole('button', { name: /^ดูบนแผนที่/ }));
+
+    expect(await pin(/^ลำดับ 2 /)).toHaveAttribute('aria-pressed', 'true');
+    const zoomOut = await pin(/^ย่อแผนที่$/);
+    for (let press = 0; press < 20; press += 1) await userEvent.click(zoomOut);
+    expect(await pin(/^2 หลัง/)).toHaveAccessibleName(/รวมคนที่เลือก/);
+  });
+});
+
+/** Where the test DOM was told to put the pin of this button. */
+const placeOf = (button: HTMLElement) => {
+  const { left, top } = button.closest<HTMLElement>('[style*="left"]')!.style;
+  return { x: parseFloat(left), y: parseFloat(top) };
+};
+
+describe('moving about the map', () => {
+  it('zooms in until neighbours part, and out again to the whole area', async () => {
+    serve(UNIT, neighbours());
+    renderAt();
+
+    await pin(/^2 หลัง/);
+    const zoomIn = await pin(/^ขยายแผนที่$/);
+    for (let press = 0; press < 20; press += 1) await userEvent.click(zoomIn);
+    // As close as it goes, it says so and keeps the keyboard.
+    expect(zoomIn).toHaveAttribute('aria-disabled', 'true');
+    expect(zoomIn).toHaveFocus();
+    const zoomOut = await pin(/^ย่อแผนที่$/);
+    for (let press = 0; press < 20; press += 1) await userEvent.click(zoomOut);
+    expect(zoomOut).toHaveAttribute('aria-disabled', 'true');
+    expect(await onMap()).toEqual(['51']);
+    expect(await pin(/^2 หลัง/)).toBeVisible();
+  });
+
+  it('brings whoever is chosen in the list into view', async () => {
+    serve(UNIT, neighbours(0.01));
+    renderAt();
+
+    await userEvent.click(await pin(/^ลำดับ 51 /));
+    const zoomIn = await pin(/^ขยายแผนที่$/);
+    for (let press = 0; press < 6; press += 1) await userEvent.click(zoomIn);
+    const row = await rowOf(RECORDED.fullName);
+    await userEvent.click(within(row).getByRole('button', { name: /^ดูบนแผนที่/ }));
+
+    expect(placeOf(await pin(/^ลำดับ 1 /))).toEqual({ x: 143, y: 176 });
+  });
+
+  it('moves as it is dragged, and never keeps the list to anything (story 64)', async () => {
+    const asked = serve(UNIT, neighbours());
+    renderAt();
+
+    const before = placeOf(await pin(/^ลำดับ 51 /));
+    const ground = within(await theMap()).getByText('ต.สมมติหนึ่ง');
+    fireEvent.pointerDown(ground, { button: 0, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(ground, { clientX: 130, clientY: 90 });
+    fireEvent.pointerUp(ground, { clientX: 130, clientY: 90 });
+    fireEvent.click(ground);
+
+    const after = placeOf(await pin(/^ลำดับ 51 /));
+    expect(after.x - before.x).toBeCloseTo(30);
+    expect(after.y - before.y).toBeCloseTo(-10);
+    expect(asked.filter((url) => url.startsWith(LIST))).toEqual([`${LIST}?page=1`]);
+  });
+
+  it('draws the subdistricts beneath as names and outlines that cannot be pressed', async () => {
+    serve(UNIT, neighbours());
+    renderAt();
+
+    const map = await theMap();
+    expect(await within(map).findByText('ต.สมมติหนึ่ง')).toBeInTheDocument();
+    expect(within(map).queryByRole('button', { name: /สมมติหนึ่ง/ })).toBeNull();
+    expect(within(map).queryByRole('link')).toBeNull();
+  });
+});

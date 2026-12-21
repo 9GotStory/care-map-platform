@@ -94,7 +94,7 @@ export function OpenEventStrip({
       aria-label="เหตุการณ์ที่เปิดอยู่"
       className="border-b border-flood-line bg-flood-tint"
     >
-      <div className="mx-auto flex min-h-[46px] max-w-5xl flex-wrap items-center gap-x-3.5 gap-y-2 px-4 py-2 text-label sm:py-1.5 sm:text-(length:--text-secondary)">
+      <div className="mx-auto flex min-h-[46px] max-w-(--shell-width) flex-wrap items-center gap-x-3.5 gap-y-2 px-4 py-2 text-label sm:py-1.5 sm:text-(length:--text-secondary)">
         {openEvents.entries.map((entry) => (
           <OpenEventLine
             key={`${entry.moduleId}:${entry.key}`}

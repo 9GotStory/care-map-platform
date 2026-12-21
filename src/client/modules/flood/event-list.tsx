@@ -1,8 +1,15 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { Link, useLocation, useParams } from 'react-router';
 import { DataQualityTag, NotRecorded } from '@/components/shell/data-quality-tag';
-import { focusRing, linkClass, secondaryButtonClass } from '@/components/shell/form-controls';
+import {
+  focusRing,
+  linkClass,
+  secondaryButtonClass,
+  segmentClass,
+  segmentedClass,
+} from '@/components/shell/form-controls';
 import { LOADING } from '@/components/shell/loading-placeholder';
 import { RereadButton } from '@/components/shell/page-read-state';
 import { pageTitleClass, smallLinkClass } from '@/components/shell/page-style';
@@ -25,6 +32,7 @@ import type { EvacuationStatusView } from '@shared/schemas/evacuation-status';
 import type { EventListSort } from '@shared/schemas/flood-event';
 import { EventCounts } from './event-counts';
 import {
+  filterKey,
   isFiltered,
   sameFilters,
   useEventListAddress,
@@ -33,6 +41,7 @@ import {
 } from './event-list-address';
 import { EventFilters } from './event-filters';
 import { EventListRow } from './event-list-row';
+import { EventMap } from './event-map';
 import { EventOverview } from './event-overview';
 import { LIST_COLUMNS, LIST_REFUSAL, ORDER_COLUMN } from './flood-labels';
 import {
@@ -43,6 +52,7 @@ import {
   type AddedPerson,
   type EventListPage,
   type ListedPerson,
+  type MappedPerson,
   type RecordedStatus,
 } from './flood-queries';
 import { withStatus } from './recorded-in-list';
@@ -93,6 +103,9 @@ export function FloodEventPage() {
 export const EventListHome = ({ eventId }: { eventId: string }) => (
   <EventList key={eventId} eventId={eventId} atHome />
 );
+
+/** The List / Map toggle (DESIGN.md, Layout). */
+const SHOWING = { list: 'รายการ', map: 'แผนที่' };
 
 /** The last status saved from this list, said beside the stamp it changed. */
 interface SavedStatus {
@@ -156,6 +169,29 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
     },
   });
   const { table, turnTo } = usePageTurn(page, list.data?.page, setPage);
+
+  // Whoever is chosen, in the list or on the map: the same person in both (story 61).
+  const [chosen, setChosen] = useState<string>();
+  // Too narrow for both, the page shows one of the two at a time.
+  const [showing, setShowing] = useState<'list' | 'map'>('list');
+  const [reveal, setReveal] = useState<{ personKey: string; how: 'scroll' | 'focus' }>();
+  const onRevealed = useCallback(() => setReveal(undefined), []);
+  const mapPanel = useRef<HTMLElement>(null);
+  const selectInList = ({ personKey }: ListedPerson, button: HTMLElement) => {
+    if (personKey === chosen) return setChosen(undefined);
+    flushSync(() => {
+      setChosen(personKey);
+      setShowing('map');
+    });
+    // The list has given way to the map, and the button with it: the keyboard goes on from there.
+    if (button.getClientRects().length === 0) mapPanel.current?.focus();
+  };
+  const selectOnMap = ({ personKey, page: theirs }: MappedPerson) => {
+    if (personKey === chosen) return setChosen(undefined);
+    setChosen(personKey);
+    setReveal({ personKey, how: 'scroll' });
+    if (theirs !== page) setPage(theirs);
+  };
 
   const openUpdate = (person: ListedPerson) => {
     setSaved(undefined);
@@ -226,7 +262,8 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
     </button>
   );
   return (
-    <section className="space-y-4">
+    // The shell widens for it, so that the list and its map fit side by side (DESIGN.md, Layout).
+    <section data-wide className="space-y-4">
       <div className="space-y-1">
         <h1 className={`${pageTitleClass} break-words`}>
           {atHome ? 'รายชื่อในเหตุการณ์น้ำท่วม' : (event?.name ?? 'เหตุการณ์น้ำท่วม')}
@@ -257,6 +294,11 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
           const ordered = read.priorityCriteria !== null;
           // A level comes from the criteria in force: with none, there is none to give.
           const mayOverride = ordered && read.mayOverridePriority;
+          // Read again, the list may no longer have them, nor the map.
+          const mapped = read.map.places
+            .flatMap(({ people }) => people)
+            .find(({ personKey }) => personKey === chosen);
+          const selected = mapped?.personKey;
           return (
             <>
               {(everyone > 0 || !ofThisUnit) && (
@@ -360,35 +402,83 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
                 </div>
               ) : (
                 <>
-                  <PeopleTable
-                    ref={table}
-                    label="รายชื่อคนในเหตุการณ์"
-                    columns={columnsOf(ordered, query.sort ?? 'order', sortBy)}
+                  <div
+                    role="group"
+                    aria-label="แสดงเป็น"
+                    className={`${segmentedClass} beside:hidden`}
                   >
-                    <tbody className={listBodyClass}>
-                      {read.people.map((person) => (
-                        <EventListRow
-                          key={person.handle}
-                          person={person}
-                          saved={saved?.handle === person.handle ? saved.text : undefined}
-                          showsUnit={showsUnit}
-                          ordered={ordered}
-                          wayBack={{ path: pathname + search, label: 'รายชื่อในเหตุการณ์น้ำท่วม' }}
-                          readAt={read.loadedAt}
-                          onUpdate={openUpdate}
-                          onOverride={mayOverride ? openOverride : undefined}
-                        />
-                      ))}
-                    </tbody>
-                  </PeopleTable>
-                  <ListPages
-                    shown={read.people.length}
-                    page={read.page}
-                    pageSize={read.pageSize}
-                    total={read.total}
-                    turning={list.isPlaceholderData}
-                    turnTo={turnTo}
-                  />
+                    {(['list', 'map'] as const).map((each) => (
+                      <button
+                        key={each}
+                        type="button"
+                        aria-pressed={showing === each}
+                        onClick={() => setShowing(each)}
+                        className={`${segmentClass} aria-pressed:bg-flood`}
+                      >
+                        {SHOWING[each]}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="grid items-start gap-4 beside:grid-cols-[minmax(0,1fr)_288px]">
+                    <div className={`space-y-4 ${showing === 'list' ? '' : 'max-beside:hidden'}`}>
+                      <PeopleTable
+                        ref={table}
+                        label="รายชื่อคนในเหตุการณ์"
+                        columns={columnsOf(ordered, query.sort ?? 'order', sortBy)}
+                      >
+                        <tbody className={listBodyClass}>
+                          {read.people.map((person) => (
+                            <EventListRow
+                              key={person.handle}
+                              person={person}
+                              saved={saved?.handle === person.handle ? saved.text : undefined}
+                              showsUnit={showsUnit}
+                              ordered={ordered}
+                              wayBack={{ path: pathname + search, label: 'รายชื่อในเหตุการณ์น้ำท่วม' }}
+                              readAt={read.loadedAt}
+                              selected={person.personKey === selected}
+                              reveal={
+                                person.personKey === reveal?.personKey ? reveal.how : undefined
+                              }
+                              onUpdate={openUpdate}
+                              onSelect={selectInList}
+                              onRevealed={onRevealed}
+                              onOverride={mayOverride ? openOverride : undefined}
+                            />
+                          ))}
+                        </tbody>
+                      </PeopleTable>
+                      <ListPages
+                        shown={read.people.length}
+                        page={read.page}
+                        pageSize={read.pageSize}
+                        total={read.total}
+                        turning={list.isPlaceholderData}
+                        turnTo={turnTo}
+                      />
+                    </div>
+                    <div
+                      className={`beside:sticky beside:top-4 ${showing === 'map' ? '' : 'max-beside:hidden'}`}
+                    >
+                      <EventMap
+                        // Kept to other people, it opens on them anew.
+                        key={filterKey(query)}
+                        ref={mapPanel}
+                        map={read.map}
+                        nameOf={(key) =>
+                          read.people.find(({ personKey }) => personKey === key)?.fullName
+                        }
+                        selected={selected}
+                        onSelect={selectOnMap}
+                        onShowInList={() => {
+                          if (!mapped) return;
+                          setShowing('list');
+                          setReveal({ personKey: mapped.personKey, how: 'focus' });
+                          if (mapped.page !== page) setPage(mapped.page);
+                        }}
+                      />
+                    </div>
+                  </div>
                 </>
               )}
               {overriding && (

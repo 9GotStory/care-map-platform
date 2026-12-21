@@ -67,6 +67,10 @@ function ListReadCell({ details }: { details: unknown }) {
       <span className="block whitespace-nowrap">
         รายการ {read.data.list} พบ {read.data.resultCount} รายการ
       </span>
+      {/* The map covers every page of its list, so it places more than the page names (#32). */}
+      {read.data.mappedCount !== undefined && (
+        <span className="block whitespace-nowrap">บนแผนที่ {read.data.mappedCount} คน</span>
+      )}
       {filters !== '' && <span className="block text-mute">{filters}</span>}
     </>
   );
