@@ -463,6 +463,13 @@ Every follow-up of a Person, the latest first, in the PM2.5 section of their pag
 - **บันทึกผลการส่งต่อ:** a panel like the Follow-up Panel: where and when the referral went, the outcomes as option rows, and when it happened, never before the referral.
 - **แก้ไขบันทึกการติดตาม:** the Follow-up Panel's fields, filled with what stands, then a required เหตุผลที่แก้ไข (up to 200 characters) and the line "บันทึกเดิมจะถูกเก็บไว้ในประวัติ". A referral whose outcome is recorded is not offered for change: it says so in its place, and keeps its destination.
 
+### Area-based Protection
+What was done for the public in a PM2.5 Episode (Product Owner, 2026-12-21; 9GotStory/care-map#49). It stands on the open episode's page after the follow-up list and before how the episode began, and a link under the episode's area leads to it, past a list that may be long. Under its title one line says that it is for the public and is not counted with the people followed up. The same section is shown to a Service Unit and to the District Health Office.
+- **Totals:** a table by subdistrict, measure and recording organisation, each quantity in bold with its own unit ("1,500 ชิ้น"). There is never a total across measures. On a phone, each subdistrict is a card. With nothing recorded it says ยังไม่มีการบันทึกมาตรการ, never a nought.
+- **ดูทีละรายการ:** every action, the latest first, folded, each with its dated stamp.
+- **บันทึกมาตรการ…:** the section's primary button, in Haze Ochre, beside the title and the full width of a phone. It opens a panel like the Follow-up Panel. From the top: for which organisation it is recorded; ตำบล, a select with none chosen and the episode's area first; มาตรการ, option rows two by two; จำนวน with the unit of the chosen measure beside it; วันที่ทำจริง and เวลา. The last line repeats what is about to be saved and says บันทึกแล้วแก้ไขไม่ได้, until 9GotStory/care-map#262 settles how a mistake is put right.
+- A saved action closes the panel and says what was saved under the button, where the keyboard returns to.
+
 ### Episode Capsule
 Where a PM2.5 Episode stands, beside its name on its own page and on the watch view (Product Owner, 2026-12-16). A fully round capsule, at least 28px tall, 13px/600 text and a 1.5px outline, in Haze Ochre while the episode is live. It is never a button. Its form says the state before its colour:
 - **รอยืนยัน (proposed):** dashed outline, as the strip's proposed chip.

@@ -425,7 +425,7 @@ describe('reaching it from the top of the page', () => {
     serve();
     renderEpisode();
 
-    const link = await screen.findByRole('link', { name: TITLE });
+    const link = await screen.findByRole('link', { name: `ไปที่${TITLE}` });
     const heading = await screen.findByRole('heading', { name: TITLE });
     expect(link).toHaveAttribute('href', `#${heading.id}`);
   });

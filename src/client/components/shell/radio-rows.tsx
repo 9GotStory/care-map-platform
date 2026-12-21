@@ -12,7 +12,7 @@ const CHOSEN: Record<RowTone, string> = {
 
 // Focused, a row shows Focus Blue, which equals River Blue, in any Module (DESIGN.md, Buttons).
 const rowClass = (tone: RowTone, invalid: boolean) =>
-  `flex min-h-[46px] cursor-pointer items-center gap-2.5 rounded-[8px] border bg-card px-3 text-control font-semibold has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-flood ${CHOSEN[tone]} ${
+  `flex min-h-[46px] cursor-pointer items-center gap-2.5 rounded-[8px] border bg-card px-3 py-1.5 text-control font-semibold has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-flood ${CHOSEN[tone]} ${
     invalid ? 'border-crit' : 'border-line hover:border-mute'
   }`;
 
@@ -130,7 +130,7 @@ export function CheckRows<T extends string>({
 function RowWords<T extends string>({ id, option }: { id: string; option: RowOption<T> }) {
   return (
     <>
-      <span id={`${id}-${option.value}-label`} className="min-w-0 break-words">
+      <span id={`${id}-${option.value}-label`} className="min-w-0 text-balance break-words">
         {option.label}
       </span>
       {option.note !== undefined && (

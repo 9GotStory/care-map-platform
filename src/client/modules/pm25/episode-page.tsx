@@ -59,7 +59,7 @@ function EpisodeRecord({ episodeId }: { episodeId: string }) {
                     <p className="text-pretty break-words">{read.area}</p>
                     {/* Past a follow-up list that may be long, above all on a phone. */}
                     <a href={`#${PROTECTION_HEADING_ID}`} className={smallLinkClass}>
-                      {PROTECTION_TITLE}
+                      ไปที่{PROTECTION_TITLE}
                     </a>
                   </>
                 )}

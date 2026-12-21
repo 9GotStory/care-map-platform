@@ -48,7 +48,7 @@ export function ProtectionTotals({ totals }: { totals: readonly ProtectionTotal[
           {group.map(({ subdistrict, type, label, quantity, unit, organization }, index) => (
             <tr
               key={`${type} ${organizationText(organization)}`}
-              className="align-baseline max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-x-3 max-sm:py-1.5"
+              className="border-rule align-baseline max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-x-3 max-sm:py-1.5 sm:not-first:border-t"
             >
               {index === 0 && (
                 <th

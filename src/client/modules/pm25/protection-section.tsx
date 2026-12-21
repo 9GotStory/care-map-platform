@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { pm25PrimaryButtonClass } from '@/components/shell/form-controls';
 import { History, HistoryEntry } from '@/components/shell/history';
 import { RereadPage } from '@/components/shell/reread-page';
+import { isRefused } from '@/lib/failure-code';
 import { organizationText } from '@/lib/recorded-by';
 import { thaiDateTimeOfInstant } from '@/lib/thai-date';
 import { savedText } from './follow-up-labels';
@@ -43,16 +44,32 @@ export function ProtectionSection({
   };
   return (
     <section aria-labelledby={PROTECTION_HEADING_ID} className="space-y-2.5 pt-3">
-      <div>
-        <h2
-          id={PROTECTION_HEADING_ID}
-          // The link at the top of the page brings the keyboard here.
-          tabIndex={-1}
-          className="scroll-mt-4 text-title font-bold outline-none"
-        >
-          {PROTECTION_TITLE}
-        </h2>
-        <p className="text-sm text-pretty text-mute">สำหรับประชาชนทั่วไป ไม่นับรวมกับคนที่ติดตามรายบุคคล</p>
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2.5">
+        <div className="min-w-0">
+          <h2
+            id={PROTECTION_HEADING_ID}
+            // The link at the top of the page brings the keyboard here.
+            tabIndex={-1}
+            className="scroll-mt-4 text-title font-bold outline-none"
+          >
+            {PROTECTION_TITLE}
+          </h2>
+          <p className="text-sm text-pretty text-mute">สำหรับประชาชนทั่วไป ไม่นับรวมกับคนที่ติดตามรายบุคคล</p>
+        </div>
+        {/* What it is chosen from comes with the section, so there is no recording without it. */}
+        {protection.data && !isRefused(protection.error, PROTECTION_REFUSAL) && (
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            onClick={() => {
+              setSaved('');
+              setRecording(true);
+            }}
+            className={`${pm25PrimaryButtonClass} max-sm:w-full`}
+          >
+            บันทึกมาตรการ…
+          </button>
+        )}
       </div>
       <RereadPage
         query={protection}
@@ -63,17 +80,6 @@ export function ProtectionSection({
       >
         {({ totals, actions, ...offered }) => (
           <>
-            <button
-              type="button"
-              aria-haspopup="dialog"
-              onClick={() => {
-                setSaved('');
-                setRecording(true);
-              }}
-              className={`${pm25PrimaryButtonClass} max-sm:w-full`}
-            >
-              บันทึกมาตรการ…
-            </button>
             {/* There before it has anything to say, so that what it says is read out. */}
             <div role="status">{saved && <p className={savedClass}>{saved}</p>}</div>
             {actions.length === 0 ? (
