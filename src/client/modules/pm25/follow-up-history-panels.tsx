@@ -126,8 +126,14 @@ export function OutcomePanel({
     mutationFn: recordReferralOutcome,
     onSuccess: onSaved,
   });
+  const [noList, setNoList] = useState(0);
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
+    // With no outcomes to choose from, there is nothing to correct: it is said, not left silent.
+    if (options.data?.lists === null) {
+      setNoList((count) => count + 1);
+      return;
+    }
     const effective = effectiveOf(
       at,
       { instant: entry.recorded.effectiveAt, what: 'การส่งต่อ' },
@@ -194,6 +200,13 @@ export function OutcomePanel({
           setProblems({});
         }}
       />
+      {noList > 0 && (
+        <SaveFailure
+          key={noList}
+          reason="ยังไม่มีรายการผลการส่งต่อที่อนุมัติ"
+          whenNotSaved="บันทึกผลได้เมื่อมีรายการที่อนุมัติแล้ว"
+        />
+      )}
       {save.isError && (
         <SaveFailure
           key={save.submittedAt}

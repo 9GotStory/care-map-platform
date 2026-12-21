@@ -125,9 +125,9 @@ const UNREACHED = {
       recorded: stamp('2026-12-15T10:00:00.000Z', 'สมชาย ทดสอบ'),
       replaced: {
         channel: 'home_visit',
-        result: 'unreachable',
-        advice: [],
-        measures: [],
+        result: 'reached',
+        advice: ['wear_mask'],
+        measures: ['masks'],
         screening: null,
         referral: null,
         effectiveAt: '2026-12-15T09:00:00.000Z',
@@ -168,7 +168,11 @@ interface Call {
 }
 
 /** Fakes the API: the section as `read` gives it, and a recorded answer to anything posted. */
-function serve(read: () => unknown, answer: (call: Call) => Response = () => created()) {
+function serve(
+  read: () => unknown,
+  answer: (call: Call) => Response = () => created(),
+  options: unknown = OFFERED,
+) {
   const posted: Call[] = [];
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const request = new Request(new URL(String(input), 'https://caremap.test'), init);
@@ -177,7 +181,7 @@ function serve(read: () => unknown, answer: (call: Call) => Response = () => cre
     if (path === '/api/open-events') return Response.json({ entries: [], incomplete: false });
     if (path === PERSON_PATH) return Response.json({ person: PERSON });
     if (path === MONITORING) return Response.json(read());
-    if (path === OPTIONS) return Response.json(OFFERED);
+    if (path === OPTIONS) return Response.json(options);
     if (request.method === 'POST') {
       const call = { path, body: (await request.json()) as Record<string, unknown> };
       posted.push(call);
@@ -247,11 +251,16 @@ describe('the follow-up history (Spec #3 stories 51 and 61)', () => {
     renderPage();
 
     const [entry] = await entries();
+    await within(entry!).findByText(/^คำแนะนำ:|ติดต่อไม่ได้/);
     await user.click(within(entry!).getByText('แก้ไขแล้ว 1 ครั้ง'));
+    await within(entry!).findByText(/ค่าเดิม: .*สวมหน้ากาก/);
     const said = textOf(entry!);
     expect(said).toContain('เหตุผล: บันทึกช่องทางผิด (สมมติ)');
     expect(said).toContain('สมชาย ทดสอบ');
-    expect(said).toContain('ค่าเดิม: เยี่ยมบ้าน ติดต่อไม่ได้');
+    // Everything it replaced, so a choice taken away is seen to have been made.
+    expect(said).toContain(
+      'ค่าเดิม: เยี่ยมบ้าน ติดต่อได้ · คำแนะนำ สวมหน้ากากเมื่อออกนอกอาคาร · สิ่งที่มอบให้ แจกหน้ากาก',
+    );
   });
 
   it('shows an outcome once recorded, and says so when it came after the episode closed', async () => {
@@ -430,5 +439,28 @@ describe('correcting a follow-up (Spec #3 story 52)', () => {
     const failure = await within(sheet).findByRole('group', { name: 'ยังไม่ได้บันทึก' });
     expect(failure).toHaveTextContent('บันทึกนี้ถูกแก้ไขไปแล้ว');
     expect(within(sheet).getByRole('textbox', { name: 'เหตุผลที่แก้ไข' })).toHaveValue('ซ้ำ');
+  });
+});
+
+describe('an outcome where no lists are in force', () => {
+  it('says why it cannot be recorded, and sends nothing', async () => {
+    const posted = serve(
+      () => monitoring([REFERRED]),
+      () => created(),
+      { ...OFFERED, lists: null, advice: [], measures: [], referralOutcomes: [] },
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    const [entry] = await entries();
+    await user.click(within(entry!).getByRole('button', { name: 'บันทึกผลการส่งต่อ…' }));
+    const sheet = await screen.findByRole('dialog', { name: 'บันทึกผลการส่งต่อ' });
+    expect(
+      await within(sheet).findByText('ยังไม่มีรายการผลการส่งต่อที่อนุมัติ จึงยังบันทึกผลไม่ได้'),
+    ).toBeVisible();
+    await user.click(within(sheet).getByRole('button', { name: 'บันทึก' }));
+
+    expect(await within(sheet).findByRole('group', { name: 'ยังไม่ได้บันทึก' })).toHaveFocus();
+    expect(posted).toEqual([]);
   });
 });

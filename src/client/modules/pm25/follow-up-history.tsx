@@ -144,11 +144,7 @@ function Entry({
               <li key={corrected.enteredAt} className="space-y-0.5">
                 <p>เหตุผล: {reason}</p>
                 <p className="text-mute tabular-nums">แก้ไข {stampText(corrected)}</p>
-                <p className="text-mute">
-                  ค่าเดิม: {CHANNEL_WORD[replaced.channel]} {RESULT_WORD[replaced.result]}
-                  {replaced.referral && ` · ส่งต่อ ${destinationText(replaced.referral)}`} · มีผล{' '}
-                  {thaiDateTimeOfInstant(replaced.effectiveAt)}
-                </p>
+                <p className="text-mute">ค่าเดิม: {replacedText(replaced, wording)}</p>
               </li>
             ))}
           </ol>
@@ -161,6 +157,23 @@ function Entry({
       )}
     </li>
   );
+}
+
+/** Everything a correction replaced, so that a choice it took away is seen to have been made. */
+function replacedText(
+  replaced: FollowUpEntry['corrections'][number]['replaced'],
+  wording: Wording | undefined,
+): string {
+  const { channel, result, advice, measures, referral, effectiveAt } = replaced;
+  return [
+    `${CHANNEL_WORD[channel]} ${RESULT_WORD[result]}`,
+    ...(wording && advice.length > 0 ? [`คำแนะนำ ${advice.map(wording.advice).join(', ')}`] : []),
+    ...(wording && measures.length > 0
+      ? [`สิ่งที่มอบให้ ${measures.map(wording.measure).join(', ')}`]
+      : []),
+    ...(referral ? [`ส่งต่อ ${destinationText(referral)}`] : []),
+    `มีผล ${thaiDateTimeOfInstant(effectiveAt)}`,
+  ].join(' · ');
 }
 
 /** How, with what result, and what was done: in words, never as codes where words are known. */
