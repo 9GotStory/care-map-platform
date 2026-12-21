@@ -130,14 +130,14 @@ export async function membersOf(
       const responsibleUnit = units.get(personId)?.responsibleUnit;
       // Someone who left the reader's reach between two reads is left out whole.
       if (!summary || !responsibleUnit) continue;
-      const own = records.filter((record) => canonicalIds.get(record.personId) === personId);
+      const ownRecords = records.filter((record) => canonicalIds.get(record.personId) === personId);
       members.push({
         personId,
         summary,
         dwelling,
         responsibleUnit,
-        records: own,
-        followUp: standingBy(own),
+        records: ownRecords,
+        followUp: standingBy(ownRecords),
       });
     }
   }

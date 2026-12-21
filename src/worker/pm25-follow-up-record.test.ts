@@ -49,20 +49,22 @@ const [SMOKE, CLEAR] = PLACES.map(({ code }) => code) as [string, string];
 
 interface Scene {
   declared?: DeclaredCriteria;
+  /** Whether this deployment works under made-up criteria and lists, as no production one does. */
+  synthetic?: boolean;
   extra?: AppDependencies;
 }
 
 const square = [[[[0, 0], [0.1, 0], [0.1, 0.1], [0, 0.1], [0, 0]]]]; // prettier-ignore
 
 /** Care Map as this scene has it, with smoke in every subdistrict. */
-function careMap({ declared = DECLARED_CRITERIA, extra }: Scene = {}) {
+function careMap({ declared = DECLARED_CRITERIA, synthetic = true, extra }: Scene = {}) {
   const deployment = {
     ...env,
     GEOGRAPHIC_SCOPE_DISTRICT: '9947',
     SUBDISTRICT_BOUNDARIES: JSON.stringify(
       Object.fromEntries(PLACES.map(({ code }) => [code, square])),
     ),
-    SYNTHETIC_CRITERIA: 'on',
+    SYNTHETIC_CRITERIA: synthetic ? 'on' : 'off',
   } as unknown as Cloudflare.Env;
   const provider = () => {
     const mock = mockAirQualityProvider({ now: () => now });
@@ -1129,5 +1131,75 @@ describe('a correction of a referral whose outcome is known', () => {
     });
     const { people } = await careMap().list(episodeId, UNIT_A);
     expect(people[0]?.followUp).toMatchObject({ state: 'followed_up' });
+  });
+});
+
+describe('the declared lists, made up until real ones are approved', () => {
+  it('offer nothing where made-up lists are not in force, as in production', async () => {
+    const response = await careMap({ synthetic: false }).get(`${PM25}/follow-up-options`, UNIT_A);
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      lists: null,
+      advice: [],
+      measures: [],
+      referralOutcomes: [],
+    });
+  });
+});
+
+describe('saving the same correction again (Spec #3 story 53)', () => {
+  it('records it once, and answers as the first save did', async () => {
+    const person = await monitored('นางสมมติ แก้ซ้ำ');
+    const episodeId = await confirmed();
+    await careMap().followUp(episodeId, UNIT_A, reached(person));
+    const [entry] = await historyOf(person);
+    const body = {
+      correction: crypto.randomUUID(),
+      record: entry?.handle,
+      reason: 'ไปเยี่ยมบ้าน',
+      channel: 'home_visit',
+      result: 'unreachable',
+    };
+
+    const first = await careMap().send(`${PM25}/follow-up-corrections`, UNIT_A, body);
+    const again = await careMap().send(`${PM25}/follow-up-corrections`, UNIT_A, body);
+
+    expect(first.status).toBe(201);
+    expect(again.status).toBe(201);
+    const [corrected] = await historyOf(person);
+    expect(corrected?.corrections).toHaveLength(1);
+  });
+});
+
+describe('a referral whose outcome is known (Spec #3, Referral outcome: linked to its referral)', () => {
+  it('is not sent elsewhere or taken away by a correction', async () => {
+    const person = await monitored('นางสมมติ ปลายทางมีผลแล้ว');
+    const episodeId = await confirmed();
+    const referral = { kind: 'service_unit', serviceUnitId: HOSPITAL_ID };
+    await careMap().followUp(episodeId, UNIT_A, reached(person, { referral }));
+    const [entry] = await historyOf(person);
+    await careMap().send(`${PM25}/referral-outcomes`, UNIT_A, {
+      referral: entry?.handle,
+      outcome: 'attended',
+    });
+    const correct = (over: Record<string, unknown>) =>
+      careMap().send(`${PM25}/follow-up-corrections`, UNIT_A, {
+        correction: crypto.randomUUID(),
+        record: entry?.handle,
+        reason: 'แก้ปลายทาง',
+        ...reached(person, over),
+        person: undefined,
+      });
+
+    const elsewhere = await correct({
+      referral: { kind: 'service_unit', serviceUnitId: UNIT_B_ID },
+    });
+    const removed = await correct({});
+
+    for (const response of [elsewhere, removed]) {
+      expect(response.status).toBe(409);
+      expect(await codeOf(response)).toBe('REFERRAL_OUTCOME_RECORDED');
+    }
   });
 });

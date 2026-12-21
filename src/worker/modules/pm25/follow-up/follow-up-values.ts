@@ -1,10 +1,16 @@
 import type { RecordFollowUp, Referral } from '@shared/schemas/pm25-follow-up';
+import type { RecordedMoment } from '../../../platform/accounts/recorded-stamp';
 import type { PlatformConfiguration } from '../../../platform/configuration';
 import type { Refusal } from '../../../platform/http/refusal';
 import type { ServiceUnitName } from '../../registry/public-contract';
 import { inForce, type DeclaredCriteria, type WarningSignScreening } from '../criteria/criteria';
-import { allDeclared, FOLLOW_UP_LISTS } from './follow-up-lists';
-import type { FollowUpContent } from './monitoring-record-repository';
+import { allDeclared, listsInForce } from './declared-follow-up-options';
+import {
+  contentStatements,
+  monitoringRecordStatement,
+  referralStatement,
+  type FollowUpContent,
+} from './monitoring-record-repository';
 
 /** In V1 a follow-up is recorded only within an episode someone confirmed and nobody has closed. */
 export const EPISODE_NOT_OPEN: Refusal = {
@@ -13,7 +19,7 @@ export const EPISODE_NOT_OPEN: Refusal = {
   status: 409,
 };
 
-export const EFFECTIVE_IN_FUTURE: Refusal = {
+const EFFECTIVE_IN_FUTURE: Refusal = {
   code: 'EFFECTIVE_IN_FUTURE',
   message: 'It took effect now or earlier',
   status: 422,
@@ -49,17 +55,35 @@ const REFERRAL_DESTINATION_NOT_FOUND: Refusal = {
   status: 422,
 };
 
+/**
+ * When something took effect as stated, or at the default when it is not: never after now,
+ * nor before what it follows (Spec #3 story 50). Given in milliseconds, or the refusal.
+ */
+export function effectiveTimeOf(
+  stated: string | undefined,
+  {
+    now,
+    byDefault,
+    notBefore,
+  }: { now: number; byDefault: number; notBefore: { instant: string; refusal: Refusal } },
+): number | { refusal: Refusal } {
+  const effectiveAt = stated === undefined ? byDefault : Date.parse(stated);
+  if (effectiveAt > now) return { refusal: EFFECTIVE_IN_FUTURE };
+  if (effectiveAt < Date.parse(notBefore.instant)) return { refusal: notBefore.refusal };
+  return effectiveAt;
+}
+
 /** What a follow-up holds as it is sent, whether recorded or corrected. */
-export type SentValues = RecordFollowUp extends infer Each
+export type SentFollowUp = RecordFollowUp extends infer Each
   ? Each extends RecordFollowUp
     ? Omit<Each, 'record' | 'person'>
     : never
   : never;
 
 /** What a follow-up holds as it is written, once every value has been checked. */
-export interface CheckedValues {
-  channel: SentValues['channel'];
-  result: SentValues['result'];
+export interface CheckedFollowUp {
+  channel: SentFollowUp['channel'];
+  result: SentFollowUp['result'];
   effectiveAt: string;
   content: FollowUpContent;
   referral: Referral | undefined;
@@ -69,7 +93,7 @@ export interface CheckedValues {
 
 /** Why these answers are not the screening in force, if they are not. */
 function screeningRefusalOf(
-  screening: Extract<SentValues, { result: 'reached' }>['screening'],
+  screening: Extract<SentFollowUp, { result: 'reached' }>['screening'],
   approved: WarningSignScreening | undefined,
 ): Refusal | undefined {
   if (screening === undefined) return undefined;
@@ -84,13 +108,13 @@ function screeningRefusalOf(
 }
 
 /**
- * The values of a follow-up as they are written, or why they cannot be: advice and measures
- * from the declared lists (story 46), screening only as the approved items ask (story 47), a
- * referral to master data or elsewhere (story 48), and an Effective Time that is neither in the
- * future nor before the episode was confirmed (story 50).
+ * A follow-up as it is written, or why it cannot be: advice and measures from the declared lists
+ * (story 46), screening only as the approved items ask (story 47), a referral to master data or
+ * elsewhere (story 48), and an Effective Time that is neither in the future nor before the
+ * episode was confirmed (story 50).
  */
-export function checkedValues(
-  sent: SentValues,
+export function checkedFollowUp(
+  sent: SentFollowUp,
   {
     criteria,
     configuration,
@@ -107,14 +131,12 @@ export function checkedValues(
     defaultEffectiveAt: number;
     episodeConfirmedAt: string;
   },
-): CheckedValues | { refusal: Refusal } {
+): CheckedFollowUp | { refusal: Refusal } {
   const reached = sent.result === 'reached' ? sent : undefined;
+  const { lists, advice, measures } = listsInForce(configuration);
   if (
     reached &&
-    !(
-      allDeclared(reached.advice, FOLLOW_UP_LISTS.advice) &&
-      allDeclared(reached.measures, FOLLOW_UP_LISTS.measures)
-    )
+    !(allDeclared(reached.advice, advice) && allDeclared(reached.measures, measures))
   ) {
     return { refusal: OPTION_NOT_DECLARED };
   }
@@ -130,10 +152,12 @@ export function checkedValues(
   ) {
     return { refusal: REFERRAL_DESTINATION_NOT_FOUND };
   }
-  const effectiveAt =
-    sent.effectiveAt === undefined ? defaultEffectiveAt : Date.parse(sent.effectiveAt);
-  if (effectiveAt > now) return { refusal: EFFECTIVE_IN_FUTURE };
-  if (effectiveAt < Date.parse(episodeConfirmedAt)) return { refusal: EFFECTIVE_BEFORE_EPISODE };
+  const effectiveAt = effectiveTimeOf(sent.effectiveAt, {
+    now,
+    byDefault: defaultEffectiveAt,
+    notBefore: { instant: episodeConfirmedAt, refusal: EFFECTIVE_BEFORE_EPISODE },
+  });
+  if (typeof effectiveAt !== 'number') return effectiveAt;
   return {
     channel: sent.channel,
     result: sent.result,
@@ -144,6 +168,20 @@ export function checkedValues(
       screening: reached?.screening ?? null,
     },
     referral,
-    listsVersion: reached ? FOLLOW_UP_LISTS.version : null,
+    listsVersion: reached ? (lists?.version ?? null) : null,
   };
+}
+
+/** Everything a checked follow-up writes: the record, what it holds, and any referral. */
+export function followUpStatements(
+  db: D1Database,
+  { recordId, episodeId, personId }: { recordId: string; episodeId: string; personId: string },
+  { content, referral, ...how }: CheckedFollowUp,
+  entered: Omit<RecordedMoment, 'effectiveAt'>,
+): D1PreparedStatement[] {
+  return [
+    monitoringRecordStatement(db, { recordId, episodeId, personId, ...how, ...entered }),
+    ...contentStatements(db, recordId, content),
+    ...(referral ? [referralStatement(db, recordId, referral)] : []),
+  ];
 }

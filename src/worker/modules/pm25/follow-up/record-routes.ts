@@ -14,16 +14,10 @@ import { inForce, type DeclaredCriteria } from '../criteria/criteria';
 import { visibleEpisode } from '../episodes/visible-episode';
 import { MONITORING_ACTIONS, PM25_PERMISSIONS } from '../permissions';
 import { followUpViewOf, membersOf } from './follow-up-list';
-import { FOLLOW_UP_LISTS } from './follow-up-lists';
+import { listsInForce } from './declared-follow-up-options';
 import { standingBy } from './follow-up-state';
-import { checkedValues, EPISODE_NOT_OPEN } from './follow-up-values';
-import {
-  contentStatements,
-  monitoringRecordStatement,
-  recordById,
-  referralStatement,
-  type NewMonitoringRecord,
-} from './monitoring-record-repository';
+import { checkedFollowUp, EPISODE_NOT_OPEN, followUpStatements } from './follow-up-values';
+import { recordById } from './monitoring-record-repository';
 
 const RECORD = { moduleId: PM25_MODULE.moduleId, action: MONITORING_ACTIONS.record };
 
@@ -37,7 +31,7 @@ const PERSON_NOT_ON_LIST: Refusal = {
   status: 404,
 };
 
-/** The client made the same ID for two different follow-ups: neither is taken for the other. */
+/** The client earlierSave the same ID for two different follow-ups: neither is taken for the other. */
 const RECORD_ID_TAKEN = {
   code: 'RECORD_ID_TAKEN',
   message: 'This record ID names another follow-up',
@@ -50,11 +44,12 @@ export const followUpOptionsRoutes = (criteria: DeclaredCriteria) =>
     '/',
     requirePermission(PM25_PERMISSIONS, MONITORING_ACTIONS.record, RECORD),
     async (c) => {
-      const { version, synthetic, advice, measures, referralOutcomes } = FOLLOW_UP_LISTS;
+      const { lists, advice, measures, referralOutcomes } = listsInForce(c.var.configuration);
       const destinations = await registryContractOf(c).serviceUnitNames(c.var.authorization);
       const screening = inForce(criteria.warning_sign_screening, c.var.configuration);
       return c.json({
-        lists: { version, synthetic },
+        // Without lists in force there is nothing to choose, and the screen says so.
+        lists,
         advice,
         measures,
         referralOutcomes,
@@ -94,7 +89,7 @@ export const recordRoutes = (criteria: DeclaredCriteria) =>
       if (!member) return refuse(c, RECORD, { ...PERSON_NOT_ON_LIST, target: personId });
       const target = member.personId;
       const now = c.var.now();
-      const [names, units, made] = await Promise.all([
+      const [names, units, earlierSave] = await Promise.all([
         displayNamesOf(c.env.DB, [
           c.var.account.userId,
           ...member.records.map(({ enteredBy }) => enteredBy),
@@ -102,14 +97,14 @@ export const recordRoutes = (criteria: DeclaredCriteria) =>
         reader.registry.serviceUnitNames(reader.context),
         recordById(c.env.DB, recordId),
       ]);
-      if (made) {
+      if (earlierSave) {
         // Saved before, and sent again because the answer never came back: recorded once.
         const repeat =
-          made.episodeId === episode.episodeId &&
-          made.personId === target &&
-          made.enteredBy === c.var.account.userId &&
-          made.channel === sent.channel &&
-          made.result === sent.result;
+          earlierSave.episodeId === episode.episodeId &&
+          earlierSave.personId === target &&
+          earlierSave.enteredBy === c.var.account.userId &&
+          earlierSave.channel === sent.channel &&
+          earlierSave.result === sent.result;
         if (!repeat) return refuse(c, RECORD, { ...RECORD_ID_TAKEN, target });
         await c.var.audit.record({
           ...RECORD,
@@ -119,7 +114,7 @@ export const recordRoutes = (criteria: DeclaredCriteria) =>
         });
         return c.json({ followUp: followUpViewOf(member.followUp, names, units) }, 201);
       }
-      const values = checkedValues(sent, {
+      const checked = checkedFollowUp(sent, {
         criteria,
         configuration: c.var.configuration,
         units,
@@ -127,13 +122,8 @@ export const recordRoutes = (criteria: DeclaredCriteria) =>
         defaultEffectiveAt: now,
         episodeConfirmedAt: episode.decidedAt,
       });
-      if ('refusal' in values) return refuse(c, RECORD, { ...values.refusal, target });
-      const { content, referral, ...how } = values;
-      const record: NewMonitoringRecord = {
-        recordId,
-        episodeId: episode.episodeId,
-        personId: target,
-        ...how,
+      if ('refusal' in checked) return refuse(c, RECORD, { ...checked.refusal, target });
+      const entered = {
         enteredAt: new Date(now).toISOString(),
         enteredBy: c.var.account.userId,
         serviceUnitId: recordingUnit(c.var.account, member.responsibleUnit),
@@ -141,14 +131,22 @@ export const recordRoutes = (criteria: DeclaredCriteria) =>
       // Worked out before the save, so that nothing after it can fail and deny it.
       const standing = standingBy([
         ...member.records,
-        { ...record, referralPending: referral !== undefined },
+        {
+          personId: target,
+          channel: checked.channel,
+          result: checked.result,
+          effectiveAt: checked.effectiveAt,
+          ...entered,
+          referralPending: checked.referral !== undefined,
+        },
       ]);
       await commitChange(c.env.DB, {
-        changes: [
-          monitoringRecordStatement(c.env.DB, record),
-          ...contentStatements(c.env.DB, recordId, content),
-          ...(referral ? [referralStatement(c.env.DB, recordId, referral)] : []),
-        ],
+        changes: followUpStatements(
+          c.env.DB,
+          { recordId, episodeId: episode.episodeId, personId: target },
+          checked,
+          entered,
+        ),
         audit: c.var.audit,
         entry: { ...RECORD, outcome: 'granted', targetReference: target },
         refusals: [

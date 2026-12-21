@@ -1,3 +1,6 @@
+import type { PlatformConfiguration } from '../../../platform/configuration';
+import { inForce, type CriteriaVersion } from '../criteria/criteria';
+
 /** One option of a declared list: the code a record keeps, and the words staff choose it by. */
 export interface DeclaredOption {
   code: string;
@@ -10,18 +13,18 @@ export interface DeclaredOption {
  * their content is the health officer's and the Product Owner's to settle (Spec #3, Further
  * Notes).
  */
-export interface FollowUpLists {
-  version: string;
-  /** Made up, for use with Synthetic Data only. */
-  synthetic: boolean;
+export type FollowUpLists = CriteriaVersion & {
   advice: readonly DeclaredOption[];
   measures: readonly DeclaredOption[];
   referralOutcomes: readonly DeclaredOption[];
-}
+};
 
 /** Lists to build and test with, until real ones are settled (Product Owner, 2026-12-21, #47). */
 export const SYNTHETIC_FOLLOW_UP_LISTS_1: FollowUpLists = {
   version: 'follow-up-lists-synthetic-1',
+  status: 'approved',
+  approverRole: 'product_owner',
+  approvedOn: '2026-12-21',
   synthetic: true,
   advice: [
     { code: 'stay_indoors', label: 'อยู่ในอาคาร ปิดประตูหน้าต่าง' },
@@ -42,8 +45,28 @@ export const SYNTHETIC_FOLLOW_UP_LISTS_1: FollowUpLists = {
   ],
 };
 
-/** The lists this Module records by. */
-export const FOLLOW_UP_LISTS = SYNTHETIC_FOLLOW_UP_LISTS_1;
+/** Every version of the lists, as criteria are declared. */
+const DECLARED_FOLLOW_UP_LISTS: readonly FollowUpLists[] = [SYNTHETIC_FOLLOW_UP_LISTS_1];
+
+/** Nothing to choose: what a follow-up is recorded by while no lists are in force. */
+const NO_OPTIONS = { advice: [], measures: [], referralOutcomes: [] } as const;
+
+/**
+ * The lists in force here, as criteria are: made-up ones only where this deployment works under
+ * them, which production refuses (Product Owner, 2026-12-21, #47). Without one there is nothing
+ * to choose, so advice, measures and outcomes are refused, and the screen says so.
+ */
+export function listsInForce(
+  configuration: Pick<PlatformConfiguration, 'syntheticCriteria'>,
+): { lists: Pick<FollowUpLists, 'version' | 'synthetic'> | null } & Pick<
+  FollowUpLists,
+  'advice' | 'measures' | 'referralOutcomes'
+> {
+  const lists = inForce(DECLARED_FOLLOW_UP_LISTS, configuration);
+  if (!lists) return { lists: null, ...NO_OPTIONS };
+  const { version, synthetic, advice, measures, referralOutcomes } = lists;
+  return { lists: { version, synthetic }, advice, measures, referralOutcomes };
+}
 
 /** Whether every code is one of these options. */
 export const allDeclared = (codes: readonly string[], options: readonly DeclaredOption[]) =>

@@ -8,9 +8,9 @@ import type { AppEnv } from '../../../platform/http/app-env';
 import { checkedBody, refuse, type Refusal } from '../../../platform/http/refusal';
 import { commitChange } from '../../../platform/transactions';
 import { MONITORING_ACTIONS, PM25_PERMISSIONS } from '../permissions';
-import { ALREADY_CORRECTED, followUpInReach } from './follow-up-in-reach';
-import { FOLLOW_UP_LISTS } from './follow-up-lists';
-import { EFFECTIVE_IN_FUTURE, OPTION_NOT_DECLARED } from './follow-up-values';
+import { allDeclared, listsInForce } from './declared-follow-up-options';
+import { followUpInReach, HISTORY_FIELDS } from './follow-up-in-reach';
+import { effectiveTimeOf, OPTION_NOT_DECLARED } from './follow-up-values';
 import { referralOutcomeStatement } from './monitoring-record-repository';
 
 const RECORD_OUTCOME = { moduleId: PM25_MODULE.moduleId, action: MONITORING_ACTIONS.recordOutcome };
@@ -39,11 +39,12 @@ const EFFECTIVE_BEFORE_REFERRAL: Refusal = {
  */
 export const referralOutcomeRoutes = new Hono<AppEnv>().post(
   '/',
-  requirePermission(PM25_PERMISSIONS, MONITORING_ACTIONS.recordOutcome, RECORD_OUTCOME, [
-    'identity',
-    'care',
-    'health',
-  ]),
+  requirePermission(
+    PM25_PERMISSIONS,
+    MONITORING_ACTIONS.recordOutcome,
+    RECORD_OUTCOME,
+    HISTORY_FIELDS,
+  ),
   checkedBody(recordReferralOutcomeSchema, RECORD_OUTCOME),
   zValidator('json', recordReferralOutcomeSchema),
   async (c) => {
@@ -52,25 +53,28 @@ export const referralOutcomeRoutes = new Hono<AppEnv>().post(
     if ('refusal' in found) return refuse(c, RECORD_OUTCOME, found.refusal);
     const { followUp, responsibleUnit } = found;
     const target = followUp.personId;
-    if (followUp.corrected) return refuse(c, RECORD_OUTCOME, { ...ALREADY_CORRECTED, target });
-    if (!followUp.referred) return refuse(c, RECORD_OUTCOME, { ...NOT_REFERRED, target });
+    if (!followUp.referral) return refuse(c, RECORD_OUTCOME, { ...NOT_REFERRED, target });
     if (followUp.outcomeRecorded) {
       return refuse(c, RECORD_OUTCOME, { ...OUTCOME_ALREADY_RECORDED, target });
     }
-    if (!FOLLOW_UP_LISTS.referralOutcomes.some(({ code }) => code === body.outcome)) {
+    const { lists, referralOutcomes } = listsInForce(c.var.configuration);
+    if (!lists || !allDeclared([body.outcome], referralOutcomes)) {
       return refuse(c, RECORD_OUTCOME, { ...OPTION_NOT_DECLARED, target });
     }
     const now = c.var.now();
-    const effectiveAt = body.effectiveAt === undefined ? now : Date.parse(body.effectiveAt);
-    if (effectiveAt > now) return refuse(c, RECORD_OUTCOME, { ...EFFECTIVE_IN_FUTURE, target });
-    if (effectiveAt < Date.parse(followUp.effectiveAt)) {
-      return refuse(c, RECORD_OUTCOME, { ...EFFECTIVE_BEFORE_REFERRAL, target });
+    const effectiveAt = effectiveTimeOf(body.effectiveAt, {
+      now,
+      byDefault: now,
+      notBefore: { instant: followUp.effectiveAt, refusal: EFFECTIVE_BEFORE_REFERRAL },
+    });
+    if (typeof effectiveAt !== 'number') {
+      return refuse(c, RECORD_OUTCOME, { ...effectiveAt.refusal, target });
     }
     await commitChange(c.env.DB, {
       changes: [
         referralOutcomeStatement(c.env.DB, followUp.recordId, {
           outcome: body.outcome,
-          listsVersion: FOLLOW_UP_LISTS.version,
+          listsVersion: lists.version,
           effectiveAt: new Date(effectiveAt).toISOString(),
           enteredAt: new Date(now).toISOString(),
           enteredBy: c.var.account.userId,

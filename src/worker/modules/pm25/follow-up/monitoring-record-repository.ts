@@ -10,11 +10,11 @@ import type { MonitoringRecord } from './follow-up-state';
  */
 
 /** The record of this line that nothing has corrected. */
-const STANDS = (alias: string) =>
+const standsSql = (alias: string) =>
   `NOT EXISTS (SELECT 1 FROM pm25_monitoring_correction s WHERE s.corrects_record_id = ${alias}.record_id)`;
 
 /** Whether an outcome was recorded for a referral of the line that begins with this record. */
-const OUTCOME_IN_LINE = (original: string) =>
+const outcomeInLineSql = (original: string) =>
   `EXISTS (SELECT 1 FROM pm25_referral_outcome o
             WHERE o.record_id = ${original}
                OR o.record_id IN (SELECT record_id FROM pm25_monitoring_correction
@@ -33,12 +33,12 @@ export async function monitoringRecordsIn(
       `SELECT m.person_id AS personId, m.channel, m.result, m.effective_at AS effectiveAt,
               f.entered_at AS enteredAt, f.entered_by AS enteredBy,
               f.service_unit_id AS serviceUnitId,
-              r.record_id IS NOT NULL AND NOT ${OUTCOME_IN_LINE('f.record_id')} AS referralPending
+              r.record_id IS NOT NULL AND NOT ${outcomeInLineSql('f.record_id')} AS referralPending
          FROM pm25_monitoring_record m
          LEFT JOIN pm25_monitoring_correction k ON k.record_id = m.record_id
          JOIN pm25_monitoring_record f ON f.record_id = coalesce(k.original_record_id, m.record_id)
          LEFT JOIN pm25_referral r ON r.record_id = m.record_id
-        WHERE m.episode_id = ? AND ${STANDS('m')}`,
+        WHERE m.episode_id = ? AND ${standsSql('m')}`,
     )
     .bind(episodeId)
     .all<Omit<MonitoringRecord, 'referralPending'> & { referralPending: 0 | 1 }>();
@@ -164,7 +164,8 @@ export interface FollowUpInLine {
   episodeDecidedAt: string | null;
   episodeClosedAt: string | null;
   effectiveAt: string;
-  referred: boolean;
+  /** Where it referred the Person, if it did. */
+  referral: { serviceUnitId: string | null; other: string | null } | null;
   /** Whether a correction has put it right since, so that it no longer stands. */
   corrected: boolean;
   /** The first record of its line. */
@@ -182,9 +183,11 @@ export async function followUpInLine(
       `SELECT m.record_id AS recordId, m.person_id AS personId, m.episode_id AS episodeId,
               e.status AS episodeStatus, e.decided_at AS episodeDecidedAt,
               e.closed_at AS episodeClosedAt, m.effective_at AS effectiveAt,
-              r.record_id IS NOT NULL AS referred, NOT ${STANDS('m')} AS corrected,
+              r.record_id IS NOT NULL AS referred,
+              r.destination_service_unit_id AS referralServiceUnitId,
+              r.destination_other AS referralOther, NOT ${standsSql('m')} AS corrected,
               coalesce(k.original_record_id, m.record_id) AS originalRecordId,
-              ${OUTCOME_IN_LINE('coalesce(k.original_record_id, m.record_id)')} AS outcomeRecorded
+              ${outcomeInLineSql('coalesce(k.original_record_id, m.record_id)')} AS outcomeRecorded
          FROM pm25_monitoring_record m
          JOIN pm25_episode e ON e.episode_id = m.episode_id
          LEFT JOIN pm25_monitoring_correction k ON k.record_id = m.record_id
@@ -193,20 +196,23 @@ export async function followUpInLine(
     )
     .bind(recordId)
     .first<
-      Omit<FollowUpInLine, 'referred' | 'corrected' | 'outcomeRecorded'> & {
+      Omit<FollowUpInLine, 'referral' | 'corrected' | 'outcomeRecorded'> & {
         referred: 0 | 1;
+        referralServiceUnitId: string | null;
+        referralOther: string | null;
         corrected: 0 | 1;
         outcomeRecorded: 0 | 1;
       }
     >();
-  return (
-    row && {
-      ...row,
-      referred: row.referred === 1,
-      corrected: row.corrected === 1,
-      outcomeRecorded: row.outcomeRecorded === 1,
-    }
-  );
+  if (!row) return null;
+  const { referred, referralServiceUnitId, referralOther, ...rest } = row;
+  return {
+    ...rest,
+    referral:
+      referred === 1 ? { serviceUnitId: referralServiceUnitId, other: referralOther } : null,
+    corrected: row.corrected === 1,
+    outcomeRecorded: row.outcomeRecorded === 1,
+  };
 }
 
 export function referralOutcomeStatement(
@@ -405,6 +411,23 @@ export async function recordById(
       `SELECT episode_id AS episodeId, person_id AS personId, channel, result,
               entered_by AS enteredBy
          FROM pm25_monitoring_record WHERE record_id = ?`,
+    )
+    .bind(recordId)
+    .first();
+}
+
+/** A correction by its ID: the record it corrects and who made it, as far as telling a repeated save apart turns on it. */
+export async function correctionById(
+  db: D1Database,
+  recordId: string,
+): Promise<{ correctsRecordId: string | null; personId: string; enteredBy: string } | null> {
+  return db
+    .prepare(
+      `SELECT k.corrects_record_id AS correctsRecordId, m.person_id AS personId,
+              m.entered_by AS enteredBy
+         FROM pm25_monitoring_record m
+         LEFT JOIN pm25_monitoring_correction k ON k.record_id = m.record_id
+        WHERE m.record_id = ?`,
     )
     .bind(recordId)
     .first();
