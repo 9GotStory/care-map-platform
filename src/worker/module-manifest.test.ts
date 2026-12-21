@@ -40,6 +40,19 @@ describe('the composition root', () => {
     );
   });
 
+  it('refuses an action named as an export that its Module does not declare as one (BEH-007)', () => {
+    const exporting = (exportActions?: string[]) => ({
+      ...another,
+      permissions: { namespace: 'another', actions: ['handoff-export.print'], exportActions },
+    });
+    expect(() => createApp({ modules: [...MODULES, exporting()] })).toThrow(
+      /another does not declare its action handoff-export.print as an export/,
+    );
+    expect(() =>
+      createApp({ modules: [...MODULES, exporting(['handoff-export.print'])] }),
+    ).not.toThrow();
+  });
+
   it('refuses a dependency on a Module that is not registered', () => {
     const dependent = { ...another, dependencies: ['unknown'] };
     expect(() => createApp({ modules: [...MODULES, dependent] })).toThrow(

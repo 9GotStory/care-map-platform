@@ -83,6 +83,14 @@ export function validateManifests(manifests: readonly BackendModuleManifest[]): 
         `${manifest.moduleId} declares the table ${stray} outside its prefix ${prefix}`,
       );
     }
+    // An export its Module forgot to declare as one could be given in a bounded grant (BEH-007).
+    const { actions, exportActions = [] } = manifest.permissions;
+    const undeclared = actions.find((a) => /export/i.test(a) && !exportActions.includes(a));
+    if (undeclared !== undefined) {
+      throw new ManifestError(
+        `${manifest.moduleId} does not declare its action ${undeclared} as an export`,
+      );
+    }
     for (const dependency of manifest.dependencies) {
       const offering = seen.get(dependency);
       if (offering === undefined) {

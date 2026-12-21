@@ -25,6 +25,7 @@ import {
 } from './platform/authentication/access-adapter';
 import { testAuthenticationAdapter } from './platform/authentication/test-adapter';
 import type { AuthenticationAdapter } from './platform/authentication/verified-identity';
+import { GrantRefusal, provideBoundedGrants } from './platform/authorization/bounded-grants';
 import { errorBody, type AppEnv } from './platform/http/app-env';
 import { requirePermissionSet } from './platform/http/permission-guard';
 import { checkedBody } from './platform/http/refusal';
@@ -196,7 +197,7 @@ export function createApp(overrides: AppDependencies = {}) {
         503,
       );
     }
-    if (err instanceof ContractRefusal) {
+    if (err instanceof ContractRefusal || err instanceof GrantRefusal) {
       return c.json(errorBody(err.code, err.message), err.status);
     }
     if (err instanceof ChangeRefusedError) {
@@ -294,6 +295,7 @@ export function createApp(overrides: AppDependencies = {}) {
     const gated = new Hono<AppEnv>()
       .use('*', requireActivated(manifest.moduleId, dependencies.moduleStatuses))
       .use('*', provideContracts(manifest, dependencies.modules))
+      .use('*', provideBoundedGrants(manifest))
       .route('/', manifest.routes);
     apiRoutes.route(`/modules/${manifest.moduleId}`, gated);
   }

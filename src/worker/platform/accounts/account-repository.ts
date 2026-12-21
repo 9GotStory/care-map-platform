@@ -1,4 +1,5 @@
 import type { VerifiedIdentity } from '../authentication/verified-identity';
+import type { BoundedGrant } from '../authorization/authorization';
 import {
   PERMISSION_SETS,
   type Access,
@@ -18,6 +19,8 @@ export interface SignedInAccount {
   lastSignInAt: string | null;
   /** Moves on with every change to status, roles, permission sets or sign-ins (ADR-0038). */
   accessVersion: number;
+  /** Set for a Module's routes: the bounded grants in force in that Module (#115). */
+  boundedGrants?: readonly BoundedGrant[];
 }
 
 interface AccessRow {

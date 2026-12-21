@@ -52,9 +52,21 @@ export interface Condition {
 /** The SQL condition that keeps a query to the Persons in scope, on the responsibility row `c`. */
 export function inScope(scope: OrganizationScope): Condition {
   if (scope.kind === 'geographic-scope') return { sql: '1 = 1', binds: [] };
-  return {
+  const ofUnits = {
     sql: 'c.primary_service_unit_id IN (SELECT value FROM json_each(?))',
     binds: [JSON.stringify(scope.serviceUnitIds)],
+  };
+  if (scope.villageCodes.length === 0) return ofUnits;
+  // Whoever lives now in a village a bounded grant reaches, whichever unit they are with (#115).
+  return {
+    sql: `(${ofUnits.sql} OR c.person_id IN (
+      SELECT granted.person_id FROM registry_residence_version granted
+        JOIN registry_dwelling_address_version granted_at
+          ON granted_at.dwelling_id = ${dwellingOfResidence('granted')}
+         AND ${latest('registry_dwelling_address_version', 'granted_at', 'dwelling_id')}
+       WHERE granted_at.village_code IN (SELECT value FROM json_each(?))
+         AND ${residenceInEffect('granted')}))`,
+    binds: [...ofUnits.binds, JSON.stringify(scope.villageCodes)],
   };
 }
 
