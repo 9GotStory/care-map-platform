@@ -2,6 +2,7 @@ import type {
   DispositionBlocker,
   HeldRecords,
   ModuleConfirmation,
+  ModuleHoldings,
   PolicyReference,
 } from '@shared/schemas/data-disposition';
 import type { Condition } from '../../../platform/condition';
@@ -16,9 +17,10 @@ import { HELD_COUNTS, heldBinds } from './held-records';
 export interface Review {
   dispositionId: string;
   policy: PolicyReference;
-  dueOn: string;
   /** The counts of what the registry held, which must be the same when it is approved. */
   held: string;
+  /** What each Module answered that it held, which must be the same too. */
+  modules: ModuleHoldings[];
   reviewedAt: string;
   reviewedBy: string;
 }
@@ -31,18 +33,24 @@ export async function lastReviews(
   const { results } = await db
     .prepare(
       `SELECT person_id AS personId, disposition_id AS dispositionId, policy_id AS policyId,
-              policy_version AS version, due_on AS dueOn, held, reviewed_at AS reviewedAt,
+              policy_version AS version, held, module_holdings AS modules, reviewed_at AS reviewedAt,
               reviewed_by AS reviewedBy
          FROM registry_disposition_review
         WHERE person_id IN (SELECT value FROM json_each(?))
         ORDER BY reviewed_at, rowid`,
     )
     .bind(JSON.stringify(personIds))
-    .all<Omit<Review, 'policy'> & PolicyReference & { personId: string }>();
+    .all<
+      Omit<Review, 'policy' | 'modules'> & PolicyReference & { personId: string; modules: string }
+    >();
   return new Map(
-    results.map(({ personId, policyId, version, ...review }) => [
+    results.map(({ personId, policyId, version, modules, ...review }) => [
       personId,
-      { ...review, policy: { policyId, version } },
+      {
+        ...review,
+        policy: { policyId, version },
+        modules: JSON.parse(modules) as ModuleHoldings[],
+      },
     ]),
   );
 }
@@ -55,7 +63,7 @@ export const reviewStatement = (
   db
     .prepare(
       `INSERT INTO registry_disposition_review (disposition_id, person_id, policy_id,
-         policy_version, method, due_on, held, reviewed_at, reviewed_by)
+         policy_version, method, held, module_holdings, reviewed_at, reviewed_by)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .bind(
@@ -64,8 +72,8 @@ export const reviewStatement = (
       review.policy.policyId,
       review.policy.version,
       person.method,
-      review.dueOn,
       review.held,
+      JSON.stringify(review.modules),
       review.reviewedAt,
       review.reviewedBy,
     );
@@ -105,19 +113,22 @@ export function approvalStatement(
   db: D1Database,
   personId: string,
   review: Pick<Review, 'dispositionId' | 'held'>,
+  /** Whether every Module still holds what it did at the review. */
+  modulesUnchanged: Condition,
   approved: { at: string; by: string },
 ): D1PreparedStatement {
   const inTheWay = Object.values(blockers(personId));
   return db
     .prepare(
       `INSERT INTO registry_disposition_approval (disposition_id, person_id, approved_at, approved_by)
-       SELECT CASE WHEN ${HELD_COUNTS} = ? AND NOT (${inTheWay
+       SELECT CASE WHEN ${HELD_COUNTS} = ? AND ${modulesUnchanged.sql} AND NOT (${inTheWay
          .map(({ sql }) => `(${sql})`)
          .join(' OR ')}) THEN ? END, ?, ?, ?`,
     )
     .bind(
       ...heldBinds(personId),
       review.held,
+      ...modulesUnchanged.binds,
       ...inTheWay.flatMap(({ binds }) => binds),
       review.dispositionId,
       personId,
@@ -147,8 +158,8 @@ export interface UnderwayPerson {
   startedAt: string;
 }
 
-/** Everyone whose disposition is under way, the first started first. */
-export async function underwayPeople(db: D1Database): Promise<UnderwayPerson[]> {
+/** Everyone whose disposition is under way, the first started first, or the one named. */
+export async function underwayPeople(db: D1Database, personId?: string): Promise<UnderwayPerson[]> {
   const { results } = await db
     .prepare(
       `SELECT s.disposition_id AS dispositionId, s.person_id AS personId,
@@ -158,8 +169,10 @@ export async function underwayPeople(db: D1Database): Promise<UnderwayPerson[]> 
            ON i.person_id = s.person_id AND ${latest('registry_person_identity_version', 'i')}
         WHERE NOT EXISTS (SELECT 1 FROM registry_disposition_record d
                            WHERE d.disposition_id = s.disposition_id)
+          ${personId === undefined ? '' : 'AND s.person_id = ?'}
         ORDER BY s.approved_at, s.rowid`,
     )
+    .bind(...(personId === undefined ? [] : [personId]))
     .all<UnderwayPerson>();
   return results;
 }

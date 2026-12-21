@@ -5,7 +5,7 @@ import {
   reachableObligations,
   type CarriedOut,
 } from '../lifecycle/coordinator';
-import { commandOf } from '../lifecycle/lifecycle';
+import { CommandPostponed, commandOf } from '../lifecycle/lifecycle';
 import {
   currentStatuses,
   type KnownOrUnknownStatus,
@@ -19,6 +19,7 @@ import {
   markDelivered,
   NOT_DELIVERED,
   openDeliveries,
+  postpone,
   recordFailedAttempt,
   type CommandOutcome,
   type DueDelivery,
@@ -42,6 +43,9 @@ export const MAX_ATTEMPTS = 5;
 
 /** The wait after the first failed attempt; each later wait is twice the last. */
 const FIRST_BACKOFF_MS = 60_000;
+
+/** How long a command that may not be acted on yet waits before it is asked again. */
+const POSTPONED_MS = 15 * 60_000;
 
 /**
  * One run of the dispatcher (ADR-0013), started by the scheduler: opens a delivery for
@@ -87,6 +91,10 @@ export async function dispatchDue(context: DispatchContext): Promise<void> {
       const effect = await handler(delivery.event, { db });
       await deliver(db, delivery, at, { effect, outcome: null });
     } catch (error) {
+      if (error instanceof CommandPostponed) {
+        await postpone(db, delivery.key, new Date(now() + POSTPONED_MS).toISOString());
+        continue;
+      }
       // A failed attempt stays with this delivery: the change that raised the
       // event and every other delivery are untouched (BEH-012).
       await failAttempt(db, delivery, errorCode(error), now());

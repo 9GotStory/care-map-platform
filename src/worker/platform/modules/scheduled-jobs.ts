@@ -1,6 +1,6 @@
 import { AuditLog, type AuditSink } from '../audit/audit-log';
 import type { PlatformConfiguration } from '../configuration';
-import { PersonData } from '../lifecycle/person-data';
+import { PersonHoldings } from '../lifecycle/person-holdings';
 import { writeOperationalLog } from '../operational-log';
 import { Outbox } from '../outbox/outbox';
 import type { BackendModuleManifest } from './manifest';
@@ -25,7 +25,7 @@ export interface ScheduledJobContext extends SchedulerEnvironment {
   audit: AuditLog;
   outbox: Outbox;
   /** What the registered Modules hold about a Person, for disposing of it (#25). */
-  personData: PersonData;
+  personHoldings: PersonHoldings;
 }
 
 /**
@@ -79,7 +79,7 @@ export async function runScheduledJobs(
             newId,
           }),
           outbox: new Outbox({ db, now, newId }),
-          personData: new PersonData(modules),
+          personHoldings: new PersonHoldings(modules),
         });
       } catch {
         // One failed job must not stop the others. The error's message may carry data and is never kept.

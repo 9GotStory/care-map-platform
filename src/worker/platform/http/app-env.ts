@@ -5,7 +5,7 @@ import type { AuthorizationContext, OrganizationScope } from '../authorization/a
 import type { BoundedGrants } from '../authorization/bounded-grants';
 import type { PlatformConfiguration } from '../configuration';
 import type { Handles } from '../handles/handles';
-import type { PersonData } from '../lifecycle/person-data';
+import type { PersonHoldings } from '../lifecycle/person-holdings';
 import type { PublicContracts } from '../modules/public-contract';
 import type { Outbox } from '../outbox/outbox';
 
@@ -29,7 +29,7 @@ export interface AppEnv {
     /** What each registered Module is called, by its ID, so no Module has to know another's name. */
     moduleNames: ReadonlyMap<string, string>;
     /** What the registered Modules hold about a Person, for disposing of it (#25). */
-    personData: PersonData;
+    personHoldings: PersonHoldings;
     now: () => number;
     newId: () => string;
   };

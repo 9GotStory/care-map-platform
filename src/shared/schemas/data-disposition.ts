@@ -68,4 +68,3 @@ export type DispositionBlocker = (typeof DISPOSITION_BLOCKERS)[number];
  * what was read is what is disposed of.
  */
 export const dispositionDecisionSchema = z.object({ seen: z.string().min(1).max(200) }).strict();
-export type DispositionDecision = z.infer<typeof dispositionDecisionSchema>;

@@ -4,8 +4,9 @@
 --
 -- Expand only (ADR-0028): no row written before this migration changes.
 --
--- The Person is named by ID and without a key: these rows outlive the Person's own, and hold no
--- other fact about them. A Person ID here is still personal data (GLOSSARY: Disposition Record).
+-- The Person is named by ID and without a key: these rows outlive the Person's own, and say no
+-- more about them than which policy applied and how many records of each kind there were. A Person
+-- ID here is still personal data (GLOSSARY: Disposition Record).
 
 -- A review states what was found due, and on what: the data's state it was given for. A later one
 -- replaces it, and one whose data has changed since allows no approval.
@@ -15,8 +16,8 @@ CREATE TABLE registry_disposition_review (
   policy_id TEXT NOT NULL,
   policy_version TEXT NOT NULL,
   method TEXT NOT NULL CHECK (method IN ('permanent_deletion')),
-  due_on TEXT NOT NULL,
   held TEXT NOT NULL CHECK (json_valid(held)),
+  module_holdings TEXT NOT NULL CHECK (json_valid(module_holdings)),
   reviewed_at TEXT NOT NULL,
   reviewed_by TEXT NOT NULL
 );

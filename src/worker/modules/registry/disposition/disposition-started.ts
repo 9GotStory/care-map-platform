@@ -3,6 +3,9 @@
  * recorded about them, here or in any Module, and it is never undone (BEH-016).
  */
 
+/** A Person is disposed of once, so the version of the event that starts it is always this. */
+export const DISPOSITION_VERSION = 1;
+
 /** The SQL condition that the disposition of one of `ids`, an SQL list or subquery, has started. */
 export const startedForAny = (ids: string): string =>
   `EXISTS (SELECT 1 FROM registry_disposition_approval started WHERE started.person_id IN (${ids}))`;

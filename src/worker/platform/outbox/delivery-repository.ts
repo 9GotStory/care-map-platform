@@ -235,6 +235,13 @@ export function markDelivered(
     .bind(...unless.binds, at, outcome, key.eventId, key.subscriber);
 }
 
+/** Puts a delivery off, without counting an attempt. */
+export const postpone = (db: D1Database, key: DeliveryKey, until: string) =>
+  db
+    .prepare(`UPDATE platform_outbox_delivery SET next_attempt_at = ? WHERE ${THIS_DELIVERY}`)
+    .bind(until, key.eventId, key.subscriber)
+    .run();
+
 /** The error a batch fails with when what must not hold did. */
 export const NOT_DELIVERED = /NOT NULL constraint failed: platform_outbox_delivery\.state/;
 

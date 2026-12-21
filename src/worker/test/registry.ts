@@ -441,8 +441,8 @@ export async function startDisposition(db: D1Database, fullName: string): Promis
     db
       .prepare(
         `INSERT INTO registry_disposition_review (disposition_id, person_id, policy_id,
-           policy_version, method, due_on, held, reviewed_at, reviewed_by)
-         VALUES (?, ?, 'test', 'test', 'permanent_deletion', '2026-12-01', '[]', ?, 'reviewer')`,
+           policy_version, method, held, module_holdings, reviewed_at, reviewed_by)
+         VALUES (?, ?, 'test', 'test', 'permanent_deletion', '[]', '[]', ?, 'reviewer')`,
       )
       .bind(`disposition-${personId}`, personId, at),
     db

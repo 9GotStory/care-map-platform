@@ -56,7 +56,8 @@ export interface BackendModuleManifest {
   lifecycleCauses?: readonly LifecycleCause[];
   /**
    * Whether it holds any record about a Person, over its own tables: how the platform verifies
-   * that it disposed of them (#25). A Module that declares Person data must state it (DEC-008).
+   * that it disposed of them (#25). One that declares Person data and not this is never verified
+   * while it holds anything at all, so it states this with its handler (DEC-008).
    */
   recordsAbout?: (personId: string) => Condition;
   /** The Data Quality Review item types it raises, each with its version (ADR-0015, #55). */

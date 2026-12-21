@@ -146,7 +146,8 @@ export const BEFORE_NONE_RECORDED = {
 /**
  * The Person a request is about, by the handle in its path, in the caller's scope;
  * a Person out of reach is answered as none, though the refusal names them (BEH-006). Every
- * operation on a Person comes through here, so none begins once their disposition started.
+ * operation on the path of a Person's page comes through here, so none begins once their
+ * disposition started.
  */
 export async function personOf(
   c: Context<AppEnv>,

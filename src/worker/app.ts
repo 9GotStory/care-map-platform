@@ -33,7 +33,7 @@ import { bypassesAccessPolicy, failsCsrfCheck } from './platform/http/request-gu
 import { ChangeNotSavedError, ChangeRefusedError } from './platform/transactions';
 import { readConfiguration, type PlatformConfiguration } from './platform/configuration';
 import { writeOperationalLog } from './platform/operational-log';
-import { PersonData } from './platform/lifecycle/person-data';
+import { PersonHoldings } from './platform/lifecycle/person-holdings';
 import { Outbox } from './platform/outbox/outbox';
 import { Handles } from './platform/handles/handles';
 import { deliveryReviewRoutes } from './platform/outbox/delivery-review-routes';
@@ -137,7 +137,7 @@ const signedIn = (dependencies: Required<AppDependencies>) =>
       'moduleNames',
       new Map(dependencies.modules.map(({ moduleId, displayName }) => [moduleId, displayName])),
     );
-    c.set('personData', new PersonData(dependencies.modules));
+    c.set('personHoldings', new PersonHoldings(dependencies.modules));
     const correlationId = dependencies.newId();
     c.header('X-Correlation-Id', correlationId);
     c.set(
@@ -316,7 +316,6 @@ export function createApp(overrides: AppDependencies = {}) {
 export type AppType = ReturnType<typeof createApp>;
 /** A Module's routes are mounted at run time, so the client types each Module's own routes. */
 export type { MasterDataRoutes } from './modules/registry/master-data/master-data-routes';
-export type { DispositionRoutes } from './modules/registry/disposition/disposition-routes';
 export type { DwellingRoutes } from './modules/registry/people/dwelling-routes';
 export type { PersonRoutes } from './modules/registry/people/person-routes';
 export type { RegistrationOptionsRoutes } from './modules/registry/people/registration-options-routes';

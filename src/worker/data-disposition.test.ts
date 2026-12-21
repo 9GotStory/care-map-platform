@@ -126,7 +126,7 @@ async function leave(handle: string, movedOutOn = LEFT_ON) {
 
 interface Dispositions {
   due: { handle: string; fullName: string; reviewedAt: string | null }[];
-  underway: { fullName: string; modules: { moduleId: string; state: string }[] }[];
+  underway: { handle: string; fullName: string }[];
   completed: Record<string, unknown>[];
 }
 
@@ -213,8 +213,20 @@ async function audited(action: string, targetReference: string) {
   return entries;
 }
 
-const underway = async (who: string) =>
-  (await dispositions()).underway.find(({ fullName }) => fullName === who);
+interface Progress {
+  modules: { moduleId: string; state: string }[];
+  holdings: { moduleId: string; holds: string }[];
+  underHold: boolean;
+}
+
+/** Where a started disposition stands, or nothing once it is no longer under way. */
+async function underway(who: string, on = dependencies()): Promise<Progress | undefined> {
+  const listed = (await dispositions(on)).underway.find(({ fullName }) => fullName === who);
+  if (!listed) return undefined;
+  const response = await read(disposal(listed.handle, '/progress'), REVIEWER, on);
+  expect(response.status).toBe(200);
+  return response.json();
+}
 
 /**
  * The scheduler's ticks at one moment, enough to work through what earlier tests left queued:
@@ -257,6 +269,11 @@ async function tablesNaming(id: string) {
   );
   return named.flat().sort();
 }
+
+/** An Audit Log that takes nothing. */
+const BROKEN_SINK = {
+  statementFor: (db: D1Database) => db.prepare('INSERT INTO no_such_audit_table VALUES (1)'),
+};
 
 const MINUTE = 60_000;
 
@@ -398,6 +415,17 @@ describe('who is due (BEH-016)', () => {
     expect(await response.json()).toMatchObject({ due: [] });
   });
 
+  it('gives no progress of anyone whose disposition has not started, nor to a unit', async () => {
+    const { who, unitHandle } = await someoneDue('นางสมมติ ยังไม่เริ่ม');
+    const progress = disposal((await dueFor(who))?.handle ?? '', '/progress');
+
+    expect(await refusalOf(await read(progress, REVIEWER))).toEqual([404, 'NOT_UNDERWAY']);
+    expect(await refusalOf(await read(disposal(unitHandle, '/progress'), UNIT))).toEqual([
+      403,
+      'FORBIDDEN',
+    ]);
+  });
+
   it('is for District Health Office Staff alone, and each list read is recorded', async () => {
     expect(await refusalOf(await read(`${REGISTRY}/dispositions`, UNIT))).toEqual([
       403,
@@ -514,6 +542,19 @@ describe('preview, review and approval (#1 story 52)', () => {
     ]);
     expect(await dueFor(who)).toBeDefined();
   });
+
+  it('allows no approval once a Module holds something it did not at the review', async () => {
+    const { who, unitHandle } = await someoneDue('นางสมมติ โมดูลเปลี่ยน');
+    expect((await decide('review', who, REVIEWER)).status).toBe(201);
+
+    const bindings = overtakenBy(() => note(CARE, unitHandle));
+    expect(await refusalOf(await decide('approval', who, APPROVER, { bindings }))).toEqual([
+      409,
+      'CONSEQUENCES_CHANGED',
+    ]);
+    expect((await preview(who, APPROVER)).review).toMatchObject({ stands: false });
+    expect(await refusalOf(await decide('approval', who, APPROVER))).toEqual([409, 'NOT_REVIEWED']);
+  });
 });
 
 describe('what a disposition does not start for', () => {
@@ -578,8 +619,18 @@ describe('each Module, then the registry (#1 story 52; BEH-016)', () => {
     });
     await leave(unitHandle);
     const { held } = await preview(who);
-    // The arrangement reaches every table that can name a Person but the aliases, which block it.
-    expect(await tablesNaming(personId)).toHaveLength(28);
+    // The arrangement reaches every table that takes nothing new about them, and no other names
+    // them. Aliases are left out, for they keep a disposition from starting, and marks in error,
+    // which name the assessment alone.
+    const { results: closed } = await env.DB.prepare(
+      `SELECT DISTINCT tbl_name AS name FROM sqlite_master
+        WHERE type = 'trigger' AND name LIKE '%_not_in_disposition' ORDER BY tbl_name`,
+    ).all<{ name: string }>();
+    expect(await tablesNaming(personId)).toEqual(
+      closed
+        .map(({ name }) => name)
+        .filter((name) => !['registry_alias', 'registry_adl_assessment_error'].includes(name)),
+    );
     expect((await decide('review', who, REVIEWER)).status).toBe(201);
     expect((await decide('approval', who, APPROVER)).status).toBe(201);
 
@@ -656,21 +707,35 @@ describe('each Module, then the registry (#1 story 52; BEH-016)', () => {
     expect(await underway(who)).toBeUndefined();
   });
 
-  it('never counts a Module as verified that does not say how to tell', async () => {
+  it('never counts a Module as verified that does not say how to tell, unless it is empty', async () => {
     const silent = disposingModule('disposal_silent', { tells: false });
     const on = (now: number) => dependencies(now, { modules: [CARE, silent] });
     await createNoteTable(env.DB, silent.moduleId);
+    // About someone else, which the platform cannot tell.
+    await env.DB.prepare("INSERT INTO disposal_silent_note VALUES ('PERSON-SYN', 'สมมติ')").run();
     const { who } = await started('นางสมมติ บอกไม่ได้');
 
     await runOutOfAttempts(on);
 
-    expect((await underway(who))?.modules).toEqual([
-      expect.objectContaining({ moduleId: 'disposal_care', state: 'confirmed' }),
-      expect.objectContaining({ moduleId: 'disposal_silent', state: 'failed' }),
-    ]);
+    expect(await underway(who, on(NOW))).toMatchObject({
+      modules: [
+        { moduleId: 'disposal_care', state: 'confirmed' },
+        { moduleId: 'disposal_silent', state: 'failed' },
+      ],
+      holdings: [
+        { moduleId: 'disposal_care', holds: 'no' },
+        { moduleId: 'disposal_silent', holds: 'unknown' },
+      ],
+    });
+
+    await env.DB.prepare('DELETE FROM disposal_silent_note').run();
+    const [failed] = await failedDeliveries(silent);
+    if (failed) await retry(failed);
+    await tick(NOW, on(NOW));
+    expect(await underway(who)).toBeUndefined();
   });
 
-  it('waits for a Module added since that holds something about the Person', async () => {
+  it('says that a Module added since still holds something, and waits for it', async () => {
     const { who } = await started('นางสมมติ โมดูลมาทีหลัง');
     const late = disposingModule('disposal_late');
     await createNoteTable(env.DB, late.moduleId);
@@ -682,12 +747,42 @@ describe('each Module, then the registry (#1 story 52; BEH-016)', () => {
     behaviour = 'disposes';
 
     const later = NOW + 20 * MINUTE;
-    await tick(later, dependencies(later, { modules: [CARE, late] }));
-    expect(await underway(who)).toMatchObject({ modules: [{ state: 'confirmed' }] });
+    const withLate = dependencies(later, { modules: [CARE, late] });
+    await tick(later, withLate);
+    expect(await underway(who, withLate)).toEqual(
+      expect.objectContaining({
+        modules: [expect.objectContaining({ moduleId: 'disposal_care', state: 'confirmed' })],
+        holdings: [
+          { moduleId: 'disposal_care', holds: 'no' },
+          { moduleId: 'disposal_late', holds: 'yes' },
+        ],
+        underHold: false,
+      }),
+    );
 
     await env.DB.prepare('DELETE FROM disposal_late_note').run();
-    await tick(later, dependencies(later, { modules: [CARE, late] }));
+    await tick(later, withLate);
     expect(await underway(who)).toBeUndefined();
+  });
+
+  it('is finished once when two runs of the scheduler overlap', async () => {
+    const { who } = await started('นางสมมติ รันซ้อนกัน');
+    const personId = await personIdOf(who);
+    // Confirmed by every Module, and left for the registry to finish.
+    await tick(NOW, { ...dependencies(), auditSink: BROKEN_SINK });
+    const finished = async (bindings: Env) =>
+      createScheduledHandler(dependencies())(
+        createScheduledController({ scheduledTime: new Date(NOW) }),
+        synthetic(bindings),
+        createExecutionContext(),
+      );
+
+    await finished(overtakenBy(() => finished(env)));
+
+    const outcomes = (await audited('disposition.complete', personId)).map(
+      ({ outcome }) => outcome,
+    );
+    expect(outcomes.sort()).toEqual(['granted', 'refused']);
   });
 
   it('goes on in a Suspended Module and with the registry Suspended (BEH-009)', async () => {
@@ -715,23 +810,24 @@ describe('each Module, then the registry (#1 story 52; BEH-016)', () => {
       personId: await personIdOf(who),
     });
 
-    await tick();
-    expect(await underway(who)).toMatchObject({ modules: [{ state: 'waiting' }] });
+    // However long it lasts: far beyond the attempts a failing Module is given.
+    for (let run = 0; run < 7; run += 1) await tick(NOW + run * 60 * MINUTE);
+    expect(await underway(who)).toMatchObject({
+      modules: [{ state: 'waiting' }],
+      underHold: true,
+    });
     expect(await notesAbout(CARE, who)).toBe(1);
 
     await endHold(env.DB, 'HOLD-SYN-25-2');
-    await tick(NOW + 20 * MINUTE);
+    await tick(NOW + 7 * 60 * MINUTE);
     expect(await underway(who)).toBeUndefined();
     expect((await read(person(unitHandle), UNIT)).status).toBe(404);
   });
 
   it('deletes nothing of its own that the Audit Log cannot record (BEH-048)', async () => {
     const { who, unitHandle } = await started('นางสมมติ บันทึกไม่ได้');
-    const brokenSink = {
-      statementFor: (db: D1Database) => db.prepare('INSERT INTO no_such_audit_table VALUES (1)'),
-    };
 
-    await tick(NOW, { ...dependencies(), auditSink: brokenSink });
+    await tick(NOW, { ...dependencies(), auditSink: BROKEN_SINK });
     expect(await underway(who)).toMatchObject({ modules: [{ state: 'confirmed' }] });
     expect((await read(person(unitHandle), UNIT)).status).toBe(200);
 

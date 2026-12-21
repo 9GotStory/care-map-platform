@@ -4,7 +4,7 @@ import type { BackendModuleManifest } from '../modules/manifest';
 import { holdsPersonData, stillHolds } from './coordinator';
 
 /** What the registered Modules hold about a Person, for the Module that coordinates disposing of it. */
-export class PersonData {
+export class PersonHoldings {
   constructor(private readonly modules: readonly BackendModuleManifest[]) {}
 
   /** Each Module that declares Person data, and whether it holds any about this Person. */
@@ -21,8 +21,21 @@ export class PersonData {
     );
     return concerned.map(({ moduleId, recordsAbout }, index) => ({
       moduleId,
-      holds: recordsAbout === undefined ? 'unknown' : answers[index]?.holds === 0 ? 'no' : 'yes',
+      holds: answers[index]?.holds === 0 ? 'no' : recordsAbout === undefined ? 'unknown' : 'yes',
     }));
+  }
+
+  /** Whether what they hold about the Person is still as it was answered. */
+  unchangedSince(personId: string, answered: readonly ModuleHoldings[]): Condition {
+    const holds = new Map(answered.map((one) => [one.moduleId, one.holds !== 'no']));
+    const asked = this.modules.filter(holdsPersonData).map((manifest) => ({
+      ...stillHolds(manifest, personId),
+      before: holds.get(manifest.moduleId) ? 1 : 0,
+    }));
+    return {
+      sql: asked.map(({ sql, before }) => `(${sql}) = ${before}`).join(' AND ') || '1',
+      binds: asked.flatMap(({ binds }) => binds),
+    };
   }
 
   /** Whether any of them still holds something, or cannot tell. */

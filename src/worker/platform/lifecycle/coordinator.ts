@@ -1,5 +1,6 @@
 import type { Condition } from '../condition';
 import type { BackendModuleManifest } from '../modules/manifest';
+import { holdsData } from '../modules/owned-data';
 import type { KnownOrUnknownStatus } from '../modules/module-status';
 import type { CommandOutcome, RaisedCommand, Recipients } from '../outbox/delivery-repository';
 import type { HandlerContext, RecordedEvent } from '../outbox/outbox';
@@ -75,11 +76,11 @@ export interface CarriedOut {
 
 /**
  * Whether the Module still holds anything about a Person, asked of its own tables. One that
- * declares Person data and not how to tell counts as still holding it.
+ * declares Person data and not how to tell counts as holding it while it holds anything at all.
  */
 export const stillHolds = (manifest: BackendModuleManifest, personId: string): Condition =>
   holdsPersonData(manifest)
-    ? (manifest.recordsAbout?.(personId) ?? { sql: '1', binds: [] })
+    ? (manifest.recordsAbout?.(personId) ?? holdsData(manifest))
     : { sql: '0', binds: [] };
 
 /**

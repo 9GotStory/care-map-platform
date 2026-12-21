@@ -3,6 +3,7 @@ import { eventTypesObliging } from '../lifecycle/coordinator';
 import { undelivered } from '../outbox/delivery-repository';
 import { moduleUnderHold } from '../retention/retention-holds';
 import type { BackendModuleManifest } from './manifest';
+import { holdsData } from './owned-data';
 
 /**
  * What still keeps a Module from being Retired (ADR-0015, BEH-010; #25), so that nothing is
@@ -10,17 +11,6 @@ import type { BackendModuleManifest } from './manifest';
  */
 const KINDS = ['data', 'events', 'commands', 'holds'] as const;
 export type LeftInModule = (typeof KINDS)[number];
-
-/**
- * Whether the Module holds any row at all, in any table its manifest declares. The platform is
- * no Module, and asks this itself so that none can be Retired by forgetting to answer: only
- * whether a row exists, never what it says. The names come from the registered manifest, never
- * from a request.
- */
-const holdsData = ({ ownedTables }: BackendModuleManifest): Condition => ({
-  sql: ownedTables.tables.map((table) => `EXISTS (SELECT 1 FROM "${table}")`).join(' OR ') || '0',
-  binds: [],
-});
 
 const conditions = (
   manifest: BackendModuleManifest,

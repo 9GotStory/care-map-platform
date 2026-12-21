@@ -28,6 +28,7 @@ import {
   underwayPeople,
   type Review,
 } from './disposition-repository';
+import { DISPOSITION_VERSION } from './disposition-started';
 import { duePeople, type DuePerson } from './due-people';
 import { heldCounts, heldRecords } from './held-records';
 import { policiesInForce, type DataRetentionPolicy } from './retention-policy';
@@ -47,6 +48,12 @@ const NOT_DUE: Refusal = {
   code: 'NOT_DUE',
   message: 'No retention period of this Person has ended',
   status: 409,
+};
+
+const NOT_UNDERWAY: Refusal = {
+  code: 'NOT_UNDERWAY',
+  message: 'No Data Disposition of such a Person is under way',
+  status: 404,
 };
 
 const DISPOSITION_BLOCKED: Refusal = {
@@ -107,7 +114,7 @@ async function planned(
   if (!person) return { refusal: { ...NOT_DUE, target: personId } };
   const [held, modules, blockers, reviews] = await Promise.all([
     heldCounts(db, personId),
-    c.var.personData.heldBy(db, personId),
+    c.var.personHoldings.heldBy(db, personId),
     blockedBy(db, personId),
     lastReviews(db, [personId]),
   ]);
@@ -117,7 +124,7 @@ async function planned(
         ...last,
         stands:
           last.held === held &&
-          last.dueOn === person.dueOn &&
+          JSON.stringify(last.modules) === JSON.stringify(modules) &&
           last.policy.policyId === person.policy.policyId &&
           last.policy.version === person.policy.version,
       }
@@ -201,12 +208,9 @@ export const dispositionRoutes = (policies: readonly DataRetentionPolicy[]) =>
           ),
           underway: await Promise.all(
             underway.map(async ({ personId, fullName, startedAt }) => ({
+              handle: await c.var.handles.issue('person', personId),
               fullName,
               startedAt,
-              modules: await lifecycleProgress(db, 'data-disposition', {
-                personId,
-                aggregateVersion: 1,
-              }),
             })),
           ),
           completed: completed.map((record) => ({
@@ -214,6 +218,38 @@ export const dispositionRoutes = (policies: readonly DataRetentionPolicy[]) =>
             reviewedBy: names.get(record.reviewedBy) ?? null,
             approvedBy: names.get(record.approvedBy) ?? null,
           })),
+        });
+      },
+    )
+    // Where one that started stands: what each Module confirmed, and what it still waits for.
+    .get(
+      '/people/:handle/progress',
+      requirePermission(REGISTRY_PERMISSIONS, DISPOSITION_ACTIONS.read, ACTION.read, ['identity']),
+      async (c) => {
+        const db = c.env.DB;
+        const personId = await c.var.handles.resolve('person', c.req.param('handle'));
+        const [person] = personId ? await underwayPeople(db, personId) : [];
+        if (!person) return refuse(c, ACTION.read, { ...NOT_UNDERWAY, target: personId });
+        const [modules, holdings, blockers] = await Promise.all([
+          lifecycleProgress(db, 'data-disposition', {
+            personId: person.personId,
+            aggregateVersion: DISPOSITION_VERSION,
+          }),
+          c.var.personHoldings.heldBy(db, person.personId),
+          blockedBy(db, person.personId),
+        ]);
+        await c.var.audit.record({
+          ...ACTION.read,
+          outcome: 'granted',
+          targetReference: person.personId,
+        });
+        c.header('Cache-Control', 'no-store');
+        return c.json({
+          fullName: person.fullName,
+          startedAt: person.startedAt,
+          modules,
+          holdings,
+          underHold: blockers.includes('retention_hold'),
         });
       },
     )
@@ -268,14 +304,14 @@ export const dispositionRoutes = (policies: readonly DataRetentionPolicy[]) =>
       async (c) => {
         const plan = await toDecide(c, policies, c.req.valid('json').seen);
         if ('refusal' in plan) return refuse(c, ACTION.review, plan.refusal);
-        const { person, held } = plan;
+        const { person, held, modules } = plan;
         await commitChange(c.env.DB, {
           changes: [
             reviewStatement(c.env.DB, person, {
               dispositionId: c.var.newId(),
               policy: person.policy,
-              dueOn: person.dueOn,
               held,
+              modules,
               reviewedAt: new Date(c.var.now()).toISOString(),
               reviewedBy: c.var.account.userId,
             }),
@@ -311,9 +347,10 @@ export const dispositionRoutes = (policies: readonly DataRetentionPolicy[]) =>
         if (review.reviewedBy === by) {
           return refuse(c, ACTION.approve, { ...REVIEWED_BY_YOU, target });
         }
+        const unchanged = c.var.personHoldings.unchangedSince(target, review.modules);
         await commitChange(c.env.DB, {
           changes: [
-            approvalStatement(c.env.DB, target, review, {
+            approvalStatement(c.env.DB, target, review, unchanged, {
               at: new Date(c.var.now()).toISOString(),
               by,
             }),
@@ -322,7 +359,7 @@ export const dispositionRoutes = (policies: readonly DataRetentionPolicy[]) =>
             c.var.outbox.event({
               ...DATA_DISPOSITION_STARTED,
               aggregateId: target,
-              aggregateVersion: 1,
+              aggregateVersion: DISPOSITION_VERSION,
               payload: {},
             }),
           ],
@@ -333,6 +370,3 @@ export const dispositionRoutes = (policies: readonly DataRetentionPolicy[]) =>
         return c.json({ started: true as const }, 201);
       },
     );
-
-/** The routes' type, for the client's Hono RPC client (codegen-free). */
-export type DispositionRoutes = ReturnType<typeof dispositionRoutes>;
