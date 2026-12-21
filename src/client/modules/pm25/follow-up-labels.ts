@@ -6,6 +6,7 @@ import type {
   ScreeningAnswer,
 } from '@shared/schemas/pm25-follow-up';
 import type { RefusalReasons, Refusals } from '@/lib/failure-code';
+import { effectiveText } from '@/lib/recorded-by';
 
 /** The four states of a follow-up in words (Spec #3 story 34). None of them says anybody is due. */
 export const FOLLOW_UP_WORD: Record<FollowUpState, string> = {
@@ -24,6 +25,19 @@ export const RESULT_WORD: Record<FollowUpResult, string> = {
   reached: 'ติดต่อได้',
   unreachable: 'ติดต่อไม่ได้',
 };
+
+/** How a follow-up went, in words: "เยี่ยมบ้าน ติดต่อได้". */
+export const howText = ({
+  channel,
+  result,
+}: {
+  channel: FollowUpChannel;
+  result: FollowUpResult;
+}) => `${CHANNEL_WORD[channel]} ${RESULT_WORD[result]}`;
+
+/** A saved message: what now stands, and when it took effect (DESIGN.md, Buttons: Messages). */
+export const savedText = (what: string, effectiveAt: string, now: number) =>
+  `${what} เมื่อ ${effectiveText(effectiveAt, now)}\u00a0น.`;
 
 export const SCREENING_WORD: Record<ScreeningAnswer, string> = {
   yes: 'ใช่',

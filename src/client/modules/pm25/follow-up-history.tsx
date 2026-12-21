@@ -5,12 +5,12 @@ import { SavedNotice } from '@/components/shell/saved-notice';
 import { organizationText } from '@/lib/recorded-by';
 import { thaiDateTimeOfInstant } from '@/lib/thai-date';
 import { CorrectionPanel, OutcomePanel } from './follow-up-history-panels';
-import { CHANNEL_WORD, RESULT_WORD, SCREENING_WORD } from './follow-up-labels';
+import { howText, SCREENING_WORD } from './follow-up-labels';
 import {
   destinationText,
   wordingOf,
+  type FollowUpDone,
   type FollowUpEntry,
-  type Values,
   type Wording,
 } from './follow-up-entry';
 import { followUpOptionsQueryOptions } from './follow-up-record-queries';
@@ -48,6 +48,7 @@ export function FollowUpHistory({
     setSaved(undefined);
     setWorking({ kind, entry });
   };
+  /** Saved: the panel says what now stands, and the section is read again. */
   const onSaved = (text: string) => {
     setWorking(undefined);
     setSaved({ text, at: Date.now() });
@@ -75,7 +76,7 @@ export function FollowUpHistory({
         <OutcomePanel
           entry={working.entry}
           options={options}
-          onSaved={() => onSaved('บันทึกผลการส่งต่อแล้ว')}
+          onSaved={onSaved}
           onClose={() => setWorking(undefined)}
         />
       )}
@@ -83,7 +84,7 @@ export function FollowUpHistory({
         <CorrectionPanel
           entry={working.entry}
           options={options}
-          onSaved={() => onSaved('แก้ไขบันทึกการติดตามแล้ว')}
+          onSaved={onSaved}
           onClose={() => setWorking(undefined)}
         />
       )}
@@ -159,48 +160,53 @@ function Entry({
   );
 }
 
+/**
+ * What was done on a follow-up, each line in words: never as codes where words are known, so
+ * none until the words load.
+ */
+function doneLines(
+  { advice, measures, screening }: FollowUpDone,
+  wording: Wording | undefined,
+): string[] {
+  if (wording === undefined) return [];
+  return [
+    ...(advice.length > 0 ? [`คำแนะนำ: ${advice.map(wording.advice).join(', ')}`] : []),
+    ...(measures.length > 0 ? [`สิ่งที่มอบให้: ${measures.map(wording.measure).join(', ')}`] : []),
+    ...(screening
+      ? [
+          `คัดกรองสัญญาณเตือน: ${screening.answers
+            .map(
+              ({ item, answer }) =>
+                `${wording.item(screening.version, item)} ${SCREENING_WORD[answer]}`,
+            )
+            .join(', ')}`,
+        ]
+      : []),
+  ];
+}
+
 /** Everything a correction replaced, so that a choice it took away is seen to have been made. */
 function replacedText(
   replaced: FollowUpEntry['corrections'][number]['replaced'],
   wording: Wording | undefined,
 ): string {
-  const { channel, result, advice, measures, referral, effectiveAt } = replaced;
+  const { referral, effectiveAt } = replaced;
   return [
-    `${CHANNEL_WORD[channel]} ${RESULT_WORD[result]}`,
-    ...(wording && advice.length > 0 ? [`คำแนะนำ ${advice.map(wording.advice).join(', ')}`] : []),
-    ...(wording && measures.length > 0
-      ? [`สิ่งที่มอบให้ ${measures.map(wording.measure).join(', ')}`]
-      : []),
+    howText(replaced),
+    ...doneLines(replaced, wording),
     ...(referral ? [`ส่งต่อ ${destinationText(referral)}`] : []),
     `มีผล ${thaiDateTimeOfInstant(effectiveAt)}`,
   ].join(' · ');
 }
 
-/** How, with what result, and what was done: in words, never as codes where words are known. */
-function ValuesText({ values, wording }: { values: Values; wording: Wording | undefined }) {
-  const { channel, result, advice, measures, screening } = values;
-  const how = (
-    <p className="font-semibold">
-      {CHANNEL_WORD[channel]} {RESULT_WORD[result]}
-    </p>
-  );
-  if (wording === undefined) return how;
+/** How, with what result, and what was done. */
+function ValuesText({ values, wording }: { values: FollowUpDone; wording: Wording | undefined }) {
   return (
     <>
-      {how}
-      {advice.length > 0 && <p>คำแนะนำ: {advice.map(wording.advice).join(', ')}</p>}
-      {measures.length > 0 && <p>สิ่งที่มอบให้: {measures.map(wording.measure).join(', ')}</p>}
-      {screening && (
-        <p>
-          คัดกรองสัญญาณเตือน:{' '}
-          {screening.answers
-            .map(
-              ({ item, answer }) =>
-                `${wording.item(screening.version, item)} ${SCREENING_WORD[answer]}`,
-            )
-            .join(', ')}
-        </p>
-      )}
+      <p className="font-semibold">{howText(values)}</p>
+      {doneLines(values, wording).map((line) => (
+        <p key={line}>{line}</p>
+      ))}
     </>
   );
 }

@@ -12,7 +12,7 @@ import {
 import { ReviewFlags } from '@/components/shell/review-flags';
 import { effectiveText, organizationText } from '@/lib/recorded-by';
 import type { WayBack } from '@/lib/way-back';
-import { CHANNEL_WORD, LIST_COLUMNS, NO_UNIT, RESULT_WORD } from './follow-up-labels';
+import { howText, LIST_COLUMNS, NO_UNIT } from './follow-up-labels';
 import type { FollowedPerson } from './follow-up-queries';
 import { FollowUpStamp } from './follow-up-stamp';
 
@@ -77,7 +77,7 @@ export function FollowUpRow({
       </LabelledCell>
       <td className={cellClass}>
         <FollowUpStamp state={followUp.state} of={fullName} onPress={() => onRecord(person)} />
-        {saved && <SavedNotice>{saved}</SavedNotice>}
+        {saved && <SavedUnderStamp>{saved}</SavedUnderStamp>}
       </td>
     </tr>
   );
@@ -96,12 +96,10 @@ function LastFollowUp({
 }) {
   // Nothing recorded is where every episode starts, not a gap in the data.
   if (last === null) return <span className="text-mute italic">ยังไม่มีบันทึก</span>;
-  const { result, channel, recorded } = last;
+  const { recorded } = last;
   return (
     <>
-      <span className="block font-semibold whitespace-nowrap">
-        {CHANNEL_WORD[channel]} {RESULT_WORD[result]}
-      </span>{' '}
+      <span className="block font-semibold whitespace-nowrap">{howText(last)}</span>{' '}
       <span className="block text-sm text-mute">
         {effectiveText(recorded.effectiveAt, Date.parse(readAt))}
       </span>{' '}
@@ -139,7 +137,7 @@ function NameAndPlace({
 }
 
 /** What the save did, beside the stamp it changed. The keyboard is on the stamp, so this only comes into view. */
-function SavedNotice({ children }: { children: string }) {
+function SavedUnderStamp({ children }: { children: string }) {
   const notice = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     notice.current?.scrollIntoView({ block: 'nearest' });

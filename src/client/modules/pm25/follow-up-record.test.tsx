@@ -203,7 +203,8 @@ describe('recording a follow-up from the list (Spec #3 stories 44 and 45)', () =
     const after = await stampOf();
     expect(after).toHaveAccessibleName(`บันทึกการติดตามของ${FULL_NAME} (ตอนนี้: ติดต่อไม่ได้)`);
     expect(after).toHaveFocus();
-    expect(screen.getByText('บันทึกแล้ว: ติดต่อไม่ได้')).toBeVisible();
+    // What stands now and when: 12:40 Thai time, as the server answered.
+    expect(screen.getByText(/^บันทึกแล้ว: ติดต่อไม่ได้ เมื่อ .*12:40\s?น\.$/)).toBeVisible();
     const sums = screen.getByRole('list', { name: 'ความคืบหน้ารวม' });
     expect(
       within(sums)

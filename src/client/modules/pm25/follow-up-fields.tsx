@@ -22,6 +22,9 @@ import type { FollowUpOptions } from './follow-up-record-queries';
 
 export const LEGEND = 'mb-1 text-sm text-mute';
 
+/** Every field of a follow-up a panel names an ID for. */
+export type FollowUpFieldId = FollowUpField | 'advice' | 'measures' | 'referral';
+
 const CHANNELS: readonly FollowUpChannel[] = ['phone', 'home_visit'];
 const RESULTS: readonly FollowUpResult[] = ['reached', 'unreachable'];
 const REFERRALS: readonly { value: ReferralChoice; label: string }[] = [
@@ -43,7 +46,7 @@ export function FollowUpFields({
   onChange,
   referralKept,
 }: {
-  idOf: (field: FollowUpField | 'advice' | 'measures' | 'referral') => string;
+  idOf: (field: FollowUpFieldId) => string;
   draft: FollowUpDraft;
   options: UseQueryResult<FollowUpOptions>;
   problems: FollowUpProblems;
@@ -285,6 +288,7 @@ function ReferralFields({
 }
 
 /** Something there is none of yet, said plainly: never as if it were checked and fine. */
-const Note = ({ children }: { children: ReactNode }) => (
+/** What cannot be recorded yet, or cannot be changed, and why. */
+export const Note = ({ children }: { children: ReactNode }) => (
   <p className="rounded-lg border border-line bg-paper px-3 py-2 text-sm text-pretty">{children}</p>
 );

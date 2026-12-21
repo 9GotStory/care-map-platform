@@ -1,4 +1,3 @@
-import { FollowUpHistory } from './follow-up-history';
 import { PM25_MODULE } from '@shared/modules/pm25';
 import type { RecordedStamp } from '@shared/schemas/recorded-stamp';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -14,6 +13,7 @@ import { isRefused } from '@/lib/failure-code';
 import { MEDICAL_DEVICE_LABEL } from '@/lib/person-labels';
 import { organizationText } from '@/lib/recorded-by';
 import { thaiDateOfInstant } from '@/lib/thai-date';
+import { FollowUpHistory } from './follow-up-history';
 import { EndMonitoringAction, StartMonitoringAction } from './monitoring-actions';
 import {
   monitoringQueryOptions,

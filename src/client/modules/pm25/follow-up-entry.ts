@@ -3,7 +3,8 @@ import type { Monitoring } from './monitoring-queries';
 
 /** One follow-up in a Person's history, as their PM2.5 section gives it. */
 export type FollowUpEntry = Monitoring['followUps'][number];
-export type Values = Pick<
+/** What a follow-up holds: how it went and what was done, as a correction replaces it too. */
+export type FollowUpDone = Pick<
   FollowUpEntry,
   'channel' | 'result' | 'advice' | 'measures' | 'screening'
 >;

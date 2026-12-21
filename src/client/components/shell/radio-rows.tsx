@@ -6,13 +6,13 @@ export type RowTone = 'flood' | 'haze';
 
 /** A row once chosen: its Module's cover colour outlines it over that colour's wash. */
 const CHOSEN: Record<RowTone, string> = {
-  flood:
-    'has-checked:border-flood has-checked:bg-flood-tint has-focus-visible:outline-flood accent-flood',
-  haze: 'has-checked:border-haze has-checked:bg-haze-tint has-focus-visible:outline-haze accent-haze',
+  flood: 'has-checked:border-flood has-checked:bg-flood-tint accent-flood',
+  haze: 'has-checked:border-haze has-checked:bg-haze-tint accent-haze',
 };
 
+// Focused, a row shows Focus Blue, which equals River Blue, in any Module (DESIGN.md, Buttons).
 const rowClass = (tone: RowTone, invalid: boolean) =>
-  `flex min-h-[46px] cursor-pointer items-center gap-2.5 rounded-[8px] border bg-card px-3 text-control font-semibold has-focus-visible:outline-2 has-focus-visible:outline-offset-2 ${CHOSEN[tone]} ${
+  `flex min-h-[46px] cursor-pointer items-center gap-2.5 rounded-[8px] border bg-card px-3 text-control font-semibold has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-flood ${CHOSEN[tone]} ${
     invalid ? 'border-crit' : 'border-line hover:border-mute'
   }`;
 
@@ -92,7 +92,7 @@ export function CheckRows<T extends string>({
   legend: string;
   legendClass: string;
   values: readonly T[];
-  options: readonly RowOption<T>[];
+  options: readonly Pick<RowOption<T>, 'value' | 'label'>[];
   onChange: (values: T[]) => void;
   tone?: RowTone;
 }) {
@@ -119,7 +119,6 @@ export function CheckRows<T extends string>({
               }
               className="size-[18px] shrink-0 outline-none"
             />
-            {option.glyph}
             <RowWords id={id} option={option} />
           </label>
         ))}

@@ -21,6 +21,7 @@ import {
   LIST_REFUSAL,
   NO_UNIT,
   ORDER_TEXT,
+  savedText,
 } from './follow-up-labels';
 import { FollowUpPanel } from './follow-up-panel';
 import { FollowUpProgress } from './follow-up-progress';
@@ -108,12 +109,16 @@ export function FollowUpList({
       void queryClient.invalidateQueries({ queryKey });
     }
   };
-  const onSaved = (person: FollowedPerson, answer: RecordedFollowUp) => {
+  /** `readAt`: when the list was read, which the time beside each stamp is told from. */
+  const onSaved = (person: FollowedPerson, answer: RecordedFollowUp, readAt: string) => {
+    const { state, last } = answer.followUp;
     showFollowUp(person.handle, answer.followUp);
+    // What stands now and since when, which a follow-up entered late may not have changed.
+    const standing = `บันทึกแล้ว: ${FOLLOW_UP_WORD[state]}`;
     setSaved({
       handle: person.handle,
       fullName: person.fullName,
-      text: `บันทึกแล้ว: ${FOLLOW_UP_WORD[answer.followUp.state]}`,
+      text: last ? savedText(standing, last.recorded.effectiveAt, Date.parse(readAt)) : standing,
     });
     setRecording(undefined);
   };
@@ -238,7 +243,7 @@ export function FollowUpList({
                   episodeId={episodeId}
                   confirmedAt={confirmedAt}
                   person={recording}
-                  onSaved={(_, answer) => onSaved(recording, answer)}
+                  onSaved={(answer) => onSaved(recording, answer, read.loadedAt)}
                   onClose={() => setRecording(undefined)}
                 />
               )}

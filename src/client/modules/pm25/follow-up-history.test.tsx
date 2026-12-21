@@ -81,6 +81,22 @@ const OFFERED = {
   screening: null,
 };
 
+const SCREENING = {
+  version: 'screening-synthetic-test',
+  synthetic: true,
+  items: [
+    { code: 'item_a', label: 'ข้อสมมติหนึ่ง' },
+    { code: 'item_b', label: 'ข้อสมมติสอง' },
+  ],
+};
+const ANSWERED = {
+  version: 'screening-synthetic-test',
+  answers: [
+    { item: 'item_a', answer: 'yes' },
+    { item: 'item_b', answer: 'no' },
+  ],
+};
+
 const stamp = (effectiveAt: string, by = 'สมหญิง ทดสอบ') => ({
   effectiveAt,
   enteredAt: effectiveAt,
@@ -128,7 +144,7 @@ const UNREACHED = {
         result: 'reached',
         advice: ['wear_mask'],
         measures: ['masks'],
-        screening: null,
+        screening: ANSWERED,
         referral: null,
         effectiveAt: '2026-12-15T09:00:00.000Z',
       },
@@ -181,7 +197,7 @@ function serve(
     if (path === '/api/open-events') return Response.json({ entries: [], incomplete: false });
     if (path === PERSON_PATH) return Response.json({ person: PERSON });
     if (path === MONITORING) return Response.json(read());
-    if (path === OPTIONS) return Response.json(options);
+    if (path === OPTIONS) return options instanceof Function ? options() : Response.json(options);
     if (request.method === 'POST') {
       const call = { path, body: (await request.json()) as Record<string, unknown> };
       posted.push(call);
@@ -246,7 +262,7 @@ describe('the follow-up history (Spec #3 stories 51 and 61)', () => {
   });
 
   it('keeps each correction, with its reason and what it replaced', async () => {
-    serve(() => monitoring([UNREACHED]));
+    serve(() => monitoring([UNREACHED]), undefined, { ...OFFERED, screening: SCREENING });
     const user = userEvent.setup();
     renderPage();
 
@@ -259,7 +275,8 @@ describe('the follow-up history (Spec #3 stories 51 and 61)', () => {
     expect(said).toContain('สมชาย ทดสอบ');
     // Everything it replaced, so a choice taken away is seen to have been made.
     expect(said).toContain(
-      'ค่าเดิม: เยี่ยมบ้าน ติดต่อได้ · คำแนะนำ สวมหน้ากากเมื่อออกนอกอาคาร · สิ่งที่มอบให้ แจกหน้ากาก',
+      'ค่าเดิม: เยี่ยมบ้าน ติดต่อได้ · คำแนะนำ: สวมหน้ากากเมื่อออกนอกอาคาร · สิ่งที่มอบให้: แจกหน้ากาก' +
+        ' · คัดกรองสัญญาณเตือน: ข้อสมมติหนึ่ง ใช่, ข้อสมมติสอง ไม่ใช่',
     );
   });
 
@@ -330,7 +347,9 @@ describe("recording a referral's outcome later (Spec #3 story 49)", () => {
     expect(posted).toEqual([
       { path: OUTCOMES, body: { referral: 'record-referred', outcome: 'attended' } },
     ]);
-    expect(await screen.findByText('บันทึกผลการส่งต่อแล้ว')).toBeVisible();
+    expect(
+      await screen.findByText(/^บันทึกผลการส่งต่อแล้ว: ได้รับบริการแล้ว เมื่อ .*\d\d:\d\d\s?น\.$/),
+    ).toBeVisible();
     await waitFor(async () => expect(textOf((await entries())[0]!)).toContain('ผล: ได้รับบริการแล้ว'));
   });
 
@@ -385,7 +404,10 @@ describe('correcting a follow-up (Spec #3 story 52)', () => {
         },
       },
     ]);
-    expect(await screen.findByText('แก้ไขบันทึกการติดตามแล้ว')).toBeVisible();
+    // 16:00 in Thailand, the time it took effect, which the correction left as it was.
+    expect(
+      await screen.findByText(/^แก้ไขบันทึกการติดตามแล้ว: เยี่ยมบ้าน ติดต่อไม่ได้ เมื่อ .*16:00\s?น\.$/),
+    ).toBeVisible();
   });
 
   it('keeps the destination of a referral whose outcome is recorded', async () => {
@@ -461,6 +483,70 @@ describe('an outcome where no lists are in force', () => {
     await user.click(within(sheet).getByRole('button', { name: 'บันทึก' }));
 
     expect(await within(sheet).findByRole('group', { name: 'ยังไม่ได้บันทึก' })).toHaveFocus();
+    expect(posted).toEqual([]);
+  });
+});
+
+describe('a correction never loses what it was not shown', () => {
+  /** Reached, with screening answered, and nothing referred. */
+  const SCREENED = {
+    ...REFERRED,
+    handle: 'record-screened',
+    screening: ANSWERED,
+    referral: null,
+  };
+
+  it('keeps the screening answers when the lists could not be loaded', async () => {
+    const posted = serve(
+      () => monitoring([SCREENED]),
+      () => created(),
+      () => refusal('INTERNAL', 500),
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    const [entry] = await entries();
+    await user.click(within(entry!).getByRole('button', { name: 'แก้ไข…' }));
+    const sheet = await screen.findByRole('dialog', { name: 'แก้ไขบันทึกการติดตาม' });
+    await user.click(within(sheet).getByRole('radio', { name: 'โทรศัพท์' }));
+    await user.type(within(sheet).getByRole('textbox', { name: 'เหตุผลที่แก้ไข' }), 'โทรจริง');
+    await user.click(within(sheet).getByRole('button', { name: 'บันทึก' }));
+
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]?.body).toMatchObject({
+      channel: 'phone',
+      result: 'reached',
+      advice: ['stay_indoors', 'wear_mask'],
+      measures: ['masks'],
+      screening: ANSWERED,
+    });
+  });
+
+  it('does not let a referral whose outcome is recorded go with a change to unreachable', async () => {
+    const settled = {
+      ...REFERRED,
+      referral: {
+        ...REFERRED.referral,
+        outcome: {
+          outcome: 'attended',
+          afterClose: false,
+          recorded: stamp('2026-12-17T03:00:00.000Z'),
+        },
+      },
+    };
+    const posted = serve(() => monitoring([settled]));
+    const user = userEvent.setup();
+    renderPage();
+
+    const [entry] = await entries();
+    await user.click(within(entry!).getByRole('button', { name: 'แก้ไข…' }));
+    const sheet = await screen.findByRole('dialog', { name: 'แก้ไขบันทึกการติดตาม' });
+    await user.click(within(sheet).getByRole('radio', { name: 'ติดต่อไม่ได้' }));
+    await user.type(within(sheet).getByRole('textbox', { name: 'เหตุผลที่แก้ไข' }), 'ติดต่อไม่ได้จริง');
+    await user.click(within(sheet).getByRole('button', { name: 'บันทึก' }));
+
+    const result = within(sheet).getByRole('group', { name: 'ผล' });
+    expect(result).toHaveAccessibleDescription('ส่งต่อไป รพ.สมมติ และบันทึกผลแล้ว จึงต้องเป็นติดต่อได้');
     expect(posted).toEqual([]);
   });
 });
