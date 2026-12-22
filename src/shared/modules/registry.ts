@@ -1,3 +1,8 @@
+import { MASTER_DATA_KINDS } from '../schemas/master-data';
+import { REGISTRATION_STATUSES } from '../schemas/person';
+import { ITEM_OUTCOMES } from '../schemas/work-queues';
+import { VULNERABILITY_GROUPS } from './adl-criteria';
+
 /**
  * What the registry's backend and frontend manifests share (ADR-0015): the
  * Module ID they agree on and the name it is shown under.
@@ -11,10 +16,15 @@ export const REGISTRY_MODULE = {
 export const REGISTRY_MASTER_DATA_PATH = '/master-data';
 
 /**
- * The Domain Event written with every master data change: which kind and which
- * code, and the new version as the aggregate version. Nothing subscribes yet.
+ * The Domain Event written with every master data change: the kind and its code as the
+ * aggregate (`kind:code`), the new version as the aggregate version, and the kind alone as
+ * its payload (BEH-063). Nothing subscribes yet.
  */
-export const MASTER_DATA_CHANGED = { eventType: 'registry.master-data-changed', schemaVersion: 1 };
+export const MASTER_DATA_CHANGED = {
+  eventType: 'registry.master-data-changed',
+  schemaVersion: 1,
+  payloadSchema: { kind: { kind: 'code', oneOf: MASTER_DATA_KINDS } },
+} as const;
 
 /** Where the registry serves its Persons, under its Module path (#12). */
 export const REGISTRY_PEOPLE_PATH = '/people';
@@ -29,7 +39,11 @@ export const REGISTRY_BOUNDARIES_PATH = '/boundaries';
  * The Domain Event written with every registration: the Person ID as the
  * aggregate, version 1, and nothing else (BEH-063).
  */
-export const PERSON_REGISTERED = { eventType: 'registry.person-registered', schemaVersion: 1 };
+export const PERSON_REGISTERED = {
+  eventType: 'registry.person-registered',
+  schemaVersion: 1,
+  payloadSchema: {},
+};
 
 /** Where the registry serves the Dwellings a registration or Relocation chooses from (#17). */
 export const REGISTRY_DWELLINGS_PATH = '/dwellings';
@@ -40,14 +54,22 @@ export const REGISTRY_DWELLINGS_PATH = '/dwellings';
  * is the first Residence), and nothing else. It may prompt a review; it never
  * causes a Transfer (ADR-0007).
  */
-export const PERSON_RELOCATED = { eventType: 'registry.person-relocated', schemaVersion: 1 };
+export const PERSON_RELOCATED = {
+  eventType: 'registry.person-relocated',
+  schemaVersion: 1,
+  payloadSchema: {},
+};
 
 /**
  * The Domain Event written with every Dwelling Correction: the Dwelling ID as the
  * aggregate, the address version it writes as the version, and nothing else. It
  * may prompt a review of what was assessed at the Dwelling (ADR-0023).
  */
-export const DWELLING_CORRECTED = { eventType: 'registry.dwelling-corrected', schemaVersion: 1 };
+export const DWELLING_CORRECTED = {
+  eventType: 'registry.dwelling-corrected',
+  schemaVersion: 1,
+  payloadSchema: {},
+};
 
 /** Where the registry serves the District Health Office's work queues (Spec #4; #53). */
 export const REGISTRY_WORK_QUEUES_PATH = '/work-queues';
@@ -60,6 +82,7 @@ export const REGISTRY_WORK_QUEUES_PATH = '/work-queues';
 export const CARE_RESPONSIBILITY_CHANGED = {
   eventType: 'registry.care-responsibility-changed',
   schemaVersion: 1,
+  payloadSchema: {},
 };
 
 /**
@@ -70,6 +93,7 @@ export const CARE_RESPONSIBILITY_CHANGED = {
 export const ADL_ASSESSMENT_RECORDED = {
   eventType: 'registry.adl-assessment-recorded',
   schemaVersion: 1,
+  payloadSchema: {},
 };
 
 /**
@@ -78,8 +102,16 @@ export const ADL_ASSESSMENT_RECORDED = {
  * membership version it writes as the version, and the group as its only payload.
  * Ending a membership ends no Module Enrollment by itself (ADR-0002, ADR-0005).
  */
-export const MEMBERSHIP_STARTED = { eventType: 'registry.membership-started', schemaVersion: 1 };
-export const MEMBERSHIP_ENDED = { eventType: 'registry.membership-ended', schemaVersion: 1 };
+export const MEMBERSHIP_STARTED = {
+  eventType: 'registry.membership-started',
+  schemaVersion: 1,
+  payloadSchema: { vulnerabilityGroup: { kind: 'code', oneOf: VULNERABILITY_GROUPS } },
+} as const;
+export const MEMBERSHIP_ENDED = {
+  eventType: 'registry.membership-ended',
+  schemaVersion: 1,
+  payloadSchema: { vulnerabilityGroup: { kind: 'code', oneOf: VULNERABILITY_GROUPS } },
+} as const;
 
 /**
  * The Domain Event written when an ADL Assessment is marked recorded in error
@@ -89,6 +121,7 @@ export const MEMBERSHIP_ENDED = { eventType: 'registry.membership-ended', schema
 export const ADL_ASSESSMENT_MARKED_IN_ERROR = {
   eventType: 'registry.adl-assessment-marked-in-error',
   schemaVersion: 1,
+  payloadSchema: {},
 };
 
 /**
@@ -100,6 +133,7 @@ export const ADL_ASSESSMENT_MARKED_IN_ERROR = {
 export const CARE_NETWORK_CHANGED = {
   eventType: 'registry.care-network-changed',
   schemaVersion: 1,
+  payloadSchema: {},
 };
 
 /**
@@ -111,6 +145,7 @@ export const CARE_NETWORK_CHANGED = {
 export const MEDICAL_DEVICE_DEPENDENCY_CHANGED = {
   eventType: 'registry.medical-device-dependency-changed',
   schemaVersion: 1,
+  payloadSchema: {},
 };
 
 /**
@@ -121,6 +156,7 @@ export const MEDICAL_DEVICE_DEPENDENCY_CHANGED = {
 export const CONTACT_NUMBERS_CHANGED = {
   eventType: 'registry.contact-numbers-changed',
   schemaVersion: 1,
+  payloadSchema: {},
 };
 
 /**
@@ -131,6 +167,7 @@ export const CONTACT_NUMBERS_CHANGED = {
 export const TRANSFER_REQUESTED = {
   eventType: 'registry.transfer-requested',
   schemaVersion: 1,
+  payloadSchema: {},
 };
 
 /**
@@ -142,7 +179,12 @@ export const TRANSFER_REQUESTED = {
 export const DATA_QUALITY_ITEM_RESOLVED = {
   eventType: 'registry.data-quality-item-resolved',
   schemaVersion: 1,
-};
+  payloadSchema: {
+    ownerModuleId: { kind: 'code', from: 'module-ids' },
+    itemType: { kind: 'code', from: 'data-quality-item-types' },
+    outcome: { kind: 'code', oneOf: ITEM_OUTCOMES },
+  },
+} as const;
 
 /**
  * The Domain Event written when the office decides a pair of possible duplicates (#60): the
@@ -152,38 +194,56 @@ export const DATA_QUALITY_ITEM_RESOLVED = {
 export const POSSIBLE_DUPLICATE_RESOLVED = {
   eventType: 'registry.possible-duplicate-resolved',
   schemaVersion: 1,
-};
+  payloadSchema: { outcome: { kind: 'code', oneOf: ['not_same'] } },
+} as const;
 
 /**
  * The Domain Event written when an unconfirmed report of death is recorded (#21): the
  * Person ID as the aggregate, the Vital Status version it writes as the version, and
  * nothing else (BEH-063). Nothing about the Person has ended.
  */
-export const DEATH_REPORTED = { eventType: 'registry.death-reported', schemaVersion: 1 };
+export const DEATH_REPORTED = {
+  eventType: 'registry.death-reported',
+  schemaVersion: 1,
+  payloadSchema: {},
+};
 
 /**
  * The Domain Event written when a death is confirmed (#21; ADR-0008): the Person ID as the
  * aggregate, the Vital Status version it writes as the version, and nothing else (BEH-063).
  * The Lifecycle Coordinator follows it with a command to every Module concerned (ADR-0013).
  */
-export const DEATH_CONFIRMED = { eventType: 'registry.death-confirmed', schemaVersion: 1 };
+export const DEATH_CONFIRMED = {
+  eventType: 'registry.death-confirmed',
+  schemaVersion: 1,
+  payloadSchema: {},
+};
 
 /**
  * The Domain Event written when a mistaken record of death, or a report that proved untrue,
  * is corrected (#21; ADR-0008): the Person ID as the aggregate, the Vital Status version it
  * writes as the version, and nothing else (BEH-063). Nothing the death ended is restored by it.
  */
-export const DEATH_CORRECTED = { eventType: 'registry.death-corrected', schemaVersion: 1 };
+export const DEATH_CORRECTED = {
+  eventType: 'registry.death-corrected',
+  schemaVersion: 1,
+  payloadSchema: {},
+};
 
 /**
  * The Domain Events written when a Residence or a Supporting Care Unit that a mistaken death
  * ended is restored (#21): the Person ID as the aggregate, the version that begins (how many
  * Supporting Care Units they have had, for the latter), and nothing else (BEH-063).
  */
-export const RESIDENCE_RESTORED = { eventType: 'registry.residence-restored', schemaVersion: 1 };
+export const RESIDENCE_RESTORED = {
+  eventType: 'registry.residence-restored',
+  schemaVersion: 1,
+  payloadSchema: {},
+};
 export const SUPPORTING_CARE_UNIT_RESTORED = {
   eventType: 'registry.supporting-care-unit-restored',
   schemaVersion: 1,
+  payloadSchema: {},
 };
 
 /**
@@ -196,17 +256,23 @@ export const SUPPORTING_CARE_UNIT_RESTORED = {
 export const REGISTRATION_STATUS_CHANGED = {
   eventType: 'registry.registration-status-changed',
   schemaVersion: 1,
-};
+  payloadSchema: { registrationStatus: { kind: 'code', oneOf: REGISTRATION_STATUSES } },
+} as const;
 
 /**
  * The Domain Events written when a Residence or a Supporting Care Unit of a Person who moved out
  * ends, once someone confirmed it (#22): the Person ID as the aggregate, the Residence version
  * that ended or how many Supporting Care Units of theirs have, and nothing else (BEH-063).
  */
-export const RESIDENCE_ENDED = { eventType: 'registry.residence-ended', schemaVersion: 1 };
+export const RESIDENCE_ENDED = {
+  eventType: 'registry.residence-ended',
+  schemaVersion: 1,
+  payloadSchema: {},
+};
 export const SUPPORTING_CARE_UNIT_ENDED = {
   eventType: 'registry.supporting-care-unit-ended',
   schemaVersion: 1,
+  payloadSchema: {},
 };
 
 /**
@@ -217,6 +283,7 @@ export const SUPPORTING_CARE_UNIT_ENDED = {
 export const TEMPORARY_REASON_ENDED = {
   eventType: 'registry.temporary-reason-ended',
   schemaVersion: 1,
+  payloadSchema: {},
 };
 
 /**
@@ -227,7 +294,8 @@ export const TEMPORARY_REASON_ENDED = {
 export const MEMBERSHIP_REQUEST_DECIDED = {
   eventType: 'registry.membership-request-decided',
   schemaVersion: 1,
-};
+  payloadSchema: { outcome: { kind: 'code', oneOf: ['granted', 'declined'] } },
+} as const;
 
 /** Where the registry serves Data Disposition (#25). */
 export const REGISTRY_DISPOSITIONS_PATH = '/dispositions';
@@ -240,6 +308,7 @@ export const REGISTRY_DISPOSITIONS_PATH = '/dispositions';
 export const DATA_DISPOSITION_STARTED = {
   eventType: 'registry.data-disposition-started',
   schemaVersion: 1,
+  payloadSchema: {},
 };
 
 /** The Unassigned queue's own page, where a hazard Module's list leads to have a unit assigned (#30). */

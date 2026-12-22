@@ -40,6 +40,35 @@ describe('the composition root', () => {
     );
   });
 
+  it("refuses a raised event whose type is outside its Module's own namespace (BEH-063)", () => {
+    const raising = (eventType: string) => ({
+      ...another,
+      raisedEvents: [{ eventType, schemaVersion: 1, payloadSchema: {} }],
+    });
+    expect(() =>
+      createApp({ modules: [...MODULES, raising('registry.person-registered')] }),
+    ).toThrow(/another declares the event registry.person-registered outside its namespace/);
+    expect(() =>
+      createApp({ modules: [...MODULES, raising('platform.data-disposition')] }),
+    ).toThrow(/another declares the event platform.data-disposition outside its namespace/);
+    expect(() => createApp({ modules: [...MODULES, raising('another.noted')] })).not.toThrow();
+  });
+
+  it('refuses one version of an event type declared twice, and takes two versions of it (BEH-063)', () => {
+    const raising = (...schemaVersions: number[]) => ({
+      ...another,
+      raisedEvents: schemaVersions.map((schemaVersion) => ({
+        eventType: 'another.noted',
+        schemaVersion,
+        payloadSchema: {},
+      })),
+    });
+    expect(() => createApp({ modules: [...MODULES, raising(1, 1)] })).toThrow(
+      /another declares version 1 of the event another.noted twice/,
+    );
+    expect(() => createApp({ modules: [...MODULES, raising(1, 2)] })).not.toThrow();
+  });
+
   it('refuses an action named as an export that its Module does not declare as one (BEH-007)', () => {
     const exporting = (exportActions?: string[]) => ({
       ...another,

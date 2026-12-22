@@ -1116,6 +1116,9 @@ const withReporter: AppDependencies = {
   },
 };
 
+/** Decides an item the reporter raised, where the reporter is registered: its event names its owner. */
+const confirmReported = (handle: string) => confirm(handle, {}, DHO, withReporter);
+
 const report = (person: string, body: Record<string, unknown> = {}, headers = DHO) =>
   send(
     `${BASE}/api/modules/reporter/reports`,
@@ -1147,7 +1150,7 @@ describe('items another Module raises through the Public Contract (ADR-0013, ADR
       },
       people: [{ fullName: 'นางสมมติ โมดูลแจ้ง' }],
     });
-    expect((await confirm(listed.handle)).status).toBe(200);
+    expect((await confirmReported(listed.handle)).status).toBe(200);
     expect((await view(listed.handle)).item.state).toBe('resolved');
   });
 
@@ -1156,7 +1159,7 @@ describe('items another Module raises through the Public Contract (ADR-0013, ADR
     await report(person);
     await report(person, { value: 'ค่าสอง' });
     expect(await openCountOf('นางสมมติ โมดูลแจ้งซ้ำ')).toBe(1);
-    await confirm((await itemOf('นางสมมติ โมดูลแจ้งซ้ำ')).handle);
+    await confirmReported((await itemOf('นางสมมติ โมดูลแจ้งซ้ำ')).handle);
 
     await report(person);
     expect(await openCountOf('นางสมมติ โมดูลแจ้งซ้ำ')).toBe(0);
@@ -1291,7 +1294,7 @@ describe('an item raised by a merged-away ID is about the one that stands (BEH-0
     for (const person of [mergedAway, canonical]) await report(person);
     expect(await openCountOf('นางสมมติ แจ้งหลังรวม')).toBe(0);
 
-    await confirm((await itemOf('นางสมมติ แจ้งก่อนรวม')).handle);
+    await confirmReported((await itemOf('นางสมมติ แจ้งก่อนรวม')).handle);
     for (const person of [mergedAway, canonical]) await report(person);
     expect(await openCountOf('นางสมมติ แจ้งหลังรวม')).toBe(0);
     await report(mergedAway, { value: 'ค่าสอง' });
@@ -1532,7 +1535,7 @@ describe('the queue comes a page at a time, and only while the role is held (Spe
   });
 });
 
-// Last, for the item it leaves open is of a type no Module here declares.
+// Last, for it leaves an item open that no other test here expects.
 describe('an item about a Person whose data is being disposed of (#25)', () => {
   it('is refused once the Data Disposition of the Person it is about started (BEH-016)', async () => {
     const fullName = 'นางสมมติ กำลังกำจัดข้อมูล';
@@ -1541,7 +1544,7 @@ describe('an item about a Person whose data is being disposed of (#25)', () => {
     await env.DB.prepare(
       `INSERT INTO registry_work_item (item_id, queue, item_type, item_type_version,
          owner_module_id, subject_kind, subject_id, origin, evidence, values_key, opened_at, opened_by)
-       VALUES ('item-t25', 'data_quality_review', 'test', 1, 'test', 'person', ?,
+       VALUES ('item-t25', 'data_quality_review', 'village_location_mismatch', 1, 'registry', 'person', ?,
          'automatic_check', '[]', 'test', ?, 'test')`,
     )
       .bind(await recordedIdOf(env.DB, 'person', fullName), new Date(NOW).toISOString())

@@ -183,7 +183,8 @@ interface MasterDataChange {
 
 /**
  * Commits a master data change with its audit entry and its Domain Event, in one
- * batch (ADR-0013, ADR-0029). The event names only the kind, the code and the version.
+ * batch (ADR-0013, ADR-0029). The event names the kind in its payload, and the code and the
+ * version as its aggregate: a Service Unit's ID is typed by a person, and no payload takes text.
  */
 function commit(c: Context<AppEnv>, change: MasterDataChange) {
   const { audited, kind, id, version, changes, refusals } = change;
@@ -194,7 +195,7 @@ function commit(c: Context<AppEnv>, change: MasterDataChange) {
         ...MASTER_DATA_CHANGED,
         aggregateId: `${kind}:${id}`,
         aggregateVersion: version,
-        payload: { kind, id },
+        payload: { kind },
       }),
     ],
     audit: c.var.audit,

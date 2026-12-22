@@ -34,6 +34,7 @@ import { ChangeNotSavedError, ChangeRefusedError } from './platform/transactions
 import { readConfiguration, type PlatformConfiguration } from './platform/configuration';
 import { writeOperationalLog } from './platform/operational-log';
 import { PersonHoldings } from './platform/lifecycle/person-holdings';
+import { DeclaredEvents, EventRefusedError } from './platform/outbox/event-declaration';
 import { Outbox } from './platform/outbox/outbox';
 import { Handles } from './platform/handles/handles';
 import { deliveryReviewRoutes } from './platform/outbox/delivery-review-routes';
@@ -92,8 +93,9 @@ function adapterFor(
 }
 
 /** Every /api request: access-policy and CSRF guards, configuration, authentication, then the User Account, checked afresh each time. */
-const signedIn = (dependencies: Required<AppDependencies>) =>
-  createMiddleware<AppEnv>(async (c, next) => {
+const signedIn = (dependencies: Required<AppDependencies>) => {
+  const declared = new DeclaredEvents(dependencies.modules);
+  return createMiddleware<AppEnv>(async (c, next) => {
     const url = new URL(c.req.url);
     if (bypassesAccessPolicy(url)) {
       return c.json(errorBody('ACCESS_BYPASS', 'Use the district address of Care Map'), 403);
@@ -169,7 +171,10 @@ const signedIn = (dependencies: Required<AppDependencies>) =>
         newId: dependencies.newId,
       }),
     );
-    c.set('outbox', new Outbox({ db: c.env.DB, now: dependencies.now, newId: dependencies.newId }));
+    c.set(
+      'outbox',
+      new Outbox({ db: c.env.DB, now: dependencies.now, newId: dependencies.newId, declared }),
+    );
     const session = [
       account.userId,
       identity.issuer,
@@ -180,6 +185,7 @@ const signedIn = (dependencies: Required<AppDependencies>) =>
     c.set('handles', new Handles(configuration.handleSecret, session));
     await next();
   });
+};
 
 const AUDIT_SEARCH: AuditedAction = { moduleId: PLATFORM_MODULE_ID, action: 'audit.search' };
 
@@ -218,6 +224,10 @@ export function createApp(overrides: AppDependencies = {}) {
     }
     if (err instanceof ChangeRefusedError) {
       return c.json(errorBody(err.code, err.message), err.status);
+    }
+    if (err instanceof EventRefusedError) {
+      // A Module's own mistake, not the user's: the code says which rule, and nothing else.
+      return c.json(errorBody(err.code, 'A Domain Event was refused; nothing was saved'), 500);
     }
     if (err instanceof ChangeNotSavedError) {
       return c.json(errorBody('SAVE_FAILED', 'Nothing was saved'), 503);

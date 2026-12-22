@@ -32,12 +32,25 @@ export const CRITERIA_KINDS = [
 ] as const;
 export type CriteriaKind = (typeof CRITERIA_KINDS)[number];
 
+/** The subdistricts an episode's Domain Events name, by their codes: master data, never a Person's. */
+const SUBDISTRICT_CODES = {
+  kind: 'list',
+  of: { kind: 'area-code', level: 'subdistrict' },
+} as const;
+
 /**
  * The Domain Event written when an episode is proposed: the episode ID as the aggregate, its
  * status and its subdistrict codes, and no personal data (BEH-063). It enrols nobody,
  * contacts nobody and grants nothing (BEH-046).
  */
-export const PM25_EPISODE_PROPOSED = { eventType: 'pm25.episode-proposed', schemaVersion: 1 };
+export const PM25_EPISODE_PROPOSED = {
+  eventType: 'pm25.episode-proposed',
+  schemaVersion: 1,
+  payloadSchema: {
+    status: { kind: 'code', oneOf: ['proposed'] },
+    subdistrictCodes: SUBDISTRICT_CODES,
+  },
+} as const;
 
 /** Where the Module serves its episodes, under its Module path (#43). */
 export const PM25_EPISODES_PATH = '/episodes';
@@ -46,10 +59,24 @@ export const PM25_EPISODES_PATH = '/episodes';
 export const PM25_PEOPLE_PATH = '/people';
 
 /** The Domain Event written when an Event Coordinator confirms an episode; it carries what a proposal's does. */
-export const PM25_EPISODE_CONFIRMED = { eventType: 'pm25.episode-confirmed', schemaVersion: 1 };
+export const PM25_EPISODE_CONFIRMED = {
+  eventType: 'pm25.episode-confirmed',
+  schemaVersion: 1,
+  payloadSchema: {
+    status: { kind: 'code', oneOf: ['confirmed'] },
+    subdistrictCodes: SUBDISTRICT_CODES,
+  },
+} as const;
 
 /** The Domain Event written when an Event Coordinator dismisses a proposal; the reason stays in the Module. */
-export const PM25_EPISODE_DISMISSED = { eventType: 'pm25.episode-dismissed', schemaVersion: 1 };
+export const PM25_EPISODE_DISMISSED = {
+  eventType: 'pm25.episode-dismissed',
+  schemaVersion: 1,
+  payloadSchema: {
+    status: { kind: 'code', oneOf: ['dismissed'] },
+    subdistrictCodes: SUBDISTRICT_CODES,
+  },
+} as const;
 
 /** Where the Module serves what a follow-up is recorded by choosing from (#47), under its Module path. */
 export const PM25_FOLLOW_UP_OPTIONS_PATH = '/follow-up-options';

@@ -76,6 +76,11 @@ const source: BackendModuleManifest = {
   ownedTables: { prefix: 'source_', tables: [] },
   permissions: { namespace: 'source', actions: [] },
   openEvents: undefined,
+  raisedEvents: ['ended', ...KEEPING.map(({ moduleId }) => `${moduleId}-happened`)].map((what) => ({
+    eventType: `source.${what}`,
+    schemaVersion: 1,
+    payloadSchema: {},
+  })),
   lifecycleCauses: [
     {
       eventType: 'source.ended',
