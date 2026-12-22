@@ -33,7 +33,10 @@ const DAY = 24 * 3_600_000;
 let now = Date.parse('2026-12-17T03:00:00.000Z');
 
 type Headers = Record<string, string>;
-const as = (subject: string) => ({ 'X-Test-Identity': `test|${subject}`, 'X-Test-Session': 's1' });
+const as = (subject: string, session = 's1') => ({
+  'X-Test-Identity': `test|${subject}`,
+  'X-Test-Session': session,
+});
 const DHO = as('follow-up-dho');
 const COORDINATOR = as('follow-up-coordinator');
 const UNIT_A = as('follow-up-unit-a');
@@ -134,10 +137,24 @@ function careMap({ declared = DECLARED_CRITERIA, pm25 = 'activated', extra }: Sc
 }
 
 interface FollowUpList {
-  people: ({ handle: string; fullName: string } & Record<string, unknown>)[];
+  people: ({
+    handle: string;
+    personKey: string;
+    fullName: string;
+    residence: { locationState: string } | null;
+  } & Record<string, unknown>)[];
   total: number;
   withoutResidence: number;
   progress: unknown[];
+  map: {
+    places: {
+      placeKey: string;
+      latitude: number;
+      longitude: number;
+      people: { personKey: string; state: string; page: number }[];
+    }[];
+    unplacedDwellings: number;
+  };
 }
 
 beforeAll(async () => {
@@ -324,11 +341,13 @@ describe("a row of an episode's follow-up list (Spec #3 story 33)", () => {
     expect(list.people).toEqual([
       {
         handle: expect.any(String) as string,
+        personKey: expect.any(String) as string,
         fullName: 'นางสมมติ ควันครบถ้วน',
         age: { years: 82, basis: 'date' },
         residence: {
           village: { code: SMOKE_1, villageNumber: 1, name: 'บ้านควันหนึ่ง' },
           subdistrictName: 'ทดสอบควัน',
+          locationState: 'none',
         },
         responsibleUnit: { kind: 'unit', serviceUnitId: UNIT_A_ID, name: UNIT_A_NAME },
         medicalDeviceDependency: { state: 'recorded', devices: ['oxygen_cylinder'] },
@@ -768,8 +787,9 @@ describe('when there is no list to read (BEH-001, BEH-006, BEH-008)', () => {
 });
 
 describe('what reading the list leaves in the Audit Log (ADR-0029, BEH-050)', () => {
-  it('is the episode, the filters and how many rows, and never who', async () => {
-    await monitored('นางสมมติ ตรวจสอบ');
+  it('is the episode, the filters, how many rows and how many on the map, and never who', async () => {
+    await monitored('นางสมมติ ตรวจสอบ', { dwelling: house('46/6', 0.04) });
+    await monitored('นางสมมติ ตรวจสอบไม่มีพิกัด');
     const episodeId = await confirmed();
 
     const response = await careMap().read(episodeId, DHO, `?unit=${UNIT_A_ID}&sort=latest`);
@@ -780,7 +800,8 @@ describe('what reading the list leaves in the Audit Log (ADR-0029, BEH-050)', ()
         details: {
           list: 'pm25-follow-up',
           filters: { page: 1, sort: 'latest', unit: UNIT_A_ID },
-          resultCount: 1,
+          resultCount: 2,
+          mappedCount: 1,
         },
       },
     ]);
@@ -928,5 +949,176 @@ describe("a unit's home during an episode (Spec #3 story 24)", () => {
     expect((await response.json<{ entries: unknown[] }>()).entries).toMatchObject([
       { name: 'ฝุ่นสมมติ', becomesHome: false },
     ]);
+  });
+});
+
+/** A new house in this village, there if a place is given and with no coordinates if not. */
+const house = (houseNumber: string, longitude?: number, villageCode = SMOKE_1) => ({
+  houseNumber,
+  villageCode,
+  ...(longitude === undefined
+    ? {}
+    : { location: { state: 'verified', latitude: 0.05, longitude, accuracyMeters: 8 } }),
+});
+
+/** The house of this number, for someone else who lives there. */
+async function sameHouse(houseNumber: string, villageCode = SMOKE_1) {
+  const response = await careMap().get(`${REGISTRY}/dwellings?village=${villageCode}`, UNIT_A);
+  const { dwellings } = await response.json<{
+    dwellings: { handle: string; houseNumber: string }[];
+  }>();
+  return { handle: dwellings.find((each) => each.houseNumber === houseNumber)?.handle };
+}
+
+describe('the map beside the list (#46; Spec #3 story 37)', () => {
+  it('is one place for a Dwelling, with the follow-up state of each who lives there', async () => {
+    await monitored('นางสมมติ กแผนที่ร่วม', { dwelling: house('46/1', 0.02) });
+    await monitored('นายสมมติ ขแผนที่ร่วม', { dwelling: await sameHouse('46/1') });
+    await monitored('นางสมมติ คแผนที่ลำพัง', { dwelling: house('46/2', 0.03) });
+    const episodeId = await confirmed();
+    await followUp(episodeId, 'นายสมมติ ขแผนที่ร่วม', {
+      result: 'unreachable',
+      effectiveAt: hoursAgo(1),
+    });
+
+    const { map } = await careMap().list(episodeId, UNIT_A);
+
+    expect(
+      map.places.map(({ latitude, longitude, people }) => ({
+        latitude,
+        longitude,
+        states: people.map(({ state }) => state),
+      })),
+    ).toEqual([
+      { latitude: 0.05, longitude: 0.02, states: ['not_followed_up', 'unreachable'] },
+      { latitude: 0.05, longitude: 0.03, states: ['not_followed_up'] },
+    ]);
+    expect(map.unplacedDwellings).toBe(0);
+  });
+
+  it('ties a row to its place by a key, and says in the row how far to trust the place, not where it is', async () => {
+    await monitored('นางสมมติ กยืนยันแล้ว', { dwelling: house('46/3', 0.0421) });
+    await monitored('นางสมมติ ขยังไม่ยืนยัน', {
+      dwelling: {
+        houseNumber: '46/4',
+        villageCode: SMOKE_1,
+        location: { state: 'unverified', latitude: 0.0513, longitude: 0.0422 },
+      },
+    });
+    await monitored('นางสมมติ คไม่มีพิกัด', { dwelling: house('46/5') });
+
+    const { people, map } = await careMap().list(await confirmed(), UNIT_A);
+
+    const longitudeOf = (key: string) =>
+      map.places.find((place) => place.people.some(({ personKey }) => personKey === key))
+        ?.longitude;
+    expect(
+      people.map(({ personKey, residence }) => [residence?.locationState, longitudeOf(personKey)]),
+    ).toEqual([
+      ['verified', 0.0421],
+      ['unverified', 0.0422],
+      ['none', undefined],
+    ]);
+    expect(JSON.stringify(people)).not.toMatch(/0\.042|0\.0513/);
+    expect(map.unplacedDwellings).toBe(1);
+  });
+
+  // The rest is what the list and the shared map already do, pinned for PM2.5.
+  const longitudesOf = ({ map }: FollowUpList) => map.places.map(({ longitude }) => longitude);
+
+  it("shows a unit its own people's places and no sign of another unit's, and the district everyone's", async () => {
+    await monitored('นางสมมติ แผนที่หน่วยเอ', { dwelling: house('46/7', 0.011) });
+    await monitored('นางสมมติ แผนที่หน่วยบี', {
+      headers: UNIT_B,
+      dwelling: house('46/8', 0.012),
+    });
+    const episodeId = await confirmed();
+
+    expect(longitudesOf(await careMap().list(episodeId, UNIT_A))).toEqual([0.011]);
+    expect(longitudesOf(await careMap().list(episodeId, UNIT_B))).toEqual([0.012]);
+    expect(longitudesOf(await careMap().list(episodeId, DHO)).toSorted()).toEqual([0.011, 0.012]);
+    // Kept to the same people as the list by its filter, and by asking for another unit to nobody.
+    expect(longitudesOf(await careMap().list(episodeId, DHO, `?unit=${UNIT_B_ID}`))).toEqual([
+      0.012,
+    ]);
+    expect((await careMap().list(episodeId, UNIT_A, `?unit=${UNIT_B_ID}`)).map).toEqual({
+      places: [],
+      unplacedDwellings: 0,
+    });
+  });
+
+  it('leaves out who lives outside the area, and has nowhere for someone with no Residence', async () => {
+    await monitored('นางสมมติ แผนที่ในพื้นที่', { dwelling: house('46/9', 0.013) });
+    await monitored('นางสมมติ แผนที่นอกพื้นที่', { dwelling: house('46/9', 0.014, `${CLOUD}01`) });
+    await monitoredWithoutResidence('นางสมมติ แผนที่ไม่มีที่อยู่', UNIT_A_ID);
+
+    const list = await careMap().list(await confirmed(), UNIT_A);
+
+    expect(longitudesOf(list)).toEqual([0.013]);
+    // Theirs is no Dwelling the map failed to place: the list counts them apart.
+    expect(list.map.unplacedDwellings).toBe(0);
+    expect(list.withoutResidence).toBe(1);
+    expect(list.people[1]?.residence).toBeNull();
+  });
+
+  it('holds everyone on every page, and says which page each is on in the order asked for', async () => {
+    for (let index = 0; index < 51; index += 1) {
+      await monitored(`นางสมมติ หน้า${String(index).padStart(2, '0')}`, {
+        dwelling: house(`46/1${String(index).padStart(2, '0')}`, (300 + index) / 10_000),
+      });
+    }
+    const episodeId = await confirmed();
+    await followUp(episodeId, 'นางสมมติ หน้า00', { result: 'reached', effectiveAt: hoursAgo(1) });
+
+    const pageOf = ({ map }: FollowUpList, longitude: number) =>
+      map.places.find((place) => place.longitude === longitude)?.people[0]?.page;
+    const byPlace = await careMap().list(episodeId, UNIT_A, '?page=2');
+    const longestAgo = await careMap().list(episodeId, UNIT_A, '?sort=longest_ago');
+
+    expect(byPlace.people).toHaveLength(1);
+    expect(byPlace.map.places).toHaveLength(51);
+    expect([pageOf(byPlace, 0.03), pageOf(byPlace, 0.035)]).toEqual([1, 2]);
+    // Followed up, they come after everyone who is not.
+    expect(pageOf(longestAgo, 0.03)).toBe(2);
+  }, 30_000);
+
+  it('holds no name, Person ID, Dwelling ID or handle, by keys of this session only (BEH-051)', async () => {
+    await monitored('นางสมมติ แผนที่ไร้ชื่อ', { dwelling: house('46/90', 0.015) });
+    const episodeId = await confirmed();
+
+    const list = await careMap().list(episodeId, UNIT_A);
+    const map = JSON.stringify(list.map);
+
+    const recorded = await env.DB.prepare(
+      `SELECT r.person_id AS personId, r.dwelling_id AS dwellingId
+         FROM registry_residence_version r
+         JOIN registry_person_identity_version i ON i.person_id = r.person_id
+        WHERE i.full_name = ?`,
+    )
+      .bind('นางสมมติ แผนที่ไร้ชื่อ')
+      .first<{ personId: string; dwellingId: string }>();
+    expect(recorded).not.toBeNull();
+    for (const secret of [
+      recorded?.personId,
+      recorded?.dwellingId,
+      list.people[0]?.handle,
+      'แผนที่ไร้ชื่อ',
+      '46/90',
+    ]) {
+      expect(map).not.toContain(secret);
+    }
+    expect(list.map.places).toEqual([
+      {
+        placeKey: expect.any(String) as string,
+        latitude: 0.05,
+        longitude: 0.015,
+        people: [{ personKey: list.people[0]?.personKey, state: 'not_followed_up', page: 1 }],
+      },
+    ]);
+    const again = await careMap().list(episodeId, UNIT_A);
+    expect(again.map).toEqual(list.map);
+    const later = await careMap().list(episodeId, as('follow-up-unit-a', 's2'));
+    expect(later.map.places[0]?.placeKey).not.toBe(list.map.places[0]?.placeKey);
+    expect(later.people[0]?.personKey).not.toBe(list.people[0]?.personKey);
   });
 });

@@ -6,7 +6,12 @@ import type { ProtectedField } from '../../../platform/authorization/authorizati
 import { requirePermission } from '../../../platform/authorization/require-permission';
 import type { AppEnv } from '../../../platform/http/app-env';
 import { checkedQuery, refuse, type Refusal } from '../../../platform/http/refusal';
-import { registryContractOf, unitKeyOf } from '../../registry/public-contract';
+import {
+  dwellingMapOf,
+  locationsOf,
+  registryContractOf,
+  unitKeyOf,
+} from '../../registry/public-contract';
 import { inForce, type DeclaredCriteria } from '../criteria/criteria';
 import { visibleEpisode } from '../episodes/visible-episode';
 import { MONITORING_ACTIONS, PM25_PERMISSIONS } from '../permissions';
@@ -63,20 +68,31 @@ export const followUpRoutes = (criteria: DeclaredCriteria) =>
       );
       const guidance = inForce(criteria.follow_up_guidance, c.var.configuration);
       const start = (page - 1) * LIST_PAGE_SIZE;
-      const rows = await rowsOf(
-        reader,
-        inOrder(members, sort).slice(start, start + LIST_PAGE_SIZE),
-      );
+      const sorted = inOrder(members, sort);
+      const rows = await rowsOf(reader, sorted.slice(start, start + LIST_PAGE_SIZE));
+      const { places, unplacedDwellings } = await dwellingMapOf(sorted, {
+        pageSize: LIST_PAGE_SIZE,
+        handles: c.var.handles,
+        locations: await locationsOf(reader, members),
+        shown: ({ followUp: { state } }) => ({ state }),
+      });
       // A list read records the list, its filters and the count, before anything is returned.
       await c.var.audit.record({
         ...VIEW_LIST,
         outcome: 'granted',
         targetReference: episodeId,
-        details: { list: 'pm25-follow-up', filters: query, resultCount: rows.length },
+        details: {
+          list: 'pm25-follow-up',
+          filters: query,
+          resultCount: rows.length,
+          // The map tells where more people live than the page names.
+          mappedCount: places.reduce((count, { people }) => count + people.length, 0),
+        },
       });
       const people = await Promise.all(
         rows.map(async ({ personId, ...row }) => ({
           handle: await c.var.handles.issue('person', personId),
+          personKey: await c.var.handles.mark('person', personId),
           ...row,
         })),
       );
@@ -87,6 +103,8 @@ export const followUpRoutes = (criteria: DeclaredCriteria) =>
           ? { version: guidance.version, synthetic: guidance.synthetic, text: guidance.text }
           : null,
         people,
+        /** Everyone the filter keeps, on any page, by state and never by name (story 37). */
+        map: { places, unplacedDwellings },
         page,
         pageSize: LIST_PAGE_SIZE,
         /** In the episode's area; those whose Primary Residence is not recorded are counted apart. */

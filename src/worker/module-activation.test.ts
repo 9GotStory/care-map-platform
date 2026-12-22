@@ -236,19 +236,20 @@ describe('Module Activation Status', () => {
         }) as unknown,
       }),
     );
-    // So does PM2.5, with everything an episode's follow-up list reads (#45), and recording
+    // So does PM2.5, with everything an episode's follow-up list and its map read (#45, #46), and recording
     // Area-based Protection among its purposes (#49).
     expect(modules).toContainEqual(
       expect.objectContaining({
         moduleId: 'pm25',
         processingDeclaration: expect.objectContaining({
-          version: 'pm25-draft-5',
+          version: 'pm25-draft-6',
           purpose: expect.stringContaining('บันทึกมาตรการป้องกันระดับพื้นที่') as unknown,
           requiredData: [
             'การพึ่งพาอุปกรณ์ทางการแพทย์',
             'สถานะทะเบียนและสถานะการมีชีวิต',
             'หน่วยรับผิดชอบหลัก',
             'ที่อยู่',
+            'พิกัดบ้าน',
             'ชื่อและอายุ',
             'ระดับภาวะพึ่งพิง',
             'เบอร์ติดต่อของคนที่ติดตาม',

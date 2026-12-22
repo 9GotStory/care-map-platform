@@ -88,17 +88,18 @@ export const createPm25Module = (
   openEvents: openPm25Episodes,
   processingDeclaration: {
     // A draft until the Purpose and Legal Basis Review (OI-18); Synthetic Data only.
-    version: 'pm25-draft-5',
+    version: 'pm25-draft-6',
     // Area-based Protection names no Person, so it adds no required data (#49).
     purpose:
       'เฝ้าระวังคุณภาพอากาศรายตำบล เสนอช่วงสถานการณ์ฝุ่นให้ผู้ประสานเหตุการณ์ตัดสิน ติดตามรายบุคคลเฉพาะคนที่มีเหตุผลด้านสุขภาพที่ยืนยันแล้วตามเกณฑ์ที่อนุมัติ และบันทึกมาตรการป้องกันระดับพื้นที่',
     legalBasis: { pending: 'OI-18' },
-    // Every field its calls on the registry's Public Contract read (#44, #45).
+    // Every field its calls on the registry's Public Contract read (#44, #45, #46).
     requiredData: [
       'การพึ่งพาอุปกรณ์ทางการแพทย์',
       'สถานะทะเบียนและสถานะการมีชีวิต',
       'หน่วยรับผิดชอบหลัก',
       'ที่อยู่',
+      'พิกัดบ้าน',
       'ชื่อและอายุ',
       // Person summary carries it, though no PM2.5 response does.
       'ระดับภาวะพึ่งพิง',

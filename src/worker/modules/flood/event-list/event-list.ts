@@ -6,9 +6,9 @@ import {
   byPerson,
   caregiverContactOf,
   type ListReader,
+  type LocationsByPerson,
   type MedicalDeviceDependency,
   type PersonDwelling,
-  type PersonDwellingLocation,
   type PersonState,
   type PrimaryResponsibleUnit,
 } from '../../registry/public-contract';
@@ -277,9 +277,6 @@ export async function holdsAnyone(
   }
   return false;
 }
-
-/** Where each Person's Dwelling is, by Person ID. */
-export type LocationsByPerson = ReadonlyMap<string, PersonDwellingLocation['location']>;
 
 /** The rows of these members: what is needed to act, and every gap as what it is (Spec #2 story 19). */
 export async function rowsOf(

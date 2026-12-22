@@ -6,7 +6,7 @@ import type { ProtectedField } from '../../../platform/authorization/authorizati
 import { requirePermission } from '../../../platform/authorization/require-permission';
 import type { AppEnv } from '../../../platform/http/app-env';
 import { checkedQuery, refuse, type Refusal } from '../../../platform/http/refusal';
-import { registryContractOf } from '../../registry/public-contract';
+import { locationsOf, registryContractOf } from '../../registry/public-contract';
 import { EVENT_NOT_FOUND, findFloodEvent } from '../events/event-repository';
 import {
   FLOOD_ACTIONS,
@@ -22,7 +22,7 @@ import {
   type PriorityCriteria,
 } from '../priority/criteria';
 import { membersOf, rowsOf, sortedBy } from './event-list';
-import { locationsOf, mapOf } from './event-map';
+import { mapOf } from './event-map';
 import { overviewOf } from './overview';
 
 const VIEW_LIST = { moduleId: FLOOD_MODULE.moduleId, action: FLOOD_ACTIONS.viewList };
