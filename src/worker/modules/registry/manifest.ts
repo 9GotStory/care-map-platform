@@ -180,34 +180,41 @@ export const createRegistryModule = (
     requiredData: [
       // Person Identity: the Person Name, sex, and a Date of Birth or a Recorded Age.
       'ชื่อ-สกุล เพศ และวันเกิดหรืออายุที่บันทึก พร้อมวันที่ของอายุและผู้ให้ข้อมูลอายุ',
-      // The Thai national ID answer. No number is stored yet, only why there is none.
-      'คำตอบเรื่องเลขประจำตัวประชาชน ขณะนี้เก็บเฉพาะเหตุที่ยังไม่มีเลข',
+      // A Person Identifier: the Thai national ID answer. No number is stored yet, only why
+      // there is none.
+      'เอกสารระบุตัวตน: คำตอบเรื่องเลขประจำตัวประชาชน ขณะนี้เก็บเฉพาะเหตุที่ยังไม่มีเลข',
       // The Dwelling's address and location, and the Person's Residence there.
       'ที่อยู่และพิกัดของหลังคาเรือน และที่พักอาศัยหลัก',
-      'การประเมิน ADL และระดับภาวะพึ่งพิงที่ได้จากการประเมิน',
-      // Vulnerability Membership.
+      // An assessor without an account is named, a third party; one marked in error stays.
+      'การประเมิน ADL พร้อมชื่อผู้ประเมินและแหล่งข้อมูล ระดับภาวะพึ่งพิงที่ได้จากการประเมิน และการประเมินที่บันทึกผิดพลาดพร้อมเหตุผล',
+      // Vulnerability Membership, and a Module's request for one with what the registry decided.
       'การอยู่ในกลุ่มเปราะบาง',
+      'คำขอของโมดูลให้เริ่มการอยู่ในกลุ่มเปราะบางพร้อมผลการตัดสิน',
       // Care Responsibility: the Primary Responsible Unit or Unassigned, each Supporting Care
       // Unit, and a Transfer request.
       'หน่วยบริการหลักที่รับผิดชอบ หรือยังไม่มีหน่วยรับผิดชอบ',
       'หน่วยบริการร่วมดูแล',
       'คำขอโอนความรับผิดชอบพร้อมเหตุผล',
-      'สถานะการขึ้นทะเบียน',
+      // Registration Status, and a Module's temporary reason for a Person being in the registry.
+      'สถานะการขึ้นทะเบียนพร้อมเหตุผล และเหตุผลชั่วคราวจากโมดูลอื่นให้อยู่ในทะเบียน',
       // Vital Status, with the date of a death and where word of it came from.
       'สถานะการมีชีวิต พร้อมวันที่เสียชีวิตและแหล่งข้อมูล',
       // The Care Network. Caregivers and Health Volunteers are third parties, not only the
-      // Person: for the Purpose and Legal Basis Review (OI-08, OI-09) and retention (OI-12).
-      'เครือข่ายผู้ดูแล: ชื่อและบทบาทของผู้ดูแล ผู้ดูแลหลัก ชื่อ อสม. และการไม่มีผู้ดูแล',
+      // Person: for the Purpose and Legal Basis Review (OI-08, OI-09) and retention (OI-12),
+      // so the entry says so where the approver reads it.
+      'เครือข่ายผู้ดูแล: ชื่อและบทบาทของผู้ดูแล ผู้ดูแลหลัก ชื่อ อสม. และการไม่มีผู้ดูแล (มีข้อมูลของบุคคลที่สาม)',
       // Medical Device Dependency, and the established fact of none.
       'การพึ่งพาอุปกรณ์ทางการแพทย์ และการไม่พึ่งพาอุปกรณ์',
       // The Person's own numbers and their Care Network's, third parties' again.
-      'เบอร์ติดต่อของบุคคลและของเครือข่ายผู้ดูแล',
-      // A Person Merge, and what Duplicate Detection flagged with how it was decided.
-      'การรวมบุคคล และคู่ที่อาจซ้ำกันพร้อมผลการตัดสิน',
-      // What waits for Data Quality Review.
-      'รายการที่รอการทบทวนคุณภาพข้อมูล',
-      // The Disposition Record: a Person ID in it is still personal data.
-      'บันทึกการกำจัดข้อมูล',
+      'เบอร์ติดต่อของบุคคลและของเครือข่ายผู้ดูแล (มีข้อมูลของบุคคลที่สาม)',
+      // A Person Merge, a Dwelling Merge, and what Duplicate Detection flagged with how it was
+      // decided.
+      'การรวมบุคคล การรวมหลังคาเรือน และคู่ที่อาจซ้ำกันพร้อมผลการตัดสิน',
+      // Data Quality Review and Registration Review items, kept with their outcome once decided.
+      'รายการทบทวนคุณภาพข้อมูลและรายการทบทวนเหตุผลการขึ้นทะเบียน พร้อมผลการตัดสิน',
+      // A Data Disposition's review and approval, and the Disposition Record: a Person ID in
+      // them is still personal data.
+      'การทบทวน การอนุมัติ และบันทึกการกำจัดข้อมูล',
     ],
     // Both read people through the Public Contract: Flood (Product Owner, 2026-12-14, #24, #27)
     // and PM2.5, for Individual Monitoring (#44).
