@@ -70,12 +70,6 @@ export function AccountsPage() {
                       className={`px-3 py-2 font-semibold ${account.status === 'suspended' ? 'text-crit-ink' : ''}`}
                     >
                       {STATUS_LABEL[account.status]}
-                      {account.grantRequestPending && (
-                        // DESIGN.md: a state outline is 1.5px, and dashed is pending.
-                        <span className="mt-1 block w-fit rounded-[4px] border-[1.5px] border-dashed border-ctl px-1.5 text-label font-semibold whitespace-nowrap text-ink">
-                          มีคำขอรออนุมัติ
-                        </span>
-                      )}
                     </td>
                     <td className="px-3 py-2 whitespace-nowrap tabular-nums">
                       {lastSignInText(account.lastSignInAt)}

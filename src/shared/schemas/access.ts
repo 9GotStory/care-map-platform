@@ -8,13 +8,14 @@ export const ROLES = [
 ] as const;
 export type Role = (typeof ROLES)[number];
 
-/** The fixed permission sets. Rows still open in OI-52 are not built. */
+/** The fixed permission sets account management grants. Rows still open in OI-52 are not built. */
 export const PERMISSION_SETS = [
   'event_coordinator',
   'registry_steward',
   'identifier_reveal',
   'identifier_search',
   'audit_viewer',
+  'module_activation_approver',
 ] as const;
 export type PermissionSet = (typeof PERMISSION_SETS)[number];
 
@@ -22,11 +23,7 @@ export type PermissionSet = (typeof PERMISSION_SETS)[number];
  * Permission sets an account may hold but account management cannot yet grant:
  * OI-52 has not named their holders, so only fixtures give them.
  */
-export const UNGRANTABLE_PERMISSION_SETS = [
-  'module_activation_approver',
-  'delivery_reviewer',
-  'disposition_approver',
-] as const;
+export const UNGRANTABLE_PERMISSION_SETS = ['delivery_reviewer', 'disposition_approver'] as const;
 
 /** Every permission set an account may hold. */
 export const HELD_PERMISSION_SETS = [...PERMISSION_SETS, ...UNGRANTABLE_PERMISSION_SETS] as const;

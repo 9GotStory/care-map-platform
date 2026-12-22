@@ -4,7 +4,6 @@ import {
   PERMISSION_SETS,
   type Access,
   type HeldPermissionSet,
-  type PermissionSet,
   type RoleAssignment,
 } from '@shared/schemas/access';
 import type { AccountStatus } from '@shared/schemas/accounts';
@@ -17,8 +16,6 @@ export interface SignedInAccount {
   roles: RoleAssignment[];
   permissionSets: HeldPermissionSet[];
   lastSignInAt: string | null;
-  /** Moves on with every change to status, roles, permission sets or sign-ins (ADR-0038). */
-  accessVersion: number;
   /** Set for a Module's routes: the bounded grants in force in that Module (#115). */
   boundedGrants?: readonly BoundedGrant[];
 }
@@ -30,11 +27,10 @@ interface AccessRow {
   roles: string;
   permission_sets: string;
   last_sign_in_at: string | null;
-  access_version: number;
 }
 
 /** Roles and permission sets of `a.user_id`, as JSON, in a stable order. */
-export const ACCESS_COLUMNS = `a.user_id, a.display_name, a.status, a.last_sign_in_at, a.access_version,
+export const ACCESS_COLUMNS = `a.user_id, a.display_name, a.status, a.last_sign_in_at,
   (SELECT json_group_array(json(r.assignment)) FROM (
      SELECT CASE WHEN service_unit_id IS NULL THEN json_object('role', role)
                  ELSE json_object('role', role, 'serviceUnitId', service_unit_id) END AS assignment
@@ -51,7 +47,6 @@ export function accountFromRow(row: AccessRow): SignedInAccount {
     roles: JSON.parse(row.roles) as RoleAssignment[],
     permissionSets: JSON.parse(row.permission_sets) as HeldPermissionSet[],
     lastSignInAt: row.last_sign_in_at,
-    accessVersion: row.access_version,
   };
 }
 
@@ -158,23 +153,20 @@ export function setStatusStatement(db: D1Database, userId: string, status: Accou
     .bind(status, userId);
 }
 
-const isGrantable = (set: HeldPermissionSet): set is PermissionSet =>
-  (PERMISSION_SETS as readonly string[]).includes(set);
-
-/** The access account management deals in: the roles and the permission sets it may grant. */
-export function grantableAccess(
-  account: Pick<SignedInAccount, 'roles' | 'permissionSets'>,
-): Access {
-  return { roles: account.roles, permissionSets: account.permissionSets.filter(isGrantable) };
-}
-
 /**
  * Replaces the account's roles and the permission sets account management may
- * grant; a set it cannot grant stays as it is. Part of one atomic change.
+ * grant; a set it cannot grant stays as it is. A role that stays is never removed
+ * on the way, so the database can refuse to take the last System Administrator's
+ * (migration 0036). Part of one atomic change.
  */
 export function replaceAccessStatements(db: D1Database, userId: string, access: Access) {
   return [
-    db.prepare('DELETE FROM platform_role_assignment WHERE user_id = ?').bind(userId),
+    db
+      .prepare(
+        `DELETE FROM platform_role_assignment
+          WHERE user_id = ? AND role NOT IN (SELECT value FROM json_each(?))`,
+      )
+      .bind(userId, JSON.stringify(access.roles.map((assignment) => assignment.role))),
     db
       .prepare(
         `DELETE FROM platform_permission_set_grant
@@ -184,7 +176,8 @@ export function replaceAccessStatements(db: D1Database, userId: string, access: 
     ...access.roles.map((assignment) =>
       db
         .prepare(
-          'INSERT INTO platform_role_assignment (user_id, role, service_unit_id) VALUES (?, ?, ?)',
+          `INSERT INTO platform_role_assignment (user_id, role, service_unit_id) VALUES (?, ?, ?)
+           ON CONFLICT (user_id, role) DO UPDATE SET service_unit_id = excluded.service_unit_id`,
         )
         .bind(
           userId,

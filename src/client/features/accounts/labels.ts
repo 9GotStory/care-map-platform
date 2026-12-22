@@ -24,13 +24,17 @@ export const PERMISSION_SET_LABEL: Record<HeldPermissionSet, string> = {
   disposition_approver: 'อนุมัติการกำจัดข้อมูล',
 };
 
+/** No role brings the set with it; the System Administrator may be the one who holds it (ADR-0041). */
+const GRANTED_SEPARATELY = 'ไม่ได้มาพร้อมบทบาทใด ผู้ดูแลระบบก็ต้องเลือกให้จึงจะมีสิทธิ์นี้';
+
 /** What each permission set needs; the server enforces the same rule. */
 export const PERMISSION_SET_HINT: Record<PermissionSet, string> = {
   event_coordinator: 'ใช้ได้กับเจ้าหน้าที่ สสอ. เท่านั้น',
   registry_steward: 'ใช้ได้กับเจ้าหน้าที่ สสอ. เท่านั้น',
   identifier_reveal: 'ใช้ได้กับเจ้าหน้าที่หน่วยบริการหรือเจ้าหน้าที่ สสอ.',
   identifier_search: 'ใช้ได้กับเจ้าหน้าที่หน่วยบริการหรือเจ้าหน้าที่ สสอ.',
-  audit_viewer: 'แยกจากผู้ดูแลระบบ ไม่ได้มาพร้อมบทบาทใด',
+  audit_viewer: GRANTED_SEPARATELY,
+  module_activation_approver: GRANTED_SEPARATELY,
 };
 
 export const STATUS_LABEL = { approved: 'ใช้งานได้', suspended: 'ระงับ' } as const;
@@ -64,13 +68,9 @@ export const ACCOUNT_REFUSAL: RefusalReasons = {
   EMAIL_MISMATCH: 'อีเมลไม่ตรงกับการเข้าสู่ระบบของรหัสอ้างอิงนี้',
   EMAIL_NOT_AVAILABLE: 'การเข้าสู่ระบบนี้ไม่มีอีเมลให้ตรวจทาน จึงผูกบัญชีไม่ได้',
   INVALID_ACCESS: 'ชุดสิทธิ์ที่เลือกใช้กับบทบาทนี้ไม่ได้',
-  GRANT_NEEDS_APPROVAL:
-    'ให้สร้างบัญชีก่อน แล้วจึงขอบทบาทผู้ดูแลระบบหรือสิทธิ์ดูบันทึกการตรวจสอบ ซึ่งต้องให้ผู้ดูแลระบบอีกคนอนุมัติ',
-  REQUEST_PENDING: 'บัญชีนี้มีคำขอที่รออนุมัติอยู่ ให้ตัดสินคำขอนั้นก่อน',
-  REQUEST_DECIDED: 'คำขอนี้ได้รับการตัดสินไปแล้ว โหลดหน้าใหม่เพื่อดูสถานะล่าสุด',
-  REQUEST_STALE: 'บัญชีหรือผู้ขอเปลี่ยนไปหลังจากยื่นคำขอนี้ ให้ไม่อนุมัติแล้วยื่นคำขอใหม่',
+  LAST_SYSTEM_ADMINISTRATOR:
+    'ต้องมีผู้ดูแลระบบที่ใช้งานได้อย่างน้อยหนึ่งบัญชี ให้ตั้งผู้ดูแลระบบอีกคนก่อน แล้วจึงถอนบทบาทหรือระงับบัญชีนี้',
   VALIDATION_ERROR: 'ข้อมูลไม่ครบหรือไม่ถูกต้อง',
-  SELF_CHANGE_REFUSED: 'บัญชีของตนเองแก้ไขไม่ได้',
   FORBIDDEN: 'บัญชีนี้ไม่มีสิทธิ์จัดการบัญชีผู้ใช้',
   NOT_FOUND: 'ไม่พบบัญชีนี้',
 };

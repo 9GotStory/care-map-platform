@@ -27,8 +27,8 @@ VALUES ('0b9f6a2e-0000-4000-8000-00000000d004', 'district_health_office_staff', 
 -- They are also an Event Coordinator, to declare a Flood Event (#27).
 INSERT OR IGNORE INTO platform_permission_set_grant (user_id, permission_set)
 VALUES ('0b9f6a2e-0000-4000-8000-00000000d004', 'event_coordinator');
--- A second synthetic System Administrator, so that a Grant Request can be approved
--- locally (ADR-0038): set TEST_IDENTITY to test|local-second-admin to act as them.
+-- A second synthetic System Administrator, so that taking the role from one, or suspending
+-- one, can be tried locally (ADR-0041): set TEST_IDENTITY to test|local-second-admin to act as them.
 INSERT OR IGNORE INTO platform_user_account (user_id, display_name, status)
 VALUES ('0b9f6a2e-0000-4000-8000-00000000d003', 'ผู้ดูแลระบบคนที่สอง ทดสอบ', 'approved');
 INSERT OR IGNORE INTO platform_external_identity (issuer, subject, user_id)
@@ -36,10 +36,11 @@ VALUES ('test', 'local-second-admin', '0b9f6a2e-0000-4000-8000-00000000d003');
 INSERT OR IGNORE INTO platform_role_assignment (user_id, role, service_unit_id)
 VALUES ('0b9f6a2e-0000-4000-8000-00000000d003', 'system_administrator', NULL);
 -- The local developer also holds the module activation approver, to try the Modules
--- screen. OI-52 has not named its holder, so account management cannot grant it.
+-- screen; account management grants it like any other permission set (ADR-0041).
 INSERT OR IGNORE INTO platform_permission_set_grant (user_id, permission_set)
 VALUES ('0b9f6a2e-0000-4000-8000-00000000d001', 'module_activation_approver');
--- And the delivery reviewer, to try the delivery review (#11); OI-52 has not named its holder either.
+-- And the delivery reviewer, to try the delivery review (#11). OI-52 has not named its
+-- holder, so account management cannot grant it.
 INSERT OR IGNORE INTO platform_permission_set_grant (user_id, permission_set)
 VALUES ('0b9f6a2e-0000-4000-8000-00000000d001', 'delivery_reviewer');
 -- Local fixtures activate Modules with synthetic approval references (#10): the

@@ -22,12 +22,10 @@ import {
   ACCOUNT_REFUSAL,
   roleText,
   STATUS_LABEL,
-  timeText,
 } from './labels';
 import {
+  AccountRequestError,
   accountQueryOptions,
-  approveGrantRequest,
-  rejectGrantRequest,
   changeAccess,
   changeStatus,
   linkIdentity,
@@ -35,22 +33,11 @@ import {
 } from './queries';
 
 const SAVED = 'บันทึกแล้ว มีผลตั้งแต่คำขอถัดไปของผู้ใช้';
-const REQUESTED = 'ส่งคำขอแล้ว ยังไม่มีผลจนกว่าผู้ดูแลระบบอีกคนจะอนุมัติ';
-
-/** A saved change's answer: made, or waiting for another System Administrator (ADR-0038). */
-type ChangeResult = { ok: true } | { pending: true };
-
-function doneText(result: ChangeResult | undefined, saved = SAVED): string | undefined {
-  if (result === undefined) return undefined;
-  return 'pending' in result ? REQUESTED : saved;
-}
 
 export function AccountPage() {
   const { userId = '' } = useParams();
   const account = useQuery(accountQueryOptions(userId));
   const read = usePageRead(account);
-  const session = useQuery(sessionQueryOptions);
-  const viewerId = session.data?.kind === 'signed-in' ? session.data.userId : undefined;
 
   return (
     <section className="max-w-3xl space-y-6">
@@ -65,21 +52,13 @@ export function AccountPage() {
           FORBIDDEN: failureText('FORBIDDEN', 'ไม่ได้แสดงข้อมูลบัญชี'),
         }}
       />
-      {account.data && <AccountView account={account.data.account} viewerId={viewerId} />}
+      {account.data && <AccountView account={account.data.account} />}
     </section>
   );
 }
 
-function AccountView({
-  account,
-  viewerId,
-}: {
-  account: AccountDetail;
-  viewerId: string | undefined;
-}) {
-  const ownAccount = viewerId === account.userId;
-  // Kept here: once decided, the request and its section are gone from the reloaded account.
-  const [decision, setDecision] = useState<string>();
+function AccountView({ account }: { account: AccountDetail }) {
+  const ownAccount = useIsOwnAccount(account.userId);
   return (
     <>
       <h1 className="text-2xl leading-snug font-bold tracking-[-0.01em]">{account.displayName}</h1>
@@ -112,41 +91,43 @@ function AccountView({
         </dd>
       </dl>
 
-      {ownAccount ? (
+      {ownAccount && (
         <p className="rounded-xl border border-line bg-soft p-4">
-          บัญชีของตนเองแก้ไขไม่ได้ ต้องให้ผู้ดูแลระบบคนอื่นแก้ไข
+          นี่คือบัญชีของคุณ การเปลี่ยนแปลงที่บันทึกมีผลกับคุณทันที
         </p>
-      ) : (
-        <>
-          {decision && (
-            <p role="status" className="rounded-xl border border-line bg-card p-4 text-registry">
-              {decision}
-            </p>
-          )}
-          {account.grantRequest && (
-            <GrantRequestSection
-              account={account}
-              request={account.grantRequest}
-              askedByViewer={account.grantRequest.requestedBy.userId === viewerId}
-              onDecided={setDecision}
-            />
-          )}
-          <AccessSection account={account} />
-          <StatusSection account={account} />
-          <LinkIdentitySection account={account} />
-        </>
       )}
+      <AccessSection account={account} />
+      <StatusSection account={account} />
+      <LinkIdentitySection account={account} />
     </>
   );
 }
 
-function useAccountChange<T, R>(change: (input: T) => Promise<R>) {
+/** Whether this is the account of the one looking at it (ADR-0041 lets them change it). */
+function useIsOwnAccount(userId: string): boolean {
+  const session = useQuery(sessionQueryOptions);
+  return session.data?.kind === 'signed-in' && session.data.userId === userId;
+}
+
+/**
+ * A change to an account. One made to the viewer's own account also reads who they
+ * are again, so the menu and the home follow their new roles at once.
+ */
+function useAccountChange<T, R>(userId: string, change: (input: T) => Promise<R>) {
   const queryClient = useQueryClient();
+  const ownAccount = useIsOwnAccount(userId);
   return useMutation({
     mutationFn: change,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['accounts'] }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['accounts'] }),
+        ownAccount && queryClient.invalidateQueries({ queryKey: sessionQueryOptions.queryKey }),
+      ]),
   });
 }
+
+const isLastSystemAdministrator = (error: unknown) =>
+  error instanceof AccountRequestError && error.code === 'LAST_SYSTEM_ADMINISTRATOR';
 
 function ChangeSection({
   title,
@@ -166,7 +147,14 @@ function ChangeSection({
       <h2 className="text-title font-bold">{title}</h2>
       <form onSubmit={onSubmit} className="space-y-4">
         {children}
-        {error !== null && <SaveFailure failure={error} reasons={ACCOUNT_REFUSAL} />}
+        {error !== null && (
+          <SaveFailure
+            failure={error}
+            reasons={ACCOUNT_REFUSAL}
+            // No edit to this form answers it: the remedy is another account.
+            whenNotSaved={isLastSystemAdministrator(error) ? null : undefined}
+          />
+        )}
         {done && (
           <p role="status" className="text-registry">
             {done}
@@ -190,121 +178,16 @@ function reasonOf(form: HTMLFormElement) {
   return String(new FormData(form).get('reason')).trim();
 }
 
-const REQUEST_KIND_TEXT = {
-  reactivation: 'เปิดใช้บัญชีอีกครั้ง',
-  identity: 'ผูกการเข้าสู่ระบบเพิ่มกับบัญชีนี้',
-} as const;
-
-/** A grant waiting for another System Administrator's decision (ADR-0038). */
-function GrantRequestSection({
-  account,
-  request,
-  askedByViewer,
-  onDecided,
-}: {
-  account: AccountDetail;
-  request: NonNullable<AccountDetail['grantRequest']>;
-  /** The one who asked may withdraw the request by rejecting it, never approve it. */
-  askedByViewer: boolean;
-  onDecided: (text: string) => void;
-}) {
-  const decide = useAccountChange(
-    ({ decision, reason }: { decision: 'approve' | 'reject'; reason: string }) =>
-      // The decision names the request shown here, so a request put in its place is not decided.
-      (decision === 'approve' ? approveGrantRequest : rejectGrantRequest)(account.userId, {
-        requestId: request.requestId,
-        reason,
-      }),
-  );
-  return (
-    <ChangeSection
-      title="คำขอที่รออนุมัติ"
-      error={decide.error}
-      done={undefined}
-      onSubmit={(event) => {
-        event.preventDefault();
-        const submitter = (event.nativeEvent as SubmitEvent).submitter;
-        const decision = submitter?.getAttribute('value') === 'reject' ? 'reject' : 'approve';
-        decide.mutate(
-          { decision, reason: reasonOf(event.currentTarget) },
-          {
-            onSuccess: () =>
-              onDecided(
-                decision === 'approve'
-                  ? 'อนุมัติแล้ว มีผลตั้งแต่คำขอถัดไปของผู้ใช้'
-                  : 'ไม่อนุมัติแล้ว ไม่มีการเปลี่ยนแปลงสิทธิ์',
-              ),
-          },
-        );
-      }}
-    >
-      <div>
-        {request.kind !== 'access' ? (
-          <>
-            <p className="font-semibold">{REQUEST_KIND_TEXT[request.kind]}</p>
-            {request.identity && (
-              // The approver must see which sign-in would be linked, not only that one would.
-              <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 text-sm">
-                <dt className="text-mute">รหัสอ้างอิงการเข้าสู่ระบบ</dt>
-                <dd className="font-mono tabular-nums">{request.identity.signInReference}</dd>
-                <dt className="text-mute">อีเมลที่ใช้ตรวจทาน</dt>
-                <dd>{request.identity.email ?? 'ไม่มี'}</dd>
-              </dl>
-            )}
-          </>
-        ) : (
-          <>
-            {request.proposedAccess.roles.map((assignment) => (
-              <span key={assignment.role} className="block font-semibold">
-                {roleText(assignment)}
-              </span>
-            ))}
-            {request.proposedAccess.permissionSets.map((set) => (
-              <span key={set} className="block font-semibold">
-                {PERMISSION_SET_LABEL[set]}
-              </span>
-            ))}
-          </>
-        )}
-        <p className="mt-2 text-sm text-mute tabular-nums">
-          ขอโดย {request.requestedBy.displayName} เมื่อ {timeText(request.requestedAt)}
-        </p>
-        <p className="mt-1">{request.reason}</p>
-      </div>
-      <ReasonField />
-      {askedByViewer && <p className="text-sm text-mute">คุณเป็นผู้ขอ จึงต้องให้ผู้ดูแลระบบคนอื่นอนุมัติ</p>}
-      <div className="flex flex-wrap gap-3">
-        {!askedByViewer && (
-          <SaveButton
-            value="approve"
-            label="อนุมัติ"
-            saving={decide.isPending && decide.variables.decision === 'approve'}
-            blocked={decide.isPending}
-            className={primaryButtonClass}
-          />
-        )}
-        <SaveButton
-          value="reject"
-          label="ไม่อนุมัติ"
-          saving={decide.isPending && decide.variables.decision === 'reject'}
-          blocked={decide.isPending}
-          className={secondaryButtonClass}
-        />
-      </div>
-    </ChangeSection>
-  );
-}
-
 function AccessSection({ account }: { account: AccountDetail }) {
   const [draft, setDraft] = useState(() => draftFrom(account));
-  const save = useAccountChange((input: Parameters<typeof changeAccess>[1]) =>
+  const save = useAccountChange(account.userId, (input: Parameters<typeof changeAccess>[1]) =>
     changeAccess(account.userId, input),
   );
   return (
     <ChangeSection
       title="บทบาทและชุดสิทธิ์"
       error={save.error}
-      done={doneText(save.data)}
+      done={save.data && SAVED}
       onSubmit={(event) => {
         event.preventDefault();
         save.mutate({ ...accessFrom(draft), reason: reasonOf(event.currentTarget) });
@@ -322,7 +205,7 @@ function AccessSection({ account }: { account: AccountDetail }) {
 }
 
 function StatusSection({ account }: { account: AccountDetail }) {
-  const save = useAccountChange((input: Parameters<typeof changeStatus>[1]) =>
+  const save = useAccountChange(account.userId, (input: Parameters<typeof changeStatus>[1]) =>
     changeStatus(account.userId, input),
   );
   const suspending = account.status === 'approved';
@@ -330,7 +213,7 @@ function StatusSection({ account }: { account: AccountDetail }) {
     <ChangeSection
       title="สถานะบัญชี"
       error={save.error}
-      done={doneText(save.data)}
+      done={save.data && SAVED}
       onSubmit={(event) => {
         event.preventDefault();
         save.mutate({
@@ -353,14 +236,14 @@ function StatusSection({ account }: { account: AccountDetail }) {
 }
 
 function LinkIdentitySection({ account }: { account: AccountDetail }) {
-  const save = useAccountChange((input: Parameters<typeof linkIdentity>[1]) =>
+  const save = useAccountChange(account.userId, (input: Parameters<typeof linkIdentity>[1]) =>
     linkIdentity(account.userId, input),
   );
   return (
     <ChangeSection
       title="ผูกการเข้าสู่ระบบเพิ่ม"
       error={save.error}
-      done={doneText(save.data, 'ผูกการเข้าสู่ระบบแล้ว')}
+      done={save.data && 'ผูกการเข้าสู่ระบบแล้ว'}
       onSubmit={(event) => {
         event.preventDefault();
         const form = new FormData(event.currentTarget);
