@@ -587,12 +587,13 @@ const listener: BackendModuleManifest = {
   eventSubscriptions: [
     {
       eventType: 'registry.master-data-changed',
-      handle: async (event, { db }) => [
-        db
-          .prepare('INSERT INTO listener_heard (heard) VALUES (?)')
-          .bind(
+      handle: async (event) => [
+        {
+          sql: 'INSERT INTO listener_heard (heard) VALUES (?)',
+          binds: [
             `${String(event.payload.kind)} ${String(event.payload.id)} v${event.aggregateVersion}`,
-          ),
+          ],
+        },
       ],
     },
   ],

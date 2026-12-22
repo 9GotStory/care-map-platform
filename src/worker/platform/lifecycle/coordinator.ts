@@ -3,7 +3,8 @@ import type { BackendModuleManifest } from '../modules/manifest';
 import { holdsData } from '../modules/owned-data';
 import type { KnownOrUnknownStatus } from '../modules/module-status';
 import type { CommandOutcome, RaisedCommand, Recipients } from '../outbox/delivery-repository';
-import type { HandlerContext, RecordedEvent } from '../outbox/outbox';
+import type { HandlerContext, Statement } from '../outbox/handler';
+import type { RecordedEvent } from '../outbox/outbox';
 import type { LifecycleCommandType } from './lifecycle';
 
 /**
@@ -68,7 +69,7 @@ export const reachableObligations = (
 
 /** What carrying out a command writes, and how it is confirmed. */
 export interface CarriedOut {
-  effect: readonly D1PreparedStatement[];
+  effect: readonly Statement[];
   outcome: CommandOutcome;
   /** What must not hold once the effect is written, or nothing is confirmed (BEH-016). */
   unless?: Condition;
@@ -90,6 +91,7 @@ export const stillHolds = (manifest: BackendModuleManifest, personId: string): C
 export async function carryOut(
   modules: readonly BackendModuleManifest[],
   sent: { command: LifecycleCommandType; moduleId: string; event: RecordedEvent },
+  db: D1Database,
   context: HandlerContext,
 ): Promise<CarriedOut> {
   const { command, event } = sent;
@@ -99,7 +101,7 @@ export async function carryOut(
   const module = modules.find(({ moduleId }) => moduleId === sent.moduleId);
   const handler = module?.lifecycleHandlers.find((one) => one.command === command);
   if (!cause || !module || !handler) throw new UnknownCause();
-  if (!(await cause.stillStands(event, context))) return { effect: [], outcome: 'withdrawn' };
+  if (!(await cause.stillStands(event, { db }))) return { effect: [], outcome: 'withdrawn' };
   const effect = await handler.handle(
     {
       commandId: event.eventId,

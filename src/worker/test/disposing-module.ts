@@ -43,10 +43,10 @@ export function disposingModule(
     lifecycleHandlers: [
       {
         command: 'data-disposition',
-        handle: async ({ personId }, { db }) => {
+        handle: async ({ personId }) => {
           if (behaviour() === 'fails') throw Object.assign(new Error('broken'), { code: 'BROKEN' });
           if (behaviour() === 'leaves') return [];
-          return [db.prepare(`DELETE FROM ${table} WHERE person_id = ?`).bind(personId)];
+          return [{ sql: `DELETE FROM ${table} WHERE person_id = ?`, binds: [personId] }];
         },
       },
     ],

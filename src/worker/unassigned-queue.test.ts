@@ -480,10 +480,13 @@ const listener: BackendModuleManifest = {
   eventSubscriptions: [
     {
       eventType: 'registry.care-responsibility-changed',
-      handle: async (event, { db }) => [
-        db
-          .prepare('INSERT INTO care_listener_heard (heard) VALUES (?)')
-          .bind(`${event.aggregateId} v${event.aggregateVersion} ${JSON.stringify(event.payload)}`),
+      handle: async (event) => [
+        {
+          sql: 'INSERT INTO care_listener_heard (heard) VALUES (?)',
+          binds: [
+            `${event.aggregateId} v${event.aggregateVersion} ${JSON.stringify(event.payload)}`,
+          ],
+        },
       ],
     },
   ],

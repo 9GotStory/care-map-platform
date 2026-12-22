@@ -21,10 +21,10 @@ import {
   openDeliveries,
   postpone,
   recordFailedAttempt,
-  type CommandOutcome,
   type DueDelivery,
 } from './delivery-repository';
-import type { EventHandler } from './outbox';
+import type { Statement } from './handler';
+import { OwnTables, tableNames } from './own-tables';
 
 export interface DispatchContext {
   db: D1Database;
@@ -70,26 +70,30 @@ export async function dispatchDue(context: DispatchContext): Promise<void> {
     },
     limit: BATCH_LIMIT,
   });
+  if (due.length === 0) return;
+  const existing = await tableNames(db);
   for (const delivery of due) {
+    const subscriber = modules.find(({ moduleId }) => moduleId === delivery.key.subscriber);
+    const tables = new OwnTables(db, subscriber?.ownedTables.tables ?? [], existing);
     try {
       const command = commandOf(delivery.event.eventType);
-      if (command) {
-        const carried = await carryOut(
-          modules,
-          { command, moduleId: delivery.key.subscriber, event: delivery.event },
-          { db },
-        );
-        await deliver(db, delivery, at, carried);
-        continue;
-      }
-      const handler = handlerFor(modules, delivery.key.subscriber, delivery.event.eventType);
-      if (!handler) {
+      const handler = subscriber?.eventSubscriptions.find(
+        ({ eventType }) => eventType === delivery.event.eventType,
+      )?.handle;
+      if (!command && !handler) {
         // Its Module no longer subscribes: no retry can help, so it goes to review at once.
         await failAttempt(db, delivery, 'NO_SUBSCRIPTION', now(), { final: true });
         continue;
       }
-      const effect = await handler(delivery.event, { db });
-      await deliver(db, delivery, at, { effect, outcome: null });
+      const handled: Handled = command
+        ? await carryOut(
+            modules,
+            { command, moduleId: delivery.key.subscriber, event: delivery.event },
+            db,
+            tables.context,
+          )
+        : { effect: (await handler?.(delivery.event, tables.context)) ?? [], outcome: null };
+      await deliver(db, delivery, at, tables.checkedChanges(handled.effect), handled);
     } catch (error) {
       if (error instanceof CommandPostponed) {
         await postpone(db, delivery.key, new Date(now() + POSTPONED_MS).toISOString());
@@ -131,16 +135,6 @@ async function failAttempt(
   });
 }
 
-function handlerFor(
-  modules: readonly BackendModuleManifest[],
-  moduleId: string,
-  eventType: string,
-): EventHandler | undefined {
-  return modules
-    .find((manifest) => manifest.moduleId === moduleId)
-    ?.eventSubscriptions.find((subscription) => subscription.eventType === eventType)?.handle;
-}
-
 async function fanOut(
   { db, modules, now }: DispatchContext,
   statuses: ReadonlyMap<string, KnownOrUnknownStatus>,
@@ -159,12 +153,16 @@ async function fanOut(
   }
 }
 
+/** What handling a delivery came to: a Lifecycle Command carried out, or a Domain Event's effect. */
+type Handled = CarriedOut | { effect: readonly Statement[]; outcome: null; unless?: undefined };
+
 /** The subscriber's effect, its idempotency record and the delivered state: one batch (BEH-013). */
 async function deliver(
   db: D1Database,
   delivery: DueDelivery,
   at: string,
-  { effect, outcome, unless }: Omit<CarriedOut, 'outcome'> & { outcome: CommandOutcome | null },
+  effect: readonly D1PreparedStatement[],
+  { outcome, unless }: Pick<Handled, 'outcome' | 'unless'>,
 ): Promise<void> {
   await db
     .batch([

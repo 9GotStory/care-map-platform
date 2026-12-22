@@ -592,10 +592,13 @@ const listener: BackendModuleManifest = {
   eventSubscriptions: [
     {
       eventType: 'registry.data-quality-item-resolved',
-      handle: async (event, { db }) => [
-        db
-          .prepare('INSERT INTO decision_listener_heard (heard) VALUES (?)')
-          .bind(`${event.aggregateId} v${event.aggregateVersion} ${JSON.stringify(event.payload)}`),
+      handle: async (event) => [
+        {
+          sql: 'INSERT INTO decision_listener_heard (heard) VALUES (?)',
+          binds: [
+            `${event.aggregateId} v${event.aggregateVersion} ${JSON.stringify(event.payload)}`,
+          ],
+        },
       ],
     },
   ],

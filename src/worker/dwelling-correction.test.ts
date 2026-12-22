@@ -429,10 +429,13 @@ const listener: BackendModuleManifest = {
   eventSubscriptions: [
     {
       eventType: 'registry.dwelling-corrected',
-      handle: async (event, { db }) => [
-        db
-          .prepare('INSERT INTO correction_listener_heard (heard) VALUES (?)')
-          .bind(`${event.aggregateId} v${event.aggregateVersion} ${JSON.stringify(event.payload)}`),
+      handle: async (event) => [
+        {
+          sql: 'INSERT INTO correction_listener_heard (heard) VALUES (?)',
+          binds: [
+            `${event.aggregateId} v${event.aggregateVersion} ${JSON.stringify(event.payload)}`,
+          ],
+        },
       ],
     },
   ],

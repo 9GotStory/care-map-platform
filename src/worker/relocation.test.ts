@@ -336,10 +336,13 @@ const listener: BackendModuleManifest = {
   eventSubscriptions: [
     {
       eventType: 'registry.person-relocated',
-      handle: async (event, { db }) => [
-        db
-          .prepare('INSERT INTO relocation_listener_heard (heard) VALUES (?)')
-          .bind(`${event.aggregateId} v${event.aggregateVersion} ${JSON.stringify(event.payload)}`),
+      handle: async (event) => [
+        {
+          sql: 'INSERT INTO relocation_listener_heard (heard) VALUES (?)',
+          binds: [
+            `${event.aggregateId} v${event.aggregateVersion} ${JSON.stringify(event.payload)}`,
+          ],
+        },
       ],
     },
   ],

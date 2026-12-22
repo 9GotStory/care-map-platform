@@ -1,4 +1,4 @@
-import type { HandlerContext, RecordedEvent } from '../outbox/outbox';
+import type { RecordedEvent } from '../outbox/outbox';
 
 /**
  * The Lifecycle Coordinator's vocabulary (ADR-0013, GLOSSARY: Lifecycle Command): an
@@ -19,18 +19,6 @@ export interface LifecycleCommand {
 }
 
 /**
- * A Module's handler of one command. It may read, and returns its effect as statements,
- * committed in one batch with its confirmation (BEH-013): nothing to do is confirmed too.
- */
-export interface LifecycleHandler {
-  command: LifecycleCommandType;
-  handle(
-    command: LifecycleCommand,
-    context: HandlerContext,
-  ): Promise<readonly D1PreparedStatement[]>;
-}
-
-/**
  * Raised when what a command was sent for still stands but may not be acted on yet: it is asked
  * again later, however long that takes, and never counted as an attempt that failed.
  */
@@ -47,7 +35,7 @@ export interface LifecycleCause {
    */
   stillStands(
     event: Pick<RecordedEvent, 'aggregateId' | 'aggregateVersion'>,
-    context: HandlerContext,
+    context: { db: D1Database },
   ): Promise<boolean>;
 }
 

@@ -54,11 +54,13 @@ const at = (now = NOW): AppDependencies => ({
 
 /** The Modules that enroll Persons here, each in its own state. */
 let broken = false;
+/** What the broken Module's handler reads or changes outside its own tables, while a test says so. */
+let astray: { read?: string; change?: string } | undefined;
 const ENROLLING = [
   enrollingModule('active_care'),
   enrollingModule('suspended_care'),
   enrollingModule('retired_care'),
-  enrollingModule('broken_care', { failing: () => broken }),
+  enrollingModule('broken_care', { failing: () => broken, astray: () => astray }),
   enrollingModule('waiting_care', { handles: false }),
 ];
 
@@ -703,6 +705,53 @@ describe('every Module concerned ends its active enrollments (#1 stories 45, 50;
 
     expect(await progressOf(office)).toMatchObject({ broken_care: 'confirmed' });
     expect(await enrollmentsIn('broken_care', office)).toEqual(['ended']);
+  });
+
+  // Characterization: a command's handler is given the port an event's handler is (#78, #227).
+  it.each([
+    [
+      "a change to another Module's table",
+      'ล้ำตารางโมดูลอื่น',
+      { change: 'UPDATE waiting_care_enrollment SET ended = 1' },
+    ],
+    [
+      'a change to a platform table',
+      'ล้ำตารางแพลตฟอร์ม',
+      { change: 'DELETE FROM platform_outbox_processed' },
+    ],
+    [
+      "a read of another Module's table",
+      'อ่านตารางโมดูลอื่น',
+      { read: 'SELECT person_id FROM waiting_care_enrollment' },
+    ],
+  ])('refuses %s by a command handler, and applies nothing of it', async (_label, name, sql) => {
+    const fullName = `นางสมมติ ${name}`;
+    const handle = await register(fullName);
+    await post(enrollment('broken_care', handle), UNIT_A, {});
+    await post(enrollment('waiting_care', handle), UNIT_A, {});
+    astray = sql;
+
+    expect((await confirmDeath(handle)).status).toBe(201);
+    const office = await handleFor(fullName, DHO);
+    await tick();
+    astray = undefined;
+
+    expect(await progressOf(office)).toMatchObject({ broken_care: 'waiting' });
+    expect(await enrollmentsIn('waiting_care', office)).toEqual(['active']);
+    expect(await enrollmentsIn('broken_care', office)).toEqual(['active']);
+    const review = await read(`${BASE}/api/deliveries`, DHO);
+    const { deliveries } = (await review.json()) as {
+      deliveries: { subscriber: string; state: string; lastErrorCode: string }[];
+    };
+    expect(deliveries.filter(({ subscriber }) => subscriber === 'broken_care')).toEqual([
+      expect.objectContaining({ state: 'retrying', attempts: 1, lastErrorCode: 'FOREIGN_TABLE' }),
+    ]);
+
+    // Its own tables alone, it is carried out as any other.
+    await tick(NOW + 2 * 60_000);
+    expect(await progressOf(office)).toMatchObject({ broken_care: 'confirmed' });
+    expect(await enrollmentsIn('broken_care', office)).toEqual(['ended']);
+    expect(await enrollmentsIn('waiting_care', office)).toEqual(['active']);
   });
 
   it('lets a Module see the death before its command arrives (#1 story 51; BEH-014)', async () => {

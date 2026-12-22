@@ -5,6 +5,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { createApp, type AppDependencies, type AppEnv } from './app';
 import { MODULES } from './modules';
 import type { BackendModuleManifest } from './platform/modules/manifest';
+import type { EventHandler } from './platform/outbox/handler';
 import { commitChange } from './platform/transactions';
 import { createScheduledHandler } from './scheduled';
 import { seedAccount } from './test/accounts';
@@ -90,7 +91,7 @@ class ExampleUnavailable extends Error {
 }
 
 /** Things whose handling waits at a gate, so two dispatcher runs can be made to overlap. */
-const gates = new Map<string, (db: D1Database) => Promise<void>>();
+const gates = new Map<string, () => Promise<void>>();
 
 /** A gate that opens once the given number of callers have reached it, or after a second. */
 function barrier(parties: number): () => Promise<void> {
@@ -111,17 +112,16 @@ function barrier(parties: number): () => Promise<void> {
  * Two runs meet at the gate; the second then fails, but only once the first has
  * written its effect, so the failure lands on a delivery already delivered.
  */
-function secondFailsAfterFirstLands(thingId: string): (db: D1Database) => Promise<void> {
+function secondFailsAfterFirstLands(thingId: string): () => Promise<void> {
   const gate = barrier(2);
   let calls = 0;
-  return async (db) => {
+  return async () => {
     calls += 1;
     const call = calls;
     await gate();
     if (call === 1) return;
     for (let tries = 0; tries < 100; tries += 1) {
-      const landed = await db
-        .prepare('SELECT 1 FROM example_note WHERE text = ?')
+      const landed = await env.DB.prepare('SELECT 1 FROM example_note WHERE text = ?')
         .bind(`recorded ${thingId}`)
         .first();
       if (landed) break;
@@ -133,6 +133,9 @@ function secondFailsAfterFirstLands(thingId: string): (db: D1Database) => Promis
 
 /** Things named F- the example Module has stopped failing on, as if its fault were fixed. */
 const recovered = new Set<string>();
+
+/** Things the example Module handles in a way of their own, as a test arranges. */
+const handledAs = new Map<string, EventHandler>();
 
 /** The example Module, subscribed: it notes each thing recorded, and fails on things named F-. */
 const subscriber: BackendModuleManifest = {
@@ -147,26 +150,30 @@ const subscriber: BackendModuleManifest = {
   eventSubscriptions: [
     {
       eventType: 'publisher.thing-recorded',
-      handle: async (event, { db }) => {
+      handle: async (event, context) => {
         const thingId = String(event.payload.thingId);
-        await gates.get(thingId)?.(db);
+        const ownWay = handledAs.get(thingId);
+        if (ownWay) return ownWay(event, context);
+        await gates.get(thingId)?.();
         if (thingId.startsWith('F-') && !recovered.has(thingId)) throw new ExampleUnavailable();
         return [
-          db
-            .prepare('INSERT INTO example_note (note_id, text) VALUES (?, ?)')
-            .bind(crypto.randomUUID(), `recorded ${String(event.payload.thingId)}`),
+          {
+            sql: 'INSERT INTO example_note (note_id, text) VALUES (?, ?)',
+            binds: [crypto.randomUUID(), `recorded ${thingId}`],
+          },
         ];
       },
     },
     {
       eventType: 'publisher.thing-revised',
-      handle: async (event, { db }) => [
-        db
-          .prepare('INSERT INTO example_note (note_id, text) VALUES (?, ?)')
-          .bind(
+      handle: async (event) => [
+        {
+          sql: 'INSERT INTO example_note (note_id, text) VALUES (?, ?)',
+          binds: [
             crypto.randomUUID(),
             `revised ${String(event.payload.thingId)} v${event.aggregateVersion}`,
-          ),
+          ],
+        },
       ],
     },
   ],
@@ -187,10 +194,11 @@ const bystander: BackendModuleManifest = {
   eventSubscriptions: [
     {
       eventType: 'publisher.thing-recorded',
-      handle: async (event, { db }) => [
-        db
-          .prepare('INSERT INTO bystander_seen (thing_id) VALUES (?)')
-          .bind(String(event.payload.thingId)),
+      handle: async (event) => [
+        {
+          sql: 'INSERT INTO bystander_seen (thing_id) VALUES (?)',
+          binds: [String(event.payload.thingId)],
+        },
       ],
     },
   ],
@@ -270,6 +278,8 @@ beforeAll(async () => {
       'CREATE TABLE publisher_thing (thing_id TEXT PRIMARY KEY, version INTEGER NOT NULL)',
     ),
     env.DB.prepare('CREATE TABLE example_note (note_id TEXT PRIMARY KEY, text TEXT NOT NULL)'),
+    env.DB.prepare('CREATE TABLE example_stray (stray_id TEXT PRIMARY KEY)'),
+    env.DB.prepare('CREATE TABLE "bystander-odd" (odd_id TEXT PRIMARY KEY)'),
     env.DB.prepare('CREATE TABLE bystander_seen (thing_id TEXT PRIMARY KEY)'),
   ]);
   await seedAccount(env.DB, {
@@ -527,6 +537,176 @@ describe('handling an event twice does no harm (BEH-013)', () => {
 
     expect((await notes()).filter((note) => note.includes('I-2'))).toEqual(['recorded I-2']);
     expect(await reviewList(occurredAt)).toEqual([]);
+  });
+});
+
+describe("a handler reaches its own Module's tables alone (ADR-0014)", () => {
+  it('reads its own table, and its change lands once however often the event comes', async () => {
+    const occurredAt = '2027-09-01T08:00:00.000Z';
+    const t0 = Date.parse(occurredAt);
+    await post('/api/modules/publisher/things', { thingId: 'P-1' }, { now: () => t0 });
+    await runScheduler({ now: () => t0 });
+    await post('/api/modules/publisher/things', { thingId: 'P-2' }, { now: () => t0 });
+    const gate = barrier(2);
+    handledAs.set('P-2', async (_event, { read }) => {
+      const [earlier] = await read<{ text: string }>({
+        sql: 'SELECT text FROM example_note WHERE text = ?',
+        binds: ['recorded P-1'],
+      });
+      await gate();
+      return [
+        {
+          sql: 'INSERT INTO example_note (note_id, text) VALUES (?, ?)',
+          binds: [crypto.randomUUID(), `P-2 after ${String(earlier?.text)}`],
+        },
+      ];
+    });
+
+    await Promise.all([runScheduler({ now: () => t0 }), runScheduler({ now: () => t0 })]);
+    await runScheduler({ now: () => t0 + 60 * 60_000 });
+
+    expect((await notes()).filter((note) => note.includes('P-2'))).toEqual([
+      'P-2 after recorded P-1',
+    ]);
+    expect(await reviewList(occurredAt)).toEqual([]);
+  });
+
+  /** How the example Module's delivery of a thing ends when it is handled this way. */
+  let things = 0;
+  async function handled(thingId: string, handler: EventHandler) {
+    // Each thing at a minute of its own, so the review lists this delivery alone.
+    things += 1;
+    const occurredAt = new Date(
+      Date.parse('2027-09-02T08:00:00.000Z') + things * 60_000,
+    ).toISOString();
+    const now = () => Date.parse(occurredAt);
+    await post('/api/modules/publisher/things', { thingId }, { now });
+    handledAs.set(thingId, handler);
+    await runScheduler({ now });
+    return {
+      deliveries: (await reviewList(occurredAt)).map(({ state, attempts, lastErrorCode }) => ({
+        state,
+        attempts,
+        lastErrorCode,
+      })),
+      notes: (await notes()).filter((note) => note.includes(thingId)),
+    };
+  }
+  const refusedWith = (lastErrorCode: string) => ({
+    deliveries: [{ state: 'retrying', attempts: 1, lastErrorCode }],
+    notes: [],
+  });
+  const noteOf = (text: string) => ({
+    sql: 'INSERT INTO example_note (note_id, text) VALUES (?, ?)',
+    binds: [crypto.randomUUID(), text],
+  });
+
+  it.each([
+    ["another Module's table", 'W-1', "INSERT INTO bystander_seen (thing_id) VALUES ('W-1-x')"],
+    ['a platform table', 'W-2', "UPDATE platform_outbox_event SET payload = '{}'"],
+    [
+      "another Module's table read on the way, quoted and in capitals",
+      'W-3',
+      `INSERT INTO example_note (note_id, text) SELECT 'W-3', thing_id FROM "BYSTANDER_SEEN"`,
+    ],
+    ['a table whose name is more than one word', 'W-5', 'DELETE FROM "bystander-odd"'],
+    [
+      'a table under its prefix that its manifest does not declare',
+      'W-4',
+      'DELETE FROM example_stray',
+    ],
+  ])('refuses a change to %s, and applies nothing of the attempt', async (_label, thingId, sql) => {
+    expect(
+      await handled(thingId, async () => [noteOf(`${thingId} beside it`), { sql, binds: [] }]),
+    ).toEqual(refusedWith('FOREIGN_TABLE'));
+
+    expect(await seenByBystander()).not.toContain('W-1-x');
+  });
+
+  // Characterization: a read is prepared as a change is, so the same check refuses it.
+  it.each([
+    ["another Module's table", 'R-1', 'SELECT thing_id FROM bystander_seen'],
+    ['a platform table', 'R-2', 'SELECT text FROM example_note, main.[platform_user_account]'],
+    ['the list of every table', 'R-3', 'SELECT name FROM sqlite_master'],
+  ])('refuses a read of %s, and applies nothing of the attempt', async (_label, thingId, sql) => {
+    expect(
+      await handled(thingId, async (_event, { read }) => {
+        const rows = await read({ sql, binds: [] });
+        return [noteOf(`${thingId} read ${rows.length}`)];
+      }),
+    ).toEqual(refusedWith('FOREIGN_TABLE'));
+  });
+
+  it('fails the attempt though the handler caught the refusal and went on', async () => {
+    expect(
+      await handled('Q-1', async (_event, { read }) => {
+        const seen = await read({ sql: 'SELECT thing_id FROM bystander_seen', binds: [] }).catch(
+          () => [],
+        );
+        return [noteOf(`Q-1 went on with ${seen.length}`)];
+      }),
+    ).toEqual(refusedWith('FOREIGN_TABLE'));
+  });
+
+  // Characterization: a change behind a common table is a change of rows like any other.
+  it('applies a change that stands behind a common table', async () => {
+    expect(
+      await handled('C-5', async () => [
+        {
+          sql: `WITH n AS (SELECT ? AS text)
+                INSERT INTO example_note (note_id, text) SELECT ?, text FROM n`,
+          binds: ['C-5 behind a common table', crypto.randomUUID()],
+        },
+      ]),
+    ).toEqual({ deliveries: [], notes: ['C-5 behind a common table'] });
+  });
+
+  it('refuses a read behind a common table as an effect', async () => {
+    expect(
+      await handled('C-4', async () => [
+        noteOf('C-4 beside it'),
+        { sql: 'WITH n AS (SELECT text FROM example_note) SELECT text FROM n', binds: [] },
+      ]),
+    ).toEqual(refusedWith('NOT_A_CHANGE'));
+  });
+
+  it.each([
+    [
+      'a write',
+      'N-1',
+      "INSERT INTO example_note (note_id, text) VALUES ('N-1', 'N-1') RETURNING *",
+    ],
+    [
+      'a write behind a common table',
+      'N-2',
+      "WITH n AS (SELECT 'N-2' AS t) INSERT INTO example_note SELECT t, t FROM n RETURNING *",
+    ],
+    [
+      'a second statement',
+      'N-3',
+      "SELECT 1; INSERT INTO example_note (note_id, text) VALUES ('N-3', 'N-3')",
+    ],
+  ])('refuses %s where a handler may only read', async (_label, thingId, sql) => {
+    expect(
+      await handled(thingId, async (_event, { read }) => {
+        await read({ sql, binds: [] });
+        return [];
+      }),
+    ).toEqual(refusedWith('NOT_A_READ'));
+  });
+
+  it.each([
+    ['a change of the schema', 'C-1', 'ALTER TABLE example_note ADD COLUMN stray TEXT'],
+    ['a new table', 'C-2', 'CREATE TABLE example_new (id TEXT)'],
+    [
+      'a second statement',
+      'C-3',
+      "DELETE FROM example_note WHERE text = ''; DROP TABLE example_note",
+    ],
+  ])('refuses %s as an effect', async (_label, thingId, sql) => {
+    expect(
+      await handled(thingId, async () => [noteOf(`${thingId} beside it`), { sql, binds: [] }]),
+    ).toEqual(refusedWith('NOT_A_CHANGE'));
   });
 });
 
