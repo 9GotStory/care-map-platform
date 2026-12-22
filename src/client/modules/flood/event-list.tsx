@@ -3,11 +3,10 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { DataQualityTag, NotRecorded } from '@/components/shell/data-quality-tag';
 import {
+  floodCover,
   focusRing,
   linkClass,
   secondaryButtonClass,
-  segmentClass,
-  segmentedClass,
 } from '@/components/shell/form-controls';
 import { LOADING } from '@/components/shell/loading-placeholder';
 import { RereadButton } from '@/components/shell/page-read-state';
@@ -21,6 +20,8 @@ import {
 import { SortHeading } from '@/components/shell/sort-heading';
 import { RereadPage } from '@/components/shell/reread-page';
 import { SavedNotice } from '@/components/shell/saved-notice';
+import { ListBesideMap, SkipToMap } from '@/features/map/list-beside-map';
+import { useMapSelection } from '@/features/map/use-map-selection';
 import { sessionQueryOptions } from '@/features/session/queries';
 import { failureCode, isRefused } from '@/lib/failure-code';
 import { thaiDateTimeOfInstant } from '@/lib/thai-date';
@@ -56,7 +57,6 @@ import {
 import { withStatus } from './recorded-in-list';
 import { savedText } from './status-labels';
 import { savedStatusClass } from './status-style';
-import { useMapSelection } from './use-map-selection';
 import { UnassignedQueueLink } from './unassigned-queue-link';
 import { OverridePanel } from './override-panel';
 import { UpdatePanel } from './update-panel';
@@ -102,9 +102,6 @@ export function FloodEventPage() {
 export const EventListHome = ({ eventId }: { eventId: string }) => (
   <EventList key={eventId} eventId={eventId} atHome />
 );
-
-/** The List / Map toggle (DESIGN.md, Layout). */
-const SIDE_LABEL = { list: 'รายการ', map: 'แผนที่' };
 
 /** The last status saved from this list, said beside the stamp it changed. */
 interface SavedStatus {
@@ -378,97 +375,68 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
                   <p>{LOADING}</p>
                 )
               ) : (
-                <>
-                  <div
-                    role="group"
-                    aria-label="แสดงเป็น"
-                    className={`${segmentedClass} beside:hidden`}
-                  >
-                    {(['list', 'map'] as const).map((side) => (
-                      <button
-                        key={side}
-                        type="button"
-                        aria-pressed={selection.side === side}
-                        onClick={() => selection.showSide(side)}
-                        className={`${segmentClass} aria-pressed:bg-flood`}
+                <ListBesideMap
+                  cover={floodCover}
+                  selection={selection}
+                  map={
+                    <EventMap
+                      // Kept to other people, it opens on them anew.
+                      key={filterKey(query)}
+                      map={read.map}
+                      people={read.people}
+                      selection={selection}
+                    />
+                  }
+                >
+                  {!ofThisChoice ? (
+                    <p>{LOADING}</p>
+                  ) : read.people.length === 0 ? (
+                    <div className="max-w-xl space-y-3 rounded-xl border border-line bg-card p-6">
+                      <p className="font-semibold">หน้านี้ไม่มีรายชื่อแล้ว</p>
+                      {toFirstPage}
+                    </div>
+                  ) : (
+                    <>
+                      <SkipToMap selection={selection} />
+                      <PeopleTable
+                        ref={table}
+                        label="รายชื่อคนในเหตุการณ์"
+                        columns={columnsOf(ordered, query.sort ?? 'order', sortBy)}
                       >
-                        {SIDE_LABEL[side]}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="grid items-start gap-4 beside:grid-cols-[minmax(0,1fr)_288px]">
-                    <div
-                      className={`space-y-4 ${selection.side === 'list' ? '' : 'max-beside:hidden'}`}
-                    >
-                      {!ofThisChoice ? (
-                        <p>{LOADING}</p>
-                      ) : read.people.length === 0 ? (
-                        <div className="max-w-xl space-y-3 rounded-xl border border-line bg-card p-6">
-                          <p className="font-semibold">หน้านี้ไม่มีรายชื่อแล้ว</p>
-                          {toFirstPage}
-                        </div>
-                      ) : (
-                        <>
-                          {/* The list is long: the keyboard need not go through it to the map. */}
-                          <button
-                            type="button"
-                            onClick={selection.toMap}
-                            className={`${secondaryButtonClass} sr-only focus-visible:not-sr-only max-beside:hidden`}
-                          >
-                            ข้ามไปแผนที่
-                          </button>
-                          <PeopleTable
-                            ref={table}
-                            label="รายชื่อคนในเหตุการณ์"
-                            columns={columnsOf(ordered, query.sort ?? 'order', sortBy)}
-                          >
-                            <tbody className={listBodyClass}>
-                              {read.people.map((person) => (
-                                <EventListRow
-                                  key={person.handle}
-                                  person={person}
-                                  saved={saved?.handle === person.handle ? saved.text : undefined}
-                                  showsUnit={showsUnit}
-                                  ordered={ordered}
-                                  wayBack={{
-                                    path: pathname + search,
-                                    label: 'รายชื่อในเหตุการณ์น้ำท่วม',
-                                  }}
-                                  readAt={read.loadedAt}
-                                  selected={person.personKey === selection.selected?.personKey}
-                                  reveal={selection.revealOf(person)}
-                                  onUpdate={openUpdate}
-                                  onSelect={selection.selectInList}
-                                  onRevealed={selection.onRevealed}
-                                  onOverride={mayOverride ? openOverride : undefined}
-                                />
-                              ))}
-                            </tbody>
-                          </PeopleTable>
-                          <ListPages
-                            shown={read.people.length}
-                            page={read.page}
-                            pageSize={read.pageSize}
-                            total={read.total}
-                            turning={list.isPlaceholderData}
-                            turnTo={turnTo}
-                          />
-                        </>
-                      )}
-                    </div>
-                    <div
-                      className={`beside:sticky beside:top-4 ${selection.side === 'map' ? '' : 'max-beside:hidden'}`}
-                    >
-                      <EventMap
-                        // Kept to other people, it opens on them anew.
-                        key={filterKey(query)}
-                        map={read.map}
-                        people={read.people}
-                        selection={selection}
+                        <tbody className={listBodyClass}>
+                          {read.people.map((person) => (
+                            <EventListRow
+                              key={person.handle}
+                              person={person}
+                              saved={saved?.handle === person.handle ? saved.text : undefined}
+                              showsUnit={showsUnit}
+                              ordered={ordered}
+                              wayBack={{
+                                path: pathname + search,
+                                label: 'รายชื่อในเหตุการณ์น้ำท่วม',
+                              }}
+                              readAt={read.loadedAt}
+                              selected={person.personKey === selection.selected?.personKey}
+                              reveal={selection.revealOf(person)}
+                              onUpdate={openUpdate}
+                              onSelect={selection.selectInList}
+                              onRevealed={selection.onRevealed}
+                              onOverride={mayOverride ? openOverride : undefined}
+                            />
+                          ))}
+                        </tbody>
+                      </PeopleTable>
+                      <ListPages
+                        shown={read.people.length}
+                        page={read.page}
+                        pageSize={read.pageSize}
+                        total={read.total}
+                        turning={list.isPlaceholderData}
+                        turnTo={turnTo}
                       />
-                    </div>
-                  </div>
-                </>
+                    </>
+                  )}
+                </ListBesideMap>
               )}
               {overriding && (
                 <OverridePanel

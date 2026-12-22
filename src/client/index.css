@@ -32,6 +32,7 @@
  */
 @theme {
   --color-module: var(--color-registry);
+  --color-module-tint: var(--color-ok-tint);
 }
 
 /* Care Map tokens from DESIGN.md (approved 2026-12-09). */

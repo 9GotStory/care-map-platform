@@ -322,7 +322,7 @@ function useGroundSize() {
 
 /** The name under the selected pin (DESIGN.md, The One Selection Mark Rule). */
 const SelectedName = ({ children }: { children: string }) => (
-  <p className="pointer-events-none absolute top-full left-1/2 mt-1.5 w-max max-w-44 -translate-x-1/2 rounded-[4px] border border-flood bg-card px-2 py-0.5 text-center text-label font-semibold break-words text-ink">
+  <p className="pointer-events-none absolute top-full left-1/2 mt-1.5 w-max max-w-44 -translate-x-1/2 rounded-[4px] border border-module bg-card px-2 py-0.5 text-center text-label font-semibold break-words text-ink">
     {children}
   </p>
 );

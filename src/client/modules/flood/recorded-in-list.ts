@@ -1,4 +1,5 @@
 import type { EvacuationStatusView } from '@shared/schemas/evacuation-status';
+import { withOnMap } from '@/features/map/people-places';
 import { unitKeyOf, type EventListPage, type StatusCounts } from './flood-queries';
 
 type OverviewUnit = NonNullable<EventListPage['overview']>['units'][number];
@@ -39,12 +40,7 @@ export function withStatus(
     ),
     map: {
       ...read.map,
-      places: read.map.places.map((place) => ({
-        ...place,
-        people: place.people.map((each) =>
-          each.personKey === person.personKey ? { ...each, status: current.status } : each,
-        ),
-      })),
+      places: withOnMap(read.map.places, person.personKey, { status: current.status }),
     },
     statusCounts: moved(read.statusCounts),
     overview: overview && {
