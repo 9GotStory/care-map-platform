@@ -31,13 +31,13 @@ gh issue view <n> --repo 9GotStory/care-map --json blockedBy \
 
 A ticket's **wave** is 0 when it has no open blocker, and otherwise one more than its highest-wave blocker. Tickets in one wave do not block each other.
 
-## Snapshot (2026-12-22, recomputed live after `#46` closed)
+## Snapshot (2026-12-22, recomputed live after `#78` closed)
 
-Live query against `9GotStory/care-map`: `206` open issues in total.
+Live query against `9GotStory/care-map`: `208` open issues in total.
 - `4` open Specs (`#1`–`#4`).
 - `23` V1 feature tickets under Specs `#1`–`#4`. `#46` closed.
-- `28` `ready-for-agent` fix-up tickets.
-- `151` `needs-triage` issues:
+- `27` `ready-for-agent` fix-up tickets. `#78` closed.
+- `154` `needs-triage` issues:
   - `#117`–`#137` (19 open), follow-ups from the delivery of `#26`;
   - `#139`–`#150` (11 open), follow-ups from the delivery of `#17`; `#138` was delivered with `#55`, and `#141` with `#22`;
   - `#151`–`#165` (14 open), follow-ups from the delivery of `#53`; `#161` was delivered with `#20`;
@@ -54,7 +54,7 @@ Live query against `9GotStory/care-map`: `206` open issues in total.
   - `#218`–`#220`, follow-ups from the delivery of `#44`;
   - `#221`–`#223`, follow-ups from the delivery of `#60`;
   - `#224` and `#225`, follow-ups from the delivery of `#113`;
-  - `#226`–`#230`, follow-ups from the delivery of `#21`;
+  - `#226`–`#230` (4 open), follow-ups from the delivery of `#21`; `#227` was delivered with `#78`;
   - `#231`–`#233`, follow-ups from the delivery of `#45`;
   - `#234` and `#235`, follow-ups from the delivery of `#19`;
   - `#236`–`#238`, follow-ups from the delivery of `#114`;
@@ -66,7 +66,8 @@ Live query against `9GotStory/care-map`: `206` open issues in total.
   - `#265` and `#266`, follow-ups from the delivery of `#115`;
   - `#268`–`#271`, follow-ups from the delivery of `#25`;
   - `#272`–`#276` (4 open), follow-ups from the delivery of `#32`; `#273` was delivered with `#46`;
-  - `#277`, a follow-up from the delivery of `#46`.
+  - `#277`, a follow-up from the delivery of `#46`;
+  - `#278`–`#281`, follow-ups from the delivery of `#78`.
 
 ### Governance Track (`Spec #91`): closed
 
@@ -95,15 +96,15 @@ Live query against `9GotStory/care-map`: `206` open issues in total.
   - `#41` (PM2.5): closed, so the PM2.5 track is open.
   - `#53` (Work Queues): closed, so the Work Queues track is open.
 - **Next recommended tickets:**
-  - **Primary worktree:** `#78` (a fix-up: the event handler port is limited to its own Module's tables). The one critical path starts with `#61`, which still waits for the Product Owner (below), and the other fan-out-1 tickets wait too: `#13` for the synthetic identifier namespace of OI-36, `#39` for `#201`. `#78` closes a safety gap (rule 4), needs no screen and no decision, and comes before `#227` (once triaged), `#38` and `#52`. A Data Disposition (`#25`) cannot finish while Flood and PM2.5 hold data without a handler of their own.
+  - **Primary worktree:** `#38` (Flood follows the registry lifecycle; fan-out 0), once `#278` is decided. The one critical path starts with `#61`, which still waits for the Product Owner (below), and the other fan-out-1 tickets wait too: `#13` for the synthetic identifier namespace of OI-36, `#39` for `#201`. `#78` and `#227` are delivered (9GotStory/care-map-platform#129), so a handler is given its own Module's tables alone, and `#38` writes the first real ones, the one for `data-disposition` among them. A Data Disposition (`#25`) cannot finish while Flood and PM2.5 hold data without a handler of their own. `#278` (whether a handler's port stays SQL over its own tables, ADR-0012) decides how those handlers are written, so it is triaged first. While it waits, `#81` (Domain Event payloads are checked; a safety gap, rule 4) or `#77` (fan-out 2) fits in between: neither needs a screen or a decision.
   - **Optional second worktree:** `#48` (adjust an episode's area; fan-out 0). It builds on the episode page and list that `#43`, `#45` and `#46` delivered. Its screens need the PO Design Approval Gate.
-  - **Then:** `#61` (Person Merge; fan-out 1) once the Product Owner has decided, and `#38` and `#52` (Flood and PM2.5 follow the registry lifecycle), which `#78` and `#227` come before, because they add the first real event handlers, the one for `data-disposition` among them. `#36` (Handoff Export) and `#37` (closing an event) are startable, with fan-out 0.
+  - **Then:** `#61` (Person Merge; fan-out 1) once the Product Owner has decided, and `#52` (PM2.5 follows the registry lifecycle) after `#38`, so that its handlers follow the shape the first ones take. `#36` (Handoff Export) and `#37` (closing an event) are startable, with fan-out 0.
   - **Before `#51`:** `#262` (putting a mistaken Protection Action right) needs the Product Owner's decision, because the review fixes the totals at close.
   - **Before `#37`:** a Person who was already registered gets no temporary reason from an Emergency Enrollment (`#34`), so "everyone added" at closing is found from the enrollments. `#244` (the Evacuation Priority in force kept with each Evacuation Status record) needs triage first, because `#31`'s spec keeps the result in force "at each status record and at closing".
   - **Before `#61`:** `#223` and `#224` need the Product Owner's decision: what the comparison shows, and which device entries and memberships a merged Person shows.
   - **Before `#39`:** `#201` (ordinary Flood enrollment) needs triage, because only an Emergency Enrollment (`#34`) enrolls a Person in Flood yet.
   - **Before `#35`** (Emergency Access, startable since `#115` closed; fan-out 0): `#266` needs the Product Owner's decision: who becomes responsible for a Person registered under a grant. `#265` (the glossary term and its Thai name) is best settled before its screens, which need the PO Design Approval Gate. The longest a grant may last stays a setting until OI-15.
-  - **Triage:** `#117`–`#277` wait in `needs-triage`. Several are Product Owner questions:
+  - **Triage:** `#117`–`#281` wait in `needs-triage`. Several are Product Owner questions:
     - from earlier deliveries: `#119`, `#123`, `#129`, `#131`, `#136`, `#158` and `#159`;
     - from `#15`: `#166` (how an Assessment Unknown is recorded), `#169` (two ADL events), `#170` (a membership undone by an error mark) and `#172` (the Public Contract change);
     - from `#16`: `#177` (a description for "อุปกรณ์อื่น"), `#183` (the contact number format) and `#185` (how "no phone" is recorded);
@@ -143,15 +144,16 @@ Live query against `9GotStory/care-map`: `206` open issues in total.
 
     From `#25`: `#269` (deliveries no retry can help, and a write that lands after Retirement) is a gap to weigh before a Module is Retired for real. `#271` (screens for Data Disposition and Retirement) needs the PO Design Approval Gate.
 
-    `#140` (subdistrict boundary data size) must be settled before real boundary data is loaded. `#167` (ADL writes racing) and `#186` (personal data left on screen after a refused re-read) are gaps to weigh before real data, as is `#210` (offline saves sent later, unseen). `#187` (an outcome for each averaging period) is best settled before `#42`, and `#227` (task-specific access for lifecycle handlers) before `#38` and `#52`, which add the first real ones.
+    From `#78`: `#278` (whether a handler's port stays SQL over its own tables, or becomes a repository interface each Module owns) needs the responsible person's decision before `#38` and `#52`. `#280` (a handler's own SQL that spells another table's name is refused as a foreign table) is a gap to weigh with it. `#279` (a command's cause, and what a Module says it holds about a Person, are still outside the port) is a gap to close before real data. `#281` (one listening Module for the outbox tests) is tidying, best done with `#272` and `#277`.
 
-### Standalone Fix-Up Queue (`ready-for-agent`, rule 4; 28 open)
+    `#140` (subdistrict boundary data size) must be settled before real boundary data is loaded. `#167` (ADL writes racing) and `#186` (personal data left on screen after a refused re-read) are gaps to weigh before real data, as is `#210` (offline saves sent later, unseen). `#187` (an outcome for each averaging period) is best settled before `#42`.
+
+### Standalone Fix-Up Queue (`ready-for-agent`, rule 4; 27 open)
 
 - **Safety and real-data gaps:** these may overtake the critical path (rule 4).
   - `#105`: the registry's Processing Declaration lists the Person data it stores (`registry-draft-4`, since `#27` took `registry-draft-2` and `#44` `registry-draft-3`).
   - `#75` and `#76`: ADR-0040; before real data.
   - `#81`: Domain Event payloads are checked for health data and identifiers.
-  - `#78`: the event handler port is limited to its own Module's tables. Do it before the first real handler.
 - **Blocked:**
   - `#90` (account screens, including `#87` and `#88`): blocked by `#77`.
   - `#101` (BEH-004 and BEH-005 tests): blocked by `#77`.
