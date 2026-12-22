@@ -31,11 +31,11 @@ gh issue view <n> --repo 9GotStory/care-map --json blockedBy \
 
 A ticket's **wave** is 0 when it has no open blocker, and otherwise one more than its highest-wave blocker. Tickets in one wave do not block each other.
 
-## Snapshot (2026-12-22, recomputed live after `#32` closed)
+## Snapshot (2026-12-22, recomputed live after `#46` closed)
 
-Live query against `9GotStory/care-map`: `207` open issues in total.
+Live query against `9GotStory/care-map`: `206` open issues in total.
 - `4` open Specs (`#1`–`#4`).
-- `24` V1 feature tickets under Specs `#1`–`#4`. `#32` closed.
+- `23` V1 feature tickets under Specs `#1`–`#4`. `#46` closed.
 - `28` `ready-for-agent` fix-up tickets.
 - `151` `needs-triage` issues:
   - `#117`–`#137` (19 open), follow-ups from the delivery of `#26`;
@@ -65,20 +65,21 @@ Live query against `9GotStory/care-map`: `207` open issues in total.
   - `#259`–`#264` and `#267`, follow-ups from the delivery of `#49`;
   - `#265` and `#266`, follow-ups from the delivery of `#115`;
   - `#268`–`#271`, follow-ups from the delivery of `#25`;
-  - `#272`–`#276`, follow-ups from the delivery of `#32`.
+  - `#272`–`#276` (4 open), follow-ups from the delivery of `#32`; `#273` was delivered with `#46`;
+  - `#277`, a follow-up from the delivery of `#46`.
 
 ### Governance Track (`Spec #91`): closed
 
 `#92`–`#96` are closed, and `Spec #91` closed with Product Owner Final Acceptance. No governance ticket remains open; the V1 Feature Track is active.
 
-### V1 Feature Track (`Specs #1–#4`, 24 open tickets, active)
+### V1 Feature Track (`Specs #1–#4`, 23 open tickets, active)
 
-`#32` closed (9GotStory/care-map-platform#123 and #124), so `#46` is startable. One chain of three tickets remains (`*`); every other chain is two:
+`#46` closed (9GotStory/care-map-platform#126 and #127); it blocked nothing. One chain of three tickets remains (`*`); every other chain is two:
 - `#61 → #62 → #63`
 
 | Wave | Tickets |
 | --- | --- |
-| 0 | `#13` `#23` `#33` `#35` `#36` `#37` `#38` `#39` `#42` `#46` `#48` `#50` `#51` `#52` `#54` `#56` `#57` `#58` `#59` `#61*` |
+| 0 | `#13` `#23` `#33` `#35` `#36` `#37` `#38` `#39` `#42` `#48` `#50` `#51` `#52` `#54` `#56` `#57` `#58` `#59` `#61*` |
 | 1 | `#18` `#40` `#62` |
 | 2 | `#63` |
 
@@ -88,21 +89,21 @@ Live query against `9GotStory/care-map`: `207` open issues in total.
   - `#13`: 1 (`#18`)
   - `#39`: 1 (`#40`)
   - `#61`: 1 (`#62`)
-  - `#23`, `#33`, `#35`, `#36`, `#37`, `#38`, `#42`, `#46`, `#48`, `#50`, `#51`, `#52`, `#54`, `#56`, `#57`, `#58` and `#59`: 0
+  - `#23`, `#33`, `#35`, `#36`, `#37`, `#38`, `#42`, `#48`, `#50`, `#51`, `#52`, `#54`, `#56`, `#57`, `#58` and `#59`: 0
 - **Tracer bullets:**
   - `#27` (Flood): closed, so the Flood track is open.
   - `#41` (PM2.5): closed, so the PM2.5 track is open.
   - `#53` (Work Queues): closed, so the Work Queues track is open.
 - **Next recommended tickets:**
-  - **Primary worktree:** `#46` (the PM2.5 follow-up list's companion map; fan-out 0). The one critical path starts with `#61`, which still waits for the Product Owner (below), and the other fan-out-1 tickets wait too: `#13` for the synthetic identifier namespace of OI-36, `#39` for `#201`. Among the fan-out-0 tickets, `#46` reuses the basemap port and map component that `#32` has just built. Its screens need the PO Design Approval Gate, which is its first step. `#275` (one selection type and a map frame among other shared shapes) is best settled with it.
-  - **Optional second worktree:** `#78` (a fix-up: the event handler port is limited to its own Module's tables), then `#227` once triaged. Both come before `#38` and `#52`, and a Data Disposition (`#25`) cannot finish while Flood and PM2.5 hold data without a handler of their own.
+  - **Primary worktree:** `#78` (a fix-up: the event handler port is limited to its own Module's tables). The one critical path starts with `#61`, which still waits for the Product Owner (below), and the other fan-out-1 tickets wait too: `#13` for the synthetic identifier namespace of OI-36, `#39` for `#201`. `#78` closes a safety gap (rule 4), needs no screen and no decision, and comes before `#227` (once triaged), `#38` and `#52`. A Data Disposition (`#25`) cannot finish while Flood and PM2.5 hold data without a handler of their own.
+  - **Optional second worktree:** `#48` (adjust an episode's area; fan-out 0). It builds on the episode page and list that `#43`, `#45` and `#46` delivered. Its screens need the PO Design Approval Gate.
   - **Then:** `#61` (Person Merge; fan-out 1) once the Product Owner has decided, and `#38` and `#52` (Flood and PM2.5 follow the registry lifecycle), which `#78` and `#227` come before, because they add the first real event handlers, the one for `data-disposition` among them. `#36` (Handoff Export) and `#37` (closing an event) are startable, with fan-out 0.
   - **Before `#51`:** `#262` (putting a mistaken Protection Action right) needs the Product Owner's decision, because the review fixes the totals at close.
   - **Before `#37`:** a Person who was already registered gets no temporary reason from an Emergency Enrollment (`#34`), so "everyone added" at closing is found from the enrollments. `#244` (the Evacuation Priority in force kept with each Evacuation Status record) needs triage first, because `#31`'s spec keeps the result in force "at each status record and at closing".
   - **Before `#61`:** `#223` and `#224` need the Product Owner's decision: what the comparison shows, and which device entries and memberships a merged Person shows.
   - **Before `#39`:** `#201` (ordinary Flood enrollment) needs triage, because only an Emergency Enrollment (`#34`) enrolls a Person in Flood yet.
   - **Before `#35`** (Emergency Access, startable since `#115` closed; fan-out 0): `#266` needs the Product Owner's decision: who becomes responsible for a Person registered under a grant. `#265` (the glossary term and its Thai name) is best settled before its screens, which need the PO Design Approval Gate. The longest a grant may last stays a setting until OI-15.
-  - **Triage:** `#117`–`#276` wait in `needs-triage`. Several are Product Owner questions:
+  - **Triage:** `#117`–`#277` wait in `needs-triage`. Several are Product Owner questions:
     - from earlier deliveries: `#119`, `#123`, `#129`, `#131`, `#136`, `#158` and `#159`;
     - from `#15`: `#166` (how an Assessment Unknown is recorded), `#169` (two ADL events), `#170` (a membership undone by an error mark) and `#172` (the Public Contract change);
     - from `#16`: `#177` (a description for "อุปกรณ์อื่น"), `#183` (the contact number format) and `#185` (how "no phone" is recorded);
@@ -117,7 +118,7 @@ Live query against `9GotStory/care-map`: `207` open issues in total.
     - from `#60`: `#221` (whether the other Person of a pair carries the flag) and `#223` (whether the comparison needs full histories, best settled before `#61`);
     - from `#113`: `#224` (which device entries and memberships a merged Person shows, best settled before `#61`). `#225` (the migration an undo needs) belongs with `#62`;
     - from `#21`: `#226` (whether a death's declared source stands for the reason ADR-0008 asks for), `#229` (which facts the API still accepts for a Deceased Person) and `#230` (declining a checklist item that is no longer true). `#228` (a move before a mistaken date of death) is a small gap beside them;
-    - from `#45`: `#233` (one Thai wording for Unassigned). `#232` (PM2.5 reads the Dependency Level without showing it) is best settled before `pm25-draft-5` is approved for real data;
+    - from `#45`: `#233` (one Thai wording for Unassigned). `#232` (PM2.5 reads the Dependency Level without showing it) is best settled before `pm25-draft-6` is approved for real data;
     - from `#19`: `#235` (whether the name search in the people list finds near matches);
     - from `#114`: `#238` (whether the registry's contract answers while the registry is not Activated), best settled before real data;
     - from `#22`: `#240` (points of the Registration Status screens that would change the approved design);
@@ -125,7 +126,7 @@ Live query against `9GotStory/care-map`: `207` open issues in total.
     - from `#49`: `#262` (who may correct a Protection Action, and whether one can be withdrawn), best settled before `#51` and before real use, and `#264` (what a panel says of the time before saving);
     - from `#115`: `#265` (whether a bounded grant is a term of its own) and `#266` (who becomes responsible for a Person registered under one), both before `#35`;
     - from `#25`: `#268` (which data keeps a Module from being Retired) and `#270` (how long the outbox keeps events about a Person), best settled with OI-12 and before real data;
-    - from `#32`: `#274` (pinch to zoom, announcing what a group press did, naming unplaced Dwellings while no criteria are in force, and whether the Audit Viewer keeps "บนแผนที่ N คน"), best settled before `#46`, and `#273` (the PM2.5 stamp's accessible name without brackets, as the Flood stamp's now is);
+    - from `#32`: `#274` (pinch to zoom, naming unplaced Dwellings where there are no order numbers, and whether the Audit Viewer keeps "บนแผนที่ N คน"; `#46` delivered its fourth point);
     - from `#31`: `#248` (a band for people whose Evacuation Priority cannot be calculated, and whether they carry order numbers), `#249` (refusing or naming an override to the level already in force) and `#253` (three Priority Override details: wording, the "ปรับ…" button, withdrawing on a phone).
 
     From `#47`: `#255` (follow-ups under a merged-away Person ID missing from the history) is best settled with `#61`; `#256` (where the history view is shaped) and `#258` (one way for option rows to take a cover colour) are refactors.
@@ -136,7 +137,9 @@ Live query against `9GotStory/care-map`: `207` open issues in total.
 
     From `#31`: `#244` (the priority in force at each status record) is best settled before `#37`. `#247` (an override's time and reason for everyone on the list) and `#252` (where a Person moved after an override) are screen gaps; `#250` (the criteria's levels and a readable name), `#251` (sort headings that sort one way) and `#246` (one registry read per list read) tidy the Flood Event list; `#245` (one vocabulary for versioned criteria) is a refactor. `#254` repeats `#118` (`text-secondary` as a font size on the module activation page) and can be closed as its duplicate.
 
-    From `#32`: `#276` (focus and timing checks that fail by chance on a busy machine) is small, and worth doing early with `#267`: it can stop any PR. `#272` (shared Flood test setup and a batched read loop) is tidying.
+    From `#32`: `#276` (focus and timing checks that fail by chance on a busy machine) is small, and worth doing early with `#267`: it can stop any PR. `#272` (shared Flood test setup and a batched read loop) and `#275` (repeated client shapes, some of them settled with `#46`) are tidying.
+
+    From `#46`: `#277` (one copy of the PM2.5 episode page's test fixtures) is tidying, best done with `#272`. The Module's Processing Declaration is now `pm25-draft-6`, so PM2.5 stops until that version is approved (ADR-0040).
 
     From `#25`: `#269` (deliveries no retry can help, and a write that lands after Retirement) is a gap to weigh before a Module is Retired for real. `#271` (screens for Data Disposition and Retirement) needs the PO Design Approval Gate.
 
