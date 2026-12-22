@@ -24,14 +24,17 @@ export const PERMISSION_SET_LABEL: Record<HeldPermissionSet, string> = {
   disposition_approver: 'อนุมัติการกำจัดข้อมูล',
 };
 
+/** No role brings the set with it; the System Administrator may be the one who holds it (ADR-0041). */
+const GRANTED_SEPARATELY = 'ไม่ได้มาพร้อมบทบาทใด ผู้ดูแลระบบก็ต้องเลือกให้จึงจะมีสิทธิ์นี้';
+
 /** What each permission set needs; the server enforces the same rule. */
 export const PERMISSION_SET_HINT: Record<PermissionSet, string> = {
   event_coordinator: 'ใช้ได้กับเจ้าหน้าที่ สสอ. เท่านั้น',
   registry_steward: 'ใช้ได้กับเจ้าหน้าที่ สสอ. เท่านั้น',
   identifier_reveal: 'ใช้ได้กับเจ้าหน้าที่หน่วยบริการหรือเจ้าหน้าที่ สสอ.',
   identifier_search: 'ใช้ได้กับเจ้าหน้าที่หน่วยบริการหรือเจ้าหน้าที่ สสอ.',
-  audit_viewer: 'แยกจากผู้ดูแลระบบ ไม่ได้มาพร้อมบทบาทใด',
-  module_activation_approver: 'แยกจากผู้ดูแลระบบ ไม่ได้มาพร้อมบทบาทใด',
+  audit_viewer: GRANTED_SEPARATELY,
+  module_activation_approver: GRANTED_SEPARATELY,
 };
 
 export const STATUS_LABEL = { approved: 'ใช้งานได้', suspended: 'ระงับ' } as const;

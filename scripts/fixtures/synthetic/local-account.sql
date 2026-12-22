@@ -39,7 +39,8 @@ VALUES ('0b9f6a2e-0000-4000-8000-00000000d003', 'system_administrator', NULL);
 -- screen; account management grants it like any other permission set (ADR-0041).
 INSERT OR IGNORE INTO platform_permission_set_grant (user_id, permission_set)
 VALUES ('0b9f6a2e-0000-4000-8000-00000000d001', 'module_activation_approver');
--- And the delivery reviewer, to try the delivery review (#11); OI-52 has not named its holder either.
+-- And the delivery reviewer, to try the delivery review (#11). OI-52 has not named its
+-- holder, so account management cannot grant it.
 INSERT OR IGNORE INTO platform_permission_set_grant (user_id, permission_set)
 VALUES ('0b9f6a2e-0000-4000-8000-00000000d001', 'delivery_reviewer');
 -- Local fixtures activate Modules with synthetic approval references (#10): the

@@ -12,6 +12,7 @@ import {
   secondaryButtonClass,
   textareaClass,
 } from '@/components/shell/form-controls';
+import { sessionQueryOptions } from '@/features/session/queries';
 import { accessFrom, draftFrom } from './access-draft';
 import { AccessFields } from './access-fields';
 import {
@@ -23,6 +24,7 @@ import {
   STATUS_LABEL,
 } from './labels';
 import {
+  AccountRequestError,
   accountQueryOptions,
   changeAccess,
   changeStatus,
@@ -56,6 +58,7 @@ export function AccountPage() {
 }
 
 function AccountView({ account }: { account: AccountDetail }) {
+  const ownAccount = useIsOwnAccount(account.userId);
   return (
     <>
       <h1 className="text-2xl leading-snug font-bold tracking-[-0.01em]">{account.displayName}</h1>
@@ -88,6 +91,11 @@ function AccountView({ account }: { account: AccountDetail }) {
         </dd>
       </dl>
 
+      {ownAccount && (
+        <p className="rounded-xl border border-line bg-soft p-4">
+          นี่คือบัญชีของคุณ การเปลี่ยนแปลงที่บันทึกมีผลกับคุณทันที
+        </p>
+      )}
       <AccessSection account={account} />
       <StatusSection account={account} />
       <LinkIdentitySection account={account} />
@@ -95,13 +103,31 @@ function AccountView({ account }: { account: AccountDetail }) {
   );
 }
 
-function useAccountChange<T, R>(change: (input: T) => Promise<R>) {
+/** Whether this is the account of the one looking at it (ADR-0041 lets them change it). */
+function useIsOwnAccount(userId: string): boolean {
+  const session = useQuery(sessionQueryOptions);
+  return session.data?.kind === 'signed-in' && session.data.userId === userId;
+}
+
+/**
+ * A change to an account. One made to the viewer's own account also reads who they
+ * are again, so the menu and the home follow their new roles at once.
+ */
+function useAccountChange<T, R>(userId: string, change: (input: T) => Promise<R>) {
   const queryClient = useQueryClient();
+  const ownAccount = useIsOwnAccount(userId);
   return useMutation({
     mutationFn: change,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['accounts'] }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['accounts'] }),
+        ownAccount && queryClient.invalidateQueries({ queryKey: sessionQueryOptions.queryKey }),
+      ]),
   });
 }
+
+const isLastSystemAdministrator = (error: unknown) =>
+  error instanceof AccountRequestError && error.code === 'LAST_SYSTEM_ADMINISTRATOR';
 
 function ChangeSection({
   title,
@@ -121,7 +147,14 @@ function ChangeSection({
       <h2 className="text-title font-bold">{title}</h2>
       <form onSubmit={onSubmit} className="space-y-4">
         {children}
-        {error !== null && <SaveFailure failure={error} reasons={ACCOUNT_REFUSAL} />}
+        {error !== null && (
+          <SaveFailure
+            failure={error}
+            reasons={ACCOUNT_REFUSAL}
+            // No edit to this form answers it: the remedy is another account.
+            whenNotSaved={isLastSystemAdministrator(error) ? null : undefined}
+          />
+        )}
         {done && (
           <p role="status" className="text-registry">
             {done}
@@ -147,7 +180,7 @@ function reasonOf(form: HTMLFormElement) {
 
 function AccessSection({ account }: { account: AccountDetail }) {
   const [draft, setDraft] = useState(() => draftFrom(account));
-  const save = useAccountChange((input: Parameters<typeof changeAccess>[1]) =>
+  const save = useAccountChange(account.userId, (input: Parameters<typeof changeAccess>[1]) =>
     changeAccess(account.userId, input),
   );
   return (
@@ -172,7 +205,7 @@ function AccessSection({ account }: { account: AccountDetail }) {
 }
 
 function StatusSection({ account }: { account: AccountDetail }) {
-  const save = useAccountChange((input: Parameters<typeof changeStatus>[1]) =>
+  const save = useAccountChange(account.userId, (input: Parameters<typeof changeStatus>[1]) =>
     changeStatus(account.userId, input),
   );
   const suspending = account.status === 'approved';
@@ -203,7 +236,7 @@ function StatusSection({ account }: { account: AccountDetail }) {
 }
 
 function LinkIdentitySection({ account }: { account: AccountDetail }) {
-  const save = useAccountChange((input: Parameters<typeof linkIdentity>[1]) =>
+  const save = useAccountChange(account.userId, (input: Parameters<typeof linkIdentity>[1]) =>
     linkIdentity(account.userId, input),
   );
   return (

@@ -4,8 +4,6 @@ import { createApp } from './app';
 import { seedAccount } from './test/accounts';
 
 const BASE = 'https://caremap.test';
-const ADMIN_ID = '0b9f6a2e-0000-4000-8000-0000000000c1';
-const ADMIN = 'test|last-admin';
 const AUDITOR = 'test|last-admin-auditor';
 
 function call(identity: string, method: string, path: string, body?: unknown) {
@@ -42,22 +40,75 @@ async function auditEntries(filters: Record<string, string>): Promise<Entry[]> {
   return ((await response.json()) as { entries: Entry[] }).entries;
 }
 
-async function me(identity: string) {
-  return (await (await call(identity, 'GET', '/api/me')).json()) as {
-    roles: { role: string }[];
-    permissionSets: string[];
+interface Administrator {
+  identity: string;
+  userId: string;
+}
+
+/** A new approved System Administrator, as the Operator's seed would make one. */
+async function seedSystemAdministrator(): Promise<Administrator> {
+  const userId = crypto.randomUUID();
+  await seedAccount(env.DB, {
+    userId,
+    displayName: 'ผู้ดูแลระบบ ทดสอบ',
+    status: 'approved',
+    issuer: 'test',
+    subject: `last-admin-${userId}`,
+    roles: [{ role: 'system_administrator' }],
+  });
+  return { identity: `test|last-admin-${userId}`, userId };
+}
+
+const withoutTheRole = {
+  roles: [{ role: 'district_health_office_staff' }],
+  permissionSets: [],
+  reason: 'ถอนบทบาทผู้ดูแลระบบ',
+};
+const suspended = { status: 'suspended', reason: 'ระงับบัญชีผู้ดูแลระบบ' };
+
+/**
+ * New System Administrators who are the only approved ones: the first takes the
+ * role from every other, so a test starts from its own state whatever ran before.
+ */
+async function theOnlySystemAdministrators(count: 1 | 2): Promise<Administrator[]> {
+  const kept: Administrator[] = [];
+  for (let seeded = 0; seeded < count; seeded += 1) kept.push(await seedSystemAdministrator());
+  const { accounts } = (await (await call(kept[0]!.identity, 'GET', '/api/accounts')).json()) as {
+    accounts: { userId: string; status: string; roles: { role: string }[] }[];
   };
+  for (const account of accounts) {
+    const another =
+      account.status === 'approved' &&
+      account.roles.some((held) => held.role === 'system_administrator') &&
+      !kept.some((administrator) => administrator.userId === account.userId);
+    if (!another) continue;
+    const removed = await call(
+      kept[0]!.identity,
+      'PUT',
+      `/api/accounts/${account.userId}/access`,
+      withoutTheRole,
+    );
+    expect(removed.status).toBe(200);
+  }
+  return kept;
+}
+
+const managesAccounts = async ({ identity }: Administrator) =>
+  (await call(identity, 'GET', '/api/accounts')).status === 200;
+
+/**
+ * Of two changes sent at once, one took effect and one System Administrator is
+ * left. The other change was refused: by the database when both were let in
+ * before either saved, or as no longer a System Administrator otherwise.
+ */
+async function expectExactlyOneLeft(responses: Response[], pair: Administrator[]) {
+  expect(responses.filter((response) => response.status === 200)).toHaveLength(1);
+  const refused = responses.find((response) => response.status !== 200);
+  expect(['LAST_SYSTEM_ADMINISTRATOR', 'FORBIDDEN']).toContain(await errorCode(refused!));
+  expect((await Promise.all(pair.map(managesAccounts))).filter(Boolean)).toHaveLength(1);
 }
 
 beforeAll(async () => {
-  await seedAccount(env.DB, {
-    userId: ADMIN_ID,
-    displayName: 'ผู้ดูแลระบบคนเดียว ทดสอบ',
-    status: 'approved',
-    issuer: 'test',
-    subject: 'last-admin',
-    roles: [{ role: 'system_administrator' }],
-  });
   // A suspended System Administrator is no one to fall back on.
   await seedAccount(env.DB, {
     userId: '0b9f6a2e-0000-4000-8000-0000000000c2',
@@ -79,7 +130,9 @@ beforeAll(async () => {
 
 describe('the last System Administrator is kept (ADR-0041, BEH-073)', () => {
   it('refuses to take the role from the only approved System Administrator, on the record, and changes nothing', async () => {
-    const response = await call(ADMIN, 'PUT', `/api/accounts/${ADMIN_ID}/access`, {
+    const [sole] = await theOnlySystemAdministrators(1);
+
+    const response = await call(sole!.identity, 'PUT', `/api/accounts/${sole!.userId}/access`, {
       roles: [{ role: 'district_health_office_staff' }],
       permissionSets: ['registry_steward'],
       reason: 'ย้ายไปทำงานทะเบียน',
@@ -87,14 +140,14 @@ describe('the last System Administrator is kept (ADR-0041, BEH-073)', () => {
     expect(response.status).toBe(409);
     expect(await errorCode(response)).toBe('LAST_SYSTEM_ADMINISTRATOR');
 
-    expect(await me(ADMIN)).toEqual(
+    expect(await (await call(sole!.identity, 'GET', '/api/me')).json()).toEqual(
       expect.objectContaining({ roles: [{ role: 'system_administrator' }], permissionSets: [] }),
     );
     expect(
-      await auditEntries({ targetReference: ADMIN_ID, action: 'account.access.change' }),
+      await auditEntries({ targetReference: sole!.userId, action: 'account.access.change' }),
     ).toEqual([
       expect.objectContaining({
-        actorId: ADMIN_ID,
+        actorId: sole!.userId,
         outcome: 'refused',
         reason: 'LAST_SYSTEM_ADMINISTRATOR',
       }),
@@ -102,17 +155,23 @@ describe('the last System Administrator is kept (ADR-0041, BEH-073)', () => {
   });
 
   it('refuses to suspend the only approved System Administrator, on the record, and changes nothing', async () => {
-    const response = await call(ADMIN, 'PUT', `/api/accounts/${ADMIN_ID}/status`, {
-      status: 'suspended',
-      reason: 'ลาออก',
-    });
+    const [sole] = await theOnlySystemAdministrators(1);
+
+    const response = await call(
+      sole!.identity,
+      'PUT',
+      `/api/accounts/${sole!.userId}/status`,
+      suspended,
+    );
     expect(response.status).toBe(409);
     expect(await errorCode(response)).toBe('LAST_SYSTEM_ADMINISTRATOR');
 
-    expect((await call(ADMIN, 'GET', '/api/accounts')).status).toBe(200);
-    expect(await auditEntries({ targetReference: ADMIN_ID, action: 'account.suspend' })).toEqual([
+    expect(await managesAccounts(sole!)).toBe(true);
+    expect(
+      await auditEntries({ targetReference: sole!.userId, action: 'account.suspend' }),
+    ).toEqual([
       expect.objectContaining({
-        actorId: ADMIN_ID,
+        actorId: sole!.userId,
         outcome: 'refused',
         reason: 'LAST_SYSTEM_ADMINISTRATOR',
       }),
@@ -120,94 +179,56 @@ describe('the last System Administrator is kept (ADR-0041, BEH-073)', () => {
   });
 
   it('lets one of two approved System Administrators lose the role', async () => {
-    const secondId = '0b9f6a2e-0000-4000-8000-0000000000c4';
-    const second = 'test|last-admin-second';
-    await seedSystemAdministrator(secondId, 'last-admin-second');
+    const [first, second] = await theOnlySystemAdministrators(2);
 
-    const removed = await call(ADMIN, 'PUT', `/api/accounts/${secondId}/access`, {
-      roles: [{ role: 'district_health_office_staff' }],
-      permissionSets: [],
-      reason: 'ย้ายไปทำงานอื่น',
-    });
+    const removed = await call(
+      first!.identity,
+      'PUT',
+      `/api/accounts/${second!.userId}/access`,
+      withoutTheRole,
+    );
     expect(removed.status).toBe(200);
-    expect((await call(second, 'GET', '/api/accounts')).status).toBe(403);
-    expect((await call(ADMIN, 'GET', '/api/accounts')).status).toBe(200);
+    expect(await managesAccounts(second!)).toBe(false);
+    expect(await managesAccounts(first!)).toBe(true);
   });
 
   it('leaves exactly one when the last two System Administrators each take the role from the other at once', async () => {
-    const otherId = '0b9f6a2e-0000-4000-8000-0000000000c5';
-    const other = 'test|last-admin-other';
-    await seedSystemAdministrator(otherId, 'last-admin-other');
-    const remove = (who: string, targetId: string) =>
-      call(who, 'PUT', `/api/accounts/${targetId}/access`, {
-        roles: [{ role: 'district_health_office_staff' }],
-        permissionSets: [],
-        reason: 'ถอนบทบาทผู้ดูแลระบบ',
-      });
+    const pair = await theOnlySystemAdministrators(2);
+    const [first, second] = pair;
 
-    const responses = await Promise.all([remove(ADMIN, otherId), remove(other, ADMIN_ID)]);
+    const responses = await Promise.all([
+      call(first!.identity, 'PUT', `/api/accounts/${second!.userId}/access`, withoutTheRole),
+      call(second!.identity, 'PUT', `/api/accounts/${first!.userId}/access`, withoutTheRole),
+    ]);
 
-    await expectExactlyOneWon(responses);
-    const stillManage = await Promise.all(
-      [ADMIN, other].map(async (who) => (await call(who, 'GET', '/api/accounts')).status === 200),
-    );
-    expect(stillManage.filter(Boolean)).toHaveLength(1);
+    await expectExactlyOneLeft(responses, pair);
   });
 
   it('leaves exactly one when the last two System Administrators each suspend the other at once', async () => {
-    // Whoever the race above left standing, and one more.
-    const standing = await standingAdministrator([
-      [ADMIN, ADMIN_ID],
-      ['test|last-admin-other', '0b9f6a2e-0000-4000-8000-0000000000c5'],
-    ]);
-    const rival = ['test|last-admin-rival', '0b9f6a2e-0000-4000-8000-0000000000c6'] as const;
-    await seedSystemAdministrator(rival[1], 'last-admin-rival');
-    const suspend = (who: string, targetId: string) =>
-      call(who, 'PUT', `/api/accounts/${targetId}/status`, {
-        status: 'suspended',
-        reason: 'ระงับบัญชีผู้ดูแลระบบ',
-      });
+    const pair = await theOnlySystemAdministrators(2);
+    const [first, second] = pair;
 
     const responses = await Promise.all([
-      suspend(standing[0], rival[1]),
-      suspend(rival[0], standing[1]),
+      call(first!.identity, 'PUT', `/api/accounts/${second!.userId}/status`, suspended),
+      call(second!.identity, 'PUT', `/api/accounts/${first!.userId}/status`, suspended),
     ]);
 
-    await expectExactlyOneWon(responses);
-    const stillManage = await Promise.all(
-      [standing[0], rival[0]].map(
-        async (who) => (await call(who, 'GET', '/api/accounts')).status === 200,
-      ),
-    );
-    expect(stillManage.filter(Boolean)).toHaveLength(1);
+    await expectExactlyOneLeft(responses, pair);
+  });
+
+  // No route changes a role where it stands. The guard is the database's own, so this
+  // is written as any later path might (an Operator's SQL, a new repository).
+  it('refuses in the database a role changed in place on the only approved System Administrator', async () => {
+    const [sole] = await theOnlySystemAdministrators(1);
+
+    await expect(
+      env.DB.prepare(
+        `UPDATE platform_role_assignment SET role = 'district_health_office_staff'
+          WHERE user_id = ? AND role = 'system_administrator'`,
+      )
+        .bind(sole!.userId)
+        .run(),
+    ).rejects.toThrow(/last system administrator/);
+    expect(await managesAccounts(sole!)).toBe(true);
   });
 });
-
-async function seedSystemAdministrator(userId: string, subject: string) {
-  await seedAccount(env.DB, {
-    userId,
-    displayName: 'ผู้ดูแลระบบอีกคน ทดสอบ',
-    status: 'approved',
-    issuer: 'test',
-    subject,
-    roles: [{ role: 'system_administrator' }],
-  });
-}
-
-/**
- * One change took effect. The other was refused: by the database when both were
- * let in before either saved, or as no longer a System Administrator otherwise.
- */
-async function expectExactlyOneWon(responses: Response[]) {
-  expect(responses.filter((response) => response.status === 200)).toHaveLength(1);
-  const refused = responses.find((response) => response.status !== 200);
-  expect(['LAST_SYSTEM_ADMINISTRATOR', 'FORBIDDEN']).toContain(await errorCode(refused!));
-}
-
-/** Which of these still manages accounts. */
-async function standingAdministrator(candidates: [identity: string, userId: string][]) {
-  for (const candidate of candidates) {
-    if ((await call(candidate[0], 'GET', '/api/accounts')).status === 200) return candidate;
-  }
-  throw new Error('No System Administrator is left');
-}

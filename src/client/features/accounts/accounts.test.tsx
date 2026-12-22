@@ -25,22 +25,6 @@ const STAFF = {
   lastSignInAt: '2026-12-01T01:00:00.000Z',
 };
 
-/** A Grant Request as an account's answer carried it before ADR-0041. */
-const GRANT_REQUEST = {
-  requestId: 'r-0001',
-  kind: 'access',
-  proposedAccess: {
-    roles: [{ role: 'district_health_office_staff' }],
-    permissionSets: ['audit_viewer'],
-  },
-  reason: 'มอบหมายตามคำสั่งที่ 2/2569',
-  requestedBy: {
-    userId: '0b9f6a2e-0000-4000-8000-0000000000e3',
-    displayName: 'ผู้ดูแลระบบคนที่สอง ทดสอบ',
-  },
-  requestedAt: '2026-12-10T03:00:00.000Z',
-};
-
 type Route = (body: unknown) => Response;
 
 /** Serves the API by "METHOD /path"; records each request's body. */
@@ -93,25 +77,6 @@ describe('account management screens', () => {
     for (const link of within(screen.getByRole('main')).getAllByRole('link')) {
       expect(link.getAttribute('href')).toMatch(/^\/accounts(\/|$)/);
     }
-  });
-
-  // The Grant Request is gone (ADR-0041): nothing of one is shown, even from an answer that carried it.
-  it('shows no Grant Request, on the list or on an account', async () => {
-    serve({
-      'GET /api/me': () => Response.json(ADMIN_ME),
-      'GET /api/accounts': () =>
-        Response.json({ accounts: [{ ...STAFF, grantRequestPending: true }] }),
-      [`GET /api/accounts/${STAFF_ID}`]: () =>
-        Response.json({ account: { ...STAFF, identities: [], grantRequest: GRANT_REQUEST } }),
-    });
-    renderAt('/accounts');
-    const row = within(await screen.findByRole('table')).getByRole('row', { name: /สมศรี ทดสอบ/ });
-    expect(within(row).queryByText('มีคำขอรออนุมัติ')).not.toBeInTheDocument();
-
-    await userEvent.click(within(row).getByRole('link', { name: 'สมศรี ทดสอบ' }));
-    await screen.findByRole('heading', { name: 'บทบาทและชุดสิทธิ์' });
-    expect(screen.queryByRole('heading', { name: 'คำขอที่รออนุมัติ' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'อนุมัติ' })).not.toBeInTheDocument();
   });
 
   it('keeps the office home for someone who is also District Health Office Staff', async () => {
@@ -170,7 +135,12 @@ describe('account management screens', () => {
     serve({ 'GET /api/me': () => Response.json(ADMIN_ME) });
     renderAt('/accounts/new');
     const approver = await screen.findByRole('checkbox', { name: 'อนุมัติการเปิดใช้โมดูล' });
-    expect(approver).toHaveAccessibleDescription('แยกจากผู้ดูแลระบบ ไม่ได้มาพร้อมบทบาทใด');
+    // Not "separate from the System Administrator": the same person may hold it (ADR-0041).
+    const hint = 'ไม่ได้มาพร้อมบทบาทใด ผู้ดูแลระบบก็ต้องเลือกให้จึงจะมีสิทธิ์นี้';
+    expect(approver).toHaveAccessibleDescription(hint);
+    expect(screen.getByRole('checkbox', { name: 'ดูบันทึกการตรวจสอบ' })).toHaveAccessibleDescription(
+      hint,
+    );
   });
 
   it('saves an Audit Viewer and module activation approver grant like any other change', async () => {
@@ -187,6 +157,8 @@ describe('account management screens', () => {
     await userEvent.click(within(section).getByRole('checkbox', { name: 'ดูบันทึกการตรวจสอบ' }));
     await userEvent.click(within(section).getByRole('checkbox', { name: 'อนุมัติการเปิดใช้โมดูล' }));
     await userEvent.type(within(section).getByLabelText('เหตุผล'), 'มอบหมายตามคำสั่ง');
+    const viewerReads = () => calls.filter((call) => call.key === 'GET /api/me').length;
+    const readsBefore = viewerReads();
     await userEvent.click(within(section).getByRole('button', { name: 'บันทึกบทบาทและชุดสิทธิ์' }));
 
     expect(await within(section).findByRole('status')).toHaveTextContent(
@@ -199,6 +171,10 @@ describe('account management screens', () => {
         reason: 'มอบหมายตามคำสั่ง',
       },
     );
+    expect(screen.queryByRole('heading', { name: 'คำขอที่รออนุมัติ' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/นี่คือบัญชีของคุณ/)).not.toBeInTheDocument();
+    // Another account's change is not the viewer's: who they are is not read again.
+    expect(viewerReads()).toBe(readsBefore);
   });
 
   // Names the set without "เหตุการณ์", which in Care Map means a hazard event (critique F3).
@@ -316,11 +292,13 @@ describe('account management screens', () => {
     )!;
     expect(screen.getByRole('heading', { name: 'สถานะบัญชี' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'ผูกการเข้าสู่ระบบเพิ่ม' })).toBeInTheDocument();
-    expect(screen.queryByText(/บัญชีของตนเองแก้ไขไม่ได้/)).not.toBeInTheDocument();
+    expect(screen.getByText(/นี่คือบัญชีของคุณ/)).toBeInTheDocument();
 
     await userEvent.click(within(section).getByRole('checkbox', { name: 'เจ้าหน้าที่ สสอ.' }));
     await userEvent.click(within(section).getByRole('checkbox', { name: 'อนุมัติการเปิดใช้โมดูล' }));
     await userEvent.type(within(section).getByLabelText('เหตุผล'), 'ทำทุกหน้าที่ของสำนักงาน');
+    const viewerReads = () => calls.filter((call) => call.key === 'GET /api/me').length;
+    const readsBefore = viewerReads();
     await userEvent.click(within(section).getByRole('button', { name: 'บันทึกบทบาทและชุดสิทธิ์' }));
 
     expect(await within(section).findByRole('status')).toHaveTextContent(
@@ -333,6 +311,8 @@ describe('account management screens', () => {
         reason: 'ทำทุกหน้าที่ของสำนักงาน',
       },
     );
+    // The menu and the home follow the new roles at once: who the viewer is, is read again.
+    await vi.waitFor(() => expect(viewerReads()).toBe(readsBefore + 1));
   });
 
   it('says why the last System Administrator cannot be suspended, and what to do first', async () => {
@@ -360,9 +340,12 @@ describe('account management screens', () => {
     await userEvent.type(within(section).getByLabelText('เหตุผล'), 'ลาออก');
     await userEvent.click(within(section).getByRole('button', { name: 'ระงับบัญชี' }));
 
-    expect(await within(section).findByRole('group', { name: 'ยังไม่ได้บันทึก' })).toHaveTextContent(
+    const refusal = await within(section).findByRole('group', { name: 'ยังไม่ได้บันทึก' });
+    expect(refusal).toHaveTextContent(
       'ต้องมีผู้ดูแลระบบที่ใช้งานได้อย่างน้อยหนึ่งบัญชี ให้ตั้งผู้ดูแลระบบอีกคนก่อน แล้วจึงถอนบทบาทหรือระงับบัญชีนี้',
     );
+    // Nothing on this form can be corrected: the remedy is another account.
+    expect(refusal).not.toHaveTextContent('แก้ไขแล้วบันทึกอีกครั้งได้');
   });
 
   it('states plainly that nothing was saved when the change could not be recorded', async () => {

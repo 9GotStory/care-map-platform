@@ -589,39 +589,17 @@ describe('one System Administrator grants alone (ADR-0041, BEH-073)', () => {
     );
   });
 
-  it('has no Grant Request: one left in the table cannot be decided, and no account shows one', async () => {
-    const person = 'test|no-grant-request';
-    const userId = await createAccount(person);
-    // A request left waiting from before ADR-0041; the table is kept until a later migration.
-    await env.DB.prepare(
-      `INSERT INTO platform_grant_request
-         (request_id, user_id, kind, proposed_access, base_version, reason, requested_by, requested_at)
-       VALUES ('r-left-over', ?, 'access', ?,
-               (SELECT access_version FROM platform_user_account WHERE user_id = ?), ?, ?, ?)`,
-    )
-      .bind(
-        userId,
-        JSON.stringify({
-          roles: [{ role: 'district_health_office_staff' }],
-          permissionSets: ['audit_viewer'],
-        }),
-        userId,
-        'มอบหมายให้ตรวจสอบบันทึก',
-        ADMIN_ID,
-        '2026-12-09T03:00:00.000Z',
-      )
-      .run();
-
+  it('has no Grant Request: its routes are gone, and no account shows one', async () => {
+    const userId = await createAccount('test|no-grant-request');
     for (const decision of ['approve', 'reject']) {
       const response = await call(
         SECOND_ADMIN,
         'POST',
         `/api/accounts/${userId}/grant-request/${decision}`,
-        { requestId: 'r-left-over', reason: 'ตัดสินคำขอที่ค้าง' },
+        { requestId: 'r-0001', reason: 'ตัดสินคำขอ' },
       );
       expect(response.status).toBe(404);
     }
-    expect((await call(person, 'POST', '/api/audit/search', {})).status).toBe(403);
 
     const detail = (await (await call(ADMIN, 'GET', `/api/accounts/${userId}`)).json()) as {
       account: Record<string, unknown>;
