@@ -84,7 +84,10 @@ function Declaration({
       <dl className="grid gap-y-1 text-sm sm:grid-cols-[auto_1fr] sm:gap-x-4">
         {rows.map(([label, value]) => (
           <div key={label} className="contents">
-            <dt className="text-mute">{label}</dt>
+            <dt className="text-mute tabular-nums">
+              {label}
+              {listed(value) && ` (${value.length} รายการ)`}
+            </dt>
             <dd>
               <DeclaredValue value={value} />
             </dd>
@@ -95,7 +98,14 @@ function Declaration({
   );
 }
 
-/** A part still awaiting review is shown as pending; an empty list in the data-quality language. */
+/** A value with several entries, which is shown as a list and counted on its label. */
+const listed = (value: DeclarationView[keyof DeclarationView]): value is readonly string[] =>
+  Array.isArray(value) && value.length > 1;
+
+/**
+ * A part still awaiting review is shown as pending; an empty list in the data-quality language.
+ * Several entries are numbered, one to a line, so that the approver checks each (#105).
+ */
 function DeclaredValue({ value }: { value: DeclarationView[keyof DeclarationView] }) {
   if (typeof value === 'string') return <>{value}</>;
   if ('pending' in value) {
@@ -110,7 +120,14 @@ function DeclaredValue({ value }: { value: DeclarationView[keyof DeclarationView
     );
   }
   if (value.length === 0) return <DataQualityTag>ยังไม่ได้ระบุ</DataQualityTag>;
-  return <>{value.join(', ')}</>;
+  if (!listed(value)) return <>{value[0]}</>;
+  return (
+    <ol className="list-decimal space-y-1 pl-6 marker:text-mute marker:tabular-nums">
+      {value.map((entry) => (
+        <li key={entry}>{entry}</li>
+      ))}
+    </ol>
+  );
 }
 
 /** The references typed one per line, or why the server would refuse them. */

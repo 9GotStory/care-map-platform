@@ -29,13 +29,13 @@ const REGISTRY = {
   history: [],
 };
 
-/** A synthetic Module that has not yet said which data it uses or who receives it. */
-const UNDECLARED = {
-  moduleId: 'example-undeclared',
-  displayName: 'โมดูลตัวอย่างที่ยังไม่ระบุ',
+/** A synthetic Module whose declaration names no data and no recipient yet. */
+const NAMES_NO_DATA = {
+  moduleId: 'example-no-data',
+  displayName: 'โมดูลตัวอย่างที่ยังไม่ระบุข้อมูล',
   status: 'not_activated',
   processingDeclaration: {
-    version: 'example-undeclared-1',
+    version: 'example-no-data-1',
     purpose: 'ทดสอบคำประกาศที่ยังไม่ครบ',
     legalBasis: 'ใช้ข้อมูลสมมติเท่านั้น',
     requiredData: [],
@@ -156,7 +156,7 @@ describe('the Modules administration screen', () => {
   });
 
   it('shows the Processing Declaration being approved, never passing a gap off as settled', async () => {
-    serve(APPROVER_ME, () => Response.json({ modules: [REGISTRY, EXAMPLE, UNDECLARED] }));
+    serve(APPROVER_ME, () => Response.json({ modules: [REGISTRY, EXAMPLE, NAMES_NO_DATA] }));
     renderAt('/modules');
 
     const registry = await screen.findByRole('region', { name: 'ทะเบียนกลุ่มเปราะบาง' });
@@ -166,12 +166,24 @@ describe('the Modules administration screen', () => {
     expect(within(declaration).getByText('ระบุและติดตามดูแลกลุ่มเปราะบางในอำเภอ')).toBeInTheDocument();
     expect(within(declaration).getAllByText('รอการทบทวน')).toHaveLength(2);
     expect(within(declaration).getByText(/OI-08, OI-09/)).toBeInTheDocument();
-    expect(within(declaration).getByText('สถานะการขึ้นทะเบียน, หน่วยบริการร่วมดูแล')).toBeInTheDocument();
-    expect(within(declaration).getByText('โมดูลน้ำท่วม, โมดูลฝุ่น PM2.5')).toBeInTheDocument();
+    // Each kind of data on a line of its own, numbered and counted, so each can be checked (#105).
+    const [requiredData, recipients] = within(declaration).getAllByRole('list');
+    expect(within(declaration).getByText('ข้อมูลที่ใช้ (2 รายการ)')).toBeInTheDocument();
+    expect(
+      within(requiredData!)
+        .getAllByRole('listitem')
+        .map((entry) => entry.textContent),
+    ).toEqual(['สถานะการขึ้นทะเบียน', 'หน่วยบริการร่วมดูแล']);
+    expect(within(declaration).getByText('ผู้รับข้อมูล (2 รายการ)')).toBeInTheDocument();
+    expect(
+      within(recipients!)
+        .getAllByRole('listitem')
+        .map((entry) => entry.textContent),
+    ).toEqual(['โมดูลน้ำท่วม', 'โมดูลฝุ่น PM2.5']);
     expect(within(declaration).queryByText('ยังไม่ได้ระบุ')).not.toBeInTheDocument();
 
-    const undeclared = screen.getByRole('region', { name: 'โมดูลตัวอย่างที่ยังไม่ระบุ' });
-    expect(within(undeclared).getAllByText('ยังไม่ได้ระบุ')).toHaveLength(2);
+    const namesNoData = screen.getByRole('region', { name: 'โมดูลตัวอย่างที่ยังไม่ระบุข้อมูล' });
+    expect(within(namesNoData).getAllByText('ยังไม่ได้ระบุ')).toHaveLength(2);
 
     const example = screen.getByRole('region', { name: 'โมดูลตัวอย่าง' });
     expect(within(example).getByText('ชื่อสมมติ')).toBeInTheDocument();
