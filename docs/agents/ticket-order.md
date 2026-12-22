@@ -31,14 +31,14 @@ gh issue view <n> --repo 9GotStory/care-map --json blockedBy \
 
 A ticket's **wave** is 0 when it has no open blocker, and otherwise one more than its highest-wave blocker. Tickets in one wave do not block each other.
 
-## Snapshot (2026-12-22, recomputed live after `#290` and `#293` were triaged)
+## Snapshot (2026-12-23, recomputed live after `#254` closed)
 
-Live query against `9GotStory/care-map`: `219` open issues in total.
+Live query against `9GotStory/care-map`: `218` open issues in total.
 - `4` open Specs (`#1`–`#4`).
 - `23` V1 feature tickets under Specs `#1`–`#4`. `#46` closed.
-- `27` `ready-for-agent` fix-up tickets. `#290`, `#294`, `#295` and `#297` joined in triage on 2026-12-22.
-- `165` `needs-triage` issues:
-  - `#117`–`#137` (19 open), follow-ups from the delivery of `#26`;
+- `28` `ready-for-agent` fix-up tickets. `#290`, `#294`, `#295` and `#297` joined in triage on 2026-12-22, and `#118` on 2026-12-23.
+- `163` `needs-triage` issues:
+  - `#117`–`#137` (18 open), follow-ups from the delivery of `#26`; `#118` is now `ready-for-agent`;
   - `#139`–`#150` (11 open), follow-ups from the delivery of `#17`; `#138` was delivered with `#55`, and `#141` with `#22`;
   - `#151`–`#165` (14 open), follow-ups from the delivery of `#53`; `#161` was delivered with `#20`;
   - `#166`–`#175`, follow-ups from the delivery of `#15`;
@@ -60,7 +60,7 @@ Live query against `9GotStory/care-map`: `219` open issues in total.
   - `#236`–`#238`, follow-ups from the delivery of `#114`;
   - `#239`–`#241`, follow-ups from the delivery of `#22`;
   - `#242` and `#243`, follow-ups from the delivery of `#34`;
-  - `#244`–`#254`, follow-ups from the delivery of `#31`;
+  - `#244`–`#253`, follow-ups from the delivery of `#31`; `#254` was closed as a duplicate of `#118`;
   - `#255`–`#258`, follow-ups from the delivery of `#47`;
   - `#259`–`#264` and `#267`, follow-ups from the delivery of `#49`;
   - `#265` and `#266`, follow-ups from the delivery of `#115`;
@@ -145,7 +145,7 @@ Live query against `9GotStory/care-map`: `219` open issues in total.
 
     From `#34`: `#242` (a registry change saved between a Module's check and its write, BEH-064) is a gap to weigh before real data, and `#243` (a check on client imports between Modules) is a harness rule.
 
-    From `#31`: `#244` (the priority in force at each status record) is best settled before `#37`. `#247` (an override's time and reason for everyone on the list) and `#252` (where a Person moved after an override) are screen gaps; `#250` (the criteria's levels and a readable name), `#251` (sort headings that sort one way) and `#246` (one registry read per list read) tidy the Flood Event list; `#245` (one vocabulary for versioned criteria) is a refactor. `#254` repeats `#118` (`text-secondary` as a font size on the module activation page) and can be closed as its duplicate.
+    From `#31`: `#244` (the priority in force at each status record) is best settled before `#37`. `#247` (an override's time and reason for everyone on the list) and `#252` (where a Person moved after an override) are screen gaps; `#250` (the criteria's levels and a readable name), `#251` (sort headings that sort one way) and `#246` (one registry read per list read) tidy the Flood Event list; `#245` (one vocabulary for versioned criteria) is a refactor. `#254` repeated `#118` (`text-secondary` as a font size on the module activation page) and was closed as its duplicate on 2026-12-23; `#118` is `ready-for-agent`.
 
     From `#32`: `#276` (focus and timing checks that fail by chance on a busy machine) is small, and worth doing early with `#267`: it can stop any PR. `#272` (shared Flood test setup and a batched read loop) and `#275` (repeated client shapes, some of them settled with `#46`) are tidying.
 
@@ -163,7 +163,7 @@ Live query against `9GotStory/care-map`: `219` open issues in total.
 
     `#140` (subdistrict boundary data size) must be settled before real boundary data is loaded. `#167` (ADL writes racing) and `#186` (personal data left on screen after a refused re-read) are gaps to weigh before real data, as is `#210` (offline saves sent later, unseen). `#187` (an outcome for each averaging period) is best settled before `#42`.
 
-### Standalone Fix-Up Queue (`ready-for-agent`, rule 4; 27 open)
+### Standalone Fix-Up Queue (`ready-for-agent`, rule 4; 28 open)
 
 - **Safety and real-data gaps:** these may overtake the critical path (rule 4).
   - `#75` and `#76`: ADR-0040; before real data. Built together. `#105` is delivered (9GotStory/care-map-platform#136), so the registry, Flood and PM2.5 each declare a version that `#76` will ask to be approved (`registry-draft-4`, `flood-draft-3`, `pm25-draft-6`).
@@ -171,6 +171,7 @@ Live query against `9GotStory/care-map`: `219` open issues in total.
   - `#290`: `pnpm verify` checks the local fixture's declaration versions against the manifests. Small; best done just before `#75` and `#76`.
   - `#294`: the declaration block's sizes, spacing, wrapping and doubled announcement. Tier 1; it merges before or after `#75` and `#76`.
   - `#297`: the card leads from the declaration to the decision. Blocked by `#75` and `#76`; it needs the PO Design Approval Gate.
+  - `#118`: the saved message is 14px, and `pnpm verify` refuses the bare `text-secondary` class in client code. From `#26`; Tier 1, and it fits with `#294`.
 - **Startable since `#77` closed:**
   - `#90` (account screens, including `#87` and `#88`): best taken with `#287` and `#288` once they are triaged.
 - **Registry, from `#12`:**
@@ -194,3 +195,5 @@ Live query against `9GotStory/care-map`: `219` open issues in total.
   - as already implemented: `#85`.
 - **Closed in triage on 2026-12-22:**
   - `#293`, split into `#294`, `#295`, `#296` and `#297`; three of its findings were already covered by `#72`, `#75` and `#134`.
+- **Closed in triage on 2026-12-23:**
+  - as a duplicate: `#254` (into `#118`).
