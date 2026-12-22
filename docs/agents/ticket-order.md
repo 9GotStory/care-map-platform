@@ -31,13 +31,13 @@ gh issue view <n> --repo 9GotStory/care-map --json blockedBy \
 
 A ticket's **wave** is 0 when it has no open blocker, and otherwise one more than its highest-wave blocker. Tickets in one wave do not block each other.
 
-## Snapshot (2026-12-22, recomputed live after `#81` closed)
+## Snapshot (2026-12-22, recomputed live after `#77` closed)
 
-Live query against `9GotStory/care-map`: `211` open issues in total.
+Live query against `9GotStory/care-map`: `213` open issues in total.
 - `4` open Specs (`#1`–`#4`).
 - `23` V1 feature tickets under Specs `#1`–`#4`. `#46` closed.
-- `26` `ready-for-agent` fix-up tickets. `#81` closed.
-- `158` `needs-triage` issues:
+- `25` `ready-for-agent` fix-up tickets. `#77` closed.
+- `161` `needs-triage` issues:
   - `#117`–`#137` (19 open), follow-ups from the delivery of `#26`;
   - `#139`–`#150` (11 open), follow-ups from the delivery of `#17`; `#138` was delivered with `#55`, and `#141` with `#22`;
   - `#151`–`#165` (14 open), follow-ups from the delivery of `#53`; `#161` was delivered with `#20`;
@@ -68,7 +68,8 @@ Live query against `9GotStory/care-map`: `211` open issues in total.
   - `#272`–`#276` (4 open), follow-ups from the delivery of `#32`; `#273` was delivered with `#46`;
   - `#277`, a follow-up from the delivery of `#46`;
   - `#278`–`#281`, follow-ups from the delivery of `#78`;
-  - `#282`–`#285`, follow-ups from the delivery of `#81`.
+  - `#282`–`#285`, follow-ups from the delivery of `#81`;
+  - `#286`–`#288`, follow-ups from the delivery of `#77`.
 
 ### Governance Track (`Spec #91`): closed
 
@@ -86,7 +87,7 @@ Live query against `9GotStory/care-map`: `211` open issues in total.
 | 2 | `#63` |
 
 - **Highest fan-out** (open blockers, fix-ups included):
-  - 2: `#77` (a fix-up; it blocks `#90` and `#101`). No feature ticket blocks more than one.
+  - 1: `#13`, `#39`, `#61` and `#62`. No ticket blocks more than one. `#77` closed (9GotStory/care-map-platform#132), so `#90` and `#101` are startable.
 - **Wave 0 fan-out:**
   - `#13`: 1 (`#18`)
   - `#39`: 1 (`#40`)
@@ -97,7 +98,7 @@ Live query against `9GotStory/care-map`: `211` open issues in total.
   - `#41` (PM2.5): closed, so the PM2.5 track is open.
   - `#53` (Work Queues): closed, so the Work Queues track is open.
 - **Next recommended tickets:**
-  - **Primary worktree:** `#38` (Flood follows the registry lifecycle; fan-out 0), once `#278` is decided. The one critical path starts with `#61`, which still waits for the Product Owner (below), and the other fan-out-1 tickets wait too: `#13` for the synthetic identifier namespace of OI-36, `#39` for `#201`. `#78` and `#227` are delivered (9GotStory/care-map-platform#129), so a handler is given its own Module's tables alone, and `#38` writes the first real ones, the one for `data-disposition` among them. A Data Disposition (`#25`) cannot finish while Flood and PM2.5 hold data without a handler of their own. `#278` (whether a handler's port stays SQL over its own tables, ADR-0012) decides how those handlers are written, so it is triaged first. `#81` is delivered (9GotStory/care-map-platform#130), so an event is taken only as its Module declared it, and whatever `#38` raises is declared with its payload schema in the Flood manifest. While `#278` waits, `#77` (fan-out 2) fits in between: it needs neither a screen nor a decision.
+  - **Primary worktree:** `#38` (Flood follows the registry lifecycle; fan-out 0), once `#278` is decided. The one critical path starts with `#61`, which still waits for the Product Owner (below), and the other fan-out-1 tickets wait too: `#13` for the synthetic identifier namespace of OI-36, `#39` for `#201`. `#78` and `#227` are delivered (9GotStory/care-map-platform#129), so a handler is given its own Module's tables alone, and `#38` writes the first real ones, the one for `data-disposition` among them. A Data Disposition (`#25`) cannot finish while Flood and PM2.5 hold data without a handler of their own. `#278` (whether a handler's port stays SQL over its own tables, ADR-0012) decides how those handlers are written, so it is triaged first. `#81` is delivered (9GotStory/care-map-platform#130), so an event is taken only as its Module declared it, and whatever `#38` raises is declared with its payload schema in the Flood manifest. `#77` is delivered (9GotStory/care-map-platform#132): one System Administrator grants alone, and the last one is kept. While `#278` waits, `#101` (the BEH-004 and BEH-005 tests) fits in between: it needs neither a screen nor a decision, and `#77` already finds a System Administrator's own grant in the Audit Log.
   - **Optional second worktree:** `#48` (adjust an episode's area; fan-out 0). It builds on the episode page and list that `#43`, `#45` and `#46` delivered. Its screens need the PO Design Approval Gate.
   - **Then:** `#61` (Person Merge; fan-out 1) once the Product Owner has decided, and `#52` (PM2.5 follows the registry lifecycle) after `#38`, so that its handlers follow the shape the first ones take. `#36` (Handoff Export) and `#37` (closing an event) are startable, with fan-out 0.
   - **Before `#51`:** `#262` (putting a mistaken Protection Action right) needs the Product Owner's decision, because the review fixes the totals at close.
@@ -105,7 +106,7 @@ Live query against `9GotStory/care-map`: `211` open issues in total.
   - **Before `#61`:** `#223` and `#224` need the Product Owner's decision: what the comparison shows, and which device entries and memberships a merged Person shows.
   - **Before `#39`:** `#201` (ordinary Flood enrollment) needs triage, because only an Emergency Enrollment (`#34`) enrolls a Person in Flood yet.
   - **Before `#35`** (Emergency Access, startable since `#115` closed; fan-out 0): `#266` needs the Product Owner's decision: who becomes responsible for a Person registered under a grant. `#265` (the glossary term and its Thai name) is best settled before its screens, which need the PO Design Approval Gate. The longest a grant may last stays a setting until OI-15.
-  - **Triage:** `#117`–`#285` wait in `needs-triage`. Several are Product Owner questions:
+  - **Triage:** `#117`–`#288` wait in `needs-triage`. Several are Product Owner questions:
     - from earlier deliveries: `#119`, `#123`, `#129`, `#131`, `#136`, `#158` and `#159`;
     - from `#15`: `#166` (how an Assessment Unknown is recorded), `#169` (two ADL events), `#170` (a membership undone by an error mark) and `#172` (the Public Contract change);
     - from `#16`: `#177` (a description for "อุปกรณ์อื่น"), `#183` (the contact number format) and `#185` (how "no phone" is recorded);
@@ -129,6 +130,7 @@ Live query against `9GotStory/care-map`: `211` open issues in total.
     - from `#115`: `#265` (whether a bounded grant is a term of its own) and `#266` (who becomes responsible for a Person registered under one), both before `#35`;
     - from `#25`: `#268` (which data keeps a Module from being Retired) and `#270` (how long the outbox keeps events about a Person), best settled with OI-12 and before real data;
     - from `#81`: `#285` (what a number field, and the Vulnerability Group in membership events, may carry under BEH-063), best settled with `#270` and before real data;
+    - from `#77`: `#286` (whether a System Administrator confirms before suspending their own account or giving up the role, and whether one may suspend another in a single press), best settled before a second System Administrator is set up for real;
     - from `#32`: `#274` (pinch to zoom, naming unplaced Dwellings where there are no order numbers, and whether the Audit Viewer keeps "บนแผนที่ N คน"; `#46` delivered its fourth point);
     - from `#31`: `#248` (a band for people whose Evacuation Priority cannot be calculated, and whether they carry order numbers), `#249` (refusing or naming an override to the level already in force) and `#253` (three Priority Override details: wording, the "ปรับ…" button, withdrawing on a phone).
 
@@ -150,16 +152,18 @@ Live query against `9GotStory/care-map`: `211` open issues in total.
 
     From `#81`: `#282` (a Data Quality Review item whose owner or type is no longer declared cannot be decided) is a gap to weigh before real data, and before any Module drops an item type. `#283` (the two event rules read only a declaration that writes out its event type) is a harness rule's reach, and `#284` (one list of the kinds a payload may hold, and declarations typed where they are written) is tidying.
 
+    From `#77`: `#287` (the account page says the last System Administrator rule only after a refusal, and the saved and refused wording) and `#288` (24px targets on a phone, three fields named the same, a placeholder's contrast) are screen gaps, best taken with `#90`.
+
     `#140` (subdistrict boundary data size) must be settled before real boundary data is loaded. `#167` (ADL writes racing) and `#186` (personal data left on screen after a refused re-read) are gaps to weigh before real data, as is `#210` (offline saves sent later, unseen). `#187` (an outcome for each averaging period) is best settled before `#42`.
 
-### Standalone Fix-Up Queue (`ready-for-agent`, rule 4; 26 open)
+### Standalone Fix-Up Queue (`ready-for-agent`, rule 4; 25 open)
 
 - **Safety and real-data gaps:** these may overtake the critical path (rule 4).
   - `#105`: the registry's Processing Declaration lists the Person data it stores (`registry-draft-4`, since `#27` took `registry-draft-2` and `#44` `registry-draft-3`).
   - `#75` and `#76`: ADR-0040; before real data.
-- **Blocked:**
-  - `#90` (account screens, including `#87` and `#88`): blocked by `#77`.
-  - `#101` (BEH-004 and BEH-005 tests): blocked by `#77`.
+- **Startable since `#77` closed:**
+  - `#101` (BEH-004 and BEH-005 tests): no screen and no decision.
+  - `#90` (account screens, including `#87` and `#88`): best taken with `#287` and `#288` once they are triaged.
 - **Registry, from `#12`:**
   - `#104`: the confirmed registration lists.
   - `#110`: Person Name in three parts, Thai name order.
@@ -168,7 +172,6 @@ Live query against `9GotStory/care-map`: `211` open issues in total.
   - `#112`: the person page leads with the Dependency Level.
   - `#111`: the registry shell and palette, including `#106`. It needs the PO Design Approval Gate.
 - **Platform:**
-  - `#77` (fan-out 2): ADR-0041, one System Administrator.
   - Outbox: `#82`, `#83` and `#84`.
   - The delivery review screen: `#86`, which needs the PO Design Approval Gate.
   - Configuration: `#98` (office name, DEC-020) and `#100` (Geographic Scope is fixed).
