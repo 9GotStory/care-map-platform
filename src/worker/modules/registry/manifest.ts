@@ -172,10 +172,43 @@ export const createRegistryModule = (
   scheduledJobs: [{ jobId: 'finish-dispositions', obligation: true, run: finishDispositions }],
   processingDeclaration: {
     // A draft until the Purpose and Legal Basis Review (OI-08, OI-09); Synthetic Data only.
-    version: 'registry-draft-3',
+    version: 'registry-draft-4',
     purpose: 'ระบุและติดตามดูแลกลุ่มเปราะบางในอำเภอ',
     legalBasis: { pending: 'OI-08, OI-09' },
-    requiredData: [],
+    // Each kind of Person data the registry stores, in GLOSSARY's terms (#105). A change to what
+    // it stores is a change to this list, under a new version.
+    requiredData: [
+      // Person Identity: the Person Name, sex, and a Date of Birth or a Recorded Age.
+      'ชื่อ-สกุล เพศ และวันเกิดหรืออายุที่บันทึก พร้อมวันที่ของอายุและผู้ให้ข้อมูลอายุ',
+      // The Thai national ID answer. No number is stored yet, only why there is none.
+      'คำตอบเรื่องเลขประจำตัวประชาชน ขณะนี้เก็บเฉพาะเหตุที่ยังไม่มีเลข',
+      // The Dwelling's address and location, and the Person's Residence there.
+      'ที่อยู่และพิกัดของหลังคาเรือน และที่พักอาศัยหลัก',
+      'การประเมิน ADL และระดับภาวะพึ่งพิงที่ได้จากการประเมิน',
+      // Vulnerability Membership.
+      'การอยู่ในกลุ่มเปราะบาง',
+      // Care Responsibility: the Primary Responsible Unit or Unassigned, each Supporting Care
+      // Unit, and a Transfer request.
+      'หน่วยบริการหลักที่รับผิดชอบ หรือยังไม่มีหน่วยรับผิดชอบ',
+      'หน่วยบริการร่วมดูแล',
+      'คำขอโอนความรับผิดชอบพร้อมเหตุผล',
+      'สถานะการขึ้นทะเบียน',
+      // Vital Status, with the date of a death and where word of it came from.
+      'สถานะการมีชีวิต พร้อมวันที่เสียชีวิตและแหล่งข้อมูล',
+      // The Care Network. Caregivers and Health Volunteers are third parties, not only the
+      // Person: for the Purpose and Legal Basis Review (OI-08, OI-09) and retention (OI-12).
+      'เครือข่ายผู้ดูแล: ชื่อและบทบาทของผู้ดูแล ผู้ดูแลหลัก ชื่อ อสม. และการไม่มีผู้ดูแล',
+      // Medical Device Dependency, and the established fact of none.
+      'การพึ่งพาอุปกรณ์ทางการแพทย์ และการไม่พึ่งพาอุปกรณ์',
+      // The Person's own numbers and their Care Network's, third parties' again.
+      'เบอร์ติดต่อของบุคคลและของเครือข่ายผู้ดูแล',
+      // A Person Merge, and what Duplicate Detection flagged with how it was decided.
+      'การรวมบุคคล และคู่ที่อาจซ้ำกันพร้อมผลการตัดสิน',
+      // What waits for Data Quality Review.
+      'รายการที่รอการทบทวนคุณภาพข้อมูล',
+      // The Disposition Record: a Person ID in it is still personal data.
+      'บันทึกการกำจัดข้อมูล',
+    ],
     // Both read people through the Public Contract: Flood (Product Owner, 2026-12-14, #24, #27)
     // and PM2.5, for Individual Monitoring (#44).
     recipients: ['โมดูลน้ำท่วม', 'โมดูลฝุ่น PM2.5'],

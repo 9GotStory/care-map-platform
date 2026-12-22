@@ -203,10 +203,28 @@ describe('Module Activation Status', () => {
       status: 'not_activated',
       // What the approver approves, with what still awaits review marked as pending.
       processingDeclaration: {
-        version: 'registry-draft-3',
+        version: 'registry-draft-4',
         purpose: 'ระบุและติดตามดูแลกลุ่มเปราะบางในอำเภอ',
         legalBasis: { pending: 'OI-08, OI-09' },
-        requiredData: [],
+        // Each kind of Person data the registry stores, in GLOSSARY's terms (#105).
+        requiredData: [
+          'ชื่อ-สกุล เพศ และวันเกิดหรืออายุที่บันทึก พร้อมวันที่ของอายุและผู้ให้ข้อมูลอายุ',
+          'คำตอบเรื่องเลขประจำตัวประชาชน ขณะนี้เก็บเฉพาะเหตุที่ยังไม่มีเลข',
+          'ที่อยู่และพิกัดของหลังคาเรือน และที่พักอาศัยหลัก',
+          'การประเมิน ADL และระดับภาวะพึ่งพิงที่ได้จากการประเมิน',
+          'การอยู่ในกลุ่มเปราะบาง',
+          'หน่วยบริการหลักที่รับผิดชอบ หรือยังไม่มีหน่วยรับผิดชอบ',
+          'หน่วยบริการร่วมดูแล',
+          'คำขอโอนความรับผิดชอบพร้อมเหตุผล',
+          'สถานะการขึ้นทะเบียน',
+          'สถานะการมีชีวิต พร้อมวันที่เสียชีวิตและแหล่งข้อมูล',
+          'เครือข่ายผู้ดูแล: ชื่อและบทบาทของผู้ดูแล ผู้ดูแลหลัก ชื่อ อสม. และการไม่มีผู้ดูแล',
+          'การพึ่งพาอุปกรณ์ทางการแพทย์ และการไม่พึ่งพาอุปกรณ์',
+          'เบอร์ติดต่อของบุคคลและของเครือข่ายผู้ดูแล',
+          'การรวมบุคคล และคู่ที่อาจซ้ำกันพร้อมผลการตัดสิน',
+          'รายการที่รอการทบทวนคุณภาพข้อมูล',
+          'บันทึกการกำจัดข้อมูล',
+        ],
         recipients: ['โมดูลน้ำท่วม', 'โมดูลฝุ่น PM2.5'],
         retention: { pending: 'OI-12' },
       },
@@ -332,5 +350,47 @@ describe('Module Activation Status', () => {
 
     const unrecognised = { read: async () => new Map([['example-i', 'enabled']]) };
     expect(await activated({ moduleStatuses: unrecognised })).toEqual([]);
+  });
+
+  it('refuses an approval of the registry under the declaration it has replaced, and records it (#105)', async () => {
+    const change = await changeStatus(APPROVER, 'registry', {
+      ...activation,
+      processingDeclarationVersion: 'registry-draft-3',
+    });
+    expect(change.status).toBe(409);
+    expect(await errorCode(change)).toBe('DECLARATION_VERSION_MISMATCH');
+
+    const audit = await searchAudit({ targetReference: 'registry' });
+    const { entries } = (await audit.json()) as { entries: unknown[] };
+    expect(entries).toEqual([
+      expect.objectContaining({
+        actorId: APPROVER_ID,
+        action: 'module.status.change',
+        moduleId: 'platform',
+        outcome: 'refused',
+        targetReference: 'registry',
+      }),
+    ]);
+  });
+
+  it('activates the registry under the declaration it makes now (#105)', async () => {
+    const change = await changeStatus(APPROVER, 'registry', {
+      ...activation,
+      processingDeclarationVersion: 'registry-draft-4',
+    });
+    expect(change.status).toBe(200);
+
+    const list = await get('/api/module-activation', APPROVER);
+    const { modules } = (await list.json()) as {
+      modules: { moduleId: string; status: string; history: unknown[] }[];
+    };
+    const registry = modules.find((module) => module.moduleId === 'registry');
+    expect(registry?.status).toBe('activated');
+    expect(registry?.history).toEqual([
+      expect.objectContaining({
+        toStatus: 'activated',
+        processingDeclarationVersion: 'registry-draft-4',
+      }),
+    ]);
   });
 });
