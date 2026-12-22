@@ -131,6 +131,27 @@ async function auditEntries(filters: Record<string, string>): Promise<Entry[]> {
   return ((await response.json()) as { entries: Entry[] }).entries;
 }
 
+/** The changes of access made to this account, as the Audit Log has them: by whom and why. */
+async function accessChangesTo(userId: string) {
+  const entries = await auditEntries({ targetReference: userId });
+  return entries.map(({ actorId, moduleId, action, outcome, reason }) => ({
+    actorId,
+    moduleId,
+    action,
+    outcome,
+    reason,
+  }));
+}
+
+/** A change of access that took effect, as account management records it. */
+const accessChanged = (actorId: string, reason: string) => ({
+  actorId,
+  moduleId: 'platform',
+  action: 'account.access.change',
+  outcome: 'granted',
+  reason,
+});
+
 /** What this account did in the registry, as the Audit Log has it: the action, how it ended and under which roles. */
 async function registryRecordOf(userId: string) {
   const entries = await auditEntries({ actorId: userId, moduleId: 'registry' });
@@ -208,7 +229,7 @@ beforeAll(async () => {
 describe('a System Administrator reaches a Person only by a grant the Audit Log holds (BEH-004)', () => {
   // Characterization: account management records every change of access (#8, #77), and the
   // central authorization service reads the account afresh on each request (#12).
-  it('refuses one with no registry role, records the role another System Administrator gives them, and then shows them that unit alone', async () => {
+  it('refuses one who is not Service Unit Staff, records that role as another System Administrator gives it, and then shows them that unit alone', async () => {
     const ofUnitA = 'นางสมมติ หน่วยเอ ก่อนให้สิทธิ์';
     const ofUnitB = 'นายสมมติ หน่วยบี ก่อนให้สิทธิ์';
     const handleOfUnitA = await register(UNIT_A, ofUnitA);
@@ -228,22 +249,16 @@ describe('a System Administrator reaches a Person only by a grant the Audit Log 
     expect((await changeAccess(GRANTER, GRANTED_ADMIN_ID, grant)).status).toBe(200);
 
     // Who granted, to whom, and why.
-    expect(await auditEntries({ targetReference: GRANTED_ADMIN_ID })).toEqual([
-      expect.objectContaining({
-        actorId: GRANTER_ID,
-        moduleId: 'platform',
-        action: 'account.access.change',
-        outcome: 'granted',
-        reason: grant.reason,
-      }),
+    expect(await accessChangesTo(GRANTED_ADMIN_ID)).toEqual([
+      accessChanged(GRANTER_ID, grant.reason),
     ]);
 
-    const mine = await myPeople(GRANTED_ADMIN);
-    const names = mine.map((person) => person.fullName);
+    const people = await myPeople(GRANTED_ADMIN);
+    const names = people.map((person) => person.fullName);
     expect(names).toContain(ofUnitA);
     expect(names).not.toContain(ofUnitB);
-    const own = mine.find((person) => person.fullName === ofUnitA);
-    const opened = await personPage(String(own?.handle), GRANTED_ADMIN);
+    const reached = people.find((person) => person.fullName === ofUnitA);
+    const opened = await personPage(String(reached?.handle), GRANTED_ADMIN);
     expect(opened.status).toBe(200);
     expect(await opened.text()).toContain(ofUnitA);
 
@@ -259,7 +274,7 @@ describe('a System Administrator reaches a Person only by a grant the Audit Log 
   });
 
   // Characterization: a System Administrator changes their own account since #77 (ADR-0041).
-  it('finds one who gives their own account a registry role as both who granted and to whom, and then shows them that unit alone', async () => {
+  it('finds one who makes their own account Service Unit Staff as both who granted and to whom, and then shows them that unit alone', async () => {
     const ofUnitA = 'นายสมมติ หน่วยเอ ให้สิทธิ์ตนเอง';
     const ofUnitB = 'นางสมมติ หน่วยบี ให้สิทธิ์ตนเอง';
     await register(UNIT_A, ofUnitA);
@@ -273,22 +288,16 @@ describe('a System Administrator reaches a Person only by a grant the Audit Log 
     };
     expect((await changeAccess(OWN_ADMIN, OWN_ADMIN_ID, grant)).status).toBe(200);
 
-    expect(await auditEntries({ targetReference: OWN_ADMIN_ID })).toEqual([
-      expect.objectContaining({
-        actorId: OWN_ADMIN_ID,
-        moduleId: 'platform',
-        action: 'account.access.change',
-        outcome: 'granted',
-        reason: grant.reason,
-      }),
+    expect(await accessChangesTo(OWN_ADMIN_ID)).toEqual([
+      accessChanged(OWN_ADMIN_ID, grant.reason),
     ]);
 
-    const mine = await myPeople(OWN_ADMIN);
-    const names = mine.map((person) => person.fullName);
+    const people = await myPeople(OWN_ADMIN);
+    const names = people.map((person) => person.fullName);
     expect(names).toContain(ofUnitB);
     expect(names).not.toContain(ofUnitA);
-    const own = mine.find((person) => person.fullName === ofUnitB);
-    expect((await personPage(String(own?.handle), OWN_ADMIN)).status).toBe(200);
+    const reached = people.find((person) => person.fullName === ofUnitB);
+    expect((await personPage(String(reached?.handle), OWN_ADMIN)).status).toBe(200);
     expect(await registryRecordOf(OWN_ADMIN_ID)).toEqual(
       expect.arrayContaining([
         { action: 'person.list', outcome: 'refused', roles: [SYSTEM_ADMINISTRATOR] },
@@ -303,13 +312,13 @@ const errorCode = async (response: Response) =>
   ((await response.json()) as { error: { code: string } }).error.code;
 
 describe('a Permission taken away is gone on the next request (BEH-005)', () => {
-  // Characterization: the account is read afresh on every request (#6, #12). An account always
-  // holds a role, so the registry role is taken by leaving one that reaches no Person.
+  // Characterization: the account is read afresh on every request (#6, #12). Account management
+  // leaves every account a role, so this one is taken by leaving one that reaches no Person.
   it('refuses the people list and a Person by handle on the request after the role is taken away, in the same session', async () => {
-    const mine = 'นายสมมติ หน่วยเอ ก่อนถอนสิทธิ์';
-    const handle = await register(LEAVING_STAFF, mine);
+    const fullName = 'นายสมมติ หน่วยเอ ก่อนถอนสิทธิ์';
+    const handle = await register(LEAVING_STAFF, fullName);
     expect((await personPage(handle, LEAVING_STAFF)).status).toBe(200);
-    expect((await myPeople(LEAVING_STAFF)).map((person) => person.fullName)).toContain(mine);
+    expect((await myPeople(LEAVING_STAFF)).map((person) => person.fullName)).toContain(fullName);
 
     const revocation = {
       roles: [SYSTEM_ADMINISTRATOR],
@@ -322,7 +331,7 @@ describe('a Permission taken away is gone on the next request (BEH-005)', () => 
     const opened = await personPage(handle, LEAVING_STAFF);
 
     expect([listed.status, opened.status]).toEqual([403, 403]);
-    expect(await opened.clone().text()).not.toContain(mine);
+    expect(await opened.clone().text()).not.toContain(fullName);
     expect([await errorCode(listed), await errorCode(opened)]).toEqual(['FORBIDDEN', 'FORBIDDEN']);
     const refused = await auditEntries({ actorId: LEAVING_STAFF_ID, outcome: 'refused' });
     expect(
@@ -342,11 +351,11 @@ describe('a Permission taken away is gone on the next request (BEH-005)', () => 
 
   // Characterization: the Registered in Error preview asks for the permission set on every
   // request (#22). The role stays, so only what the set opened is refused.
-  it('refuses what the Registry Steward permission set opened about a Person on the request after the set is taken away', async () => {
-    const theirs = 'นางสมมติ หน่วยเอ นายทะเบียน';
-    await register(UNIT_A, theirs);
-    const listed = (await myPeople(STEWARD)).find((person) => person.fullName === theirs);
-    const handle = String(listed?.handle);
+  it('refuses the Registered in Error preview the Registry Steward permission set opened on the request after the set is taken away', async () => {
+    const fullName = 'นางสมมติ หน่วยเอ นายทะเบียน';
+    await register(UNIT_A, fullName);
+    const reached = (await myPeople(STEWARD)).find((person) => person.fullName === fullName);
+    const handle = String(reached?.handle);
     const consequences = `${REGISTRY}/people/${handle}/registered-in-error/consequences`;
     expect((await read(consequences, STEWARD)).status).toBe(200);
 
