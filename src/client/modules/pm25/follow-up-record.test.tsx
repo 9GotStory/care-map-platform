@@ -193,7 +193,7 @@ describe('recording a follow-up from the list (Spec #3 stories 44 and 45)', () =
     renderEpisode();
 
     const stamp = await stampOf();
-    expect(stamp).toHaveAccessibleName(`บันทึกการติดตามของ${FULL_NAME} (ตอนนี้: ยังไม่ได้ติดตาม)`);
+    expect(stamp).toHaveAccessibleName(`บันทึกการติดตามของ${FULL_NAME} ตอนนี้: ยังไม่ได้ติดตาม`);
     await user.click(stamp);
     const sheet = await panel();
     expect(within(sheet).getByText(`${FULL_NAME} · ม.1 บ้านสมมติเหนือ`)).toBeVisible();
@@ -214,7 +214,7 @@ describe('recording a follow-up from the list (Spec #3 stories 44 and 45)', () =
       },
     ]);
     const after = await stampOf();
-    expect(after).toHaveAccessibleName(`บันทึกการติดตามของ${FULL_NAME} (ตอนนี้: ติดต่อไม่ได้)`);
+    expect(after).toHaveAccessibleName(`บันทึกการติดตามของ${FULL_NAME} ตอนนี้: ติดต่อไม่ได้`);
     expect(after).toHaveFocus();
     // What stands now and when: 12:40 Thai time, as the server answered.
     expect(screen.getByText(/^บันทึกแล้ว: ติดต่อไม่ได้ เมื่อ .*12:40\s?น\.$/)).toBeVisible();
@@ -277,7 +277,7 @@ describe('a follow-up that reached the Person (Spec #3 stories 46–48)', () => 
       },
     ]);
     expect(await stampOf()).toHaveAccessibleName(
-      `บันทึกการติดตามของ${FULL_NAME} (ตอนนี้: ส่งต่อแล้ว รอผล)`,
+      `บันทึกการติดตามของ${FULL_NAME} ตอนนี้: ส่งต่อแล้ว รอผล`,
     );
   });
 

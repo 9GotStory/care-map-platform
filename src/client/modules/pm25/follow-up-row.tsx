@@ -162,24 +162,30 @@ function NameAndPlace({
         <p className="text-sm break-words text-mute">{responsibleUnit.name}</p>
       )}
       {residence && residence.locationState !== 'none' && (
-        <ShowOnMapButton
-          of={person.fullName}
-          selected={selected}
-          onPress={(button) => onSelect(person, button)}
-        />
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-1">
+          <ShowOnMapButton
+            of={person.fullName}
+            selected={selected}
+            onPress={(button) => onSelect(person, button)}
+          />
+          {/* A position that is confirmed goes without saying. */}
+          {residence.locationState === 'unverified' && <Location state="unverified" />}
+        </div>
       )}
       <p className="flex flex-wrap gap-1 pt-0.5 empty:hidden">
         {residence === null && <DataQualityTag>ที่อยู่หลักยังไม่บันทึก</DataQualityTag>}
-        {/* A position that is confirmed goes without saying: the way to the map is there. */}
-        {residence && residence.locationState !== 'verified' && (
-          <LocationText location={{ state: residence.locationState, accuracyMeters: null }} />
-        )}
+        {residence?.locationState === 'none' && <Location state="none" />}
         {responsibleUnit.kind === 'unassigned' && <DataQualityTag>{NO_UNIT}</DataQualityTag>}
         <ReviewFlags reviews={person.dataQualityReviews} />
       </p>
     </div>
   );
 }
+
+/** What is missing of where someone lives: never the position itself, which only the map holds. */
+const Location = ({ state }: { state: 'unverified' | 'none' }) => (
+  <LocationText location={{ state, accuracyMeters: null }} />
+);
 
 /** What the save did, beside the stamp it changed. The keyboard is on the stamp, so this only comes into view. */
 function SavedUnderStamp({ children }: { children: string }) {

@@ -52,7 +52,8 @@ export function FollowUpStamp({
       type="button"
       onClick={onPress}
       aria-haspopup="dialog"
-      aria-label={`บันทึกการติดตามของ${of} (ตอนนี้: ${FOLLOW_UP_WORD[state]})`}
+      // Without brackets, so that it still holds the words on the stamp (9GotStory/care-map#273).
+      aria-label={`บันทึกการติดตามของ${of} ตอนนี้: ${FOLLOW_UP_WORD[state]}`}
       // Above the row's own link to the person page.
       className={`group relative z-10 flex min-h-11 w-full cursor-pointer items-center gap-2 border-[1.5px] border-current px-[9px] py-1 text-left leading-[1.3] font-bold sm:w-[188px] ${COLOUR[state]} ${OUTLINE[state]} ${focusRing}`}
     >

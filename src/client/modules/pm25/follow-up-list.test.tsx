@@ -98,7 +98,7 @@ describe("a row of an episode's follow-up list", () => {
     // The stamp is the button that records the next follow-up (#47).
     expect(
       within(row).getByRole('button', {
-        name: `บันทึกการติดตามของนางบัวเรียน สมมุติ (ตอนนี้: ${word})`,
+        name: `บันทึกการติดตามของนางบัวเรียน สมมุติ ตอนนี้: ${word}`,
       }),
     ).toBeVisible();
     expect(screen.getByRole('main')).not.toHaveTextContent(/เกินกำหนด|ครบกำหนด|เลยกำหนด/);

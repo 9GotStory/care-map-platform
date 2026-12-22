@@ -321,7 +321,7 @@ A restrained booklet palette: neutral paper and ink carry almost everything, thr
 ### Primary
 - **Registry Booklet Green** (registry): the cover colour of the `Vulnerable Person Registry` module. In the Flood specimen it appears only as the module swatch in the rail; it owns the registry shell once that is built.
 - **River Blue** (flood): the cover colour of the Flood module. It fills the rail and the phone top bar, tints the open-event strip, fills the primary button, marks the selected person in the list and on the map, and colours the awaiting-evacuation stamp.
-- **Haze Ochre** (haze): the cover colour of the PM2.5 module. In the specimen it is the module swatch and the dashed outline of a proposed PM2.5 episode waiting to be confirmed.
+- **Haze Ochre** (haze): the cover colour of the PM2.5 module. In the specimen it is the module swatch and the dashed outline of a proposed PM2.5 episode waiting to be confirmed. On an episode's follow-up list it marks the selected person, in the list and on the map (The One Selection Mark Rule).
 
 ### Secondary
 - **River Wash** (flood-tint): the open-event strip, the selected list row and the checked status option.
@@ -406,7 +406,7 @@ The system is flat. Depth is tonal: Booklet Paper ground, Card White panels, Hea
 
 ### Shadow Vocabulary
 - **Sheet lift** (`box-shadow: 0 -8px 28px rgba(28,38,34,.18)`): the phone bottom sheet only, the single element that sits above the page.
-- **Selection ring** (`box-shadow: 0 0 0 2px #fff, 0 0 0 4px #1e4f86`): the selected order pin in the list, and the pin or group that holds the selected person on the map (The One Selection Mark Rule).
+- **Selection ring** (`box-shadow: 0 0 0 2px #fff, 0 0 0 4px` in the module's cover colour, `#1e4f86` in Flood): the selected order pin in the list, and the pin or group that holds the selected person on the map (The One Selection Mark Rule).
 - **Evacuated inner rule** (`box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 3px rgba(31,90,70,.4)`): the second ring inside the evacuated stamp.
 - **Live halo** (`box-shadow: 0 0 0 3px rgba(30,79,134,.2)`): the dot that marks the open event in the strip.
 
@@ -442,7 +442,7 @@ The same five glyphs label the status count group and the options in the update 
 **The Dated Stamp Rule.** A recorded status always shows when it took effect and who recorded it (for example "10:12 · รพ.สต.ห้วยหม้าย"). The effective time is entered by the person recording, separately from the time of saving.
 
 ### Follow-up Stamp
-Where following one Person up stands in a PM2.5 Episode, on its follow-up list (9GotStory/care-map#45; Product Owner, 2026-12-17). It is a Status Stamp in form: the same glyphs, 1.5px outline and bold word. It is the button that records the next follow-up (Product Owner, 2026-12-21; 9GotStory/care-map#47): at least 44px tall, 188px wide on desktop and the full width of a phone card, with the edit pencil in Faint Grey at the far right that darkens to ink on hover. What dates it stands in the column beside it: the channel and result, the effective time and the recorder's organisation. The accessible name states the person and the state ("บันทึกการติดตามของ… (ตอนนี้: ติดตามแล้ว)"). A saved follow-up says so beneath it in the saved message, and the keyboard returns to it.
+Where following one Person up stands in a PM2.5 Episode, on its follow-up list (9GotStory/care-map#45; Product Owner, 2026-12-17). It is a Status Stamp in form: the same glyphs, 1.5px outline and bold word. It is the button that records the next follow-up (Product Owner, 2026-12-21; 9GotStory/care-map#47): at least 44px tall, 188px wide on desktop and the full width of a phone card, with the edit pencil in Faint Grey at the far right that darkens to ink on hover. What dates it stands in the column beside it: the channel and result, the effective time and the recorder's organisation. The accessible name states the person and the state ("บันทึกการติดตามของ… ตอนนี้: ติดตามแล้ว"; without brackets, as on the Status Stamp. Product Owner, 2026-12-22, 9GotStory/care-map#273). A saved follow-up says so beneath it in the saved message, and the keyboard returns to it.
 - **ยังไม่ได้ติดตาม (not yet followed up):** dotted empty box; dotted outline, squared 3px corners, no fill; ink.
 - **ส่งต่อแล้ว รอผล (referred, outcome pending):** dashed ring; dashed outline; Haze Ochre.
 - **ติดตามแล้ว (followed up):** solid ring with a check; solid outline; Haze Ochre. Never green, which means evacuated to safety: a follow-up does not say that the person is safe.
@@ -547,7 +547,7 @@ A white panel with a Header Band header ("แผนที่ · 7 จาก 8 �
 
 As built (Product Owner, 2026-12-21; 9GotStory/care-map#32):
 - **A pin is a Dwelling.** A white capsule with a 1.5px ink outline holds, for each person on the list who lives there, their status glyph and order number, three to a row. While no criteria are in force there is no number, only the glyph. Each person is a button of their own.
-- **Pins that would cover each other** stand as one marker, "18 หลัง", with 8px corners. Pressing it goes closer until they part. Dwellings at one position are set side by side at the closest zoom.
+- **Pins that would cover each other** stand as one marker, "18 หลัง", with 8px corners. Pressing it goes closer until they part, and says to a screen reader what is then in sight ("แสดง 1 หลัง และ 2 กลุ่ม"; 9GotStory/care-map#274). Dwellings at one position are set side by side at the closest zoom.
 - **Selecting.** "ดูบนแผนที่" stands beside the coordinates in the row; pressing the row still opens the person page. The map goes closer until the chosen pin and its name stand clear. Choosing a pin turns the list to that person's page and brings their row into view; it never filters the list. Pressing again lets go. A group that holds the chosen person takes the selection mark.
 - **Moving.** The zoom buttons (44px on a phone), dragging, and the arrow keys when the map has the keyboard. Beside the list, "ข้ามไปแผนที่" before the table appears when the keyboard reaches it and takes the keyboard to the map. Until it is brought closer the map does not catch a finger, so the page scrolls.
 - **Out of sight.** While any placed Dwelling is outside the frame, a line under the map says how many ("อีก 27 หลังอยู่นอกกรอบ"), with "ดูทั้งหมด" back to where the map opened.
@@ -555,7 +555,13 @@ As built (Product Owner, 2026-12-21; 9GotStory/care-map#32):
 - **Below 1240px** "ดู <ชื่อ> ในรายชื่อ" under the map leads back to the row, and the keyboard goes with it. Beside the list it is there only while the row is on another page. The toggle brings the list back at the chosen row, or where it was left.
 - **When it cannot be shown:** "แสดงแผนที่ไม่ได้ตอนนี้", "รายชื่อยังใช้งานได้ตามปกติ" and ลองอีกครั้ง, in the map's place. The list is untouched.
 
-**The One Selection Mark Rule.** The selected person carries the same mark in the list and on the map: a River Blue filled pin with an outer ring. The map pin adds a white name label outlined in River Blue, and the list row takes River Wash. The name comes from the list, never from the map's data. The row's "ดูบนแผนที่" is filled River Blue too, which is the mark in a list with no order pins. No other colour or shape means "selected".
+Beside a PM2.5 Episode's follow-up list (Product Owner, 2026-12-22; 9GotStory/care-map#46) it is the same panel, with these differences:
+- **No numbers.** A pin holds only the follow-up glyph of each person who lives there, because the list is in no order of urgency (The Nobody Is Due Rule).
+- **In the row,** "ดูบนแผนที่" stands under the address with no coordinates beside it: the list does not need them. A position nobody confirmed carries the tag "พิกัดยังไม่ยืนยัน", and a Dwelling without one "ไม่มีพิกัด".
+- **Under the map,** Dwellings with no coordinates and people with no recorded address are counted on lines of their own ("3 หลังไม่มีพิกัด", "2 คนไม่ได้บันทึกที่อยู่หลัก"), since nobody knows how many Dwellings the latter are.
+- **While nobody is recorded as living in the area** there is no map.
+
+**The One Selection Mark Rule.** The selected person carries the same mark in the list and on the map: a pin filled in the module's cover colour, with an outer ring. The map pin adds a white name label outlined in that colour, and the list row takes its wash. In Flood that is River Blue and River Wash, in PM2.5 Haze Ochre and Haze Wash (The Cover Colour Rule; Product Owner, 2026-12-22; 9GotStory/care-map#46). The name comes from the list, never from the map's data. The row's "ดูบนแผนที่" is filled in the cover colour too, which is the mark in a list with no order pins. No other colour or shape means "selected".
 
 ### Update Panel / Bottom Sheet
 On desktop the panel is a centred dialog, a white 12px panel with 16px padding: a Title, a line naming the person (order · name · village), the five status options, the effective-time field, then ยกเลิก and บันทึก side by side, 46px tall. On a phone it is a bottom sheet: fixed to the bottom, 16px top corners, Sheet lift, up to 86% of the viewport height, rising 24px into place over 0.32s (`cubic-bezier(.16,1,.3,1)`) only when the user has not asked for reduced motion.
