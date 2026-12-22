@@ -12,6 +12,7 @@ import type {
   VitalStatus,
 } from '@shared/schemas/person';
 import type { AuthorizationContext } from '../../platform/authorization/authorization';
+import type { LocationsByPerson } from './contract/dwelling-map';
 import type { MembershipRequestOutcome } from './people/membership-request';
 import type { Age } from './people/person-age';
 import type { GivenAlias } from './aliases/alias-repository';
@@ -27,6 +28,8 @@ import type { ExpectedRefusal, ModuleChange } from '../../platform/transactions'
  * registry applies its Organization Scope inside each query. Persons are named
  * by Person ID here; a Module's own routes give the browser handles instead.
  */
+
+export { dwellingMapOf, type LocationsByPerson } from './contract/dwelling-map';
 
 export const REGISTRY_CONTRACT = REGISTRY_MODULE.moduleId;
 
@@ -480,6 +483,20 @@ export interface ListReader {
 /** A batched answer by the Person ID it was asked by. */
 export const byPerson = <T extends { personId: string }>(rows: readonly T[]) =>
   new Map(rows.map((row) => [row.personId, row]));
+
+/** Where each of these Persons' Dwellings is, read a batch at a time. */
+export async function locationsOf(
+  { registry, context }: ListReader,
+  members: readonly { personId: string }[],
+): Promise<LocationsByPerson> {
+  const locations = new Map<string, DwellingLocation>();
+  for (const personIds of batchesOf(members.map(({ personId }) => personId))) {
+    for (const row of await registry.dwellingLocations(context, { personIds })) {
+      locations.set(row.personId, row.location);
+    }
+  }
+  return locations;
+}
 
 /** A unit, or those nobody is responsible for, as a list of people is filtered by it. */
 export const unitKeyOf = (unit: PrimaryResponsibleUnit): string =>

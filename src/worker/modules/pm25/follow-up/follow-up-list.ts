@@ -188,6 +188,8 @@ export async function rowsOf(
             name: dwelling.villageName,
           },
           subdistrictName: dwelling.subdistrictName,
+          /** How far to trust where it is; the map alone holds the position. */
+          locationState: dwelling.locationState,
         },
         responsibleUnit,
         medicalDeviceDependency: summary.medicalDeviceDependency,

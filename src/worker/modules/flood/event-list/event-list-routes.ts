@@ -6,7 +6,7 @@ import type { ProtectedField } from '../../../platform/authorization/authorizati
 import { requirePermission } from '../../../platform/authorization/require-permission';
 import type { AppEnv } from '../../../platform/http/app-env';
 import { checkedQuery, refuse, type Refusal } from '../../../platform/http/refusal';
-import { registryContractOf } from '../../registry/public-contract';
+import { locationsOf, registryContractOf } from '../../registry/public-contract';
 import { EVENT_NOT_FOUND, findFloodEvent } from '../events/event-repository';
 import {
   FLOOD_ACTIONS,
@@ -22,7 +22,7 @@ import {
   type PriorityCriteria,
 } from '../priority/criteria';
 import { membersOf, rowsOf, sortedBy } from './event-list';
-import { locationsOf, mapOf } from './event-map';
+import { mapOf } from './event-map';
 import { overviewOf } from './overview';
 
 const VIEW_LIST = { moduleId: FLOOD_MODULE.moduleId, action: FLOOD_ACTIONS.viewList };
@@ -83,7 +83,7 @@ export const eventListRoutes = (priorityCriteria: readonly PriorityCriteria[]) =
       const sorted = await sortedBy(reader, members, query.sort ?? 'order');
       const locations = await locationsOf(reader, members);
       const rows = await rowsOf(reader, sorted.slice(start, start + LIST_PAGE_SIZE), locations);
-      const map = await mapOf(sorted, {
+      const { map, mappedCount } = await mapOf(sorted, {
         pageSize: LIST_PAGE_SIZE,
         handles: c.var.handles,
         locations,
@@ -99,8 +99,7 @@ export const eventListRoutes = (priorityCriteria: readonly PriorityCriteria[]) =
           list: 'flood-event',
           filters: query,
           resultCount: rows.length,
-          // The map tells where more people live than the page names.
-          mappedCount: map.places.reduce((count, { people }) => count + people.length, 0),
+          mappedCount,
         },
       });
       const people = await Promise.all(
