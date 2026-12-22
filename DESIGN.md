@@ -390,12 +390,12 @@ Tokens are named so they map one-to-one onto Tailwind CSS v4 theme variables (`-
 
 The desktop shell is a two-column grid: a 200px rail in the module cover colour, sticky at full height, and the main column. The main column opens with the open-event strip (46px, River Wash, hairline below), then the page at 22px top and 28px side padding, stacking its blocks with a 16px gap: title and actions, count groups, filters, then the work area.
 
-The work area puts the priority list and the map side by side: the list takes the remaining width and the map a fixed 288px column, 16px apart, with the map sticky 16px from the top. The table fills its panel width; the status stamp column sits at the far right.
+The work area puts the priority list and the map side by side: the list takes the remaining width and the map a fixed 288px column, 16px apart, with the map sticky 16px from the top. The table fills its panel width; the status stamp column sits at the far right. A page with a map may be wider than the others, up to 1312px where the others stop at 1024px, and the shell widens with it (Product Owner, 2026-12-21; 9GotStory/care-map#32).
 
 Spacing is a dense form rhythm, not a strict 4/8 grid. The structural steps are 2, 4, 8, 12, 16, 22 and 28px; inside controls 6, 10 and 14px also occur. Control heights carry the touch contract: 38px on desktop, 42px for fields and rail links, 44px minimum for every target on a phone, 46px for status options and the sheet's buttons.
 
 Responsive behaviour:
-- **Below 1200px:** list and map stop sitting side by side. A List / Map toggle (segmented, River Blue when pressed) shows one at a time, and the map stops being sticky.
+- **Below 1240px** (it was 1200px; the list's columns need 888px, Product Owner, 2026-12-21; 9GotStory/care-map#32): list and map stop sitting side by side. A List / Map toggle (segmented, River Blue when pressed) (รายการ / แผนที่) shows one at a time, and the map stops being sticky.
 - **At 760px and below (phone):** the rail is replaced by a sticky 54px top bar in the cover colour with a 44px menu button. Body text rises to 16px. Page padding is 14px top, 16px sides and 96px bottom. Count groups become two-column grids. The table becomes a stack of person cards (10px apart): a 36px order-pin column on the left, then name, stamp and the rest of the row as labelled lines ("จุดอพยพ:", "อุปกรณ์:"). Header actions collapse to one full-width export button at the foot of the page; area changes and closing the event are desktop jobs. The update panel becomes a bottom sheet.
 
 ## Elevation & Depth
@@ -406,7 +406,7 @@ The system is flat. Depth is tonal: Booklet Paper ground, Card White panels, Hea
 
 ### Shadow Vocabulary
 - **Sheet lift** (`box-shadow: 0 -8px 28px rgba(28,38,34,.18)`): the phone bottom sheet only, the single element that sits above the page.
-- **Selection ring** (`box-shadow: 0 0 0 2px #fff, 0 0 0 4px #1e4f86`): the selected order pin in the list.
+- **Selection ring** (`box-shadow: 0 0 0 2px #fff, 0 0 0 4px #1e4f86`): the selected order pin in the list, and the pin or group that holds the selected person on the map (The One Selection Mark Rule).
 - **Evacuated inner rule** (`box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 3px rgba(31,90,70,.4)`): the second ring inside the evacuated stamp.
 - **Live halo** (`box-shadow: 0 0 0 3px rgba(30,79,134,.2)`): the dot that marks the open event in the strip.
 
@@ -426,7 +426,7 @@ Icons are inline SVG line drawings: round caps and joins, 1.6 to 2px stroke on a
 ## Components
 
 ### Status Stamp (signature)
-The stamp is how Evacuation Status is recorded and read. It is a button, a fixed 188px wide on desktop so the column keeps one edge, and at least 44px tall (full width on a phone card); a long note truncates with an ellipsis and keeps its full text in a title, with a 1.5px outline in currentColor, 8px corners and a Card White fill. Inside, left to right: the 16px state glyph, the state word in bold, the effective time and recorder (or note) on a 13px Pencil Grey line beneath it, and an edit pencil in Faint Grey at the far right that darkens to ink on hover. The accessible name states the person and the current state ("อัปเดตสถานะของ … (ตอนนี้: …)").
+The stamp is how Evacuation Status is recorded and read. It is a button, a fixed 188px wide on desktop so the column keeps one edge, and at least 44px tall (full width on a phone card); a long note truncates with an ellipsis and keeps its full text in a title, with a 1.5px outline in currentColor, 8px corners and a Card White fill. Inside, left to right: the 16px state glyph, the state word in bold, the effective time and recorder (or note) on a 13px Pencil Grey line beneath it, and an edit pencil in Faint Grey at the far right that darkens to ink on hover. The accessible name states the person and the current state ("อัปเดตสถานะของ … ตอนนี้: …"; without brackets, so that it still holds the words on the stamp. Product Owner, 2026-12-22, 9GotStory/care-map#32).
 
 The state is carried by form before colour:
 - **อพยพแล้ว (evacuated):** solid ring with a check; solid outline plus a second inner rule; Evacuated Green.
@@ -543,14 +543,24 @@ A white panel with 12px corners. The header band is 40px of 13px/600 Pencil Grey
 - **On a phone** every filter but the name waits behind a "ตัวกรอง" button that says how many are in use, so that the list stays near the top.
 
 ### Map Companion
-A white panel with a Header Band header ("แผนที่ · 7 จาก 8 หลัง") and 30px zoom buttons. The map shows sub-districts as white shapes on Header Band ground with Map Boundary outlines, the river in River Blue at low opacity, and place names in Sarabun. Pins repeat the list's order numbers. The map provider is not yet decided (ADR-0031); the specimen's map is a schematic drawing.
+A white panel with a Header Band header ("แผนที่ · 7 จาก 8 หลัง") and 30px zoom buttons. The map shows sub-districts as white shapes on Header Band ground with Map Boundary outlines, the river in River Blue at low opacity, and place names in Sarabun. Pins repeat the list's order numbers. The map provider is not yet decided (ADR-0031); the specimen's map is a schematic drawing. Until it is, the sub-districts are the whole basemap, and no river is drawn.
 
-**The One Selection Mark Rule.** The selected person carries the same mark in the list and on the map: a River Blue filled pin with an outer ring. The map pin adds a white name label outlined in River Blue, and the list row takes River Wash. No other colour or shape means "selected".
+As built (Product Owner, 2026-12-21; 9GotStory/care-map#32):
+- **A pin is a Dwelling.** A white capsule with a 1.5px ink outline holds, for each person on the list who lives there, their status glyph and order number, three to a row. While no criteria are in force there is no number, only the glyph. Each person is a button of their own.
+- **Pins that would cover each other** stand as one marker, "18 หลัง", with 8px corners. Pressing it goes closer until they part. Dwellings at one position are set side by side at the closest zoom.
+- **Selecting.** "ดูบนแผนที่" stands beside the coordinates in the row; pressing the row still opens the person page. The map goes closer until the chosen pin and its name stand clear. Choosing a pin turns the list to that person's page and brings their row into view; it never filters the list. Pressing again lets go. A group that holds the chosen person takes the selection mark.
+- **Moving.** The zoom buttons (44px on a phone), dragging, and the arrow keys when the map has the keyboard. Beside the list, "ข้ามไปแผนที่" before the table appears when the keyboard reaches it and takes the keyboard to the map. Until it is brought closer the map does not catch a finger, so the page scrolls.
+- **Out of sight.** While any placed Dwelling is outside the frame, a line under the map says how many ("อีก 27 หลังอยู่นอกกรอบ"), with "ดูทั้งหมด" back to where the map opened.
+- **Under the map**, in violet: "3 หลังไม่มีพิกัด", their order numbers when there are any, and that they are still on the list.
+- **Below 1240px** "ดู <ชื่อ> ในรายชื่อ" under the map leads back to the row, and the keyboard goes with it. Beside the list it is there only while the row is on another page. The toggle brings the list back at the chosen row, or where it was left.
+- **When it cannot be shown:** "แสดงแผนที่ไม่ได้ตอนนี้", "รายชื่อยังใช้งานได้ตามปกติ" and ลองอีกครั้ง, in the map's place. The list is untouched.
+
+**The One Selection Mark Rule.** The selected person carries the same mark in the list and on the map: a River Blue filled pin with an outer ring. The map pin adds a white name label outlined in River Blue, and the list row takes River Wash. The name comes from the list, never from the map's data. The row's "ดูบนแผนที่" is filled River Blue too, which is the mark in a list with no order pins. No other colour or shape means "selected".
 
 ### Update Panel / Bottom Sheet
-On desktop the panel opens under the map as a white 12px panel with 16px padding: a Title, a line naming the person (order · name · village), the five status options, the effective-time field, then ยกเลิก and บันทึก side by side, 46px tall. On a phone it is a bottom sheet: fixed to the bottom, 16px top corners, Sheet lift, up to 86% of the viewport height, rising 24px into place over 0.32s (`cubic-bezier(.16,1,.3,1)`) only when the user has not asked for reduced motion.
+On desktop the panel is a centred dialog, a white 12px panel with 16px padding: a Title, a line naming the person (order · name · village), the five status options, the effective-time field, then ยกเลิก and บันทึก side by side, 46px tall. On a phone it is a bottom sheet: fixed to the bottom, 16px top corners, Sheet lift, up to 86% of the viewport height, rising 24px into place over 0.32s (`cubic-bezier(.16,1,.3,1)`) only when the user has not asked for reduced motion.
 
-Until the map exists (9GotStory/care-map#29; Product Owner, 2026-12-16), the desktop panel is a centred dialog, up to 460px wide: the same white 12px panel with a 1px Ruled Line outline and no shadow, over the page dimmed with Green-Black Ink at 40%. It moves under the map when there is one. On every width:
+The dialog is up to 460px wide, with a 1px Ruled Line outline and no shadow, over the page dimmed with Green-Black Ink at 40% (9GotStory/care-map#29). It stays a dialog now that there is a map, and does not move under it (Product Owner, 2026-12-21; 9GotStory/care-map#32). On every width:
 - The line naming the person is name · village, with no order number until the list is ordered by priority. Under it stands how the person is now: the state with its detail, the effective time, the unit and who recorded it.
 - What the chosen state needs comes between the options and the time: the Evacuation Location (or "ที่อื่นนอกรายการ" with a note), the reason for staying, or what was tried.
 - The time comes with its day, since an event lasts for days. Left unchanged, it is the moment of saving.

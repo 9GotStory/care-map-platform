@@ -37,7 +37,7 @@ export function StatusStamp({
       type="button"
       onClick={onPress}
       aria-haspopup="dialog"
-      aria-label={`อัปเดตสถานะของ ${fullName} (ตอนนี้: ${word} ${line})`}
+      aria-label={`อัปเดตสถานะของ ${fullName} ตอนนี้: ${word} ${line}`}
       title={line}
       // Above the row's own link to the person page.
       className={`group relative z-10 flex min-h-11 w-full cursor-pointer items-center gap-2 border-[1.5px] border-current px-[9px] py-[5px] text-left leading-[1.3] sm:w-[188px] ${STATUS_COLOUR[status]} ${OUTLINE[status]} ${focusRing}`}

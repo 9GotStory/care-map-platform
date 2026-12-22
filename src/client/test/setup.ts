@@ -28,3 +28,11 @@ HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
   if (opener instanceof HTMLElement) opener.focus();
   queueMicrotask(() => this.dispatchEvent(new Event('close')));
 };
+
+/** jsdom lays nothing out, so no element ever has a size to report, nor a pointer to hold. */
+globalThis.ResizeObserver = class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+Element.prototype.setPointerCapture = () => {};

@@ -5,7 +5,7 @@ type OverviewUnit = NonNullable<EventListPage['overview']>['units'][number];
 
 /**
  * A list as read, once this person on it stands as they do now: on their row, in the counts
- * and in the overview, so that the figures never lag behind the stamp beside them. The row
+ * on the map and in the overview, so that none of them lags behind the stamp beside them. The row
  * stays though a filter would now leave it out, until the list is read again.
  */
 export function withStatus(
@@ -37,6 +37,15 @@ export function withStatus(
     people: read.people.map((row) =>
       row === person ? { ...row, evacuationStatus: current } : row,
     ),
+    map: {
+      ...read.map,
+      places: read.map.places.map((place) => ({
+        ...place,
+        people: place.people.map((each) =>
+          each.personKey === person.personKey ? { ...each, status: current.status } : each,
+        ),
+      })),
+    },
     statusCounts: moved(read.statusCounts),
     overview: overview && {
       units: overview.units.map((row) => ({

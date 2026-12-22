@@ -63,9 +63,12 @@
   --color-dq-tint: #f4f2f9;
   --color-dq-line: #d9d3e8;
   --color-bar-empty: #d3dad7;
+  --color-map-boundary: #a9b4af;
 
   /* DESIGN.md: a phone is 760px and below, so the one breakpoint opens at 761px. */
   --breakpoint-sm: 47.5625rem;
+  /* Where a list and its map fit side by side: the list's 888px, the map's 288px and the gaps. */
+  --breakpoint-beside: 77.5rem;
 
   /* DESIGN.md's type sizes; weight is set where each is used. */
   --text-caption: 12px;

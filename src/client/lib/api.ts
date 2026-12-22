@@ -5,6 +5,7 @@ import {
   type NotApprovedDetails,
 } from '@shared/schemas/api-error';
 import {
+  REGISTRY_BOUNDARIES_PATH,
   REGISTRY_DWELLINGS_PATH,
   REGISTRY_MASTER_DATA_PATH,
   REGISTRY_MODULE,
@@ -26,6 +27,7 @@ import { hc } from 'hono/client';
 import type { SuccessStatusCode } from 'hono/utils/http-status';
 import type {
   AppType,
+  BoundaryRoutes,
   CorrectionRoutes,
   DwellingRoutes,
   EvacuationStatusRoutes,
@@ -73,6 +75,12 @@ export const dwellingsClient = hc<DwellingRoutes>(
 /** The master data registration chooses from (#12). */
 export const registrationOptionsClient = hc<RegistrationOptionsRoutes>(
   `/api/modules/${REGISTRY_MODULE.moduleId}${REGISTRY_REGISTRATION_OPTIONS_PATH}`,
+  { headers: REQUEST_HEADERS },
+);
+
+/** The self-hosted subdistrict boundaries every map is drawn on (#32). */
+export const boundariesClient = hc<BoundaryRoutes>(
+  `/api/modules/${REGISTRY_MODULE.moduleId}${REGISTRY_BOUNDARIES_PATH}`,
   { headers: REQUEST_HEADERS },
 );
 

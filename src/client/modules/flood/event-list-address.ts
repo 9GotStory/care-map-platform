@@ -19,6 +19,10 @@ export const isFiltered = (query: EventListChoice) =>
 export const sameFilters = (one: EventListChoice, other: EventListChoice) =>
   FILTERS.every((filter) => one[filter] === other[filter]);
 
+/** Tells one choice of filters from another. */
+export const filterKey = (query: EventListChoice) =>
+  FILTERS.map((filter) => query[filter] ?? '').join('|');
+
 /** The way to the list behind a figure, for a link to it. */
 export interface ListLink {
   to: { search: string };

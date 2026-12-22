@@ -3,8 +3,8 @@ import { secondaryButtonClass } from '@/components/shell/form-controls';
 
 /**
  * Where the update panel opens: a sheet from the bottom on a phone, a centred panel on a
- * desktop until there is a map for it to stand under (DESIGN.md, Update Panel). The page
- * behind is out of reach meanwhile, and closing gives the keyboard back to what opened it.
+ * desktop (DESIGN.md, Update Panel). The page behind is out of reach meanwhile, and closing
+ * gives the keyboard back to what opened it.
  */
 export function PanelDialog({
   labelledBy,

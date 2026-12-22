@@ -92,6 +92,8 @@ export type EventListPage = InferResponseType<
   asked: EventListQuery;
 };
 export type ListedPerson = EventListPage['people'][number];
+/** Someone on the map beside the list, whom only the list can name. */
+export type MappedPerson = EventListPage['map']['places'][number]['people'][number];
 export type StatusCounts = EventListPage['statusCounts'];
 
 export type ResponsibleUnit = ListedPerson['responsibleUnit'];
