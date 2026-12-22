@@ -19,34 +19,50 @@ type Statuses = ReadonlyMap<string, KnownOrUnknownStatus>;
 export const holdsPersonData = ({ processingDeclaration }: BackendModuleManifest): boolean =>
   processingDeclaration.requiredData.length > 0;
 
+/**
+ * Whether a command concerns the Module: it declares Person data, and the command is not one
+ * its own events cause. The Module whose fact it is acts on that fact itself, in the same
+ * change, and is never sent the command back (#105).
+ */
+export const concernedBy = (
+  manifest: BackendModuleManifest,
+  command: LifecycleCommandType,
+): boolean =>
+  holdsPersonData(manifest) &&
+  !(manifest.lifecycleCauses ?? []).some((cause) => cause.command === command);
+
 /** The event types that will put this Module under a Lifecycle Command once handed out. */
 export const eventTypesObliging = (
   manifest: BackendModuleManifest,
   modules: readonly BackendModuleManifest[],
 ): string[] =>
-  holdsPersonData(manifest)
-    ? modules.flatMap(({ lifecycleCauses = [] }) => lifecycleCauses.map((cause) => cause.eventType))
-    : [];
+  modules
+    .flatMap(({ lifecycleCauses = [] }) => lifecycleCauses)
+    .filter(({ command }) => concernedBy(manifest, command))
+    .map(({ eventType }) => eventType);
 
 /**
- * The commands an event of this type raises, each to every Module that declares Person data,
- * in any status but Retired (Spec #1, Lifecycle Coordinator; BEH-066). A Module whose status
- * cannot be told is concerned until it can.
+ * The commands an event of this type raises, each to every Module it concerns, in any status
+ * but Retired (Spec #1, Lifecycle Coordinator; BEH-066). A Module whose status cannot be told
+ * is concerned until it can.
  */
 export function commandsRaisedBy(
   eventType: string,
   modules: readonly BackendModuleManifest[],
   statuses: Statuses,
 ): RaisedCommand[] {
-  const concerned = modules
-    .filter(
-      (manifest) => holdsPersonData(manifest) && statuses.get(manifest.moduleId) !== 'retired',
-    )
-    .map(({ moduleId }) => moduleId);
   return modules
     .flatMap(({ lifecycleCauses = [] }) => lifecycleCauses)
     .filter((cause) => cause.eventType === eventType)
-    .map(({ command }) => ({ command, concerned }));
+    .map(({ command }) => ({
+      command,
+      concerned: modules
+        .filter(
+          (manifest) =>
+            concernedBy(manifest, command) && statuses.get(manifest.moduleId) !== 'retired',
+        )
+        .map(({ moduleId }) => moduleId),
+    }));
 }
 
 /**

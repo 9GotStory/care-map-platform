@@ -665,6 +665,19 @@ describe('every Module concerned ends its active enrollments (#1 stories 45, 50;
     expect(await enrollmentsIn('active_care', office)).toEqual(['ended']);
   });
 
+  it('asks nothing of the registry itself, which ends its own facts with the death (#105)', async () => {
+    const fullName = 'นางสมมติ ทะเบียนไม่รอตัวเอง';
+    const handle = await register(fullName);
+    expect((await confirmDeath(handle)).status).toBe(201);
+
+    await tick();
+
+    const { endingEnrollments } = await pageOf(await handleFor(fullName, DHO), DHO);
+    const concerned = endingEnrollments.map(({ moduleId }) => moduleId);
+    expect(concerned).toContain('waiting_care');
+    expect(concerned).not.toContain('registry');
+  });
+
   it('never lets a failing Module block the death, and tracks it until it confirms (#1 story 47)', async () => {
     const fullName = 'นางสมมติ โมดูลเสีย';
     const handle = await register(fullName);
