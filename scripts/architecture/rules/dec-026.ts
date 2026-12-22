@@ -2,6 +2,7 @@ import ts from 'typescript';
 import type { Rule, RuleViolation } from '../harness.ts';
 import {
   mayStateEvents,
+  nameOf,
   property,
   statedEvents,
   unwrap,
@@ -67,13 +68,15 @@ function fieldProblem(
 
 /** What is wrong with the payload schema an event is stated with. */
 function payloadProblems({ statement, constants }: StatedEvent): string[] {
+  // A spread may put another schema, or another version, in place of the one written.
+  if (statement.properties.some(ts.isSpreadAssignment)) return [NOT_WRITTEN_OUT];
   const schema = property(statement, 'payloadSchema');
   if (!schema) return ['is stated with no payload schema'];
   if (!ts.isObjectLiteralExpression(schema))
     return [`has a payload schema that ${NOT_WRITTEN_OUT}`];
   const problems: string[] = [];
   for (const member of schema.properties) {
-    const name = member.name && ts.isIdentifier(member.name) ? member.name.text : undefined;
+    const name = member.name && nameOf(member.name);
     const value = ts.isPropertyAssignment(member)
       ? member.initializer
       : ts.isShorthandPropertyAssignment(member)

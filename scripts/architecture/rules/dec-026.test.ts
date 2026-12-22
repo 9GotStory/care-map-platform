@@ -100,6 +100,31 @@ describe('DEC-026: a Domain Event payload is declared, and holds no free text', 
     ]);
   });
 
+  it('catches a declaration with a spread, which may put another schema in place of the one written', () => {
+    const source =
+      "export const NOTED = { eventType: 'flood.noted', schemaVersion: 1, payloadSchema: {}, ...OTHER };\n";
+    expect(messagesFor(source)).toEqual([
+      'the event flood.noted is not written out where it is declared',
+    ]);
+  });
+
+  it('reads a field constant as the file declares it, not as a function inside names its own', () => {
+    const source =
+      "const NOTE = { kind: 'text' } as const;\n" +
+      "export function elsewhere() {\n  const NOTE = { kind: 'number' };\n  return NOTE;\n}\n" +
+      declaring('{ note: NOTE }');
+    expect(messagesFor(source)).toEqual([
+      "the event flood.noted declares the payload field note, which is of the kind 'text', which no payload may hold",
+    ]);
+  });
+
+  it('reads a field whose name is written in quotes', () => {
+    expect(check({ [PATH]: declaring("{ 'count': { kind: 'number' } }") }).ok).toBe(true);
+    expect(messagesFor(declaring("{ 'note': { kind: 'text' } }"))).toEqual([
+      "the event flood.noted declares the payload field note, which is of the kind 'text', which no payload may hold",
+    ]);
+  });
+
   it('catches an event a Module file states where it raises it', () => {
     const path = 'src/worker/modules/flood/events/event-routes.ts';
     const source =

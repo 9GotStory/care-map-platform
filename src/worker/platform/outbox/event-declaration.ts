@@ -47,24 +47,30 @@ export type EventRefusalCode =
   'EVENT_NOT_DECLARED' | 'EVENT_SCHEMA_VERSION_UNKNOWN' | 'EVENT_PAYLOAD_REFUSED';
 
 /**
- * An event the outbox would not take. It is a Module's own mistake, never the user's, and says
- * which rule and which event type: never a value of the payload, which is what it kept out.
+ * An event the outbox would not take. It is a Module's own mistake, never the user's. Its
+ * message names the Module and the event type, for the Operational Log: never a value of the
+ * payload, which is what it kept out.
  */
 export class EventRefusedError extends Error {
   constructor(
     readonly code: EventRefusalCode,
     eventType: string,
+    raisedBy: string,
   ) {
-    super(`The event ${eventType} was refused: ${code}`);
+    super(`${raisedBy} raised ${eventType}`);
   }
 }
 
-type DeclaredLists = Readonly<Record<DeclaredList, ReadonlySet<string>>>;
+/** By name, as a declaration that got past the compiler may name one that is not there. */
+type DeclaredLists = Readonly<Partial<Record<string, ReadonlySet<string>>>>;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Fixed lengths: neither takes a national ID's thirteen digits, or a telephone number's ten. */
-const AREA_CODE = { subdistrict: /^\d{6}$/, village: /^\d{8}$/ };
+const AREA_CODE: Readonly<Partial<Record<string, RegExp>>> = {
+  subdistrict: /^\d{6}$/,
+  village: /^\d{8}$/,
+};
 
 /** Exactly as the outbox writes the time an event occurred. */
 const isTimestamp = (value: string): boolean => {
@@ -72,18 +78,20 @@ const isTimestamp = (value: string): boolean => {
   return !Number.isNaN(moment.getTime()) && moment.toISOString() === value;
 };
 
-/** Whether a value is what its field declares. A kind no rule knows takes nothing. */
-function holds(value: unknown, field: PayloadField, lists: DeclaredLists): boolean {
+/** Whether a value is what its field declares. A kind, list or level no rule knows takes nothing. */
+function matches(value: unknown, field: PayloadField, lists: DeclaredLists): boolean {
   switch (field.kind) {
     case 'reference':
       return typeof value === 'string' && UUID.test(value);
     case 'code':
       return (
         typeof value === 'string' &&
-        ('oneOf' in field ? field.oneOf.includes(value) : lists[field.from].has(value))
+        ('oneOf' in field
+          ? Array.isArray(field.oneOf) && field.oneOf.includes(value)
+          : (lists[field.from]?.has(value) ?? false))
       );
     case 'area-code':
-      return typeof value === 'string' && AREA_CODE[field.level].test(value);
+      return typeof value === 'string' && (AREA_CODE[field.level]?.test(value) ?? false);
     case 'number':
       return typeof value === 'number' && Number.isFinite(value);
     case 'boolean':
@@ -91,7 +99,7 @@ function holds(value: unknown, field: PayloadField, lists: DeclaredLists): boole
     case 'timestamp':
       return typeof value === 'string' && isTimestamp(value);
     case 'list':
-      return Array.isArray(value) && value.every((one) => holds(one, field.of, lists));
+      return Array.isArray(value) && value.every((one) => matches(one, field.of, lists));
     default:
       return false;
   }
@@ -99,15 +107,20 @@ function holds(value: unknown, field: PayloadField, lists: DeclaredLists): boole
 
 /** The events the registered Modules declare, against which each one raised is checked. */
 export class DeclaredEvents {
-  /** Each declared type, with the declaration of each of its schema versions. */
-  private readonly declared = new Map<string, Map<number, EventDeclaration>>();
+  /** Each declared type: whose it is, and its declaration at each of its schema versions. */
+  private readonly types = new Map<
+    string,
+    { moduleId: string; versions: Map<number, EventDeclaration> }
+  >();
   private readonly lists: DeclaredLists;
 
   constructor(modules: readonly DeclaringModule[]) {
-    for (const declaration of modules.flatMap(({ raisedEvents }) => raisedEvents)) {
-      const versions = this.declared.get(declaration.eventType) ?? new Map();
-      versions.set(declaration.schemaVersion, declaration);
-      this.declared.set(declaration.eventType, versions);
+    for (const { moduleId, raisedEvents } of modules) {
+      for (const declaration of raisedEvents) {
+        const type = this.types.get(declaration.eventType) ?? { moduleId, versions: new Map() };
+        type.versions.set(declaration.schemaVersion, declaration);
+        this.types.set(declaration.eventType, type);
+      }
     }
     this.lists = {
       'module-ids': new Set(modules.map(({ moduleId }) => moduleId)),
@@ -120,23 +133,28 @@ export class DeclaredEvents {
   }
 
   /**
-   * Throws `EventRefusedError` unless the event is one a manifest declares, at that version,
-   * and its payload holds exactly the fields that version's schema says, each of its kind.
+   * Throws `EventRefusedError` unless the event is one the Module raising it declares in its
+   * manifest, at that version, and its payload holds exactly the fields that version's schema
+   * says, each of its kind.
    */
-  check(event: DomainEvent): void {
-    const versions = this.declared.get(event.eventType);
-    if (!versions) throw new EventRefusedError('EVENT_NOT_DECLARED', event.eventType);
-    const declaration = versions.get(event.schemaVersion);
+  check(event: DomainEvent, raisedBy: string): void {
+    const type = this.types.get(event.eventType);
+    if (type?.moduleId !== raisedBy) {
+      throw new EventRefusedError('EVENT_NOT_DECLARED', event.eventType, raisedBy);
+    }
+    const declaration = type.versions.get(event.schemaVersion);
     if (!declaration) {
-      throw new EventRefusedError('EVENT_SCHEMA_VERSION_UNKNOWN', event.eventType);
+      throw new EventRefusedError('EVENT_SCHEMA_VERSION_UNKNOWN', event.eventType, raisedBy);
     }
     const { payloadSchema } = declaration;
     const payload: Readonly<Record<string, unknown>> = event.payload;
-    const matches =
-      Object.keys(payload).every((field) => Object.hasOwn(payloadSchema, field)) &&
-      Object.entries(payloadSchema).every(([field, declared]) =>
-        holds(payload[field], declared, this.lists),
+    const asDeclared =
+      Object.keys(payload).every((name) => Object.hasOwn(payloadSchema, name)) &&
+      Object.entries(payloadSchema).every(([name, field]) =>
+        matches(payload[name], field, this.lists),
       );
-    if (!matches) throw new EventRefusedError('EVENT_PAYLOAD_REFUSED', event.eventType);
+    if (!asDeclared) {
+      throw new EventRefusedError('EVENT_PAYLOAD_REFUSED', event.eventType, raisedBy);
+    }
   }
 }

@@ -113,8 +113,9 @@ export function validateManifests(manifests: readonly BackendModuleManifest[]): 
 }
 
 /**
- * A Module declares only its own events, each version of a type once (BEH-063): the outbox
- * checks an event against one declaration, and takes none in the platform's or another's name.
+ * A Module declares only its own events, each version of a type once (BEH-063): its outbox
+ * checks an event against one declaration, and none is declared in the platform's name or
+ * another Module's.
  */
 function checkRaisedEvents({ moduleId, raisedEvents }: BackendModuleManifest): void {
   const seen = new Set<string>();

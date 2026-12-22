@@ -2,7 +2,7 @@ import { AuditLog, type AuditSink } from '../audit/audit-log';
 import type { PlatformConfiguration } from '../configuration';
 import { PersonHoldings } from '../lifecycle/person-holdings';
 import { writeOperationalLog } from '../operational-log';
-import { DeclaredEvents } from '../outbox/event-declaration';
+import { DeclaredEvents, EventRefusedError } from '../outbox/event-declaration';
 import { Outbox } from '../outbox/outbox';
 import type { BackendModuleManifest } from './manifest';
 import { currentStatuses, type ModuleStatusSource } from './module-status';
@@ -54,7 +54,7 @@ export async function runScheduledJobs(
   { auditSink, ...tick }: SchedulerTick,
 ): Promise<void> {
   const { db, now, newId } = tick;
-  const declared = new DeclaredEvents(modules);
+  const declaredEvents = new DeclaredEvents(modules);
   const withJobs = modules.filter((manifest) => manifest.scheduledJobs.length > 0);
   const current = await currentStatuses(
     statuses,
@@ -80,15 +80,17 @@ export async function runScheduledJobs(
             now,
             newId,
           }),
-          outbox: new Outbox({ db, now, newId, declared }),
+          outbox: new Outbox({ db, now, newId, declaredEvents, raisedBy: moduleId }),
           personHoldings: new PersonHoldings(modules),
         });
-      } catch {
-        // One failed job must not stop the others. The error's message may carry data and is never kept.
+      } catch (error) {
+        // One failed job must not stop the others. The error's message may carry data and is never
+        // kept, but for a refused event's, which names its rule, its Module and its type alone.
+        const refused = error instanceof EventRefusedError;
         writeOperationalLog({
           level: 'error',
           code: 'SCHEDULED_JOB_FAILED',
-          message: process,
+          message: refused ? `${process}: ${error.code}, ${error.message}` : process,
           correlationId,
         });
       }

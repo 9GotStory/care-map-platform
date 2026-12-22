@@ -52,51 +52,77 @@ export interface PublicContractOffer {
   provide(request: ContractRequest): unknown;
 }
 
+/** A Public Contract, with the Module that offers it. */
+interface OfferedContract {
+  offer: PublicContractOffer;
+  offeredBy: string;
+}
+
 /** The Public Contracts one Module may use in this request. */
 export class PublicContracts {
   constructor(
-    private readonly offers: ReadonlyMap<string, PublicContractOffer>,
-    private readonly request: ContractRequest,
+    private readonly offers: ReadonlyMap<string, OfferedContract>,
+    private readonly request: Omit<ContractRequest, 'writing'>,
+    private readonly writing?: CallerWriting,
   ) {}
 
   /** The contract, or an error: a Module may use only the contracts it declared a dependency on. */
   get(contractId: string): unknown {
-    const offer = this.offers.get(contractId);
-    if (!offer) {
+    const offered = this.offers.get(contractId);
+    if (!offered) {
       throw new Error(`${this.request.callerModuleId} has no dependency offering ${contractId}`);
     }
-    return offer.provide(this.request);
+    const { offer, offeredBy } = offered;
+    if (!this.writing) return offer.provide(this.request);
+    const { outboxOf, ...writing } = this.writing;
+    // A command's events are its own Module's, whoever asked for it (BEH-063).
+    return offer.provide({ ...this.request, writing: { ...writing, outbox: outboxOf(offeredBy) } });
   }
 }
+
+/** What a request brings for a command: all but the outbox, which is the offering Module's own. */
+export type CallerWriting = Omit<ContractWriting, 'outbox'> & {
+  outboxOf(moduleId: string): Outbox;
+};
 
 /** What a request brings to the contracts; who is calling comes from the Module's manifest. */
 export type ContractCaller = Omit<
   ContractRequest,
-  'callerModuleId' | 'callerPermissions' | 'callerItemTypes'
->;
+  'callerModuleId' | 'callerPermissions' | 'callerItemTypes' | 'writing'
+> & { writing?: CallerWriting };
 
 /** The contracts of the Modules this one depends on, and of no others, for one request at a time. */
 export function contractsFor(
   manifest: BackendModuleManifest,
   manifests: readonly BackendModuleManifest[],
 ): (caller: ContractCaller) => PublicContracts {
-  const offers = new Map<string, PublicContractOffer>();
+  const offers = new Map<string, OfferedContract>();
   for (const dependency of manifests.filter((m) => manifest.dependencies.includes(m.moduleId))) {
-    for (const offer of dependency.publicContracts) offers.set(offer.contractId, offer);
+    for (const offer of dependency.publicContracts) {
+      offers.set(offer.contractId, { offer, offeredBy: dependency.moduleId });
+    }
   }
-  return (caller) =>
-    new PublicContracts(offers, {
-      ...caller,
-      callerModuleId: manifest.moduleId,
-      callerPermissions: manifest.permissions,
-      callerItemTypes: manifest.dataQualityItemTypes ?? [],
-    });
+  return ({ writing, ...caller }) =>
+    new PublicContracts(
+      offers,
+      {
+        ...caller,
+        callerModuleId: manifest.moduleId,
+        callerPermissions: manifest.permissions,
+        callerItemTypes: manifest.dataQualityItemTypes ?? [],
+      },
+      writing,
+    );
 }
 
-/** Gives a Module's routes the contracts of the Modules it depends on. */
+/**
+ * Gives a Module's routes the contracts of the Modules it depends on. A command of one writes
+ * its events to the outbox of the Module that offers it, which `outboxOf` makes.
+ */
 export function provideContracts(
   manifest: BackendModuleManifest,
   manifests: readonly BackendModuleManifest[],
+  outboxOf: (db: D1Database, moduleId: string) => Outbox,
 ) {
   const contracts = contractsFor(manifest, manifests);
   return createMiddleware<AppEnv>(async (c, next) => {
@@ -110,7 +136,7 @@ export function provideContracts(
         now: () => c.var.now(),
         writing: {
           userId: c.var.account.userId,
-          outbox: c.var.outbox,
+          outboxOf: (moduleId) => outboxOf(c.env.DB, moduleId),
           subdistrictBoundaries: c.var.configuration.subdistrictBoundaries,
           newId: () => c.var.newId(),
         },

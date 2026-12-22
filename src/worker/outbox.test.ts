@@ -1,10 +1,11 @@
 import { createExecutionContext, createScheduledController } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { Hono } from 'hono';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApp, type AppDependencies, type AppEnv } from './app';
 import { MODULES } from './modules';
 import type { BackendModuleManifest } from './platform/modules/manifest';
+import type { PayloadField } from './platform/outbox/event-declaration';
 import type { EventHandler } from './platform/outbox/handler';
 import type { DomainEvent } from './platform/outbox/outbox';
 import { commitChange } from './platform/transactions';
@@ -23,7 +24,18 @@ const HEADERS = {
 const REVIEWER = { ...HEADERS, 'X-Test-Identity': 'test|delivery-reviewer' };
 
 /** An event as a test has the publisher state it: everything but the aggregate. */
-type StatedEvent = Pick<DomainEvent, 'eventType' | 'schemaVersion' | 'payload'>;
+type AnnouncedEvent = Pick<DomainEvent, 'eventType' | 'schemaVersion' | 'payload'>;
+
+/** Fields a declaration could only hold by getting past the compiler: none may take a value. */
+const MISDECLARED = {
+  'of-an-unknown-kind': { kind: 'text' },
+  'from-an-unknown-list': { kind: 'code', from: 'names' },
+  'of-an-unknown-level': { kind: 'area-code', level: 'house' },
+  'from-a-list-that-is-a-word': { kind: 'code', oneOf: '990101 and more' },
+};
+
+/** Whether the publisher's scheduled job announces an event it never declared, as a test arranges. */
+let jobAnnouncesUndeclared = false;
 
 /**
  * A test Module standing in for one that changes its own data and announces it.
@@ -50,6 +62,27 @@ const publisher: BackendModuleManifest = {
         seenAt: { kind: 'timestamp' },
         areas: { kind: 'list', of: { kind: 'area-code', level: 'subdistrict' } },
         village: { kind: 'area-code', level: 'village' },
+      },
+    },
+    // Declarations that got past the compiler, each with one field no rule knows.
+    ...Object.entries(MISDECLARED).map(([what, field]) => ({
+      eventType: `publisher.thing-${what}`,
+      schemaVersion: 1,
+      payloadSchema: { label: field as PayloadField },
+    })),
+  ],
+  scheduledJobs: [
+    {
+      jobId: 'announce',
+      async run({ outbox }) {
+        if (!jobAnnouncesUndeclared) return;
+        outbox.event({
+          eventType: 'publisher.thing-undeclared',
+          schemaVersion: 1,
+          aggregateId: 'J-1',
+          aggregateVersion: 1,
+          payload: {},
+        });
       },
     },
   ],
@@ -102,7 +135,7 @@ const publisher: BackendModuleManifest = {
     })
     // Records a thing and announces it with whatever event the request states.
     .post('/things/announced', async (c) => {
-      const { thingId, event } = await c.req.json<{ thingId: string; event: StatedEvent }>();
+      const { thingId, event } = await c.req.json<{ thingId: string; event: AnnouncedEvent }>();
       await commitChange(c.env.DB, {
         changes: [
           c.env.DB.prepare('INSERT INTO publisher_thing (thing_id, version) VALUES (?, 1)').bind(
@@ -379,7 +412,7 @@ describe('a Domain Event is recorded with its change (BEH-011)', () => {
 
 describe('an event a Module did not declare is refused with its change (BEH-063)', () => {
   /** Has the publisher record a thing and announce it with the stated event. */
-  async function announce(thingId: string, event: StatedEvent) {
+  async function announce(thingId: string, event: AnnouncedEvent) {
     const response = await post('/api/modules/publisher/things/announced', { thingId, event });
     const saved = (await get(`/api/modules/publisher/things/${thingId}`)).status === 200;
     return { status: response.status, body: await response.json(), saved };
@@ -388,6 +421,20 @@ describe('an event a Module did not declare is refused with its change (BEH-063)
   it('refuses an event type no manifest declares, and saves nothing', async () => {
     const refused = await announce('U-1', {
       eventType: 'publisher.thing-undeclared',
+      schemaVersion: 1,
+      payload: {},
+    });
+
+    expect(refused).toMatchObject({
+      status: 500,
+      body: { error: { code: 'EVENT_NOT_DECLARED' } },
+      saved: false,
+    });
+  });
+
+  it("refuses another Module's event, which the publisher did not declare, and saves nothing", async () => {
+    const refused = await announce('U-4', {
+      eventType: 'registry.person-registered',
       schemaVersion: 1,
       payload: {},
     });
@@ -443,12 +490,75 @@ describe('an event a Module did not declare is refused with its change (BEH-063)
     announce(thingId, {
       eventType: 'publisher.thing-described',
       schemaVersion: 1,
-      payload: payload as StatedEvent['payload'],
+      payload: payload as AnnouncedEvent['payload'],
     });
 
   it('takes a payload whose every field is of its declared kind', async () => {
     expect(await described('D-0', DESCRIBED)).toMatchObject({ status: 200, saved: true });
   });
+
+  it('names the rule, the Module and the event type in the Operational Log, and nothing of the payload', async () => {
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const response = await post('/api/modules/publisher/things/announced', {
+      thingId: 'U-5',
+      event: {
+        eventType: 'publisher.thing-recorded',
+        schemaVersion: 1,
+        payload: { note: 'นายสมมติ ทดสอบ' },
+      },
+    });
+    const logged = errorLog.mock.calls;
+    errorLog.mockRestore();
+
+    expect(logged).toEqual([
+      [
+        {
+          level: 'error',
+          code: 'EVENT_PAYLOAD_REFUSED',
+          message: 'publisher raised publisher.thing-recorded',
+          correlationId: response.headers.get('X-Correlation-Id'),
+        },
+      ],
+    ]);
+  });
+
+  it('names them too when a scheduled job raised the event', async () => {
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    jobAnnouncesUndeclared = true;
+    await runScheduler({ newId: () => 'correlation-0081' });
+    jobAnnouncesUndeclared = false;
+    const logged = errorLog.mock.calls;
+    errorLog.mockRestore();
+
+    expect(logged).toEqual([
+      [
+        {
+          level: 'error',
+          code: 'SCHEDULED_JOB_FAILED',
+          message:
+            'publisher/announce: EVENT_NOT_DECLARED, publisher raised publisher.thing-undeclared',
+          correlationId: 'correlation-0081',
+        },
+      ],
+    ]);
+  });
+
+  it.each(Object.keys(MISDECLARED))(
+    'refuses whatever a field %s holds, and saves nothing',
+    async (what) => {
+      const refused = await announce(`M-${what}`, {
+        eventType: `publisher.thing-${what}`,
+        schemaVersion: 1,
+        payload: { label: '990101' },
+      });
+
+      expect(refused).toMatchObject({
+        status: 500,
+        body: { error: { code: 'EVENT_PAYLOAD_REFUSED' } },
+        saved: false,
+      });
+    },
+  );
 
   it.each([
     ['a name where a reference is declared', { ownerId: 'นายสมมติ ทดสอบ' }],
@@ -464,8 +574,8 @@ describe('an event a Module did not declare is refused with its change (BEH-063)
     ['one value where a list is declared', { areas: '990101' }],
     ['a subdistrict code where a village code is declared', { village: '990101' }],
     ['a declared field left out', { count: undefined }],
-  ])('refuses %s, and saves nothing', async (_what, wrong) => {
-    const thingId = `D-${Object.keys(wrong).join()}-${JSON.stringify(Object.values(wrong))}`;
+  ])('refuses %s, and saves nothing', async (what, wrong) => {
+    const thingId = `D-${what}`;
 
     expect(await described(thingId, { ...DESCRIBED, ...wrong })).toMatchObject({
       status: 500,

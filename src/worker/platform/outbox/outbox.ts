@@ -30,11 +30,13 @@ export interface OutboxContext {
   db: D1Database;
   now: () => number;
   newId: () => string;
-  /** What the registered Modules declare they raise; nothing else is taken (BEH-063). */
-  declared: DeclaredEvents;
+  /** What the registered Modules declare they raise (BEH-063). */
+  declaredEvents: DeclaredEvents;
+  /** The Module whose outbox this is: only the events its own manifest declares are taken. */
+  raisedBy: string;
 }
 
-/** Bound to one request: gives each event its ID and the time it occurred. */
+/** Bound to one request and one Module: gives each event its ID and the time it occurred. */
 export class Outbox {
   constructor(private readonly context: OutboxContext) {}
 
@@ -44,14 +46,14 @@ export class Outbox {
    * row, so a conditional update that matches nothing produces no event (BEH-011);
    * several events after one change chain on each other the same way.
    *
-   * Throws `EventRefusedError` for an event its Module did not declare, at a schema version it
+   * Throws `EventRefusedError` for an event this Module did not declare, at a schema version it
    * did not declare, or with a payload that is not what that version's schema says (BEH-063).
    * There is then no statement, and so no batch: the change it would have travelled with is not
    * saved.
    */
   event(event: DomainEvent): D1PreparedStatement {
-    const { db, now, newId, declared } = this.context;
-    declared.check(event);
+    const { db, now, newId, declaredEvents, raisedBy } = this.context;
+    declaredEvents.check(event, raisedBy);
     return db
       .prepare(
         `INSERT INTO platform_outbox_event (event_id, event_type, schema_version, aggregate_id,

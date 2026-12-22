@@ -1,3 +1,6 @@
+import * as floodDeclarations from '@shared/modules/flood';
+import * as pm25Declarations from '@shared/modules/pm25';
+import * as registryDeclarations from '@shared/modules/registry';
 import { describe, expect, it } from 'vitest';
 import { createApp } from './app';
 import { MODULES } from './modules';
@@ -52,6 +55,26 @@ describe('the composition root', () => {
       createApp({ modules: [...MODULES, raising('platform.data-disposition')] }),
     ).toThrow(/another declares the event platform.data-disposition outside its namespace/);
     expect(() => createApp({ modules: [...MODULES, raising('another.noted')] })).not.toThrow();
+  });
+
+  // Characterization: an event stated beside its Module and left out of the manifest would
+  // otherwise show only where it is raised, as a refusal.
+  it.each([
+    ['registry', registryDeclarations],
+    ['flood', floodDeclarations],
+    ['pm25', pm25Declarations],
+  ])('finds every event the %s Module states in its manifest (BEH-063)', (moduleId, stated) => {
+    const statedTypes = Object.values(stated).flatMap((exported: unknown) =>
+      typeof exported === 'object' && exported !== null && 'eventType' in exported
+        ? [exported.eventType]
+        : [],
+    );
+    const manifest = MODULES.find((module) => module.moduleId === moduleId);
+
+    expect(statedTypes.length).toBeGreaterThan(0);
+    expect(manifest?.raisedEvents.map(({ eventType }) => eventType).sort()).toEqual(
+      statedTypes.sort(),
+    );
   });
 
   it('refuses one version of an event type declared twice, and takes two versions of it (BEH-063)', () => {

@@ -93,9 +93,8 @@ function adapterFor(
 }
 
 /** Every /api request: access-policy and CSRF guards, configuration, authentication, then the User Account, checked afresh each time. */
-const signedIn = (dependencies: Required<AppDependencies>) => {
-  const declared = new DeclaredEvents(dependencies.modules);
-  return createMiddleware<AppEnv>(async (c, next) => {
+const signedIn = (dependencies: Required<AppDependencies>) =>
+  createMiddleware<AppEnv>(async (c, next) => {
     const url = new URL(c.req.url);
     if (bypassesAccessPolicy(url)) {
       return c.json(errorBody('ACCESS_BYPASS', 'Use the district address of Care Map'), 403);
@@ -156,6 +155,7 @@ const signedIn = (dependencies: Required<AppDependencies>) => {
     c.set('personHoldings', new PersonHoldings(dependencies.modules));
     const correlationId = dependencies.newId();
     c.header('X-Correlation-Id', correlationId);
+    c.set('correlationId', correlationId);
     c.set(
       'audit',
       new AuditLog({
@@ -171,10 +171,6 @@ const signedIn = (dependencies: Required<AppDependencies>) => {
         newId: dependencies.newId,
       }),
     );
-    c.set(
-      'outbox',
-      new Outbox({ db: c.env.DB, now: dependencies.now, newId: dependencies.newId, declared }),
-    );
     const session = [
       account.userId,
       identity.issuer,
@@ -185,7 +181,6 @@ const signedIn = (dependencies: Required<AppDependencies>) => {
     c.set('handles', new Handles(configuration.handleSecret, session));
     await next();
   });
-};
 
 const AUDIT_SEARCH: AuditedAction = { moduleId: PLATFORM_MODULE_ID, action: 'audit.search' };
 
@@ -226,7 +221,14 @@ export function createApp(overrides: AppDependencies = {}) {
       return c.json(errorBody(err.code, err.message), err.status);
     }
     if (err instanceof EventRefusedError) {
-      // A Module's own mistake, not the user's: the code says which rule, and nothing else.
+      // A Module's own mistake, not the user's: the log says which Module and which event type,
+      // the answer only which rule.
+      writeOperationalLog({
+        level: 'error',
+        code: err.code,
+        message: err.message,
+        correlationId: c.var.correlationId,
+      });
       return c.json(errorBody(err.code, 'A Domain Event was refused; nothing was saved'), 500);
     }
     if (err instanceof ChangeNotSavedError) {
@@ -316,11 +318,19 @@ export function createApp(overrides: AppDependencies = {}) {
     .route('/module-activation', moduleActivationRoutes(dependencies.modules))
     .route('/deliveries', deliveryReviewRoutes);
 
+  const declaredEvents = new DeclaredEvents(dependencies.modules);
+  /** One Module's outbox for one request: it takes the events that Module declared, and no other's. */
+  const outboxOf = (db: D1Database, raisedBy: string) =>
+    new Outbox({ db, now: dependencies.now, newId: dependencies.newId, declaredEvents, raisedBy });
   for (const manifest of dependencies.modules) {
     if (!manifest.routes) continue;
     const gated = new Hono<AppEnv>()
       .use('*', requireActivated(manifest.moduleId, dependencies.moduleStatuses))
-      .use('*', provideContracts(manifest, dependencies.modules))
+      .use('*', async (c, next) => {
+        c.set('outbox', outboxOf(c.env.DB, manifest.moduleId));
+        await next();
+      })
+      .use('*', provideContracts(manifest, dependencies.modules, outboxOf))
       .use('*', provideBoundedGrants(manifest))
       .route('/', manifest.routes);
     apiRoutes.route(`/modules/${manifest.moduleId}`, gated);

@@ -14,7 +14,7 @@ export const mayStateEvents = (path: string): boolean => SOURCE.test(path) && !T
 export interface StatedEvent {
   eventType: string;
   statement: ts.ObjectLiteralExpression;
-  /** What each constant of the same file is, by its name. */
+  /** What each constant the file declares at its top is, by its name. */
   constants: ReadonlyMap<string, ts.Expression>;
 }
 
@@ -31,7 +31,8 @@ export function unwrap(node: ts.Expression): ts.Expression {
   return inner;
 }
 
-const nameOf = (name: ts.PropertyName): string | undefined =>
+/** The name a property is written under, plain or in quotes. */
+export const nameOf = (name: ts.PropertyName): string | undefined =>
   ts.isIdentifier(name) || ts.isStringLiteralLike(name) ? name.text : undefined;
 
 /** What an object gives a property, where it is written as `name: value`. */
@@ -57,12 +58,16 @@ export const wordOf = (node: ts.Expression | undefined): string | undefined =>
  */
 export function statedEvents(path: string, text: string): StatedEvent[] {
   const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, false, ts.ScriptKind.TS);
+  // A constant inside a function is another of the same name, and is not what a declaration means.
   const constants = new Map<string, ts.Expression>();
+  for (const statement of source.statements) {
+    if (!ts.isVariableStatement(statement)) continue;
+    for (const { name, initializer } of statement.declarationList.declarations) {
+      if (ts.isIdentifier(name) && initializer) constants.set(name.text, unwrap(initializer));
+    }
+  }
   const statements: { eventType: string; statement: ts.ObjectLiteralExpression }[] = [];
   const visit = (node: ts.Node): void => {
-    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
-      constants.set(node.name.text, unwrap(node.initializer));
-    }
     if (ts.isObjectLiteralExpression(node)) {
       const eventType = wordOf(property(node, 'eventType'));
       const states = property(node, 'schemaVersion') ?? property(node, 'payloadSchema');
