@@ -37,7 +37,8 @@ function EpisodeRecord({ episodeId }: { episodeId: string }) {
   if (offered === null && offeredNow !== null) setOffered(offeredNow);
   useDocumentTitle(episode.data?.name ?? UNNAMED_EPISODE);
   return (
-    <section className="space-y-5">
+    // The shell widens for an open episode, so that its list and map fit side by side (DESIGN.md, Layout).
+    <section data-wide={episode.data?.status === 'confirmed' || undefined} className="space-y-5">
       <Link to={PM25_SECTION_PATH} className={smallLinkClass}>
         ‹ {PM25_MODULE.displayName}
       </Link>

@@ -5,7 +5,7 @@ import { RereadButton } from '@/components/shell/page-read-state';
 import { selectedMarkClass } from '@/components/shell/selection-mark';
 import type { PageRead } from '@/lib/use-page-read';
 import type { Basemap, BasemapSource } from './basemap';
-import { markersOf, SELECTED_NAME } from './placement';
+import { markersOf, SELECTED_NAME, type Marker, type Placed } from './placement';
 import { useMapView } from './use-map-view';
 import {
   isWithin,
@@ -149,10 +149,14 @@ function ReadyMap({
       size,
     });
   const outOfSight = placed.filter(({ at }) => !isWithin(size, onScreen(view, size, at))).length;
+  // What a pressed group parted into, said for as long as the map stays where that took it.
+  const [parted, setParted] = useState<View>();
   const dragging = useRef<{ pointer: number; from: View; x: number; y: number }>(null);
   const letGo = () => (dragging.current = null);
   // Where whatever was pressed is gone, the keyboard goes on from the map itself, before its pins.
   const takeKeyboard = () => ground.current?.focus({ preventScroll: true });
+  // Kept apart by the room that following them keeps clear, their name's included.
+  const markers = markersOf(withName, view.scale);
   return (
     <>
       <Header
@@ -195,8 +199,7 @@ function ReadyMap({
         onPointerCancel={letGo}
       >
         {basemap.draw(view, size)}
-        {/* Kept apart by the room that following them keeps clear, their name's included. */}
-        {markersOf(withName, view.scale).map((marker) => {
+        {markers.map((marker) => {
           const spot = onScreen(view, size, marker.at);
           if (marker.kind === 'group') {
             const { places: grouped } = marker;
@@ -208,7 +211,7 @@ function ReadyMap({
                     type="button"
                     aria-label={`${countFormat.format(grouped.length)} หลัง${chosen ? ' รวมคนที่เลือก' : ''} ขยายเพื่อดูแต่ละหลัง`}
                     onClick={() => {
-                      zoomTo(grouped.map(({ at }) => at));
+                      setParted(zoomTo(grouped.map(({ at }) => at)));
                       // The group is gone, and what was pressed with it.
                       takeKeyboard();
                     }}
@@ -237,6 +240,7 @@ function ReadyMap({
       </div>
       {/* Heard as it changes; the line itself is there only while something is out of sight. */}
       <div role="status">
+        {parted === view && <p className="sr-only">{shownText(markers, view, size)}</p>}
         {outOfSight > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-x-3 border-t border-line py-1 pr-2 pl-3.5 text-sm text-mute tabular-nums">
             <p>อีก {countFormat.format(outOfSight)} หลังอยู่นอกกรอบ</p>
@@ -256,6 +260,19 @@ function ReadyMap({
       {children}
     </>
   );
+}
+
+/** What is in sight, for whoever cannot see it: "แสดง 1 หลัง และ 2 กลุ่ม". */
+function shownText(markers: readonly Marker<Placed>[], view: View, size: Size): string {
+  const inSight = markers.filter(({ at }) => isWithin(size, onScreen(view, size, at)));
+  const pins = inSight.filter(({ kind }) => kind === 'pin').length;
+  const groups = inSight.length - pins;
+  return `แสดง ${[
+    pins > 0 && `${countFormat.format(pins)} หลัง`,
+    groups > 0 && `${countFormat.format(groups)} กลุ่ม`,
+  ]
+    .filter(Boolean)
+    .join(' และ ')}`;
 }
 
 function Spot({
@@ -322,7 +339,7 @@ function useGroundSize() {
 
 /** The name under the selected pin (DESIGN.md, The One Selection Mark Rule). */
 const SelectedName = ({ children }: { children: string }) => (
-  <p className="pointer-events-none absolute top-full left-1/2 mt-1.5 w-max max-w-44 -translate-x-1/2 rounded-[4px] border border-flood bg-card px-2 py-0.5 text-center text-label font-semibold break-words text-ink">
+  <p className="pointer-events-none absolute top-full left-1/2 mt-1.5 w-max max-w-44 -translate-x-1/2 rounded-[4px] border border-module bg-card px-2 py-0.5 text-center text-label font-semibold break-words text-ink">
     {children}
   </p>
 );

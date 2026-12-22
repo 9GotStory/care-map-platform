@@ -37,7 +37,11 @@ export const registryCover: ModuleCover = {
 };
 export const floodCover: ModuleCover = {
   primaryButton: primaryButtonClass,
-  chosen: '[--color-module:var(--color-flood)]',
+  chosen: '[--color-module:var(--color-flood)] [--color-module-tint:var(--color-flood-tint)]',
+};
+export const pm25Cover: ModuleCover = {
+  primaryButton: pm25PrimaryButtonClass,
+  chosen: '[--color-module:var(--color-haze)] [--color-module-tint:var(--color-haze-tint)]',
 };
 
 export const secondaryButtonClass = `${buttonClass} border border-ctl bg-card text-ink enabled:hover:bg-soft`;

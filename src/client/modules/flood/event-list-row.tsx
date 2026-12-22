@@ -12,14 +12,15 @@ import {
   PersonLink,
 } from '@/components/shell/people-list';
 import { ReviewFlags } from '@/components/shell/review-flags';
-import { selectedMarkClass } from '@/components/shell/selection-mark';
+import { selectedMarkClass, selectedRowClass } from '@/components/shell/selection-mark';
+import { ShowOnMapButton } from '@/features/map/show-on-map-button';
+import { useRevealedRow, type Reveal } from '@/features/map/use-map-selection';
 import { LIST_COLUMNS, NO_UNIT } from './flood-labels';
 import type { WayBack } from '@/lib/way-back';
 import type { ListedPerson } from './flood-queries';
 import { PriorityCell } from './priority-mark';
 import { StatusStamp } from './status-stamp';
 import { savedStatusClass } from './status-style';
-import type { Reveal } from './use-map-selection';
 
 /** What every row of one list is shown with. */
 export interface RowContext {
@@ -66,13 +67,7 @@ export function EventListRow({
   /** What the save just made of their status did. */
   saved: string | undefined;
 }) {
-  const row = useRef<HTMLTableRowElement>(null);
-  useEffect(() => {
-    if (reveal === undefined) return;
-    row.current?.scrollIntoView({ block: 'nearest' });
-    if (reveal === 'focus') row.current?.querySelector('a')?.focus({ preventScroll: true });
-    onRevealed();
-  }, [reveal, onRevealed]);
+  const row = useRevealedRow(reveal, onRevealed);
   return (
     <tr
       ref={row}
@@ -81,7 +76,7 @@ export function EventListRow({
         listRowClass,
         'scroll-my-4',
         ordered && 'max-lg:pl-[50px]',
-        selected && 'bg-flood-tint hover:bg-flood-tint max-lg:border-flood max-lg:bg-flood-tint',
+        selected && selectedRowClass,
       )}
     >
       {ordered && (
@@ -196,15 +191,11 @@ function NameAndPlace({
           <span className="relative z-10 whitespace-nowrap select-text">
             {location.latitude.toFixed(5)}, {location.longitude.toFixed(5)}
           </span>{' '}
-          <button
-            type="button"
-            aria-pressed={selected}
-            aria-label={`ดูบนแผนที่ ${person.fullName}`}
-            onClick={(event) => onSelect(person, event.currentTarget)}
-            className={`relative z-10 h-11 rounded-lg border border-ctl bg-card px-2.5 font-semibold text-ink hover:bg-soft aria-pressed:border-flood aria-pressed:bg-flood aria-pressed:text-white sm:h-8 ${focusRing}`}
-          >
-            ดูบนแผนที่
-          </button>
+          <ShowOnMapButton
+            of={person.fullName}
+            selected={selected}
+            onPress={(button) => onSelect(person, button)}
+          />
           <LocationText
             location={{
               state: location.state,

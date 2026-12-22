@@ -43,8 +43,8 @@ export function useMapView({
 
   const [moved, setMoved] = useState<View>();
   const view = moved ?? opening;
-  const moveTo = ({ x, y, scale }: View) =>
-    setMoved(
+  const moveTo = ({ x, y, scale }: View): View => {
+    const next =
       scale <= widest.scale
         ? widest
         : {
@@ -52,8 +52,10 @@ export function useMapView({
             x: Math.min(Math.max(x, everything.left), everything.right),
             y: Math.min(Math.max(y, everything.top), everything.bottom),
             scale: Math.min(scale, CLOSEST_SCALE),
-          },
-    );
+          };
+    setMoved(next);
+    return next;
+  };
 
   // Once chosen, a place out of sight or crowded comes to the middle, as close as parts it from the rest.
   const [followed, setFollowed] = useState<string>();
@@ -90,12 +92,12 @@ export function useMapView({
     isCloser: view.scale > opening.scale,
     /** Back to where it opened, on every place. */
     showAll: () => setMoved(undefined),
-    /** As close as still shows all of these, and always closer than now. */
-    zoomTo: (points: readonly Point[]) => {
+    /** As close as still shows all of these, and always closer than now: the view it takes. */
+    zoomTo: (points: readonly Point[]): View | undefined => {
       const extent = extentOf(points);
-      if (!extent) return;
+      if (!extent) return undefined;
       const close = fitting(extent, size, CLOSEST_SCALE);
-      moveTo({ ...close, scale: Math.max(close.scale, view.scale * ZOOM_STEP) });
+      return moveTo({ ...close, scale: Math.max(close.scale, view.scale * ZOOM_STEP) });
     },
     /** By this many pixels from where it was. */
     drag: (from: View, { x, y }: Point) =>
