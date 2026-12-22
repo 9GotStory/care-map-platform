@@ -1,4 +1,9 @@
-import { FLOOD_EVENTS_PATH, FLOOD_MODULE } from '@shared/modules/flood';
+import {
+  EVACUATION_STATUS_RECORDED,
+  FLOOD_EVENTS_PATH,
+  FLOOD_EVENT_DECLARED,
+  FLOOD_MODULE,
+} from '@shared/modules/flood';
 import { REGISTRY_MODULE } from '@shared/modules/registry';
 import { Hono } from 'hono';
 import type { AppEnv } from '../../platform/http/app-env';
@@ -42,6 +47,7 @@ export const createFloodModule = (
     .route(FLOOD_EVENTS_PATH, enrollmentRoutes)
     .route(FLOOD_EVENTS_PATH, priorityOverrideRoutes(priorityCriteria)),
   permissions: FLOOD_PERMISSIONS,
+  raisedEvents: [FLOOD_EVENT_DECLARED, EVACUATION_STATUS_RECORDED],
   eventSubscriptions: [],
   // DEC-008: a confirmed death and Data Disposition are handled with #38, once #21 delivers them.
   lifecycleHandlers: [],

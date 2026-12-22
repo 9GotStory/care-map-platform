@@ -34,6 +34,7 @@ import { ChangeNotSavedError, ChangeRefusedError } from './platform/transactions
 import { readConfiguration, type PlatformConfiguration } from './platform/configuration';
 import { writeOperationalLog } from './platform/operational-log';
 import { PersonHoldings } from './platform/lifecycle/person-holdings';
+import { DeclaredEvents, EventRefusedError } from './platform/outbox/event-declaration';
 import { Outbox } from './platform/outbox/outbox';
 import { Handles } from './platform/handles/handles';
 import { deliveryReviewRoutes } from './platform/outbox/delivery-review-routes';
@@ -154,6 +155,7 @@ const signedIn = (dependencies: Required<AppDependencies>) =>
     c.set('personHoldings', new PersonHoldings(dependencies.modules));
     const correlationId = dependencies.newId();
     c.header('X-Correlation-Id', correlationId);
+    c.set('correlationId', correlationId);
     c.set(
       'audit',
       new AuditLog({
@@ -169,7 +171,6 @@ const signedIn = (dependencies: Required<AppDependencies>) =>
         newId: dependencies.newId,
       }),
     );
-    c.set('outbox', new Outbox({ db: c.env.DB, now: dependencies.now, newId: dependencies.newId }));
     const session = [
       account.userId,
       identity.issuer,
@@ -218,6 +219,17 @@ export function createApp(overrides: AppDependencies = {}) {
     }
     if (err instanceof ChangeRefusedError) {
       return c.json(errorBody(err.code, err.message), err.status);
+    }
+    if (err instanceof EventRefusedError) {
+      // A Module's own mistake, not the user's: the log says which Module and which event type,
+      // the answer only which rule.
+      writeOperationalLog({
+        level: 'error',
+        code: err.code,
+        message: err.message,
+        correlationId: c.var.correlationId,
+      });
+      return c.json(errorBody(err.code, 'A Domain Event was refused; nothing was saved'), 500);
     }
     if (err instanceof ChangeNotSavedError) {
       return c.json(errorBody('SAVE_FAILED', 'Nothing was saved'), 503);
@@ -306,11 +318,19 @@ export function createApp(overrides: AppDependencies = {}) {
     .route('/module-activation', moduleActivationRoutes(dependencies.modules))
     .route('/deliveries', deliveryReviewRoutes);
 
+  const declaredEvents = new DeclaredEvents(dependencies.modules);
+  /** One Module's outbox for one request: it takes the events that Module declared, and no other's. */
+  const outboxOf = (db: D1Database, raisedBy: string) =>
+    new Outbox({ db, now: dependencies.now, newId: dependencies.newId, declaredEvents, raisedBy });
   for (const manifest of dependencies.modules) {
     if (!manifest.routes) continue;
     const gated = new Hono<AppEnv>()
       .use('*', requireActivated(manifest.moduleId, dependencies.moduleStatuses))
-      .use('*', provideContracts(manifest, dependencies.modules))
+      .use('*', async (c, next) => {
+        c.set('outbox', outboxOf(c.env.DB, manifest.moduleId));
+        await next();
+      })
+      .use('*', provideContracts(manifest, dependencies.modules, outboxOf))
       .use('*', provideBoundedGrants(manifest))
       .route('/', manifest.routes);
     apiRoutes.route(`/modules/${manifest.moduleId}`, gated);

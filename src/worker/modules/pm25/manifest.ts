@@ -1,5 +1,8 @@
 import {
   PM25_EPISODES_PATH,
+  PM25_EPISODE_CONFIRMED,
+  PM25_EPISODE_DISMISSED,
+  PM25_EPISODE_PROPOSED,
   PM25_FOLLOW_UP_CORRECTIONS_PATH,
   PM25_FOLLOW_UP_OPTIONS_PATH,
   PM25_MODULE,
@@ -70,6 +73,7 @@ export const createPm25Module = (
     .route(PM25_FOLLOW_UP_CORRECTIONS_PATH, correctionRoutes(criteria))
     .route(PM25_PEOPLE_PATH, monitoringRoutes(criteria)),
   permissions: PM25_PERMISSIONS,
+  raisedEvents: [PM25_EPISODE_PROPOSED, PM25_EPISODE_CONFIRMED, PM25_EPISODE_DISMISSED],
   eventSubscriptions: [],
   // DEC-008: a confirmed death and Data Disposition are handled with #52, once #21 and #25 deliver them.
   lifecycleHandlers: [],

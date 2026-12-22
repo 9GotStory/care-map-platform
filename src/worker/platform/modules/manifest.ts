@@ -4,6 +4,7 @@ import type { Condition } from '../condition';
 import type { ModulePermissions } from '../authorization/authorization';
 import type { AppEnv } from '../http/app-env';
 import type { LifecycleCause } from '../lifecycle/lifecycle';
+import type { EventDeclaration } from '../outbox/event-declaration';
 import type { EventSubscription, LifecycleHandler } from '../outbox/handler';
 import type { OpenEvent, OpenEventSource } from './open-events';
 import type { PublicContractOffer } from './public-contract';
@@ -48,6 +49,8 @@ export interface BackendModuleManifest {
   routes?: Hono<AppEnv>;
   /** Its permissions, in a namespace of its own, decided by the central service. */
   permissions: ModulePermissions;
+  /** The Domain Event types it raises, each with what its payload may hold; the outbox takes no other (BEH-063). */
+  raisedEvents: readonly EventDeclaration[];
   /** The Domain Event types it listens to, each with its handler; delivered by the outbox. */
   eventSubscriptions: readonly EventSubscription[];
   /** The Lifecycle Commands it handles, each with its handler; sent by the Lifecycle Coordinator (#21). */
@@ -91,6 +94,7 @@ export function validateManifests(manifests: readonly BackendModuleManifest[]): 
       );
     }
     checkGrantable(manifest);
+    checkRaisedEvents(manifest);
     for (const dependency of manifest.dependencies) {
       const offering = seen.get(dependency);
       if (offering === undefined) {
@@ -105,6 +109,29 @@ export function validateManifests(manifests: readonly BackendModuleManifest[]): 
         );
       }
     }
+  }
+}
+
+/**
+ * A Module declares only its own events, each version of a type once (BEH-063): its outbox
+ * checks an event against one declaration, and none is declared in the platform's name or
+ * another Module's.
+ */
+function checkRaisedEvents({ moduleId, raisedEvents }: BackendModuleManifest): void {
+  const seen = new Set<string>();
+  for (const { eventType, schemaVersion } of raisedEvents) {
+    if (!eventType.startsWith(`${moduleId}.`)) {
+      throw new ManifestError(
+        `${moduleId} declares the event ${eventType} outside its namespace ${moduleId}.`,
+      );
+    }
+    const version = `${eventType} v${schemaVersion}`;
+    if (seen.has(version)) {
+      throw new ManifestError(
+        `${moduleId} declares version ${schemaVersion} of the event ${eventType} twice`,
+      );
+    }
+    seen.add(version);
   }
 }
 

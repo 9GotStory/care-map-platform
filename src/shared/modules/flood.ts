@@ -14,7 +14,11 @@ export const FLOOD_EVENTS_PATH = '/events';
  * The Domain Event written with every declaration: the event ID as the aggregate,
  * version 1, and nothing else. It states a fact and grants nothing (BEH-041).
  */
-export const FLOOD_EVENT_DECLARED = { eventType: 'flood.event-declared', schemaVersion: 1 };
+export const FLOOD_EVENT_DECLARED = {
+  eventType: 'flood.event-declared',
+  schemaVersion: 1,
+  payloadSchema: {},
+};
 
 /**
  * The Domain Event written with every Evacuation Status: the event and the Person as the
@@ -23,6 +27,7 @@ export const FLOOD_EVENT_DECLARED = { eventType: 'flood.event-declared', schemaV
 export const EVACUATION_STATUS_RECORDED = {
   eventType: 'flood.evacuation-status-recorded',
   schemaVersion: 1,
+  payloadSchema: {},
 };
 
 /** The Flood section in the shell: the events, open and closed (information architecture §6). */

@@ -1,3 +1,6 @@
+import * as floodDeclarations from '@shared/modules/flood';
+import * as pm25Declarations from '@shared/modules/pm25';
+import * as registryDeclarations from '@shared/modules/registry';
 import { describe, expect, it } from 'vitest';
 import { createApp } from './app';
 import { MODULES } from './modules';
@@ -38,6 +41,55 @@ describe('the composition root', () => {
     expect(() => createApp({ modules: [...MODULES, stray] })).toThrow(
       /another declares the table registry_person outside its prefix another_/,
     );
+  });
+
+  it("refuses a raised event whose type is outside its Module's own namespace (BEH-063)", () => {
+    const raising = (eventType: string) => ({
+      ...another,
+      raisedEvents: [{ eventType, schemaVersion: 1, payloadSchema: {} }],
+    });
+    expect(() =>
+      createApp({ modules: [...MODULES, raising('registry.person-registered')] }),
+    ).toThrow(/another declares the event registry.person-registered outside its namespace/);
+    expect(() =>
+      createApp({ modules: [...MODULES, raising('platform.data-disposition')] }),
+    ).toThrow(/another declares the event platform.data-disposition outside its namespace/);
+    expect(() => createApp({ modules: [...MODULES, raising('another.noted')] })).not.toThrow();
+  });
+
+  // Characterization: an event stated beside its Module and left out of the manifest would
+  // otherwise show only where it is raised, as a refusal.
+  it.each([
+    ['registry', registryDeclarations],
+    ['flood', floodDeclarations],
+    ['pm25', pm25Declarations],
+  ])('finds every event the %s Module states in its manifest (BEH-063)', (moduleId, stated) => {
+    const statedTypes = Object.values(stated).flatMap((exported: unknown) =>
+      typeof exported === 'object' && exported !== null && 'eventType' in exported
+        ? [exported.eventType]
+        : [],
+    );
+    const manifest = MODULES.find((module) => module.moduleId === moduleId);
+
+    expect(statedTypes.length).toBeGreaterThan(0);
+    expect(manifest?.raisedEvents.map(({ eventType }) => eventType).sort()).toEqual(
+      statedTypes.sort(),
+    );
+  });
+
+  it('refuses one version of an event type declared twice, and takes two versions of it (BEH-063)', () => {
+    const raising = (...schemaVersions: number[]) => ({
+      ...another,
+      raisedEvents: schemaVersions.map((schemaVersion) => ({
+        eventType: 'another.noted',
+        schemaVersion,
+        payloadSchema: {},
+      })),
+    });
+    expect(() => createApp({ modules: [...MODULES, raising(1, 1)] })).toThrow(
+      /another declares version 1 of the event another.noted twice/,
+    );
+    expect(() => createApp({ modules: [...MODULES, raising(1, 2)] })).not.toThrow();
   });
 
   it('refuses an action named as an export that its Module does not declare as one (BEH-007)', () => {

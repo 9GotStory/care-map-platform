@@ -322,6 +322,7 @@ export const exampleModule: BackendModuleManifest = {
       return c.json({ count: personIds.length });
     }),
   permissions: EXAMPLE_PERMISSIONS,
+  raisedEvents: [],
   eventSubscriptions: [],
   lifecycleHandlers: [],
   scheduledJobs: [],

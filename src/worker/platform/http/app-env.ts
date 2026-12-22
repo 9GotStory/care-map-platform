@@ -15,6 +15,7 @@ export interface AppEnv {
     configuration: PlatformConfiguration;
     account: SignedInAccount;
     audit: AuditLog;
+    /** Set for a Module's routes: its own outbox, which takes the events its manifest declares. */
     outbox: Outbox;
     /** Session-bound handles for this sign-in session (#12). */
     handles: Handles;
@@ -32,6 +33,8 @@ export interface AppEnv {
     personHoldings: PersonHoldings;
     now: () => number;
     newId: () => string;
+    /** What ties this request's answer to what the logs hold of it; also sent as `X-Correlation-Id`. */
+    correlationId: string;
   };
 }
 
