@@ -9,8 +9,13 @@ import {
   listRowClass,
   PersonLink,
 } from '@/components/shell/people-list';
+import { LocationText } from '@/components/shell/location-text';
 import { ReviewFlags } from '@/components/shell/review-flags';
+import { selectedRowClass } from '@/components/shell/selection-mark';
+import { ShowOnMapButton } from '@/features/map/show-on-map-button';
+import { useRevealedRow, type Reveal } from '@/features/map/use-map-selection';
 import { effectiveText, organizationText } from '@/lib/recorded-by';
+import { cn } from '@/lib/utils';
 import type { WayBack } from '@/lib/way-back';
 import { howText, LIST_COLUMNS, NO_UNIT } from './follow-up-labels';
 import type { FollowedPerson } from './follow-up-queries';
@@ -26,6 +31,10 @@ export interface RowContext {
   readAt: string;
   /** Opens the panel that records a follow-up of this person. */
   onRecord: (person: FollowedPerson) => void;
+  /** They were chosen to be shown on the map, or let go. */
+  onSelect: (person: FollowedPerson, button: HTMLElement) => void;
+  /** They are in view, as asked. */
+  onRevealed: () => void;
 }
 
 /**
@@ -38,17 +47,36 @@ export function FollowUpRow({
   wayBack,
   readAt,
   onRecord,
+  onSelect,
+  onRevealed,
+  selected,
+  reveal,
   saved,
 }: RowContext & {
   person: FollowedPerson;
+  /** Chosen, here or on the map. */
+  selected: boolean;
+  /** Chosen on the map, their row comes into view. */
+  reveal: Reveal | undefined;
   /** What the last save from this list did, said beside the stamp it changed. */
   saved: string | undefined;
 }) {
   const { fullName, contactNumbers, followUp } = person;
+  const row = useRevealedRow(reveal, onRevealed);
   return (
-    <tr className={listRowClass}>
+    <tr
+      ref={row}
+      aria-current={selected || undefined}
+      className={cn(listRowClass, 'scroll-my-4', selected && selectedRowClass)}
+    >
       <td className={cellClass}>
-        <NameAndPlace person={person} showsUnit={showsUnit} wayBack={wayBack} />
+        <NameAndPlace
+          person={person}
+          showsUnit={showsUnit}
+          wayBack={wayBack}
+          selected={selected}
+          onSelect={onSelect}
+        />
       </td>
       <LabelledCell label={LIST_COLUMNS.devices}>
         <Devices dependency={person.medicalDeviceDependency} />
@@ -115,7 +143,12 @@ function NameAndPlace({
   person,
   showsUnit,
   wayBack,
-}: Pick<RowContext, 'showsUnit' | 'wayBack'> & { person: FollowedPerson }) {
+  selected,
+  onSelect,
+}: Pick<RowContext, 'showsUnit' | 'wayBack' | 'onSelect'> & {
+  person: FollowedPerson;
+  selected: boolean;
+}) {
   const { residence, responsibleUnit } = person;
   return (
     <div className="space-y-0.5">
@@ -128,8 +161,19 @@ function NameAndPlace({
       {showsUnit && responsibleUnit.kind === 'unit' && (
         <p className="text-sm break-words text-mute">{responsibleUnit.name}</p>
       )}
+      {residence && residence.locationState !== 'none' && (
+        <ShowOnMapButton
+          of={person.fullName}
+          selected={selected}
+          onPress={(button) => onSelect(person, button)}
+        />
+      )}
       <p className="flex flex-wrap gap-1 pt-0.5 empty:hidden">
         {residence === null && <DataQualityTag>ที่อยู่หลักยังไม่บันทึก</DataQualityTag>}
+        {/* A position that is confirmed goes without saying: the way to the map is there. */}
+        {residence && residence.locationState !== 'verified' && (
+          <LocationText location={{ state: residence.locationState, accuracyMeters: null }} />
+        )}
         {responsibleUnit.kind === 'unassigned' && <DataQualityTag>{NO_UNIT}</DataQualityTag>}
         <ReviewFlags reviews={person.dataQualityReviews} />
       </p>

@@ -338,6 +338,23 @@ describe('Dwellings too close to tell apart (the map as approved, 2026-12-21)', 
     expect(await theGround()).toHaveFocus();
   });
 
+  it('says what is shown once a group is pressed, until the map is moved again (9GotStory/care-map#274)', async () => {
+    serve(UNIT, neighbours());
+    renderAt();
+
+    const map = await theMap();
+    const said = () =>
+      within(map)
+        .getAllByRole('status')
+        .map((each) => each.textContent)
+        .join(' ');
+    await userEvent.click(await pin(/^2 หลัง/));
+    expect(said()).toContain('แสดง 2 หลัง');
+
+    await userEvent.click(await pin(/^ย่อแผนที่$/));
+    expect(said()).not.toContain('แสดง');
+  });
+
   it('goes in to whoever is chosen until their pin is clear of others, and marks their group from afar', async () => {
     serve(UNIT, neighbours());
     renderAt();

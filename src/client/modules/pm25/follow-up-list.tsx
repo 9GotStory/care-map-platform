@@ -4,12 +4,19 @@ import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from 're
 import { useLocation } from 'react-router';
 import { DataQualityTag, NotRecorded } from '@/components/shell/data-quality-tag';
 import { NamedFilter } from '@/components/shell/filter-controls';
-import { focusRing, linkClass, secondaryButtonClass } from '@/components/shell/form-controls';
+import {
+  focusRing,
+  linkClass,
+  pm25Cover,
+  secondaryButtonClass,
+} from '@/components/shell/form-controls';
 import { LOADING } from '@/components/shell/loading-placeholder';
 import { RereadButton } from '@/components/shell/page-read-state';
 import { ListPages, listBodyClass, PeopleTable } from '@/components/shell/people-list';
 import { RereadPage } from '@/components/shell/reread-page';
 import { SortHeading } from '@/components/shell/sort-heading';
+import { ListBesideMap } from '@/features/map/list-beside-map';
+import { useMapSelection, type MapSelection } from '@/features/map/use-map-selection';
 import { sessionQueryOptions } from '@/features/session/queries';
 import { isRefused } from '@/lib/failure-code';
 import { thaiDateTimeOfInstant } from '@/lib/thai-date';
@@ -22,6 +29,7 @@ import {
   NO_UNIT,
   ORDER_TEXT,
 } from './follow-up-labels';
+import { FollowUpMap } from './follow-up-map';
 import { FollowUpPanel } from './follow-up-panel';
 import { FollowUpProgress } from './follow-up-progress';
 import {
@@ -90,6 +98,12 @@ export function FollowUpList({
     heading.current?.focus();
   };
   const { table, turnTo } = usePageTurn(query.page, list.data?.page, setPage);
+  const selection = useMapSelection({
+    read: list.data,
+    settled: !list.isPlaceholderData,
+    page: query.page,
+    setPage,
+  });
   const openRecord = (person: FollowedPerson) => {
     setSaved(undefined);
     setRecording(person);
@@ -191,42 +205,62 @@ export function FollowUpList({
                     </button>
                   </Notice>
                 ) : null
-              ) : read.people.length === 0 ? (
-                <Notice title="หน้านี้ไม่มีรายชื่อแล้ว">
-                  <button type="button" className={secondaryButtonClass} onClick={() => turnTo(1)}>
-                    ไปหน้าแรกของรายชื่อ
-                  </button>
-                </Notice>
               ) : (
-                <>
-                  <PeopleTable
-                    ref={table}
-                    label="รายชื่อคนที่ติดตาม"
-                    columns={columnsOf(query.sort, (sort) => choose({ sort }))}
-                  >
-                    <PeopleByPlace read={read}>
-                      {(person) => (
-                        <FollowUpRow
-                          key={person.handle}
-                          person={person}
-                          showsUnit={ofDistrict}
-                          wayBack={{ path: pathname + search, label: 'รายชื่อติดตามฝุ่น PM2.5' }}
-                          readAt={read.loadedAt}
-                          onRecord={openRecord}
-                          saved={saved?.handle === person.handle ? saved.text : undefined}
-                        />
-                      )}
-                    </PeopleByPlace>
-                  </PeopleTable>
-                  <ListPages
-                    shown={read.people.length}
-                    page={read.page}
-                    pageSize={read.pageSize}
-                    total={listed}
-                    turning={list.isPlaceholderData}
-                    turnTo={turnTo}
-                  />
-                </>
+                <BesideMap
+                  // Nobody recorded as living in the area, there is nothing to put on a map.
+                  map={
+                    read.total > 0 && (
+                      <FollowUpMap key={query.unit} read={read} selection={selection} />
+                    )
+                  }
+                  selection={selection}
+                >
+                  {read.people.length === 0 ? (
+                    <Notice title="หน้านี้ไม่มีรายชื่อแล้ว">
+                      <button
+                        type="button"
+                        className={secondaryButtonClass}
+                        onClick={() => turnTo(1)}
+                      >
+                        ไปหน้าแรกของรายชื่อ
+                      </button>
+                    </Notice>
+                  ) : (
+                    <>
+                      <PeopleTable
+                        ref={table}
+                        label="รายชื่อคนที่ติดตาม"
+                        columns={columnsOf(query.sort, (sort) => choose({ sort }))}
+                      >
+                        <PeopleByPlace read={read}>
+                          {(person) => (
+                            <FollowUpRow
+                              key={person.handle}
+                              person={person}
+                              showsUnit={ofDistrict}
+                              wayBack={{ path: pathname + search, label: 'รายชื่อติดตามฝุ่น PM2.5' }}
+                              readAt={read.loadedAt}
+                              onRecord={openRecord}
+                              selected={person.personKey === selection.selected?.personKey}
+                              reveal={selection.revealOf(person)}
+                              onSelect={selection.selectInList}
+                              onRevealed={selection.onRevealed}
+                              saved={saved?.handle === person.handle ? saved.text : undefined}
+                            />
+                          )}
+                        </PeopleByPlace>
+                      </PeopleTable>
+                      <ListPages
+                        shown={read.people.length}
+                        page={read.page}
+                        pageSize={read.pageSize}
+                        total={listed}
+                        turning={list.isPlaceholderData}
+                        turnTo={turnTo}
+                      />
+                    </>
+                  )}
+                </BesideMap>
               )}
               {/* Said beside the stamp it changed, and here only to be heard, while that row is on screen. */}
               <p
@@ -272,6 +306,24 @@ function Guidance({ guidance }: { guidance: NonNullable<ListRead['guidance']> })
     </section>
   );
 }
+
+/** The list, with its map beside it if it has one. */
+const BesideMap = ({
+  map,
+  selection,
+  children,
+}: {
+  map: ReactNode;
+  selection: MapSelection;
+  children: ReactNode;
+}) =>
+  map ? (
+    <ListBesideMap cover={pm25Cover} selection={selection} map={map}>
+      {children}
+    </ListBesideMap>
+  ) : (
+    children
+  );
 
 function ListSection({
   headingRef,

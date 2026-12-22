@@ -49,11 +49,13 @@ const FULL_NAME = 'นางบัวเรียน สมมุติ';
 
 const PERSON = {
   handle: 'h-person',
+  personKey: 'm-person',
   fullName: FULL_NAME,
   age: { years: 82, basis: 'date' },
   residence: {
     village: { code: '99010101', villageNumber: 1, name: 'บ้านสมมติเหนือ' },
     subdistrictName: 'สมมติหนึ่ง',
+    locationState: 'none',
   },
   responsibleUnit: UNIT_A,
   medicalDeviceDependency: { state: 'recorded', devices: ['oxygen_concentrator'] },
@@ -74,6 +76,7 @@ const listing = (over: object = {}) => ({
   episode: { episodeId: 'ep-1', name: CONFIRMED.name, area: CONFIRMED.area },
   guidance: null,
   people: [PERSON],
+  map: { places: [], unplacedDwellings: 1 },
   page: 1,
   pageSize: 50,
   total: 1,

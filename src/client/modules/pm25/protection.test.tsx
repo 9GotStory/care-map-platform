@@ -46,6 +46,7 @@ const NOBODY = {
   episode: { episodeId: 'ep-1', name: CONFIRMED.name, area: CONFIRMED.area },
   guidance: null,
   people: [],
+  map: { places: [], unplacedDwellings: 0 },
   page: 1,
   pageSize: 50,
   total: 0,

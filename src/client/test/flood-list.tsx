@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router';
 import { vi } from 'vitest';
 import { App } from '@/App';
 import { Address } from './address';
+import { BOUNDARIES, SUBDISTRICTS } from './boundaries';
 
 /**
  * A Flood Event's list with the API faked at the fetch boundary, for the tests of its
@@ -12,26 +13,6 @@ import { Address } from './address';
 
 export const LIST = '/api/modules/flood/events/e-1/people';
 const SAVE = '/api/modules/flood/events/e-1/evacuation-status';
-export const BOUNDARIES = '/api/modules/registry/boundaries';
-
-/** One square subdistrict in open sea, 0.1 degrees a side. */
-export const SUBDISTRICTS = [
-  {
-    code: '990101',
-    name: 'สมมติหนึ่ง',
-    boundary: [
-      [
-        [
-          [0, 0],
-          [0.1, 0],
-          [0.1, 0.1],
-          [0, 0.1],
-          [0, 0],
-        ],
-      ],
-    ],
-  },
-];
 
 export const me = (role: string) => ({
   user: { userId: 'u-flood', displayName: 'สมชาย ทดสอบ' },
