@@ -54,11 +54,13 @@ const at = (now = NOW): AppDependencies => ({
 
 /** The Modules that enroll Persons here, each in its own state. */
 let broken = false;
+/** Another Module's table the broken Module's handler reaches for, while a test says so. */
+let reaching: string | undefined;
 const ENROLLING = [
   enrollingModule('active_care'),
   enrollingModule('suspended_care'),
   enrollingModule('retired_care'),
-  enrollingModule('broken_care', { failing: () => broken }),
+  enrollingModule('broken_care', { failing: () => broken, reaching: () => reaching }),
   enrollingModule('waiting_care', { handles: false }),
 ];
 
@@ -703,6 +705,37 @@ describe('every Module concerned ends its active enrollments (#1 stories 45, 50;
 
     expect(await progressOf(office)).toMatchObject({ broken_care: 'confirmed' });
     expect(await enrollmentsIn('broken_care', office)).toEqual(['ended']);
+  });
+
+  // Characterization: a command's handler is given the port an event's handler is (#78, #227).
+  it("refuses a handler that reaches into another Module's table, and applies nothing of it", async () => {
+    const fullName = 'นางสมมติ โมดูลล้ำตาราง';
+    const handle = await register(fullName);
+    await post(enrollment('broken_care', handle), UNIT_A, {});
+    await post(enrollment('waiting_care', handle), UNIT_A, {});
+    reaching = 'waiting_care_enrollment';
+
+    expect((await confirmDeath(handle)).status).toBe(201);
+    const office = await handleFor(fullName, DHO);
+    await tick();
+    reaching = undefined;
+
+    expect(await progressOf(office)).toMatchObject({ broken_care: 'waiting' });
+    expect(await enrollmentsIn('waiting_care', office)).toEqual(['active']);
+    expect(await enrollmentsIn('broken_care', office)).toEqual(['active']);
+    const review = await read(`${BASE}/api/deliveries`, DHO);
+    const { deliveries } = (await review.json()) as {
+      deliveries: { subscriber: string; state: string; lastErrorCode: string }[];
+    };
+    expect(deliveries.filter(({ subscriber }) => subscriber === 'broken_care')).toEqual([
+      expect.objectContaining({ state: 'retrying', attempts: 1, lastErrorCode: 'FOREIGN_TABLE' }),
+    ]);
+
+    // Its own tables alone, it is carried out as any other.
+    await tick(NOW + 2 * 60_000);
+    expect(await progressOf(office)).toMatchObject({ broken_care: 'confirmed' });
+    expect(await enrollmentsIn('broken_care', office)).toEqual(['ended']);
+    expect(await enrollmentsIn('waiting_care', office)).toEqual(['active']);
   });
 
   it('lets a Module see the death before its command arrives (#1 story 51; BEH-014)', async () => {

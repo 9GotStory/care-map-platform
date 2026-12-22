@@ -4,6 +4,7 @@ import { requirePermission } from '../platform/authorization/require-permission'
 import type { ModulePermissions } from '../platform/authorization/authorization';
 import { errorBody, type AppEnv } from '../platform/http/app-env';
 import type { BackendModuleManifest } from '../platform/modules/manifest';
+import type { Statement } from '../platform/outbox/handler';
 import { registryContractOf } from '../modules/registry/public-contract';
 import { exampleModule } from './example-module';
 
@@ -16,10 +17,13 @@ export function enrollingModule(
   moduleId: string,
   {
     failing = () => false,
+    reaching = () => undefined,
     handles = true,
   }: {
     /** Whether its handler fails now, as a broken Module's does. */
     failing?: () => boolean;
+    /** Another Module's table its command handler tries to change now too, as a faulty one might. */
+    reaching?: () => string | undefined;
     /** Whether it has a handler at all; Flood and PM2.5 have none until #38 and #52. */
     handles?: boolean;
   } = {},
@@ -34,12 +38,10 @@ export function enrollingModule(
     'identity',
   ]);
   /** Ends those made by the moment of what ends them: one made since is a decision of its own. */
-  const endEnrollments = (db: D1Database, personId: string, by: string) =>
-    db
-      .prepare(
-        `UPDATE ${table} SET ended = 1 WHERE person_id = ? AND ended = 0 AND enrolled_at <= ?`,
-      )
-      .bind(personId, by);
+  const endEnrollments = (personId: string, by: string): Statement => ({
+    sql: `UPDATE ${table} SET ended = 1 WHERE person_id = ? AND ended = 0 AND enrolled_at <= ?`,
+    binds: [personId, by],
+  });
   return {
     ...exampleModule,
     moduleId,
@@ -52,19 +54,28 @@ export function enrollingModule(
       {
         eventType: REGISTRATION_STATUS_CHANGED.eventType,
         // A return to Active reopens nothing: enrolling again is a decision of its own.
-        handle: async ({ aggregateId, payload, occurredAt }, { db }) =>
-          payload.registrationStatus === 'active'
-            ? []
-            : [endEnrollments(db, aggregateId, occurredAt)],
+        handle: async ({ aggregateId, payload, occurredAt }) =>
+          payload.registrationStatus === 'active' ? [] : [endEnrollments(aggregateId, occurredAt)],
       },
     ],
     lifecycleHandlers: handles
       ? [
           {
             command: 'end-active-enrollments',
-            handle: async ({ personId, issuedAt }, { db }) => {
+            handle: async ({ personId, issuedAt }) => {
               if (failing()) throw Object.assign(new Error('broken'), { code: 'ENROLLING_BROKEN' });
-              return [endEnrollments(db, personId, issuedAt)];
+              const foreign = reaching();
+              return [
+                endEnrollments(personId, issuedAt),
+                ...(foreign
+                  ? [
+                      {
+                        sql: `UPDATE ${foreign} SET ended = 1 WHERE person_id = ?`,
+                        binds: [personId],
+                      },
+                    ]
+                  : []),
+              ];
             },
           },
         ]

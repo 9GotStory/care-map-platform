@@ -557,10 +557,13 @@ const importer: BackendModuleManifest = {
   eventSubscriptions: [
     {
       eventType: 'registry.possible-duplicate-resolved',
-      handle: async (event, { db }) => [
-        db
-          .prepare('INSERT INTO importer_heard (heard) VALUES (?)')
-          .bind(`${event.aggregateId} v${event.aggregateVersion} ${JSON.stringify(event.payload)}`),
+      handle: async (event) => [
+        {
+          sql: 'INSERT INTO importer_heard (heard) VALUES (?)',
+          binds: [
+            `${event.aggregateId} v${event.aggregateVersion} ${JSON.stringify(event.payload)}`,
+          ],
+        },
       ],
     },
   ],

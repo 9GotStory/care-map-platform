@@ -560,12 +560,13 @@ const listener: BackendModuleManifest = {
   }),
   eventSubscriptions: ADL_EVENTS.map((eventType) => ({
     eventType,
-    handle: async (event, { db }) => [
-      db
-        .prepare('INSERT INTO adl_listener_heard (heard) VALUES (?)')
-        .bind(
+    handle: async (event) => [
+      {
+        sql: 'INSERT INTO adl_listener_heard (heard) VALUES (?)',
+        binds: [
           `${event.eventType} ${event.aggregateId} v${event.aggregateVersion} ${JSON.stringify(event.payload)}`,
-        ),
+        ],
+      },
     ],
   })),
 };

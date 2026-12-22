@@ -58,23 +58,3 @@ export class Outbox {
       );
   }
 }
-
-/** What a subscriber may use while handling an event. */
-export interface HandlerContext {
-  db: D1Database;
-}
-
-/**
- * A subscriber's handler. It may read, and returns its effect as statements: the
- * dispatcher commits them in one batch with the idempotency record (BEH-013).
- */
-export type EventHandler = (
-  event: RecordedEvent,
-  context: HandlerContext,
-) => Promise<readonly D1PreparedStatement[]>;
-
-/** One event type a Module listens to, and its handler. */
-export interface EventSubscription {
-  eventType: string;
-  handle: EventHandler;
-}
