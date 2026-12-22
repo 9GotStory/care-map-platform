@@ -572,7 +572,13 @@ describe("a handler reaches its own Module's tables alone (ADR-0014)", () => {
   });
 
   /** How the example Module's delivery of a thing ends when it is handled this way. */
-  async function handled(thingId: string, occurredAt: string, handler: EventHandler) {
+  let things = 0;
+  async function handled(thingId: string, handler: EventHandler) {
+    // Each thing at a minute of its own, so the review lists this delivery alone.
+    things += 1;
+    const occurredAt = new Date(
+      Date.parse('2027-09-02T08:00:00.000Z') + things * 60_000,
+    ).toISOString();
     const now = () => Date.parse(occurredAt);
     await post('/api/modules/publisher/things', { thingId }, { now });
     handledAs.set(thingId, handler);
@@ -610,13 +616,8 @@ describe("a handler reaches its own Module's tables alone (ADR-0014)", () => {
       'DELETE FROM example_stray',
     ],
   ])('refuses a change to %s, and applies nothing of the attempt', async (_label, thingId, sql) => {
-    const minute = thingId.slice(-1);
-
     expect(
-      await handled(thingId, `2027-09-02T08:0${minute}:00.000Z`, async () => [
-        noteOf(`${thingId} beside it`),
-        { sql, binds: [] },
-      ]),
+      await handled(thingId, async () => [noteOf(`${thingId} beside it`), { sql, binds: [] }]),
     ).toEqual(refusedWith('FOREIGN_TABLE'));
 
     expect(await seenByBystander()).not.toContain('W-1-x');
@@ -628,14 +629,45 @@ describe("a handler reaches its own Module's tables alone (ADR-0014)", () => {
     ['a platform table', 'R-2', 'SELECT text FROM example_note, main.[platform_user_account]'],
     ['the list of every table', 'R-3', 'SELECT name FROM sqlite_master'],
   ])('refuses a read of %s, and applies nothing of the attempt', async (_label, thingId, sql) => {
-    const minute = thingId.slice(-1);
-
     expect(
-      await handled(thingId, `2027-09-03T08:0${minute}:00.000Z`, async (_event, { read }) => {
+      await handled(thingId, async (_event, { read }) => {
         const rows = await read({ sql, binds: [] });
         return [noteOf(`${thingId} read ${rows.length}`)];
       }),
     ).toEqual(refusedWith('FOREIGN_TABLE'));
+  });
+
+  it('fails the attempt though the handler caught the refusal and went on', async () => {
+    expect(
+      await handled('Q-1', async (_event, { read }) => {
+        const seen = await read({ sql: 'SELECT thing_id FROM bystander_seen', binds: [] }).catch(
+          () => [],
+        );
+        return [noteOf(`Q-1 went on with ${seen.length}`)];
+      }),
+    ).toEqual(refusedWith('FOREIGN_TABLE'));
+  });
+
+  // Characterization: a change behind a common table is a change of rows like any other.
+  it('applies a change that stands behind a common table', async () => {
+    expect(
+      await handled('C-5', async () => [
+        {
+          sql: `WITH n AS (SELECT ? AS text)
+                INSERT INTO example_note (note_id, text) SELECT ?, text FROM n`,
+          binds: ['C-5 behind a common table', crypto.randomUUID()],
+        },
+      ]),
+    ).toEqual({ deliveries: [], notes: ['C-5 behind a common table'] });
+  });
+
+  it('refuses a read behind a common table as an effect', async () => {
+    expect(
+      await handled('C-4', async () => [
+        noteOf('C-4 beside it'),
+        { sql: 'WITH n AS (SELECT text FROM example_note) SELECT text FROM n', binds: [] },
+      ]),
+    ).toEqual(refusedWith('NOT_A_CHANGE'));
   });
 
   it.each([
@@ -655,10 +687,8 @@ describe("a handler reaches its own Module's tables alone (ADR-0014)", () => {
       "SELECT 1; INSERT INTO example_note (note_id, text) VALUES ('N-3', 'N-3')",
     ],
   ])('refuses %s where a handler may only read', async (_label, thingId, sql) => {
-    const minute = thingId.slice(-1);
-
     expect(
-      await handled(thingId, `2027-09-04T08:0${minute}:00.000Z`, async (_event, { read }) => {
+      await handled(thingId, async (_event, { read }) => {
         await read({ sql, binds: [] });
         return [];
       }),
@@ -674,13 +704,8 @@ describe("a handler reaches its own Module's tables alone (ADR-0014)", () => {
       "DELETE FROM example_note WHERE text = ''; DROP TABLE example_note",
     ],
   ])('refuses %s as an effect', async (_label, thingId, sql) => {
-    const minute = thingId.slice(-1);
-
     expect(
-      await handled(thingId, `2027-09-05T08:0${minute}:00.000Z`, async () => [
-        noteOf(`${thingId} beside it`),
-        { sql, binds: [] },
-      ]),
+      await handled(thingId, async () => [noteOf(`${thingId} beside it`), { sql, binds: [] }]),
     ).toEqual(refusedWith('NOT_A_CHANGE'));
   });
 });

@@ -17,13 +17,13 @@ export function enrollingModule(
   moduleId: string,
   {
     failing = () => false,
-    reaching = () => undefined,
+    astray = () => undefined,
     handles = true,
   }: {
     /** Whether its handler fails now, as a broken Module's does. */
     failing?: () => boolean;
-    /** Another Module's table its command handler tries to change now too, as a faulty one might. */
-    reaching?: () => string | undefined;
+    /** SQL over tables not its own that its command handler reads or runs now too, as a faulty one might. */
+    astray?: () => { read?: string; change?: string } | undefined;
     /** Whether it has a handler at all; Flood and PM2.5 have none until #38 and #52. */
     handles?: boolean;
   } = {},
@@ -62,19 +62,13 @@ export function enrollingModule(
       ? [
           {
             command: 'end-active-enrollments',
-            handle: async ({ personId, issuedAt }) => {
+            handle: async ({ personId, issuedAt }, { read }) => {
               if (failing()) throw Object.assign(new Error('broken'), { code: 'ENROLLING_BROKEN' });
-              const foreign = reaching();
+              const { read: foreignRead, change } = astray() ?? {};
+              if (foreignRead) await read({ sql: foreignRead, binds: [] });
               return [
                 endEnrollments(personId, issuedAt),
-                ...(foreign
-                  ? [
-                      {
-                        sql: `UPDATE ${foreign} SET ended = 1 WHERE person_id = ?`,
-                        binds: [personId],
-                      },
-                    ]
-                  : []),
+                ...(change ? [{ sql: change, binds: [] }] : []),
               ];
             },
           },

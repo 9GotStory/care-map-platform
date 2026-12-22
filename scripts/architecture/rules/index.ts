@@ -6,7 +6,7 @@ import { onlyThroughPublicContract } from './dep-003.ts';
 import { coreDoesNotDependOnFeatures } from './dep-004.ts';
 import { featuresDoNotDependOnEachOther } from './dep-005.ts';
 import { clientDoesNotImportWorkerRuntime } from './dep-008.ts';
-import { handlerPortNamesNoD1Type } from './dep-009.ts';
+import { handlersAreGivenNoDatabase } from './dep-009.ts';
 
 /**
  * Every enforced rule of the Architecture Rule Catalog
@@ -17,7 +17,7 @@ export const rules: readonly Rule[] = [
   coreDoesNotDependOnFeatures,
   featuresDoNotDependOnEachOther,
   clientDoesNotImportWorkerRuntime,
-  handlerPortNamesNoD1Type,
+  handlersAreGivenNoDatabase,
   noInlineSuppression,
   artifactProtection,
   noDeployableTestAdapter,

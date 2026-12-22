@@ -8,7 +8,8 @@ import type { RecordedEvent } from './outbox';
 
 /**
  * One SQL statement over the Module's own tables, with the values it binds. Its text holds no
- * `;` and names no other table, not even in a comment: what varies is bound, never written in.
+ * `;` and spells no other table's name, not as a column, an alias or a text, nor in a comment:
+ * what varies is bound, never written in.
  */
 export interface Statement {
   sql: string;
@@ -19,7 +20,8 @@ export interface Statement {
 export interface HandlerContext {
   /**
    * The rows of one statement that starts with `SELECT`, over the tables the Module's manifest
-   * declares. Anything else fails the attempt, as a foreign table does in what a handler returns.
+   * declares. Anything else fails the attempt, even if the handler catches the refusal, as a
+   * foreign table does in what a handler returns.
    */
   read<Row>(statement: Statement): Promise<Row[]>;
 }

@@ -21,9 +21,9 @@ import {
   openDeliveries,
   postpone,
   recordFailedAttempt,
-  type CommandOutcome,
   type DueDelivery,
 } from './delivery-repository';
+import type { Statement } from './handler';
 import { OwnTables, tableNames } from './own-tables';
 
 export interface DispatchContext {
@@ -77,26 +77,23 @@ export async function dispatchDue(context: DispatchContext): Promise<void> {
     const tables = new OwnTables(db, subscriber?.ownedTables.tables ?? [], existing);
     try {
       const command = commandOf(delivery.event.eventType);
-      if (command) {
-        const carried = await carryOut(
-          modules,
-          { command, moduleId: delivery.key.subscriber, event: delivery.event },
-          db,
-          tables.context,
-        );
-        await deliver(db, delivery, at, { ...carried, effect: tables.changes(carried.effect) });
-        continue;
-      }
       const handler = subscriber?.eventSubscriptions.find(
         ({ eventType }) => eventType === delivery.event.eventType,
       )?.handle;
-      if (!handler) {
+      if (!command && !handler) {
         // Its Module no longer subscribes: no retry can help, so it goes to review at once.
         await failAttempt(db, delivery, 'NO_SUBSCRIPTION', now(), { final: true });
         continue;
       }
-      const effect = await handler(delivery.event, tables.context);
-      await deliver(db, delivery, at, { effect: tables.changes(effect), outcome: null });
+      const handled: Handled = command
+        ? await carryOut(
+            modules,
+            { command, moduleId: delivery.key.subscriber, event: delivery.event },
+            db,
+            tables.context,
+          )
+        : { effect: (await handler?.(delivery.event, tables.context)) ?? [], outcome: null };
+      await deliver(db, delivery, at, tables.checkedChanges(handled.effect), handled);
     } catch (error) {
       if (error instanceof CommandPostponed) {
         await postpone(db, delivery.key, new Date(now() + POSTPONED_MS).toISOString());
@@ -156,19 +153,16 @@ async function fanOut(
   }
 }
 
+/** What handling a delivery came to: a Lifecycle Command carried out, or a Domain Event's effect. */
+type Handled = CarriedOut | { effect: readonly Statement[]; outcome: null; unless?: undefined };
+
 /** The subscriber's effect, its idempotency record and the delivered state: one batch (BEH-013). */
 async function deliver(
   db: D1Database,
   delivery: DueDelivery,
   at: string,
-  {
-    effect,
-    outcome,
-    unless,
-  }: Pick<CarriedOut, 'unless'> & {
-    effect: readonly D1PreparedStatement[];
-    outcome: CommandOutcome | null;
-  },
+  effect: readonly D1PreparedStatement[],
+  { outcome, unless }: Pick<Handled, 'outcome' | 'unless'>,
 ): Promise<void> {
   await db
     .batch([

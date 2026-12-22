@@ -54,13 +54,13 @@ const at = (now = NOW): AppDependencies => ({
 
 /** The Modules that enroll Persons here, each in its own state. */
 let broken = false;
-/** Another Module's table the broken Module's handler reaches for, while a test says so. */
-let reaching: string | undefined;
+/** What the broken Module's handler reads or changes outside its own tables, while a test says so. */
+let astray: { read?: string; change?: string } | undefined;
 const ENROLLING = [
   enrollingModule('active_care'),
   enrollingModule('suspended_care'),
   enrollingModule('retired_care'),
-  enrollingModule('broken_care', { failing: () => broken, reaching: () => reaching }),
+  enrollingModule('broken_care', { failing: () => broken, astray: () => astray }),
   enrollingModule('waiting_care', { handles: false }),
 ];
 
@@ -708,17 +708,33 @@ describe('every Module concerned ends its active enrollments (#1 stories 45, 50;
   });
 
   // Characterization: a command's handler is given the port an event's handler is (#78, #227).
-  it("refuses a handler that reaches into another Module's table, and applies nothing of it", async () => {
-    const fullName = 'นางสมมติ โมดูลล้ำตาราง';
+  it.each([
+    [
+      "a change to another Module's table",
+      'ล้ำตารางโมดูลอื่น',
+      { change: 'UPDATE waiting_care_enrollment SET ended = 1' },
+    ],
+    [
+      'a change to a platform table',
+      'ล้ำตารางแพลตฟอร์ม',
+      { change: 'DELETE FROM platform_outbox_processed' },
+    ],
+    [
+      "a read of another Module's table",
+      'อ่านตารางโมดูลอื่น',
+      { read: 'SELECT person_id FROM waiting_care_enrollment' },
+    ],
+  ])('refuses %s by a command handler, and applies nothing of it', async (_label, name, sql) => {
+    const fullName = `นางสมมติ ${name}`;
     const handle = await register(fullName);
     await post(enrollment('broken_care', handle), UNIT_A, {});
     await post(enrollment('waiting_care', handle), UNIT_A, {});
-    reaching = 'waiting_care_enrollment';
+    astray = sql;
 
     expect((await confirmDeath(handle)).status).toBe(201);
     const office = await handleFor(fullName, DHO);
     await tick();
-    reaching = undefined;
+    astray = undefined;
 
     expect(await progressOf(office)).toMatchObject({ broken_care: 'waiting' });
     expect(await enrollmentsIn('waiting_care', office)).toEqual(['active']);
