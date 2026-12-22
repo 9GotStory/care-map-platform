@@ -83,6 +83,22 @@ function searchAudit(filters: Record<string, string>) {
   );
 }
 
+/** What the Audit Log holds about status changes to one Module. */
+async function auditedChanges(moduleId: string): Promise<unknown[]> {
+  const audit = await searchAudit({ targetReference: moduleId });
+  return ((await audit.json()) as { entries: unknown[] }).entries;
+}
+
+/** The approver's status change to a Module, as the Audit Log records what became of it. */
+const statusChange = (moduleId: string, outcome: 'granted' | 'refused') =>
+  expect.objectContaining({
+    actorId: APPROVER_ID,
+    action: 'module.status.change',
+    moduleId: 'platform',
+    outcome,
+    targetReference: moduleId,
+  }) as unknown;
+
 const errorCode = async (response: Response) =>
   ((await response.json()) as { error: { code: string } }).error.code;
 
@@ -203,10 +219,29 @@ describe('Module Activation Status', () => {
       status: 'not_activated',
       // What the approver approves, with what still awaits review marked as pending.
       processingDeclaration: {
-        version: 'registry-draft-3',
+        version: 'registry-draft-4',
         purpose: 'ระบุและติดตามดูแลกลุ่มเปราะบางในอำเภอ',
         legalBasis: { pending: 'OI-08, OI-09' },
-        requiredData: [],
+        // Each kind of Person data the registry stores, in GLOSSARY's terms (#105).
+        requiredData: [
+          'ชื่อ-สกุล เพศ และวันเกิดหรืออายุที่บันทึก พร้อมวันที่ของอายุและผู้ให้ข้อมูลอายุ',
+          'เอกสารระบุตัวตน: คำตอบเรื่องเลขประจำตัวประชาชน ขณะนี้เก็บเฉพาะเหตุที่ยังไม่มีเลข',
+          'ที่อยู่และพิกัดของหลังคาเรือน และที่พักอาศัยหลัก',
+          'การประเมิน ADL พร้อมชื่อผู้ประเมินและแหล่งข้อมูล ระดับภาวะพึ่งพิงที่ได้จากการประเมิน และการประเมินที่บันทึกผิดพลาดพร้อมเหตุผล (มีข้อมูลของบุคคลที่สาม)',
+          'การอยู่ในกลุ่มเปราะบาง',
+          'คำขอของโมดูลให้เริ่มการอยู่ในกลุ่มเปราะบางพร้อมผลการตัดสิน',
+          'หน่วยบริการหลักที่รับผิดชอบ หรือยังไม่มีหน่วยรับผิดชอบ พร้อมเหตุผล',
+          'หน่วยบริการร่วมดูแล',
+          'คำขอโอนความรับผิดชอบพร้อมเหตุผล',
+          'สถานะการขึ้นทะเบียนพร้อมเหตุผล และเหตุผลชั่วคราวจากโมดูลอื่นให้อยู่ในทะเบียน',
+          'สถานะการมีชีวิต พร้อมวันที่เสียชีวิต แหล่งข้อมูล และเหตุผลของการแก้ไข',
+          'เครือข่ายผู้ดูแล: ชื่อและบทบาทของผู้ดูแล ผู้ดูแลหลัก ชื่อ อสม. และการไม่มีผู้ดูแล (มีข้อมูลของบุคคลที่สาม)',
+          'การพึ่งพาอุปกรณ์ทางการแพทย์ และการไม่พึ่งพาอุปกรณ์',
+          'เบอร์ติดต่อของบุคคลและของเครือข่ายผู้ดูแล (มีข้อมูลของบุคคลที่สาม)',
+          'คู่ที่อาจซ้ำกัน และการตัดสินว่าไม่ใช่คนเดียวกันพร้อมเหตุผล',
+          'รายการทบทวนคุณภาพข้อมูลและรายการทบทวนเหตุผลการขึ้นทะเบียน พร้อมผลการตัดสิน',
+          'การทบทวน การอนุมัติ และบันทึกการกำจัดข้อมูล',
+        ],
         recipients: ['โมดูลน้ำท่วม', 'โมดูลฝุ่น PM2.5'],
         retention: { pending: 'OI-12' },
       },
@@ -277,17 +312,7 @@ describe('Module Activation Status', () => {
       ],
     });
 
-    const audit = await searchAudit({ targetReference: 'example-g' });
-    const { entries } = (await audit.json()) as { entries: unknown[] };
-    expect(entries).toEqual([
-      expect.objectContaining({
-        actorId: APPROVER_ID,
-        action: 'module.status.change',
-        moduleId: 'platform',
-        outcome: 'granted',
-        targetReference: 'example-g',
-      }),
-    ]);
+    expect(await auditedChanges('example-g')).toEqual([statusChange('example-g', 'granted')]);
   });
 
   it('refuses the list to anyone without the approver permission, and records the refusal', async () => {
@@ -332,5 +357,36 @@ describe('Module Activation Status', () => {
 
     const unrecognised = { read: async () => new Map([['example-i', 'enabled']]) };
     expect(await activated({ moduleStatuses: unrecognised })).toEqual([]);
+  });
+
+  // Last in this file: it changes the registry itself, which the listing above reads as Not Activated.
+  it('approves the registry only under the declaration it makes now, and records the refusal (#105)', async () => {
+    const replaced = await changeStatus(APPROVER, 'registry', {
+      ...activation,
+      processingDeclarationVersion: 'registry-draft-3',
+    });
+    expect(replaced.status).toBe(409);
+    expect(await errorCode(replaced)).toBe('DECLARATION_VERSION_MISMATCH');
+    expect(await auditedChanges('registry')).toEqual([statusChange('registry', 'refused')]);
+
+    const declared = await changeStatus(APPROVER, 'registry', {
+      ...activation,
+      processingDeclarationVersion: 'registry-draft-4',
+    });
+    expect(declared.status).toBe(200);
+
+    const list = await get('/api/module-activation', APPROVER);
+    const { modules } = (await list.json()) as {
+      modules: { moduleId: string; status: string; history: unknown[] }[];
+    };
+    const registry = modules.find((module) => module.moduleId === 'registry');
+    expect(registry?.status).toBe('activated');
+    expect(registry?.history).toEqual([
+      expect.objectContaining({
+        toStatus: 'activated',
+        processingDeclarationVersion: 'registry-draft-4',
+      }),
+    ]);
+    expect(await auditedChanges('registry')).toContainEqual(statusChange('registry', 'granted'));
   });
 });

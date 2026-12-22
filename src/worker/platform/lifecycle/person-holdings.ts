@@ -1,17 +1,25 @@
 import type { ModuleHoldings } from '@shared/schemas/data-disposition';
 import type { Condition } from '../condition';
 import type { BackendModuleManifest } from '../modules/manifest';
-import { holdsPersonData, stillHolds } from './coordinator';
+import { coordinates, holdsPersonData, stillHolds } from './coordinator';
 
-/** What the registered Modules hold about a Person, for the Module that coordinates disposing of it. */
+/**
+ * What the registered Modules hold about a Person, for the Module that coordinates disposing of
+ * it. That Module is not among them: it disposes of its own once the others have (#105).
+ */
 export class PersonHoldings {
-  constructor(private readonly modules: readonly BackendModuleManifest[]) {}
+  private readonly modules: readonly BackendModuleManifest[];
 
-  /** Each Module that declares Person data, and whether it holds any about this Person. */
+  constructor(modules: readonly BackendModuleManifest[]) {
+    this.modules = modules.filter(
+      (manifest) => holdsPersonData(manifest) && !coordinates(manifest, 'data-disposition'),
+    );
+  }
+
+  /** Each Module the disposition concerns, and whether it holds any data about this Person. */
   async heldBy(db: D1Database, personId: string): Promise<ModuleHoldings[]> {
-    const concerned = this.modules.filter(holdsPersonData);
     const answers = await Promise.all(
-      concerned.map((manifest) => {
+      this.modules.map((manifest) => {
         const { sql, binds } = stillHolds(manifest, personId);
         return db
           .prepare(`SELECT (${sql}) AS holds`)
@@ -19,7 +27,7 @@ export class PersonHoldings {
           .first<{ holds: number }>();
       }),
     );
-    return concerned.map(({ moduleId, recordsAbout }, index) => ({
+    return this.modules.map(({ moduleId, recordsAbout }, index) => ({
       moduleId,
       holds: answers[index]?.holds === 0 ? 'no' : recordsAbout === undefined ? 'unknown' : 'yes',
     }));
@@ -28,7 +36,7 @@ export class PersonHoldings {
   /** Whether what they hold about the Person is still as it was answered. */
   unchangedSince(personId: string, answered: readonly ModuleHoldings[]): Condition {
     const holds = new Map(answered.map((one) => [one.moduleId, one.holds !== 'no']));
-    const asked = this.modules.filter(holdsPersonData).map((manifest) => ({
+    const asked = this.modules.map((manifest) => ({
       ...stillHolds(manifest, personId),
       before: holds.get(manifest.moduleId) ? 1 : 0,
     }));

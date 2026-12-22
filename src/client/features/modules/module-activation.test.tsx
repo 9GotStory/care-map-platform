@@ -18,12 +18,29 @@ const REGISTRY = {
   displayName: 'ทะเบียนกลุ่มเปราะบาง',
   status: 'not_activated',
   processingDeclaration: {
-    version: 'registry-draft-1',
+    version: 'registry-draft-4',
     purpose: 'ระบุและติดตามดูแลกลุ่มเปราะบางในอำเภอ',
     legalBasis: { pending: 'OI-08, OI-09' },
+    // Two of the kinds of Person data it lists (#105).
+    requiredData: ['การอยู่ในกลุ่มเปราะบาง', 'หน่วยบริการร่วมดูแล'],
+    recipients: ['โมดูลน้ำท่วม', 'โมดูลฝุ่น PM2.5'],
+    retention: { pending: 'OI-12' },
+  },
+  history: [],
+};
+
+/** A synthetic Module whose declaration names no data and no recipient yet. */
+const NAMES_NO_DATA = {
+  moduleId: 'example-no-data',
+  displayName: 'โมดูลตัวอย่างที่ยังไม่ระบุข้อมูล',
+  status: 'not_activated',
+  processingDeclaration: {
+    version: 'example-no-data-1',
+    purpose: 'ทดสอบคำประกาศที่ยังไม่ครบ',
+    legalBasis: 'ใช้ข้อมูลสมมติเท่านั้น',
     requiredData: [],
     recipients: [],
-    retention: { pending: 'OI-12' },
+    retention: 'ไม่เก็บข้อมูล',
   },
   history: [],
 };
@@ -139,17 +156,27 @@ describe('the Modules administration screen', () => {
   });
 
   it('shows the Processing Declaration being approved, never passing a gap off as settled', async () => {
-    serve(APPROVER_ME, () => Response.json({ modules: [REGISTRY, EXAMPLE] }));
+    serve(APPROVER_ME, () => Response.json({ modules: [REGISTRY, EXAMPLE, NAMES_NO_DATA] }));
     renderAt('/modules');
 
     const registry = await screen.findByRole('region', { name: 'ทะเบียนกลุ่มเปราะบาง' });
     const declaration = within(registry).getByRole('group', {
-      name: 'คำประกาศการประมวลผล ฉบับ registry-draft-1',
+      name: 'คำประกาศการประมวลผล ฉบับ registry-draft-4',
     });
     expect(within(declaration).getByText('ระบุและติดตามดูแลกลุ่มเปราะบางในอำเภอ')).toBeInTheDocument();
     expect(within(declaration).getAllByText('รอการทบทวน')).toHaveLength(2);
     expect(within(declaration).getByText(/OI-08, OI-09/)).toBeInTheDocument();
-    expect(within(declaration).getAllByText('ยังไม่ได้ระบุ')).toHaveLength(2);
+    // Each kind of data on a line of its own, numbered and counted, so each can be checked (#105).
+    const entriesUnder = (label: string) =>
+      within(within(declaration).getByText(label).nextElementSibling as HTMLElement)
+        .getAllByRole('listitem')
+        .map((entry) => entry.textContent);
+    expect(entriesUnder('ข้อมูลที่ใช้ (2 รายการ)')).toEqual(['การอยู่ในกลุ่มเปราะบาง', 'หน่วยบริการร่วมดูแล']);
+    expect(entriesUnder('ผู้รับข้อมูล (2 รายการ)')).toEqual(['โมดูลน้ำท่วม', 'โมดูลฝุ่น PM2.5']);
+    expect(within(declaration).queryByText('ยังไม่ได้ระบุ')).not.toBeInTheDocument();
+
+    const namesNoData = screen.getByRole('region', { name: 'โมดูลตัวอย่างที่ยังไม่ระบุข้อมูล' });
+    expect(within(namesNoData).getAllByText('ยังไม่ได้ระบุ')).toHaveLength(2);
 
     const example = screen.getByRole('region', { name: 'โมดูลตัวอย่าง' });
     expect(within(example).getByText('ชื่อสมมติ')).toBeInTheDocument();
@@ -162,7 +189,7 @@ describe('the Modules administration screen', () => {
 
     const registry = await screen.findByRole('region', { name: 'ทะเบียนกลุ่มเปราะบาง' });
     const form = within(registry).getByRole('form', { name: 'เปลี่ยนสถานะ' });
-    expect(form).toHaveTextContent('ยังไม่เปิดใช้ → เปิดใช้แล้ว ตามคำประกาศฉบับ registry-draft-1');
+    expect(form).toHaveTextContent('ยังไม่เปิดใช้ → เปิดใช้แล้ว ตามคำประกาศฉบับ registry-draft-4');
     expect(form).toHaveTextContent('โมดูลจะเริ่มทำงานและใช้ข้อมูลตามคำประกาศฉบับนี้');
     expect(
       within(form).getByLabelText('หลักฐานการอนุมัติ (หนึ่งรายการต่อบรรทัด)'),
@@ -239,7 +266,7 @@ describe('the Modules administration screen', () => {
         path: '/api/module-activation/registry',
         body: {
           status: 'activated',
-          processingDeclarationVersion: 'registry-draft-1',
+          processingDeclarationVersion: 'registry-draft-4',
           reviewReferences: ['REVIEW-SYN-001', 'SECURITY-SYN-001'],
           reason: 'ผ่านการทบทวนครบแล้ว',
         },

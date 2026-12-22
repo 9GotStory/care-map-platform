@@ -172,10 +172,51 @@ export const createRegistryModule = (
   scheduledJobs: [{ jobId: 'finish-dispositions', obligation: true, run: finishDispositions }],
   processingDeclaration: {
     // A draft until the Purpose and Legal Basis Review (OI-08, OI-09); Synthetic Data only.
-    version: 'registry-draft-3',
+    version: 'registry-draft-4',
     purpose: 'ระบุและติดตามดูแลกลุ่มเปราะบางในอำเภอ',
     legalBasis: { pending: 'OI-08, OI-09' },
-    requiredData: [],
+    // Each kind of Person data the registry stores, in GLOSSARY's terms (#105). A change to what
+    // it stores is a change to this list, under a new version.
+    requiredData: [
+      // Person Identity: the Person Name, sex, and a Date of Birth or a Recorded Age.
+      'ชื่อ-สกุล เพศ และวันเกิดหรืออายุที่บันทึก พร้อมวันที่ของอายุและผู้ให้ข้อมูลอายุ',
+      // A Person Identifier: the Thai national ID answer. No number is stored yet, only why
+      // there is none.
+      'เอกสารระบุตัวตน: คำตอบเรื่องเลขประจำตัวประชาชน ขณะนี้เก็บเฉพาะเหตุที่ยังไม่มีเลข',
+      // The Dwelling's address and location, and the Person's Residence there.
+      'ที่อยู่และพิกัดของหลังคาเรือน และที่พักอาศัยหลัก',
+      // An assessor without an account is named, a third party; one marked in error stays.
+      'การประเมิน ADL พร้อมชื่อผู้ประเมินและแหล่งข้อมูล ระดับภาวะพึ่งพิงที่ได้จากการประเมิน และการประเมินที่บันทึกผิดพลาดพร้อมเหตุผล (มีข้อมูลของบุคคลที่สาม)',
+      // Vulnerability Membership, and a Module's request for one with what the registry decided.
+      'การอยู่ในกลุ่มเปราะบาง',
+      'คำขอของโมดูลให้เริ่มการอยู่ในกลุ่มเปราะบางพร้อมผลการตัดสิน',
+      // Care Responsibility: the Primary Responsible Unit or Unassigned with why it was decided,
+      // each Supporting Care Unit, and a Transfer request.
+      'หน่วยบริการหลักที่รับผิดชอบ หรือยังไม่มีหน่วยรับผิดชอบ พร้อมเหตุผล',
+      'หน่วยบริการร่วมดูแล',
+      'คำขอโอนความรับผิดชอบพร้อมเหตุผล',
+      // Registration Status, and a Module's temporary reason for a Person being in the registry.
+      'สถานะการขึ้นทะเบียนพร้อมเหตุผล และเหตุผลชั่วคราวจากโมดูลอื่นให้อยู่ในทะเบียน',
+      // Vital Status, with the date of a death, where word of it came from, and why one was
+      // corrected.
+      'สถานะการมีชีวิต พร้อมวันที่เสียชีวิต แหล่งข้อมูล และเหตุผลของการแก้ไข',
+      // The Care Network. Caregivers and Health Volunteers are third parties, not only the
+      // Person: for the Purpose and Legal Basis Review (OI-08, OI-09) and retention (OI-12),
+      // so the entry says so where the approver reads it.
+      'เครือข่ายผู้ดูแล: ชื่อและบทบาทของผู้ดูแล ผู้ดูแลหลัก ชื่อ อสม. และการไม่มีผู้ดูแล (มีข้อมูลของบุคคลที่สาม)',
+      // Medical Device Dependency, and the established fact of none.
+      'การพึ่งพาอุปกรณ์ทางการแพทย์ และการไม่พึ่งพาอุปกรณ์',
+      // The Person's own numbers and their Care Network's, third parties' again.
+      'เบอร์ติดต่อของบุคคลและของเครือข่ายผู้ดูแล (มีข้อมูลของบุคคลที่สาม)',
+      // What Duplicate Detection flagged, and a decision that two are not the same. A Person
+      // Merge and a Dwelling Merge are not recorded yet (#61, #63), and join this list when they are.
+      'คู่ที่อาจซ้ำกัน และการตัดสินว่าไม่ใช่คนเดียวกันพร้อมเหตุผล',
+      // Data Quality Review and Registration Review items, kept with their outcome once decided.
+      'รายการทบทวนคุณภาพข้อมูลและรายการทบทวนเหตุผลการขึ้นทะเบียน พร้อมผลการตัดสิน',
+      // A Data Disposition's review and approval, and the Disposition Record: a Person ID in
+      // them is still personal data.
+      'การทบทวน การอนุมัติ และบันทึกการกำจัดข้อมูล',
+    ],
     // Both read people through the Public Contract: Flood (Product Owner, 2026-12-14, #24, #27)
     // and PM2.5, for Individual Monitoring (#44).
     recipients: ['โมดูลน้ำท่วม', 'โมดูลฝุ่น PM2.5'],
