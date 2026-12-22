@@ -39,7 +39,7 @@ const LIST_FIELDS: readonly ProtectedField[] = [
   'contact',
 ];
 
-/** An episode's follow-up list (Spec #3 stories 29–36): a unit's own people, or everyone for the district. */
+/** An episode's follow-up list (Spec #3 stories 29–37): a unit's own people, or everyone for the district. */
 export const followUpRoutes = (criteria: DeclaredCriteria) =>
   new Hono<AppEnv>().get(
     '/:episodeId/people',
@@ -70,7 +70,7 @@ export const followUpRoutes = (criteria: DeclaredCriteria) =>
       const start = (page - 1) * LIST_PAGE_SIZE;
       const sorted = inOrder(members, sort);
       const rows = await rowsOf(reader, sorted.slice(start, start + LIST_PAGE_SIZE));
-      const { places, unplacedDwellings } = await dwellingMapOf(sorted, {
+      const { places, unplacedDwellings, mappedCount } = await dwellingMapOf(sorted, {
         pageSize: LIST_PAGE_SIZE,
         handles: c.var.handles,
         locations: await locationsOf(reader, members),
@@ -85,8 +85,7 @@ export const followUpRoutes = (criteria: DeclaredCriteria) =>
           list: 'pm25-follow-up',
           filters: query,
           resultCount: rows.length,
-          // The map tells where more people live than the page names.
-          mappedCount: places.reduce((count, { people }) => count + people.length, 0),
+          mappedCount,
         },
       });
       const people = await Promise.all(

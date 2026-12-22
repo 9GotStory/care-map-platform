@@ -5,7 +5,7 @@ import type { Handles } from '../../../platform/handles/handles';
 export type LocationsByPerson = ReadonlyMap<string, DwellingLocation>;
 
 /** Someone on a list, and where they live; null when no Primary Residence is recorded. */
-interface ListedAtHome {
+interface ListedPerson {
   personId: string;
   dwelling: { dwellingId: string } | null;
 }
@@ -31,7 +31,7 @@ interface MapPlace<Shown> {
  * The map beside a Module's list of people (#32, #46): one place for each Dwelling with
  * coordinates, for these members in the order of the list, whichever page they are on.
  */
-export async function dwellingMapOf<Member extends ListedAtHome, Shown extends object>(
+export async function dwellingMapOf<Member extends ListedPerson, Shown extends object>(
   members: readonly Member[],
   {
     pageSize,
@@ -80,5 +80,7 @@ export async function dwellingMapOf<Member extends ListedAtHome, Shown extends o
     /** Still on the list, though the map has nowhere to put them. */
     unplaced,
     unplacedDwellings: unplacedDwellings.size,
+    /** How many Persons the map places, for the Audit Log: more than a page of the list names. */
+    mappedCount: [...places.values()].reduce((count, { people }) => count + people.length, 0),
   };
 }

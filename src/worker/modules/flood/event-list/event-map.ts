@@ -10,7 +10,7 @@ export async function mapOf(
   members: readonly StandingMember[],
   {
     orderNumbers,
-    ...list
+    ...placing
   }: {
     pageSize: number;
     handles: Handles;
@@ -19,16 +19,21 @@ export async function mapOf(
   },
 ) {
   const orderNumberOf = ({ personId }: StandingMember) => orderNumbers?.get(personId) ?? null;
-  const { places, unplaced, unplacedDwellings } = await dwellingMapOf(members, {
-    ...list,
+  const { places, unplaced, unplacedDwellings, mappedCount } = await dwellingMapOf(members, {
+    ...placing,
     shown: (member) => ({ orderNumber: orderNumberOf(member), status: member.status }),
   });
   return {
-    places,
-    /** Still on the list, though the map has nowhere to put them (story 63). */
-    unplaced: {
-      dwellings: unplacedDwellings,
-      orderNumbers: unplaced.flatMap((member) => orderNumberOf(member) ?? []).sort((a, b) => a - b),
+    map: {
+      places,
+      /** Still on the list, though the map has nowhere to put them (story 63). */
+      unplaced: {
+        dwellings: unplacedDwellings,
+        orderNumbers: unplaced
+          .flatMap((member) => orderNumberOf(member) ?? [])
+          .sort((a, b) => a - b),
+      },
     },
+    mappedCount,
   };
 }

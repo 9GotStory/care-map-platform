@@ -83,7 +83,7 @@ export const eventListRoutes = (priorityCriteria: readonly PriorityCriteria[]) =
       const sorted = await sortedBy(reader, members, query.sort ?? 'order');
       const locations = await locationsOf(reader, members);
       const rows = await rowsOf(reader, sorted.slice(start, start + LIST_PAGE_SIZE), locations);
-      const map = await mapOf(sorted, {
+      const { map, mappedCount } = await mapOf(sorted, {
         pageSize: LIST_PAGE_SIZE,
         handles: c.var.handles,
         locations,
@@ -99,8 +99,7 @@ export const eventListRoutes = (priorityCriteria: readonly PriorityCriteria[]) =
           list: 'flood-event',
           filters: query,
           resultCount: rows.length,
-          // The map tells where more people live than the page names.
-          mappedCount: map.places.reduce((count, { people }) => count + people.length, 0),
+          mappedCount,
         },
       });
       const people = await Promise.all(

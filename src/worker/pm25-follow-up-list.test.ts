@@ -914,7 +914,7 @@ describe('the list as the registry stands now', () => {
 describe('a Person whose other record was merged into theirs (BEH-018, #113)', () => {
   it('is one Person on the list, with the follow-ups recorded under either ID', async () => {
     await monitored('นางสมมติ เลขเดิม');
-    await monitored('นางสมมติ เลขที่ใช้');
+    await monitored('นางสมมติ เลขที่ใช้', { dwelling: house('46/10', 0.016) });
     const episodeId = await confirmed();
     await followUp(episodeId, 'นางสมมติ เลขเดิม', { result: 'reached', effectiveAt: hoursAgo(2) });
     await mergeAway(env.DB, 'person', 'นางสมมติ เลขเดิม', 'นางสมมติ เลขที่ใช้');
@@ -925,6 +925,10 @@ describe('a Person whose other record was merged into theirs (BEH-018, #113)', (
     expect(list.total).toBe(1);
     expect(list.people[0]?.followUp).toMatchObject({ state: 'followed_up' });
     expect(list.progress).toMatchObject([{ inArea: { not_followed_up: 0, followed_up: 1 } }]);
+    // And one on the map, as they stand on the list (#46).
+    expect(list.map.places.map(({ people }) => people)).toEqual([
+      [{ personKey: list.people[0]?.personKey, state: 'followed_up', page: 1 }],
+    ]);
   });
 
   it('opens the record that stands, when only the other one was enrolled', async () => {
@@ -1032,11 +1036,19 @@ describe('the map beside the list (#46; Spec #3 story 37)', () => {
       headers: UNIT_B,
       dwelling: house('46/8', 0.012),
     });
+    await monitored('นางสมมติ แผนที่ไม่มีหน่วย', {
+      headers: DHO,
+      responsibleUnit: { kind: 'unassigned' },
+      dwelling: house('46/11', 0.017),
+    });
     const episodeId = await confirmed();
 
     expect(longitudesOf(await careMap().list(episodeId, UNIT_A))).toEqual([0.011]);
     expect(longitudesOf(await careMap().list(episodeId, UNIT_B))).toEqual([0.012]);
-    expect(longitudesOf(await careMap().list(episodeId, DHO)).toSorted()).toEqual([0.011, 0.012]);
+    expect(longitudesOf(await careMap().list(episodeId, DHO)).toSorted()).toEqual([
+      0.011, 0.012, 0.017,
+    ]);
+    expect(longitudesOf(await careMap().list(episodeId, DHO, '?unit=unassigned'))).toEqual([0.017]);
     // Kept to the same people as the list by its filter, and by asking for another unit to nobody.
     expect(longitudesOf(await careMap().list(episodeId, DHO, `?unit=${UNIT_B_ID}`))).toEqual([
       0.012,
