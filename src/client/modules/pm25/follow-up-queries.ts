@@ -14,7 +14,10 @@ import { pm25Error } from './pm25-error';
 export type FollowUpList = InferResponseType<
   (typeof followUpClient)[':episodeId']['people']['$get'],
   200
->;
+> & {
+  /** What it was read for: while another list is read, this one may stand in for it. */
+  asked: FollowUpListQuery;
+};
 export type FollowedPerson = FollowUpList['people'][number];
 export type UnitProgress = FollowUpList['progress'][number];
 
@@ -27,14 +30,16 @@ export const followUpListQueryOptions = (episodeId: string, query: FollowUpListQ
   queryOptions({
     queryKey: [...followUpListKey(episodeId), query] as const,
     refetchOnWindowFocus: true,
-    queryFn: async () =>
-      okBody(
+    queryFn: async (): Promise<FollowUpList> => ({
+      ...(await okBody(
         await followUpClient[':episodeId'].people.$get({
           param: { episodeId },
           query: { ...query, page: String(query.page) },
         }),
         pm25Error,
-      ),
+      )),
+      asked: query,
+    }),
   });
 
 export type Counts = UnitProgress['inArea'];

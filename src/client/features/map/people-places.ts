@@ -9,7 +9,7 @@ export interface PeoplePlace<Mapped extends PersonOnMap> {
 }
 
 /** The places once this person stands otherwise, so that their pin never lags behind their row. */
-export const withOnMap = <Mapped extends PersonOnMap>(
+export const withPersonChanged = <Mapped extends PersonOnMap>(
   places: readonly PeoplePlace<Mapped>[],
   personKey: string,
   change: Partial<Mapped>,

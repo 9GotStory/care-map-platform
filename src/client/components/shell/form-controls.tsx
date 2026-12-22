@@ -33,7 +33,7 @@ export interface ModuleCover {
 }
 export const registryCover: ModuleCover = {
   primaryButton: registryPrimaryButtonClass,
-  chosen: '[--color-module:var(--color-registry)] [--color-module-tint:var(--color-ok-tint)]',
+  chosen: '[--color-module:var(--color-registry)]',
 };
 export const floodCover: ModuleCover = {
   primaryButton: primaryButtonClass,

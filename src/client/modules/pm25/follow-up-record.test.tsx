@@ -276,9 +276,7 @@ describe('a follow-up that reached the Person (Spec #3 stories 46–48)', () => 
         referral: { kind: 'other', description: 'คลินิกสมมติ' },
       },
     ]);
-    expect(await stampOf()).toHaveAccessibleName(
-      `บันทึกการติดตามของ${FULL_NAME} ตอนนี้: ส่งต่อแล้ว รอผล`,
-    );
+    expect(await stampOf()).toHaveAccessibleName(`บันทึกการติดตามของ${FULL_NAME} ตอนนี้: ส่งต่อแล้ว รอผล`);
   });
 
   it('refers to a Service Unit or hospital of master data chosen by name, and asks for one first', async () => {

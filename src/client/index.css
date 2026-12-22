@@ -32,7 +32,8 @@
  */
 @theme {
   --color-module: var(--color-registry);
-  --color-module-tint: var(--color-ok-tint);
+  /* Its wash, for the row of whoever is chosen; only a cover that has one sets it. */
+  --color-module-tint: var(--color-soft);
 }
 
 /* Care Map tokens from DESIGN.md (approved 2026-12-09). */

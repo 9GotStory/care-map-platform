@@ -355,6 +355,31 @@ describe('Dwellings too close to tell apart (the map as approved, 2026-12-21)', 
     expect(said()).not.toContain('แสดง');
   });
 
+  it('says too how many groups are left, once a pressed one parts into more (9GotStory/care-map#274)', async () => {
+    const at = (key: string, longitude: number) => ({
+      placeKey: `p-${key}`,
+      latitude: 0.05,
+      longitude,
+      people: [{ personKey: `m-${key}`, orderNumber: null, status: 'not_contacted', page: 1 }],
+    });
+    serve(
+      UNIT,
+      answerWith({
+        // Two at one position and a third a few hundred metres on, with others far off.
+        map: {
+          places: [at('a', 0.0625), at('b', 0.0625), at('c', 0.066), at('d', -0.1), at('e', 0.2)],
+          unplaced: { dwellings: 0, orderNumbers: [] },
+        },
+        total: 5,
+      }),
+    );
+    renderAt();
+
+    await userEvent.click(await pin(/^3 หลัง/));
+
+    expect(await theMap()).toHaveTextContent('แสดง 1 หลัง และ 1 กลุ่ม');
+  });
+
   it('goes in to whoever is chosen until their pin is clear of others, and marks their group from afar', async () => {
     serve(UNIT, neighbours());
     renderAt();

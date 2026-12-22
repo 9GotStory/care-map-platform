@@ -16,16 +16,18 @@ const SIDE_LABEL = { list: 'รายการ', map: 'แผนที่' };
  */
 export function ListBesideMap({
   cover,
-  selection: { side: shown, showSide },
+  selection: { side: shown, showSide, toMap },
   map,
   children,
 }: {
   cover: ModuleCover;
   selection: MapSelection;
+  /** Nothing while there is nothing to put on one: the list then stands alone. */
   map: ReactNode;
   /** The list. */
   children: ReactNode;
 }) {
+  if (!map) return children;
   return (
     <div className={`space-y-4 ${cover.chosen}`}>
       <div role="group" aria-label="แสดงเป็น" className={`${segmentedClass} beside:hidden`}>
@@ -42,7 +44,17 @@ export function ListBesideMap({
         ))}
       </div>
       <div className="grid items-start gap-4 beside:grid-cols-[minmax(0,1fr)_288px]">
-        <div className={`space-y-4 ${shown === 'list' ? '' : 'max-beside:hidden'}`}>{children}</div>
+        <div className={`space-y-4 ${shown === 'list' ? '' : 'max-beside:hidden'}`}>
+          {/* The list is long: the keyboard need not go through it to the map. */}
+          <button
+            type="button"
+            onClick={toMap}
+            className={`${secondaryButtonClass} sr-only focus-visible:not-sr-only max-beside:hidden`}
+          >
+            ข้ามไปแผนที่
+          </button>
+          {children}
+        </div>
         <div className={`beside:sticky beside:top-4 ${shown === 'map' ? '' : 'max-beside:hidden'}`}>
           {map}
         </div>
@@ -50,14 +62,3 @@ export function ListBesideMap({
     </div>
   );
 }
-
-/** The list is long: the keyboard need not go through it to the map. */
-export const SkipToMap = ({ selection }: { selection: MapSelection }) => (
-  <button
-    type="button"
-    onClick={selection.toMap}
-    className={`${secondaryButtonClass} sr-only focus-visible:not-sr-only max-beside:hidden`}
-  >
-    ข้ามไปแผนที่
-  </button>
-);

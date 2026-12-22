@@ -16,7 +16,7 @@ import { ListPages, listBodyClass, PeopleTable } from '@/components/shell/people
 import { RereadPage } from '@/components/shell/reread-page';
 import { SortHeading } from '@/components/shell/sort-heading';
 import { ListBesideMap } from '@/features/map/list-beside-map';
-import { useMapSelection, type MapSelection } from '@/features/map/use-map-selection';
+import { useMapSelection } from '@/features/map/use-map-selection';
 import { sessionQueryOptions } from '@/features/session/queries';
 import { isRefused } from '@/lib/failure-code';
 import { thaiDateTimeOfInstant } from '@/lib/thai-date';
@@ -206,11 +206,13 @@ export function FollowUpList({
                   </Notice>
                 ) : null
               ) : (
-                <BesideMap
-                  // Nobody recorded as living in the area, there is nothing to put on a map.
+                <ListBesideMap
+                  cover={pm25Cover}
+                  // Nobody recorded as living in the area, there is nothing to put on a map. Kept to
+                  // another unit, it opens anew once that unit's people are here, and not before.
                   map={
                     read.total > 0 && (
-                      <FollowUpMap key={query.unit} read={read} selection={selection} />
+                      <FollowUpMap key={read.asked.unit} read={read} selection={selection} />
                     )
                   }
                   selection={selection}
@@ -260,7 +262,7 @@ export function FollowUpList({
                       />
                     </>
                   )}
-                </BesideMap>
+                </ListBesideMap>
               )}
               {/* Said beside the stamp it changed, and here only to be heard, while that row is on screen. */}
               <p
@@ -306,24 +308,6 @@ function Guidance({ guidance }: { guidance: NonNullable<ListRead['guidance']> })
     </section>
   );
 }
-
-/** The list, with its map beside it if it has one. */
-const BesideMap = ({
-  map,
-  selection,
-  children,
-}: {
-  map: ReactNode;
-  selection: MapSelection;
-  children: ReactNode;
-}) =>
-  map ? (
-    <ListBesideMap cover={pm25Cover} selection={selection} map={map}>
-      {children}
-    </ListBesideMap>
-  ) : (
-    children
-  );
 
 function ListSection({
   headingRef,

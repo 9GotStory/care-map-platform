@@ -20,7 +20,7 @@ import {
 import { SortHeading } from '@/components/shell/sort-heading';
 import { RereadPage } from '@/components/shell/reread-page';
 import { SavedNotice } from '@/components/shell/saved-notice';
-import { ListBesideMap, SkipToMap } from '@/features/map/list-beside-map';
+import { ListBesideMap } from '@/features/map/list-beside-map';
 import { useMapSelection } from '@/features/map/use-map-selection';
 import { sessionQueryOptions } from '@/features/session/queries';
 import { failureCode, isRefused } from '@/lib/failure-code';
@@ -397,7 +397,6 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
                     </div>
                   ) : (
                     <>
-                      <SkipToMap selection={selection} />
                       <PeopleTable
                         ref={table}
                         label="รายชื่อคนในเหตุการณ์"

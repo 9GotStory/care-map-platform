@@ -327,7 +327,7 @@ A restrained booklet palette: neutral paper and ink carry almost everything, thr
 - **River Wash** (flood-tint): the open-event strip, the selected list row and the checked status option.
 - **River Hairline** (flood-line): the strip's bottom rule and the text-selection highlight.
 - **Deep River** (flood-deep): primary button hover only.
-- **Haze Wash** (haze-tint): the checked option row in a PM2.5 panel, under a Haze Ochre outline (Product Owner, 2026-12-21; 9GotStory/care-map#47). Haze Ochre reads 4.7:1 on it.
+- **Haze Wash** (haze-tint): the checked option row in a PM2.5 panel, under a Haze Ochre outline, and the row of the selected person in an episode's follow-up list (Product Owner, 2026-12-21; 9GotStory/care-map#47). Haze Ochre reads 4.7:1 on it.
 
 ### Tertiary
 - **Critical Red** (crit): high `Evacuation Priority`. It colours the priority word and all three priority bars, and nothing else in the list, the counts or the map.
@@ -395,7 +395,7 @@ The work area puts the priority list and the map side by side: the list takes th
 Spacing is a dense form rhythm, not a strict 4/8 grid. The structural steps are 2, 4, 8, 12, 16, 22 and 28px; inside controls 6, 10 and 14px also occur. Control heights carry the touch contract: 38px on desktop, 42px for fields and rail links, 44px minimum for every target on a phone, 46px for status options and the sheet's buttons.
 
 Responsive behaviour:
-- **Below 1240px** (it was 1200px; the list's columns need 888px, Product Owner, 2026-12-21; 9GotStory/care-map#32): list and map stop sitting side by side. A List / Map toggle (segmented, River Blue when pressed) (รายการ / แผนที่) shows one at a time, and the map stops being sticky.
+- **Below 1240px** (it was 1200px; the list's columns need 888px, Product Owner, 2026-12-21; 9GotStory/care-map#32): list and map stop sitting side by side. A List / Map toggle (segmented, in the module's cover colour when pressed) (รายการ / แผนที่) shows one at a time, and the map stops being sticky.
 - **At 760px and below (phone):** the rail is replaced by a sticky 54px top bar in the cover colour with a 44px menu button. Body text rises to 16px. Page padding is 14px top, 16px sides and 96px bottom. Count groups become two-column grids. The table becomes a stack of person cards (10px apart): a 36px order-pin column on the left, then name, stamp and the rest of the row as labelled lines ("จุดอพยพ:", "อุปกรณ์:"). Header actions collapse to one full-width export button at the foot of the page; area changes and closing the event are desktop jobs. The update panel becomes a bottom sheet.
 
 ## Elevation & Depth

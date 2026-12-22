@@ -228,3 +228,97 @@ describe('the map as follow-ups are saved, and when it cannot be shown', () => {
     expect(await rowOf(RECORDED.fullName)).toBeVisible();
   });
 });
+
+describe('the selection as the list is kept to another unit, or read again (code review, 2026-12-22)', () => {
+  const OTHER_UNIT = { kind: 'unit', serviceUnitId: 'SU-SYN-02', name: 'รพ.สต.สมมติบี' };
+  const none = { not_followed_up: 0, referral_pending: 0, followed_up: 0, unreachable: 0 };
+  const progress = [
+    {
+      unit: RECORDED.responsibleUnit,
+      inArea: { ...none, not_followed_up: 2 },
+      withoutResidence: 0,
+    },
+    { unit: OTHER_UNIT, inArea: { ...none, unreachable: 1 }, withoutResidence: 0 },
+  ];
+  /** So near the first of them that the map goes close to tell the two apart. */
+  const NEIGHBOUR = {
+    ...PLACE,
+    placeKey: 'p-near',
+    longitude: 0.06264,
+    people: [{ personKey: 'm-near', state: 'followed_up', page: 1 }],
+  };
+  const byUnit = (asked: URLSearchParams) =>
+    asked.has('unit')
+      ? listing({
+          people: [{ ...FAR, responsibleUnit: OTHER_UNIT }],
+          map: {
+            places: [{ ...FAR_PLACE, people: [{ ...FAR_PLACE.people[0], page: 1 }] }],
+            unplacedDwellings: 0,
+          },
+          progress,
+        })
+      : listing({
+          map: { places: [PLACE, NEIGHBOUR, FAR_PLACE], unplacedDwellings: 0 },
+          total: 3,
+          progress,
+        });
+
+  it('opens on the people of another unit, and lets go of whoever is not among them', async () => {
+    serve(DHO, byUnit);
+    renderEpisode();
+
+    await userEvent.click(await showOnMap(RECORDED.fullName));
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'หน่วย' }), OTHER_UNIT.name);
+
+    expect(await rowOf(FAR.fullName)).not.toHaveAttribute('aria-current');
+    expect(await pin(`${FAR.fullName} ติดต่อไม่ได้`)).toHaveAttribute('aria-pressed', 'false');
+    expect(await theMap()).not.toHaveTextContent('นอกกรอบ');
+  });
+
+  it('keeps whoever is chosen when the list is sorted another way', async () => {
+    serve(UNIT, (asked) =>
+      asked.get('sort') === 'place' ? listing() : listing({ people: [FAR, RECORDED] }),
+    );
+    renderEpisode();
+
+    await userEvent.click(await showOnMap(RECORDED.fullName));
+    await userEvent.click(
+      within(screen.getByRole('columnheader', { name: /ติดตามล่าสุด/ })).getByRole('button'),
+    );
+
+    await rowOf(FAR.fullName);
+    expect(await rowOf(RECORDED.fullName)).toHaveAttribute('aria-current', 'true');
+  });
+
+  it('shows the list when the map goes while it stood in its place', async () => {
+    let gone = false;
+    serve(DHO, () =>
+      gone
+        ? listing({
+            people: [BARE],
+            map: { places: [], unplacedDwellings: 0 },
+            total: 0,
+            withoutResidence: 1,
+          })
+        : listing(),
+    );
+    renderEpisode();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'แผนที่' }));
+    gone = true;
+    await userEvent.click(screen.getByRole('button', { name: 'โหลดใหม่' }));
+
+    const row = await rowOf(BARE.fullName);
+    expect(screen.queryByRole('region', { name: 'แผนที่' })).toBeNull();
+    // Nothing hides the list on a narrow screen once there is no map to give way to.
+    expect(row.closest('.max-beside\\:hidden')).toBeNull();
+  });
+});
+
+it('is one press away for the keyboard, past the whole list', async () => {
+  serve(UNIT);
+  renderEpisode();
+
+  await userEvent.click(await screen.findByRole('button', { name: 'ข้ามไปแผนที่' }));
+  expect(await theMap()).toHaveFocus();
+});
