@@ -186,19 +186,20 @@ export const createRegistryModule = (
       // The Dwelling's address and location, and the Person's Residence there.
       'ที่อยู่และพิกัดของหลังคาเรือน และที่พักอาศัยหลัก',
       // An assessor without an account is named, a third party; one marked in error stays.
-      'การประเมิน ADL พร้อมชื่อผู้ประเมินและแหล่งข้อมูล ระดับภาวะพึ่งพิงที่ได้จากการประเมิน และการประเมินที่บันทึกผิดพลาดพร้อมเหตุผล',
+      'การประเมิน ADL พร้อมชื่อผู้ประเมินและแหล่งข้อมูล ระดับภาวะพึ่งพิงที่ได้จากการประเมิน และการประเมินที่บันทึกผิดพลาดพร้อมเหตุผล (มีข้อมูลของบุคคลที่สาม)',
       // Vulnerability Membership, and a Module's request for one with what the registry decided.
       'การอยู่ในกลุ่มเปราะบาง',
       'คำขอของโมดูลให้เริ่มการอยู่ในกลุ่มเปราะบางพร้อมผลการตัดสิน',
-      // Care Responsibility: the Primary Responsible Unit or Unassigned, each Supporting Care
-      // Unit, and a Transfer request.
-      'หน่วยบริการหลักที่รับผิดชอบ หรือยังไม่มีหน่วยรับผิดชอบ',
+      // Care Responsibility: the Primary Responsible Unit or Unassigned with why it was decided,
+      // each Supporting Care Unit, and a Transfer request.
+      'หน่วยบริการหลักที่รับผิดชอบ หรือยังไม่มีหน่วยรับผิดชอบ พร้อมเหตุผล',
       'หน่วยบริการร่วมดูแล',
       'คำขอโอนความรับผิดชอบพร้อมเหตุผล',
       // Registration Status, and a Module's temporary reason for a Person being in the registry.
       'สถานะการขึ้นทะเบียนพร้อมเหตุผล และเหตุผลชั่วคราวจากโมดูลอื่นให้อยู่ในทะเบียน',
-      // Vital Status, with the date of a death and where word of it came from.
-      'สถานะการมีชีวิต พร้อมวันที่เสียชีวิตและแหล่งข้อมูล',
+      // Vital Status, with the date of a death, where word of it came from, and why one was
+      // corrected.
+      'สถานะการมีชีวิต พร้อมวันที่เสียชีวิต แหล่งข้อมูล และเหตุผลของการแก้ไข',
       // The Care Network. Caregivers and Health Volunteers are third parties, not only the
       // Person: for the Purpose and Legal Basis Review (OI-08, OI-09) and retention (OI-12),
       // so the entry says so where the approver reads it.
@@ -207,9 +208,9 @@ export const createRegistryModule = (
       'การพึ่งพาอุปกรณ์ทางการแพทย์ และการไม่พึ่งพาอุปกรณ์',
       // The Person's own numbers and their Care Network's, third parties' again.
       'เบอร์ติดต่อของบุคคลและของเครือข่ายผู้ดูแล (มีข้อมูลของบุคคลที่สาม)',
-      // A Person Merge, a Dwelling Merge, and what Duplicate Detection flagged with how it was
-      // decided.
-      'การรวมบุคคล การรวมหลังคาเรือน และคู่ที่อาจซ้ำกันพร้อมผลการตัดสิน',
+      // What Duplicate Detection flagged, and a decision that two are not the same. A Person
+      // Merge and a Dwelling Merge are not recorded yet (#61, #63), and join this list when they are.
+      'คู่ที่อาจซ้ำกัน และการตัดสินว่าไม่ใช่คนเดียวกันพร้อมเหตุผล',
       // Data Quality Review and Registration Review items, kept with their outcome once decided.
       'รายการทบทวนคุณภาพข้อมูลและรายการทบทวนเหตุผลการขึ้นทะเบียน พร้อมผลการตัดสิน',
       // A Data Disposition's review and approval, and the Disposition Record: a Person ID in

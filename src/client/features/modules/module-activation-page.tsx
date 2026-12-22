@@ -86,7 +86,7 @@ function Declaration({
           <div key={label} className="contents">
             <dt className="text-mute tabular-nums">
               {label}
-              {listed(value) && ` (${value.length} รายการ)`}
+              {hasSeveralEntries(value) && ` (${value.length} รายการ)`}
             </dt>
             <dd>
               <DeclaredValue value={value} />
@@ -98,9 +98,10 @@ function Declaration({
   );
 }
 
-/** A value with several entries, which is shown as a list and counted on its label. */
-const listed = (value: DeclarationView[keyof DeclarationView]): value is readonly string[] =>
-  Array.isArray(value) && value.length > 1;
+/** Whether a value has several entries: it is then shown as a list, and counted on its label. */
+const hasSeveralEntries = (
+  value: DeclarationView[keyof DeclarationView],
+): value is readonly string[] => Array.isArray(value) && value.length > 1;
 
 /**
  * A part still awaiting review is shown as pending; an empty list in the data-quality language.
@@ -120,11 +121,12 @@ function DeclaredValue({ value }: { value: DeclarationView[keyof DeclarationView
     );
   }
   if (value.length === 0) return <DataQualityTag>ยังไม่ได้ระบุ</DataQualityTag>;
-  if (!listed(value)) return <>{value[0]}</>;
+  if (!hasSeveralEntries(value)) return <>{value[0]}</>;
   return (
     <ol className="list-decimal space-y-1 pl-6 marker:text-mute marker:tabular-nums">
-      {value.map((entry) => (
-        <li key={entry}>{entry}</li>
+      {value.map((entry, index) => (
+        // The order is the declaration's own and never changes on the page.
+        <li key={`${index}-${entry}`}>{entry}</li>
       ))}
     </ol>
   );

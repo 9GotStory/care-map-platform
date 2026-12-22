@@ -1,7 +1,7 @@
 import type { ModuleHoldings } from '@shared/schemas/data-disposition';
 import type { Condition } from '../condition';
 import type { BackendModuleManifest } from '../modules/manifest';
-import { concernedBy, stillHolds } from './coordinator';
+import { coordinates, holdsPersonData, stillHolds } from './coordinator';
 
 /**
  * What the registered Modules hold about a Person, for the Module that coordinates disposing of
@@ -11,7 +11,9 @@ export class PersonHoldings {
   private readonly modules: readonly BackendModuleManifest[];
 
   constructor(modules: readonly BackendModuleManifest[]) {
-    this.modules = modules.filter((manifest) => concernedBy(manifest, 'data-disposition'));
+    this.modules = modules.filter(
+      (manifest) => holdsPersonData(manifest) && !coordinates(manifest, 'data-disposition'),
+    );
   }
 
   /** Each Module the disposition concerns, and whether it holds any data about this Person. */

@@ -19,47 +19,55 @@ type Statuses = ReadonlyMap<string, KnownOrUnknownStatus>;
 export const holdsPersonData = ({ processingDeclaration }: BackendModuleManifest): boolean =>
   processingDeclaration.requiredData.length > 0;
 
-/**
- * Whether a command concerns the Module: it declares Person data, and the command is not one
- * its own events cause. The Module whose fact it is acts on that fact itself, in the same
- * change, and is never sent the command back (#105).
- */
-export const concernedBy = (
-  manifest: BackendModuleManifest,
-  command: LifecycleCommandType,
-): boolean =>
-  holdsPersonData(manifest) &&
-  !(manifest.lifecycleCauses ?? []).some((cause) => cause.command === command);
+/** Each cause a registered Module declares, with the Module whose event it is. */
+const causesAmong = (modules: readonly BackendModuleManifest[]) =>
+  modules.flatMap(({ moduleId, lifecycleCauses = [] }) =>
+    lifecycleCauses.map((cause) => ({ ...cause, causedBy: moduleId })),
+  );
 
-/** The event types that will put this Module under a Lifecycle Command once handed out. */
+/**
+ * Whether the Module's own events cause this command, as the registry's cause both: it is the
+ * Module that coordinates the command, and acts on what it holds itself (#105).
+ */
+export const coordinates = (
+  { lifecycleCauses = [] }: BackendModuleManifest,
+  command: LifecycleCommandType,
+): boolean => lifecycleCauses.some((cause) => cause.command === command);
+
+/**
+ * The event types that will put this Module under a Lifecycle Command once handed out: every
+ * cause but its own.
+ */
 export const eventTypesObliging = (
   manifest: BackendModuleManifest,
   modules: readonly BackendModuleManifest[],
 ): string[] =>
-  modules
-    .flatMap(({ lifecycleCauses = [] }) => lifecycleCauses)
-    .filter(({ command }) => concernedBy(manifest, command))
-    .map(({ eventType }) => eventType);
+  holdsPersonData(manifest)
+    ? causesAmong(modules)
+        .filter(({ causedBy }) => causedBy !== manifest.moduleId)
+        .map(({ eventType }) => eventType)
+    : [];
 
 /**
- * The commands an event of this type raises, each to every Module it concerns, in any status
- * but Retired (Spec #1, Lifecycle Coordinator; BEH-066). A Module whose status cannot be told
- * is concerned until it can.
+ * The commands an event of this type raises, each to every Module that declares Person data
+ * but the one whose event it is, in any status but Retired (Spec #1, Lifecycle Coordinator;
+ * BEH-066). A Module whose status cannot be told is concerned until it can.
  */
 export function commandsRaisedBy(
   eventType: string,
   modules: readonly BackendModuleManifest[],
   statuses: Statuses,
 ): RaisedCommand[] {
-  return modules
-    .flatMap(({ lifecycleCauses = [] }) => lifecycleCauses)
+  return causesAmong(modules)
     .filter((cause) => cause.eventType === eventType)
-    .map(({ command }) => ({
+    .map(({ command, causedBy }) => ({
       command,
       concerned: modules
         .filter(
           (manifest) =>
-            concernedBy(manifest, command) && statuses.get(manifest.moduleId) !== 'retired',
+            holdsPersonData(manifest) &&
+            manifest.moduleId !== causedBy &&
+            statuses.get(manifest.moduleId) !== 'retired',
         )
         .map(({ moduleId }) => moduleId),
     }));
@@ -111,9 +119,9 @@ export async function carryOut(
   context: HandlerContext,
 ): Promise<CarriedOut> {
   const { command, event } = sent;
-  const cause = modules
-    .flatMap(({ lifecycleCauses = [] }) => lifecycleCauses)
-    .find((one) => one.command === command && one.eventType === event.payload.cause);
+  const cause = causesAmong(modules).find(
+    (one) => one.command === command && one.eventType === event.payload.cause,
+  );
   const module = modules.find(({ moduleId }) => moduleId === sent.moduleId);
   const handler = module?.lifecycleHandlers.find((one) => one.command === command);
   if (!cause || !module || !handler) throw new UnknownCause();

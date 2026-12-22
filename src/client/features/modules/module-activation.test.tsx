@@ -22,7 +22,7 @@ const REGISTRY = {
     purpose: 'ระบุและติดตามดูแลกลุ่มเปราะบางในอำเภอ',
     legalBasis: { pending: 'OI-08, OI-09' },
     // Two of the kinds of Person data it lists (#105).
-    requiredData: ['สถานะการขึ้นทะเบียน', 'หน่วยบริการร่วมดูแล'],
+    requiredData: ['การอยู่ในกลุ่มเปราะบาง', 'หน่วยบริการร่วมดูแล'],
     recipients: ['โมดูลน้ำท่วม', 'โมดูลฝุ่น PM2.5'],
     retention: { pending: 'OI-12' },
   },
@@ -167,19 +167,12 @@ describe('the Modules administration screen', () => {
     expect(within(declaration).getAllByText('รอการทบทวน')).toHaveLength(2);
     expect(within(declaration).getByText(/OI-08, OI-09/)).toBeInTheDocument();
     // Each kind of data on a line of its own, numbered and counted, so each can be checked (#105).
-    const [requiredData, recipients] = within(declaration).getAllByRole('list');
-    expect(within(declaration).getByText('ข้อมูลที่ใช้ (2 รายการ)')).toBeInTheDocument();
-    expect(
-      within(requiredData!)
+    const entriesUnder = (label: string) =>
+      within(within(declaration).getByText(label).nextElementSibling as HTMLElement)
         .getAllByRole('listitem')
-        .map((entry) => entry.textContent),
-    ).toEqual(['สถานะการขึ้นทะเบียน', 'หน่วยบริการร่วมดูแล']);
-    expect(within(declaration).getByText('ผู้รับข้อมูล (2 รายการ)')).toBeInTheDocument();
-    expect(
-      within(recipients!)
-        .getAllByRole('listitem')
-        .map((entry) => entry.textContent),
-    ).toEqual(['โมดูลน้ำท่วม', 'โมดูลฝุ่น PM2.5']);
+        .map((entry) => entry.textContent);
+    expect(entriesUnder('ข้อมูลที่ใช้ (2 รายการ)')).toEqual(['การอยู่ในกลุ่มเปราะบาง', 'หน่วยบริการร่วมดูแล']);
+    expect(entriesUnder('ผู้รับข้อมูล (2 รายการ)')).toEqual(['โมดูลน้ำท่วม', 'โมดูลฝุ่น PM2.5']);
     expect(within(declaration).queryByText('ยังไม่ได้ระบุ')).not.toBeInTheDocument();
 
     const namesNoData = screen.getByRole('region', { name: 'โมดูลตัวอย่างที่ยังไม่ระบุข้อมูล' });

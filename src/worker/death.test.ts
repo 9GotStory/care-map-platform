@@ -641,7 +641,7 @@ describe('every Module concerned ends its active enrollments (#1 stories 45, 50;
     return ((await response.json()) as { enrollments: string[] }).enrollments;
   }
 
-  it('sends the command to every Module holding Person data but a Retired one, and tracks each', async () => {
+  it('sends the command to every other Module holding Person data but a Retired one, and tracks each', async () => {
     const fullName = 'นางสมมติ อยู่หลายโมดูล';
     const handle = await register(fullName);
     for (const moduleId of MODULES_HERE) {

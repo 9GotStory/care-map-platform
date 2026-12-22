@@ -38,6 +38,15 @@ function keepingModule(moduleId: string): BackendModuleManifest {
     openEvents: undefined,
     processingDeclaration: { ...exampleModule.processingDeclaration, requiredData: ['ชื่อสมมติ'] },
     eventSubscriptions: [{ eventType: `source.${moduleId}-happened`, handle: async () => [] }],
+    // An event of its own causes the command too, as the registry's does: the Module is still
+    // sent the one another Module's event causes (#105).
+    lifecycleCauses: [
+      {
+        eventType: `${moduleId}.ended`,
+        command: 'end-active-enrollments',
+        stillStands: async () => true,
+      },
+    ],
     lifecycleHandlers: [
       {
         command: 'end-active-enrollments',
@@ -69,13 +78,17 @@ const KEEPING = [
   'gone_care',
 ].map(keepingModule);
 
-/** A Module whose events the others listen to, or are put under a command by. */
+/**
+ * A Module whose events the others listen to, or are put under a command by. It declares Person
+ * data as the registry does, and is not sent the command its own event causes (#105).
+ */
 const source: BackendModuleManifest = {
   ...exampleModule,
   moduleId: 'source',
   ownedTables: { prefix: 'source_', tables: [] },
   permissions: { namespace: 'source', actions: [] },
   openEvents: undefined,
+  processingDeclaration: { ...exampleModule.processingDeclaration, requiredData: ['ชื่อสมมติ'] },
   raisedEvents: ['ended', ...KEEPING.map(({ moduleId }) => `${moduleId}-happened`)].map((what) => ({
     eventType: `source.${what}`,
     schemaVersion: 1,
@@ -328,5 +341,15 @@ describe('Retirement (#1 story 46; BEH-010)', () => {
       409,
       'TRANSITION_NOT_ALLOWED',
     ]);
+  });
+
+  // Last in this file: it stops the Module whose events the tests above announce.
+  it('is not kept from a Module by the command its own event caused (#105)', async () => {
+    await announce('ended');
+    await tick();
+    expect(await waitingFor('source')).toBe(0);
+
+    expect((await moveTo('source', 'suspended')).status).toBe(200);
+    expect((await moveTo('source', 'retired')).status).toBe(200);
   });
 });
