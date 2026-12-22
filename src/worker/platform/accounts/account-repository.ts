@@ -4,7 +4,6 @@ import {
   PERMISSION_SETS,
   type Access,
   type HeldPermissionSet,
-  type PermissionSet,
   type RoleAssignment,
 } from '@shared/schemas/access';
 import type { AccountStatus } from '@shared/schemas/accounts';
@@ -17,7 +16,7 @@ export interface SignedInAccount {
   roles: RoleAssignment[];
   permissionSets: HeldPermissionSet[];
   lastSignInAt: string | null;
-  /** Moves on with every change to status, roles, permission sets or sign-ins (ADR-0038). */
+  /** Moves on with every change to status, roles, permission sets or sign-ins (migration 0004). */
   accessVersion: number;
   /** Set for a Module's routes: the bounded grants in force in that Module (#115). */
   boundedGrants?: readonly BoundedGrant[];
@@ -158,23 +157,20 @@ export function setStatusStatement(db: D1Database, userId: string, status: Accou
     .bind(status, userId);
 }
 
-const isGrantable = (set: HeldPermissionSet): set is PermissionSet =>
-  (PERMISSION_SETS as readonly string[]).includes(set);
-
-/** The access account management deals in: the roles and the permission sets it may grant. */
-export function grantableAccess(
-  account: Pick<SignedInAccount, 'roles' | 'permissionSets'>,
-): Access {
-  return { roles: account.roles, permissionSets: account.permissionSets.filter(isGrantable) };
-}
-
 /**
  * Replaces the account's roles and the permission sets account management may
- * grant; a set it cannot grant stays as it is. Part of one atomic change.
+ * grant; a set it cannot grant stays as it is. A role that stays is never removed
+ * on the way, so the database can refuse to take the last System Administrator's
+ * (migration 0036). Part of one atomic change.
  */
 export function replaceAccessStatements(db: D1Database, userId: string, access: Access) {
   return [
-    db.prepare('DELETE FROM platform_role_assignment WHERE user_id = ?').bind(userId),
+    db
+      .prepare(
+        `DELETE FROM platform_role_assignment
+          WHERE user_id = ? AND role NOT IN (SELECT value FROM json_each(?))`,
+      )
+      .bind(userId, JSON.stringify(access.roles.map((assignment) => assignment.role))),
     db
       .prepare(
         `DELETE FROM platform_permission_set_grant
@@ -184,7 +180,8 @@ export function replaceAccessStatements(db: D1Database, userId: string, access: 
     ...access.roles.map((assignment) =>
       db
         .prepare(
-          'INSERT INTO platform_role_assignment (user_id, role, service_unit_id) VALUES (?, ?, ?)',
+          `INSERT INTO platform_role_assignment (user_id, role, service_unit_id) VALUES (?, ?, ?)
+           ON CONFLICT (user_id, role) DO UPDATE SET service_unit_id = excluded.service_unit_id`,
         )
         .bind(
           userId,
