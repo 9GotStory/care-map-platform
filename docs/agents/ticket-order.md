@@ -31,13 +31,13 @@ gh issue view <n> --repo 9GotStory/care-map --json blockedBy \
 
 A ticket's **wave** is 0 when it has no open blocker, and otherwise one more than its highest-wave blocker. Tickets in one wave do not block each other.
 
-## Snapshot (2026-12-23, recomputed live after `#267` closed)
+## Snapshot (2026-12-23, recomputed live after `#82` closed)
 
 Live query against `9GotStory/care-map`: `228` open issues in total.
 - `4` open Specs (`#1`–`#4`).
 - `23` V1 feature tickets under Specs `#1`–`#4`. `#46` closed.
-- `21` `ready-for-agent` fix-up tickets. `#295` and `#297` joined in triage on 2026-12-22, and `#267` and `#276` on 2026-12-23. `#290`, `#76`, `#75`, `#294`, `#118`, `#84`, `#83`, `#276` and `#267` closed.
-- `180` `needs-triage` issues:
+- `20` `ready-for-agent` fix-up tickets. `#295` and `#297` joined in triage on 2026-12-22, and `#267` and `#276` on 2026-12-23. `#290`, `#76`, `#75`, `#294`, `#118`, `#84`, `#83`, `#276`, `#267` and `#82` closed.
+- `181` `needs-triage` issues:
   - `#117`–`#137` (18 open), follow-ups from the delivery of `#26`; `#118` was delivered (9GotStory/care-map-platform#149);
   - `#139`–`#150` (11 open), follow-ups from the delivery of `#17`; `#138` was delivered with `#55`, and `#141` with `#22`;
   - `#151`–`#165` (14 open), follow-ups from the delivery of `#53`; `#161` was delivered with `#20`;
@@ -79,7 +79,8 @@ Live query against `9GotStory/care-map`: `228` open issues in total.
   - `#311`, a follow-up from the delivery of `#294`;
   - `#312`, a follow-up from the delivery of `#118`;
   - `#313` and `#314`, follow-ups from the delivery of `#84`;
-  - `#315` and `#316`, follow-ups from the delivery of `#83`.
+  - `#315` and `#316`, follow-ups from the delivery of `#83`;
+  - `#317`, a follow-up from the delivery of `#82`.
 
 ### Governance Track (`Spec #91`): closed
 
@@ -116,7 +117,7 @@ Live query against `9GotStory/care-map`: `228` open issues in total.
   - **Before `#61`:** `#223` and `#224` need the Product Owner's decision: what the comparison shows, and which device entries and memberships a merged Person shows.
   - **Before `#39`:** `#201` (ordinary Flood enrollment) needs triage, because only an Emergency Enrollment (`#34`) enrolls a Person in Flood yet.
   - **Before `#35`** (Emergency Access, startable since `#115` closed; fan-out 0): `#266` needs the Product Owner's decision: who becomes responsible for a Person registered under a grant. `#265` (the glossary term and its Thai name) is best settled before its screens, which need the PO Design Approval Gate. The longest a grant may last stays a setting until OI-15.
-  - **Triage:** `#117`–`#316` wait in `needs-triage`. Several are Product Owner questions:
+  - **Triage:** `#117`–`#317` wait in `needs-triage`. Several are Product Owner questions:
     - from earlier deliveries: `#119`, `#123`, `#129`, `#131`, `#136`, `#158` and `#159`;
     - from `#15`: `#166` (how an Assessment Unknown is recorded), `#169` (two ADL events), `#170` (a membership undone by an error mark) and `#172` (the Public Contract change);
     - from `#16`: `#177` (a description for "อุปกรณ์อื่น"), `#183` (the contact number format) and `#185` (how "no phone" is recorded);
@@ -177,15 +178,17 @@ Live query against `9GotStory/care-map`: `228` open issues in total.
 
     From `#118`: `#312` (the Secondary type size) holds the sixteen findings of the design critique, none of them in a file `#118` changed. The widest is that `text-sm` stands in for Secondary in about 40 client files with another line height, which DEC-027 does not see and DEC-024 (`Planned`) would; with it, the size tokens are px while the rest of the type is rem. Two are the Product Owner's, because they change `DESIGN.md`: the open-event strip's size on a phone (with `#119`) and one specification for a count label. Its items on the saved message fit with `#306`, `#309` and `#311`, and its items on the district overview with `#121` and `#155`.
 
-    From `#84`: `#314` (a postponement that cannot be recorded still ends the dispatcher run) is the same gap on the other write in the dispatcher's `catch`, best taken with `#82`; what its log entry names waits on `#313`.
+    From `#84`: `#314` (a postponement that cannot be recorded still ends the dispatcher run) is the same gap on the other write in the dispatcher's `catch`, best taken with `#317`; what its log entry names waits on `#313`.
 
     From `#83`: `#315` (the test of two retries at once does not pin their interleaving) is tidying of a test that guards the fix today. `#316` (a retry of a delivery deleted meanwhile would still be audited as granted) cannot happen while nothing deletes deliveries, and is best settled with `#270`.
+
+    From `#82`: `#317` (a dispatcher run that throws keeps the scheduled jobs from starting in that minute) is a gap to weigh before real data. The dispatcher's batch size and time budget are provisional until the capacity test (OI-41).
 
     From `#290`: `#298` (the fixture check keeps its own reading of the approved version and its own `Awaiting Re-approval` comparison) can be settled now that `#76` built the production one (`standingOf`). `#299` (the check reads only the first of the three files `pnpm db:seed:local` applies) is small.
 
     `#140` (subdistrict boundary data size) must be settled before real boundary data is loaded. `#167` (ADL writes racing) and `#186` (personal data left on screen after a refused re-read) are gaps to weigh before real data, as is `#210` (offline saves sent later, unseen). `#187` (an outcome for each averaging period) is best settled before `#42`.
 
-### Standalone Fix-Up Queue (`ready-for-agent`, rule 4; 21 open)
+### Standalone Fix-Up Queue (`ready-for-agent`, rule 4; 20 open)
 
 - **Safety and real-data gaps:** these may overtake the critical path (rule 4).
   - None open. `#75` (ADR-0040) is delivered (9GotStory/care-map-platform#144), after `#76` (9GotStory/care-map-platform#142): the registry, Flood and PM2.5 are each served only where the version they declare is approved (`registry-draft-4`, `flood-draft-3`, `pm25-draft-6`), and each approval names its three reviews. `#290` is delivered (9GotStory/care-map-platform#140), so `pnpm verify` holds the local fixture to those versions.
@@ -203,7 +206,7 @@ Live query against `9GotStory/care-map`: `228` open issues in total.
   - `#112`: the person page leads with the Dependency Level.
   - `#111`: the registry shell and palette, including `#106`. It needs the PO Design Approval Gate.
 - **Platform:**
-  - Outbox: `#82`. `#84` (9GotStory/care-map-platform#151) and `#83` (9GotStory/care-map-platform#153) are delivered.
+  - Outbox: none open. `#84` (9GotStory/care-map-platform#151), `#83` (9GotStory/care-map-platform#153) and `#82` (9GotStory/care-map-platform#159) are delivered.
   - The delivery review screen: `#86`, which needs the PO Design Approval Gate.
   - The shell: `#295` (the Synthetic Data label stays in view on a long page), which needs the PO Design Approval Gate.
   - Configuration: `#98` (office name, DEC-020) and `#100` (Geographic Scope is fixed).
