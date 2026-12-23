@@ -1,4 +1,4 @@
-import type { ModuleActivationStatus } from '@shared/schemas/modules';
+import type { ModuleActivationStatus, ReviewKind } from '@shared/schemas/modules';
 import type { RefusalReasons } from '@/lib/failure-code';
 
 /** Module Activation Status in words; never told by colour alone. */
@@ -7,6 +7,13 @@ export const MODULE_STATUS_LABEL: Record<ModuleActivationStatus, string> = {
   activated: 'เปิดใช้แล้ว',
   suspended: 'ระงับชั่วคราว',
   retired: 'ปลดระวาง',
+};
+
+/** Each review becoming Activated cites, as its result is named on the screen (ADR-0040). */
+export const REVIEW_KIND_LABEL: Record<ReviewKind, string> = {
+  purposeAndLegalBasisReview: 'ผลทบทวนวัตถุประสงค์และฐานทางกฎหมาย',
+  securityReview: 'ผลทบทวนความปลอดภัย',
+  migrationVerification: 'ผลตรวจการย้ายข้อมูล',
 };
 
 /** Why the server refused a change of a Module's status, by its code. */

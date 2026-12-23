@@ -9,7 +9,7 @@ import { commitChange } from './platform/transactions';
 import { createScheduledHandler } from './scheduled';
 import { seedAccount } from './test/accounts';
 import { exampleModule } from './test/example-module';
-import { activateModule } from './test/modules';
+import { activateModule, reviewsCitedFor } from './test/modules';
 import { overtakenBy } from './test/overtaken';
 import { endHold, placeHold } from './test/retention-holds';
 
@@ -149,7 +149,7 @@ const moveTo = (moduleId: string, status: string, bindings?: Env) =>
     {
       status,
       processingDeclarationVersion: 'example-1',
-      reviewReferences: ['REVIEW-SYN-025'],
+      ...reviewsCitedFor(status),
       reason: 'เลิกใช้โมดูลนี้ (ข้อมูลสมมติ)',
     },
     APPROVER,

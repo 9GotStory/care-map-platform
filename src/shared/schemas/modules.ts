@@ -32,22 +32,49 @@ export function statusAfter(
   return history.at(-1)?.toStatus ?? 'not_activated';
 }
 
-/** How many review references one change may cite, and how long each may be. */
-export const MAX_REVIEW_REFERENCES = 10;
+/** How long a review reference may be. */
 export const MAX_REVIEW_REFERENCE_LENGTH = 100;
 
-/** An approved change of status, with the evidence it was approved on. */
-export const moduleStatusChangeSchema = z
+/** A reference to a review's record: a document number or code, never personal data. */
+const reviewReferenceSchema = z.string().trim().min(1).max(MAX_REVIEW_REFERENCE_LENGTH);
+
+/**
+ * One reference for each review that becoming Activated requires (ADR-0015, ADR-0040). The
+ * approver's own approval is the fourth requirement, and is the change itself.
+ */
+export const reviewReferencesSchema = z
   .object({
-    status: z.enum(['activated', 'suspended', 'retired']),
-    /** The Processing Declaration version the approval is tied to. */
-    processingDeclarationVersion: z.string().trim().min(1).max(50),
-    /** References to the reviews and approval: references only, never personal data. */
-    reviewReferences: z
-      .array(z.string().trim().min(1).max(MAX_REVIEW_REFERENCE_LENGTH))
-      .min(1)
-      .max(MAX_REVIEW_REFERENCES),
-    reason: reasonSchema,
+    purposeAndLegalBasisReview: reviewReferenceSchema,
+    securityReview: reviewReferenceSchema,
+    migrationVerification: reviewReferenceSchema,
   })
   .strict();
+export type ReviewReferences = z.infer<typeof reviewReferencesSchema>;
+export type ReviewKind = keyof ReviewReferences;
+
+/** The reviews in the order ADR-0015 names them, which is the order they are asked and shown in. */
+export const REVIEW_KINDS: readonly ReviewKind[] = reviewReferencesSchema.keyof().options;
+
+/** What every change of status carries, whatever it changes to. */
+const versionAndReason = {
+  /** The Processing Declaration version the approval is tied to. */
+  processingDeclarationVersion: z.string().trim().min(1).max(50),
+  reason: reasonSchema,
+};
+
+/**
+ * An approved change of status, with the evidence it was approved on. A suspension or a
+ * Retirement stops the use of data rather than extending it, so it cites a reason and no
+ * review (ADR-0040).
+ */
+export const moduleStatusChangeSchema = z.discriminatedUnion('status', [
+  z
+    .object({
+      status: z.literal('activated'),
+      ...versionAndReason,
+      reviewReferences: reviewReferencesSchema,
+    })
+    .strict(),
+  z.object({ status: z.enum(['suspended', 'retired']), ...versionAndReason }).strict(),
+]);
 export type ModuleStatusChange = z.infer<typeof moduleStatusChangeSchema>;

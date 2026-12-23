@@ -3,24 +3,29 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ALLOWED_TRANSITIONS,
   MAX_REVIEW_REFERENCE_LENGTH,
-  MAX_REVIEW_REFERENCES,
+  REVIEW_KINDS,
   type ModuleActivationStatus,
   type ModuleStatusChange,
+  type ReviewKind,
 } from '@shared/schemas/modules';
-import { DataQualityTag } from '@/components/shell/data-quality-tag';
+import { DataQualityTag, NotRecorded } from '@/components/shell/data-quality-tag';
 import { PageReadState } from '@/components/shell/page-read-state';
 import { RadioRows } from '@/components/shell/radio-rows';
 import { SaveButton } from '@/components/shell/save-button';
 import { SaveFailure } from '@/components/shell/save-failure';
 import type { RefusalReasons } from '@/lib/failure-code';
 import { usePageRead } from '@/lib/use-page-read';
+import { wiring } from '@/components/shell/field-wiring';
+import { focusField } from '@/components/shell/focus-field';
+import { invalidControl } from '@/components/shell/form-fields';
 import {
+  controlClass,
   primaryButtonClass,
   secondaryButtonClass,
   textareaClass,
 } from '@/components/shell/form-controls';
 import { timeText } from '@/features/accounts/labels';
-import { MODULE_REFUSAL, MODULE_STATUS_LABEL } from './labels';
+import { MODULE_REFUSAL, MODULE_STATUS_LABEL, REVIEW_KIND_LABEL } from './labels';
 import { changeModuleStatus, modulesQueryOptions, type ModuleView } from './queries';
 
 /** A change the form can make: what it sends, and how it names it before and after. */
@@ -247,23 +252,38 @@ function PendingTag({ children }: { children: string }) {
   );
 }
 
-/** The references typed one per line, or why the server would refuse them. */
-function readReferences(text: string): { references: string[] } | { problem: string } {
-  const references = text
-    .split('\n')
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0);
-  if (references.length === 0) return { problem: 'ใส่หลักฐานอย่างน้อย 1 รายการ' };
-  if (references.length > MAX_REVIEW_REFERENCES) {
-    return { problem: `ใส่ได้ไม่เกิน ${MAX_REVIEW_REFERENCES} รายการ` };
+/** A field that can keep a change from being sent: each review's reference, and the reason. */
+type FormField = ReviewKind | 'reason';
+
+/** The fields in the order they are asked, which is the order the keyboard is taken to them. */
+const FORM_FIELDS: readonly FormField[] = [...REVIEW_KINDS, 'reason'];
+
+/** A field's id, by which its label, its problem and the keyboard find it. */
+const fieldIdOf = (moduleId: string, field: FormField) => `${moduleId}-${field}`;
+
+/** What keeps each field from being sent; none of them when the server would take the change. */
+type Problems = Partial<Record<FormField, string>>;
+
+/** What was typed into a field, as the server reads it. */
+const enteredIn = (form: FormData, field: FormField) => String(form.get(field)).trim();
+
+/**
+ * What the server would refuse of the form, said beside each field before anything is sent.
+ * Only a change to Activated cites reviews (ADR-0040).
+ */
+function problemsOf(form: FormData, citesReviews: boolean): Problems {
+  const problems: Problems = {};
+  for (const kind of citesReviews ? REVIEW_KINDS : []) {
+    const { length } = enteredIn(form, kind);
+    // Said under its own field, so neither repeats the field's label. A reference too long is
+    // said to be, never cut: the history keeps it for good (critique F4).
+    if (length === 0) problems[kind] = 'ใส่เลขที่หรือรหัสอ้างอิงของเอกสาร';
+    else if (length > MAX_REVIEW_REFERENCE_LENGTH) {
+      problems[kind] = `ยาวเกิน ${MAX_REVIEW_REFERENCE_LENGTH} ตัวอักษร`;
+    }
   }
-  const tooLong = references.findIndex(
-    (reference) => reference.length > MAX_REVIEW_REFERENCE_LENGTH,
-  );
-  if (tooLong >= 0) {
-    return { problem: `รายการที่ ${tooLong + 1} ยาวเกิน ${MAX_REVIEW_REFERENCE_LENGTH} ตัวอักษร` };
-  }
-  return { references };
+  if (enteredIn(form, 'reason').length === 0) problems.reason = 'ใส่เหตุผล';
+  return problems;
 }
 
 type HistoryEntry = ModuleView['history'][number];
@@ -287,6 +307,38 @@ function changeText(entry: HistoryEntry, history: readonly HistoryEntry[]): Reac
 /** Whether an entry approved a new version and left the status as it was (ADR-0040). */
 const approvesVersion = (entry: HistoryEntry) =>
   entry.fromStatus === 'activated' && entry.toStatus === 'activated';
+
+/**
+ * The reviews one change cited, each under the name of its kind (ADR-0040). A suspension
+ * cites none, and says nothing of them. An activation recorded before the reviews were named
+ * holds none by kind, and says so, so that it is not read as an approval on no evidence.
+ */
+function ReviewsCited({ id, entry }: { id: string; entry: HistoryEntry }) {
+  const references = entry.reviewReferences;
+  if (references === null) {
+    return entry.toStatus === 'activated' ? (
+      <p>
+        หลักฐานการอนุมัติ: <NotRecorded>บันทึกก่อนเริ่มแยกตามผลทบทวน</NotRecorded>
+      </p>
+    ) : null;
+  }
+  return (
+    <div role="group" aria-labelledby={id}>
+      <p id={id}>หลักฐานการอนุมัติ</p>
+      <dl className="grid gap-x-3 pl-3 sm:grid-cols-[auto_1fr] sm:gap-y-1">
+        {REVIEW_KINDS.map((kind) => (
+          <div key={kind} className="contents">
+            <dt className="text-mute">{REVIEW_KIND_LABEL[kind]}</dt>
+            {/* An identifier, read whole: a browser's translation leaves it alone. */}
+            <dd translate="no" className="min-w-0 break-words tabular-nums max-sm:mb-1">
+              {references[kind]}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
 
 /** A change just saved: what it was, and when. */
 interface Saved {
@@ -320,7 +372,7 @@ function ModuleSection({ module }: { module: ModuleView }) {
           ref={savedRef}
           role="status"
           tabIndex={-1}
-          className="rounded-lg border-[1.5px] border-ok bg-ok-tint px-3 py-2.5 text-secondary text-ok-ink"
+          className="rounded-lg border-[1.5px] border-ok bg-ok-tint px-3 py-2.5 text-(length:--text-secondary) text-ok-ink"
         >
           บันทึกแล้ว: {saved.what} เวลา {timeText(saved.at)}
         </p>
@@ -389,15 +441,10 @@ function ModuleSection({ module }: { module: ModuleView }) {
                 )}{' '}
                 · ผู้อนุมัติ {entry.approvedBy.displayName}
               </p>
-              <p>
-                หลักฐานการอนุมัติ:{' '}
-                {entry.reviewReferences.map((reference, index) => (
-                  <span key={reference}>
-                    {index > 0 && ', '}
-                    <span className="whitespace-nowrap tabular-nums">{reference}</span>
-                  </span>
-                ))}
-              </p>
+              <ReviewsCited
+                id={`${headingId}-reviews-${module.history.indexOf(entry)}`}
+                entry={entry}
+              />
               <p>เหตุผล: {entry.reason}</p>
             </li>
           ))}
@@ -410,6 +457,69 @@ function ModuleSection({ module }: { module: ModuleView }) {
         onSaved={(what) => setSaved({ what, at: new Date().toISOString() })}
       />
     </section>
+  );
+}
+
+/**
+ * One field for each review becoming Activated cites (ADR-0040). Each takes a document's
+ * number or code only, and is never filled in from an earlier approval.
+ */
+function ReviewFields({
+  moduleId,
+  problems,
+  citedBefore,
+  onCorrect,
+}: {
+  moduleId: string;
+  problems: Problems;
+  /** Whether an earlier approval of this Module cited reviews, which may be cited again. */
+  citedBefore: boolean;
+  /** A field was typed in: what was wrong with it no longer stands. */
+  onCorrect: (field: FormField) => void;
+}) {
+  const hintId = `${moduleId}-references-hint`;
+  return (
+    <fieldset>
+      {/* The legend and what it asks for read as one heading, apart from the fields below. */}
+      <legend className="mb-1 text-sm font-semibold text-mute">หลักฐานการอนุมัติ</legend>
+      <p id={hintId} className="text-sm text-mute">
+        ใส่เลขที่หรือรหัสอ้างอิงของเอกสารเท่านั้น ห้ามใส่ชื่อหรือข้อมูลส่วนบุคคล
+      </p>
+      {citedBefore && (
+        // The approver judges whether an earlier review still holds; the screen fills in none.
+        <p className="text-sm text-mute">เลขที่จากการอนุมัติครั้งก่อนในประวัติ อ้างซ้ำได้หากเห็นว่ายังใช้ได้</p>
+      )}
+      <div className="mt-3 space-y-3">
+        {REVIEW_KINDS.map((kind) => {
+          const { control, message } = wiring(fieldIdOf(moduleId, kind), problems[kind]);
+          const problemId = control['aria-describedby'];
+          return (
+            // The form's width, as the reason is: a long reference is checked whole.
+            <div key={kind} className="flex flex-col gap-1">
+              <label htmlFor={control.id} className="text-sm text-mute">
+                {REVIEW_KIND_LABEL[kind]}
+              </label>
+              <input
+                {...control}
+                // What is wrong with it is said first, then what the field takes.
+                aria-describedby={problemId ? `${problemId} ${hintId}` : hintId}
+                name={kind}
+                required
+                // A code, not prose: nothing corrects, capitalises or translates it.
+                autoComplete="off"
+                autoCapitalize="off"
+                autoCorrect="off"
+                spellCheck={false}
+                translate="no"
+                onChange={() => onCorrect(kind)}
+                className={`${controlClass} ${invalidControl} tabular-nums`}
+              />
+              {message}
+            </div>
+          );
+        })}
+      </div>
+    </fieldset>
   );
 }
 
@@ -429,22 +539,23 @@ function StatusChangeForm({
       await queryClient.invalidateQueries({ queryKey: modulesQueryOptions.queryKey });
     },
   });
-  const [problem, setProblem] = useState<string>();
+  const [problems, setProblems] = useState<Problems>({});
   const [chosenKey, setChosenKey] = useState<OfferedChange['key'] | ''>('');
-  const referencesRef = useRef<HTMLTextAreaElement>(null);
+  // A problem stands until its field is typed in again, not until the next try (critique F3).
+  const correct = (field: FormField) =>
+    setProblems((standing) => (field in standing ? { ...standing, [field]: undefined } : standing));
   const offered = offeredChanges(module);
   if (offered.length === 0) return null;
   // One change needs no choosing. Of two, neither is chosen for the approver.
   const chosen = offered.length === 1 ? offered[0] : offered.find(({ key }) => key === chosenKey);
-  const referencesId = `${module.moduleId}-references`;
-  const referencesHintId = `${module.moduleId}-references-hint`;
-  const referencesProblemId = `${module.moduleId}-references-problem`;
-  const reasonId = `${module.moduleId}-reason`;
+  const reason = wiring(fieldIdOf(module.moduleId, 'reason'), problems.reason);
   const headingId = `${module.moduleId}-change`;
   const summaryId = `${module.moduleId}-change-summary`;
   return (
     <form
       aria-labelledby={headingId}
+      // Its own messages, beside each field and in Thai, in place of the browser's (critique F1).
+      noValidate
       className="space-y-4 border-t border-rule pt-4"
       onSubmit={(event) => {
         event.preventDefault();
@@ -452,22 +563,33 @@ function StatusChangeForm({
         // A failure from an earlier save is not left beside this attempt's own problem.
         change.reset();
         const form = new FormData(event.currentTarget);
-        const read = readReferences(String(form.get('references')));
-        if ('problem' in read) {
-          setProblem(read.problem);
-          referencesRef.current?.focus();
+        const found = problemsOf(form, chosen.status === 'activated');
+        setProblems(found);
+        const first = FORM_FIELDS.find((field) => found[field] !== undefined);
+        if (first) {
+          focusField(fieldIdOf(module.moduleId, first));
           return;
         }
-        setProblem(undefined);
+        // The approval is tied to the declaration version shown here.
+        const versionAndReason = {
+          processingDeclarationVersion: module.processingDeclaration.version,
+          reason: enteredIn(form, 'reason'),
+        };
         change.mutate({
           saved: chosen.saved,
-          input: {
-            status: chosen.status,
-            // The approval is tied to the declaration version shown here.
-            processingDeclarationVersion: module.processingDeclaration.version,
-            reviewReferences: read.references,
-            reason: String(form.get('reason')).trim(),
-          },
+          input:
+            chosen.status === 'activated'
+              ? {
+                  status: chosen.status,
+                  ...versionAndReason,
+                  reviewReferences: {
+                    purposeAndLegalBasisReview: enteredIn(form, 'purposeAndLegalBasisReview'),
+                    securityReview: enteredIn(form, 'securityReview'),
+                    migrationVerification: enteredIn(form, 'migrationVerification'),
+                  },
+                }
+              : // A suspension stops the use of data, so it cites a reason and no review.
+                { status: chosen.status, ...versionAndReason },
         });
       }}
     >
@@ -486,7 +608,7 @@ function StatusChangeForm({
             if (change.isPending) return;
             // A failure to save the other choice says nothing about this one, nor does a problem.
             change.reset();
-            setProblem(undefined);
+            setProblems({});
             setChosenKey(key);
           }}
         />
@@ -498,38 +620,27 @@ function StatusChangeForm({
             <p className="font-semibold">{chosen.summary}</p>
             <p className="text-sm">{chosen.consequence}</p>
           </div>
-          <div className="flex flex-col gap-1 text-sm text-mute">
-            <label htmlFor={referencesId}>หลักฐานการอนุมัติ (หนึ่งรายการต่อบรรทัด)</label>
-            <p id={referencesHintId}>
-              ใส่เลขที่หรือรหัสอ้างอิงของเอกสารเท่านั้น เช่น ผลทบทวนวัตถุประสงค์และฐานทางกฎหมาย ผลทบทวนความปลอดภัย
-              ผลตรวจการย้ายข้อมูล และการอนุมัติ ไม่เกิน 10 รายการ ห้ามใส่ชื่อหรือข้อมูลส่วนบุคคล
-            </p>
-            <textarea
-              ref={referencesRef}
-              id={referencesId}
-              name="references"
-              required
-              aria-invalid={problem !== undefined}
-              aria-describedby={
-                problem ? `${referencesProblemId} ${referencesHintId}` : referencesHintId
-              }
-              className={textareaClass}
+          {chosen.status === 'activated' && (
+            <ReviewFields
+              moduleId={module.moduleId}
+              problems={problems}
+              citedBefore={module.history.some((entry) => entry.reviewReferences !== null)}
+              onCorrect={correct}
             />
-            {problem && (
-              <p id={referencesProblemId} className="font-semibold text-crit-ink">
-                {problem}
-              </p>
-            )}
-          </div>
-          <div className="flex flex-col gap-1 text-sm text-mute">
-            <label htmlFor={reasonId}>เหตุผล</label>
+          )}
+          <div className="flex flex-col gap-1">
+            <label htmlFor={reason.control.id} className="text-sm text-mute">
+              เหตุผล
+            </label>
             <textarea
-              id={reasonId}
+              {...reason.control}
               name="reason"
               required
               maxLength={500}
-              className={textareaClass}
+              onChange={() => correct('reason')}
+              className={`${textareaClass} ${invalidControl}`}
             />
+            {reason.message}
           </div>
           {change.isError && (
             <SaveFailure
