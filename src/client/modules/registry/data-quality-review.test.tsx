@@ -629,8 +629,8 @@ describe("an item's resolution view (Spec #4 stories 8, 41, 51)", () => {
 
     expect(address()).toBe(TAB);
     expect(screen.queryByRole('region', { name })).toBeNull();
-    const rows = await list();
-    await waitFor(() => expect(within(rows).getByRole('link', { name })).toHaveFocus());
+    const queue = await list();
+    await waitFor(() => expect(within(queue).getByRole('link', { name })).toHaveFocus());
   });
 
   it('says so when the item cannot be opened, with the way back', async () => {

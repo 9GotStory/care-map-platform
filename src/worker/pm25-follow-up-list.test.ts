@@ -1092,7 +1092,7 @@ describe('the map beside the list (#46; Spec #3 story 37)', () => {
     expect([pageOf(byPlace, 0.03), pageOf(byPlace, 0.035)]).toEqual([1, 2]);
     // Followed up, they come after everyone who is not.
     expect(pageOf(longestAgo, 0.03)).toBe(2);
-  }, 30_000);
+  });
 
   it('holds no name, Person ID, Dwelling ID or handle, by keys of this session only (BEH-051)', async () => {
     await monitored('นางสมมติ แผนที่ไร้ชื่อ', { dwelling: house('46/90', 0.015) });

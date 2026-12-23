@@ -361,9 +361,9 @@ describe('a pair compared side by side (Spec #4 story 57)', () => {
     expect(view).toHaveTextContent('แจ้งตอนลงทะเบียน 10 ธ.ค. 2569 โดย สมศรี ทดสอบ');
 
     await userEvent.click(screen.getByRole('link', { name: 'กลับไปที่รายการ' }));
-    const rows = await list();
+    const queue = await list();
     await waitFor(() =>
-      expect(within(rows).getByRole('link', { name: `${BUA} กับ ${BUA_TOO}` })).toHaveFocus(),
+      expect(within(queue).getByRole('link', { name: `${BUA} กับ ${BUA_TOO}` })).toHaveFocus(),
     );
   });
 

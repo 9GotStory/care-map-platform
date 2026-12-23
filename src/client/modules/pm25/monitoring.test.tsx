@@ -358,8 +358,8 @@ describe('starting it (Spec #3 stories 56 and 58)', () => {
     const today = new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
     await userEvent.click(within(form).getByRole('button', { name: 'เริ่มการติดตาม' }));
 
-    const notice = await screen.findByText('เริ่มการติดตามรายบุคคลแล้ว');
-    await waitFor(() => expect(notice.closest('[role="status"]')).toHaveFocus());
+    const notice = (await screen.findByText('เริ่มการติดตามรายบุคคลแล้ว')).closest('[role="status"]');
+    await waitFor(() => expect(notice).toHaveFocus());
     expect(calls.find(({ method }) => method === 'POST')).toMatchObject({
       path: MONITORING,
       body: { reason: 'reason-cylinder', effectiveDate: today },
@@ -630,8 +630,8 @@ describe('ending it (Spec #3 story 60)', () => {
     await userEvent.type(reason, ' ไม่ต้องใช้ออกซิเจนแล้ว ');
     await userEvent.click(within(form).getByRole('button', { name: 'ยืนยันยุติการติดตาม' }));
 
-    const notice = await screen.findByText('ยุติการติดตามรายบุคคลแล้ว');
-    await waitFor(() => expect(notice.closest('[role="status"]')).toHaveFocus());
+    const notice = (await screen.findByText('ยุติการติดตามรายบุคคลแล้ว')).closest('[role="status"]');
+    await waitFor(() => expect(notice).toHaveFocus());
     expect(calls.find(({ method }) => method === 'POST')).toMatchObject({
       path: `${MONITORING}/end`,
       body: { enrollment: 'enrollment-one', reason: 'ไม่ต้องใช้ออกซิเจนแล้ว' },

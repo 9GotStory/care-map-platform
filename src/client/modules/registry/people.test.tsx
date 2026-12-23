@@ -792,7 +792,7 @@ describe('a Dwelling location (#17)', () => {
     await user.click(screen.getByRole('button', { name: 'ใช้ตำแหน่งจากเครื่องนี้' }));
     const button = await screen.findByRole('button', { name: 'ไม่ใช้ตำแหน่งนี้' });
     await waitFor(() => expect(button).toHaveFocus());
-    await user.click(screen.getByRole('button', { name: 'ไม่ใช้ตำแหน่งนี้' }));
+    await user.click(button);
     expect(screen.getByRole('button', { name: 'ใช้ตำแหน่งจากเครื่องนี้' })).toHaveFocus();
   });
 
