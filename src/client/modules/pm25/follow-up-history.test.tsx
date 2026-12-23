@@ -482,7 +482,8 @@ describe('an outcome where no lists are in force', () => {
     ).toBeVisible();
     await user.click(within(sheet).getByRole('button', { name: 'บันทึก' }));
 
-    expect(await within(sheet).findByRole('group', { name: 'ยังไม่ได้บันทึก' })).toHaveFocus();
+    const message = await within(sheet).findByRole('group', { name: 'ยังไม่ได้บันทึก' });
+    await waitFor(() => expect(message).toHaveFocus());
     expect(posted).toEqual([]);
   });
 });

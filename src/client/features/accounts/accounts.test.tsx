@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -262,7 +262,7 @@ describe('account management screens', () => {
     await userEvent.type(within(section).getByLabelText('เหตุผล'), 'ลาออก');
     await userEvent.click(within(section).getByRole('button', { name: 'ระงับบัญชี' }));
 
-    await vi.waitFor(() =>
+    await waitFor(() =>
       expect(
         calls.find((call) => call.key === `PUT /api/accounts/${STAFF_ID}/status`)?.body,
       ).toEqual({ status: 'suspended', reason: 'ลาออก' }),
@@ -312,7 +312,7 @@ describe('account management screens', () => {
       },
     );
     // The menu and the home follow the new roles at once: who the viewer is, is read again.
-    await vi.waitFor(() => expect(viewerReads()).toBe(readsBefore + 1));
+    await waitFor(() => expect(viewerReads()).toBe(readsBefore + 1));
   });
 
   it('says why the last System Administrator cannot be suspended, and what to do first', async () => {

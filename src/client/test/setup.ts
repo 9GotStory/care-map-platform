@@ -1,4 +1,12 @@
 import '@testing-library/jest-dom/vitest';
+import { configure } from '@testing-library/react';
+
+/**
+ * How long `findBy…` and `waitFor` wait. The default, 1 second, runs out on a busy machine
+ * before a page has loaded (9GotStory/care-map#276). It stays well below `testTimeout` in
+ * vitest.client.config.ts, so that what never came is named, not only that time ran out.
+ */
+configure({ asyncUtilTimeout: 5_000 });
 
 /**
  * jsdom has no showModal or close. These do what the tests rely on as a browser does it:

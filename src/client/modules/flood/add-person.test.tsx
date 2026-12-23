@@ -1,5 +1,5 @@
 import { onlineManager } from '@tanstack/react-query';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DHO, EVENT, LIST, listing, NOBODY, renderAt, UNIT } from '@/test/flood-list';
@@ -184,7 +184,7 @@ describe('adding a Person already in the registry (Spec #2 stories 67, 72)', () 
     await user.click(add);
 
     const said = await screen.findByText(`เพิ่ม ${FOUND.fullName} เข้ารายชื่อแล้ว`);
-    expect(said.closest('[role="status"]')).toHaveFocus();
+    await waitFor(() => expect(said.closest('[role="status"]')).toHaveFocus());
     expect(screen.getByTestId('address')).toHaveTextContent('/flood/events/e-1');
     expect(screen.getByRole('link', { name: 'เปิดหน้าบุคคล' })).toHaveAttribute(
       'href',
@@ -234,7 +234,7 @@ describe('adding a Person already in the registry (Spec #2 stories 67, 72)', () 
 
     const told = await (await itemOf(FOUND.fullName)).findByRole('group', { name: 'ยังไม่ได้เพิ่ม' });
     expect(told).toHaveTextContent(said);
-    expect(told).toHaveFocus();
+    await waitFor(() => expect(told).toHaveFocus());
     expect((await itemOf(ANOTHER.fullName)).queryByRole('group')).toBeNull();
     expect(screen.getByTestId('address')).toHaveTextContent(ADD_PAGE);
   });
@@ -249,7 +249,7 @@ describe('adding a Person already in the registry (Spec #2 stories 67, 72)', () 
 
     const told = await screen.findByRole('group', { name: 'อยู่ในรายชื่อนี้แล้ว' });
     expect(told).toHaveTextContent('ไม่ต้องเพิ่มอีก');
-    expect(told).toHaveFocus();
+    await waitFor(() => expect(told).toHaveFocus());
     expect(screen.queryByText('ยังไม่ได้เพิ่ม')).toBeNull();
   });
 
@@ -297,7 +297,7 @@ describe('adding a Person already in the registry (Spec #2 stories 67, 72)', () 
     await user.click(screen.getByRole('link', { name: `‹ ${EVENT.name}` }));
 
     await screen.findByRole('heading', { name: 'รายชื่อ' });
-    await vi.waitFor(() => expect(sentTo(calls, LIST).length).toBeGreaterThan(before));
+    await waitFor(() => expect(sentTo(calls, LIST).length).toBeGreaterThan(before));
   });
 
   it('leaves whoever went to another page meanwhile where they are', async () => {
@@ -313,7 +313,7 @@ describe('adding a Person already in the registry (Spec #2 stories 67, 72)', () 
 
     enrolling.release();
 
-    await vi.waitFor(() => expect(queryClient.isMutating()).toBe(0));
+    await waitFor(() => expect(queryClient.isMutating()).toBe(0));
     expect(screen.getByTestId('address')).toHaveTextContent(address);
   });
 

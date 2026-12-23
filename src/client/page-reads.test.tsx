@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -138,7 +138,7 @@ describe('trying again to read a page', () => {
       name: 'กำลังโหลด…',
     });
     expect(button).toHaveAttribute('aria-disabled', 'true');
-    expect(button).toHaveFocus();
+    await waitFor(() => expect(button).toHaveFocus());
     await userEvent.click(button);
     expect(reads).toBe(2);
   });
@@ -178,7 +178,7 @@ describe('a page of a list that cannot be read', () => {
     const button = within(await screen.findByRole('alert')).getByRole('button', {
       name: 'กำลังโหลด…',
     });
-    expect(button).toHaveFocus();
+    await waitFor(() => expect(button).toHaveFocus());
     expect(screen.queryByText('นางสมมติ ทดสอบ')).not.toBeInTheDocument();
   });
 });

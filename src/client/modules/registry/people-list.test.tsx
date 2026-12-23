@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -274,13 +274,13 @@ describe('what the list is kept to (#1 stories 65 and 66)', () => {
 
     expect(await screen.findByText('โหลดรายชื่อไม่สำเร็จ')).toBeVisible();
     expect(box).toBeChecked();
-    expect(box).toHaveFocus();
+    await waitFor(() => expect(box).toHaveFocus());
     expect(screen.queryByText(COMPLETE.fullName)).toBeNull();
     expect(screen.queryByRole('list', { name: 'จำนวนคนในรายชื่อ' })).toBeNull();
 
     await userEvent.click(screen.getByRole('button', { name: 'ล้างตัวกรอง' }));
     await rowOf(COMPLETE.fullName);
-    expect(screen.getByRole('heading', { name: 'รายชื่อ' })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'รายชื่อ' })).toHaveFocus());
   });
 
   it('offers the villages of the subdistrict chosen, and lets go of one elsewhere', async () => {
@@ -457,7 +457,7 @@ describe('the order of the list', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'อายุ' }));
     expect(last(readings)).toEqual({ filters: { sort: 'age', order: 'desc' } });
-    await vi.waitFor(() => expect(heading('อายุ')).toHaveAttribute('aria-sort', 'descending'));
+    await waitFor(() => expect(heading('อายุ')).toHaveAttribute('aria-sort', 'descending'));
   });
 
   // Found by the Standards review: the date was that of no reading at all, in 1970.
@@ -540,13 +540,13 @@ describe('looking for a name in the list (Spec #1: no name in an address)', () =
 
     await userEvent.clear(screen.getByRole('searchbox'));
     await userEvent.type(screen.getByRole('searchbox'), '{Enter}');
-    await vi.waitFor(() => expect(screen.queryByText(/^ชื่อใกล้เคียง/)).toBeNull());
+    await waitFor(() => expect(screen.queryByText(/^ชื่อใกล้เคียง/)).toBeNull());
 
     await look('บัวเรียน');
     await screen.findByText(/^ชื่อใกล้เคียง/);
     await userEvent.click(screen.getByRole('button', { name: 'ล้างตัวกรอง' }));
 
-    await vi.waitFor(() => expect(screen.queryByText(/^ชื่อใกล้เคียง/)).toBeNull());
+    await waitFor(() => expect(screen.queryByText(/^ชื่อใกล้เคียง/)).toBeNull());
     expect(screen.getByRole('searchbox')).toHaveValue('');
     expect(readings.filter(({ name }) => name === undefined)).not.toHaveLength(0);
   });

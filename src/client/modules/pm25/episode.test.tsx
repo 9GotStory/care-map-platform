@@ -254,7 +254,7 @@ describe('Deciding a proposed PM2.5 Episode', () => {
     await press('ยืนยันเหตุการณ์');
 
     const summary = await screen.findByRole('alert');
-    expect(summary).toHaveFocus();
+    await waitFor(() => expect(summary).toHaveFocus());
     expect(summary).toHaveTextContent('ชื่อเหตุการณ์: ยังไม่ได้กรอก');
     expect(summary).toHaveTextContent('พื้นที่: ยังไม่ได้เลือก');
     expect(posted).toEqual([]);
@@ -302,7 +302,7 @@ describe('Deciding a proposed PM2.5 Episode', () => {
     await press('กลับไปยืนยัน');
 
     expect(await nameField()).toHaveValue('ฝุ่นสมมติ');
-    expect(screen.getByRole('button', { name: 'ไม่ยืนยัน…' })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'ไม่ยืนยัน…' })).toHaveFocus());
     await press('ไม่ยืนยัน…');
     expect(screen.getByRole('textbox', { name: 'เหตุผล' })).toHaveValue('ค่าลดลงแล้ว');
   });

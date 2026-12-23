@@ -404,7 +404,9 @@ describe('progress (stories 29 and 30)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'ดูทุกหน่วย' }));
     expect(await rowOf(RECORDED.fullName)).toBeVisible();
     expect(address()).toBe('/pm25/episodes/ep-1');
-    expect(screen.getByRole('heading', { name: 'รายชื่อติดตามรายบุคคล' })).toHaveFocus();
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: 'รายชื่อติดตามรายบุคคล' })).toHaveFocus(),
+    );
   });
 });
 
@@ -430,7 +432,9 @@ describe('the order of the list', () => {
     await userEvent.click(screen.getByRole('button', { name: 'เรียงตามที่อยู่' }));
     await waitFor(() => expect(address()).toBe('/pm25/episodes/ep-1'));
     // The button goes with the order it undid, so the keyboard goes on from the list's heading.
-    expect(screen.getByRole('heading', { name: 'รายชื่อติดตามรายบุคคล' })).toHaveFocus();
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: 'รายชื่อติดตามรายบุคคล' })).toHaveFocus(),
+    );
   });
 
   it('is the ordinary one when the address asks for one there is not', async () => {

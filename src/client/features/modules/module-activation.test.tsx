@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -452,7 +452,7 @@ describe('the Modules administration screen', () => {
     // so the next change never carries this one's evidence (critique F1, F7, F15).
     const saved = await within(registry).findByRole('status');
     expect(saved).toHaveTextContent('บันทึกแล้ว: เปิดใช้แล้ว');
-    expect(saved).toHaveFocus();
+    await waitFor(() => expect(saved).toHaveFocus());
     for (const label of REVIEW_LABELS) {
       expect(within(registry).getByLabelText(label)).toHaveValue('');
     }
@@ -499,7 +499,7 @@ describe('the Modules administration screen', () => {
     const message = await within(registry).findByRole('group', { name: 'ยังไม่ได้บันทึก' });
     expect(within(message).getByText('ยังไม่ได้บันทึก')).toBeInTheDocument();
     expect(within(message).getByText(why)).toBeInTheDocument();
-    expect(message).toHaveFocus();
+    await waitFor(() => expect(message).toHaveFocus());
   });
 
   // Found by the Spec review: the earlier failure stayed beside the evidence's own problem.
@@ -721,7 +721,7 @@ describe('a Module Awaiting Re-approval on the Modules screen (ADR-0040)', () =>
 
     const saved = await within(awaiting).findByRole('status');
     expect(saved).toHaveTextContent('บันทึกแล้ว: อนุมัติคำประกาศฉบับ example-2');
-    expect(saved).toHaveFocus();
+    await waitFor(() => expect(saved).toHaveFocus());
     expect(posted).toEqual([
       {
         path: '/api/module-activation/example-redeclared',

@@ -358,9 +358,8 @@ describe('starting it (Spec #3 stories 56 and 58)', () => {
     const today = new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
     await userEvent.click(within(form).getByRole('button', { name: 'เริ่มการติดตาม' }));
 
-    expect(
-      (await screen.findByText('เริ่มการติดตามรายบุคคลแล้ว')).closest('[role="status"]'),
-    ).toHaveFocus();
+    const notice = await screen.findByText('เริ่มการติดตามรายบุคคลแล้ว');
+    await waitFor(() => expect(notice.closest('[role="status"]')).toHaveFocus());
     expect(calls.find(({ method }) => method === 'POST')).toMatchObject({
       path: MONITORING,
       body: { reason: 'reason-cylinder', effectiveDate: today },
@@ -427,7 +426,7 @@ describe('starting it (Spec #3 stories 56 and 58)', () => {
 
     await waitFor(() => expect(form).not.toBeInTheDocument());
     const told = screen.getByRole('group', { name: 'ยังไม่ได้บันทึก' });
-    expect(told).toHaveFocus();
+    await waitFor(() => expect(told).toHaveFocus());
     expect(told).toHaveTextContent('คนนี้อยู่ในการติดตามแล้ว');
     expect(textOf(await readSection())).toContain('โดย สมหญิง ทดสอบ');
   });
@@ -477,7 +476,7 @@ describe('starting it (Spec #3 stories 56 and 58)', () => {
     await waitFor(() => expect(form).not.toBeInTheDocument());
     const told = screen.getByRole('group', { name: 'ฟอร์มปิดแล้ว เพราะสถานะเปลี่ยนไป' });
     expect(told).toHaveTextContent('ยังไม่ได้บันทึกสิ่งที่กรอกไว้');
-    expect(told).toHaveFocus();
+    await waitFor(() => expect(told).toHaveFocus());
   });
 
   it('never brings back a failure whose form was cancelled', async () => {
@@ -631,9 +630,8 @@ describe('ending it (Spec #3 story 60)', () => {
     await userEvent.type(reason, ' ไม่ต้องใช้ออกซิเจนแล้ว ');
     await userEvent.click(within(form).getByRole('button', { name: 'ยืนยันยุติการติดตาม' }));
 
-    expect(
-      (await screen.findByText('ยุติการติดตามรายบุคคลแล้ว')).closest('[role="status"]'),
-    ).toHaveFocus();
+    const notice = await screen.findByText('ยุติการติดตามรายบุคคลแล้ว');
+    await waitFor(() => expect(notice.closest('[role="status"]')).toHaveFocus());
     expect(calls.find(({ method }) => method === 'POST')).toMatchObject({
       path: `${MONITORING}/end`,
       body: { enrollment: 'enrollment-one', reason: 'ไม่ต้องใช้ออกซิเจนแล้ว' },

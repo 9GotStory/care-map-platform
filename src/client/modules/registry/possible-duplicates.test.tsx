@@ -355,13 +355,16 @@ describe('a pair compared side by side (Spec #4 story 57)', () => {
     expect(address()).toBe(`${TAB}&subdistrict=990101#pair-first`);
     expect(calls.some((call) => call.path === `${LIST}/pair-first`)).toBe(true);
     expect(screen.queryByRole('list', { name: 'คู่ที่รอตัดสิน' })).toBeNull();
-    expect(within(view).getByRole('heading', { level: 2 })).toHaveFocus();
+    await waitFor(() => expect(within(view).getByRole('heading', { level: 2 })).toHaveFocus());
     expect(view).toHaveTextContent('อาจซ้ำกัน');
     expect(view).toHaveTextContent('รอมา 5 วัน');
     expect(view).toHaveTextContent('แจ้งตอนลงทะเบียน 10 ธ.ค. 2569 โดย สมศรี ทดสอบ');
 
     await userEvent.click(screen.getByRole('link', { name: 'กลับไปที่รายการ' }));
-    expect(within(await list()).getByRole('link', { name: `${BUA} กับ ${BUA_TOO}` })).toHaveFocus();
+    const rows = await list();
+    await waitFor(() =>
+      expect(within(rows).getByRole('link', { name: `${BUA} กับ ${BUA_TOO}` })).toHaveFocus(),
+    );
   });
 
   it('shows both records whole, in the sections of the person page', async () => {
@@ -639,9 +642,11 @@ describe('marking a pair as not the same Person (Spec #4 stories 9, 10, 12, 17, 
       { path: `${LIST}/pair-first/not-the-same`, body: { reason: WHY } },
     ]);
     expect(address()).toBe(`${TAB}&subdistrict=990101#pair-second`);
-    expect(
-      screen.getByText(`บันทึกว่าไม่ใช่คนเดียวกันแล้ว: ${BUA} กับ ${BUA_TOO}`).closest('p'),
-    ).toHaveFocus();
+    await waitFor(() =>
+      expect(
+        screen.getByText(`บันทึกว่าไม่ใช่คนเดียวกันแล้ว: ${BUA} กับ ${BUA_TOO}`).closest('p'),
+      ).toHaveFocus(),
+    );
     expect(reasonIn(next)).toHaveValue('');
   });
 
@@ -665,7 +670,8 @@ describe('marking a pair as not the same Person (Spec #4 stories 9, 10, 12, 17, 
     await userEvent.type(reasonIn(view), WHY);
     await markNotSame(view);
 
-    expect(await within(view).findByRole('group', { name: 'ยังไม่ได้บันทึก' })).toHaveFocus();
+    const message = await within(view).findByRole('group', { name: 'ยังไม่ได้บันทึก' });
+    await waitFor(() => expect(message).toHaveFocus());
     expect(reasonIn(view)).toHaveValue(WHY);
     expect(address()).toBe(`${TAB}#pair-first`);
   });

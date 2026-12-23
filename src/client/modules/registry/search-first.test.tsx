@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { MemoryRouter, useNavigate, type InitialEntry } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -230,7 +230,9 @@ describe('registering begins with a search (#1 story 71)', () => {
     await lookFor(user);
 
     const results = await screen.findByRole('region', { name: 'พบ 3 คนที่ใกล้เคียง' });
-    expect(within(results).getByRole('heading', { name: 'พบ 3 คนที่ใกล้เคียง' })).toHaveFocus();
+    await waitFor(() =>
+      expect(within(results).getByRole('heading', { name: 'พบ 3 คนที่ใกล้เคียง' })).toHaveFocus(),
+    );
     const [alive, moved, dead] = within(results).getAllByRole('listitem');
     const open = within(alive!).getByRole('link', {
       name: 'เปิดดู นางบัวเรียน สมมุติ ในแท็บใหม่',
@@ -283,7 +285,8 @@ describe('registering begins with a search (#1 story 71)', () => {
 
     await user.click(screen.getByRole('button', { name: '‹ กลับไปค้นหา' }));
 
-    expect(await screen.findByRole('heading', { name: 'พบ 1 คนที่ใกล้เคียง' })).toHaveFocus();
+    const heading = await screen.findByRole('heading', { name: 'พบ 1 คนที่ใกล้เคียง' });
+    await waitFor(() => expect(heading).toHaveFocus());
     await user.click(screen.getByRole('button', proceed));
     // What was typed over the search's answer stays.
     expect(screen.getByLabelText('ชื่อ-สกุล')).toHaveValue('นางแก้เอง สมมุติ');
@@ -618,7 +621,7 @@ describe('a registration that meets a possible duplicate (#1 stories 72, 73)', (
     await user.click(screen.getByRole('button', { name: SAVE }));
 
     const warning = await screen.findByRole('group', { name: 'อาจมีคนนี้ในทะเบียนแล้ว' });
-    expect(warning).toHaveFocus();
+    await waitFor(() => expect(warning).toHaveFocus());
     expect(warning).toHaveTextContent('ยังไม่ได้บันทึก');
     expect(warning).toHaveTextContent('ถ้าเป็นคนเดียวกัน ไม่ต้องลงทะเบียนใหม่');
     expect(
@@ -672,7 +675,9 @@ describe('a registration that meets a possible duplicate (#1 stories 72, 73)', (
     await user.click(screen.getByRole('button', { name: ANYWAY }));
 
     expect(await screen.findByText('นางบัวเรียง สมมุติ')).toBeVisible();
-    expect(screen.getByRole('group', { name: 'อาจมีคนนี้ในทะเบียนแล้ว' })).toHaveFocus();
+    await waitFor(() =>
+      expect(screen.getByRole('group', { name: 'อาจมีคนนี้ในทะเบียนแล้ว' })).toHaveFocus(),
+    );
     await user.click(screen.getByRole('button', { name: ANYWAY }));
     expect(await screen.findByText('ลงทะเบียนแล้ว')).toBeVisible();
     expect(registrations(calls)).toHaveLength(3);

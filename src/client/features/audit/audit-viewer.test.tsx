@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -196,7 +196,7 @@ describe('the Audit Viewer screen', () => {
     await userEvent.selectOptions(screen.getByLabelText('ผลลัพธ์'), 'refused');
     await userEvent.click(screen.getByRole('button', { name: 'ค้นหา' }));
 
-    await vi.waitFor(() =>
+    await waitFor(() =>
       expect(bodies.at(-1)).toEqual({
         filters: { actorId: 'user-42', outcome: 'refused' },
         page: 1,

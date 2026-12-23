@@ -179,7 +179,8 @@ describe('one selection, in the list and on the map (story 61; The One Selection
 
     expect(show).toHaveAttribute('aria-pressed', 'true');
     // Where the map takes the list's place, the keyboard goes with it: here nothing is laid out.
-    expect(await theMap()).toHaveFocus();
+    const map = await theMap();
+    await waitFor(() => expect(map).toHaveFocus());
     expect(row).toHaveAttribute('aria-current', 'true');
     expect(await rowOf(BARE.fullName)).not.toHaveAttribute('aria-current');
     expect(await pin(/^ลำดับ 1 /)).toHaveAttribute('aria-pressed', 'true');
@@ -216,9 +217,10 @@ describe('one selection, in the list and on the map (story 61; The One Selection
     );
 
     expect(screen.getByRole('button', { name: 'รายการ' })).toHaveAttribute('aria-pressed', 'true');
-    expect(
-      within(await rowOf(BARE.fullName)).getByRole('link', { name: BARE.fullName }),
-    ).toHaveFocus();
+    const row = await rowOf(BARE.fullName);
+    await waitFor(() =>
+      expect(within(row).getByRole('link', { name: BARE.fullName })).toHaveFocus(),
+    );
   });
 
   it('offers no way to the map to whoever has no coordinates', async () => {
@@ -335,7 +337,8 @@ describe('Dwellings too close to tell apart (the map as approved, 2026-12-21)', 
     const [one, two] = [await pin(/^ลำดับ 1 /), await pin(/^ลำดับ 2 /)];
     expect(placeOf(one)).not.toEqual(placeOf(two));
     // What was pressed is gone, so the keyboard goes on from the map, before its pins.
-    expect(await theGround()).toHaveFocus();
+    const ground = await theGround();
+    await waitFor(() => expect(ground).toHaveFocus());
   });
 
   it('says what is shown once a group is pressed, until the map is moved again (9GotStory/care-map#274)', async () => {
@@ -658,7 +661,8 @@ describe('a signal that comes and goes', () => {
     answer(Response.json({ subdistricts: [] }));
 
     expect(await within(await theMap()).findByText('แผนที่ · 1 จาก 1 หลัง')).toBeVisible();
-    expect(await theMap()).toHaveFocus();
+    const map = await theMap();
+    await waitFor(() => expect(map).toHaveFocus());
   });
 });
 
@@ -685,7 +689,8 @@ describe('finding the way about the map (design check, 2026-12-21)', () => {
 
     expect(placeOf(await pin(/^ลำดับ 51 /))).toEqual(opening);
     expect(map).not.toHaveTextContent('นอกกรอบ');
-    expect(await theGround()).toHaveFocus();
+    const ground = await theGround();
+    await waitFor(() => expect(ground).toHaveFocus());
   });
 
   it('moves with the arrow keys once it has the keyboard, and not from what is on it', async () => {
@@ -723,7 +728,8 @@ describe('finding the way about the map (design check, 2026-12-21)', () => {
     renderAt();
 
     await userEvent.click(await screen.findByRole('button', { name: 'ข้ามไปแผนที่' }));
-    expect(await theMap()).toHaveFocus();
+    const map = await theMap();
+    await waitFor(() => expect(map).toHaveFocus());
   });
 
   it('brings whoever is chosen back into view when the list is shown again', async () => {

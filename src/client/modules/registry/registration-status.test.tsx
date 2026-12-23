@@ -1,5 +1,5 @@
 import { focusManager } from '@tanstack/react-query';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HUB } from '@/test/person-hub';
@@ -299,7 +299,7 @@ describe('recording Moved Out', () => {
     await press('บันทึกการย้ายออก');
     expect(await screen.findByText('ยังไม่แน่ใจว่าบันทึกแล้ว')).toBeVisible();
     await press('บันทึกการย้ายออก');
-    await vi.waitFor(() => expect(tries).toBe(2));
+    await waitFor(() => expect(tries).toBe(2));
     expect(await screen.findByText('ยังไม่แน่ใจว่าบันทึกแล้ว')).toBeVisible();
     expect(screen.queryByText('ยังไม่ได้บันทึก')).toBeNull();
   });
@@ -589,13 +589,14 @@ describe('what should end after moving out (#1 story 115)', () => {
     expect(saves(calls)).toEqual([]);
 
     await press('สิ้นสุดกลุ่ม');
-    await vi.waitFor(() => expect(screen.queryByRole('button', { name: 'สิ้นสุดกลุ่ม' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'สิ้นสุดกลุ่ม' })).toBeNull());
     // The button pressed is gone: the keyboard stays with the list.
-    expect(await heading('ข้อมูลที่ควรสิ้นสุดเมื่อย้ายออก')).toHaveFocus();
+    const title = await heading('ข้อมูลที่ควรสิ้นสุดเมื่อย้ายออก');
+    await waitFor(() => expect(title).toHaveFocus());
     await press('สิ้นสุดที่อยู่');
-    await vi.waitFor(() => expect(screen.queryByRole('button', { name: 'สิ้นสุดที่อยู่' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'สิ้นสุดที่อยู่' })).toBeNull());
     await press('สิ้นสุดหน่วยร่วมดูแล');
-    await vi.waitFor(() =>
+    await waitFor(() =>
       expect(screen.queryByRole('button', { name: 'สิ้นสุดหน่วยร่วมดูแล' })).toBeNull(),
     );
     expect(saves(calls).map(({ path, body }) => [path.replace(PERSON_PATH, ''), body])).toEqual([
@@ -668,7 +669,7 @@ describe('what should end after moving out (#1 story 115)', () => {
     await press('สิ้นสุดหน่วย');
     expect(await screen.findByText('ยังไม่แน่ใจว่าบันทึกแล้ว')).toBeVisible();
     await press('สิ้นสุดหน่วย');
-    await vi.waitFor(() => expect(tries).toBe(2));
+    await waitFor(() => expect(tries).toBe(2));
     expect(await screen.findByText(/ถ้าเปิดไม่ได้แล้ว แปลว่าสิ้นสุดแล้ว/)).toBeVisible();
     expect(screen.queryByText('ยังไม่ได้บันทึก')).toBeNull();
   });

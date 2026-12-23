@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -109,7 +109,7 @@ describe('trying again to read the open events (#120)', () => {
     const button = within(still).getByRole('button', { name: 'กำลังโหลด…' });
     expect(button).toHaveAttribute('aria-disabled', 'true');
     // The button the user pressed keeps the keyboard focus while it reads.
-    expect(button).toHaveFocus();
+    await waitFor(() => expect(button).toHaveFocus());
 
     await userEvent.click(button);
     expect(attempts).toBe(2);

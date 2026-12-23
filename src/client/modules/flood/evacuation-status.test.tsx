@@ -177,7 +177,7 @@ describe('the update panel', () => {
     expect(sent).toEqual([{ person: 'h-recorded', seenVersion: 0, status: 'awaiting' }]);
     const stamp = await stampOf(RECORDED.fullName);
     expect(stamp).toHaveTextContent(/รออพยพ\s*10:12 · รพ\.สต\.สมมติ/);
-    expect(stamp).toHaveFocus();
+    await waitFor(() => expect(stamp).toHaveFocus());
     expect(await cellOf(RECORDED.fullName, 'สถานะการอพยพ')).toHaveTextContent(
       'บันทึกแล้ว: รออพยพ เมื่อ 10:12 น.',
     );
@@ -228,7 +228,8 @@ describe('the update panel', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(sent).toEqual([]);
-    expect(await stampOf(RECORDED.fullName)).toHaveFocus();
+    const stamp = await stampOf(RECORDED.fullName);
+    await waitFor(() => expect(stamp).toHaveFocus());
   });
 
   it('sends once however often it is pressed, and cannot be left until it is answered', async () => {
@@ -415,7 +416,7 @@ describe('a save that did not happen', () => {
     const said = await within(panel()).findByText(
       'บันทึกไม่สำเร็จ: ระบบบันทึกประวัติการใช้งานไม่ได้ สถานะยังเป็นค่าเดิม กรุณาลองอีกครั้ง',
     );
-    expect(said.closest('[role=group]')).toHaveFocus();
+    await waitFor(() => expect(said.closest('[role=group]')).toHaveFocus());
     await keepsTheChoice(user);
   });
 
@@ -571,7 +572,7 @@ describe('a save that did not happen', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await waitFor(async () => expect(await stampOf(RECORDED.fullName)).toHaveTextContent('รออพยพ'));
-    expect(document.body).not.toHaveFocus();
+    await waitFor(() => expect(document.body).not.toHaveFocus());
     // No row is known to be theirs now, so it is said above the list, for everyone to see.
     const said = screen.getByText(`${RECORDED.fullName} บันทึกแล้ว: รออพยพ เมื่อ 10:12 น.`);
     expect(said).not.toHaveClass('sr-only');
