@@ -21,7 +21,7 @@ export function createScheduledHandler(
   const newId = overrides.newId ?? (() => crypto.randomUUID());
   const auditSink = overrides.auditSink ?? d1AuditSink;
   return async (_controller, env) => {
-    await dispatchDue({ db: env.DB, modules, statuses, now });
+    await dispatchDue({ db: env.DB, modules, statuses, now, newId });
     const read = readConfiguration(env as unknown as Record<string, unknown>);
     if ('problem' in read) {
       // No job runs on a configuration that is wrong, and the mistake is seen (ADR-0039).

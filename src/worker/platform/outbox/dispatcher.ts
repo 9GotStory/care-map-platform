@@ -11,6 +11,7 @@ import {
   type ModuleStanding,
   type ModuleStatusSource,
 } from '../modules/module-status';
+import { writeOperationalLog } from '../operational-log';
 import {
   ALREADY_HANDLED,
   dueDeliveries,
@@ -33,6 +34,7 @@ export interface DispatchContext {
   /** Only an Activated Module receives events; an unknown status counts as not (BEH-008). */
   statuses: ModuleStatusSource;
   now: () => number;
+  newId: () => string;
 }
 
 /** How many events one run fans out, and how many deliveries it attempts, at most. */
@@ -68,6 +70,7 @@ export async function dispatchDue(context: DispatchContext): Promise<void> {
   });
   if (due.length === 0) return;
   const existing = await tableNames(db);
+  const run: Run = { db, now, correlationId: context.newId() };
   for (const delivery of due) {
     const subscriber = modules.find(({ moduleId }) => moduleId === delivery.key.subscriber);
     const tables = new OwnTables(db, subscriber?.ownedTables.tables ?? [], existing);
@@ -78,7 +81,7 @@ export async function dispatchDue(context: DispatchContext): Promise<void> {
       )?.handle;
       if (!command && !handler) {
         // Its Module no longer subscribes: no retry can help, so it goes to review at once.
-        await failAttempt(db, delivery, 'NO_SUBSCRIPTION', now(), { final: true });
+        await failAttempt(run, delivery, 'NO_SUBSCRIPTION', { final: true });
         continue;
       }
       const handled: Handled = command
@@ -97,7 +100,7 @@ export async function dispatchDue(context: DispatchContext): Promise<void> {
       }
       // A failed attempt stays with this delivery: the change that raised the
       // event and every other delivery are untouched (BEH-012).
-      await failAttempt(db, delivery, errorCode(error), now());
+      await failAttempt(run, delivery, errorCode(error));
     }
   }
 }
@@ -113,22 +116,44 @@ function errorCode(error: unknown): string {
   return typeof code === 'string' && /^[A-Z][A-Z0-9_]{0,63}$/.test(code) ? code : 'HANDLER_FAILED';
 }
 
-/** Counts the attempt, then waits longer before the next, or gives up after the last (BEH-012). */
+/** What one run records a failed attempt with, and names it by in the Operational Log. */
+interface Run {
+  db: D1Database;
+  now: () => number;
+  correlationId: string;
+}
+
+/**
+ * Counts the attempt, then waits longer before the next, or gives up after the last (BEH-012).
+ * An attempt that cannot be recorded leaves its delivery as last recorded, for a later run to
+ * attempt again: it is logged, and never ends the run for the deliveries after it (#84).
+ */
 async function failAttempt(
-  db: D1Database,
+  { db, now: clock, correlationId }: Run,
   delivery: DueDelivery,
   code: string,
-  now: number,
   { final = false } = {},
 ): Promise<void> {
+  const now = clock();
   const attempts = delivery.attempts + 1;
-  await recordFailedAttempt(db, delivery.key, {
-    state: final || attempts >= MAX_ATTEMPTS ? 'failed' : 'retrying',
-    attempts,
-    nextAttemptAt: new Date(now + FIRST_BACKOFF_MS * 2 ** (attempts - 1)).toISOString(),
-    at: new Date(now).toISOString(),
-    errorCode: code,
-  });
+  try {
+    await recordFailedAttempt(db, delivery.key, {
+      state: final || attempts >= MAX_ATTEMPTS ? 'failed' : 'retrying',
+      attempts,
+      nextAttemptAt: new Date(now + FIRST_BACKOFF_MS * 2 ** (attempts - 1)).toISOString(),
+      at: new Date(now).toISOString(),
+      errorCode: code,
+    });
+  } catch {
+    // The error's message may carry data and is never kept: the event and its subscriber
+    // are named by reference alone (BEH-051).
+    writeOperationalLog({
+      level: 'error',
+      code: 'DELIVERY_ATTEMPT_NOT_RECORDED',
+      message: `${delivery.key.eventId} to ${delivery.key.subscriber}`,
+      correlationId,
+    });
+  }
 }
 
 async function fanOut(

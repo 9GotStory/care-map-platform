@@ -341,6 +341,29 @@ async function runScheduler(extra: AppDependencies = {}): Promise<void> {
   );
 }
 
+/**
+ * One run of the scheduler while D1 refuses to save any failed attempt at delivering the
+ * thing: what the Operational Log was given in that run.
+ */
+async function runWithFailedAttemptsRefused(
+  thingId: string,
+  extra: AppDependencies = {},
+): Promise<unknown[][]> {
+  await env.DB.prepare('INSERT INTO test_refused_failed_attempt (thing_id) VALUES (?)')
+    .bind(thingId)
+    .run();
+  const errorLog = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  try {
+    await runScheduler(extra);
+    return [...errorLog.mock.calls];
+  } finally {
+    errorLog.mockRestore();
+    await env.DB.prepare('DELETE FROM test_refused_failed_attempt WHERE thing_id = ?')
+      .bind(thingId)
+      .run();
+  }
+}
+
 beforeAll(async () => {
   await env.DB.batch([
     env.DB.prepare(
@@ -350,6 +373,17 @@ beforeAll(async () => {
     env.DB.prepare('CREATE TABLE example_stray (stray_id TEXT PRIMARY KEY)'),
     env.DB.prepare('CREATE TABLE "bystander-odd" (odd_id TEXT PRIMARY KEY)'),
     env.DB.prepare('CREATE TABLE bystander_seen (thing_id TEXT PRIMARY KEY)'),
+    // A fault a test arranges: while a thing is listed, D1 saves no failed attempt at delivering it.
+    env.DB.prepare('CREATE TABLE test_refused_failed_attempt (thing_id TEXT PRIMARY KEY)'),
+    env.DB.prepare(
+      `CREATE TRIGGER test_refuse_failed_attempt
+         BEFORE UPDATE ON platform_outbox_delivery
+         WHEN NEW.last_error_code IS NOT NULL
+          AND EXISTS (SELECT 1 FROM platform_outbox_event e
+                        JOIN test_refused_failed_attempt r ON r.thing_id = e.aggregate_id
+                       WHERE e.event_id = NEW.event_id)
+       BEGIN SELECT RAISE(ABORT, 'D1 is unavailable'); END`,
+    ),
   ]);
   await seedAccount(env.DB, {
     userId: '0b9f6a2e-0000-4000-8000-0000000000f1',
@@ -725,6 +759,137 @@ describe('failed deliveries are reviewable (BEH-012)', () => {
     const response = await get('/api/deliveries');
     expect(response.status).toBe(403);
     expect(((await response.json()) as { error: { code: string } }).error.code).toBe('FORBIDDEN');
+  });
+});
+
+describe('a failed attempt that cannot be recorded stays with its delivery (BEH-012)', () => {
+  /** Where the example Module's deliveries of the events of that time stand, as the review lists them. */
+  const outcomes = async (occurredAt: string) =>
+    (await reviewList(occurredAt)).map(({ state, attempts, lastErrorCode }) => ({
+      state,
+      attempts,
+      lastErrorCode,
+    }));
+  /** The one entry the Operational Log is given for the example Module's delivery of the event. */
+  const notRecorded = (eventId: string | undefined) => [
+    [
+      {
+        level: 'error',
+        code: 'DELIVERY_ATTEMPT_NOT_RECORDED',
+        message: `${eventId} to example`,
+        correlationId: 'correlation-0084',
+      },
+    ],
+  ];
+
+  it('still attempts the deliveries after it in the same run', async () => {
+    const occurredAt = '2027-10-01T08:00:00.000Z';
+    const t0 = Date.parse(occurredAt);
+    await post('/api/modules/publisher/things', { thingId: 'F-6' }, { now: () => t0 });
+    await post('/api/modules/publisher/things', { thingId: 'T-6' }, { now: () => t0 + 1_000 });
+    await post('/api/modules/publisher/things', { thingId: 'T-7' }, { now: () => t0 + 2_000 });
+
+    const logged = await runWithFailedAttemptsRefused('F-6', { now: () => t0 + 2_000 });
+
+    // The first of the three did fail, and its failure was not saved: the review lists nothing.
+    expect(logged).toHaveLength(1);
+    expect(await outcomes(occurredAt)).toEqual([]);
+    const delivered = await notes();
+    expect(delivered).not.toContain('recorded F-6');
+    expect(delivered).toEqual(expect.arrayContaining(['recorded T-6', 'recorded T-7']));
+  });
+
+  it('names the event and its subscriber in the Operational Log, and nothing of the payload', async () => {
+    const occurredAt = '2027-10-02T08:00:00.000Z';
+    const t0 = Date.parse(occurredAt);
+    await post('/api/modules/publisher/things', { thingId: 'F-7' }, { now: () => t0 });
+
+    const logged = await runWithFailedAttemptsRefused('F-7', {
+      now: () => t0,
+      newId: () => 'correlation-0084',
+    });
+
+    // The review lists it, and so tells its event ID, once a later attempt is recorded.
+    await runScheduler({ now: () => t0 });
+    const [recorded] = await reviewList(occurredAt);
+    expect(logged).toEqual(notRecorded(recorded?.eventId));
+  });
+
+  // Characterization: once its failure no longer ends the run, the delivery is due as it was.
+  it('leaves the delivery as last recorded, and a later run attempts it again', async () => {
+    const occurredAt = '2027-10-03T08:00:00.000Z';
+    const t0 = Date.parse(occurredAt);
+    await post('/api/modules/publisher/things', { thingId: 'F-8' }, { now: () => t0 });
+
+    await runWithFailedAttemptsRefused('F-8', { now: () => t0 });
+
+    // Still pending, with no attempt counted: the review has nothing of it to list.
+    expect(await outcomes(occurredAt)).toEqual([]);
+
+    await runScheduler({ now: () => t0 });
+
+    expect(await outcomes(occurredAt)).toEqual([
+      { state: 'retrying', attempts: 1, lastErrorCode: 'EXAMPLE_UNAVAILABLE' },
+    ]);
+  });
+
+  // Characterization: the count is only ever what a recorded attempt set it to.
+  it('invents no attempt for a delivery that had one counted already', async () => {
+    const occurredAt = '2027-10-05T08:00:00.000Z';
+    const t0 = Date.parse(occurredAt);
+    const aMinuteLater = () => t0 + 60_000;
+    await post('/api/modules/publisher/things', { thingId: 'F-9' }, { now: () => t0 });
+    await runScheduler({ now: () => t0 });
+    const afterOne = [{ state: 'retrying', attempts: 1, lastErrorCode: 'EXAMPLE_UNAVAILABLE' }];
+    expect(await outcomes(occurredAt)).toEqual(afterOne);
+
+    const logged = await runWithFailedAttemptsRefused('F-9', { now: aMinuteLater });
+
+    expect(logged).toHaveLength(1);
+    expect(await outcomes(occurredAt)).toEqual(afterOne);
+
+    await runScheduler({ now: aMinuteLater });
+
+    expect(await outcomes(occurredAt)).toEqual([
+      { state: 'retrying', attempts: 2, lastErrorCode: 'EXAMPLE_UNAVAILABLE' },
+    ]);
+  });
+
+  // Characterization: giving up on a delivery is recorded by the same step as any failed attempt.
+  it('does the same for a delivery whose subscriber no longer subscribes', async () => {
+    const [first, second] = ['2027-10-04T08:00:00.000Z', '2027-10-04T08:00:01.000Z'];
+    const now = () => Date.parse(second);
+    await post(
+      '/api/modules/publisher/things',
+      { thingId: 'S-2' },
+      { now: () => Date.parse(first) },
+    );
+    await post('/api/modules/publisher/things', { thingId: 'S-3' }, { now });
+    const exampleHeld = recordedStatuses(MODULES_UNDER_TEST, [
+      ['publisher', 'activated'],
+      ['example', 'suspended'],
+      ['bystander', 'activated'],
+    ]);
+    await runScheduler({ now, moduleStatuses: exampleHeld });
+    const unsubscribed = {
+      now,
+      modules: [...MODULES, publisher, { ...subscriber, eventSubscriptions: [] }, bystander],
+    };
+    const gaveUp = [{ state: 'failed', attempts: 1, lastErrorCode: 'NO_SUBSCRIPTION' }];
+
+    const logged = await runWithFailedAttemptsRefused('S-2', {
+      ...unsubscribed,
+      newId: () => 'correlation-0084',
+    });
+
+    expect(await outcomes(first)).toEqual([]);
+    expect(await outcomes(second)).toEqual(gaveUp);
+
+    await runScheduler(unsubscribed);
+
+    expect(await outcomes(first)).toEqual(gaveUp);
+    const [recorded] = await reviewList(first);
+    expect(logged).toEqual(notRecorded(recorded?.eventId));
   });
 });
 
