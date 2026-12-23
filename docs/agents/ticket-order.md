@@ -31,14 +31,14 @@ gh issue view <n> --repo 9GotStory/care-map --json blockedBy \
 
 A ticket's **wave** is 0 when it has no open blocker, and otherwise one more than its highest-wave blocker. Tickets in one wave do not block each other.
 
-## Snapshot (2026-12-23, recomputed live after `#294` closed)
+## Snapshot (2026-12-23, recomputed live after `#118` closed)
 
 Live query against `9GotStory/care-map`: `228` open issues in total.
 - `4` open Specs (`#1`–`#4`).
 - `23` V1 feature tickets under Specs `#1`–`#4`. `#46` closed.
-- `24` `ready-for-agent` fix-up tickets. `#295` and `#297` joined in triage on 2026-12-22, and `#118` on 2026-12-23. `#290`, `#76`, `#75` and `#294` closed.
-- `177` `needs-triage` issues:
-  - `#117`–`#137` (18 open), follow-ups from the delivery of `#26`; `#118` is now `ready-for-agent`;
+- `23` `ready-for-agent` fix-up tickets. `#295` and `#297` joined in triage on 2026-12-22. `#290`, `#76`, `#75`, `#294` and `#118` closed.
+- `178` `needs-triage` issues:
+  - `#117`–`#137` (18 open), follow-ups from the delivery of `#26`; `#118` was delivered (9GotStory/care-map-platform#149);
   - `#139`–`#150` (11 open), follow-ups from the delivery of `#17`; `#138` was delivered with `#55`, and `#141` with `#22`;
   - `#151`–`#165` (14 open), follow-ups from the delivery of `#53`; `#161` was delivered with `#20`;
   - `#166`–`#175`, follow-ups from the delivery of `#15`;
@@ -76,7 +76,8 @@ Live query against `9GotStory/care-map`: `228` open issues in total.
   - `#298` and `#299`, follow-ups from the delivery of `#290`;
   - `#300`–`#307`, follow-ups from the delivery of `#76`;
   - `#308`–`#310`, follow-ups from the delivery of `#75`;
-  - `#311`, a follow-up from the delivery of `#294`.
+  - `#311`, a follow-up from the delivery of `#294`;
+  - `#312`, a follow-up from the delivery of `#118`.
 
 ### Governance Track (`Spec #91`): closed
 
@@ -105,7 +106,7 @@ Live query against `9GotStory/care-map`: `228` open issues in total.
   - `#41` (PM2.5): closed, so the PM2.5 track is open.
   - `#53` (Work Queues): closed, so the Work Queues track is open.
 - **Next recommended tickets:**
-  - **Primary worktree:** `#38` (Flood follows the registry lifecycle; fan-out 0), once `#278` is decided. The one critical path starts with `#61`, which still waits for the Product Owner (below), and the other fan-out-1 tickets wait too: `#13` for the synthetic identifier namespace of OI-36, `#39` for `#201`. `#78` and `#227` are delivered (9GotStory/care-map-platform#129), so a handler is given its own Module's tables alone, and `#38` writes the first real ones, the one for `data-disposition` among them. A Data Disposition (`#25`) cannot finish while Flood and PM2.5 hold data without a handler of their own. `#278` (whether a handler's port stays SQL over its own tables, ADR-0012) decides how those handlers are written, so it is triaged first. `#81` is delivered (9GotStory/care-map-platform#130), so an event is taken only as its Module declared it, and whatever `#38` raises is declared with its payload schema in the Flood manifest. `#77` is delivered (9GotStory/care-map-platform#132): one System Administrator grants alone, and the last one is kept. `#101` is delivered (9GotStory/care-map-platform#134): a grant is followed to the Person paths it opens and a Permission taken away is refused on the next request, so BEH-004 and BEH-005 are `Enforced`. `#105` is delivered (9GotStory/care-map-platform#136): the registry declares the Person data it stores as `registry-draft-4`, and a Module is no longer sent the Lifecycle Command its own event caused, so the registry does not wait on itself. `#76` is delivered (9GotStory/care-map-platform#142): a Module `Activated` under another Processing Declaration version than the one it declares is `Awaiting Re-approval`, and does no normal work until an approver approves that version. `#75` is delivered (9GotStory/care-map-platform#144): becoming `Activated` cites one reference for each of the Purpose and Legal Basis Review, the security review and the migration verification, a suspension or a Retirement cites a reason alone, and BEH-072 is `Enforced`. No safety or real-data gap is left in the fix-up queue. `#294` is delivered (9GotStory/care-map-platform#147): on the Modules screen a Processing Declaration and the status history read at `DESIGN.md`'s sizes, a label stands on its own value on a phone, a long reference or name wraps inside the card, and the declaration's heading is announced once. While `#278` waits, what is left of `#118` fits in between (rule 4): `pnpm verify` refusing the bare `text-secondary` class, a small fix on the screen that `#75` and `#294` just changed. `#293` was triaged and split on 2026-12-22, so nothing waits on it. `#290` is delivered (9GotStory/care-map-platform#140): `pnpm verify` fails when the local account fixture activates a Module under a version its manifest does not declare. `#298` (the check uses the production comparison, which `#76` built) can now be triaged and settled. `#297` (the order of the Module card) is startable since `#75` closed; it needs the PO Design Approval Gate.
+  - **Primary worktree:** `#38` (Flood follows the registry lifecycle; fan-out 0), once `#278` is decided. The one critical path starts with `#61`, which still waits for the Product Owner (below), and the other fan-out-1 tickets wait too: `#13` for the synthetic identifier namespace of OI-36, `#39` for `#201`. `#78` and `#227` are delivered (9GotStory/care-map-platform#129), so a handler is given its own Module's tables alone, and `#38` writes the first real ones, the one for `data-disposition` among them. A Data Disposition (`#25`) cannot finish while Flood and PM2.5 hold data without a handler of their own. `#278` (whether a handler's port stays SQL over its own tables, ADR-0012) decides how those handlers are written, so it is triaged first. `#81` is delivered (9GotStory/care-map-platform#130), so an event is taken only as its Module declared it, and whatever `#38` raises is declared with its payload schema in the Flood manifest. `#77` is delivered (9GotStory/care-map-platform#132): one System Administrator grants alone, and the last one is kept. `#101` is delivered (9GotStory/care-map-platform#134): a grant is followed to the Person paths it opens and a Permission taken away is refused on the next request, so BEH-004 and BEH-005 are `Enforced`. `#105` is delivered (9GotStory/care-map-platform#136): the registry declares the Person data it stores as `registry-draft-4`, and a Module is no longer sent the Lifecycle Command its own event caused, so the registry does not wait on itself. `#76` is delivered (9GotStory/care-map-platform#142): a Module `Activated` under another Processing Declaration version than the one it declares is `Awaiting Re-approval`, and does no normal work until an approver approves that version. `#75` is delivered (9GotStory/care-map-platform#144): becoming `Activated` cites one reference for each of the Purpose and Legal Basis Review, the security review and the migration verification, a suspension or a Retirement cites a reason alone, and BEH-072 is `Enforced`. No safety or real-data gap is left in the fix-up queue. `#294` is delivered (9GotStory/care-map-platform#147): on the Modules screen a Processing Declaration and the status history read at `DESIGN.md`'s sizes, a label stands on its own value on a phone, a long reference or name wraps inside the card, and the declaration's heading is announced once. `#118` is delivered (9GotStory/care-map-platform#149): `pnpm verify` refuses `DESIGN.md`'s Secondary size written in a form Tailwind reads as a colour (DEC-027, `Enforced`). While `#278` waits, a fix-up that needs no decision and no design gate fits in between (rule 4): the two outbox bugs, `#84` (a failed write of a failed attempt ends the dispatcher run) and `#83` (two reviewers retrying one failed delivery are both audited as granted), are Worker-only. `#72` (page headlines sized for a phone) is checked against the code before it is started: the district overview's headline measured 20px at 390 wide during the delivery of `#118`. `#293` was triaged and split on 2026-12-22, so nothing waits on it. `#290` is delivered (9GotStory/care-map-platform#140): `pnpm verify` fails when the local account fixture activates a Module under a version its manifest does not declare. `#298` (the check uses the production comparison, which `#76` built) can now be triaged and settled. `#297` (the order of the Module card) is startable since `#75` closed; it needs the PO Design Approval Gate.
   - **Optional second worktree:** `#48` (adjust an episode's area; fan-out 0). It builds on the episode page and list that `#43`, `#45` and `#46` delivered. Its screens need the PO Design Approval Gate.
   - **Then:** `#61` (Person Merge; fan-out 1) once the Product Owner has decided, and `#52` (PM2.5 follows the registry lifecycle) after `#38`, so that its handlers follow the shape the first ones take. `#36` (Handoff Export) and `#37` (closing an event) are startable, with fan-out 0.
   - **Before `#51`:** `#262` (putting a mistaken Protection Action right) needs the Product Owner's decision, because the review fixes the totals at close.
@@ -113,7 +114,7 @@ Live query against `9GotStory/care-map`: `228` open issues in total.
   - **Before `#61`:** `#223` and `#224` need the Product Owner's decision: what the comparison shows, and which device entries and memberships a merged Person shows.
   - **Before `#39`:** `#201` (ordinary Flood enrollment) needs triage, because only an Emergency Enrollment (`#34`) enrolls a Person in Flood yet.
   - **Before `#35`** (Emergency Access, startable since `#115` closed; fan-out 0): `#266` needs the Product Owner's decision: who becomes responsible for a Person registered under a grant. `#265` (the glossary term and its Thai name) is best settled before its screens, which need the PO Design Approval Gate. The longest a grant may last stays a setting until OI-15.
-  - **Triage:** `#117`–`#311` wait in `needs-triage`. Several are Product Owner questions:
+  - **Triage:** `#117`–`#312` wait in `needs-triage`. Several are Product Owner questions:
     - from earlier deliveries: `#119`, `#123`, `#129`, `#131`, `#136`, `#158` and `#159`;
     - from `#15`: `#166` (how an Assessment Unknown is recorded), `#169` (two ADL events), `#170` (a membership undone by an error mark) and `#172` (the Public Contract change);
     - from `#16`: `#177` (a description for "อุปกรณ์อื่น"), `#183` (the contact number format) and `#185` (how "no phone" is recorded);
@@ -149,7 +150,7 @@ Live query against `9GotStory/care-map`: `228` open issues in total.
 
     From `#34`: `#242` (a registry change saved between a Module's check and its write, BEH-064) is a gap to weigh before real data, and `#243` (a check on client imports between Modules) is a harness rule.
 
-    From `#31`: `#244` (the priority in force at each status record) is best settled before `#37`. `#247` (an override's time and reason for everyone on the list) and `#252` (where a Person moved after an override) are screen gaps; `#250` (the criteria's levels and a readable name), `#251` (sort headings that sort one way) and `#246` (one registry read per list read) tidy the Flood Event list; `#245` (one vocabulary for versioned criteria) is a refactor. `#254` repeated `#118` (`text-secondary` as a font size on the module activation page) and was closed as its duplicate on 2026-12-23; `#118` is `ready-for-agent`.
+    From `#31`: `#244` (the priority in force at each status record) is best settled before `#37`. `#247` (an override's time and reason for everyone on the list) and `#252` (where a Person moved after an override) are screen gaps; `#250` (the criteria's levels and a readable name), `#251` (sort headings that sort one way) and `#246` (one registry read per list read) tidy the Flood Event list; `#245` (one vocabulary for versioned criteria) is a refactor. `#254` repeated `#118` (`text-secondary` as a font size on the module activation page) and was closed as its duplicate on 2026-12-23; `#118` is delivered (9GotStory/care-map-platform#149).
 
     From `#32`: `#276` (focus and timing checks that fail by chance on a busy machine) is small, and worth doing early with `#267`: it can stop any PR. `#272` (shared Flood test setup and a batched read loop) and `#275` (repeated client shapes, some of them settled with `#46`) are tidying.
 
@@ -171,17 +172,18 @@ Live query against `9GotStory/care-map`: `228` open issues in total.
 
     From `#294`: `#311` (small items left on the declaration block and the history of the Modules screen) holds the eleven findings of the design critique that were not fixed there, a note on the tests, and two open questions. Three of its items (the history's heading, the history's order, a fold for older entries) touch what `#297` redesigns and are best taken there or after it; one (a Module's name no stronger than the headings under it) needs a step in `DESIGN.md`, which is the Product Owner's to add. The rest are small screen changes that fit with `#306` and `#309`.
 
+    From `#118`: `#312` (the Secondary type size) holds the sixteen findings of the design critique, none of them in a file `#118` changed. The widest is that `text-sm` stands in for Secondary in about 40 client files with another line height, which DEC-027 does not see and DEC-024 (`Planned`) would; with it, the size tokens are px while the rest of the type is rem. Two are the Product Owner's, because they change `DESIGN.md`: the open-event strip's size on a phone (with `#119`) and one specification for a count label. Its items on the saved message fit with `#306`, `#309` and `#311`, and its items on the district overview with `#121` and `#155`.
+
     From `#290`: `#298` (the fixture check keeps its own reading of the approved version and its own `Awaiting Re-approval` comparison) can be settled now that `#76` built the production one (`standingOf`). `#299` (the check reads only the first of the three files `pnpm db:seed:local` applies) is small.
 
     `#140` (subdistrict boundary data size) must be settled before real boundary data is loaded. `#167` (ADL writes racing) and `#186` (personal data left on screen after a refused re-read) are gaps to weigh before real data, as is `#210` (offline saves sent later, unseen). `#187` (an outcome for each averaging period) is best settled before `#42`.
 
-### Standalone Fix-Up Queue (`ready-for-agent`, rule 4; 24 open)
+### Standalone Fix-Up Queue (`ready-for-agent`, rule 4; 23 open)
 
 - **Safety and real-data gaps:** these may overtake the critical path (rule 4).
   - None open. `#75` (ADR-0040) is delivered (9GotStory/care-map-platform#144), after `#76` (9GotStory/care-map-platform#142): the registry, Flood and PM2.5 are each served only where the version they declare is approved (`registry-draft-4`, `flood-draft-3`, `pm25-draft-6`), and each approval names its three reviews. `#290` is delivered (9GotStory/care-map-platform#140), so `pnpm verify` holds the local fixture to those versions.
 - **Modules screen, from `#105`:**
   - `#297`: the card leads from the declaration to the decision. Startable since `#75` closed; it needs the PO Design Approval Gate.
-  - `#118`: `pnpm verify` refuses the bare `text-secondary` class in client code. From `#26`. `#294`, which it fitted with, is delivered (9GotStory/care-map-platform#147). Its other half, the saved message at 14px and `ok-ink`, was delivered with `#75`, where the message had turned near-white in the browser.
 - **Startable since `#77` closed:**
   - `#90` (account screens, including `#87` and `#88`): best taken with `#287` and `#288` once they are triaged.
 - **Registry, from `#12`:**
@@ -206,4 +208,4 @@ Live query against `9GotStory/care-map`: `228` open issues in total.
 - **Closed in triage on 2026-12-22:**
   - `#293`, split into `#294`, `#295`, `#296` and `#297`; three of its findings were already covered by `#72`, `#75` and `#134`.
 - **Closed in triage on 2026-12-23:**
-  - as a duplicate: `#254` (into `#118`).
+  - as a duplicate: `#254` (into `#118`, since delivered).
