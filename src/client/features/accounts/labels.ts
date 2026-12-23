@@ -5,7 +5,7 @@ import type {
   RoleAssignment,
 } from '@shared/schemas/access';
 import { PENDING_SIGN_IN_DAYS } from '@shared/schemas/accounts';
-import type { RefusalReasons } from '@/lib/failure-code';
+import { failureCode, type RefusalReasons } from '@/lib/failure-code';
 
 export const ROLE_LABEL: Record<Role, string> = {
   service_unit_staff: 'เจ้าหน้าที่หน่วยบริการ',
@@ -39,6 +39,7 @@ export const PERMISSION_SET_HINT: Record<PermissionSet, string> = {
 
 export const STATUS_LABEL = { approved: 'ใช้งานได้', suspended: 'ระงับ' } as const;
 
+/** A role as it was recorded, its unit by its ID. */
 export function roleText(assignment: RoleAssignment): string {
   return assignment.role === 'service_unit_staff'
     ? `${ROLE_LABEL.service_unit_staff} (${assignment.serviceUnitId})`
@@ -60,6 +61,10 @@ export function lastSignInText(value: string | null): string {
   return value === null ? 'ยังไม่เคยเข้าสู่ระบบ' : timeText(value);
 }
 
+/** Why no Service Unit Staff role can be given: there is nothing to check its unit against (#97). */
+export const REGISTRY_NOT_ACTIVATED =
+  'ทะเบียนไม่ได้เปิดใช้อยู่ จึงบันทึกบทบาทเจ้าหน้าที่หน่วยบริการไม่ได้ ต้องเปิดใช้ทะเบียนที่หน้าการเปิดใช้โมดูลก่อน';
+
 /** Why the server refused an account change, by its code. */
 export const ACCOUNT_REFUSAL: RefusalReasons = {
   REFERENCE_NOT_FOUND: `ไม่พบการเข้าสู่ระบบที่มีรหัสอ้างอิงนี้ในช่วง ${PENDING_SIGN_IN_DAYS} วัน ให้เจ้าของบัญชีเข้าสู่ระบบอีกครั้งแล้วแจ้งรหัสที่เห็น`,
@@ -68,12 +73,21 @@ export const ACCOUNT_REFUSAL: RefusalReasons = {
   EMAIL_MISMATCH: 'อีเมลไม่ตรงกับการเข้าสู่ระบบของรหัสอ้างอิงนี้',
   EMAIL_NOT_AVAILABLE: 'การเข้าสู่ระบบนี้ไม่มีอีเมลให้ตรวจทาน จึงผูกบัญชีไม่ได้',
   INVALID_ACCESS: 'ชุดสิทธิ์ที่เลือกใช้กับบทบาทนี้ไม่ได้',
+  UNKNOWN_SERVICE_UNIT: 'ไม่พบหน่วยบริการที่เลือกในทะเบียน เลือกหน่วยจากรายการอีกครั้ง',
+  REGISTRY_NOT_ACTIVATED,
   LAST_SYSTEM_ADMINISTRATOR:
     'ต้องมีผู้ดูแลระบบที่ใช้งานได้อย่างน้อยหนึ่งบัญชี ให้ตั้งผู้ดูแลระบบอีกคนก่อน แล้วจึงถอนบทบาทหรือระงับบัญชีนี้',
   VALIDATION_ERROR: 'ข้อมูลไม่ครบหรือไม่ถูกต้อง',
   FORBIDDEN: 'บัญชีนี้ไม่มีสิทธิ์จัดการบัญชีผู้ใช้',
   NOT_FOUND: 'ไม่พบบัญชีนี้',
 };
+
+/** Refusals no edit to the form answers: the remedy is somewhere else, and their reason names it. */
+const REMEDY_ELSEWHERE = ['LAST_SYSTEM_ADMINISTRATOR', 'REGISTRY_NOT_ACTIVATED'];
+
+/** SaveFailure's `whenNotSaved` for a refused change: nothing to correct here, or its own words. */
+export const correctionHint = (error: unknown): null | undefined =>
+  REMEDY_ELSEWHERE.includes(failureCode(error) ?? '') ? null : undefined;
 
 /** An account read that was refused: says why, then what was not shown. Saves use SaveFailure. */
 export function failureText(code: string | undefined, outcome: string): string {

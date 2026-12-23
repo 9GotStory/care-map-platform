@@ -16,21 +16,21 @@ import { sessionQueryOptions } from '@/features/session/queries';
 import { accessFrom, draftFrom } from './access-draft';
 import { AccessFields } from './access-fields';
 import {
+  correctionHint,
   failureText,
   lastSignInText,
   PERMISSION_SET_LABEL,
   ACCOUNT_REFUSAL,
-  roleText,
   STATUS_LABEL,
 } from './labels';
 import {
-  AccountRequestError,
   accountQueryOptions,
   changeAccess,
   changeStatus,
   linkIdentity,
   type AccountDetail,
 } from './queries';
+import { RoleText } from './shown-role';
 
 const SAVED = 'บันทึกแล้ว มีผลตั้งแต่คำขอถัดไปของผู้ใช้';
 
@@ -68,7 +68,13 @@ function AccountView({ account }: { account: AccountDetail }) {
           {STATUS_LABEL[account.status]}
         </dd>
         <dt className="text-sm text-mute">บทบาท</dt>
-        <dd>{account.roles.map(roleText).join(', ')}</dd>
+        <dd>
+          {account.roles.map((assignment) => (
+            <span key={assignment.role} className="block">
+              <RoleText assignment={assignment} />
+            </span>
+          ))}
+        </dd>
         <dt className="text-sm text-mute">ชุดสิทธิ์</dt>
         <dd>
           {account.permissionSets.length === 0
@@ -126,9 +132,6 @@ function useAccountChange<T, R>(userId: string, change: (input: T) => Promise<R>
   });
 }
 
-const isLastSystemAdministrator = (error: unknown) =>
-  error instanceof AccountRequestError && error.code === 'LAST_SYSTEM_ADMINISTRATOR';
-
 function ChangeSection({
   title,
   onSubmit,
@@ -151,8 +154,7 @@ function ChangeSection({
           <SaveFailure
             failure={error}
             reasons={ACCOUNT_REFUSAL}
-            // No edit to this form answers it: the remedy is another account.
-            whenNotSaved={isLastSystemAdministrator(error) ? null : undefined}
+            whenNotSaved={correctionHint(error)}
           />
         )}
         {done && (
@@ -193,7 +195,7 @@ function AccessSection({ account }: { account: AccountDetail }) {
         save.mutate({ ...accessFrom(draft), reason: reasonOf(event.currentTarget) });
       }}
     >
-      <AccessFields value={draft} onChange={setDraft} />
+      <AccessFields held={account.roles} value={draft} onChange={setDraft} />
       <ReasonField />
       <SaveButton
         label="บันทึกบทบาทและชุดสิทธิ์"

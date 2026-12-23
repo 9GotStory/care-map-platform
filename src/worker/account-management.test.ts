@@ -242,7 +242,7 @@ describe('account management by the System Administrator', () => {
   it('lists accounts with roles, status and last sign-in, and nothing about any Person', async () => {
     const person = 'test|newcomer-9';
     const userId = await createAccount(person, {
-      roles: [{ role: 'service_unit_staff', serviceUnitId: 'SU-SYN-01' }],
+      roles: [{ role: 'district_health_office_staff' }],
       permissionSets: ['identifier_reveal'],
     });
     await call(person, 'GET', '/api/me', undefined, {
@@ -257,7 +257,7 @@ describe('account management by the System Administrator', () => {
       userId,
       displayName: 'ผู้ใช้ใหม่ ทดสอบ',
       status: 'approved',
-      roles: [{ role: 'service_unit_staff', serviceUnitId: 'SU-SYN-01' }],
+      roles: [{ role: 'district_health_office_staff' }],
       permissionSets: ['identifier_reveal'],
       lastSignInAt: '2026-12-01T01:00:00.000Z',
     });

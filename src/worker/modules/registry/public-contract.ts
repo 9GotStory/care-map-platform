@@ -347,6 +347,11 @@ export interface RegistryContract {
   /** Service Unit names, to say which unit recorded something (#29): master data, as above. */
   serviceUnitNames(context: AuthorizationContext): Promise<ServiceUnitName[]>;
   /**
+   * Service Unit exists (#97): whether master data holds this ID, as above. A Service Unit is
+   * never deleted, so one that exists always will.
+   */
+  serviceUnitExists(context: AuthorizationContext, serviceUnitId: string): Promise<boolean>;
+  /**
    * Person exists and is in an allowed state: the state of each Person in scope,
    * at most CONTRACT_LIMIT in one call. A Person outside the scope is left out,
    * as one who never existed is.

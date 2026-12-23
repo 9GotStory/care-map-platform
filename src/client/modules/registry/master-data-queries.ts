@@ -6,6 +6,7 @@ import type {
   AddVillage,
   ServiceUnitDetails,
 } from '@shared/schemas/master-data';
+import { accountsQueryOptions } from '@/features/accounts/queries';
 import { masterDataClient, okBody } from '@/lib/api';
 
 export type MasterData = InferResponseType<(typeof masterDataClient)['index']['$get'], 200>;
@@ -68,11 +69,18 @@ export async function setServiceArea(serviceUnitId: string, villageCodes: string
   );
 }
 
-/** A change to master data; once saved, master data is read again so the screen shows it. */
+/**
+ * A change to master data; once saved, master data is read again so the screen shows it, and so
+ * are the accounts when next opened, whose roles name its Service Units (#97).
+ */
 export function useMasterDataChange<T>(change: (input: T) => Promise<unknown>) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: change,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: masterDataQueryOptions.queryKey }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: masterDataQueryOptions.queryKey }),
+        queryClient.invalidateQueries({ queryKey: accountsQueryOptions.queryKey }),
+      ]),
   });
 }

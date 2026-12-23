@@ -1,8 +1,9 @@
 import { useId } from 'react';
-import { controlClass } from '@/components/shell/form-controls';
 import { PERMISSION_SETS, ROLES } from '@shared/schemas/access';
 import { PERMISSION_SET_HINT, PERMISSION_SET_LABEL, ROLE_LABEL } from './labels';
 import type { AccessDraft } from './access-draft';
+import type { ShownRole } from './queries';
+import { ServiceUnitField } from './service-unit-field';
 
 function toggle<T>(list: T[], item: T, on: boolean): T[] {
   return on ? [...list, item] : list.filter((value) => value !== item);
@@ -10,9 +11,12 @@ function toggle<T>(list: T[], item: T, on: boolean): T[] {
 
 /** Roles and permission sets come from fixed lists; there is no role editor. */
 export function AccessFields({
+  held,
   value,
   onChange,
 }: {
+  /** The roles the account holds as it was read; none for a new account. */
+  held?: readonly ShownRole[];
   value: AccessDraft;
   onChange: (next: AccessDraft) => void;
 }) {
@@ -35,15 +39,11 @@ export function AccessFields({
               {ROLE_LABEL[role]}
             </label>
             {role === 'service_unit_staff' && value.roles.includes(role) && (
-              <label className="ml-8 flex flex-col gap-1 text-sm text-mute">
-                รหัสหน่วยบริการ
-                <input
-                  required
-                  className={controlClass}
-                  value={value.serviceUnitId}
-                  onChange={(event) => onChange({ ...value, serviceUnitId: event.target.value })}
-                />
-              </label>
+              <ServiceUnitField
+                held={held?.find((assignment) => assignment.role === 'service_unit_staff')}
+                value={value.serviceUnitId}
+                onChange={(serviceUnitId) => onChange({ ...value, serviceUnitId })}
+              />
             )}
           </div>
         ))}

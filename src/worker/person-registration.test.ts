@@ -141,7 +141,7 @@ beforeAll(async () => {
   for (const [userId, subject, unit] of [
     [UNIT_B_STAFF_ID, 'registration-unit-b', UNIT_B_ID],
     [MOVING_STAFF_ID, 'registration-moving', UNIT_A_ID],
-    // A unit no master data holds: account management does not check it yet (9GotStory/care-map#97).
+    // A unit no master data holds, as a role recorded before that was checked may name (#97).
     [STRAY_STAFF_ID, 'registration-stray', 'SU-T12-NONE'],
   ] as const) {
     await seedAccount(env.DB, {

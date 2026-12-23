@@ -25,6 +25,7 @@ import {
   textareaClass,
 } from '@/components/shell/form-controls';
 import { timeText } from '@/features/accounts/labels';
+import { accountsQueryOptions } from '@/features/accounts/queries';
 import { MODULE_REFUSAL, MODULE_STATUS_LABEL, REVIEW_KIND_LABEL } from './labels';
 import { changeModuleStatus, modulesQueryOptions, type ModuleView } from './queries';
 
@@ -588,7 +589,11 @@ function StatusChangeForm({
       changeModuleStatus(module.moduleId, input),
     onSuccess: async (_result, { saved }) => {
       onSaved(saved);
-      await queryClient.invalidateQueries({ queryKey: modulesQueryOptions.queryKey });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: modulesQueryOptions.queryKey }),
+        // Whether a role's Service Unit can be checked follows the registry's status (#97).
+        queryClient.invalidateQueries({ queryKey: accountsQueryOptions.queryKey }),
+      ]);
     },
   });
   const [problems, setProblems] = useState<Problems>({});

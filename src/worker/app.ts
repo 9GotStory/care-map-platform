@@ -4,6 +4,7 @@ import { Hono } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import { HTTPException } from 'hono/http-exception';
 import { secureHeaders } from 'hono/secure-headers';
+import { registryServiceUnits } from './account-service-units';
 import { accountRoutes } from './platform/accounts/account-routes';
 import { findAccountByIdentity, noteSignIn } from './platform/accounts/account-repository';
 import { rememberPendingSignIn } from './platform/accounts/pending-sign-in';
@@ -310,7 +311,10 @@ export function createApp(overrides: AppDependencies = {}) {
         return c.json({ ...result, page: search.page, pageSize: PAGE_SIZE });
       },
     )
-    .route('/accounts', accountRoutes)
+    .route(
+      '/accounts',
+      accountRoutes(registryServiceUnits(dependencies.modules, dependencies.moduleStatuses)),
+    )
     .route('/module-activation', moduleActivationRoutes(dependencies.modules))
     .route('/deliveries', deliveryReviewRoutes);
 

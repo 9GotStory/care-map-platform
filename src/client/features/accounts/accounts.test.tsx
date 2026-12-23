@@ -20,12 +20,33 @@ const STAFF = {
   userId: STAFF_ID,
   displayName: 'สมศรี ทดสอบ',
   status: 'approved',
-  roles: [{ role: 'service_unit_staff', serviceUnitId: 'SU-SYN-01' }],
+  roles: [
+    {
+      role: 'service_unit_staff',
+      serviceUnitId: 'SU-SYN-01',
+      serviceUnit: { state: 'known', name: 'รพ.สต.สมมติหนึ่ง' },
+    },
+  ],
   permissionSets: ['identifier_reveal'],
   lastSignInAt: '2026-12-01T01:00:00.000Z',
 };
 
-type Route = (body: unknown) => Response;
+/** The same account, its role naming a unit as master data is said to hold it, or not to (#97). */
+const staffNaming = (serviceUnitId: string, state: 'unknown' | 'unchecked') => ({
+  ...STAFF,
+  roles: [{ role: 'service_unit_staff', serviceUnitId, serviceUnit: { state } }],
+});
+
+/** The Service Units the role editor is given. */
+const UNITS = () =>
+  Response.json({
+    serviceUnits: [
+      { serviceUnitId: 'SU-SYN-01', name: 'รพ.สต.สมมติหนึ่ง' },
+      { serviceUnitId: 'SU-SYN-02', name: 'รพ.สต.สมมติสอง' },
+    ],
+  });
+
+type Route = (body: unknown) => Response | Promise<Response>;
 
 /** Serves the API by "METHOD /path"; records each request's body. */
 function serve(routes: Record<string, Route>) {
@@ -71,7 +92,7 @@ describe('account management screens', () => {
 
     const table = await screen.findByRole('table');
     const row = within(table).getByRole('row', { name: /สมศรี ทดสอบ/ });
-    expect(within(row).getByText('เจ้าหน้าที่หน่วยบริการ (SU-SYN-01)')).toBeInTheDocument();
+    expect(within(row).getByText('เจ้าหน้าที่หน่วยบริการ (รพ.สต.สมมติหนึ่ง)')).toBeInTheDocument();
     expect(within(row).getByText('การเปิดดูเลขเต็ม')).toBeInTheDocument();
     expect(within(row).getByText('ใช้งานได้')).toBeInTheDocument();
     for (const link of within(screen.getByRole('main')).getAllByRole('link')) {
@@ -95,6 +116,7 @@ describe('account management screens', () => {
   it('adds an account bound by the sign-in reference and opens it', async () => {
     const calls = serve({
       'GET /api/me': () => Response.json(ADMIN_ME),
+      'GET /api/accounts/service-units': UNITS,
       'POST /api/accounts': () => Response.json({ userId: STAFF_ID }, { status: 201 }),
       [`GET /api/accounts/${STAFF_ID}`]: () =>
         Response.json({ account: { ...STAFF, identities: [] } }),
@@ -105,7 +127,15 @@ describe('account management screens', () => {
     await userEvent.type(screen.getByLabelText('อีเมล (ใช้ตรวจทานเท่านั้น)'), 'somsri@example.test');
     await userEvent.type(screen.getByLabelText('ชื่อที่แสดง'), 'สมศรี ทดสอบ');
     await userEvent.click(screen.getByRole('checkbox', { name: 'เจ้าหน้าที่หน่วยบริการ' }));
-    await userEvent.type(screen.getByLabelText('รหัสหน่วยบริการ'), 'SU-SYN-01');
+    const unit = await screen.findByRole('combobox', { name: 'หน่วยบริการ' });
+    await screen.findByRole('option', { name: 'รพ.สต.สมมติสอง' });
+    expect(
+      within(unit)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['เลือกหน่วย', 'รพ.สต.สมมติหนึ่ง', 'รพ.สต.สมมติสอง']);
+    expect(unit).toBeRequired();
+    await userEvent.selectOptions(unit, 'รพ.สต.สมมติสอง');
     await userEvent.click(screen.getByRole('checkbox', { name: /การเปิดดูเลขเต็ม/ }));
     await userEvent.type(screen.getByLabelText('เหตุผล'), 'เริ่มงานตามคำสั่ง');
     await userEvent.click(screen.getByRole('button', { name: 'เพิ่มบัญชี' }));
@@ -115,7 +145,7 @@ describe('account management screens', () => {
       signInReference: 'K7PQ-3MZA',
       email: 'somsri@example.test',
       displayName: 'สมศรี ทดสอบ',
-      roles: [{ role: 'service_unit_staff', serviceUnitId: 'SU-SYN-01' }],
+      roles: [{ role: 'service_unit_staff', serviceUnitId: 'SU-SYN-02' }],
       permissionSets: ['identifier_reveal'],
       reason: 'เริ่มงานตามคำสั่ง',
     });
@@ -458,5 +488,259 @@ describe('account management screens', () => {
     // The error is shown only once every allowed retry has run, so the count is final here.
     await screen.findByRole('alert');
     expect(reads).toBe(1);
+  });
+
+  it.each([
+    ['unknown', 'ไม่พบหน่วยนี้ในทะเบียน'],
+    ['unchecked', 'ยังตรวจหน่วยนี้กับทะเบียนไม่ได้'],
+  ] as const)(
+    'shows a role whose unit is %s in the data-quality language, in the list and on its page',
+    async (state, said) => {
+      const account = staffNaming('SU-SYN-LOST', state);
+      serve({
+        'GET /api/me': () => Response.json(ADMIN_ME),
+        'GET /api/accounts': () => Response.json({ accounts: [account] }),
+        [`GET /api/accounts/${STAFF_ID}`]: () =>
+          Response.json({ account: { ...account, identities: [] } }),
+      });
+      renderAt('/accounts');
+
+      const row = within(await screen.findByRole('table')).getByRole('row', { name: /สมศรี/ });
+      expect(within(row).getByText('เจ้าหน้าที่หน่วยบริการ (SU-SYN-LOST)')).toBeInTheDocument();
+      expect(within(row).getByText(said)).toHaveClass('text-dq', 'border-dq');
+
+      await userEvent.click(within(row).getByRole('link', { name: 'สมศรี ทดสอบ' }));
+      const held = (await screen.findByText('บทบาท', { selector: 'dt' })).nextElementSibling;
+      expect(held).toHaveTextContent('เจ้าหน้าที่หน่วยบริการ (SU-SYN-LOST)');
+      expect(within(held as HTMLElement).getByText(said)).toHaveClass('text-dq', 'border-dq');
+    },
+  );
+
+  it('asks for a new unit when the one recorded is not in master data, choosing none by itself', async () => {
+    const calls = serve({
+      'GET /api/me': () => Response.json(ADMIN_ME),
+      'GET /api/accounts/service-units': UNITS,
+      [`GET /api/accounts/${STAFF_ID}`]: () =>
+        Response.json({ account: { ...staffNaming('SU-SYN-LOST', 'unknown'), identities: [] } }),
+      [`PUT /api/accounts/${STAFF_ID}/access`]: () => Response.json({ ok: true }),
+    });
+    renderAt(`/accounts/${STAFF_ID}`);
+    const section = (await screen.findByRole('heading', { name: 'บทบาทและชุดสิทธิ์' })).closest(
+      'section',
+    )!;
+    const unit = within(section).getByRole('combobox', { name: 'หน่วยบริการ' });
+    await within(section).findByRole('option', { name: 'รพ.สต.สมมติหนึ่ง' });
+
+    expect(unit).toHaveValue('');
+    expect(unit).toHaveAccessibleDescription(
+      'หน่วยที่บันทึกไว้ (SU-SYN-LOST) ไม่พบในทะเบียน เลือกหน่วยใหม่ก่อนบันทึก',
+    );
+    await userEvent.type(within(section).getByLabelText('เหตุผล'), 'แก้หน่วยที่พิมพ์ผิด');
+    const save = within(section).getByRole('button', { name: 'บันทึกบทบาทและชุดสิทธิ์' });
+    await userEvent.click(save);
+    expect(calls.filter(({ key }) => key.startsWith('PUT'))).toEqual([]);
+
+    await userEvent.selectOptions(unit, 'รพ.สต.สมมติหนึ่ง');
+    expect(unit).not.toHaveAccessibleDescription();
+    await userEvent.click(save);
+    expect(await within(section).findByRole('status')).toHaveTextContent('บันทึกแล้ว');
+    expect(calls.find(({ key }) => key.startsWith('PUT'))?.body).toMatchObject({
+      roles: [{ role: 'service_unit_staff', serviceUnitId: 'SU-SYN-01' }],
+    });
+  });
+
+  it.each([
+    [
+      'the registry is not Activated',
+      null,
+      'ทะเบียนไม่ได้เปิดใช้อยู่ จึงบันทึกบทบาทเจ้าหน้าที่หน่วยบริการไม่ได้ ต้องเปิดใช้ทะเบียนที่หน้าการเปิดใช้โมดูลก่อน',
+    ],
+    ['master data has no unit yet', [], 'ยังไม่มีหน่วยบริการในทะเบียน เพิ่มที่หน้าข้อมูลหลักก่อน'],
+  ])('says why there is no unit to choose when %s', async (_label, serviceUnits, said) => {
+    serve({
+      'GET /api/me': () => Response.json(ADMIN_ME),
+      'GET /api/accounts/service-units': () => Response.json({ serviceUnits }),
+    });
+    renderAt('/accounts/new');
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'เจ้าหน้าที่หน่วยบริการ' }));
+
+    const unit = await screen.findByRole('combobox', { name: 'หน่วยบริการ' });
+    await waitFor(() => expect(unit).toHaveAccessibleDescription(said));
+  });
+
+  it('says that the units could not be read, and reads them again when asked', async () => {
+    let answer = () =>
+      Response.json({ error: { code: 'INTERNAL_SERVER_ERROR', message: 'x' } }, { status: 500 });
+    serve({
+      'GET /api/me': () => Response.json(ADMIN_ME),
+      'GET /api/accounts/service-units': () => answer(),
+    });
+    renderAt('/accounts/new');
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'เจ้าหน้าที่หน่วยบริการ' }));
+
+    const failure = await screen.findByRole('alert');
+    expect(failure).toHaveTextContent('โหลดรายชื่อหน่วยบริการไม่สำเร็จ');
+    expect(failure).toHaveTextContent('จึงยังเลือกหน่วยไม่ได้');
+    answer = UNITS;
+    await userEvent.click(within(failure).getByRole('button', { name: 'ลองใหม่' }));
+    expect(await screen.findByRole('option', { name: 'รพ.สต.สมมติหนึ่ง' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['UNKNOWN_SERVICE_UNIT', 400, 'ไม่พบหน่วยบริการที่เลือกในทะเบียน เลือกหน่วยจากรายการอีกครั้ง'],
+    [
+      'REGISTRY_NOT_ACTIVATED',
+      409,
+      'ทะเบียนไม่ได้เปิดใช้อยู่ จึงบันทึกบทบาทเจ้าหน้าที่หน่วยบริการไม่ได้ ต้องเปิดใช้ทะเบียนที่หน้าการเปิดใช้โมดูลก่อน',
+    ],
+  ])('says in words why a role was refused as %s', async (code, status, said) => {
+    serve({
+      'GET /api/me': () => Response.json(ADMIN_ME),
+      'GET /api/accounts/service-units': UNITS,
+      [`GET /api/accounts/${STAFF_ID}`]: () =>
+        Response.json({ account: { ...STAFF, identities: [] } }),
+      [`PUT /api/accounts/${STAFF_ID}/access`]: () =>
+        Response.json({ error: { code, message: 'x' } }, { status }),
+    });
+    renderAt(`/accounts/${STAFF_ID}`);
+    const section = (await screen.findByRole('heading', { name: 'บทบาทและชุดสิทธิ์' })).closest(
+      'section',
+    )!;
+    await userEvent.type(within(section).getByLabelText('เหตุผล'), 'ย้ายหน่วย');
+    await userEvent.click(within(section).getByRole('button', { name: 'บันทึกบทบาทและชุดสิทธิ์' }));
+
+    const refusal = await within(section).findByRole('group', { name: 'ยังไม่ได้บันทึก' });
+    expect(refusal).toHaveTextContent(said);
+    // Correcting the form answers the first; nothing entered here answers the second.
+    if (code === 'REGISTRY_NOT_ACTIVATED') expect(refusal).not.toHaveTextContent('แก้ไขแล้ว');
+    else expect(refusal).toHaveTextContent('แก้ไขแล้วบันทึกอีกครั้งได้');
+  });
+
+  it('says that the units are on their way until they are read', async () => {
+    let arrive = () => {};
+    const arrived = new Promise<void>((resolve) => (arrive = resolve));
+    serve({
+      'GET /api/me': () => Response.json(ADMIN_ME),
+      'GET /api/accounts/service-units': async () => {
+        await arrived;
+        return UNITS();
+      },
+    });
+    renderAt('/accounts/new');
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'เจ้าหน้าที่หน่วยบริการ' }));
+
+    const unit = screen.getByRole('combobox', { name: 'หน่วยบริการ' });
+    expect(unit).toHaveDisplayValue('กำลังโหลด…');
+    expect(unit).toHaveAttribute('aria-busy', 'true');
+    arrive();
+    await waitFor(() => expect(unit).toHaveDisplayValue('เลือกหน่วย'));
+    expect(unit).toHaveAttribute('aria-busy', 'false');
+  });
+
+  it('keeps no unit chosen that the list just read does not hold, whatever the account said', async () => {
+    const calls = serve({
+      'GET /api/me': () => Response.json(ADMIN_ME),
+      'GET /api/accounts/service-units': UNITS,
+      [`GET /api/accounts/${STAFF_ID}`]: () =>
+        Response.json({ account: { ...staffNaming('SU-SYN-LOST', 'unchecked'), identities: [] } }),
+    });
+    renderAt(`/accounts/${STAFF_ID}`);
+    const section = (await screen.findByRole('heading', { name: 'บทบาทและชุดสิทธิ์' })).closest(
+      'section',
+    )!;
+    await within(section).findByRole('option', { name: 'รพ.สต.สมมติหนึ่ง' });
+
+    const unit = within(section).getByRole('combobox', { name: 'หน่วยบริการ' });
+    expect(unit).toHaveValue('');
+    expect(unit).toHaveAccessibleDescription(
+      'หน่วยที่บันทึกไว้ (SU-SYN-LOST) ไม่พบในทะเบียน เลือกหน่วยใหม่ก่อนบันทึก',
+    );
+    await userEvent.type(within(section).getByLabelText('เหตุผล'), 'แก้ชุดสิทธิ์');
+    await userEvent.click(within(section).getByRole('button', { name: 'บันทึกบทบาทและชุดสิทธิ์' }));
+    expect(calls.filter(({ key }) => key.startsWith('PUT'))).toEqual([]);
+  });
+
+  it('reads the accounts again after a change to master data, which names their units', async () => {
+    let account: object = staffNaming('SU-SYN-03', 'unknown');
+    serve({
+      'GET /api/me': () => Response.json({ ...ADMIN_ME, activatedModules: ['registry'] }),
+      'GET /api/accounts': () => Response.json({ accounts: [account] }),
+      'GET /api/modules/registry/master-data': () =>
+        Response.json({
+          geographicScope: { province: '99', district: '9901' },
+          subdistricts: [],
+          serviceUnits: [],
+        }),
+      'POST /api/modules/registry/master-data/service-units': () => {
+        account = {
+          ...STAFF,
+          roles: [
+            {
+              role: 'service_unit_staff',
+              serviceUnitId: 'SU-SYN-03',
+              serviceUnit: { state: 'known', name: 'รพ.สมมติสาม' },
+            },
+          ],
+        };
+        return Response.json({ serviceUnitId: 'SU-SYN-03' }, { status: 201 });
+      },
+    });
+    renderAt('/accounts');
+    await screen.findByText('ไม่พบหน่วยนี้ในทะเบียน');
+
+    await userEvent.click(screen.getByRole('link', { name: 'ข้อมูลหลัก' }));
+    await userEvent.click(await screen.findByRole('tab', { name: 'หน่วยบริการ' }));
+    const form = screen.getByRole('form', { name: 'เพิ่มหน่วยบริการ' });
+    await userEvent.type(within(form).getByLabelText('รหัสหน่วยบริการ'), 'SU-SYN-03');
+    await userEvent.type(within(form).getByLabelText('ชื่อหน่วยบริการ'), 'รพ.สมมติสาม');
+    await userEvent.selectOptions(within(form).getByLabelText('ประเภท'), 'รพ.');
+    await userEvent.click(within(form).getByRole('button', { name: 'เพิ่มหน่วยบริการ' }));
+    await waitFor(() => expect(within(form).getByLabelText('รหัสหน่วยบริการ')).toHaveValue(''));
+
+    await userEvent.click(screen.getByRole('link', { name: 'บัญชีผู้ใช้' }));
+    expect(await screen.findByText('เจ้าหน้าที่หน่วยบริการ (รพ.สมมติสาม)')).toBeInTheDocument();
+  });
+
+  it('reads the accounts again after a Module changes status, which decides what can be checked', async () => {
+    let status = 'activated';
+    const registry = () => ({
+      moduleId: 'registry',
+      displayName: 'ทะเบียนกลุ่มเปราะบาง',
+      status,
+      processingDeclaration: {
+        version: 'registry-syn-1',
+        purpose: 'ทดสอบ',
+        legalBasis: 'ใช้ข้อมูลสมมติเท่านั้น',
+        requiredData: [],
+        recipients: [],
+        retention: 'ไม่เก็บข้อมูล',
+      },
+      history: [],
+    });
+    serve({
+      'GET /api/me': () =>
+        Response.json({ ...ADMIN_ME, permissionSets: ['module_activation_approver'] }),
+      'GET /api/accounts': () =>
+        Response.json({
+          accounts: [status === 'activated' ? STAFF : staffNaming('SU-SYN-01', 'unchecked')],
+        }),
+      'GET /api/module-activation': () => Response.json({ modules: [registry()] }),
+      'POST /api/module-activation/registry': () => {
+        status = 'suspended';
+        return Response.json({ modules: [registry()] });
+      },
+    });
+    renderAt('/accounts');
+    await screen.findByText('เจ้าหน้าที่หน่วยบริการ (รพ.สต.สมมติหนึ่ง)');
+
+    await userEvent.click(screen.getByRole('link', { name: 'การเปิดใช้โมดูล' }));
+    const region = await screen.findByRole('region', { name: 'ทะเบียนกลุ่มเปราะบาง' });
+    await userEvent.type(within(region).getByLabelText('เหตุผล'), 'ทดสอบการระงับ');
+    await userEvent.click(within(region).getByRole('button', { name: 'ระงับชั่วคราว' }));
+    await within(region).findByRole('button', { name: 'เปิดใช้อีกครั้ง' });
+
+    await userEvent.click(screen.getByRole('link', { name: 'บัญชีผู้ใช้' }));
+    expect(await screen.findByText('ยังตรวจหน่วยนี้กับทะเบียนไม่ได้')).toBeInTheDocument();
   });
 });
