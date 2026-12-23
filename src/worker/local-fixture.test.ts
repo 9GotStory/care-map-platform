@@ -1,0 +1,56 @@
+import { env } from 'cloudflare:workers';
+import { expect, it } from 'vitest';
+import { MODULES } from './modules';
+import { exampleModule } from './test/example-module';
+import {
+  latestStatusChanges,
+  seedLocalAccountFixture,
+  versionDisagreements,
+} from './test/local-fixture';
+
+/**
+ * The local Synthetic Data fixture activates each Module under the version of the
+ * Processing Declaration its manifest declares (#290): a fixture left behind would start
+ * `pnpm dev` with a Module Awaiting Re-approval (ADR-0040). Synthetic Data only.
+ */
+
+it('finds the fixture, seeded into an empty Local D1, in agreement with the registered manifests', async () => {
+  await seedLocalAccountFixture(env.DB);
+  const latest = await latestStatusChanges(env.DB);
+
+  // A fixture that activated nothing would agree with anything.
+  expect(latest).not.toEqual([]);
+  expect(versionDisagreements(latest, MODULES)).toEqual([]);
+});
+
+it('names a Module that is Activated under a version its manifest no longer declares', () => {
+  const moved = {
+    ...exampleModule,
+    processingDeclaration: { ...exampleModule.processingDeclaration, version: 'example-2' },
+  };
+
+  expect(
+    versionDisagreements(
+      [{ moduleId: 'example', toStatus: 'activated', processingDeclarationVersion: 'example-1' }],
+      [moved],
+    ),
+  ).toEqual(['example is Activated under example-1, and its manifest declares example-2']);
+});
+
+it('names a Module ID that has a status history and no registered manifest', () => {
+  expect(
+    versionDisagreements(
+      [{ moduleId: 'ghost', toStatus: 'activated', processingDeclarationVersion: 'ghost-1' }],
+      [exampleModule],
+    ),
+  ).toEqual(['ghost has a status history, and no registered manifest has that Module ID']);
+});
+
+it('leaves out a Module that is not Activated, whatever version it stopped under (ADR-0040)', () => {
+  expect(
+    versionDisagreements(
+      [{ moduleId: 'example', toStatus: 'suspended', processingDeclarationVersion: 'example-0' }],
+      [exampleModule],
+    ),
+  ).toEqual([]);
+});

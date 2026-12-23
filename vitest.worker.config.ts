@@ -6,6 +6,15 @@ import { defineConfig } from 'vitest/config';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const migrationsPath = path.join(__dirname, 'migrations');
 const migrations = await readD1Migrations(migrationsPath);
+// The local Synthetic Data account fixture, split into statements as a migration is (#290).
+const [localAccountFixture] = await readD1Migrations({
+  projectPath: __dirname,
+  migrationsDir: 'scripts/fixtures/synthetic',
+  migrationsPattern: 'scripts/fixtures/synthetic/local-account.sql',
+});
+if (localAccountFixture === undefined) {
+  throw new Error('scripts/fixtures/synthetic/local-account.sql was not found');
+}
 
 /** A synthetic 0.1° square subdistrict boundary from this longitude, on the equator. */
 const syntheticSquare = (west: number) => [
@@ -31,6 +40,7 @@ export default defineConfig({
         // wrangler.jsonc (DEC-025). No `.dev.vars` is needed to run the suite.
         bindings: {
           TEST_MIGRATIONS: migrations,
+          TEST_LOCAL_ACCOUNT_FIXTURE: localAccountFixture,
           APP_ENV: 'local',
           AUTH_MODE: 'test',
           TEST_IDENTITY: 'test|local-developer',
