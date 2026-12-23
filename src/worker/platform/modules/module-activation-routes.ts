@@ -11,6 +11,7 @@ import { requirePermissionSet } from '../http/permission-guard';
 import { checkedBody, refuse } from '../http/refusal';
 import { commitChange, type ExpectedRefusal } from '../transactions';
 import type { BackendModuleManifest } from './manifest';
+import { standingOf, type ModuleStanding } from './module-status';
 import { anythingLeft, leftInModule } from './retirement';
 import {
   recordStatusChangeStatement,
@@ -44,6 +45,21 @@ const STATUS_CHANGED: ExpectedRefusal = {
 };
 
 /** Only the module activation approver sees and changes statuses. */
+/** The standing a Module's status history gives it while it declares this version (ADR-0040). */
+function standingAfter(
+  history: Awaited<ReturnType<typeof statusHistory>>,
+  declaredVersion: string,
+): ModuleStanding {
+  const latest = history.at(-1);
+  return standingOf(
+    latest && {
+      status: latest.toStatus,
+      processingDeclarationVersion: latest.processingDeclarationVersion,
+    },
+    declaredVersion,
+  );
+}
+
 const requireApprover = (action: AuditedAction) =>
   requirePermissionSet(
     'module_activation_approver',
@@ -64,11 +80,18 @@ export function moduleActivationRoutes(modules: readonly BackendModuleManifest[]
       const views = await Promise.all(
         modules.map(async (manifest) => {
           const history = await statusHistory(c.env.DB, manifest.moduleId);
+          const latest = history.at(-1);
+          const standing = standingAfter(history, manifest.processingDeclaration.version);
           return {
             moduleId: manifest.moduleId,
             displayName: manifest.displayName,
             status: statusAfter(history),
             processingDeclaration: manifest.processingDeclaration,
+            // Activated under another version than the one declared above (ADR-0040).
+            awaitingReapproval: standing === 'awaiting_reapproval',
+            /** The version the Module is Activated under: the one last approved. */
+            approvedVersion:
+              latest?.toStatus === 'activated' ? latest.processingDeclarationVersion : null,
             // The sequence only orders the history; the screen reads it in order.
             history: history.map((entry) => ({
               fromStatus: entry.fromStatus,
@@ -117,6 +140,15 @@ export function moduleActivationRoutes(modules: readonly BackendModuleManifest[]
           return refuse(c, ACTION.changeStatus, {
             code: 'TRANSITION_NOT_ALLOWED',
             message: `A Module that is ${from} cannot become ${change.status}`,
+            status: 409,
+            target: moduleId,
+          });
+        }
+        // Activated to Activated only approves a version nobody has approved yet (ADR-0040).
+        if (change.status === 'activated' && standingAfter(history, declared) === 'activated') {
+          return refuse(c, ACTION.changeStatus, {
+            code: 'TRANSITION_NOT_ALLOWED',
+            message: `The Module is already Activated under Processing Declaration version ${declared}`,
             status: 409,
             target: moduleId,
           });

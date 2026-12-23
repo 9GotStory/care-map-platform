@@ -1,8 +1,9 @@
 import { env } from 'cloudflare:workers';
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { ModuleActivationStatus } from '@shared/schemas/modules';
 import { createApp } from './app';
 import { seedAccount } from './test/accounts';
+import { MODULES } from './modules';
+import { recordedStatuses } from './test/modules';
 
 /**
  * The self-hosted boundaries every map is drawn on (#32; ADR-0031, ADR-0032), through the
@@ -14,9 +15,7 @@ const BOUNDARIES = `${BASE}/api/modules/registry/boundaries`;
 const as = (subject: string) => ({ 'X-Test-Identity': `test|${subject}`, 'X-Test-Session': 's1' });
 
 const app = createApp({
-  moduleStatuses: {
-    read: async () => new Map<string, ModuleActivationStatus>([['registry', 'activated']]),
-  },
+  moduleStatuses: recordedStatuses(MODULES, [['registry', 'activated']]),
 });
 const read = (subject: string) => app.request(BOUNDARIES, { headers: as(subject) }, env);
 

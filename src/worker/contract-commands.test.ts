@@ -8,7 +8,7 @@ import { registryModule } from './modules/registry/manifest';
 import { createScheduledHandler } from './scheduled';
 import { moveToServiceUnit, seedAccount } from './test/accounts';
 import { commandingModule, createFoundTable } from './test/commanding-module';
-import { activateModule } from './test/modules';
+import { activateModule, recordedStatuses } from './test/modules';
 import { overtakenBy } from './test/overtaken';
 import {
   mergeAway,
@@ -863,13 +863,10 @@ describe('a command a Module may not give', () => {
     const name = 'นางสมมติ โมดูลไม่เปิด';
     const before = await refusals('module.request', 'MODULE_NOT_ACTIVATED');
     const suspended: AppDependencies = {
-      moduleStatuses: {
-        read: async () =>
-          new Map([
-            ['registry', 'activated'],
-            ['rescue', 'suspended'],
-          ]),
-      },
+      moduleStatuses: recordedStatuses(modules, [
+        ['registry', 'activated'],
+        ['rescue', 'suspended'],
+      ]),
     };
 
     const response = await find(foundPerson(name), { overrides: suspended });

@@ -18,6 +18,7 @@ import {
   recordStatus,
   registeringAnyway,
 } from './test/registry';
+import { withStatuses } from './test/modules';
 
 /**
  * The episode follow-up list (#45; Spec #3 stories 24, 29–36, 38 and 41–43), through the
@@ -87,18 +88,17 @@ function careMap({ declared = DECLARED_CRITERIA, pm25 = 'activated', extra }: Sc
         ),
     };
   };
-  const dependencies: AppDependencies = {
-    modules: [registryModule, createPm25Module(provider, declared)],
-    moduleStatuses: {
-      read: async () =>
-        new Map<string, ModuleActivationStatus>([
-          ['registry', 'activated'],
-          ['pm25', pm25],
-        ]),
+  const dependencies: AppDependencies = withStatuses(
+    {
+      modules: [registryModule, createPm25Module(provider, declared)],
+      now: () => now,
+      ...extra,
     },
-    now: () => now,
-    ...extra,
-  };
+    [
+      ['registry', 'activated'],
+      ['pm25', pm25],
+    ],
+  );
   const get = (path: string, headers: Headers) =>
     createApp(dependencies).request(`${BASE}/api${path}`, { headers }, deployment);
   const send = (path: string, headers: Headers, body: unknown) =>

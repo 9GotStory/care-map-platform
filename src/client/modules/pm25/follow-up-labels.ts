@@ -6,6 +6,7 @@ import type {
   ScreeningAnswer,
 } from '@shared/schemas/pm25-follow-up';
 import type { RefusalReasons, Refusals } from '@/lib/failure-code';
+import { NOT_SERVED } from './pm25-labels';
 
 /** The four states of a follow-up in words (Spec #3 story 34). None of them says anybody is due. */
 export const FOLLOW_UP_WORD: Record<FollowUpState, string> = {
@@ -60,7 +61,7 @@ export const LIST_COLUMNS = {
 /** Refusals of the list that trying again cannot mend. */
 export const LIST_REFUSAL: Refusals = {
   FORBIDDEN: 'บัญชีนี้ไม่มีสิทธิ์ดูรายชื่อติดตาม',
-  MODULE_NOT_ACTIVATED: 'โมดูลฝุ่น PM2.5 ยังไม่ได้เปิดใช้',
+  ...NOT_SERVED,
   EPISODE_NOT_FOUND: 'ไม่พบเหตุการณ์ฝุ่น PM2.5 นี้',
   EPISODE_NOT_OPEN: 'เหตุการณ์นี้ไม่ได้เปิดอยู่แล้ว จึงไม่มีรายชื่อให้ติดตาม',
 };

@@ -7,8 +7,8 @@ import {
 } from '../lifecycle/coordinator';
 import { CommandPostponed, commandOf } from '../lifecycle/lifecycle';
 import {
-  currentStatuses,
-  type KnownOrUnknownStatus,
+  currentStandings,
+  type ModuleStanding,
   type ModuleStatusSource,
 } from '../modules/module-status';
 import {
@@ -54,19 +54,15 @@ const POSTPONED_MS = 15 * 60_000;
  */
 export async function dispatchDue(context: DispatchContext): Promise<void> {
   const { db, modules, now } = context;
-  const statuses = await currentStatuses(
-    context.statuses,
-    db,
-    modules.map((manifest) => manifest.moduleId),
-  );
-  await fanOut(context, statuses);
+  const standings = await currentStandings(context.statuses, db, modules);
+  await fanOut(context, standings);
   const at = new Date(now()).toISOString();
   const due = await dueDeliveries(db, {
     at,
     recipients: {
       // Deliveries to a Module that is not Activated stay as they are, unattempted, until it is.
-      events: [...statuses].filter(([, status]) => status === 'activated').map(([id]) => id),
-      commands: reachableObligations(modules, statuses),
+      events: [...standings].filter(([, standing]) => standing === 'activated').map(([id]) => id),
+      commands: reachableObligations(modules, standings),
     },
     limit: BATCH_LIMIT,
   });
@@ -137,7 +133,7 @@ async function failAttempt(
 
 async function fanOut(
   { db, modules, now }: DispatchContext,
-  statuses: ReadonlyMap<string, KnownOrUnknownStatus>,
+  standings: ReadonlyMap<string, ModuleStanding>,
 ): Promise<void> {
   const at = new Date(now()).toISOString();
   for (const event of await eventsToFanOut(db, BATCH_LIMIT)) {
@@ -148,7 +144,7 @@ async function fanOut(
         ),
       )
       .map((manifest) => manifest.moduleId);
-    const commands = commandsRaisedBy(event.eventType, modules, statuses);
+    const commands = commandsRaisedBy(event.eventType, modules, standings);
     await openDeliveries(db, event.eventId, subscribers, commands, at);
   }
 }

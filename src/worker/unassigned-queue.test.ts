@@ -9,7 +9,7 @@ import type { BackendModuleManifest } from './platform/modules/manifest';
 import { createScheduledHandler } from './scheduled';
 import { exampleModule } from './test/example-module';
 import { seedAccount } from './test/accounts';
-import { activateModule } from './test/modules';
+import { activateModule, recordedStatuses } from './test/modules';
 import { insertPersonWithoutResidence, recordStatus } from './test/registry';
 
 /**
@@ -495,13 +495,13 @@ const listener: BackendModuleManifest = {
 const withListener: AppDependencies = {
   ...at(NOW),
   modules: [...MODULES, listener],
-  moduleStatuses: {
-    read: async () =>
-      new Map([
-        ['registry', 'activated'],
-        ['care_listener', 'activated'],
-      ]),
-  },
+  moduleStatuses: recordedStatuses(
+    [...MODULES, listener],
+    [
+      ['registry', 'activated'],
+      ['care_listener', 'activated'],
+    ],
+  ),
 };
 
 describe('an assignment is recorded and announced (ADR-0013, ADR-0029)', () => {

@@ -9,7 +9,7 @@ import type { BackendModuleManifest } from './platform/modules/manifest';
 import { createScheduledHandler } from './scheduled';
 import { exampleModule } from './test/example-module';
 import { seedAccount } from './test/accounts';
-import { activateModule } from './test/modules';
+import { activateModule, recordedStatuses } from './test/modules';
 
 /**
  * Choosing an existing Dwelling and Relocation (#17), through the Worker HTTP API
@@ -351,13 +351,13 @@ const listener: BackendModuleManifest = {
 const withListener: AppDependencies = {
   ...at(NOW),
   modules: [...MODULES, listener],
-  moduleStatuses: {
-    read: async () =>
-      new Map([
-        ['registry', 'activated'],
-        ['relocation_listener', 'activated'],
-      ]),
-  },
+  moduleStatuses: recordedStatuses(
+    [...MODULES, listener],
+    [
+      ['registry', 'activated'],
+      ['relocation_listener', 'activated'],
+    ],
+  ),
 };
 
 describe('a Relocation is recorded and announced (ADR-0013, ADR-0029)', () => {

@@ -8,12 +8,18 @@ export const d1ModuleStatusSource: ModuleStatusSource = {
   async read(db) {
     const { results } = await db
       .prepare(
-        `SELECT module_id, to_status FROM platform_module_status_change c
+        `SELECT module_id, to_status, processing_declaration_version
+           FROM platform_module_status_change c
           WHERE sequence = (SELECT MAX(sequence) FROM platform_module_status_change
                              WHERE module_id = c.module_id)`,
       )
-      .all<{ module_id: string; to_status: string }>();
-    return new Map(results.map((row) => [row.module_id, row.to_status]));
+      .all<{ module_id: string; to_status: string; processing_declaration_version: string }>();
+    return new Map(
+      results.map((row) => [
+        row.module_id,
+        { status: row.to_status, processingDeclarationVersion: row.processing_declaration_version },
+      ]),
+    );
   },
 };
 

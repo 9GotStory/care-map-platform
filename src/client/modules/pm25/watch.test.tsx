@@ -215,6 +215,8 @@ describe('The PM2.5 watch view', () => {
 
   it.each([
     ['MODULE_NOT_ACTIVATED', 'โมดูลฝุ่น PM2.5 ยังไม่ได้เปิดใช้'],
+    // A deploy changed the Module's Processing Declaration while the page was open (ADR-0040).
+    ['MODULE_AWAITING_REAPPROVAL', 'โมดูลฝุ่น PM2.5 รออนุมัติคำประกาศฉบับใหม่ จึงยังใช้งานไม่ได้'],
     ['FORBIDDEN', 'บัญชีนี้ไม่มีสิทธิ์ดูค่าฝุ่น PM2.5'],
   ])('takes the readings away once reading again is refused as %s', async (code, notice) => {
     const refusal = () => Response.json({ error: { code, message: 'x' } }, { status: 403 });

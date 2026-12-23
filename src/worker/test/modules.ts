@@ -1,3 +1,53 @@
+import type { BackendModuleManifest } from '../platform/modules/manifest';
+import type { ModuleStatusSource } from '../platform/modules/module-status';
+
+/**
+ * A status port for tests: each named Module in the status given, as approved under the
+ * Processing Declaration version its manifest declares, so that none is Awaiting Re-approval.
+ */
+export function recordedStatuses(
+  modules: readonly BackendModuleManifest[],
+  statuses: Iterable<readonly [string, unknown]>,
+): ModuleStatusSource {
+  const recorded = new Map(
+    [...statuses].map(([moduleId, status]) => {
+      const manifest = modules.find((registered) => registered.moduleId === moduleId);
+      // Without a version the status would read as unknown, and a denial pass for that alone.
+      if (!manifest) throw new Error(`${moduleId} is given a status, and is not among the Modules`);
+      return [
+        moduleId,
+        { status, processingDeclarationVersion: manifest.processingDeclaration.version },
+      ] as const;
+    }),
+  );
+  return { read: async () => recorded };
+}
+
+/** The Module as a deploy that declares another Processing Declaration version registers it. */
+export const declaringVersion = <M extends BackendModuleManifest>(
+  manifest: M,
+  version: string,
+): M => ({
+  ...manifest,
+  processingDeclaration: { ...manifest.processingDeclaration, version },
+});
+
+/**
+ * The Module as an earlier deploy declared it: a status recorded for it then leaves the Module
+ * registered now Awaiting Re-approval (ADR-0040).
+ */
+export const asDeclaredEarlier = (manifest: BackendModuleManifest): BackendModuleManifest =>
+  declaringVersion(manifest, `${manifest.processingDeclaration.version}-earlier`);
+
+/** Dependencies read through such a status port, unless they bring a status port of their own. */
+export const withStatuses = <D extends { modules: readonly BackendModuleManifest[] }>(
+  dependencies: D,
+  statuses: Iterable<readonly [string, unknown]>,
+): D & { moduleStatuses: ModuleStatusSource } => ({
+  moduleStatuses: recordedStatuses(dependencies.modules, statuses),
+  ...dependencies,
+});
+
 /** Activates a Module for API tests with a synthetic approval, as local fixtures do (#10). */
 export async function activateModule(
   db: D1Database,

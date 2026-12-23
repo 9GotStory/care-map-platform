@@ -16,6 +16,7 @@ import {
   registeringAnyway,
   startDisposition,
 } from './test/registry';
+import { recordedStatuses } from './test/modules';
 
 /**
  * Emergency Enrollment (#34; Spec #2 stories 67–73), through the Worker HTTP API against
@@ -47,13 +48,11 @@ const VILLAGE = '99013401';
 /** In no event's area. */
 const DRY_VILLAGE = '99013402';
 
-const statuses = (flood: ModuleActivationStatus): AppDependencies['moduleStatuses'] => ({
-  read: async () =>
-    new Map<string, ModuleActivationStatus>([
-      ['registry', 'activated'],
-      ['flood', flood],
-    ]),
-});
+const statuses = (flood: ModuleActivationStatus): AppDependencies['moduleStatuses'] =>
+  recordedStatuses(MODULES, [
+    ['registry', 'activated'],
+    ['flood', flood],
+  ]);
 const dependencies: AppDependencies = {
   now: () => NOW,
   modules: MODULES,

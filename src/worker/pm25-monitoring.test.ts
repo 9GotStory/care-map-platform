@@ -16,6 +16,7 @@ import {
   registeringAnyway,
   startDisposition,
 } from './test/registry';
+import { withStatuses } from './test/modules';
 
 /**
  * Individual Monitoring: enrolling a Person and ending it (#44; Spec #3 stories 56–62),
@@ -86,18 +87,17 @@ function careMap({
         ),
     };
   };
-  const dependencies: AppDependencies = {
-    modules: [registryModule, createPm25Module(provider, declared)],
-    moduleStatuses: {
-      read: async () =>
-        new Map<string, ModuleActivationStatus>([
-          ['registry', 'activated'],
-          ['pm25', pm25],
-        ]),
+  const dependencies: AppDependencies = withStatuses(
+    {
+      modules: [registryModule, createPm25Module(provider, declared)],
+      now: () => now,
+      ...extra,
     },
-    now: () => now,
-    ...extra,
-  };
+    [
+      ['registry', 'activated'],
+      ['pm25', pm25],
+    ],
+  );
   const get = (path: string, headers: Headers) =>
     createApp(dependencies).request(`${BASE}/api${path}`, { headers }, deployment);
   const send = (path: string, headers: Headers, body: unknown) =>

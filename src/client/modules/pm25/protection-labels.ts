@@ -1,5 +1,5 @@
 import type { RefusalReasons, Refusals } from '@/lib/failure-code';
-import { NO_SUBDISTRICT_NAME } from './pm25-labels';
+import { NO_SUBDISTRICT_NAME, NOT_SERVED } from './pm25-labels';
 
 /** What Area-based Protection is called on screen (GLOSSARY.md). */
 export const PROTECTION_TITLE = 'มาตรการป้องกันระดับพื้นที่';
@@ -32,14 +32,14 @@ export const doneText = ({
 /** Refusals of the section's read that trying again cannot mend. */
 export const PROTECTION_REFUSAL: Refusals = {
   FORBIDDEN: 'บัญชีนี้ไม่มีสิทธิ์ดูมาตรการป้องกันระดับพื้นที่',
-  MODULE_NOT_ACTIVATED: 'โมดูลฝุ่น PM2.5 ยังไม่ได้เปิดใช้',
+  ...NOT_SERVED,
   EPISODE_NOT_FOUND: 'ไม่พบเหตุการณ์ฝุ่น PM2.5 นี้',
 };
 
 /** Why a Protection Action was not recorded. */
 export const RECORD_PROTECTION_REFUSAL: RefusalReasons = {
   FORBIDDEN: 'บัญชีนี้ไม่มีสิทธิ์บันทึกมาตรการระดับพื้นที่',
-  MODULE_NOT_ACTIVATED: 'โมดูลฝุ่น PM2.5 ยังไม่ได้เปิดใช้',
+  ...NOT_SERVED,
   EPISODE_NOT_FOUND: 'ไม่พบเหตุการณ์ฝุ่น PM2.5 นี้',
   EPISODE_NOT_OPEN: 'เหตุการณ์นี้ไม่ได้เปิดอยู่แล้ว',
   SUBDISTRICT_OUT_OF_SCOPE: 'ตำบลที่เลือกอยู่นอกพื้นที่ของระบบ',

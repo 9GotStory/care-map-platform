@@ -13,7 +13,7 @@ import { commitChange } from './platform/transactions';
 import { createScheduledHandler } from './scheduled';
 import { seedAccount } from './test/accounts';
 import { exampleModule } from './test/example-module';
-import { activateModule } from './test/modules';
+import { activateModule, recordedStatuses } from './test/modules';
 import { mergeAway, recordedIdOf, registeringAnyway } from './test/registry';
 
 /**
@@ -572,13 +572,13 @@ const importer: BackendModuleManifest = {
 const withImporter: AppDependencies = {
   ...at(NOW),
   modules: [...MODULES, importer],
-  moduleStatuses: {
-    read: async () =>
-      new Map([
-        ['registry', 'activated'],
-        ['importer', 'activated'],
-      ]),
-  },
+  moduleStatuses: recordedStatuses(
+    [...MODULES, importer],
+    [
+      ['registry', 'activated'],
+      ['importer', 'activated'],
+    ],
+  ),
 };
 
 describe('a decided pair is announced (ADR-0013)', () => {

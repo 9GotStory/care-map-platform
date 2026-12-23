@@ -5,7 +5,7 @@ import { writeOperationalLog } from '../operational-log';
 import { DeclaredEvents, EventRefusedError } from '../outbox/event-declaration';
 import { Outbox } from '../outbox/outbox';
 import type { BackendModuleManifest } from './manifest';
-import { currentStatuses, type ModuleStatusSource } from './module-status';
+import { currentStandings, meetsObligations, type ModuleStatusSource } from './module-status';
 
 /** What every tick of the scheduler runs on. */
 interface SchedulerEnvironment {
@@ -36,17 +36,17 @@ export interface ScheduledJobContext extends SchedulerEnvironment {
 export interface ScheduledJob {
   jobId: string;
   /**
-   * Whether it is part of a Lifecycle Obligation, and so runs in any status but Retired, as the
-   * Module's lifecycle handlers do (BEH-009).
+   * Whether it is part of a Lifecycle Obligation, and so runs in any status but Retired, and
+   * while the Module is Awaiting Re-approval, as its lifecycle handlers do (BEH-009, ADR-0040).
    */
   obligation?: true;
   run(context: ScheduledJobContext): Promise<void>;
 }
 
 /**
- * Runs the Modules' scheduled jobs for one tick of the scheduler: only an Activated
- * Module's, but for those that are part of a Lifecycle Obligation. No job runs on an unknown
- * status (BEH-008, BEH-009).
+ * Runs the Modules' scheduled jobs for one tick of the scheduler: only those of a Module
+ * Activated under the version it declares, but for those that are part of a Lifecycle
+ * Obligation. No job runs on an unknown status (BEH-008, BEH-009, ADR-0040).
  */
 export async function runScheduledJobs(
   modules: readonly BackendModuleManifest[],
@@ -56,16 +56,13 @@ export async function runScheduledJobs(
   const { db, now, newId } = tick;
   const declaredEvents = new DeclaredEvents(modules);
   const withJobs = modules.filter((manifest) => manifest.scheduledJobs.length > 0);
-  const current = await currentStatuses(
-    statuses,
-    db,
-    withJobs.map((manifest) => manifest.moduleId),
-  );
+  const current = await currentStandings(statuses, db, withJobs);
   for (const { moduleId, scheduledJobs } of withJobs) {
-    const status = current.get(moduleId);
-    const obliged = status === 'suspended' || status === 'not_activated';
+    const standing = current.get(moduleId);
+    // Awaiting Re-approval stops normal work as Suspended does, and no more (ADR-0040).
+    const obliged = meetsObligations(standing);
     for (const job of scheduledJobs) {
-      if (status !== 'activated' && !(obliged && job.obligation)) continue;
+      if (standing !== 'activated' && !(obliged && job.obligation)) continue;
       const process = `${moduleId}/${job.jobId}`;
       const correlationId = newId();
       try {

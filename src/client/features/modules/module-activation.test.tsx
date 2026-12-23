@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/App';
+import { timeText } from '@/features/accounts/labels';
 
 const APPROVER_ME = {
   user: { userId: 'u-approver', displayName: 'ผู้อนุมัติ สมมุติ' },
@@ -79,7 +80,22 @@ const EXAMPLE = {
   ],
 };
 
-type Handler = (request: { method: string; path: string; body: unknown }) => Response;
+/** A synthetic Module Activated under one version that now declares the next (ADR-0040). */
+const AWAITING = {
+  moduleId: 'example-redeclared',
+  displayName: 'โมดูลตัวอย่างที่เปลี่ยนคำประกาศ',
+  status: 'activated',
+  awaitingReapproval: true,
+  approvedVersion: 'example-1',
+  processingDeclaration: { ...EXAMPLE.processingDeclaration, version: 'example-2' },
+  history: [EXAMPLE.history[0]],
+};
+
+type Handler = (request: {
+  method: string;
+  path: string;
+  body: unknown;
+}) => Response | Promise<Response>;
 
 function serve(me: unknown, onModules: Handler) {
   return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
@@ -366,5 +382,265 @@ describe('the Modules administration screen', () => {
     serve(APPROVER_ME, () => Response.json({ error: { code, message: 'x' } }, { status }));
     renderAt('/modules');
     expect(await screen.findByText(message)).toBeInTheDocument();
+  });
+});
+
+describe('a Module Awaiting Re-approval on the Modules screen (ADR-0040)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('says so, naming the version approved and the version declared', async () => {
+    serve(APPROVER_ME, () => Response.json({ modules: [AWAITING, EXAMPLE] }));
+    renderAt('/modules');
+
+    const awaiting = await screen.findByRole('region', { name: 'โมดูลตัวอย่างที่เปลี่ยนคำประกาศ' });
+    expect(within(awaiting).getByText('รออนุมัติคำประกาศฉบับใหม่')).toBeInTheDocument();
+    // That the Module is stopped comes first; the two versions stand one above the other.
+    const notice = within(awaiting).getByRole('group', { name: 'รออนุมัติคำประกาศฉบับใหม่' });
+    expect(notice).toHaveTextContent('งานปกติและหน้าจอของโมดูลหยุดอยู่จนกว่าจะอนุมัติฉบับใหม่');
+    expect(within(notice).getByText('ฉบับที่อนุมัติไว้').nextElementSibling).toHaveTextContent(
+      /^example-1$/,
+    );
+    expect(within(notice).getByText('ฉบับที่ประกาศขณะนี้').nextElementSibling).toHaveTextContent(
+      /^example-2$/,
+    );
+
+    const example = screen.getByRole('region', { name: 'โมดูลตัวอย่าง' });
+    expect(within(example).queryByText('รออนุมัติคำประกาศฉบับใหม่')).not.toBeInTheDocument();
+  });
+
+  it('offers to approve the new version or to suspend, choosing neither and filling in nothing', async () => {
+    serve(APPROVER_ME, () => Response.json({ modules: [AWAITING] }));
+    renderAt('/modules');
+
+    const awaiting = await screen.findByRole('region', { name: 'โมดูลตัวอย่างที่เปลี่ยนคำประกาศ' });
+    const choice = within(awaiting).getByRole('group', { name: 'สิ่งที่จะทำ' });
+    const approve = within(choice).getByRole('radio', { name: 'อนุมัติคำประกาศฉบับใหม่' });
+    const suspend = within(choice).getByRole('radio', { name: 'ระงับชั่วคราว' });
+    expect(within(choice).getAllByRole('radio')).toEqual([approve, suspend]);
+    expect(approve).not.toBeChecked();
+    expect(suspend).not.toBeChecked();
+    // Nothing is saved before a choice: there is no button to press yet.
+    expect(within(awaiting).queryByRole('button')).not.toBeInTheDocument();
+
+    await userEvent.click(approve);
+
+    // The references of the earlier approval are in the history, never in the field.
+    expect(awaiting).toHaveTextContent('REVIEW-SYN-001, SECURITY-SYN-001');
+    expect(within(awaiting).getByLabelText('หลักฐานการอนุมัติ (หนึ่งรายการต่อบรรทัด)')).toHaveValue('');
+    expect(within(awaiting).getByLabelText('เหตุผล')).toHaveValue('');
+  });
+
+  it('carries nothing typed for one choice over to the other', async () => {
+    serve(APPROVER_ME, () => Response.json({ modules: [AWAITING] }));
+    renderAt('/modules');
+
+    const awaiting = await screen.findByRole('region', { name: 'โมดูลตัวอย่างที่เปลี่ยนคำประกาศ' });
+    await userEvent.click(within(awaiting).getByRole('radio', { name: 'อนุมัติคำประกาศฉบับใหม่' }));
+    await userEvent.type(
+      within(awaiting).getByLabelText('หลักฐานการอนุมัติ (หนึ่งรายการต่อบรรทัด)'),
+      'REVIEW-SYN-002',
+    );
+    await userEvent.type(within(awaiting).getByLabelText('เหตุผล'), 'ทบทวนฉบับใหม่แล้ว');
+
+    await userEvent.click(within(awaiting).getByRole('radio', { name: 'ระงับชั่วคราว' }));
+
+    expect(within(awaiting).getByLabelText('หลักฐานการอนุมัติ (หนึ่งรายการต่อบรรทัด)')).toHaveValue('');
+    expect(within(awaiting).getByLabelText('เหตุผล')).toHaveValue('');
+  });
+
+  it('keeps the choice it is saving until that save has its answer', async () => {
+    let answer: (response: Response) => void = () => undefined;
+    serve(APPROVER_ME, ({ method }) =>
+      method === 'POST'
+        ? new Promise<Response>((resolve) => {
+            answer = resolve;
+          })
+        : Response.json({ modules: [AWAITING] }),
+    );
+    renderAt('/modules');
+
+    const awaiting = await screen.findByRole('region', { name: 'โมดูลตัวอย่างที่เปลี่ยนคำประกาศ' });
+    const approve = within(awaiting).getByRole('radio', { name: 'อนุมัติคำประกาศฉบับใหม่' });
+    await userEvent.click(approve);
+    await userEvent.type(
+      within(awaiting).getByLabelText('หลักฐานการอนุมัติ (หนึ่งรายการต่อบรรทัด)'),
+      'REVIEW-SYN-002',
+    );
+    await userEvent.type(within(awaiting).getByLabelText('เหตุผล'), 'ทบทวนฉบับใหม่แล้ว');
+    await userEvent.click(within(awaiting).getByRole('button', { name: 'อนุมัติคำประกาศฉบับใหม่' }));
+
+    await userEvent.click(within(awaiting).getByRole('radio', { name: 'ระงับชั่วคราว' }));
+
+    expect(approve).toBeChecked();
+    expect(within(awaiting).getByLabelText('เหตุผล')).toHaveValue('ทบทวนฉบับใหม่แล้ว');
+
+    answer(Response.json({ moduleId: AWAITING.moduleId, status: 'activated' }));
+    expect(await within(awaiting).findByRole('status')).toHaveTextContent(
+      'บันทึกแล้ว: อนุมัติคำประกาศฉบับ example-2',
+    );
+  });
+
+  // The server gives the one code where the version is approved already, and where the Module's
+  // status changed meanwhile to one that cannot become Activated: the words hold for both.
+  it('says the version can no longer be approved here, where the page was out of date', async () => {
+    serve(APPROVER_ME, ({ method }) =>
+      method === 'POST'
+        ? Response.json(
+            { error: { code: 'TRANSITION_NOT_ALLOWED', message: 'x' } },
+            { status: 409 },
+          )
+        : Response.json({ modules: [AWAITING] }),
+    );
+    renderAt('/modules');
+
+    const awaiting = await screen.findByRole('region', { name: 'โมดูลตัวอย่างที่เปลี่ยนคำประกาศ' });
+    await userEvent.click(within(awaiting).getByRole('radio', { name: 'อนุมัติคำประกาศฉบับใหม่' }));
+    await userEvent.type(
+      within(awaiting).getByLabelText('หลักฐานการอนุมัติ (หนึ่งรายการต่อบรรทัด)'),
+      'REVIEW-SYN-002',
+    );
+    await userEvent.type(within(awaiting).getByLabelText('เหตุผล'), 'ทบทวนฉบับใหม่แล้ว');
+    await userEvent.click(within(awaiting).getByRole('button', { name: 'อนุมัติคำประกาศฉบับใหม่' }));
+
+    const message = await within(awaiting).findByRole('group', { name: 'ยังไม่ได้บันทึก' });
+    expect(message).toHaveTextContent(
+      'อนุมัติคำประกาศฉบับนี้ไม่ได้แล้ว เพราะสถานะของโมดูลหรือฉบับที่อนุมัติไว้เปลี่ยนไประหว่างนี้ โหลดหน้าใหม่เพื่อดูสถานะล่าสุด',
+    );
+    expect(message).not.toHaveTextContent('สถานะนี้เปลี่ยนไปเป็นสถานะที่เลือกไม่ได้');
+  });
+
+  it('approves the version declared, and says what was saved', async () => {
+    const posted: unknown[] = [];
+    serve(APPROVER_ME, ({ method, path, body }) => {
+      if (method === 'POST') {
+        posted.push({ path, body });
+        return Response.json({ moduleId: AWAITING.moduleId, status: 'activated' });
+      }
+      return Response.json({ modules: [AWAITING] });
+    });
+    renderAt('/modules');
+
+    const awaiting = await screen.findByRole('region', { name: 'โมดูลตัวอย่างที่เปลี่ยนคำประกาศ' });
+    await userEvent.click(within(awaiting).getByRole('radio', { name: 'อนุมัติคำประกาศฉบับใหม่' }));
+    const form = within(awaiting).getByRole('form', { name: 'อนุมัติฉบับใหม่หรือระงับ' });
+    // The versions in the order the notice and the history give them, each named outright.
+    expect(form).toHaveTextContent('อนุมัติคำประกาศฉบับใหม่: example-1 → example-2');
+    expect(form).toHaveTextContent('โมดูลจะกลับมาทำงาน และใช้ข้อมูลตามคำประกาศฉบับ example-2');
+    // What the button does is read out with it, not only shown above the fields.
+    expect(
+      within(form).getByRole('button', { name: 'อนุมัติคำประกาศฉบับใหม่' }),
+    ).toHaveAccessibleDescription(
+      'อนุมัติคำประกาศฉบับใหม่: example-1 → example-2 โมดูลจะกลับมาทำงาน และใช้ข้อมูลตามคำประกาศฉบับ example-2',
+    );
+    await userEvent.type(
+      within(form).getByLabelText('หลักฐานการอนุมัติ (หนึ่งรายการต่อบรรทัด)'),
+      'REVIEW-SYN-002{enter}SECURITY-SYN-002',
+    );
+    await userEvent.type(within(form).getByLabelText('เหตุผล'), 'ทบทวนฉบับใหม่แล้ว');
+    await userEvent.click(within(form).getByRole('button', { name: 'อนุมัติคำประกาศฉบับใหม่' }));
+
+    const saved = await within(awaiting).findByRole('status');
+    expect(saved).toHaveTextContent('บันทึกแล้ว: อนุมัติคำประกาศฉบับ example-2');
+    expect(saved).toHaveFocus();
+    expect(posted).toEqual([
+      {
+        path: '/api/module-activation/example-redeclared',
+        body: {
+          status: 'activated',
+          processingDeclarationVersion: 'example-2',
+          reviewReferences: ['REVIEW-SYN-002', 'SECURITY-SYN-002'],
+          reason: 'ทบทวนฉบับใหม่แล้ว',
+        },
+      },
+    ]);
+  });
+
+  // What is sent is characterization: the same change it is for any Activated Module.
+  it('suspends instead, saying the new version stays unapproved and the Module stays stopped', async () => {
+    const posted: unknown[] = [];
+    serve(APPROVER_ME, ({ method, body }) => {
+      if (method === 'POST') {
+        posted.push(body);
+        return Response.json({ moduleId: AWAITING.moduleId, status: 'suspended' });
+      }
+      return Response.json({ modules: [AWAITING] });
+    });
+    renderAt('/modules');
+
+    const awaiting = await screen.findByRole('region', { name: 'โมดูลตัวอย่างที่เปลี่ยนคำประกาศ' });
+    await userEvent.click(within(awaiting).getByRole('radio', { name: 'ระงับชั่วคราว' }));
+    const form = within(awaiting).getByRole('form', { name: 'อนุมัติฉบับใหม่หรือระงับ' });
+    expect(form).toHaveTextContent('เปิดใช้แล้ว → ระงับชั่วคราว โดยยังไม่อนุมัติคำประกาศฉบับ example-2');
+    expect(form).toHaveTextContent('งานปกติและหน้าจอของโมดูลยังหยุดต่อไปจนกว่าจะเปิดใช้อีกครั้ง');
+    expect(form).not.toHaveTextContent('จะหยุด แต่');
+    await userEvent.type(
+      within(form).getByLabelText('หลักฐานการอนุมัติ (หนึ่งรายการต่อบรรทัด)'),
+      'INCIDENT-SYN-003',
+    );
+    await userEvent.type(within(form).getByLabelText('เหตุผล'), 'ยังไม่ได้ทบทวนฉบับใหม่');
+    await userEvent.click(within(form).getByRole('button', { name: 'ระงับชั่วคราว' }));
+
+    expect(await within(awaiting).findByRole('status')).toHaveTextContent('บันทึกแล้ว: ระงับชั่วคราว');
+    expect(posted).toEqual([
+      {
+        status: 'suspended',
+        processingDeclarationVersion: 'example-2',
+        reviewReferences: ['INCIDENT-SYN-003'],
+        reason: 'ยังไม่ได้ทบทวนฉบับใหม่',
+      },
+    ]);
+  });
+
+  it('shows an approved new version in the history as a change of version, not of status', async () => {
+    const reapproved = {
+      ...AWAITING,
+      awaitingReapproval: false,
+      approvedVersion: 'example-2',
+      history: [
+        ...AWAITING.history,
+        {
+          fromStatus: 'activated',
+          toStatus: 'activated',
+          processingDeclarationVersion: 'example-2',
+          reviewReferences: ['REVIEW-SYN-002'],
+          reason: 'ทบทวนฉบับใหม่แล้ว',
+          approvedBy: { userId: 'u-approver', displayName: 'ผู้อนุมัติ สมมุติ' },
+          changedAt: '2026-12-12T04:00:00.000Z',
+        },
+      ],
+    };
+    serve(APPROVER_ME, () => Response.json({ modules: [reapproved] }));
+    renderAt('/modules');
+
+    const module = await screen.findByRole('region', { name: 'โมดูลตัวอย่างที่เปลี่ยนคำประกาศ' });
+    const [newest, oldest] = within(module).getAllByRole('listitem');
+    expect(newest).toHaveTextContent('อนุมัติคำประกาศฉบับใหม่: example-1 → example-2');
+    expect(newest).not.toHaveTextContent('เปิดใช้แล้ว → เปิดใช้แล้ว');
+    expect(newest).toHaveTextContent('REVIEW-SYN-002');
+    // The version it approved is said once, whole, and left alone by a browser's translation.
+    const approved = within(module).getByRole('list');
+    expect(within(approved).getAllByText('example-2')).toHaveLength(1);
+    expect(within(approved).getByText('example-2')).toHaveAttribute('translate', 'no');
+    expect(
+      within(module).getByRole('heading', { name: 'ประวัติการเปลี่ยนสถานะและการอนุมัติคำประกาศ' }),
+    ).toBeInTheDocument();
+    // Activated since it was first activated; the approval of the version has its own stamp.
+    const since = (iso: string) => `ตั้งแต่ ${timeText(iso)} · ผู้อนุมัติ สมมุติ`;
+    expect(within(module).getByText(since('2026-12-09T02:15:00.000Z'))).toBeInTheDocument();
+    expect(within(module).queryByText(since('2026-12-12T04:00:00.000Z'))).not.toBeInTheDocument();
+    expect(
+      within(module).getByText(
+        (_text, element) =>
+          element?.tagName === 'SPAN' &&
+          element.textContent ===
+            `อนุมัติคำประกาศฉบับ example-2 เมื่อ ${timeText('2026-12-12T04:00:00.000Z')} · ผู้อนุมัติ สมมุติ`,
+      ),
+    ).toBeInTheDocument();
+    expect(oldest).toHaveTextContent('ยังไม่เปิดใช้ → เปิดใช้แล้ว');
+    // Approved again, it is an Activated Module like any other: only suspension is offered.
+    expect(within(module).queryByRole('radio')).not.toBeInTheDocument();
+    expect(within(module).getByRole('button', { name: 'ระงับชั่วคราว' })).toBeInTheDocument();
   });
 });

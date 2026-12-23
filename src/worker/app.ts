@@ -45,7 +45,7 @@ import { requireActivated } from './platform/modules/activation-gate';
 import { collectOpenEvents } from './platform/modules/open-events';
 import { provideContracts } from './platform/modules/public-contract';
 import { moduleActivationRoutes } from './platform/modules/module-activation-routes';
-import { currentStatuses, type ModuleStatusSource } from './platform/modules/module-status';
+import { currentStandings, type ModuleStatusSource } from './platform/modules/module-status';
 import { d1ModuleStatusSource } from './platform/modules/module-status-repository';
 
 export type { AppEnv };
@@ -248,12 +248,8 @@ export function createApp(overrides: AppDependencies = {}) {
 
   /** Only an Activated Module contributes to the shell; an unknown status counts as not. */
   async function activatedModuleIds(db: D1Database): Promise<string[]> {
-    const statuses = await currentStatuses(
-      dependencies.moduleStatuses,
-      db,
-      dependencies.modules.map((manifest) => manifest.moduleId),
-    );
-    return [...statuses].filter(([, status]) => status === 'activated').map(([id]) => id);
+    const standings = await currentStandings(dependencies.moduleStatuses, db, dependencies.modules);
+    return [...standings].filter(([, standing]) => standing === 'activated').map(([id]) => id);
   }
 
   const apiRoutes = new Hono<AppEnv>()
@@ -325,7 +321,7 @@ export function createApp(overrides: AppDependencies = {}) {
   for (const manifest of dependencies.modules) {
     if (!manifest.routes) continue;
     const gated = new Hono<AppEnv>()
-      .use('*', requireActivated(manifest.moduleId, dependencies.moduleStatuses))
+      .use('*', requireActivated(manifest, dependencies.moduleStatuses))
       .use('*', async (c, next) => {
         c.set('outbox', outboxOf(c.env.DB, manifest.moduleId));
         await next();

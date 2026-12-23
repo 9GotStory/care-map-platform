@@ -1,11 +1,11 @@
 import { env } from 'cloudflare:workers';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { ModuleActivationStatus } from '@shared/schemas/modules';
 import { createApp, type AppDependencies } from './app';
 import { MODULES } from './modules';
 import { seedAccount } from './test/accounts';
 import { recordEnrollment } from './test/flood';
 import { recordMembership, recordStatus, registeringAnyway } from './test/registry';
+import { recordedStatuses, withStatuses } from './test/modules';
 
 /**
  * A Flood Event's list (#28; Spec #2), through the Worker HTTP API against Local D1.
@@ -28,18 +28,16 @@ const ADMIN = as('list-admin');
 const UNIT_A_ID = 'SU-T28-A';
 const UNIT_B_ID = 'SU-T28-B';
 
-const dependencies: AppDependencies = {
-  now: () => NOW,
-  modules: MODULES,
-  moduleStatuses: {
-    read: async () =>
-      new Map<string, ModuleActivationStatus>([
-        ['registry', 'activated'],
-        ['flood', 'activated'],
-      ]),
+const dependencies: AppDependencies = withStatuses(
+  {
+    now: () => NOW,
+    modules: MODULES,
   },
-};
-
+  [
+    ['registry', 'activated'],
+    ['flood', 'activated'],
+  ],
+);
 type Headers = Record<string, string>;
 
 const read = (url: string, headers: Headers, extra: AppDependencies = {}) =>
@@ -791,13 +789,10 @@ describe('a list that is refused, and one that is read (BEH-006, BEH-047)', () =
       const eventId = await declare(['99018301']);
 
       const response = await people(eventId, UNIT_A, {
-        moduleStatuses: {
-          read: async () =>
-            new Map<string, ModuleActivationStatus>([
-              ['registry', 'activated'],
-              ['flood', status],
-            ]),
-        },
+        moduleStatuses: recordedStatuses(MODULES, [
+          ['registry', 'activated'],
+          ['flood', status],
+        ]),
       });
 
       expect(response.status).toBe(403);
