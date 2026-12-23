@@ -19,7 +19,7 @@ export function RoleText({ assignment }: { assignment: ShownRole }) {
     return `${ROLE_LABEL.service_unit_staff} (${serviceUnit.name})`;
   }
   return (
-    <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+    <span className="inline-flex flex-col items-start gap-1">
       <span>{roleText(assignment)}</span>
       <DataQualityTag>{NOT_KNOWN[serviceUnit.state]}</DataQualityTag>
     </span>

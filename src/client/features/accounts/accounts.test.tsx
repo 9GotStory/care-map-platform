@@ -549,7 +549,7 @@ describe('account management screens', () => {
   });
 
   it.each([
-    ['the registry is not Activated', null, 'ทะเบียนยังไม่เปิดใช้ จึงยังให้บทบาทเจ้าหน้าที่หน่วยบริการไม่ได้'],
+    ['the registry is not Activated', null, 'ทะเบียนไม่ได้เปิดใช้อยู่ จึงบันทึกบทบาทเจ้าหน้าที่หน่วยบริการไม่ได้'],
     ['master data has no unit yet', [], 'ยังไม่มีหน่วยบริการในทะเบียน เพิ่มที่หน้าข้อมูลหลักก่อน'],
   ])('says why there is no unit to choose when %s', async (_label, serviceUnits, said) => {
     serve({
@@ -583,7 +583,7 @@ describe('account management screens', () => {
 
   it.each([
     ['UNKNOWN_SERVICE_UNIT', 400, 'ไม่พบหน่วยบริการที่เลือกในทะเบียน เลือกหน่วยจากรายการอีกครั้ง'],
-    ['REGISTRY_NOT_ACTIVATED', 409, 'ทะเบียนยังไม่เปิดใช้ จึงยังให้บทบาทเจ้าหน้าที่หน่วยบริการไม่ได้'],
+    ['REGISTRY_NOT_ACTIVATED', 409, 'ทะเบียนไม่ได้เปิดใช้อยู่ จึงบันทึกบทบาทเจ้าหน้าที่หน่วยบริการไม่ได้'],
   ])('says in words why a role was refused as %s', async (code, status, said) => {
     serve({
       'GET /api/me': () => Response.json(ADMIN_ME),

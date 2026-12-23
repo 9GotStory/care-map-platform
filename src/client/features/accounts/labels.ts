@@ -62,7 +62,7 @@ export function lastSignInText(value: string | null): string {
 }
 
 /** Why no Service Unit Staff role can be given: there is nothing to check its unit against (#97). */
-export const REGISTRY_NOT_ACTIVATED = 'ทะเบียนยังไม่เปิดใช้ จึงยังให้บทบาทเจ้าหน้าที่หน่วยบริการไม่ได้';
+export const REGISTRY_NOT_ACTIVATED = 'ทะเบียนไม่ได้เปิดใช้อยู่ จึงบันทึกบทบาทเจ้าหน้าที่หน่วยบริการไม่ได้';
 
 /** Why the server refused an account change, by its code. */
 export const ACCOUNT_REFUSAL: RefusalReasons = {
