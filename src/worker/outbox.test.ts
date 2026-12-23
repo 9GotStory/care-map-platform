@@ -327,7 +327,7 @@ async function reviewList(occurredAt: string): Promise<ListedDelivery[]> {
 }
 
 /** What the Audit Log holds of the retries of one event's deliveries: each outcome and its reason. */
-async function retriesAudited(eventId: string): Promise<string[]> {
+async function retriesAudited(eventId: string | undefined): Promise<string[]> {
   const response = await post(
     '/api/audit/search',
     { filters: { action: 'delivery.retry', targetReference: eventId } },
@@ -767,7 +767,7 @@ describe('failed deliveries are reviewable (BEH-012)', () => {
     for (const minute of [0, 1, 3, 7, 15]) await runScheduler({ now: () => t0 + minute * 60_000 });
     const [failed] = await reviewList(occurredAt);
     expect(failed).toMatchObject({ state: 'failed', attempts: 5 });
-    const eventId = failed?.eventId ?? '';
+    const eventId = failed?.eventId;
     const anHourOn = { now: () => t0 + 60 * 60_000 };
     const retry = (reviewer: Record<string, string>) =>
       post('/api/deliveries/retry', { eventId, subscriber: 'example' }, anHourOn, reviewer);

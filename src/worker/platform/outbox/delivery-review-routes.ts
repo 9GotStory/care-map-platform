@@ -5,11 +5,11 @@ import { PLATFORM_MODULE_ID, type AuditedAction } from '../audit/audit-log';
 import type { AppEnv } from '../http/app-env';
 import { requirePermissionSet } from '../http/permission-guard';
 import { checkedBody, refuse } from '../http/refusal';
-import { commitChange } from '../transactions';
+import { commitChange, type ExpectedRefusal } from '../transactions';
 import {
   deliveriesForReview,
   deliveryState,
-  NOT_FAILED,
+  NO_LONGER_FAILED,
   retryStatement,
 } from './delivery-repository';
 
@@ -28,6 +28,9 @@ const DELIVERY_NOT_FAILED = {
   code: 'DELIVERY_NOT_FAILED',
   message: 'Only a failed delivery can be retried',
 } as const;
+
+/** Two retries at once: the database keeps the first, and refuses the one that follows it (#83). */
+const RETRIED_MEANWHILE: ExpectedRefusal = { matches: NO_LONGER_FAILED, ...DELIVERY_NOT_FAILED };
 
 /** Only the delivery reviewer sees stuck deliveries; OI-52 names who holds it. */
 const requireReviewer = (action: AuditedAction) =>
@@ -65,12 +68,11 @@ export const deliveryReviewRoutes = new Hono<AppEnv>()
         });
       }
       // A retry starts a fresh round of attempts, due at once; the Audit Log keeps the earlier round.
-      // Of two retries at once the database keeps the first, and the other is refused with it (#83).
       await commitChange(c.env.DB, {
         changes: [retryStatement(c.env.DB, { eventId, subscriber }, c.var.now())],
         audit: c.var.audit,
         entry: { ...REVIEW_ACTION.retry, outcome: 'granted', targetReference: eventId },
-        refusals: [{ matches: NOT_FAILED, ...DELIVERY_NOT_FAILED }],
+        refusals: [RETRIED_MEANWHILE],
       });
       return c.json({ ok: true as const });
     },
