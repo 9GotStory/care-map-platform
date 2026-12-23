@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Fragment, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ALLOWED_TRANSITIONS,
   MAX_REVIEW_REFERENCE_LENGTH,
@@ -155,6 +155,9 @@ type DeclarationView = ModuleView['processingDeclaration'];
 /** DESIGN.md's Body: what the approver reads and checks. Tabular; 15px, and 16px on a phone. */
 const bodyClass = 'text-body-phone tabular-nums sm:text-body';
 
+/** From 761px, labels in a column as wide as the widest, then values that wrap in the rest. */
+const labelAndValueColumnsClass = 'sm:grid-cols-[auto_minmax(0,1fr)]';
+
 /** Across a card's label-and-value grid, and from 761px on that grid's two columns. */
 const cardColumnsClass = 'grid sm:col-span-2 sm:grid-cols-subgrid';
 
@@ -162,18 +165,27 @@ const cardColumnsClass = 'grid sm:col-span-2 sm:grid-cols-subgrid';
  * A list of labelled values on a card's columns. From 761px its labels stand in the card's
  * label column, so every such list of one card ends its labels at one width.
  */
-const factsClass = `${cardColumnsClass} sm:items-baseline`;
+const labelledValuesClass = `${cardColumnsClass} sm:items-baseline`;
 
 /**
  * A label and its value, in a list of them. On a phone the two are one cell, the label standing
  * on its value, and the cell is no wider than the card; from 761px they stand in the list's
  * two columns. The value is DESIGN.md's Body and breaks inside its column, however long.
  */
-function LabelledValue({ label, children, ...value }: { label: ReactNode } & ComponentProps<'dd'>) {
+function LabelledValue({
+  label,
+  translate,
+  children,
+}: {
+  label: string;
+  /** For an identifier, read whole: a browser's translation leaves it alone. */
+  translate?: 'no';
+  children: ReactNode;
+}) {
   return (
     <div className="min-w-0 sm:contents">
       <dt className="text-sm text-mute tabular-nums">{label}</dt>
-      <dd {...value} className={`min-w-0 break-words ${bodyClass}`}>
+      <dd translate={translate} className={`min-w-0 break-words ${bodyClass}`}>
         {children}
       </dd>
     </div>
@@ -200,7 +212,7 @@ function Declaration({ declaration }: { declaration: DeclarationView }) {
         On a phone a label stands on its value, and apart from the value above it. Beside their
         labels, rows stand further apart than the entries of one row's list.
       */}
-      <dl className={`${factsClass} gap-y-3 sm:gap-y-2`}>
+      <dl className={`${labelledValuesClass} gap-y-3 sm:gap-y-2`}>
         {rows.map(([label, value]) => (
           <LabelledValue
             key={label}
@@ -353,7 +365,9 @@ function ReviewsCited({ id, entry }: { id: string; entry: HistoryEntry }) {
         หลักฐานการอนุมัติ
       </p>
       {/* As in the declaration: on a phone a label stands on its own reference. */}
-      <dl className="mt-1 grid gap-x-3 gap-y-2 pl-3 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-baseline sm:gap-y-1">
+      <dl
+        className={`mt-1 grid gap-x-3 gap-y-2 pl-3 sm:items-baseline sm:gap-y-1 ${labelAndValueColumnsClass}`}
+      >
         {REVIEW_KINDS.map((kind) => (
           // An identifier, read whole: a browser's translation leaves it alone. It may be as long
           // as a reference is allowed to be with no space in it, and still breaks in its column.
@@ -404,11 +418,10 @@ function ModuleSection({ module }: { module: ModuleView }) {
         </p>
       )}
       {/* One grid for the status and the declaration, so that their labels share a column. */}
-      <div className="grid gap-y-4 sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-x-4">
-        <dl className={factsClass}>
-          <dt className="text-sm text-mute">สถานะ</dt>
+      <div className={`grid gap-y-4 sm:gap-x-4 ${labelAndValueColumnsClass}`}>
+        <dl className={labelledValuesClass}>
           {/* A name in a stamp may be long and unspaced: it breaks inside the column. */}
-          <dd className={`min-w-0 break-words ${bodyClass}`}>
+          <LabelledValue label="สถานะ">
             <span className="font-semibold">{MODULE_STATUS_LABEL[module.status]}</span>
             {statusChange && (
               // The Dated Stamp Rule: a recorded status says since when and by whom.
@@ -448,7 +461,7 @@ function ModuleSection({ module }: { module: ModuleView }) {
                 <p className="text-mute">หน้าที่ต่อข้อมูลที่ถืออยู่ยังดำเนินต่อ</p>
               </div>
             )}
-          </dd>
+          </LabelledValue>
         </dl>
         <Declaration declaration={module.processingDeclaration} />
       </div>
