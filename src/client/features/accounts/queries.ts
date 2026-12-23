@@ -17,6 +17,9 @@ export type AccountDetail = InferResponseType<
   200
 >['account'];
 
+/** A role an account holds, with what registry master data says of the unit it names (#97). */
+export type ShownRole = AccountSummary['roles'][number];
+
 /** The server's refusal or failure code, so the screen can say what happened. */
 export class AccountRequestError extends Error {
   constructor(readonly code: string | undefined) {
@@ -45,6 +48,17 @@ export function accountQueryOptions(userId: string) {
       unwrapAccountResponse(await apiClient.api.accounts[':userId'].$get({ param: { userId } })),
   });
 }
+
+/**
+ * The Service Units a role may name; null while the registry is not Activated. Read afresh
+ * each time the field is shown, so that a unit just added to master data is there.
+ */
+export const serviceUnitsQueryOptions = queryOptions({
+  queryKey: ['account-service-units'] as const,
+  staleTime: 0,
+  retry: false,
+  queryFn: async () => unwrapAccountResponse(await apiClient.api.accounts['service-units'].$get()),
+});
 
 export async function createAccount(input: CreateAccount) {
   return unwrapAccountResponse(await apiClient.api.accounts.$post({ json: input }));

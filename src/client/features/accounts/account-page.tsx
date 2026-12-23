@@ -20,7 +20,6 @@ import {
   lastSignInText,
   PERMISSION_SET_LABEL,
   ACCOUNT_REFUSAL,
-  roleText,
   STATUS_LABEL,
 } from './labels';
 import {
@@ -31,6 +30,7 @@ import {
   linkIdentity,
   type AccountDetail,
 } from './queries';
+import { RoleText } from './shown-role';
 
 const SAVED = 'บันทึกแล้ว มีผลตั้งแต่คำขอถัดไปของผู้ใช้';
 
@@ -68,7 +68,13 @@ function AccountView({ account }: { account: AccountDetail }) {
           {STATUS_LABEL[account.status]}
         </dd>
         <dt className="text-sm text-mute">บทบาท</dt>
-        <dd>{account.roles.map(roleText).join(', ')}</dd>
+        <dd>
+          {account.roles.map((assignment) => (
+            <span key={assignment.role} className="block">
+              <RoleText assignment={assignment} />
+            </span>
+          ))}
+        </dd>
         <dt className="text-sm text-mute">ชุดสิทธิ์</dt>
         <dd>
           {account.permissionSets.length === 0
@@ -193,7 +199,7 @@ function AccessSection({ account }: { account: AccountDetail }) {
         save.mutate({ ...accessFrom(draft), reason: reasonOf(event.currentTarget) });
       }}
     >
-      <AccessFields value={draft} onChange={setDraft} />
+      <AccessFields held={account.roles} value={draft} onChange={setDraft} />
       <ReasonField />
       <SaveButton
         label="บันทึกบทบาทและชุดสิทธิ์"

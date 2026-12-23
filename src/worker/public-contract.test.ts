@@ -664,6 +664,19 @@ describe('District Health Office Staff through a Feature Module (#1 story 15)', 
   });
 });
 
+describe('a Service Unit exists in master data, through the Public Contract (9GotStory/care-map#97)', () => {
+  it.each([
+    ['a unit in master data', UNIT_A_ID, true],
+    ['an ID master data does not hold', 'SU-T24-NONE', false],
+    ['an ID misspelt by its case', UNIT_A_ID.toLowerCase(), false],
+  ])('answers for %s', async (_label, serviceUnitId, exists) => {
+    const response = await read(`${EXAMPLE}/service-units/${serviceUnitId}/exists`, UNIT_B);
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ exists });
+  });
+});
+
 interface Entry {
   action: string;
   outcome: string;
@@ -697,6 +710,7 @@ const CALLS = {
   'standing-dwellings': 'contract.registry.standing-dwellings',
   subdistricts: 'contract.registry.subdistricts',
   'service-unit-names': 'contract.registry.service-unit-names',
+  'service-unit-exists': 'contract.registry.service-unit-exists',
   'open-items': 'contract.registry.open-data-quality-items',
   'new-references': 'contract.registry.new-references',
   'raise-items': 'contract.registry.raise-data-quality-items',
@@ -750,6 +764,7 @@ describe('every contract call is refused, and recorded, unless its context fits 
     'subdistrict-names',
     'subdistricts',
     'service-unit-names',
+    'service-unit-exists',
   ];
 
   describe.each(Object.keys(CALLS) as (keyof typeof CALLS)[])('the %s call', (call) => {

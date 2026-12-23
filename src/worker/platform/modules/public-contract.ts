@@ -91,9 +91,15 @@ export type ContractCaller = Omit<
   'callerModuleId' | 'callerPermissions' | 'callerItemTypes' | 'writing'
 > & { writing?: CallerWriting };
 
+/** Who calls: a Module by its manifest, or a part of the platform by the same declarations (#97). */
+export type ContractUser = Pick<
+  BackendModuleManifest,
+  'moduleId' | 'permissions' | 'dependencies' | 'dataQualityItemTypes'
+>;
+
 /** The contracts of the Modules this one depends on, and of no others, for one request at a time. */
 export function contractsFor(
-  manifest: BackendModuleManifest,
+  manifest: ContractUser,
   manifests: readonly BackendModuleManifest[],
 ): (caller: ContractCaller) => PublicContracts {
   const offers = new Map<string, OfferedContract>();

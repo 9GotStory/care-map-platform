@@ -26,7 +26,7 @@ const STAFF = {
   userId: STAFF_ID,
   displayName: 'สมศรี ทดสอบ',
   status: 'approved',
-  roles: [{ role: 'service_unit_staff', serviceUnitId: 'SU-SYN-01' }],
+  roles: [{ role: 'district_health_office_staff' }],
   permissionSets: [],
   lastSignInAt: '2026-12-01T01:00:00.000Z',
   identities: [],

@@ -124,6 +124,44 @@ const FIELDS_BY_ROLE: Record<Role, readonly ProtectedField[]> = {
   system_administrator: [],
 };
 
+/** Makes the context of an allowed request, frozen like the scope it is given. */
+function issue(
+  { permissions, action, fields = [] }: AuthorizationRequest,
+  organizationScope: OrganizationScope,
+): AuthorizationContext {
+  const context: AuthorizationContext = Object.freeze({
+    namespace: permissions.namespace,
+    action,
+    fields: Object.freeze([...fields]),
+    organizationScope,
+  });
+  ISSUED.set(context, permissions);
+  return context;
+}
+
+const NOBODY: OrganizationScope = Object.freeze({
+  kind: 'service-units',
+  serviceUnitIds: Object.freeze([]),
+  villageCodes: Object.freeze([]),
+});
+
+/**
+ * Decides an action that is about no Person, such as managing accounts, by the role alone (#97).
+ * Its context covers no protected field and reaches nobody, so a System Administrator may ask a
+ * Public Contract what says nothing of any Person, and nothing else (BEH-004).
+ */
+export function authorizeAboutNoPerson(
+  { roles }: Pick<SignedInAccount, 'roles'>,
+  { permissions, action }: Pick<AuthorizationRequest, 'permissions' | 'action'>,
+): AuthorizationDecision {
+  const held =
+    permissions.actions.includes(action) &&
+    roles.some(({ role }) => permissions.roleGrants?.[role]?.includes(action));
+  if (!held) return DENIED;
+  const context = issue({ permissions, action }, NOBODY);
+  return { allowed: true, organizationScope: NOBODY, context, grantsUsed: [] };
+}
+
 export function authorize(
   account: Pick<SignedInAccount, 'roles' | 'boundedGrants'>,
   request: AuthorizationRequest,
@@ -166,13 +204,7 @@ export function authorize(
           ]),
         },
   );
-  const context: AuthorizationContext = Object.freeze({
-    namespace: permissions.namespace,
-    action,
-    fields: Object.freeze([...fields]),
-    organizationScope,
-  });
-  ISSUED.set(context, permissions);
+  const context = issue(request, organizationScope);
   const grantsUsed = everyone ? [] : grants.map(({ grantId }) => grantId);
   return { allowed: true, organizationScope, context, grantsUsed };
 }

@@ -190,6 +190,7 @@ async function callWith(c: Context<AppEnv>, context: AuthorizationContext) {
   }
   if (call === 'subdistricts') return contract.subdistricts(context);
   if (call === 'service-unit-names') return contract.serviceUnitNames(context);
+  if (call === 'service-unit-exists') return contract.serviceUnitExists(context, 'SU-SYN');
   const query = CALLS[call]?.batched;
   if (!query) throw new Error(`The example Module makes no ${call} call`);
   return query(contract)(context, { personIds: [] });
@@ -266,6 +267,13 @@ export const exampleModule: BackendModuleManifest = {
           return row ? [{ handle, ...row }] : [];
         }),
       });
+    })
+    .get('/service-units/:serviceUnitId/exists', lookup, async (c) => {
+      const exists = await registryContractOf(c).serviceUnitExists(
+        c.var.authorization,
+        c.req.param('serviceUnitId'),
+      );
+      return c.json({ exists });
     })
     .get('/dwellings/standing', lookup, async (c) => {
       const handles = (c.req.query('handles') ?? '').split(',').filter(Boolean);

@@ -14,7 +14,11 @@ import {
 } from '../../../platform/modules/public-contract';
 import { resolveIds } from '../aliases/alias-repository';
 import { digestOf, POSSIBLE_DUPLICATE, tellingOf } from '../duplicates/duplicate-detection';
-import { listServiceUnitNames, listSubdistricts } from '../master-data/master-data-repository';
+import {
+  exists,
+  listServiceUnitNames,
+  listSubdistricts,
+} from '../master-data/master-data-repository';
 import { adlStateFrom } from '../people/adl';
 import {
   careNetworkContactRows,
@@ -65,6 +69,7 @@ const CALL = {
   subdistrictNames: { action: 'contract.registry.subdistrict-names', fields: [] },
   subdistricts: { action: 'contract.registry.subdistricts', fields: [] },
   serviceUnitNames: { action: 'contract.registry.service-unit-names', fields: [] },
+  serviceUnitExists: { action: 'contract.registry.service-unit-exists', fields: [] },
   // A Person's standing in the registry is identity (Product Owner, 2026-12-15, #116).
   personStates: { action: 'contract.registry.person-states', fields: ['identity'] },
   // Refused or not, it says something of their standing in the registry, as personStates does.
@@ -276,6 +281,10 @@ export function registryContract(request: ContractRequest): RegistryContract {
     async serviceUnitNames(context) {
       await checkedContext(request, CALL.serviceUnitNames, context);
       return listServiceUnitNames(request.db);
+    },
+    async serviceUnitExists(context, serviceUnitId) {
+      await checkedContext(request, CALL.serviceUnitExists, context);
+      return exists(request.db, 'service-unit', serviceUnitId);
     },
     personStates: (context, query) =>
       batched(request, CALL.personStates, context, query, personStatesOf),
