@@ -7,7 +7,6 @@ import {
   type ModuleActivationStatus,
   type ModuleStatusChange,
   type ReviewKind,
-  type ReviewReferences,
 } from '@shared/schemas/modules';
 import { DataQualityTag, NotRecorded } from '@/components/shell/data-quality-tag';
 import { PageReadState } from '@/components/shell/page-read-state';
@@ -251,29 +250,35 @@ function PendingTag({ children }: { children: string }) {
   );
 }
 
-/** What keeps each review's reference from being sent, by its kind. */
-type ReferenceProblems = Partial<Record<ReviewKind, string>>;
+/** A field that can keep a change from being sent: each review's reference, and the reason. */
+type FormField = ReviewKind | 'reason';
 
-/** The reference typed for each review, or what the server would refuse of them. */
-function readReferences(
-  form: FormData,
-): { references: ReviewReferences } | { problems: ReferenceProblems } {
-  const typed = (kind: ReviewKind) => String(form.get(kind)).trim();
-  const blank = REVIEW_KINDS.filter((kind) => typed(kind).length === 0);
-  if (blank.length > 0) {
-    return {
-      problems: Object.fromEntries(
-        blank.map((kind) => [kind, `ใส่เลขที่อ้างอิงของ${REVIEW_KIND_LABEL[kind]}`]),
-      ),
-    };
+/** The fields in the order they are asked, which is the order the keyboard is taken to them. */
+const FORM_FIELDS: readonly FormField[] = [...REVIEW_KINDS, 'reason'];
+
+/** What keeps each field from being sent; none of them when the server would take the change. */
+type Problems = Partial<Record<FormField, string>>;
+
+/** What was typed into a field, as the server reads it. */
+const typed = (form: FormData, field: FormField) => String(form.get(field)).trim();
+
+/**
+ * What the server would refuse of the form, said beside each field before anything is sent.
+ * Only a change to Activated cites reviews (ADR-0040).
+ */
+function problemsOf(form: FormData, citesReviews: boolean): Problems {
+  const problems: Problems = {};
+  for (const kind of citesReviews ? REVIEW_KINDS : []) {
+    const { length } = typed(form, kind);
+    // Said under its own field, so neither repeats the field's label. A reference too long is
+    // said to be, never cut: the history keeps it for good (critique F4).
+    if (length === 0) problems[kind] = 'ใส่เลขที่หรือรหัสอ้างอิงของเอกสาร';
+    else if (length > MAX_REVIEW_REFERENCE_LENGTH) {
+      problems[kind] = `ยาวเกิน ${MAX_REVIEW_REFERENCE_LENGTH} ตัวอักษร`;
+    }
   }
-  return {
-    references: {
-      purposeAndLegalBasisReview: typed('purposeAndLegalBasisReview'),
-      securityReview: typed('securityReview'),
-      migrationVerification: typed('migrationVerification'),
-    },
-  };
+  if (typed(form, 'reason').length === 0) problems.reason = 'ใส่เหตุผล';
+  return problems;
 }
 
 type HistoryEntry = ModuleView['history'][number];
@@ -308,18 +313,21 @@ function ReviewsCited({ id, entry }: { id: string; entry: HistoryEntry }) {
   if (references === null) {
     return entry.toStatus === 'activated' ? (
       <p>
-        หลักฐานการอนุมัติ: <NotRecorded>ไม่ได้บันทึกแยกตามผลทบทวน</NotRecorded>
+        หลักฐานการอนุมัติ: <NotRecorded>บันทึกก่อนเริ่มแยกตามผลทบทวน</NotRecorded>
       </p>
     ) : null;
   }
   return (
     <div role="group" aria-labelledby={id}>
       <p id={id}>หลักฐานการอนุมัติ</p>
-      <dl className="grid gap-x-3 pl-3 sm:grid-cols-[auto_1fr]">
+      <dl className="grid gap-x-3 pl-3 sm:grid-cols-[auto_1fr] sm:gap-y-1">
         {REVIEW_KINDS.map((kind) => (
           <div key={kind} className="contents">
             <dt className="text-mute">{REVIEW_KIND_LABEL[kind]}</dt>
-            <dd className="min-w-0 break-words tabular-nums max-sm:mb-1">{references[kind]}</dd>
+            {/* An identifier, read whole: a browser's translation leaves it alone. */}
+            <dd translate="no" className="min-w-0 break-words tabular-nums max-sm:mb-1">
+              {references[kind]}
+            </dd>
           </div>
         ))}
       </dl>
@@ -451,40 +459,65 @@ function ModuleSection({ module }: { module: ModuleView }) {
  * One field for each review becoming Activated cites (ADR-0040). Each takes a document's
  * number or code only, and is never filled in from an earlier approval.
  */
-function ReviewFields({ id, problems }: { id: string; problems: ReferenceProblems }) {
+function ReviewFields({
+  id,
+  problems,
+  citedBefore,
+  onCorrect,
+}: {
+  id: string;
+  problems: Problems;
+  /** Whether an earlier approval of this Module cited reviews, which may be cited again. */
+  citedBefore: boolean;
+  /** A field was typed in: what was wrong with it no longer stands. */
+  onCorrect: (field: FormField) => void;
+}) {
   const hintId = `${id}-hint`;
   return (
-    <fieldset className="space-y-3">
-      <legend className="text-sm font-semibold text-mute">หลักฐานการอนุมัติ</legend>
+    <fieldset>
+      {/* The legend and what it asks for read as one heading, apart from the fields below. */}
+      <legend className="mb-1 text-sm font-semibold text-mute">หลักฐานการอนุมัติ</legend>
       <p id={hintId} className="text-sm text-mute">
-        ใส่เลขที่หรือรหัสอ้างอิงของเอกสารเท่านั้น ช่องละหนึ่งรายการ ห้ามใส่ชื่อหรือข้อมูลส่วนบุคคล
+        ใส่เลขที่หรือรหัสอ้างอิงของเอกสารเท่านั้น ห้ามใส่ชื่อหรือข้อมูลส่วนบุคคล
       </p>
-      {REVIEW_KINDS.map((kind) => {
-        const fieldId = `${id}-${kind}`;
-        const problem = problems[kind];
-        return (
-          <div key={kind} className="flex max-w-md flex-col gap-1">
-            <label htmlFor={fieldId} className="text-sm text-mute">
-              {REVIEW_KIND_LABEL[kind]}
-            </label>
-            <input
-              id={fieldId}
-              name={kind}
-              required
-              maxLength={MAX_REVIEW_REFERENCE_LENGTH}
-              autoComplete="off"
-              aria-invalid={problem !== undefined}
-              aria-describedby={problem ? `${fieldId}-problem ${hintId}` : hintId}
-              className={`${controlClass} ${invalidControl} tabular-nums`}
-            />
-            {problem && (
-              <p id={`${fieldId}-problem`} className="text-sm font-semibold text-crit-ink">
-                {problem}
-              </p>
-            )}
-          </div>
-        );
-      })}
+      {citedBefore && (
+        // The approver judges whether an earlier review still holds; the screen fills in none.
+        <p className="text-sm text-mute">เลขที่จากการอนุมัติครั้งก่อนในประวัติ อ้างซ้ำได้หากเห็นว่ายังใช้ได้</p>
+      )}
+      <div className="mt-3 space-y-3">
+        {REVIEW_KINDS.map((kind) => {
+          const fieldId = `${id}-${kind}`;
+          const problem = problems[kind];
+          return (
+            // The form's width, as the reason is: a long reference is checked whole.
+            <div key={kind} className="flex flex-col gap-1">
+              <label htmlFor={fieldId} className="text-sm text-mute">
+                {REVIEW_KIND_LABEL[kind]}
+              </label>
+              <input
+                id={fieldId}
+                name={kind}
+                required
+                // A code, not prose: nothing corrects, capitalises or translates it.
+                autoComplete="off"
+                autoCapitalize="off"
+                autoCorrect="off"
+                spellCheck={false}
+                translate="no"
+                onChange={() => onCorrect(kind)}
+                aria-invalid={problem !== undefined}
+                aria-describedby={problem ? `${fieldId}-problem ${hintId}` : hintId}
+                className={`${controlClass} ${invalidControl} tabular-nums`}
+              />
+              {problem && (
+                <p id={`${fieldId}-problem`} className="text-sm font-semibold text-crit-ink">
+                  {problem}
+                </p>
+              )}
+            </div>
+          );
+        })}
+      </div>
     </fieldset>
   );
 }
@@ -505,8 +538,11 @@ function StatusChangeForm({
       await queryClient.invalidateQueries({ queryKey: modulesQueryOptions.queryKey });
     },
   });
-  const [problems, setProblems] = useState<ReferenceProblems>({});
+  const [problems, setProblems] = useState<Problems>({});
   const [chosenKey, setChosenKey] = useState<OfferedChange['key'] | ''>('');
+  // A problem stands until its field is typed in again, not until the next try (critique F3).
+  const correct = (field: FormField) =>
+    setProblems((standing) => (field in standing ? { ...standing, [field]: undefined } : standing));
   const offered = offeredChanges(module);
   if (offered.length === 0) return null;
   // One change needs no choosing. Of two, neither is chosen for the approver.
@@ -517,6 +553,8 @@ function StatusChangeForm({
   return (
     <form
       aria-labelledby={headingId}
+      // Its own messages, beside each field and in Thai, in place of the browser's (critique F1).
+      noValidate
       className="space-y-4 border-t border-rule pt-4"
       onSubmit={(event) => {
         event.preventDefault();
@@ -524,28 +562,33 @@ function StatusChangeForm({
         // A failure from an earlier save is not left beside this attempt's own problem.
         change.reset();
         const form = new FormData(event.currentTarget);
+        const found = problemsOf(form, chosen.status === 'activated');
+        setProblems(found);
+        const first = FORM_FIELDS.find((field) => found[field] !== undefined);
+        if (first) {
+          event.currentTarget.querySelector<HTMLElement>(`[name="${first}"]`)?.focus();
+          return;
+        }
         // The approval is tied to the declaration version shown here.
         const approved = {
           processingDeclarationVersion: module.processingDeclaration.version,
-          reason: String(form.get('reason')).trim(),
+          reason: typed(form, 'reason'),
         };
-        // A suspension stops the use of data, so it cites a reason and no review (ADR-0040).
-        if (chosen.status === 'suspended') {
-          change.mutate({ saved: chosen.saved, input: { status: chosen.status, ...approved } });
-          return;
-        }
-        const read = readReferences(form);
-        if ('problems' in read) {
-          setProblems(read.problems);
-          // The first review still to cite, in the order they are asked.
-          const first = REVIEW_KINDS.find((kind) => read.problems[kind] !== undefined);
-          if (first) event.currentTarget.querySelector<HTMLElement>(`[name="${first}"]`)?.focus();
-          return;
-        }
-        setProblems({});
         change.mutate({
           saved: chosen.saved,
-          input: { status: chosen.status, ...approved, reviewReferences: read.references },
+          input:
+            chosen.status === 'activated'
+              ? {
+                  status: chosen.status,
+                  ...approved,
+                  reviewReferences: {
+                    purposeAndLegalBasisReview: typed(form, 'purposeAndLegalBasisReview'),
+                    securityReview: typed(form, 'securityReview'),
+                    migrationVerification: typed(form, 'migrationVerification'),
+                  },
+                }
+              : // A suspension stops the use of data, so it cites a reason and no review.
+                { status: chosen.status, ...approved },
         });
       }}
     >
@@ -577,7 +620,12 @@ function StatusChangeForm({
             <p className="text-sm">{chosen.consequence}</p>
           </div>
           {chosen.status === 'activated' && (
-            <ReviewFields id={`${module.moduleId}-references`} problems={problems} />
+            <ReviewFields
+              id={`${module.moduleId}-references`}
+              problems={problems}
+              citedBefore={module.history.some((entry) => entry.reviewReferences !== null)}
+              onCorrect={correct}
+            />
           )}
           <div className="flex flex-col gap-1 text-sm text-mute">
             <label htmlFor={reasonId}>เหตุผล</label>
@@ -586,8 +634,16 @@ function StatusChangeForm({
               name="reason"
               required
               maxLength={500}
-              className={textareaClass}
+              onChange={() => correct('reason')}
+              aria-invalid={problems.reason !== undefined}
+              aria-describedby={problems.reason ? `${reasonId}-problem` : undefined}
+              className={`${textareaClass} ${invalidControl}`}
             />
+            {problems.reason && (
+              <p id={`${reasonId}-problem`} className="font-semibold text-crit-ink">
+                {problems.reason}
+              </p>
+            )}
           </div>
           {change.isError && (
             <SaveFailure

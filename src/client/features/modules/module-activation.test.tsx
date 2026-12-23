@@ -200,6 +200,10 @@ describe('the Modules administration screen', () => {
       'SECURITY-SYN-001',
       'MIGRATION-SYN-001',
     ]);
+    // An identifier, read whole: a browser's translation leaves it alone.
+    for (const reference of cited.getAllByRole('definition')) {
+      expect(reference).toHaveAttribute('translate', 'no');
+    }
   });
 
   it('says that an activation recorded before reviews were named cites none by kind', async () => {
@@ -213,7 +217,8 @@ describe('the Modules administration screen', () => {
 
     const example = await screen.findByRole('region', { name: 'โมดูลตัวอย่าง' });
     const [activation] = within(example).getAllByRole('listitem');
-    expect(activation).toHaveTextContent('หลักฐานการอนุมัติ: ไม่ได้บันทึกแยกตามผลทบทวน');
+    // It says why none is named, so it is not read as something the approver left out.
+    expect(activation).toHaveTextContent('หลักฐานการอนุมัติ: บันทึกก่อนเริ่มแยกตามผลทบทวน');
     expect(within(activation!).queryByRole('term')).not.toBeInTheDocument();
   });
 
@@ -257,10 +262,18 @@ describe('the Modules administration screen', () => {
     const evidence = within(form).getByRole('group', { name: 'หลักฐานการอนุมัติ' });
     expect(within(evidence).getAllByRole('textbox')).toHaveLength(3);
     for (const label of REVIEW_LABELS) {
-      expect(within(evidence).getByLabelText(label)).toHaveAccessibleDescription(
-        /เลขที่หรือรหัสอ้างอิงของเอกสารเท่านั้น .*ห้ามใส่ชื่อหรือข้อมูลส่วนบุคคล/,
+      const field = within(evidence).getByLabelText(label);
+      expect(field).toHaveAccessibleDescription(
+        'ใส่เลขที่หรือรหัสอ้างอิงของเอกสารเท่านั้น ห้ามใส่ชื่อหรือข้อมูลส่วนบุคคล',
       );
+      // A code, not prose: the browser neither corrects it, capitalises it nor translates it.
+      expect(field).toHaveAttribute('spellcheck', 'false');
+      expect(field).toHaveAttribute('autocapitalize', 'off');
+      expect(field).toHaveAttribute('autocorrect', 'off');
+      expect(field).toHaveAttribute('translate', 'no');
     }
+    // Nothing was approved before, so there is no earlier reference to cite again.
+    expect(evidence).not.toHaveTextContent('อ้างซ้ำได้');
 
     const example = screen.getByRole('region', { name: 'โมดูลตัวอย่าง' });
     expect(within(example).getByRole('form', { name: 'เปลี่ยนสถานะ' })).toHaveTextContent(
@@ -269,12 +282,15 @@ describe('the Modules administration screen', () => {
   });
 
   it.each([
-    [[1], 'ผลทบทวนความปลอดภัย', 'ใส่เลขที่อ้างอิงของผลทบทวนความปลอดภัย'],
+    ['only spaces', [1], 'ผลทบทวนความปลอดภัย'],
     // Of two left blank, the keyboard goes to the first, and each says what it lacks.
-    [[2, 0], 'ผลทบทวนวัตถุประสงค์และฐานทางกฎหมาย', 'ใส่เลขที่อ้างอิงของผลทบทวนวัตถุประสงค์และฐานทางกฎหมาย'],
+    ['only spaces', [2, 0], 'ผลทบทวนวัตถุประสงค์และฐานทางกฎหมาย'],
+    // Critique F1: an empty field is told the same way, not by the browser's own message.
+    ['nothing', [2], 'ผลตรวจการย้ายข้อมูล'],
+    ['nothing', [0, 1, 2], 'ผลทบทวนวัตถุประสงค์และฐานทางกฎหมาย'],
   ])(
-    'points at each review left blank before sending anything (%#)',
-    async (blank, focused, problem) => {
+    'points at each review holding %s before sending anything (%#)',
+    async (holding, blank, focused) => {
       const posted: unknown[] = [];
       serve(APPROVER_ME, ({ method, body }) => {
         if (method === 'POST') posted.push(body);
@@ -284,10 +300,9 @@ describe('the Modules administration screen', () => {
 
       const registry = await screen.findByRole('region', { name: 'ทะเบียนกลุ่มเปราะบาง' });
       for (const [index, label] of REVIEW_LABELS.entries()) {
-        await userEvent.type(
-          within(registry).getByLabelText(label),
-          blank.includes(index) ? '   ' : references('001')[index]!,
-        );
+        const field = within(registry).getByLabelText(label);
+        if (!blank.includes(index)) await userEvent.type(field, references('001')[index]!);
+        else if (holding === 'only spaces') await userEvent.type(field, '   ');
       }
       await userEvent.type(within(registry).getByLabelText('เหตุผล'), 'ผ่านการทบทวน');
       await userEvent.click(within(registry).getByRole('button', { name: 'เปิดใช้โมดูลนี้' }));
@@ -296,16 +311,103 @@ describe('the Modules administration screen', () => {
         const field = within(registry).getByLabelText(label);
         expect(field).toHaveAttribute('aria-invalid', String(blank.includes(index)));
         if (blank.includes(index)) {
-          expect(field).toHaveAccessibleDescription(new RegExp(`^ใส่เลขที่อ้างอิงของ${label} `));
+          // The problem is said first, then the hint; it does not repeat the field's label.
+          expect(field).toHaveAccessibleDescription(/^ใส่เลขที่หรือรหัสอ้างอิงของเอกสาร ใส่เลขที่/);
         }
       }
-      expect(within(registry).getByLabelText(focused)).toHaveAccessibleDescription(
-        new RegExp(problem),
-      );
       expect(within(registry).getByLabelText(focused)).toHaveFocus();
       expect(posted).toEqual([]);
     },
   );
+
+  // Critique F2: a blank reason was sent, and came back as a failure that named no field.
+  it.each([
+    ['nothing', ''],
+    ['only spaces', '   '],
+  ])('points at a reason holding %s, on a suspension as on an activation', async (_what, typed) => {
+    const posted: unknown[] = [];
+    const activated = { ...EXAMPLE, status: 'activated', history: [EXAMPLE.history[0]] };
+    serve(APPROVER_ME, ({ method, body }) => {
+      if (method === 'POST') posted.push(body);
+      return Response.json({ modules: [REGISTRY, activated] });
+    });
+    renderAt('/modules');
+
+    // A suspension asks for the reason alone, so this is all it can get wrong.
+    const example = await screen.findByRole('region', { name: 'โมดูลตัวอย่าง' });
+    const suspending = within(example).getByLabelText('เหตุผล');
+    if (typed) await userEvent.type(suspending, typed);
+    await userEvent.click(within(example).getByRole('button', { name: 'ระงับชั่วคราว' }));
+    expect(suspending).toHaveAttribute('aria-invalid', 'true');
+    expect(suspending).toHaveAccessibleDescription('ใส่เหตุผล');
+    expect(suspending).toHaveFocus();
+
+    // An activation with its reviews cited is stopped at the reason.
+    const registry = screen.getByRole('region', { name: 'ทะเบียนกลุ่มเปราะบาง' });
+    await citeReviews(registry);
+    const activating = within(registry).getByLabelText('เหตุผล');
+    if (typed) await userEvent.type(activating, typed);
+    await userEvent.click(within(registry).getByRole('button', { name: 'เปิดใช้โมดูลนี้' }));
+    expect(activating).toHaveAccessibleDescription('ใส่เหตุผล');
+    expect(activating).toHaveFocus();
+
+    // With a review blank too, the keyboard goes to the review, which comes first.
+    const securityReview = within(registry).getByLabelText('ผลทบทวนความปลอดภัย');
+    await userEvent.clear(securityReview);
+    await userEvent.click(within(registry).getByRole('button', { name: 'เปิดใช้โมดูลนี้' }));
+    expect(securityReview).toHaveFocus();
+    expect(activating).toHaveAttribute('aria-invalid', 'true');
+
+    expect(posted).toEqual([]);
+  });
+
+  // Critique F3: a corrected field stayed marked, and announced, as wrong until the next try.
+  it('lets go of a problem as soon as its field is corrected, and keeps the others', async () => {
+    serve(APPROVER_ME, () => Response.json({ modules: [REGISTRY] }));
+    renderAt('/modules');
+    const registry = await screen.findByRole('region', { name: 'ทะเบียนกลุ่มเปราะบาง' });
+    await userEvent.click(within(registry).getByRole('button', { name: 'เปิดใช้โมดูลนี้' }));
+    const securityReview = within(registry).getByLabelText('ผลทบทวนความปลอดภัย');
+    const reason = within(registry).getByLabelText('เหตุผล');
+    expect(securityReview).toHaveAttribute('aria-invalid', 'true');
+    expect(reason).toHaveAttribute('aria-invalid', 'true');
+
+    await userEvent.type(securityReview, 'S');
+
+    expect(securityReview).toHaveAttribute('aria-invalid', 'false');
+    expect(securityReview).not.toHaveAccessibleDescription(/^ใส่เลขที่หรือรหัสอ้างอิงของเอกสาร ใส่/);
+    expect(within(registry).getByLabelText('ผลตรวจการย้ายข้อมูล')).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
+
+    await userEvent.type(reason, 'ผ');
+
+    expect(reason).toHaveAttribute('aria-invalid', 'false');
+    expect(reason).not.toHaveAccessibleDescription();
+  });
+
+  // Critique F4: a reference past the limit was cut without a word, in a record kept for good.
+  it('says that a reference is too long, and keeps all of what was typed', async () => {
+    const posted: unknown[] = [];
+    serve(APPROVER_ME, ({ method, body }) => {
+      if (method === 'POST') posted.push(body);
+      return Response.json({ modules: [REGISTRY] });
+    });
+    renderAt('/modules');
+    const registry = await screen.findByRole('region', { name: 'ทะเบียนกลุ่มเปราะบาง' });
+    await citeReviews(registry);
+    const migration = within(registry).getByLabelText('ผลตรวจการย้ายข้อมูล');
+    await userEvent.clear(migration);
+    await userEvent.type(migration, 'M'.repeat(101));
+    await userEvent.type(within(registry).getByLabelText('เหตุผล'), 'ผ่านการทบทวน');
+    await userEvent.click(within(registry).getByRole('button', { name: 'เปิดใช้โมดูลนี้' }));
+
+    expect(migration).toHaveValue('M'.repeat(101));
+    expect(migration).toHaveAccessibleDescription(/^ยาวเกิน 100 ตัวอักษร /);
+    expect(migration).toHaveFocus();
+    expect(posted).toEqual([]);
+  });
 
   it('names who approved each change, not their User ID', async () => {
     serve(APPROVER_ME, () => Response.json({ modules: [EXAMPLE] }));
@@ -491,6 +593,11 @@ describe('a Module Awaiting Re-approval on the Modules screen (ADR-0040)', () =>
 
     // The references of the earlier approval are in the history, never in the fields.
     expect(within(awaiting).getByRole('list')).toHaveTextContent('SECURITY-SYN-001');
+    // They may be cited again, by the approver's own hand (ADR-0040).
+    const form = within(awaiting).getByRole('form', { name: 'อนุมัติฉบับใหม่หรือระงับ' });
+    expect(within(form).getByRole('group', { name: 'หลักฐานการอนุมัติ' })).toHaveTextContent(
+      'เลขที่จากการอนุมัติครั้งก่อนในประวัติ อ้างซ้ำได้หากเห็นว่ายังใช้ได้',
+    );
     for (const label of REVIEW_LABELS) {
       expect(within(awaiting).getByLabelText(label)).toHaveValue('');
     }
