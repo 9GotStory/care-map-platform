@@ -1,5 +1,6 @@
 import { subdistrictCodesHeld } from './modules/registry/public-contract';
 import type { GeographicScope } from './platform/configuration';
+import { isInDistrict } from './platform/geography/subdistrict-boundaries';
 
 /**
  * What is wrong with the Geographic Scope against the data the deployment holds, or nothing
@@ -11,7 +12,7 @@ export async function geographicScopeProblem(
   db: D1Database,
   { district }: GeographicScope,
 ): Promise<string | undefined> {
-  const outside = (await subdistrictCodesHeld(db)).filter((code) => !code.startsWith(district));
+  const outside = (await subdistrictCodesHeld(db)).filter((code) => !isInDistrict(code, district));
   if (outside.length === 0) return undefined;
   return `GEOGRAPHIC_SCOPE_DISTRICT is ${district}, but registry master data holds subdistricts of other districts: ${outside.join(', ')}`;
 }

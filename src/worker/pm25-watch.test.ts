@@ -12,6 +12,7 @@ import { seedAccount } from './test/accounts';
 import { exampleModule } from './test/example-module';
 import { MODULES } from './modules';
 import { asDeclaredEarlier, recordedStatuses, withStatuses } from './test/modules';
+import { holdSubdistricts } from './test/registry';
 
 /**
  * Watching the air with the mock provider (#41; Spec #3), through the Worker HTTP
@@ -539,17 +540,7 @@ describe('A scheduler tick on a configuration that is wrong', () => {
 // Last, because master data is append-only: once it holds subdistricts of 9901, a deployment of
 // any other synthetic district is misconfigured (ADR-0043).
 describe('The watch view of subdistricts the registry names', () => {
-  beforeAll(async () => {
-    await env.DB.batch(
-      SUBDISTRICTS.flatMap(({ code, name }) => [
-        env.DB.prepare('INSERT INTO registry_subdistrict (code) VALUES (?)').bind(code),
-        env.DB.prepare(
-          `INSERT INTO registry_subdistrict_version (code, version, name, effective_from, recorded_at, recorded_by)
-           VALUES (?, 1, ?, '2026-12-10T00:00:00.000Z', '2026-12-10T00:00:00.000Z', 'test')`,
-        ).bind(code, name),
-      ]),
-    );
-  });
+  beforeAll(() => holdSubdistricts(env.DB, SUBDISTRICTS));
 
   it('gives each subdistrict its latest readings, each with its source, nature, averaging period and time', async () => {
     const careMap = at('2026-12-15T07:02:00.000Z');

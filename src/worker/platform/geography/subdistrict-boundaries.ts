@@ -13,6 +13,10 @@ export type MultiPolygon = readonly (readonly (readonly Position[])[])[];
 /** Each subdistrict of the Geographic Scope by its six-digit code, with its area. */
 export type SubdistrictBoundaries = Readonly<Record<string, MultiPolygon>>;
 
+/** Whether a subdistrict is of this district, as the codes themselves say. */
+export const isInDistrict = (subdistrictCode: string, district: string): boolean =>
+  subdistrictCode.startsWith(district);
+
 /**
  * Reads SUBDISTRICT_BOUNDARIES: a JSON object from each subdistrict code of the
  * district to its MultiPolygon coordinates. Anything else is a problem, never a default.
@@ -39,7 +43,7 @@ export function readSubdistrictBoundaries(
   const entries = Object.entries(parsed);
   if (entries.length === 0) return problem('names no subdistrict');
   for (const [code, area] of entries) {
-    if (!/^\d{6}$/.test(code) || !code.startsWith(district)) {
+    if (!/^\d{6}$/.test(code) || !isInDistrict(code, district)) {
       return problem(`names ${code}, which is not a subdistrict of district ${district}`);
     }
     if (!isMultiPolygon(area)) {

@@ -10,6 +10,7 @@ import { createScheduledHandler } from './scheduled';
 import { seedAccount } from './test/accounts';
 import { exampleModule } from './test/example-module';
 import { withStatuses } from './test/modules';
+import { holdSubdistricts } from './test/registry';
 
 /**
  * A Deployment's Geographic Scope never changes for the life of its data (#100, ADR-0043,
@@ -54,15 +55,10 @@ afterEach(() => {
   errorLog.mockRestore();
 });
 
-const holdSubdistricts = (...codes: string[]) =>
-  env.DB.batch(
-    codes.flatMap((code) => [
-      env.DB.prepare('INSERT INTO registry_subdistrict (code) VALUES (?)').bind(code),
-      env.DB.prepare(
-        `INSERT INTO registry_subdistrict_version (code, version, name, effective_from, recorded_at, recorded_by)
-         VALUES (?, 1, ?, '2026-12-10T00:00:00.000Z', '2026-12-10T00:00:00.000Z', 'test')`,
-      ).bind(code, `ตำบลทดสอบ ${code}`),
-    ]),
+const hold = (...codes: string[]) =>
+  holdSubdistricts(
+    env.DB,
+    codes.map((code) => ({ code, name: `ตำบลทดสอบ ${code}` })),
   );
 
 /** A System Administrator adds a subdistrict through the registry's own route. */
@@ -114,7 +110,7 @@ describe('while master data holds no subdistrict (BEH-058, characterization)', (
 });
 
 describe('while every subdistrict held is in the Geographic Scope (BEH-058, characterization)', () => {
-  beforeAll(() => holdSubdistricts('990101', '990102'));
+  beforeAll(() => hold('990101', '990102'));
 
   it('serves requests and runs scheduled jobs', async () => {
     expect((await createApp().request(ME, { headers: STAFF }, env)).status).toBe(200);
@@ -126,21 +122,20 @@ describe('while every subdistrict held is in the Geographic Scope (BEH-058, char
     expect((await addSubdistrict('990103')).status).toBe(201);
   });
 
-  it('asks master data once per isolate, not once per request', async () => {
-    const prepare = vi.spyOn(env.DB, 'prepare');
-    const app = createApp();
+  // Here, before the refusals: from now on master data holds a subdistrict of another district.
+  it('is remembered by an isolate that saw it fit, and checked by one started later', async () => {
+    const started = createApp();
+    expect((await started.request(ME, { headers: STAFF }, env)).status).toBe(200);
 
-    await app.request(ME, { headers: STAFF }, env);
-    await app.request(ME, { headers: STAFF }, env);
+    await hold('980102');
 
-    const asked = prepare.mock.calls.filter(([sql]) => sql.includes('registry_subdistrict'));
-    prepare.mockRestore();
-    expect(asked).toHaveLength(1);
+    expect((await started.request(ME, { headers: STAFF }, env)).status).toBe(200);
+    expect((await createApp().request(ME, { headers: STAFF }, env)).status).toBe(503);
   });
 });
 
 describe('while master data holds subdistricts of another district (BEH-058)', () => {
-  beforeAll(() => holdSubdistricts('980102', '980101'));
+  beforeAll(() => hold('980101'));
 
   const MISMATCH =
     'GEOGRAPHIC_SCOPE_DISTRICT is 9901, but registry master data holds subdistricts of other districts: 980101, 980102';
@@ -183,6 +178,15 @@ describe('while master data holds subdistricts of another district (BEH-058)', (
       '990103',
     ]);
     expect(await auditEntryCount()).toBe(before);
+  });
+
+  it('refuses, and logs, every request: a mismatch is never remembered (characterization)', async () => {
+    const app = createApp();
+
+    expect((await app.request(ME, { headers: STAFF }, env)).status).toBe(503);
+    expect((await app.request(ME, { headers: STAFF }, env)).status).toBe(503);
+
+    expect(logged()).toHaveLength(2);
   });
 
   it('runs no scheduled job, and says why in the Operational Log', async () => {

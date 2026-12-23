@@ -4,6 +4,8 @@ status: accepted
 
 # Modules talk through public contracts and outbox-delivered events, in one direction
 
+**Amended by ADR-0043 (2026-12-24):** the platform's own check of the Geographic Scope asks the registry's Public Contract for the subdistrict codes held without an authorization context, before anyone is signed in. The text below records the original decision and still governs every other query and command.
+
 Neither reference repository shows module communication: the starter template is one `app.ts`, and in the ThaiPHC Portal the `sync` and `quality` folders import each other's internals in a cycle. Here the `Vulnerable Person Registry` is the `Core Module`, under the same boundary and data-ownership rules as any other. Dependency runs one way: a `Feature Module` may depend on the Core Module's `Public Contract`; the Core Module never depends on a Feature Module; Feature Modules never call each other's internal services or repositories or write each other's tables.
 
 There are two kinds of communication. Synchronous queries and commands go through a `Public Contract` when a result is needed at once. `Domain Events` are recorded in a transactional outbox in the same atomic transaction as the change they describe and are delivered at least once to statically registered subscribers. The platform layer, not the registry, owns the dispatcher, the subscription registry, delivery tracking and the `Lifecycle Coordinator`, so a new module subscribes without the registry changing.

@@ -34,7 +34,7 @@ import { checkedBody, RecordedRefusal } from './platform/http/refusal';
 import { bypassesAccessPolicy, failsCsrfCheck } from './platform/http/request-guards';
 import { ChangeNotSavedError, ChangeRefusedError } from './platform/transactions';
 import { readConfiguration, type PlatformConfiguration } from './platform/configuration';
-import { writeOperationalLog } from './platform/operational-log';
+import { writeConfigurationProblem, writeOperationalLog } from './platform/operational-log';
 import { PersonHoldings } from './platform/lifecycle/person-holdings';
 import { DeclaredEvents, EventRefusedError } from './platform/outbox/event-declaration';
 import { Outbox } from './platform/outbox/outbox';
@@ -106,14 +106,8 @@ const signedIn = (dependencies: Required<AppDependencies>) => {
       return c.json(errorBody('CSRF_REJECTED', 'The request did not come from Care Map'), 403);
     }
     const misconfigured = (problem: string) => {
-      // The mistake is seen (ADR-0039) in the Operational Log, never the browser (ADR-0029).
       const correlationId = dependencies.newId();
-      writeOperationalLog({
-        level: 'error',
-        code: 'CONFIGURATION_ERROR',
-        message: problem,
-        correlationId,
-      });
+      writeConfigurationProblem(problem, correlationId);
       c.header('X-Correlation-Id', correlationId);
       return c.json(errorBody('CONFIGURATION_ERROR', 'Care Map is not configured correctly'), 503);
     };

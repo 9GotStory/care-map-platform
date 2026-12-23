@@ -17,6 +17,7 @@ import {
 } from '@shared/schemas/master-data';
 import { isSystemAdministrator } from '../../../platform/accounts/access-model';
 import type { AuditedAction } from '../../../platform/audit/audit-log';
+import { isInDistrict } from '../../../platform/geography/subdistrict-boundaries';
 import type { AppEnv } from '../../../platform/http/app-env';
 import { checkedBody, refuse, type Refusal } from '../../../platform/http/refusal';
 import { commitChange, type ExpectedRefusal } from '../../../platform/transactions';
@@ -242,7 +243,7 @@ export const masterDataRoutes = new Hono<AppEnv>()
     async (c) => {
       const { code, name } = c.req.valid('json');
       const { district } = c.var.configuration.geographicScope;
-      if (!code.startsWith(district)) {
+      if (!isInDistrict(code, district)) {
         return refuse(c, ACTION.addSubdistrict, {
           code: 'OUTSIDE_GEOGRAPHIC_SCOPE',
           message: `A subdistrict must be in district ${district}, which this deployment serves`,
