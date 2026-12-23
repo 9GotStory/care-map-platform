@@ -21,7 +21,10 @@ export interface AppEnv {
     handles: Handles;
     /** Set only by requirePermission: whose Persons this request may reach. */
     organizationScope: OrganizationScope;
-    /** Set only by requirePermission: the decision a Public Contract call carries (ADR-0009). */
+    /**
+     * Set only by requirePermission, and by account management's own check, whose context reaches
+     * no Person (#97): the decision a Public Contract call carries (ADR-0009).
+     */
     authorization: AuthorizationContext;
     /** Set for a Module's routes: the Public Contracts of the Modules it depends on. */
     publicContracts: PublicContracts;

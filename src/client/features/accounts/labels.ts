@@ -5,7 +5,7 @@ import type {
   RoleAssignment,
 } from '@shared/schemas/access';
 import { PENDING_SIGN_IN_DAYS } from '@shared/schemas/accounts';
-import type { RefusalReasons } from '@/lib/failure-code';
+import { failureCode, type RefusalReasons } from '@/lib/failure-code';
 
 export const ROLE_LABEL: Record<Role, string> = {
   service_unit_staff: 'เจ้าหน้าที่หน่วยบริการ',
@@ -62,7 +62,8 @@ export function lastSignInText(value: string | null): string {
 }
 
 /** Why no Service Unit Staff role can be given: there is nothing to check its unit against (#97). */
-export const REGISTRY_NOT_ACTIVATED = 'ทะเบียนไม่ได้เปิดใช้อยู่ จึงบันทึกบทบาทเจ้าหน้าที่หน่วยบริการไม่ได้';
+export const REGISTRY_NOT_ACTIVATED =
+  'ทะเบียนไม่ได้เปิดใช้อยู่ จึงบันทึกบทบาทเจ้าหน้าที่หน่วยบริการไม่ได้ ต้องเปิดใช้ทะเบียนที่หน้าการเปิดใช้โมดูลก่อน';
 
 /** Why the server refused an account change, by its code. */
 export const ACCOUNT_REFUSAL: RefusalReasons = {
@@ -80,6 +81,13 @@ export const ACCOUNT_REFUSAL: RefusalReasons = {
   FORBIDDEN: 'บัญชีนี้ไม่มีสิทธิ์จัดการบัญชีผู้ใช้',
   NOT_FOUND: 'ไม่พบบัญชีนี้',
 };
+
+/** Refusals no edit to the form answers: the remedy is somewhere else, and their reason names it. */
+const REMEDY_ELSEWHERE = ['LAST_SYSTEM_ADMINISTRATOR', 'REGISTRY_NOT_ACTIVATED'];
+
+/** SaveFailure's `whenNotSaved` for a refused change: nothing to correct here, or its own words. */
+export const correctionHint = (error: unknown): null | undefined =>
+  REMEDY_ELSEWHERE.includes(failureCode(error) ?? '') ? null : undefined;
 
 /** An account read that was refused: says why, then what was not shown. Saves use SaveFailure. */
 export function failureText(code: string | undefined, outcome: string): string {

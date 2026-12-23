@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { RoleAssignment } from '@shared/schemas/access';
 import { createApp, type AppDependencies } from './app';
 import { MODULES } from './modules';
+import type { RegistryContract } from './modules/registry/public-contract';
 import { seedAccount } from './test/accounts';
 import { asDeclaredEarlier, recordedStatuses } from './test/modules';
 
@@ -364,5 +365,51 @@ describe('the Service Units the role editor offers (#97)', () => {
         reason: 'FORBIDDEN',
       }),
     ]);
+  });
+});
+
+describe('what account management reaches through the Public Contract of the registry (#97)', () => {
+  /** The registry, its unit names answered only after `probe` tried something else on the context. */
+  const probed = (
+    probe: (
+      ...args: [RegistryContract, Parameters<RegistryContract['serviceUnitNames']>[0]]
+    ) => unknown,
+  ): AppDependencies => ({
+    ...ACTIVATED,
+    modules: MODULES.map((manifest) => ({
+      ...manifest,
+      publicContracts: manifest.publicContracts.map((offer) => ({
+        ...offer,
+        provide: (request: Parameters<typeof offer.provide>[0]) => {
+          const contract = offer.provide(request) as RegistryContract;
+          return {
+            ...contract,
+            serviceUnitNames: async (context) => {
+              await probe(contract, context);
+              return contract.serviceUnitNames(context);
+            },
+          } satisfies RegistryContract;
+        },
+      })),
+    })),
+  });
+
+  // A System Administrator reaches no Person (BEH-004), by no field and by no unit or village.
+  it('is no Person: the context covers no field and its scope is nobody', async () => {
+    const scopes: unknown[] = [];
+    const reads = probed((_contract, context) => {
+      scopes.push(context.organizationScope, context.fields);
+    });
+
+    expect((await call(ADMIN, 'GET', ACCOUNTS, undefined, reads)).status).toBe(200);
+    expect(scopes).toEqual([{ kind: 'service-units', serviceUnitIds: [], villageCodes: [] }, []]);
+  });
+
+  it('refuses a query about Persons on that context', async () => {
+    const reads = probed((contract, context) =>
+      contract.personStates(context, { personIds: [crypto.randomUUID()] }),
+    );
+
+    expect((await call(ADMIN, 'GET', ACCOUNTS, undefined, reads)).status).toBe(403);
   });
 });

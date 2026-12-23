@@ -108,7 +108,7 @@ async function invalidAccess(
  * Refuses a Service Unit Staff role whose Service Unit is not in registry master data, and any
  * such role while the registry is not Activated (#97), one the account already holds included.
  */
-async function uncheckedServiceUnit(
+async function serviceUnitRefusal(
   c: Context<AppEnv>,
   serviceUnitsFor: ServiceUnitSource,
   action: AuditedAction,
@@ -245,8 +245,8 @@ export const accountRoutes = (serviceUnitsFor: ServiceUnitSource) =>
         const input = c.req.valid('json');
         const invalid = await invalidAccess(c, ACTION.create, input);
         if (invalid) return invalid;
-        const unchecked = await uncheckedServiceUnit(c, serviceUnitsFor, ACTION.create, input);
-        if (unchecked) return unchecked;
+        const unitRefused = await serviceUnitRefusal(c, serviceUnitsFor, ACTION.create, input);
+        if (unitRefused) return unitRefused;
         const found = await pendingFor(c, ACTION.create, input);
         if ('refused' in found) return found.refused;
 
@@ -281,14 +281,14 @@ export const accountRoutes = (serviceUnitsFor: ServiceUnitSource) =>
         if (invalid) return invalid;
         const target = await loadTarget(c, ACTION.changeAccess, userId);
         if ('missing' in target) return target.missing;
-        const unchecked = await uncheckedServiceUnit(
+        const unitRefused = await serviceUnitRefusal(
           c,
           serviceUnitsFor,
           ACTION.changeAccess,
           input,
           userId,
         );
-        if (unchecked) return unchecked;
+        if (unitRefused) return unitRefused;
         await commitChange(c.env.DB, {
           changes: replaceAccessStatements(c.env.DB, userId, input),
           audit: c.var.audit,

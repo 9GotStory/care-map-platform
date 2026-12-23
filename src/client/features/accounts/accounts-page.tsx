@@ -49,9 +49,9 @@ export function AccountsPage() {
                         {account.displayName}
                       </Link>
                     </td>
-                    <td className="px-3 py-2">
+                    <td className="min-w-56 px-3 py-2">
                       {account.roles.map((assignment) => (
-                        <span key={assignment.role} className="block whitespace-nowrap">
+                        <span key={assignment.role} className="block">
                           <RoleText assignment={assignment} />
                         </span>
                       ))}
@@ -68,7 +68,7 @@ export function AccountsPage() {
                       )}
                     </td>
                     <td
-                      className={`px-3 py-2 font-semibold ${account.status === 'suspended' ? 'text-crit-ink' : ''}`}
+                      className={`px-3 py-2 font-semibold whitespace-nowrap ${account.status === 'suspended' ? 'text-crit-ink' : ''}`}
                     >
                       {STATUS_LABEL[account.status]}
                     </td>

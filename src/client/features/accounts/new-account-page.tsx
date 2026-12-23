@@ -11,7 +11,7 @@ import { SaveButton } from '@/components/shell/save-button';
 import { SaveFailure } from '@/components/shell/save-failure';
 import { accessFrom, EMPTY_DRAFT } from './access-draft';
 import { AccessFields } from './access-fields';
-import { ACCOUNT_REFUSAL } from './labels';
+import { ACCOUNT_REFUSAL, correctionHint } from './labels';
 import { createAccount } from './queries';
 
 export function NewAccountPage() {
@@ -89,7 +89,11 @@ export function NewAccountPage() {
           <SaveFailure key={attempt} reason="เลือกบทบาทอย่างน้อยหนึ่งบทบาท" />
         )}
         {create.isError && !noRole && (
-          <SaveFailure failure={create.error} reasons={ACCOUNT_REFUSAL} />
+          <SaveFailure
+            failure={create.error}
+            reasons={ACCOUNT_REFUSAL}
+            whenNotSaved={correctionHint(create.error)}
+          />
         )}
         <SaveButton label="เพิ่มบัญชี" saving={create.isPending} className={primaryButtonClass} />
       </form>
