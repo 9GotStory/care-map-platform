@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import {
   ALLOWED_TRANSITIONS,
   MAX_REVIEW_REFERENCE_LENGTH,
@@ -155,11 +155,30 @@ type DeclarationView = ModuleView['processingDeclaration'];
 /** DESIGN.md's Body: what the approver reads and checks. Tabular; 15px, and 16px on a phone. */
 const bodyClass = 'text-body-phone tabular-nums sm:text-body';
 
+/** Across a card's label-and-value grid, and from 761px on that grid's two columns. */
+const cardColumnsClass = 'grid sm:col-span-2 sm:grid-cols-subgrid';
+
 /**
- * A list of labelled values inside a card's label-and-value grid. From 761px its labels stand
- * in the grid's label column, so every such list of one card ends its labels at one width.
+ * A list of labelled values on a card's columns. From 761px its labels stand in the card's
+ * label column, so every such list of one card ends its labels at one width.
  */
-const factsClass = 'grid sm:col-span-2 sm:grid-cols-subgrid sm:items-baseline';
+const factsClass = `${cardColumnsClass} sm:items-baseline`;
+
+/**
+ * A label and its value, in a list of them. On a phone the two are one cell, the label standing
+ * on its value, and the cell is no wider than the card; from 761px they stand in the list's
+ * two columns. The value is DESIGN.md's Body and breaks inside its column, however long.
+ */
+function LabelledValue({ label, children, ...value }: { label: ReactNode } & ComponentProps<'dd'>) {
+  return (
+    <div className="min-w-0 sm:contents">
+      <dt className="text-sm text-mute tabular-nums">{label}</dt>
+      <dd {...value} className={`min-w-0 break-words ${bodyClass}`}>
+        {children}
+      </dd>
+    </div>
+  );
+}
 
 /** What the approval is tied to: the declaration itself, not only its version (critique F2). */
 function Declaration({ declaration }: { declaration: DeclarationView }) {
@@ -172,7 +191,7 @@ function Declaration({ declaration }: { declaration: DeclarationView }) {
   ];
   return (
     // The heading names what follows it, and no group is named by it: it is announced once.
-    <div className="grid gap-y-2 sm:col-span-2 sm:grid-cols-subgrid">
+    <div className={`${cardColumnsClass} gap-y-2`}>
       {/* It names what the approval is tied to, so it is no weaker than the form's heading. */}
       <h3 className="text-title font-bold sm:col-span-2">
         คำประกาศการประมวลผล ฉบับ <Version>{declaration.version}</Version>
@@ -183,15 +202,12 @@ function Declaration({ declaration }: { declaration: DeclarationView }) {
       */}
       <dl className={`${factsClass} gap-y-3 sm:gap-y-2`}>
         {rows.map(([label, value]) => (
-          <div key={label} className="min-w-0 sm:contents">
-            <dt className="text-sm text-mute tabular-nums">
-              {label}
-              {hasSeveralEntries(value) && ` (${value.length} รายการ)`}
-            </dt>
-            <dd className={`min-w-0 ${bodyClass}`}>
-              <DeclaredValue value={value} />
-            </dd>
-          </div>
+          <LabelledValue
+            key={label}
+            label={hasSeveralEntries(value) ? `${label} (${value.length} รายการ)` : label}
+          >
+            <DeclaredValue value={value} />
+          </LabelledValue>
         ))}
       </dl>
     </div>
@@ -325,7 +341,8 @@ function ReviewsCited({ id, entry }: { id: string; entry: HistoryEntry }) {
   const references = entry.reviewReferences;
   if (references === null) {
     return entry.toStatus === 'activated' ? (
-      <p>
+      // A label and a data-quality tag, with no value at Body: it keeps their step.
+      <p className="text-sm">
         หลักฐานการอนุมัติ: <NotRecorded>บันทึกก่อนเริ่มแยกตามผลทบทวน</NotRecorded>
       </p>
     ) : null;
@@ -338,17 +355,11 @@ function ReviewsCited({ id, entry }: { id: string; entry: HistoryEntry }) {
       {/* As in the declaration: on a phone a label stands on its own reference. */}
       <dl className="mt-1 grid gap-x-3 gap-y-2 pl-3 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-baseline sm:gap-y-1">
         {REVIEW_KINDS.map((kind) => (
-          // On a phone the pair is one cell, which may be no wider than the card.
-          <div key={kind} className="min-w-0 sm:contents">
-            <dt className="text-sm text-mute">{REVIEW_KIND_LABEL[kind]}</dt>
-            {/*
-              An identifier, read whole: a browser's translation leaves it alone. It may be 100
-              characters with no space, and breaks inside its column however narrow.
-            */}
-            <dd translate="no" className={`min-w-0 break-words ${bodyClass}`}>
-              {references[kind]}
-            </dd>
-          </div>
+          // An identifier, read whole: a browser's translation leaves it alone. It may be as long
+          // as a reference is allowed to be with no space in it, and still breaks in its column.
+          <LabelledValue key={kind} label={REVIEW_KIND_LABEL[kind]} translate="no">
+            {references[kind]}
+          </LabelledValue>
         ))}
       </dl>
     </div>
@@ -401,12 +412,12 @@ function ModuleSection({ module }: { module: ModuleView }) {
             <span className="font-semibold">{MODULE_STATUS_LABEL[module.status]}</span>
             {statusChange && (
               // The Dated Stamp Rule: a recorded status says since when and by whom.
-              <span className="block text-sm text-mute tabular-nums">
+              <span className="block text-sm text-mute">
                 ตั้งแต่ {timeText(statusChange.changedAt)} · {statusChange.approvedBy.displayName}
               </span>
             )}
             {latest && approvesVersion(latest) && (
-              <span className="block text-sm text-mute tabular-nums">
+              <span className="block text-sm text-mute">
                 อนุมัติคำประกาศฉบับ <Version>{latest.processingDeclarationVersion}</Version> เมื่อ{' '}
                 {timeText(latest.changedAt)} · {latest.approvedBy.displayName}
               </span>
@@ -447,8 +458,8 @@ function ModuleSection({ module }: { module: ModuleView }) {
       ) : (
         <ol className="space-y-3">
           {newestFirst.map((entry) => (
-            // What changed with its stamp, then the evidence, then the reason: three parts, set
-            // apart. A name or a reason may be long and unspaced, and breaks inside the card.
+            // What changed with its stamp, the evidence where the change cited any, and the
+            // reason: each set apart. A long name or reason with no space breaks inside the card.
             <li
               key={entry.changedAt}
               className={`space-y-2 border-t border-rule pt-3 break-words ${bodyClass}`}
@@ -471,7 +482,9 @@ function ModuleSection({ module }: { module: ModuleView }) {
                 id={`${headingId}-reviews-${module.history.indexOf(entry)}`}
                 entry={entry}
               />
-              <p>เหตุผล: {entry.reason}</p>
+              <p>
+                <span className="text-sm">เหตุผล:</span> {entry.reason}
+              </p>
             </li>
           ))}
         </ol>

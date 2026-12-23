@@ -227,17 +227,21 @@ describe('the Modules administration screen', () => {
     renderAt('/modules');
 
     const registry = await screen.findByRole('region', { name: 'ทะเบียนกลุ่มเปราะบาง' });
-    expect(within(registry).getByText('ระบุและติดตามดูแลกลุ่มเปราะบางในอำเภอ')).toBeInTheDocument();
-    expect(within(registry).getAllByText('รอการทบทวน')).toHaveLength(2);
-    expect(within(registry).getByText(/OI-08, OI-09/)).toBeInTheDocument();
+    // The declaration is the list that its heading stands on.
+    const declaration = within(registry).getByRole('heading', {
+      name: 'คำประกาศการประมวลผล ฉบับ registry-draft-4',
+    }).nextElementSibling as HTMLElement;
+    expect(within(declaration).getByText('ระบุและติดตามดูแลกลุ่มเปราะบางในอำเภอ')).toBeInTheDocument();
+    expect(within(declaration).getAllByText('รอการทบทวน')).toHaveLength(2);
+    expect(within(declaration).getByText(/OI-08, OI-09/)).toBeInTheDocument();
     // Each kind of data on a line of its own, numbered and counted, so each can be checked (#105).
     const entriesUnder = (label: string) =>
-      within(within(registry).getByText(label).nextElementSibling as HTMLElement)
+      within(within(declaration).getByText(label).nextElementSibling as HTMLElement)
         .getAllByRole('listitem')
         .map((entry) => entry.textContent);
     expect(entriesUnder('ข้อมูลที่ใช้ (2 รายการ)')).toEqual(['การอยู่ในกลุ่มเปราะบาง', 'หน่วยบริการร่วมดูแล']);
     expect(entriesUnder('ผู้รับข้อมูล (2 รายการ)')).toEqual(['โมดูลน้ำท่วม', 'โมดูลฝุ่น PM2.5']);
-    expect(within(registry).queryByText('ยังไม่ได้ระบุ')).not.toBeInTheDocument();
+    expect(within(declaration).queryByText('ยังไม่ได้ระบุ')).not.toBeInTheDocument();
 
     const namesNoData = screen.getByRole('region', { name: 'โมดูลตัวอย่างที่ยังไม่ระบุข้อมูล' });
     expect(within(namesNoData).getAllByText('ยังไม่ได้ระบุ')).toHaveLength(2);
