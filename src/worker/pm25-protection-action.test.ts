@@ -172,8 +172,11 @@ beforeEach(async () => {
 });
 
 /** Confirms the PM2.5 Episode proposed on the smoke now over these subdistricts, and gives its ID. */
-async function confirmed(subdistrictCodes: string[] = [SMOKE]): Promise<string> {
-  const { tick, get, send } = careMap();
+async function confirmed(
+  subdistrictCodes: string[] = [SMOKE],
+  extra?: AppDependencies,
+): Promise<string> {
+  const { tick, get, send } = careMap({ extra });
   await tick();
   const { entries } = await (
     await get('/open-events', COORDINATOR)
@@ -646,10 +649,20 @@ describe('what recording one offers (Spec #3 stories 63, 65 and 66)', () => {
   });
 });
 
+/** Every number a response body holds, at any depth. An ID, a handle or a time is text, so none is one. */
+function figuresIn(body: unknown): number[] {
+  if (typeof body === 'number') return [body];
+  if (typeof body !== 'object' || body === null) return [];
+  return Object.values(body).flatMap(figuresIn);
+}
+
 describe('never one figure with Individual Monitoring (Spec #3 story 70; BEH-044)', () => {
   it('leaves the follow-up list and the episode counting people alone, and counts no people here', async () => {
     await monitored('นางสมมติ ติดตามรายคน');
-    const episodeId = await confirmed();
+    // An ID may hold the digits of either figure looked for below, and is no figure itself (#267).
+    const newId = () => `${crypto.randomUUID().slice(0, -12)}777000000778`;
+    const episodeId = await confirmed([SMOKE], { newId });
+    expect(episodeId).toMatch(/777000000778$/);
     const done = { subdistrictCode: SMOKE, type: 'masks', quantity: 777 };
     expect((await careMap().protect(episodeId, UNIT_A, done)).status).toBe(201);
 
@@ -661,10 +674,11 @@ describe('never one figure with Individual Monitoring (Spec #3 story 70; BEH-044
     const people = await list.json<{ total: number; progress: unknown }>();
     expect(people.total).toBe(1);
     expect(episode.status).toBe(200);
-    for (const body of [JSON.stringify(people), JSON.stringify(await episode.json())]) {
-      expect(body).not.toContain('777');
-      expect(body).not.toContain('778');
-      expect(body).not.toMatch(/protection/i);
+    for (const body of [people, await episode.json()]) {
+      const figures = figuresIn(body);
+      expect(figures).not.toContain(777);
+      expect(figures).not.toContain(778);
+      expect(JSON.stringify(body)).not.toMatch(/protection/i);
     }
     expect(protection.totals).toEqual([expect.objectContaining({ quantity: 777 })]);
     expect(JSON.stringify(protection)).not.toMatch(/people|person|followUp|progress|"total"/i);
