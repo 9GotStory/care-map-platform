@@ -156,12 +156,18 @@ export interface Recipients {
 }
 
 /**
- * Pending and retrying deliveries due by the given time, to the given recipients only. One
- * nobody can be handed yet is left out here, so it never takes the place of one that can.
+ * Pending and retrying deliveries due by the given time, to the given recipients only, but for
+ * those already attempted. One that is not to be handed over now is left out here, so it never
+ * takes the place of one that is.
  */
 export async function dueDeliveries(
   db: D1Database,
-  { at, recipients, limit }: { at: string; recipients: Recipients; limit: number },
+  {
+    at,
+    recipients,
+    attempted,
+    limit,
+  }: { at: string; recipients: Recipients; attempted: readonly DeliveryKey[]; limit: number },
 ): Promise<DueDelivery[]> {
   const { results } = await db
     .prepare(
@@ -174,6 +180,7 @@ export async function dueDeliveries(
           AND CASE WHEN e.event_type IN (SELECT value FROM json_each(?))
                 THEN e.event_type || ' ' || d.subscriber IN (SELECT value FROM json_each(?))
                 ELSE d.subscriber IN (SELECT value FROM json_each(?)) END
+          AND d.event_id || ' ' || d.subscriber NOT IN (SELECT value FROM json_each(?))
         ORDER BY d.next_attempt_at, e.occurred_at
         LIMIT ?`,
     )
@@ -186,6 +193,7 @@ export async function dueDeliveries(
         ),
       ),
       JSON.stringify(recipients.events),
+      JSON.stringify(attempted.map(({ eventId, subscriber }) => `${eventId} ${subscriber}`)),
       limit,
     )
     .all<DueRow>();
