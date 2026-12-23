@@ -6,7 +6,12 @@ import type { AppEnv } from '../http/app-env';
 import { requirePermissionSet } from '../http/permission-guard';
 import { checkedBody, refuse } from '../http/refusal';
 import { commitChange } from '../transactions';
-import { deliveriesForReview, deliveryState, retryStatement } from './delivery-repository';
+import {
+  deliveriesForReview,
+  deliveryState,
+  NOT_FAILED,
+  retryStatement,
+} from './delivery-repository';
 
 /**
  * The delivery review's actions as the Audit Log records them. A read of the
@@ -17,6 +22,12 @@ const REVIEW_ACTION = {
   list: { moduleId: PLATFORM_MODULE_ID, action: 'delivery.list' },
   retry: { moduleId: PLATFORM_MODULE_ID, action: 'delivery.retry' },
 } satisfies Record<string, AuditedAction>;
+
+/** A delivery that is retrying, pending or delivered: there is no failure to retry. */
+const DELIVERY_NOT_FAILED = {
+  code: 'DELIVERY_NOT_FAILED',
+  message: 'Only a failed delivery can be retried',
+} as const;
 
 /** Only the delivery reviewer sees stuck deliveries; OI-52 names who holds it. */
 const requireReviewer = (action: AuditedAction) =>
@@ -48,17 +59,18 @@ export const deliveryReviewRoutes = new Hono<AppEnv>()
       }
       if (state !== 'failed') {
         return refuse(c, REVIEW_ACTION.retry, {
-          code: 'DELIVERY_NOT_FAILED',
-          message: 'Only a failed delivery can be retried',
+          ...DELIVERY_NOT_FAILED,
           status: 409,
           target: eventId,
         });
       }
       // A retry starts a fresh round of attempts, due at once; the Audit Log keeps the earlier round.
+      // Of two retries at once the database keeps the first, and the other is refused with it (#83).
       await commitChange(c.env.DB, {
         changes: [retryStatement(c.env.DB, { eventId, subscriber }, c.var.now())],
         audit: c.var.audit,
         entry: { ...REVIEW_ACTION.retry, outcome: 'granted', targetReference: eventId },
+        refusals: [{ matches: NOT_FAILED, ...DELIVERY_NOT_FAILED }],
       });
       return c.json({ ok: true as const });
     },

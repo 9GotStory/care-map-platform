@@ -356,16 +356,23 @@ export async function deliveriesForReview(db: D1Database): Promise<DeliveryForRe
   return results;
 }
 
-/** Puts a failed delivery back to pending, due at once, with a fresh round of attempts. */
+/**
+ * Puts a failed delivery back to pending, due at once, with a fresh round of attempts. One that
+ * is failed no longer is left with no state, which the database refuses, and nothing is saved.
+ */
 export function retryStatement(db: D1Database, key: DeliveryKey, now: number): D1PreparedStatement {
   return db
     .prepare(
       `UPDATE platform_outbox_delivery
-          SET state = 'pending', attempts = 0, next_attempt_at = ?
-        WHERE ${THIS_DELIVERY} AND state = 'failed'`,
+          SET state = CASE WHEN state = 'failed' THEN 'pending' END, attempts = 0,
+              next_attempt_at = ?
+        WHERE ${THIS_DELIVERY}`,
     )
     .bind(new Date(now).toISOString(), key.eventId, key.subscriber);
 }
+
+/** The error a batch fails with when the delivery it was to retry is failed no longer. */
+export const NOT_FAILED = /NOT NULL constraint failed: platform_outbox_delivery\.state/;
 
 /** The current state of one delivery, if there is such a delivery. */
 export async function deliveryState(
