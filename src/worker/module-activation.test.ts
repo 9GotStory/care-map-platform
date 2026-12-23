@@ -28,6 +28,16 @@ const EXAMPLES = [
   'example-m',
   'example-n',
   'example-o',
+  'example-p',
+  'example-q',
+  'example-r',
+  'example-s',
+  'example-t',
+  'example-u',
+  'example-v',
+  'example-w',
+  'example-x',
+  'example-y',
 ].map((moduleId) => ({
   ...exampleModule,
   moduleId,
@@ -75,12 +85,26 @@ function changeStatus(
   );
 }
 
-/** A synthetic approval: review references and the declaration version it was approved against. */
+/** One synthetic reference for each review that becoming Activated requires (ADR-0015). */
+const reviews = {
+  purposeAndLegalBasisReview: 'PLBR-SYN-001',
+  securityReview: 'SECURITY-SYN-001',
+  migrationVerification: 'MIGRATION-SYN-001',
+};
+
+/** A synthetic approval: the reviews it cites and the declaration version it was approved against. */
 const activation = {
   status: 'activated',
   processingDeclarationVersion: 'example-1',
-  reviewReferences: ['REVIEW-SYN-001', 'SECURITY-SYN-001'],
+  reviewReferences: reviews,
   reason: 'ผ่านการทบทวนแล้ว (ข้อมูลสมมติ)',
+};
+
+/** A suspension: it stops the use of data, so it cites a reason and no review (ADR-0040). */
+const suspension = {
+  status: 'suspended',
+  processingDeclarationVersion: 'example-1',
+  reason: 'ระงับชั่วคราว (ข้อมูลสมมติ)',
 };
 
 function searchAudit(filters: Record<string, string>) {
@@ -120,6 +144,15 @@ const statusChange = (moduleId: string, outcome: 'granted' | 'refused') =>
 const activatedModules = async (dependencies: AppDependencies = {}) =>
   ((await (await get('/api/me', STAFF, dependencies)).json()) as { activatedModules: string[] })
     .activatedModules;
+
+/** A Module's status history as the approver is shown it, oldest first. */
+async function historyOf(moduleId: string, dependencies: AppDependencies = {}) {
+  const list = await get('/api/module-activation', APPROVER, dependencies);
+  const { modules } = (await list.json()) as {
+    modules: { moduleId: string; history: unknown[] }[];
+  };
+  return modules.find((module) => module.moduleId === moduleId)?.history;
+}
 
 const errorCode = async (response: Response) =>
   ((await response.json()) as { error: { code: string } }).error.code;
@@ -176,10 +209,7 @@ describe('Module Activation Status', () => {
   });
 
   it('refuses a change the lifecycle does not allow, such as Not Activated to Suspended', async () => {
-    const change = await changeStatus(APPROVER, 'example-c', {
-      ...activation,
-      status: 'suspended',
-    });
+    const change = await changeStatus(APPROVER, 'example-c', suspension);
     expect(change.status).toBe(409);
     expect(await errorCode(change)).toBe('TRANSITION_NOT_ALLOWED');
   });
@@ -204,8 +234,7 @@ describe('Module Activation Status', () => {
 
   it('stops serving a Suspended Module and serves it again once re-Activated (BEH-009)', async () => {
     expect((await changeStatus(APPROVER, 'example-e', activation)).status).toBe(200);
-    const suspend = { ...activation, status: 'suspended', reason: 'ระงับชั่วคราว (ข้อมูลสมมติ)' };
-    expect((await changeStatus(APPROVER, 'example-e', suspend)).status).toBe(200);
+    expect((await changeStatus(APPROVER, 'example-e', suspension)).status).toBe(200);
 
     const suspended = await get('/api/modules/example-e/notes', STAFF);
     expect(suspended.status).toBe(403);
@@ -330,7 +359,7 @@ describe('Module Activation Status', () => {
           fromStatus: 'not_activated',
           toStatus: 'activated',
           processingDeclarationVersion: 'example-1',
-          reviewReferences: ['REVIEW-SYN-001', 'SECURITY-SYN-001'],
+          reviewReferences: reviews,
           reason: 'ผ่านการทบทวนแล้ว (ข้อมูลสมมติ)',
           approvedBy: { userId: APPROVER_ID, displayName: 'ผู้อนุมัติ โมดูล' },
           changedAt: expect.any(String),
@@ -454,7 +483,11 @@ describe('a Module Awaiting Re-approval (ADR-0040, BEH-072)', () => {
     const reapproval = {
       ...activation,
       processingDeclarationVersion: 'example-2',
-      reviewReferences: ['REVIEW-SYN-002', 'SECURITY-SYN-002'],
+      reviewReferences: {
+        purposeAndLegalBasisReview: 'PLBR-SYN-002',
+        securityReview: 'SECURITY-SYN-002',
+        migrationVerification: 'MIGRATION-SYN-002',
+      },
       reason: 'ทบทวนคำประกาศฉบับใหม่แล้ว (ข้อมูลสมมติ)',
     };
 
@@ -477,7 +510,7 @@ describe('a Module Awaiting Re-approval (ADR-0040, BEH-072)', () => {
         fromStatus: 'activated',
         toStatus: 'activated',
         processingDeclarationVersion: 'example-2',
-        reviewReferences: ['REVIEW-SYN-002', 'SECURITY-SYN-002'],
+        reviewReferences: reapproval.reviewReferences,
         reason: 'ทบทวนคำประกาศฉบับใหม่แล้ว (ข้อมูลสมมติ)',
       }),
     ]);
@@ -531,4 +564,86 @@ describe('a Module Awaiting Re-approval (ADR-0040, BEH-072)', () => {
       approvedVersion: 'example-1',
     });
   });
+});
+
+describe('the reviews a change of status cites (ADR-0040, BEH-072)', () => {
+  it('activates a Module on one reference for each review, and keeps each with its kind', async () => {
+    const change = await changeStatus(APPROVER, 'example-q', activation);
+    expect(change.status).toBe(200);
+    expect((await changeStatus(APPROVER, 'example-q', suspension)).status).toBe(200);
+
+    const list = await get('/api/module-activation', APPROVER);
+    const { modules } = (await list.json()) as {
+      modules: { moduleId: string; history: unknown[] }[];
+    };
+    expect(modules.find((module) => module.moduleId === 'example-q')?.history).toEqual([
+      expect.objectContaining({
+        toStatus: 'activated',
+        reviewReferences: {
+          purposeAndLegalBasisReview: 'PLBR-SYN-001',
+          securityReview: 'SECURITY-SYN-001',
+          migrationVerification: 'MIGRATION-SYN-001',
+        },
+      }),
+      // A suspension cited none.
+      expect.objectContaining({ toStatus: 'suspended', reviewReferences: null }),
+    ]);
+  });
+
+  it('suspends a Module on a reason alone', async () => {
+    expect((await changeStatus(APPROVER, 'example-p', activation)).status).toBe(200);
+
+    const change = await changeStatus(APPROVER, 'example-p', suspension);
+    expect(change.status).toBe(200);
+    expect(await change.json()).toEqual({ moduleId: 'example-p', status: 'suspended' });
+    expect(await errorCode(await get('/api/modules/example-p/notes', STAFF))).toBe(
+      'MODULE_NOT_ACTIVATED',
+    );
+  });
+
+  it.each([
+    ['suspended', 'example-r', []],
+    ['retired', 'example-s', [suspension]],
+  ])(
+    'refuses a change to %s that cites review references, and records the refusal',
+    async (status, moduleId, before) => {
+      for (const change of [activation, ...before]) {
+        expect((await changeStatus(APPROVER, moduleId, change)).status).toBe(200);
+      }
+
+      const change = await changeStatus(APPROVER, moduleId, {
+        ...suspension,
+        status,
+        reviewReferences: reviews,
+      });
+      expect(change.status).toBe(400);
+      expect(await errorCode(change)).toBe('VALIDATION_ERROR');
+
+      expect(await historyOf(moduleId)).toHaveLength(1 + before.length);
+      expect((await auditedChanges(moduleId))[0]).toEqual(statusChange(moduleId, 'refused'));
+    },
+  );
+
+  it.each([
+    ['no review at all', 'example-t', undefined],
+    ['a kind ADR-0015 does not name', 'example-u', { ...reviews, approval: 'APPROVAL-SYN-001' }],
+    // Characterization: nothing but the three references was ever read from these.
+    ['a list that names no kind', 'example-v', Object.values(reviews)],
+    ['no migration verification', 'example-w', { ...reviews, migrationVerification: undefined }],
+    ['a blank security review', 'example-x', { ...reviews, securityReview: '   ' }],
+    ['a reference of 101 characters', 'example-y', { ...reviews, securityReview: 'X'.repeat(101) }],
+  ])(
+    'refuses an activation citing %s, records the refusal and saves nothing',
+    async (_what, moduleId, reviewReferences) => {
+      const change = await changeStatus(APPROVER, moduleId, { ...activation, reviewReferences });
+      expect(change.status).toBe(400);
+      expect(await errorCode(change)).toBe('VALIDATION_ERROR');
+
+      expect(await historyOf(moduleId)).toEqual([]);
+      expect(await auditedChanges(moduleId)).toEqual([statusChange(moduleId, 'refused')]);
+      expect(await errorCode(await get(`/api/modules/${moduleId}/notes`, STAFF))).toBe(
+        'MODULE_NOT_ACTIVATED',
+      );
+    },
+  );
 });

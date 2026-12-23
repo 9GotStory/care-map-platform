@@ -1,4 +1,8 @@
-import type { ModuleActivationStatus, ModuleStatusChange } from '@shared/schemas/modules';
+import type {
+  ModuleActivationStatus,
+  ModuleStatusChange,
+  ReviewReferences,
+} from '@shared/schemas/modules';
 import type { Condition } from '../condition';
 import type { ModuleStatusSource } from './module-status';
 
@@ -29,7 +33,8 @@ export interface StatusHistoryEntry {
   fromStatus: ModuleActivationStatus;
   toStatus: ModuleActivationStatus;
   processingDeclarationVersion: string;
-  reviewReferences: string[];
+  /** The reviews a change to Activated cited, by kind; a change that cited none has none. */
+  reviewReferences: ReviewReferences | null;
   reason: string;
   approvedBy: { userId: string; displayName: string };
   changedAt: string;
@@ -40,7 +45,9 @@ interface HistoryRow {
   from_status: ModuleActivationStatus;
   to_status: ModuleActivationStatus;
   processing_declaration_version: string;
-  review_references: string;
+  purpose_and_legal_basis_review_reference: string | null;
+  security_review_reference: string | null;
+  migration_verification_reference: string | null;
   reason: string;
   approved_by: string;
   approver_name: string;
@@ -55,8 +62,9 @@ export async function statusHistory(
   const { results } = await db
     .prepare(
       `SELECT c.sequence, c.from_status, c.to_status, c.processing_declaration_version,
-              c.review_references, c.reason, c.approved_by, a.display_name AS approver_name,
-              c.changed_at
+              c.purpose_and_legal_basis_review_reference, c.security_review_reference,
+              c.migration_verification_reference, c.reason, c.approved_by,
+              a.display_name AS approver_name, c.changed_at
          FROM platform_module_status_change c
          JOIN platform_user_account a ON a.user_id = c.approved_by
         WHERE c.module_id = ? ORDER BY c.sequence`,
@@ -68,11 +76,28 @@ export async function statusHistory(
     fromStatus: row.from_status,
     toStatus: row.to_status,
     processingDeclarationVersion: row.processing_declaration_version,
-    reviewReferences: JSON.parse(row.review_references) as string[],
+    reviewReferences: referencesByKind(row),
     reason: row.reason,
     approvedBy: { userId: row.approved_by, displayName: row.approver_name },
     changedAt: row.changed_at,
   }));
+}
+
+/**
+ * The references a row holds by kind. A row written before they were kept by kind holds
+ * none of the three, and its plain list names no kind, so it is not read as one (#75).
+ */
+function referencesByKind(row: HistoryRow): ReviewReferences | null {
+  const {
+    purpose_and_legal_basis_review_reference: purposeAndLegalBasisReview,
+    security_review_reference: securityReview,
+    migration_verification_reference: migrationVerification,
+  } = row;
+  return purposeAndLegalBasisReview !== null &&
+    securityReview !== null &&
+    migrationVerification !== null
+    ? { purposeAndLegalBasisReview, securityReview, migrationVerification }
+    : null;
 }
 
 /** The error a change fails with when what it was made on condition of no longer holds. */
@@ -96,11 +121,14 @@ export function recordStatusChangeStatement(
   },
 ): D1PreparedStatement {
   const { sql, binds } = entry.unless ?? { sql: '0', binds: [] };
+  const reviews = entry.change.status === 'activated' ? entry.change.reviewReferences : undefined;
   return db
     .prepare(
       `INSERT INTO platform_module_status_change (module_id, sequence, from_status, to_status,
-         processing_declaration_version, review_references, reason, approved_by, changed_at)
-       VALUES (?, CASE WHEN ${sql} THEN 0 ELSE ? END, ?, ?, ?, ?, ?, ?, ?)`,
+         processing_declaration_version, purpose_and_legal_basis_review_reference,
+         security_review_reference, migration_verification_reference, review_references,
+         reason, approved_by, changed_at)
+       VALUES (?, CASE WHEN ${sql} THEN 0 ELSE ? END, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .bind(
       entry.moduleId,
@@ -109,7 +137,19 @@ export function recordStatusChangeStatement(
       entry.fromStatus,
       entry.change.status,
       entry.change.processingDeclarationVersion,
-      JSON.stringify(entry.change.reviewReferences),
+      reviews?.purposeAndLegalBasisReview ?? null,
+      reviews?.securityReview ?? null,
+      reviews?.migrationVerification ?? null,
+      // The list a Worker deployed before migration 0037 reads; dropped with its column.
+      JSON.stringify(
+        reviews
+          ? [
+              reviews.purposeAndLegalBasisReview,
+              reviews.securityReview,
+              reviews.migrationVerification,
+            ]
+          : [],
+      ),
       entry.change.reason,
       entry.approvedBy,
       entry.changedAt,

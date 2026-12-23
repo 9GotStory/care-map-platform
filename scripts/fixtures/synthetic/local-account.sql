@@ -46,21 +46,36 @@ VALUES ('0b9f6a2e-0000-4000-8000-00000000d001', 'delivery_reviewer');
 -- Local fixtures activate Modules with synthetic approval references (#10): the
 -- registry is Activated by the local developer, as on the Modules screen. Each version
 -- below is the one the Module's manifest declares; the Worker tests fail when they differ,
--- and a Local D1 seeded under an older version is reset and seeded again (#290).
+-- and a Local D1 seeded under an older version is reset and seeded again (#290). Each
+-- cites one reference for each review becoming Activated requires (ADR-0040; #75), and the
+-- same three as the list a Worker from before migration 0037 reads. A Local D1 seeded
+-- before then keeps its rows, which name no kind, until it is reset and seeded again.
 INSERT OR IGNORE INTO platform_module_status_change (module_id, sequence, from_status, to_status,
-  processing_declaration_version, review_references, reason, approved_by, changed_at)
+  processing_declaration_version, purpose_and_legal_basis_review_reference,
+  security_review_reference, migration_verification_reference, review_references,
+  reason, approved_by, changed_at)
 VALUES ('registry', 1, 'not_activated', 'activated', 'registry-draft-4',
-  '["REVIEW-SYN-LOCAL-001","SECURITY-SYN-LOCAL-001"]', 'เปิดใช้สำหรับการพัฒนาในเครื่อง (ข้อมูลสมมติ)',
+  'PLBR-SYN-LOCAL-001', 'SECURITY-SYN-LOCAL-001', 'MIGRATION-SYN-LOCAL-001',
+  '["PLBR-SYN-LOCAL-001","SECURITY-SYN-LOCAL-001","MIGRATION-SYN-LOCAL-001"]',
+  'เปิดใช้สำหรับการพัฒนาในเครื่อง (ข้อมูลสมมติ)',
   '0b9f6a2e-0000-4000-8000-00000000d001', '2026-12-10T00:00:00.000Z');
 -- The PM2.5 Module too (#41), which reads only the mock air-quality provider.
 INSERT OR IGNORE INTO platform_module_status_change (module_id, sequence, from_status, to_status,
-  processing_declaration_version, review_references, reason, approved_by, changed_at)
+  processing_declaration_version, purpose_and_legal_basis_review_reference,
+  security_review_reference, migration_verification_reference, review_references,
+  reason, approved_by, changed_at)
 VALUES ('pm25', 1, 'not_activated', 'activated', 'pm25-draft-6',
-  '["REVIEW-SYN-LOCAL-002","SECURITY-SYN-LOCAL-002"]', 'เปิดใช้สำหรับการพัฒนาในเครื่อง (ข้อมูลสมมติ)',
+  'PLBR-SYN-LOCAL-002', 'SECURITY-SYN-LOCAL-002', 'MIGRATION-SYN-LOCAL-002',
+  '["PLBR-SYN-LOCAL-002","SECURITY-SYN-LOCAL-002","MIGRATION-SYN-LOCAL-002"]',
+  'เปิดใช้สำหรับการพัฒนาในเครื่อง (ข้อมูลสมมติ)',
   '0b9f6a2e-0000-4000-8000-00000000d001', '2026-12-15T00:00:00.000Z');
 -- And the Flood Module (#27).
 INSERT OR IGNORE INTO platform_module_status_change (module_id, sequence, from_status, to_status,
-  processing_declaration_version, review_references, reason, approved_by, changed_at)
+  processing_declaration_version, purpose_and_legal_basis_review_reference,
+  security_review_reference, migration_verification_reference, review_references,
+  reason, approved_by, changed_at)
 VALUES ('flood', 1, 'not_activated', 'activated', 'flood-draft-3',
-  '["REVIEW-SYN-LOCAL-003","SECURITY-SYN-LOCAL-003"]', 'เปิดใช้สำหรับการพัฒนาในเครื่อง (ข้อมูลสมมติ)',
+  'PLBR-SYN-LOCAL-003', 'SECURITY-SYN-LOCAL-003', 'MIGRATION-SYN-LOCAL-003',
+  '["PLBR-SYN-LOCAL-003","SECURITY-SYN-LOCAL-003","MIGRATION-SYN-LOCAL-003"]',
+  'เปิดใช้สำหรับการพัฒนาในเครื่อง (ข้อมูลสมมติ)',
   '0b9f6a2e-0000-4000-8000-00000000d001', '2026-12-15T00:00:00.000Z');

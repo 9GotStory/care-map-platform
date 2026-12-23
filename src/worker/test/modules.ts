@@ -48,6 +48,13 @@ export const withStatuses = <D extends { modules: readonly BackendModuleManifest
   ...dependencies,
 });
 
+/** One synthetic reference for each review that becoming Activated requires (ADR-0040). */
+export const SYNTHETIC_REVIEWS = {
+  purposeAndLegalBasisReview: 'PLBR-SYN-TEST-001',
+  securityReview: 'SECURITY-SYN-TEST-001',
+  migrationVerification: 'MIGRATION-SYN-TEST-001',
+};
+
 /** Activates a Module for API tests with a synthetic approval, as local fixtures do (#10). */
 export async function activateModule(
   db: D1Database,
@@ -55,13 +62,24 @@ export async function activateModule(
   processingDeclarationVersion: string,
   approvedBy: string,
 ): Promise<void> {
+  const { purposeAndLegalBasisReview, securityReview, migrationVerification } = SYNTHETIC_REVIEWS;
   await db
     .prepare(
       `INSERT INTO platform_module_status_change (module_id, sequence, from_status, to_status,
-         processing_declaration_version, review_references, reason, approved_by, changed_at)
-       VALUES (?, 1, 'not_activated', 'activated', ?, '["REVIEW-SYN-TEST-001"]',
+         processing_declaration_version, purpose_and_legal_basis_review_reference,
+         security_review_reference, migration_verification_reference, review_references,
+         reason, approved_by, changed_at)
+       VALUES (?, 1, 'not_activated', 'activated', ?, ?, ?, ?, ?,
          'เปิดใช้สำหรับการทดสอบ (ข้อมูลสมมติ)', ?, '2026-12-10T00:00:00.000Z')`,
     )
-    .bind(moduleId, processingDeclarationVersion, approvedBy)
+    .bind(
+      moduleId,
+      processingDeclarationVersion,
+      purposeAndLegalBasisReview,
+      securityReview,
+      migrationVerification,
+      JSON.stringify([purposeAndLegalBasisReview, securityReview, migrationVerification]),
+      approvedBy,
+    )
     .run();
 }
