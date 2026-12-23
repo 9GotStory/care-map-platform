@@ -22,6 +22,7 @@ import {
   openDeliveries,
   postpone,
   recordFailedAttempt,
+  type DeliveryKey,
   type DueDelivery,
 } from './delivery-repository';
 import type { Statement } from './handler';
@@ -37,8 +38,18 @@ export interface DispatchContext {
   newId: () => string;
 }
 
-/** How many events one run fans out, and how many deliveries it attempts, at most. */
-const BATCH_LIMIT = 50;
+/**
+ * How many events one batch of a run fans out, and how many deliveries it attempts, at most.
+ * Provisional until the capacity test sets it (OI-41).
+ */
+export const BATCH_LIMIT = 50;
+
+/**
+ * How long a run goes on starting batches: half the minute between runs, so that the last
+ * batch and the scheduled jobs after it have the rest. Provisional until the capacity test
+ * sets it (OI-41).
+ */
+const RUN_BUDGET_MS = 30_000;
 
 /** A delivery is failed, and waits for review, after this many attempts (BEH-012). */
 export const MAX_ATTEMPTS = 5;
@@ -50,14 +61,24 @@ const FIRST_BACKOFF_MS = 60_000;
 const POSTPONED_MS = 15 * 60_000;
 
 /**
- * One run of the dispatcher (ADR-0013), started by the scheduler: opens a delivery for
- * every subscriber of each new event, issues the Lifecycle Commands it raises to every
- * Module concerned (the Lifecycle Coordinator's part, #21), then attempts those due.
+ * One run of the dispatcher (ADR-0013), started by the scheduler: batch after batch, until
+ * nothing is left due or its time budget is spent (#82). What is left waits for the next run.
  */
 export async function dispatchDue(context: DispatchContext): Promise<void> {
-  const { db, modules, now } = context;
-  const standings = await currentStandings(context.statuses, db, modules);
-  await fanOut(context, standings);
+  const run: Run = { ...context, correlationId: context.newId(), takenUp: [] };
+  const until = run.now() + RUN_BUDGET_MS;
+  while ((await dispatchBatch(run)) && run.now() < until);
+}
+
+/**
+ * One batch of a run: opens a delivery for every subscriber of each new event, issues the
+ * Lifecycle Commands it raises to every Module concerned (the Lifecycle Coordinator's part,
+ * #21), then attempts those due. Answers whether it found any work: when it did, there may be more.
+ */
+async function dispatchBatch(run: Run): Promise<boolean> {
+  const { db, modules, now } = run;
+  const standings = await currentStandings(run.statuses, db, modules);
+  const fannedOut = await fanOut(run, standings);
   const at = new Date(now()).toISOString();
   const due = await dueDeliveries(db, {
     at,
@@ -66,12 +87,13 @@ export async function dispatchDue(context: DispatchContext): Promise<void> {
       events: [...standings].filter(([, standing]) => standing === 'activated').map(([id]) => id),
       commands: reachableObligations(modules, standings),
     },
+    except: run.takenUp,
     limit: BATCH_LIMIT,
   });
-  if (due.length === 0) return;
+  if (due.length === 0) return fannedOut > 0;
   const existing = await tableNames(db);
-  const run: Run = { db, now, correlationId: context.newId() };
   for (const delivery of due) {
+    run.takenUp.push(delivery.key);
     const subscriber = modules.find(({ moduleId }) => moduleId === delivery.key.subscriber);
     const tables = new OwnTables(db, subscriber?.ownedTables.tables ?? [], existing);
     try {
@@ -103,6 +125,7 @@ export async function dispatchDue(context: DispatchContext): Promise<void> {
       await failAttempt(run, delivery, errorCode(error));
     }
   }
+  return true;
 }
 
 /** The Module confirmed a Data Disposition while it still holds something about the Person. */
@@ -116,11 +139,12 @@ function errorCode(error: unknown): string {
   return typeof code === 'string' && /^[A-Z][A-Z0-9_]{0,63}$/.test(code) ? code : 'HANDLER_FAILED';
 }
 
-/** What one run records a failed attempt with, and names it by in the Operational Log. */
-interface Run {
-  db: D1Database;
-  now: () => number;
+/** One run: what it was started with, and what it keeps from batch to batch. */
+interface Run extends DispatchContext {
+  /** What its entries in the Operational Log are found by. */
   correlationId: string;
+  /** Every delivery it has taken up: none is taken up twice, whatever became of it (#82). */
+  takenUp: DeliveryKey[];
 }
 
 /**
@@ -156,12 +180,14 @@ async function failAttempt(
   }
 }
 
+/** Opens the deliveries of the oldest new events, and answers how many events there were. */
 async function fanOut(
   { db, modules, now }: DispatchContext,
   standings: ReadonlyMap<string, ModuleStanding>,
-): Promise<void> {
+): Promise<number> {
   const at = new Date(now()).toISOString();
-  for (const event of await eventsToFanOut(db, BATCH_LIMIT)) {
+  const events = await eventsToFanOut(db, BATCH_LIMIT);
+  for (const event of events) {
     const subscribers = modules
       .filter((manifest) =>
         manifest.eventSubscriptions.some(
@@ -172,12 +198,13 @@ async function fanOut(
     const commands = commandsRaisedBy(event.eventType, modules, standings);
     await openDeliveries(db, event.eventId, subscribers, commands, at);
   }
+  return events.length;
 }
 
 /** What handling a delivery came to: a Lifecycle Command carried out, or a Domain Event's effect. */
 type Handled = CarriedOut | { effect: readonly Statement[]; outcome: null; unless?: undefined };
 
-/** The subscriber's effect, its idempotency record and the delivered state: one batch (BEH-013). */
+/** The subscriber's effect, its idempotency record and the delivered state: one D1 batch (BEH-013). */
 async function deliver(
   db: D1Database,
   delivery: DueDelivery,
