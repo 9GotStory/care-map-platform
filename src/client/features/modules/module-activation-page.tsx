@@ -372,7 +372,7 @@ function ModuleSection({ module }: { module: ModuleView }) {
           ref={savedRef}
           role="status"
           tabIndex={-1}
-          className="rounded-lg border-[1.5px] border-ok bg-ok-tint px-3 py-2.5 text-secondary text-ok-ink"
+          className="rounded-lg border-[1.5px] border-ok bg-ok-tint px-3 py-2.5 text-(length:--text-secondary) text-ok-ink"
         >
           บันทึกแล้ว: {saved.what} เวลา {timeText(saved.at)}
         </p>
