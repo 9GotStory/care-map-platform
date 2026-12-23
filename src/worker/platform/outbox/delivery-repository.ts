@@ -242,8 +242,11 @@ export const postpone = (db: D1Database, key: DeliveryKey, until: string) =>
     .bind(until, key.eventId, key.subscriber)
     .run();
 
+/** The error a batch fails with when one of its statements left a delivery with no state. */
+const STATE_LEFT_EMPTY = /NOT NULL constraint failed: platform_outbox_delivery\.state/;
+
 /** The error a batch fails with when what must not hold did. */
-export const NOT_DELIVERED = /NOT NULL constraint failed: platform_outbox_delivery\.state/;
+export const NOT_DELIVERED = STATE_LEFT_EMPTY;
 
 /** A Lifecycle Command's delivery to one Module, as it stands. */
 export interface CommandDelivery {
@@ -356,16 +359,23 @@ export async function deliveriesForReview(db: D1Database): Promise<DeliveryForRe
   return results;
 }
 
-/** Puts a failed delivery back to pending, due at once, with a fresh round of attempts. */
+/**
+ * Puts a failed delivery back to pending, due at once, with a fresh round of attempts. One that
+ * is failed no longer is left with no state, which the database refuses, and nothing is saved.
+ */
 export function retryStatement(db: D1Database, key: DeliveryKey, now: number): D1PreparedStatement {
   return db
     .prepare(
       `UPDATE platform_outbox_delivery
-          SET state = 'pending', attempts = 0, next_attempt_at = ?
-        WHERE ${THIS_DELIVERY} AND state = 'failed'`,
+          SET state = CASE WHEN state = 'failed' THEN 'pending' ELSE NULL END, attempts = 0,
+              next_attempt_at = ?
+        WHERE ${THIS_DELIVERY}`,
     )
     .bind(new Date(now).toISOString(), key.eventId, key.subscriber);
 }
+
+/** The error a batch fails with when the delivery it was to retry is failed no longer. */
+export const NO_LONGER_FAILED = STATE_LEFT_EMPTY;
 
 /** The current state of one delivery, if there is such a delivery. */
 export async function deliveryState(

@@ -23,6 +23,8 @@ const HEADERS = {
   'content-type': 'application/json',
 };
 const REVIEWER = { ...HEADERS, 'X-Test-Identity': 'test|delivery-reviewer' };
+const OTHER_REVIEWER = { ...HEADERS, 'X-Test-Identity': 'test|delivery-reviewer-2' };
+const AUDITOR = { ...HEADERS, 'X-Test-Identity': 'test|outbox-auditor' };
 
 /** An event as a test has the publisher state it: everything but the aggregate. */
 type AnnouncedEvent = Pick<DomainEvent, 'eventType' | 'schemaVersion' | 'payload'>;
@@ -324,6 +326,21 @@ async function reviewList(occurredAt: string): Promise<ListedDelivery[]> {
   return deliveries.filter((delivery) => delivery.occurredAt === occurredAt);
 }
 
+/** What the Audit Log holds of the retries of one event's deliveries: each outcome and its reason. */
+async function retriesAudited(eventId: string | undefined): Promise<string[]> {
+  const response = await post(
+    '/api/audit/search',
+    { filters: { action: 'delivery.retry', targetReference: eventId } },
+    {},
+    AUDITOR,
+  );
+  expect(response.status).toBe(200);
+  const { entries } = (await response.json()) as {
+    entries: { outcome: string; reason: string | null }[];
+  };
+  return entries.map(({ outcome, reason }) => (reason ? `${outcome} ${reason}` : outcome)).sort();
+}
+
 async function notes(): Promise<string[]> {
   return ((await (await get('/api/modules/example/notes')).json()) as { notes: string[] }).notes;
 }
@@ -399,6 +416,22 @@ beforeAll(async () => {
     issuer: 'test',
     subject: 'delivery-reviewer',
     permissionSets: ['delivery_reviewer'],
+  });
+  await seedAccount(env.DB, {
+    userId: '0b9f6a2e-0000-4000-8000-0000000000f3',
+    displayName: 'ผู้ทบทวนการส่งอีกคน ทดสอบ',
+    status: 'approved',
+    issuer: 'test',
+    subject: 'delivery-reviewer-2',
+    permissionSets: ['delivery_reviewer'],
+  });
+  await seedAccount(env.DB, {
+    userId: '0b9f6a2e-0000-4000-8000-0000000000f4',
+    displayName: 'ผู้ตรวจบันทึก ทดสอบ',
+    status: 'approved',
+    issuer: 'test',
+    subject: 'outbox-auditor',
+    permissionSets: ['audit_viewer'],
   });
 });
 
@@ -725,6 +758,33 @@ describe('failed deliveries are reviewable (BEH-012)', () => {
     expect(((await unknown.json()) as { error: { code: string } }).error.code).toBe(
       'DELIVERY_NOT_FOUND',
     );
+  });
+
+  it('counts only one of two retries of a failed delivery made at the same time (#83)', async () => {
+    const occurredAt = '2027-05-02T08:00:00.000Z';
+    const t0 = Date.parse(occurredAt);
+    await post('/api/modules/publisher/things', { thingId: 'F-10' }, { now: () => t0 });
+    for (const minute of [0, 1, 3, 7, 15]) await runScheduler({ now: () => t0 + minute * 60_000 });
+    const [failed] = await reviewList(occurredAt);
+    expect(failed).toMatchObject({ state: 'failed', attempts: 5 });
+    const eventId = failed?.eventId;
+    const anHourOn = { now: () => t0 + 60 * 60_000 };
+    const retry = (reviewer: Record<string, string>) =>
+      post('/api/deliveries/retry', { eventId, subscriber: 'example' }, anHourOn, reviewer);
+
+    const responses = await Promise.all([retry(REVIEWER), retry(OTHER_REVIEWER)]);
+
+    expect(responses.map((response) => response.status).sort()).toEqual([200, 409]);
+    const refused = responses.find((response) => response.status === 409);
+    expect(((await refused?.json()) as { error: { code: string } }).error.code).toBe(
+      'DELIVERY_NOT_FAILED',
+    );
+    expect(await retriesAudited(eventId)).toEqual(['granted', 'refused DELIVERY_NOT_FAILED']);
+    // One fresh round of attempts: the next run makes the first of it.
+    await runScheduler(anHourOn);
+    expect(await reviewList(occurredAt)).toEqual([
+      expect.objectContaining({ state: 'retrying', attempts: 1 }),
+    ]);
   });
 
   it('fails, for review, a delivery whose subscriber no longer subscribes', async () => {
