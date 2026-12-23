@@ -4,7 +4,7 @@ import type {
   PriorityLevel,
   PriorityOverrideView,
 } from '@shared/schemas/evacuation-priority';
-import type { OrganizationText } from '@/features/session/district-health-office';
+import { useOrganizationText } from '@/features/session/district-health-office';
 
 export const PRIORITY_WORD: Record<PriorityLevel, string> = { high: 'สูง', mid: 'กลาง', low: 'ต่ำ' };
 
@@ -37,5 +37,8 @@ export const calculatedText = (priority: CalculatedPriority) =>
     : `คำนวณได้: ${NOT_CALCULABLE}`;
 
 /** Who made an override, as the line beneath its mark says (DESIGN.md: "ปรับโดย สสอ."). */
-export const overriddenBy = (override: PriorityOverrideView, organizationText: OrganizationText) =>
-  `ปรับโดย ${organizationText(override.recorded.organization)}`;
+export function useOverriddenBy() {
+  const organizationText = useOrganizationText();
+  return (override: PriorityOverrideView) =>
+    `ปรับโดย ${organizationText(override.recorded.organization)}`;
+}

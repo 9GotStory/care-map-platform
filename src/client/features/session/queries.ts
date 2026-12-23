@@ -18,7 +18,7 @@ export type Session =
     }
   | SessionEnd;
 
-/** The account could not be loaded; when the server answered at all, it says which office to contact. */
+/** The account could not be loaded. An unexpected error names the office to contact; no other failure does. */
 export class SessionLoadError extends Error {
   constructor(
     message: string,

@@ -8,7 +8,6 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { primaryButtonClass } from '@/components/shell/form-controls';
 import { SaveButton } from '@/components/shell/save-button';
 import { SyntheticDataLabel } from '@/components/shell/synthetic-data-label';
-import { useOrganizationText } from '@/features/session/district-health-office';
 import { sessionQueryOptions, showsSyntheticDataLabel } from '@/features/session/queries';
 import {
   FloodError,
@@ -23,7 +22,7 @@ import { RadioRows } from '@/components/shell/radio-rows';
 import { StatusDetails } from './status-details';
 import { StatusFailure } from './status-failure';
 import { StatusGlyph } from './status-glyph';
-import { recorderText, stampLine, STATUS_WORD, statusText } from './status-labels';
+import { recorderText, STATUS_WORD, statusText, useStampLine } from './status-labels';
 import {
   emptyStatusDraft,
   updateOf,
@@ -55,7 +54,7 @@ export function UpdatePanel({
   const id = useId();
   const idOf = (field: StatusField) => `${id}-${field}`;
   const session = useQuery(sessionQueryOptions);
-  const organizationText = useOrganizationText();
+  const stampLine = useStampLine();
   const form = useRef<HTMLFormElement>(null);
   // Today, for the panel: the list behind it may have been read before midnight.
   const [openedAt] = useState(() => Date.now());
@@ -115,7 +114,7 @@ export function UpdatePanel({
         <p className="mt-1 text-sm break-words">
           ตอนนี้: <b className="font-semibold">{statusText(current)}</b>{' '}
           <span className="text-mute">
-            {stampLine(current, openedAt, organizationText)}
+            {stampLine(current, openedAt)}
             {current.recorded && ` ${recorderText(current.recorded)}`}
           </span>
         </p>

@@ -11,10 +11,7 @@ import { SaveFailure } from '@/components/shell/save-failure';
 import { SavedNotice } from '@/components/shell/saved-notice';
 import { isRefused } from '@/lib/failure-code';
 import { MEDICAL_DEVICE_LABEL } from '@/lib/person-labels';
-import {
-  useOrganizationText,
-  type OrganizationText,
-} from '@/features/session/district-health-office';
+import { useOrganizationText } from '@/features/session/district-health-office';
 import { thaiDateOfInstant } from '@/lib/thai-date';
 import { FollowUpHistory } from './follow-up-history';
 import { EndMonitoringAction, StartMonitoringAction } from './monitoring-actions';
@@ -238,11 +235,11 @@ function Fact({ term, children }: { term: string; children: ReactNode }) {
   );
 }
 
-const stampOf = (
-  { enteredAt, by, organization }: RecordedStamp,
-  organizationText: OrganizationText,
-) =>
-  `บันทึก ${thaiDateOfInstant(enteredAt)} โดย ${by ?? 'ไม่ทราบชื่อ'} (${organizationText(organization)})`;
+function useStampOf() {
+  const organizationText = useOrganizationText();
+  return ({ enteredAt, by, organization }: RecordedStamp) =>
+    `บันทึก ${thaiDateOfInstant(enteredAt)} โดย ${by ?? 'ไม่ทราบชื่อ'} (${organizationText(organization)})`;
+}
 
 const criteriaText = ({ version, synthetic }: CurrentEnrollment['criteria']) =>
   `เกณฑ์ ${version}${synthetic ? ` ${SYNTHETIC_RULE_SHORT}` : ''}`;
@@ -262,7 +259,7 @@ function ReasonText({ reason }: { reason: CurrentEnrollment['reason'] }) {
 }
 
 function EnrollmentText({ enrollment }: { enrollment: CurrentEnrollment }) {
-  const organizationText = useOrganizationText();
+  const stampOf = useStampOf();
   const { criteria, reason, started } = enrollment;
   return (
     <>
@@ -274,7 +271,7 @@ function EnrollmentText({ enrollment }: { enrollment: CurrentEnrollment }) {
         เหตุผล: <ReasonText reason={reason} />
       </p>
       <p className="text-sm text-mute">{criteriaText(criteria)}</p>
-      <p className="text-sm text-mute">{stampOf(started, organizationText)}</p>
+      <p className="text-sm text-mute">{stampOf(started)}</p>
     </>
   );
 }
@@ -314,7 +311,7 @@ function EligibilityText({ monitoring: { criteria, eligibility } }: { monitoring
 }
 
 function PastEnrollmentEntry({ past }: { past: PastEnrollment }) {
-  const organizationText = useOrganizationText();
+  const stampOf = useStampOf();
   const { criteria, reason, started, ended, endReason } = past;
   return (
     <li className="space-y-0.5 py-1.5 text-sm text-pretty break-words tabular-nums">
@@ -324,8 +321,8 @@ function PastEnrollmentEntry({ past }: { past: PastEnrollment }) {
       </p>
       <p>เหตุผลที่ยุติ: {endReason}</p>
       <p className="text-mute">{criteriaText(criteria)}</p>
-      <p className="text-mute">เริ่ม: {stampOf(started, organizationText)}</p>
-      <p className="text-mute">ยุติ: {stampOf(ended, organizationText)}</p>
+      <p className="text-mute">เริ่ม: {stampOf(started)}</p>
+      <p className="text-mute">ยุติ: {stampOf(ended)}</p>
     </li>
   );
 }

@@ -31,6 +31,9 @@ describe('DEC-020: no district or office name is written in code', () => {
     ['its office, in full', "const owner = 'สำนักงานสาธารณสุขอำเภอสอง';"],
     ['the district', "const place = 'ประชาชนในอำเภอสอง';"],
     ['the district, in short', "const place = 'อ.สอง จ.แพร่';"],
+    ['its office, set off by a space', "const owner = 'สสอ. สอง';"],
+    ['the district, set off by a space', "const place = 'อำเภอ สอง';"],
+    ['its office, kept on one line', 'const A = () => <p>สสอ.&nbsp;สอง</p>;'],
   ])("rejects the configured default's name: %s", (_, source) => {
     expect(violationsFor({ 'src/worker/modules/flood/a.ts': source })).toEqual([
       { path: 'src/worker/modules/flood/a.ts', message: `${SONG}; ${FROM_CONFIGURATION}` },

@@ -5,13 +5,12 @@ import type {
 } from '@shared/schemas/evacuation-priority';
 import type { ReactNode } from 'react';
 import { DataQualityTag, NotRecorded } from '@/components/shell/data-quality-tag';
-import { useOrganizationText } from '@/features/session/district-health-office';
 import {
   calculatedText,
   NOT_CALCULABLE,
-  overriddenBy,
   PRIORITY_GAP,
   PRIORITY_WORD,
+  useOverriddenBy,
 } from './priority-labels';
 
 /** How many of the three bars each level fills, and in what (DESIGN.md, Priority Mark). */
@@ -57,7 +56,7 @@ export function PriorityCell({
   /** What may be done about it, under it. */
   children?: ReactNode;
 }) {
-  const organizationText = useOrganizationText();
+  const overriddenBy = useOverriddenBy();
   return (
     <div className="space-y-0.5">
       {override ? (
@@ -65,7 +64,7 @@ export function PriorityCell({
           <PriorityMark level={override.level} />
           {/* The calculated value kept whole, and the "·" with what it follows: it breaks after it. */}
           <span className="block text-label text-mute">
-            {overriddenBy(override, organizationText)}&nbsp;·{' '}
+            {overriddenBy(override)}&nbsp;·{' '}
             <span className="whitespace-nowrap">{calculatedText(priority)}</span>
           </span>
         </>

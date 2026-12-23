@@ -7,9 +7,12 @@ export const DistrictHealthOfficeContext = createContext<DistrictHealthOffice | 
   undefined,
 );
 
-export type OrganizationText = (organization: RecordedStamp['organization']) => string;
+type OrganizationText = (organization: RecordedStamp['organization']) => string;
 
-/** Whom a stamp names: the Service Unit it was recorded for, or the District Health Office. */
+/**
+ * Whom a stamp names: the Service Unit it was recorded for, or the District Health Office, by its
+ * kind alone where the shell was told no name, as its load failure does.
+ */
 export function useOrganizationText(): OrganizationText {
   const office = useContext(DistrictHealthOfficeContext);
   return (organization) =>

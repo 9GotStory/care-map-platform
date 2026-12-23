@@ -60,7 +60,7 @@ function useSessionEnd() {
   }, [queryClient]);
 }
 
-/** The office this deployment serves, by the last answer that named it: a session's end names none. */
+/** The office this deployment serves, by the last answer that named it: an expired session names none. */
 function useDistrictHealthOffice(
   session: Session | undefined,
   error: Error | null,
