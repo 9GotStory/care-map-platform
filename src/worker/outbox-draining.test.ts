@@ -5,6 +5,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, type AppDependencies, type AppEnv } from './app';
 import { MODULES } from './modules';
 import type { BackendModuleManifest } from './platform/modules/manifest';
+import { BATCH_LIMIT } from './platform/outbox/dispatcher';
 import { commitChange } from './platform/transactions';
 import { createScheduledHandler } from './scheduled';
 import { seedAccount } from './test/accounts';
@@ -60,7 +61,7 @@ const publisher: BackendModuleManifest = {
 };
 
 /** What a test has happen while the example Module handles a thing, such as time passing. */
-let whileHandling: (thingId: string) => void = () => undefined;
+let whileHandling: (thingId: string) => unknown = () => undefined;
 
 /** A handler failure as a Module reports it: a code, never data. */
 class ExampleUnavailable extends Error {
@@ -81,7 +82,7 @@ const subscriber: BackendModuleManifest = {
     {
       eventType: 'publisher.thing-recorded',
       handle: async ({ aggregateId }) => {
-        whileHandling(aggregateId);
+        await whileHandling(aggregateId);
         if (aggregateId.startsWith('F-')) throw new ExampleUnavailable();
         return [
           {
@@ -192,8 +193,8 @@ describe('one run of the dispatcher drains a burst within its time budget (#82)'
   });
 
   it('stops after the batch in which its budget runs out, and the next run continues', async () => {
-    const burstOf120 = things('T', 120);
-    await burst(burstOf120, T0);
+    const moreThanABatch = things('T', BATCH_LIMIT + 20);
+    await burst(moreThanABatch, T0);
     let clock = T0;
     whileHandling = () => {
       clock = T0 + 10 * 60_000;
@@ -201,17 +202,28 @@ describe('one run of the dispatcher drains a burst within its time budget (#82)'
 
     await runScheduler({ now: () => clock });
 
-    expect(await delivered()).toHaveLength(50);
+    expect(await delivered()).toHaveLength(BATCH_LIMIT);
 
     whileHandling = () => undefined;
     await runScheduler({ now: () => clock });
 
-    expect(await delivered()).toEqual(burstOf120);
+    expect(await delivered()).toEqual(moreThanABatch);
+  });
+
+  it('delivers in the same run what is recorded while it handles a batch, though not a full one', async () => {
+    await burst(['T-000'], T0);
+    whileHandling = async (thingId) => {
+      if (thingId === 'T-000') await burst(['T-001'], T0);
+    };
+
+    await runScheduler({ now: () => T0 });
+
+    expect(await delivered()).toEqual(['T-000', 'T-001']);
   });
 
   it('attempts a delivery once in a run, though its failure could not be recorded, and goes on to the rest', async () => {
     // More of them than a batch holds: attempted again, they would take every place in the next.
-    const failing = things('F', 60);
+    const failing = things('F', BATCH_LIMIT + 10);
     const others = things('T', 20);
     await burst(failing, T0);
     await burst(others, T0 + 1_000);
@@ -220,7 +232,7 @@ describe('one run of the dispatcher drains a burst within its time budget (#82)'
     whileHandling = (thingId) => {
       attempted.push(thingId);
       // Were they attempted again and again, the budget would end the run, and so the test.
-      if (attempted.length > 200) clock = T0 + 10 * 60_000;
+      if (attempted.length > 4 * BATCH_LIMIT) clock = T0 + 10 * 60_000;
     };
 
     await whileFailedAttemptsAreRefused(() => runScheduler({ now: () => clock }));
@@ -230,7 +242,7 @@ describe('one run of the dispatcher drains a burst within its time budget (#82)'
   });
 
   it('reaches an event behind more than a batch of events nobody subscribes to', async () => {
-    await burst(things('U', 60), T0, 'publisher.thing-unheard');
+    await burst(things('U', BATCH_LIMIT + 10), T0, 'publisher.thing-unheard');
     await burst(['T-000'], T0 + 1_000);
 
     await runScheduler({ now: () => T0 + 1_000 });
@@ -244,7 +256,7 @@ describe('one run of the dispatcher drains a burst within its time budget (#82)'
     whileHandling = (thingId) => attempted.push(thingId);
     await burst(['F-000'], T0);
     await runScheduler({ now: () => T0 });
-    const others = things('T', 120);
+    const others = things('T', BATCH_LIMIT + 20);
     await burst(others, T0 + 30_000);
 
     await runScheduler({ now: () => T0 + 30_000 });
@@ -259,7 +271,7 @@ describe('one run of the dispatcher drains a burst within its time budget (#82)'
 
   // Characterization: each batch reads the Modules' statuses for itself, as a run of one did.
   it('hands no further batch to a Module Suspended while the run goes on (BEH-008)', async () => {
-    await burst(things('T', 120), T0);
+    await burst(things('T', BATCH_LIMIT + 20), T0);
     let status = 'activated';
     whileHandling = () => {
       status = 'suspended';
@@ -274,6 +286,6 @@ describe('one run of the dispatcher drains a burst within its time budget (#82)'
 
     await runScheduler({ now: () => T0, moduleStatuses });
 
-    expect(await delivered()).toHaveLength(50);
+    expect(await delivered()).toHaveLength(BATCH_LIMIT);
   });
 });

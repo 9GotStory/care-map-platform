@@ -149,7 +149,7 @@ interface DueRow {
   payload: string;
 }
 
-/** Who may be handed what in a run: Domain Events by Module, Lifecycle Commands by Module and command. */
+/** Who may be handed what now: Domain Events by Module, Lifecycle Commands by Module and command. */
 export interface Recipients {
   events: readonly string[];
   commands: readonly { moduleId: string; command: LifecycleCommandType }[];
@@ -157,17 +157,17 @@ export interface Recipients {
 
 /**
  * Pending and retrying deliveries due by the given time, to the given recipients only, but for
- * those already attempted. One that is not to be handed over now is left out here, so it never
- * takes the place of one that is.
+ * those excepted. One that is not to be handed over now is left out here, so it never takes the
+ * place of one that is.
  */
 export async function dueDeliveries(
   db: D1Database,
   {
     at,
     recipients,
-    attempted,
+    except,
     limit,
-  }: { at: string; recipients: Recipients; attempted: readonly DeliveryKey[]; limit: number },
+  }: { at: string; recipients: Recipients; except: readonly DeliveryKey[]; limit: number },
 ): Promise<DueDelivery[]> {
   const { results } = await db
     .prepare(
@@ -193,7 +193,7 @@ export async function dueDeliveries(
         ),
       ),
       JSON.stringify(recipients.events),
-      JSON.stringify(attempted.map(({ eventId, subscriber }) => `${eventId} ${subscriber}`)),
+      JSON.stringify(except.map(({ eventId, subscriber }) => `${eventId} ${subscriber}`)),
       limit,
     )
     .all<DueRow>();

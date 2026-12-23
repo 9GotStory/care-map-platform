@@ -42,7 +42,7 @@ export interface DispatchContext {
  * How many events one batch of a run fans out, and how many deliveries it attempts, at most.
  * Provisional until the capacity test sets it (OI-41).
  */
-const BATCH_LIMIT = 50;
+export const BATCH_LIMIT = 50;
 
 /**
  * How long a run goes on starting batches: half the minute between runs, so that the last
@@ -65,21 +65,20 @@ const POSTPONED_MS = 15 * 60_000;
  * nothing is left due or its time budget is spent (#82). What is left waits for the next run.
  */
 export async function dispatchDue(context: DispatchContext): Promise<void> {
-  const { db, now } = context;
-  const run: Run = { db, now, correlationId: context.newId(), attempted: [] };
-  const until = now() + RUN_BUDGET_MS;
-  while ((await dispatchBatch(context, run)) && now() < until);
+  const run: Run = { ...context, correlationId: context.newId(), takenUp: [] };
+  const until = run.now() + RUN_BUDGET_MS;
+  while ((await dispatchBatch(run)) && run.now() < until);
 }
 
 /**
  * One batch of a run: opens a delivery for every subscriber of each new event, issues the
  * Lifecycle Commands it raises to every Module concerned (the Lifecycle Coordinator's part,
- * #21), then attempts those due. Whether it was a full one, and so may have left some behind.
+ * #21), then attempts those due. Answers whether it found any work: when it did, there may be more.
  */
-async function dispatchBatch(context: DispatchContext, run: Run): Promise<boolean> {
-  const { db, modules, now } = context;
-  const standings = await currentStandings(context.statuses, db, modules);
-  const fannedOut = await fanOut(context, standings);
+async function dispatchBatch(run: Run): Promise<boolean> {
+  const { db, modules, now } = run;
+  const standings = await currentStandings(run.statuses, db, modules);
+  const fannedOut = await fanOut(run, standings);
   const at = new Date(now()).toISOString();
   const due = await dueDeliveries(db, {
     at,
@@ -88,14 +87,13 @@ async function dispatchBatch(context: DispatchContext, run: Run): Promise<boolea
       events: [...standings].filter(([, standing]) => standing === 'activated').map(([id]) => id),
       commands: reachableObligations(modules, standings),
     },
-    attempted: run.attempted,
+    except: run.takenUp,
     limit: BATCH_LIMIT,
   });
-  const full = fannedOut === BATCH_LIMIT || due.length === BATCH_LIMIT;
-  if (due.length === 0) return full;
+  if (due.length === 0) return fannedOut > 0;
   const existing = await tableNames(db);
   for (const delivery of due) {
-    run.attempted.push(delivery.key);
+    run.takenUp.push(delivery.key);
     const subscriber = modules.find(({ moduleId }) => moduleId === delivery.key.subscriber);
     const tables = new OwnTables(db, subscriber?.ownedTables.tables ?? [], existing);
     try {
@@ -127,7 +125,7 @@ async function dispatchBatch(context: DispatchContext, run: Run): Promise<boolea
       await failAttempt(run, delivery, errorCode(error));
     }
   }
-  return full;
+  return true;
 }
 
 /** The Module confirmed a Data Disposition while it still holds something about the Person. */
@@ -141,13 +139,12 @@ function errorCode(error: unknown): string {
   return typeof code === 'string' && /^[A-Z][A-Z0-9_]{0,63}$/.test(code) ? code : 'HANDLER_FAILED';
 }
 
-/** What one run keeps from batch to batch, and what it records and logs a failed attempt with. */
-interface Run {
-  db: D1Database;
-  now: () => number;
+/** One run: what it was started with, and what it keeps from batch to batch. */
+interface Run extends DispatchContext {
+  /** What its entries in the Operational Log are found by. */
   correlationId: string;
-  /** Every delivery it has attempted: none is attempted twice, whatever became of it (#82). */
-  attempted: DeliveryKey[];
+  /** Every delivery it has taken up: none is taken up twice, whatever became of it (#82). */
+  takenUp: DeliveryKey[];
 }
 
 /**
@@ -207,7 +204,7 @@ async function fanOut(
 /** What handling a delivery came to: a Lifecycle Command carried out, or a Domain Event's effect. */
 type Handled = CarriedOut | { effect: readonly Statement[]; outcome: null; unless?: undefined };
 
-/** The subscriber's effect, its idempotency record and the delivered state: one batch (BEH-013). */
+/** The subscriber's effect, its idempotency record and the delivered state: one D1 batch (BEH-013). */
 async function deliver(
   db: D1Database,
   delivery: DueDelivery,
