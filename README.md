@@ -27,7 +27,7 @@ pnpm verify     # the single gate: types, lint, format, tests, architecture rule
 
 ### After a Processing Declaration version changes
 
-`pnpm db:seed:local` activates each Module under the version of the Processing Declaration that its manifest declares, and `pnpm verify` fails when the fixture and a manifest disagree. Seeding never changes a status history that is already there, so a Local D1 seeded before a manifest moved to a new version still holds the old one. To bring it to the new version, reset it and seed again:
+The account fixture that `pnpm db:seed:local` applies activates Modules, each under a version of its Processing Declaration. `pnpm verify` fails when that version is not the one the Module's manifest declares. Seeding never changes a status history that is already there, so a Local D1 seeded before a manifest moved to a new version still holds the old one. To bring it to the new version, reset it and seed again:
 
 ```bash
 pnpm db:reset:local && pnpm db:seed:local

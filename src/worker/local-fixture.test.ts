@@ -9,9 +9,10 @@ import {
 } from './test/local-fixture';
 
 /**
- * The local Synthetic Data fixture activates each Module under the version of the
- * Processing Declaration its manifest declares (#290): a fixture left behind would start
- * `pnpm dev` with a Module Awaiting Re-approval (ADR-0040). Synthetic Data only.
+ * A Module the local Synthetic Data fixture activates is Activated under the version of the
+ * Processing Declaration its manifest declares (#290). Once a changed declaration stops a
+ * Module (ADR-0040, BEH-072), a fixture left behind would start `pnpm dev` with that Module
+ * Awaiting Re-approval. Synthetic Data only.
  */
 
 it('finds the fixture, seeded into an empty Local D1, in agreement with the registered manifests', async () => {

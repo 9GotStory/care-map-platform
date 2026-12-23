@@ -1,3 +1,4 @@
+import type { ModuleActivationStatus } from '@shared/schemas/modules';
 import { env } from 'cloudflare:workers';
 import type { BackendModuleManifest } from '../platform/modules/manifest';
 
@@ -11,7 +12,7 @@ export async function seedLocalAccountFixture(db: D1Database): Promise<void> {
 /** The latest entry of one Module's status history: what it is now, and under which version. */
 export interface LatestStatusChange {
   moduleId: string;
-  toStatus: string;
+  toStatus: ModuleActivationStatus;
   processingDeclarationVersion: string;
 }
 
