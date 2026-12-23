@@ -227,9 +227,10 @@ describe('the Modules administration screen', () => {
     renderAt('/modules');
 
     const registry = await screen.findByRole('region', { name: 'ทะเบียนกลุ่มเปราะบาง' });
-    const declaration = within(registry).getByRole('group', {
+    // The declaration is the list that its heading stands on.
+    const declaration = within(registry).getByRole('heading', {
       name: 'คำประกาศการประมวลผล ฉบับ registry-draft-4',
-    });
+    }).nextElementSibling as HTMLElement;
     expect(within(declaration).getByText('ระบุและติดตามดูแลกลุ่มเปราะบางในอำเภอ')).toBeInTheDocument();
     expect(within(declaration).getAllByText('รอการทบทวน')).toHaveLength(2);
     expect(within(declaration).getByText(/OI-08, OI-09/)).toBeInTheDocument();
@@ -248,6 +249,17 @@ describe('the Modules administration screen', () => {
     const example = screen.getByRole('region', { name: 'โมดูลตัวอย่าง' });
     expect(within(example).getByText('ชื่อสมมติ')).toBeInTheDocument();
     expect(within(example).queryByText('รอการทบทวน')).not.toBeInTheDocument();
+  });
+
+  it('names the Processing Declaration in a heading, announced once', async () => {
+    serve(APPROVER_ME, () => Response.json({ modules: [REGISTRY] }));
+    renderAt('/modules');
+
+    const registry = await screen.findByRole('region', { name: 'ทะเบียนกลุ่มเปราะบาง' });
+    const name = 'คำประกาศการประมวลผล ฉบับ registry-draft-4';
+    expect(within(registry).getAllByRole('heading', { name })).toHaveLength(1);
+    // Nothing is named by the heading inside it: a screen reader would say the name twice.
+    expect(within(registry).queryByRole('group', { name })).not.toBeInTheDocument();
   });
 
   it('says what a change will do before it is made, and what evidence to cite', async () => {
