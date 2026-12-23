@@ -2,7 +2,10 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { secondaryButtonClass } from '@/components/shell/form-controls';
 import { SavedNotice } from '@/components/shell/saved-notice';
-import { organizationText } from '@/lib/recorded-by';
+import {
+  useOrganizationText,
+  type OrganizationText,
+} from '@/features/session/district-health-office';
 import { thaiDateTimeOfInstant } from '@/lib/thai-date';
 import { CorrectionPanel, OutcomePanel } from './follow-up-history-panels';
 import { howText, SCREENING_WORD } from './follow-up-labels';
@@ -18,7 +21,7 @@ import { monitoringQueryOptions } from './monitoring-queries';
 
 type Stamp = FollowUpEntry['recorded'];
 
-const stampText = ({ effectiveAt, organization, by }: Stamp) =>
+const stampText = ({ effectiveAt, organization, by }: Stamp, organizationText: OrganizationText) =>
   `${thaiDateTimeOfInstant(effectiveAt)} · ${organizationText(organization)} · ${by ?? 'ไม่ทราบชื่อ'}`;
 
 /** What is being worked on in a panel: a follow-up, by one of the two things done to it later. */
@@ -103,12 +106,13 @@ function Entry({
   onOutcome: () => void;
   onCorrect: () => void;
 }) {
+  const organizationText = useOrganizationText();
   const { episode, referral, recorded, corrections } = entry;
   return (
     <li className="space-y-1 rounded-xl border border-line bg-card p-3 text-pretty break-words">
       <p className="text-sm text-mute">{episode.name ?? 'เหตุการณ์ฝุ่น PM2.5'}</p>
       <ValuesText values={entry} wording={wording} />
-      <p className="text-sm text-mute tabular-nums">{stampText(recorded)}</p>
+      <p className="text-sm text-mute tabular-nums">{stampText(recorded, organizationText)}</p>
       {referral && (
         <div className="space-y-1 pt-1">
           <p>ส่งต่อ: {destinationText(referral)}</p>
@@ -120,7 +124,7 @@ function Entry({
                 ? 'ไม่ได้ระบุ'
                 : (wording?.outcome(referral.outcome.outcome) ?? '…')}{' '}
               <span className="text-sm text-mute tabular-nums">
-                {stampText(referral.outcome.recorded)}
+                {stampText(referral.outcome.recorded, organizationText)}
                 {referral.outcome.afterClose && ' (บันทึกหลังปิดเหตุการณ์)'}
               </span>
             </p>
@@ -144,7 +148,9 @@ function Entry({
             {corrections.map(({ reason, recorded: corrected, replaced }) => (
               <li key={corrected.enteredAt} className="space-y-0.5">
                 <p>เหตุผล: {reason}</p>
-                <p className="text-mute tabular-nums">แก้ไข {stampText(corrected)}</p>
+                <p className="text-mute tabular-nums">
+                  แก้ไข {stampText(corrected, organizationText)}
+                </p>
                 <p className="text-mute">ค่าเดิม: {replacedText(replaced, wording)}</p>
               </li>
             ))}

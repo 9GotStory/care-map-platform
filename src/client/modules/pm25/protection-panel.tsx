@@ -6,7 +6,7 @@ import { MomentFields } from '@/components/shell/moment-fields';
 import { RadioRows } from '@/components/shell/radio-rows';
 import { SaveFailure } from '@/components/shell/save-failure';
 import { failureCode } from '@/lib/failure-code';
-import { organizationText } from '@/lib/recorded-by';
+import { useOrganizationText } from '@/features/session/district-health-office';
 import { Pm25Sheet } from './pm25-sheet';
 import { legendClass } from './pm25-style';
 import {
@@ -57,6 +57,7 @@ export function ProtectionPanel({
   const idOf = (field: ProtectionField) => `${id}-${field}`;
   const stopped = useFirstProblem();
   // Named once for the panel: sent again after no answer, it is recorded once.
+  const organizationText = useOrganizationText();
   const [action] = useState(() => crypto.randomUUID());
   const [draft, setDraft] = useState(() => emptyProtectionDraft(Date.now()));
   const [problems, setProblems] = useState<ProtectionProblems>({});

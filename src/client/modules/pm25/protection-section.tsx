@@ -4,7 +4,7 @@ import { focusRing, pm25PrimaryButtonClass } from '@/components/shell/form-contr
 import { History, HistoryEntry } from '@/components/shell/history';
 import { RereadPage } from '@/components/shell/reread-page';
 import { isRefused } from '@/lib/failure-code';
-import { organizationText } from '@/lib/recorded-by';
+import { useOrganizationText } from '@/features/session/district-health-office';
 import { thaiDateTimeOfInstant } from '@/lib/thai-date';
 import { savedText } from './pm25-labels';
 import { savedClass } from './pm25-style';
@@ -124,13 +124,16 @@ const Entry = ({
   },
 }: {
   action: ProtectionAction;
-}) => (
-  <HistoryEntry
-    what={
-      <>
-        {label} {quantityText(amount)} <SubdistrictName subdistrict={subdistrict} />
-      </>
-    }
-    when={`${thaiDateTimeOfInstant(effectiveAt)} · ${organizationText(organization)} · ${by ?? 'ไม่ทราบชื่อ'}`}
-  />
-);
+}) => {
+  const organizationText = useOrganizationText();
+  return (
+    <HistoryEntry
+      what={
+        <>
+          {label} {quantityText(amount)} <SubdistrictName subdistrict={subdistrict} />
+        </>
+      }
+      when={`${thaiDateTimeOfInstant(effectiveAt)} · ${organizationText(organization)} · ${by ?? 'ไม่ทราบชื่อ'}`}
+    />
+  );
+};

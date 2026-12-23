@@ -5,7 +5,8 @@ import type {
   StayingReason,
 } from '@shared/schemas/evacuation-status';
 import type { RecordedStamp } from '@shared/schemas/recorded-stamp';
-import { effectiveText, organizationText } from '@/lib/recorded-by';
+import type { OrganizationText } from '@/features/session/district-health-office';
+import { effectiveText } from '@/lib/recorded-by';
 import type { RecordedStatus } from './flood-queries';
 
 export const STATUS_WORD: Record<EvacuationStatus, string> = {
@@ -22,7 +23,11 @@ export const STAYING_REASON: Record<StayingReason, string> = {
 };
 
 /** The stamp's second line: when, and by whom, or that nothing is recorded (The Dated Stamp Rule). */
-export const stampLine = ({ recorded }: EvacuationStatusView, now: number) =>
+export const stampLine = (
+  { recorded }: EvacuationStatusView,
+  now: number,
+  organizationText: OrganizationText,
+) =>
   recorded
     ? `${effectiveText(recorded.effectiveAt, now)} · ${organizationText(recorded.organization)}`
     : 'ยังไม่มีบันทึก';

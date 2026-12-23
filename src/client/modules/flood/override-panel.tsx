@@ -15,6 +15,7 @@ import { Field, invalidControl } from '@/components/shell/form-fields';
 import { SaveButton } from '@/components/shell/save-button';
 import { SaveFailure } from '@/components/shell/save-failure';
 import { SyntheticDataLabel } from '@/components/shell/synthetic-data-label';
+import { useOrganizationText } from '@/features/session/district-health-office';
 import { sessionQueryOptions, showsSyntheticDataLabel } from '@/features/session/queries';
 import { effectiveText } from '@/lib/recorded-by';
 import { OVERRIDE_REFUSAL } from './flood-labels';
@@ -69,6 +70,7 @@ export function OverridePanel({
 }) {
   const id = useId();
   const session = useQuery(sessionQueryOptions);
+  const organizationText = useOrganizationText();
   const form = useRef<HTMLFormElement>(null);
   const [openedAt] = useState(() => Date.now());
   const [mode, setMode] = useState<Mode>('override');
@@ -172,7 +174,8 @@ export function OverridePanel({
             <p>
               ตอนนี้: <b className="font-semibold">{PRIORITY_WORD[inForce.level]}</b>{' '}
               <span className="text-mute">
-                {overriddenBy(inForce)} {effectiveText(inForce.recorded.enteredAt, openedAt)}{' '}
+                {overriddenBy(inForce, organizationText)}{' '}
+                {effectiveText(inForce.recorded.enteredAt, openedAt)}{' '}
                 {recorderText(inForce.recorded)}
               </span>
             </p>

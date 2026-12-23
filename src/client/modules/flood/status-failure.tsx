@@ -1,6 +1,7 @@
 import type { EvacuationStatusView } from '@shared/schemas/evacuation-status';
 import { FailureMessage } from '@/components/shell/failure-message';
 import { SaveFailure } from '@/components/shell/save-failure';
+import { useOrganizationText } from '@/features/session/district-health-office';
 import { failureCode } from '@/lib/failure-code';
 import { STATUS_REFUSAL } from './flood-labels';
 import { FloodError } from './flood-queries';
@@ -21,9 +22,10 @@ export function StatusFailure({
   /** The moment a day is told apart from today by. */
   asOf: number;
 }) {
+  const organizationText = useOrganizationText();
   if (failure instanceof FloodError && failure.newerStatus) {
     const { newerStatus } = failure;
-    const standing = `${statusText(newerStatus)} ${stampLine(newerStatus, asOf)}`;
+    const standing = `${statusText(newerStatus)} ${stampLine(newerStatus, asOf, organizationText)}`;
     // A late entry for an earlier time joined the history: how they stand is what it was.
     const asBefore =
       before.recorded !== null &&

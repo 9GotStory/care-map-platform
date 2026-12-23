@@ -10,6 +10,10 @@ TEST_IDENTITY=test|local-developer
 # master data in scripts/fixtures/synthetic/local-master-data.sql (ADR-0032, BEH-058).
 GEOGRAPHIC_SCOPE_PROVINCE=99
 GEOGRAPHIC_SCOPE_DISTRICT=9901
+# The synthetic names of that district's office, full and short (DEC-020): without them
+# every request answers CONFIGURATION_ERROR.
+DISTRICT_HEALTH_OFFICE_NAME=สำนักงานสาธารณสุขอำเภอสมมติ
+DISTRICT_HEALTH_OFFICE_SHORT_NAME=สสอ.สมมติ
 # The secret that seals session-bound handles (#12, BEH-051): synthetic, local only.
 # Staging and production set their own with `wrangler secret put HANDLE_SECRET`.
 HANDLE_SECRET=synthetic-local-handle-secret-not-for-deployment

@@ -9,6 +9,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/App';
+import { DISTRICT_HEALTH_OFFICE } from '@/test/district-health-office';
 import { HUB } from '@/test/person-hub';
 
 /**
@@ -24,6 +25,7 @@ const me = (role: string, activatedModules = ['registry', 'pm25']) => ({
   roles: [role === 'service_unit_staff' ? { role, serviceUnitId: 'SU-SYN-01' } : { role }],
   permissionSets: [],
   syntheticDataLabel: true,
+  districtHealthOffice: DISTRICT_HEALTH_OFFICE,
   activatedModules,
 });
 const UNIT = me('service_unit_staff');
@@ -295,7 +297,7 @@ describe('what the section says (Spec #3 stories 57, 59, 61 and 62)', () => {
     expect(said).toContain('10 ธ.ค. 2569 – 14 ธ.ค. 2569');
     expect(said).toContain('ถังออกซิเจน');
     expect(said).toContain('เหตุผลที่ยุติ: ไม่ต้องใช้ออกซิเจนแล้ว (สมมติ)');
-    expect(said).toContain('บันทึก 15 ธ.ค. 2569 โดย สมชาย ทดสอบ (สสอ.สอง)');
+    expect(said).toContain('บันทึก 15 ธ.ค. 2569 โดย สมชาย ทดสอบ (สสอ.สมมติ)');
   });
 
   it('is not shown, nor asked for, while the Module is not activated', async () => {

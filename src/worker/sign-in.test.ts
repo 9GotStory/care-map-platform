@@ -5,6 +5,9 @@ import { seedAccount, setAccountStatus } from './test/accounts';
 
 const BASE = 'https://caremap.test';
 
+/** The synthetic office the test deployment is configured with (DEC-020). */
+const OFFICE = { name: 'สำนักงานสาธารณสุขอำเภอสมมติ', shortName: 'สสอ.สมมติ' };
+
 describe('sign-in with the test authentication adapter', () => {
   it('lets an approved User Account reach its own account summary', async () => {
     await seedAccount(env.DB, {
@@ -27,6 +30,7 @@ describe('sign-in with the test authentication adapter', () => {
       roles: [],
       permissionSets: [],
       syntheticDataLabel: true,
+      districtHealthOffice: OFFICE,
       // Every Module, the registry included, starts Not Activated.
       activatedModules: [],
     });
@@ -53,12 +57,36 @@ describe('sign-in with the test authentication adapter', () => {
         details: {
           signInReference: expect.stringMatching(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/),
           syntheticDataLabel: true,
+          districtHealthOffice: OFFICE,
         },
       },
     });
 
     const again = (await (await request()).json()) as typeof body;
     expect(again.error.details.signInReference).toBe(body.error.details.signInReference);
+  });
+
+  it('names the office to contact when the account cannot be read, and says nothing else', async () => {
+    const unreadable = {
+      prepare: () => {
+        throw new Error('synthetic database failure');
+      },
+    };
+
+    const response = await createApp().request(
+      `${BASE}/api/me`,
+      { headers: { 'X-Test-Identity': 'test|stranger' } },
+      { ...env, DB: unreadable },
+    );
+
+    expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({
+      error: {
+        code: 'INTERNAL_SERVER_ERROR',
+        message: 'An unexpected error occurred',
+        details: { districtHealthOffice: OFFICE },
+      },
+    });
   });
 
   it('gives different identities different sign-in references', async () => {

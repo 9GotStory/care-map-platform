@@ -4,7 +4,7 @@ import {
   type MutationCacheNotifyEvent,
   type QueryCacheNotifyEvent,
 } from '@tanstack/react-query';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { NavLink, Route, Routes } from 'react-router';
 import { DistrictOverview } from '@/components/shell/district-overview';
 import { EventHome } from '@/components/shell/event-home';
@@ -18,9 +18,12 @@ import { NewAccountPage } from '@/features/accounts/new-account-page';
 import { AuditViewerPage } from '@/features/audit/audit-viewer-page';
 import { ModuleActivationPage } from '@/features/modules/module-activation-page';
 import { linkClass, primaryButtonClass } from '@/components/shell/form-controls';
+import type { DistrictHealthOffice } from '@shared/schemas/district-health-office';
 import { homeRoleOf, type RoleAssignment } from '@shared/schemas/access';
 import { useOpenEvents, type OpenEvents } from '@/features/open-events/queries';
+import { DistrictHealthOfficeContext } from '@/features/session/district-health-office';
 import {
+  SessionLoadError,
   sessionQueryOptions,
   showsSyntheticDataLabel,
   type Session,
@@ -57,6 +60,19 @@ function useSessionEnd() {
   }, [queryClient]);
 }
 
+/** The office this deployment serves, by the last answer that named it: a session's end names none. */
+function useDistrictHealthOffice(
+  session: Session | undefined,
+  error: Error | null,
+): DistrictHealthOffice | undefined {
+  const [known, setKnown] = useState<DistrictHealthOffice>();
+  const ofSession = session?.kind === 'session-expired' ? undefined : session?.districtHealthOffice;
+  const told =
+    ofSession ?? (error instanceof SessionLoadError ? error.districtHealthOffice : undefined);
+  if (told && told !== known) setKnown(told);
+  return told ?? known;
+}
+
 export function App({
   modules = FRONTEND_MODULES,
 }: {
@@ -66,6 +82,7 @@ export function App({
   useSessionEnd();
   const session = useQuery(sessionQueryOptions);
   const data = session.data;
+  const office = useDistrictHealthOffice(data, session.error);
   const showLabel = showsSyntheticDataLabel(data);
   // Only a signed-in user is told of open events.
   const signedIn = data?.kind === 'signed-in';
@@ -80,7 +97,8 @@ export function App({
             <span className="block text-wordmark-phone font-bold tracking-[-0.01em] sm:text-wordmark">
               Care Map
             </span>
-            <span className="block text-label text-mute">สสอ.สอง</span>
+            {/* The line keeps its height until the office is known. */}
+            <span className="block text-label text-mute">{office?.shortName ?? '\u00a0'}</span>
           </div>
           <div className="ml-auto flex items-center gap-3 text-sm whitespace-nowrap sm:gap-4">
             {data?.kind === 'signed-in' && (
@@ -105,10 +123,15 @@ export function App({
         {session.isPending && <LoadingPlaceholder />}
         {session.isError && (
           <Notice role="alert" title="เปิด Care Map ไม่สำเร็จ">
-            ลองโหลดหน้านี้ใหม่ หากยังไม่ได้ ให้ติดต่อสำนักงานสาธารณสุขอำเภอสอง
+            ลองโหลดหน้านี้ใหม่ หากยังไม่ได้ ให้ติดต่อ
+            {office?.name ?? 'สำนักงานสาธารณสุขอำเภอ'}
           </Notice>
         )}
-        {data && <SessionView session={data} modules={modules} openEvents={openEvents} />}
+        {data && (
+          <DistrictHealthOfficeContext value={office}>
+            <SessionView session={data} modules={modules} openEvents={openEvents} />
+          </DistrictHealthOfficeContext>
+        )}
       </main>
     </div>
   );
@@ -140,7 +163,7 @@ function SessionView({
       return (
         <Notice title="บัญชีนี้ยังใช้ Care Map ไม่ได้">
           {session.unsaved && <NotSaved />}
-          <p>กรุณาติดต่อสำนักงานสาธารณสุขอำเภอสอง และแจ้งรหัสอ้างอิงนี้ เพื่อให้ผู้ดูแลระบบเปิดบัญชีให้</p>
+          <p>กรุณาติดต่อ{session.districtHealthOffice.name} และแจ้งรหัสอ้างอิงนี้ เพื่อให้ผู้ดูแลระบบเปิดบัญชีให้</p>
           <p className="mt-4 text-label text-mute">รหัสอ้างอิงการเข้าสู่ระบบ</p>
           <p className="text-2xl font-bold tabular-nums">{session.signInReference}</p>
         </Notice>
