@@ -1,6 +1,5 @@
 import { env } from 'cloudflare:workers';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { ModuleActivationStatus } from '@shared/schemas/modules';
 import { createApp, type AppDependencies } from './app';
 import { MODULES } from './modules';
 import { createFloodModule } from './modules/flood/manifest';
@@ -9,6 +8,7 @@ import { registryModule } from './modules/registry/manifest';
 import { seedAccount } from './test/accounts';
 import { recordEnrollment } from './test/flood';
 import { registeringAnyway, startDisposition } from './test/registry';
+import { withStatuses } from './test/modules';
 
 /**
  * Evacuation Priority and Priority Override (#31; Spec #2 stories 18, 29 and 53–59), through
@@ -50,18 +50,17 @@ interface Scene {
 
 function careMap({ synthetic = 'on', modules = MODULES, extra }: Scene = {}) {
   const deployment = { ...env, SYNTHETIC_CRITERIA: synthetic } as unknown as Cloudflare.Env;
-  const dependencies: AppDependencies = {
-    now: () => NOW,
-    modules,
-    moduleStatuses: {
-      read: async () =>
-        new Map<string, ModuleActivationStatus>([
-          ['registry', 'activated'],
-          ['flood', 'activated'],
-        ]),
+  const dependencies: AppDependencies = withStatuses(
+    {
+      now: () => NOW,
+      modules,
+      ...extra,
     },
-    ...extra,
-  };
+    [
+      ['registry', 'activated'],
+      ['flood', 'activated'],
+    ],
+  );
   return {
     read: (url: string, headers: Headers) =>
       createApp(dependencies).request(url, { headers }, deployment),

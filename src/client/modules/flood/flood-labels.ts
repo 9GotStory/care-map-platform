@@ -7,10 +7,19 @@ export const unitName = (unit: ResponsibleUnit) => (unit.kind === 'unit' ? unit.
 export const villageName = ({ villageNumber, name }: { villageNumber: number; name: string }) =>
   `ม.${villageNumber} ${name}`;
 
+/**
+ * Why nothing of the Module is served: it is not Activated, or it is Awaiting Re-approval of
+ * a Processing Declaration version nobody has approved yet (ADR-0040).
+ */
+const NOT_SERVED = {
+  MODULE_NOT_ACTIVATED: 'โมดูลน้ำท่วมยังไม่ได้เปิดใช้',
+  MODULE_AWAITING_REAPPROVAL: 'โมดูลน้ำท่วมรออนุมัติคำประกาศฉบับใหม่ จึงยังใช้งานไม่ได้',
+};
+
 /** Refusals of a Flood page that trying again cannot mend. */
 export const PAGE_REFUSAL: Refusals = {
   FORBIDDEN: 'บัญชีนี้ไม่มีสิทธิ์เปิดหน้านี้',
-  MODULE_NOT_ACTIVATED: 'โมดูลน้ำท่วมยังไม่ได้เปิดใช้',
+  ...NOT_SERVED,
 };
 
 /** The order pins' column, there only while the list is ordered by priority (DESIGN.md). */
@@ -40,7 +49,7 @@ export const DECLARE_REFUSAL: RefusalReasons = {
   SUBDISTRICT_WITHOUT_VILLAGES: 'มีตำบลที่ยังไม่บันทึกหมู่บ้านในข้อมูลหลัก',
   VALIDATION_ERROR: 'ข้อมูลที่กรอกไม่ถูกต้อง',
   FORBIDDEN: 'เฉพาะผู้ประสานเหตุการณ์ภัยประกาศเหตุการณ์ได้',
-  MODULE_NOT_ACTIVATED: 'โมดูลน้ำท่วมยังไม่ได้เปิดใช้',
+  ...NOT_SERVED,
 };
 
 /** The reasons above, with the open events in the way named when the area overlaps them. */
@@ -81,7 +90,7 @@ export const STATUS_REFUSAL: RefusalReasons = {
   EFFECTIVE_BEFORE_START: 'เวลาที่กรอกอยู่ก่อนเหตุการณ์เริ่ม',
   VALIDATION_ERROR: 'ข้อมูลที่กรอกไม่ถูกต้อง',
   FORBIDDEN: 'บัญชีนี้ไม่มีสิทธิ์บันทึกสถานะ',
-  MODULE_NOT_ACTIVATED: 'โมดูลน้ำท่วมยังไม่ได้เปิดใช้',
+  ...NOT_SERVED,
 };
 
 /** Why the server refused an override or its withdrawal, by its code. */
@@ -96,5 +105,5 @@ export const OVERRIDE_REFUSAL: RefusalReasons = {
   LEVEL_NOT_IN_CRITERIA: 'เกณฑ์ที่ใช้อยู่ไม่มีระดับนี้',
   VALIDATION_ERROR: 'ข้อมูลที่กรอกไม่ถูกต้อง',
   FORBIDDEN: 'บัญชีนี้ไม่มีสิทธิ์ปรับความสำคัญ',
-  MODULE_NOT_ACTIVATED: 'โมดูลน้ำท่วมยังไม่ได้เปิดใช้',
+  ...NOT_SERVED,
 };

@@ -1,10 +1,10 @@
 import { env } from 'cloudflare:workers';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { ModuleActivationStatus } from '@shared/schemas/modules';
 import { createApp } from './app';
 import { MODULES } from './modules';
 import { seedAccount } from './test/accounts';
 import { registeringAnyway } from './test/registry';
+import { withStatuses } from './test/modules';
 
 /**
  * The map beside a Flood Event's list (#32; Spec #2 stories 60–66), through the Worker HTTP
@@ -36,17 +36,18 @@ const [SHARED_VILLAGE, UNITS_VILLAGE] = ['99019501', '99019502'];
 
 // Synthetic criteria are in force, so that the list has order numbers.
 const deployment = { ...env, SYNTHETIC_CRITERIA: 'on' } as unknown as Cloudflare.Env;
-const app = createApp({
-  now: () => NOW,
-  modules: MODULES,
-  moduleStatuses: {
-    read: async () =>
-      new Map<string, ModuleActivationStatus>([
-        ['registry', 'activated'],
-        ['flood', 'activated'],
-      ]),
-  },
-});
+const app = createApp(
+  withStatuses(
+    {
+      now: () => NOW,
+      modules: MODULES,
+    },
+    [
+      ['registry', 'activated'],
+      ['flood', 'activated'],
+    ],
+  ),
+);
 const read = (url: string, headers: Headers) => app.request(url, { headers }, deployment);
 const send = (url: string, headers: Headers, body: unknown) =>
   app.request(

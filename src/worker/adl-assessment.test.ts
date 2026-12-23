@@ -9,7 +9,7 @@ import type { BackendModuleManifest } from './platform/modules/manifest';
 import { createScheduledHandler } from './scheduled';
 import { exampleModule } from './test/example-module';
 import { seedAccount } from './test/accounts';
-import { activateModule } from './test/modules';
+import { activateModule, recordedStatuses } from './test/modules';
 import { registeringAnyway } from './test/registry';
 
 /**
@@ -574,13 +574,13 @@ const listener: BackendModuleManifest = {
 const withListener: AppDependencies = {
   ...at(NOW),
   modules: [...MODULES, listener],
-  moduleStatuses: {
-    read: async () =>
-      new Map([
-        ['registry', 'activated'],
-        ['adl_listener', 'activated'],
-      ]),
-  },
+  moduleStatuses: recordedStatuses(
+    [...MODULES, listener],
+    [
+      ['registry', 'activated'],
+      ['adl_listener', 'activated'],
+    ],
+  ),
 };
 
 /** What the listener heard once every event so far is delivered: a run delivers at most 50. */

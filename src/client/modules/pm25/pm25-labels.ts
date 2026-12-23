@@ -37,10 +37,19 @@ export const SYNTHETIC_RULE = '(เกณฑ์สมมติ ใช้กั�
 /** The same, where the full words are already in view. */
 export const SYNTHETIC_RULE_SHORT = '(เกณฑ์สมมติ)';
 
+/**
+ * Why nothing of the Module is served: it is not Activated, or it is Awaiting Re-approval of
+ * a Processing Declaration version nobody has approved yet (ADR-0040).
+ */
+export const NOT_SERVED = {
+  MODULE_NOT_ACTIVATED: 'โมดูลฝุ่น PM2.5 ยังไม่ได้เปิดใช้',
+  MODULE_AWAITING_REAPPROVAL: 'โมดูลฝุ่น PM2.5 รออนุมัติคำประกาศฉบับใหม่ จึงยังใช้งานไม่ได้',
+};
+
 /** Refusals of a PM2.5 page that trying again cannot mend. */
 export const PAGE_REFUSAL: Refusals = {
   FORBIDDEN: 'บัญชีนี้ไม่มีสิทธิ์ดูค่าฝุ่น PM2.5',
-  MODULE_NOT_ACTIVATED: 'โมดูลฝุ่น PM2.5 ยังไม่ได้เปิดใช้',
+  ...NOT_SERVED,
   EPISODE_NOT_FOUND: 'ไม่พบเหตุการณ์ฝุ่น PM2.5 นี้',
 };
 
@@ -68,13 +77,13 @@ export const MONITORING_REFUSAL: RefusalReasons = {
   FUTURE_DATE: 'วันที่ต้องไม่เลยวันนี้',
   VALIDATION_ERROR: 'ข้อมูลที่กรอกไม่ถูกต้อง',
   FORBIDDEN: 'บัญชีนี้ไม่มีสิทธิ์ทำรายการนี้',
-  MODULE_NOT_ACTIVATED: 'โมดูลฝุ่น PM2.5 ยังไม่ได้เปิดใช้',
+  ...NOT_SERVED,
 };
 
 /** Refusals of the section's read that trying again cannot mend. */
 export const SECTION_REFUSAL: Refusals = {
   FORBIDDEN: 'บัญชีนี้ไม่มีสิทธิ์ดูการติดตามรายบุคคล',
-  MODULE_NOT_ACTIVATED: 'โมดูลฝุ่น PM2.5 ยังไม่ได้เปิดใช้',
+  ...NOT_SERVED,
   PERSON_NOT_FOUND: 'ไม่พบข้อมูลของคนนี้ หรือบัญชีนี้ไม่มีสิทธิ์ดู',
 };
 
@@ -83,7 +92,7 @@ export const DECISION_REFUSAL: RefusalReasons = {
   SUBDISTRICT_OUT_OF_SCOPE: 'มีตำบลที่เลือกอยู่นอกพื้นที่ของระบบ',
   VALIDATION_ERROR: 'ข้อมูลที่กรอกไม่ถูกต้อง',
   FORBIDDEN: 'เฉพาะผู้ประสานเหตุการณ์ภัยตัดสินข้อเสนอนี้ได้',
-  MODULE_NOT_ACTIVATED: 'โมดูลฝุ่น PM2.5 ยังไม่ได้เปิดใช้',
+  ...NOT_SERVED,
   EPISODE_NOT_FOUND: 'ไม่พบข้อเสนอนี้แล้ว',
   EPISODE_ALREADY_DECIDED: 'ข้อเสนอนี้ตัดสินไปก่อนแล้ว',
 };

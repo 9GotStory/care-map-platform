@@ -13,6 +13,7 @@ import type { RecordedEvent } from './platform/outbox/outbox';
 import { createScheduledHandler } from './scheduled';
 import { seedAccount } from './test/accounts';
 import { exampleModule } from './test/example-module';
+import { recordedStatuses, withStatuses } from './test/modules';
 
 /**
  * Detecting, confirming and dismissing a PM2.5 Episode (#43; Spec #3 stories 14–23 and
@@ -104,20 +105,19 @@ const listener = {
 function at(hour: number, { air = {}, provider, criteria = 'on', declared, extra }: Scene = {}) {
   const now = () => today + hour * 3_600_000;
   const deployment = deploymentWith(criteria);
+  const modules = [
+    registryModule,
+    createPm25Module(() => (provider ? provider(now) : providerOf(air, now)), declared),
+    listener,
+  ];
   const dependencies: AppDependencies = {
-    modules: [
-      registryModule,
-      createPm25Module(() => (provider ? provider(now) : providerOf(air, now)), declared),
-      listener,
-    ],
-    moduleStatuses: {
-      read: async () =>
-        new Map([
-          ['registry', 'activated'],
-          ['pm25', 'activated'],
-          ['example', 'activated'],
-        ]),
-    },
+    modules,
+    // The statuses of these Modules; a scene with other Modules brings its own.
+    moduleStatuses: recordedStatuses(modules, [
+      ['registry', 'activated'],
+      ['pm25', 'activated'],
+      ['example', 'activated'],
+    ]),
     now,
     ...extra,
   };
@@ -755,14 +755,13 @@ describe('beside an open Flood Event', () => {
     ]);
 
     const both = at(8, {
-      extra: {
-        modules: MODULES,
-        moduleStatuses: {
-          read: async () => new Map(['registry', 'flood', 'pm25'].map((id) => [id, 'activated'])),
+      extra: withStatuses(
+        {
+          modules: MODULES,
         },
-      },
+        ['registry', 'flood', 'pm25'].map((id) => [id, 'activated']),
+      ),
     });
-
     expect(await both.strip(UNIT)).toMatchObject([
       { moduleId: 'flood', name: 'น้ำท่วมสมมติ', area: 'ต.ทดสอบลม ทั้งตำบล' },
       { moduleId: 'pm25', name: NAMED.name, area: 'ต.ทดสอบลม, ต.ทดสอบฟ้า' },
@@ -790,13 +789,10 @@ describe('while the Module is not Activated (BEH-008)', () => {
     const { episodeId } = await proposed();
     const suspended = at(7.5, {
       extra: {
-        moduleStatuses: {
-          read: async () =>
-            new Map([
-              ['registry', 'activated'],
-              ['pm25', 'suspended'],
-            ]),
-        },
+        moduleStatuses: recordedStatuses(MODULES, [
+          ['registry', 'activated'],
+          ['pm25', 'suspended'],
+        ]),
       },
     });
 

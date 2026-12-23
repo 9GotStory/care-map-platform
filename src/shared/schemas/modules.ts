@@ -12,14 +12,15 @@ export type ModuleActivationStatus = (typeof MODULE_ACTIVATION_STATUSES)[number]
 
 /**
  * The changes the lifecycle allows from each status (ADR-0015). A Module is Retired only once
- * its normal work has stopped, and only while nothing is left in it (BEH-010, #25).
+ * its normal work has stopped, and only while nothing is left in it (BEH-010, #25). Activated
+ * to Activated approves a new Processing Declaration version, and nothing else (ADR-0040).
  */
 export const ALLOWED_TRANSITIONS: Record<
   ModuleActivationStatus,
   readonly Exclude<ModuleActivationStatus, 'not_activated'>[]
 > = {
   not_activated: ['activated'],
-  activated: ['suspended'],
+  activated: ['suspended', 'activated'],
   suspended: ['activated', 'retired'],
   retired: [],
 };

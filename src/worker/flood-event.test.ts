@@ -10,6 +10,7 @@ import { seedAccount } from './test/accounts';
 import { exampleModule, setExampleOpenEvents } from './test/example-module';
 import { recordEnrollment } from './test/flood';
 import { recordStatus, registeringAnyway } from './test/registry';
+import { recordedStatuses, withStatuses } from './test/modules';
 
 /**
  * Declaring a Flood Event (#27; Spec #2), through the Worker HTTP API against Local
@@ -32,13 +33,11 @@ const ADMIN = as('flood-admin');
 const UNIT_A_ID = 'SU-T27-A';
 const UNIT_B_ID = 'SU-T27-B';
 
-const statuses = (flood: ModuleActivationStatus): AppDependencies['moduleStatuses'] => ({
-  read: async () =>
-    new Map<string, ModuleActivationStatus>([
-      ['registry', 'activated'],
-      ['flood', flood],
-    ]),
-});
+const statuses = (flood: ModuleActivationStatus): AppDependencies['moduleStatuses'] =>
+  recordedStatuses(MODULES, [
+    ['registry', 'activated'],
+    ['flood', flood],
+  ]);
 
 const dependencies: AppDependencies = {
   now: () => NOW,
@@ -583,9 +582,7 @@ describe('a declaration is saved whole or not at all (BEH-048, BEH-047)', () => 
     const tick = createScheduledHandler({
       ...dependencies,
       modules: [...MODULES, listener],
-      moduleStatuses: {
-        read: async () => new Map<string, ModuleActivationStatus>([['example', 'activated']]),
-      },
+      moduleStatuses: recordedStatuses([...MODULES, listener], [['example', 'activated']]),
     });
     // Enough runs to pass every event the arrangement left waiting: one run takes 50.
     for (let run = 0; run < 10; run += 1) {
@@ -676,17 +673,16 @@ describe('the open-event strip', () => {
   });
 
   it("stands beside another hazard's open event over the same place, such as a PM2.5 Episode", async () => {
-    const withOther: AppDependencies = {
-      modules: [...MODULES, exampleModule],
-      moduleStatuses: {
-        read: async () =>
-          new Map<string, ModuleActivationStatus>([
-            ['registry', 'activated'],
-            ['flood', 'activated'],
-            ['example', 'activated'],
-          ]),
+    const withOther: AppDependencies = withStatuses(
+      {
+        modules: [...MODULES, exampleModule],
       },
-    };
+      [
+        ['registry', 'activated'],
+        ['flood', 'activated'],
+        ['example', 'activated'],
+      ],
+    );
     setExampleOpenEvents([
       {
         key: 'episode-1',

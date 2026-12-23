@@ -13,6 +13,7 @@ import { createScheduledHandler } from './scheduled';
 import { seedAccount } from './test/accounts';
 import { exampleModule } from './test/example-module';
 import worker from './index';
+import { asDeclaredEarlier, recordedStatuses, withStatuses } from './test/modules';
 
 const BASE = 'https://caremap.test';
 const HEADERS = {
@@ -274,18 +275,18 @@ const bystander: BackendModuleManifest = {
 
 const MODULES_UNDER_TEST = [...MODULES, publisher, subscriber, bystander];
 
-const dependencies = (extra: AppDependencies = {}): AppDependencies => ({
-  modules: MODULES_UNDER_TEST,
-  moduleStatuses: {
-    read: async () =>
-      new Map([
-        ['publisher', 'activated'],
-        ['example', 'activated'],
-        ['bystander', 'activated'],
-      ]),
-  },
-  ...extra,
-});
+const dependencies = (extra: AppDependencies = {}): AppDependencies =>
+  withStatuses(
+    {
+      modules: MODULES_UNDER_TEST,
+      ...extra,
+    },
+    [
+      ['publisher', 'activated'],
+      ['example', 'activated'],
+      ['bystander', 'activated'],
+    ],
+  );
 
 function post(
   path: string,
@@ -696,14 +697,11 @@ describe('failed deliveries are reviewable (BEH-012)', () => {
     const occurredAt = '2027-08-01T08:00:00.000Z';
     const t0 = Date.parse(occurredAt);
     await post('/api/modules/publisher/things', { thingId: 'S-1' }, { now: () => t0 });
-    const exampleHeld = {
-      read: async () =>
-        new Map([
-          ['publisher', 'activated'],
-          ['example', 'suspended'],
-          ['bystander', 'activated'],
-        ]),
-    };
+    const exampleHeld = recordedStatuses(MODULES_UNDER_TEST, [
+      ['publisher', 'activated'],
+      ['example', 'suspended'],
+      ['bystander', 'activated'],
+    ]);
     await runScheduler({ now: () => t0, moduleStatuses: exampleHeld });
 
     const unsubscribed = { ...subscriber, eventSubscriptions: [] };
@@ -732,14 +730,12 @@ describe('failed deliveries are reviewable (BEH-012)', () => {
 
 describe('a Module that is not Activated receives nothing (BEH-008)', () => {
   it('holds its deliveries as pending, unknown status included, until it is Activated', async () => {
-    const statuses = (example: string) => ({
-      read: async () =>
-        new Map([
-          ['publisher', 'activated'],
-          ['example', example],
-          ['bystander', 'activated'],
-        ]),
-    });
+    const statuses = (example: string) =>
+      recordedStatuses(MODULES_UNDER_TEST, [
+        ['publisher', 'activated'],
+        ['example', example],
+        ['bystander', 'activated'],
+      ]);
     await post('/api/modules/publisher/things', { thingId: 'H-1' });
 
     await runScheduler({ moduleStatuses: statuses('suspended') });
@@ -753,6 +749,26 @@ describe('a Module that is not Activated receives nothing (BEH-008)', () => {
     await runScheduler({ moduleStatuses: statuses('activated') });
 
     expect((await notes()).filter((note) => note.includes('H-1'))).toEqual(['recorded H-1']);
+  });
+  // Characterization: the dispatcher reads the same standing as the activation gate.
+  it('holds the deliveries of a Module Awaiting Re-approval until the version it declares is approved (ADR-0040)', async () => {
+    const approvedEarlier = recordedStatuses(
+      [...MODULES, publisher, asDeclaredEarlier(subscriber), bystander],
+      [
+        ['publisher', 'activated'],
+        ['example', 'activated'],
+        ['bystander', 'activated'],
+      ],
+    );
+    await post('/api/modules/publisher/things', { thingId: 'RA-1' });
+
+    await runScheduler({ moduleStatuses: approvedEarlier });
+
+    expect((await notes()).filter((note) => note.includes('RA-1'))).toEqual([]);
+
+    await runScheduler();
+
+    expect((await notes()).filter((note) => note.includes('RA-1'))).toEqual(['recorded RA-1']);
   });
 });
 

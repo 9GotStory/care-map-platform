@@ -6,6 +6,7 @@ import { MODULES } from './modules';
 import { commitChange } from './platform/transactions';
 import { seedAccount } from './test/accounts';
 import { exampleModule } from './test/example-module';
+import { recordedStatuses } from './test/modules';
 
 const BASE = 'https://caremap.test';
 const USER_ID = '0b9f6a2e-0000-4000-8000-0000000000c1';
@@ -45,7 +46,7 @@ const withRenameRoute = (extra: AppDependencies = {}) =>
   createApp({
     ...extra,
     modules: [...MODULES, renamer],
-    moduleStatuses: { read: async () => new Map([['renamer', 'activated']]) },
+    moduleStatuses: recordedStatuses([...MODULES, renamer], [['renamer', 'activated']]),
   });
 
 async function displayName(): Promise<string> {

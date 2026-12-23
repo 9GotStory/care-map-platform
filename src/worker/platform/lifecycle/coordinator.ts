@@ -1,7 +1,7 @@
 import type { Condition } from '../condition';
 import type { BackendModuleManifest } from '../modules/manifest';
 import { holdsData } from '../modules/owned-data';
-import type { KnownOrUnknownStatus } from '../modules/module-status';
+import { meetsObligations, type ModuleStanding } from '../modules/module-status';
 import type { CommandOutcome, RaisedCommand, Recipients } from '../outbox/delivery-repository';
 import type { HandlerContext, Statement } from '../outbox/handler';
 import type { RecordedEvent } from '../outbox/outbox';
@@ -13,7 +13,7 @@ import type { LifecycleCommandType } from './lifecycle';
  * retries, the review of failures and idempotency are the same as any event's (BEH-012, BEH-013).
  */
 
-type Statuses = ReadonlyMap<string, KnownOrUnknownStatus>;
+type Standings = ReadonlyMap<string, ModuleStanding>;
 
 /** Whether the Module declares Person data, and so has Lifecycle Obligations (BEH-066). */
 export const holdsPersonData = ({ processingDeclaration }: BackendModuleManifest): boolean =>
@@ -56,7 +56,7 @@ export const eventTypesObliging = (
 export function commandsRaisedBy(
   eventType: string,
   modules: readonly BackendModuleManifest[],
-  statuses: Statuses,
+  standings: Standings,
 ): RaisedCommand[] {
   return causesAmong(modules)
     .filter((cause) => cause.eventType === eventType)
@@ -67,7 +67,7 @@ export function commandsRaisedBy(
           (manifest) =>
             holdsPersonData(manifest) &&
             manifest.moduleId !== causedBy &&
-            statuses.get(manifest.moduleId) !== 'retired',
+            standings.get(manifest.moduleId) !== 'retired',
         )
         .map(({ moduleId }) => moduleId),
     }));
@@ -80,13 +80,10 @@ export function commandsRaisedBy(
  */
 export const reachableObligations = (
   modules: readonly BackendModuleManifest[],
-  statuses: Statuses,
+  standings: Standings,
 ): Recipients['commands'] =>
   modules
-    .filter(({ moduleId }) => {
-      const status = statuses.get(moduleId);
-      return status !== undefined && status !== 'retired' && status !== 'unknown';
-    })
+    .filter(({ moduleId }) => meetsObligations(standings.get(moduleId)))
     .flatMap(({ moduleId, lifecycleHandlers }) =>
       lifecycleHandlers.map(({ command }) => ({ moduleId, command })),
     );

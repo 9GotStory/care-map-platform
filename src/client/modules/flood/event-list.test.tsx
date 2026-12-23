@@ -346,6 +346,8 @@ describe('reading the list', () => {
   it.each([
     ['EVENT_CLOSED', 409, /เหตุการณ์นี้ปิดแล้ว/],
     ['FORBIDDEN', 403, /บัญชีนี้ไม่มีสิทธิ์เปิดหน้านี้/],
+    // A deploy changed the Module's Processing Declaration while the page was open (ADR-0040).
+    ['MODULE_AWAITING_REAPPROVAL', 403, /โมดูลน้ำท่วมรออนุมัติคำประกาศฉบับใหม่ จึงยังใช้งานไม่ได้/],
   ])('takes everyone off the screen once the list is refused as %s', async (code, status, said) => {
     const user = userEvent.setup();
     let answer = answerWith();

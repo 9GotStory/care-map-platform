@@ -13,7 +13,7 @@ import { commitChange } from './platform/transactions';
 import { createScheduledHandler } from './scheduled';
 import { moveToServiceUnit, seedAccount } from './test/accounts';
 import { exampleModule } from './test/example-module';
-import { activateModule } from './test/modules';
+import { activateModule, recordedStatuses } from './test/modules';
 import {
   mergeAway,
   recordedIdOf,
@@ -607,13 +607,13 @@ const listener: BackendModuleManifest = {
 const withListener: AppDependencies = {
   ...at(NOW),
   modules: [...MODULES, listener],
-  moduleStatuses: {
-    read: async () =>
-      new Map([
-        ['registry', 'activated'],
-        ['decision_listener', 'activated'],
-      ]),
-  },
+  moduleStatuses: recordedStatuses(
+    [...MODULES, listener],
+    [
+      ['registry', 'activated'],
+      ['decision_listener', 'activated'],
+    ],
+  ),
 };
 
 /** Delivers what waits in the outbox, then what the listener heard. */
@@ -1107,13 +1107,13 @@ const reporter: BackendModuleManifest = {
 const withReporter: AppDependencies = {
   ...at(NOW),
   modules: [...MODULES, reporter],
-  moduleStatuses: {
-    read: async () =>
-      new Map([
-        ['registry', 'activated'],
-        ['reporter', 'activated'],
-      ]),
-  },
+  moduleStatuses: recordedStatuses(
+    [...MODULES, reporter],
+    [
+      ['registry', 'activated'],
+      ['reporter', 'activated'],
+    ],
+  ),
 };
 
 /** Decides an item the reporter raised, where the reporter is registered: its event names its owner. */

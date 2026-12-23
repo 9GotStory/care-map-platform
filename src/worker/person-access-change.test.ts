@@ -1,10 +1,11 @@
 import { env } from 'cloudflare:workers';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { RoleAssignment } from '@shared/schemas/access';
-import type { ModuleActivationStatus } from '@shared/schemas/modules';
 import { createApp, type AppDependencies } from './app';
 import { seedAccount } from './test/accounts';
 import { registeringAnyway } from './test/registry';
+import { MODULES } from './modules';
+import { recordedStatuses } from './test/modules';
 
 /**
  * Who reaches a Person as an account's access changes (9GotStory/care-map#101), through the
@@ -55,9 +56,7 @@ const staffOf = (serviceUnitId: string): RoleAssignment => ({
 
 const dependencies: AppDependencies = {
   now: () => NOW,
-  moduleStatuses: {
-    read: async () => new Map<string, ModuleActivationStatus>([['registry', 'activated']]),
-  },
+  moduleStatuses: recordedStatuses(MODULES, [['registry', 'activated']]),
 };
 
 const read = (url: string, headers: Headers) =>

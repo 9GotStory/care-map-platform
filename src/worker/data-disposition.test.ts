@@ -8,7 +8,7 @@ import type { BackendModuleManifest } from './platform/modules/manifest';
 import { createScheduledHandler } from './scheduled';
 import { seedAccount } from './test/accounts';
 import { createNoteTable, disposingModule } from './test/disposing-module';
-import { activateModule } from './test/modules';
+import { activateModule, declaringVersion } from './test/modules';
 import { overtakenBy } from './test/overtaken';
 import { mentionEverywhere, mergeAway, recordedIdOf, registeringAnyway } from './test/registry';
 import { endHold, placeHold } from './test/retention-holds';
@@ -797,6 +797,28 @@ describe('each Module, then the registry (#1 story 52; BEH-016)', () => {
     for (const manifest of [registryModule, CARE]) {
       expect((await moveTo(manifest, 'activated')).status).toBe(200);
     }
+    expect(await underway(who)).toBeUndefined();
+    expect((await read(person(unitHandle), UNIT)).status).toBe(404);
+    expect(await audited('disposition.complete', personId)).toHaveLength(1);
+  });
+
+  it('goes on in a Module and with the registry Awaiting Re-approval (ADR-0040, BEH-072)', async () => {
+    const { who, unitHandle } = await startedWithNote('นางสมมติ รออนุมัติคำประกาศ');
+    const personId = await personIdOf(who);
+    // A deploy in which each declares a version nobody has approved.
+    const redeployed: AppDependencies = {
+      now: () => NOW,
+      modules: dependencies().modules?.map((manifest) =>
+        declaringVersion(manifest, `${manifest.processingDeclaration.version}-next`),
+      ),
+    };
+    expect(await refusalOf(await read(person(unitHandle), UNIT, redeployed))).toEqual([
+      403,
+      'MODULE_AWAITING_REAPPROVAL',
+    ]);
+
+    await tick(NOW, redeployed);
+
     expect(await underway(who)).toBeUndefined();
     expect((await read(person(unitHandle), UNIT)).status).toBe(404);
     expect(await audited('disposition.complete', personId)).toHaveLength(1);

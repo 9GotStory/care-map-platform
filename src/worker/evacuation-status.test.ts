@@ -1,7 +1,6 @@
 import { createExecutionContext, createScheduledController } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { ModuleActivationStatus } from '@shared/schemas/modules';
 import { createApp, type AppDependencies } from './app';
 import { MODULES } from './modules';
 import type { RecordedEvent } from './platform/outbox/outbox';
@@ -10,6 +9,7 @@ import { seedAccount } from './test/accounts';
 import { exampleModule } from './test/example-module';
 import { recordEnrollment, recordEvacuationLocation } from './test/flood';
 import { recordStatus, registeringAnyway, startDisposition } from './test/registry';
+import { recordedStatuses, withStatuses } from './test/modules';
 
 /**
  * Evacuation Status (#29; Spec #2 stories 39–52), through the Worker HTTP API against
@@ -44,18 +44,16 @@ const DRY_VILLAGE = '99019002';
 
 const TEMPLE = 'location-temple';
 
-const dependencies: AppDependencies = {
-  now: () => NOW,
-  modules: MODULES,
-  moduleStatuses: {
-    read: async () =>
-      new Map<string, ModuleActivationStatus>([
-        ['registry', 'activated'],
-        ['flood', 'activated'],
-      ]),
+const dependencies: AppDependencies = withStatuses(
+  {
+    now: () => NOW,
+    modules: MODULES,
   },
-};
-
+  [
+    ['registry', 'activated'],
+    ['flood', 'activated'],
+  ],
+);
 type Headers = Record<string, string>;
 
 const read = (url: string, headers: Headers, extra: AppDependencies = {}) =>
@@ -710,9 +708,7 @@ describe('a status is saved whole or not at all (BEH-047, BEH-048; Spec #2 story
     const tick = createScheduledHandler({
       ...dependencies,
       modules: [...MODULES, listener],
-      moduleStatuses: {
-        read: async () => new Map<string, ModuleActivationStatus>([['example', 'activated']]),
-      },
+      moduleStatuses: recordedStatuses([...MODULES, listener], [['example', 'activated']]),
     });
     // Enough runs to pass every event the arrangement left waiting: one run takes 50.
     for (let run = 0; run < 10; run += 1) {
@@ -856,13 +852,10 @@ describe('an event that takes no more statuses', () => {
       const { handle } = await rowOf(fullName);
 
       const response = await recordFor(handle, UNIT_A, {
-        moduleStatuses: {
-          read: async () =>
-            new Map<string, ModuleActivationStatus>([
-              ['registry', 'activated'],
-              ['flood', status],
-            ]),
-        },
+        moduleStatuses: recordedStatuses(MODULES, [
+          ['registry', 'activated'],
+          ['flood', status],
+        ]),
       });
 
       expect(response.status).toBe(403);

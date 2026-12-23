@@ -10,6 +10,8 @@ import type { BackendModuleManifest } from './platform/modules/manifest';
 import { createScheduledHandler } from './scheduled';
 import { seedAccount } from './test/accounts';
 import { exampleModule } from './test/example-module';
+import { MODULES } from './modules';
+import { asDeclaredEarlier, recordedStatuses, withStatuses } from './test/modules';
 
 /**
  * Watching the air with the mock provider (#41; Spec #3), through the Worker HTTP
@@ -30,13 +32,10 @@ const SUBDISTRICTS = [
   { code: '990171', name: 'ตำบลทดสอบฟ้า' },
 ];
 
-const activated: AppDependencies['moduleStatuses'] = {
-  read: async () =>
-    new Map([
-      ['registry', 'activated'],
-      ['pm25', 'activated'],
-    ]),
-};
+const activated: AppDependencies['moduleStatuses'] = recordedStatuses(MODULES, [
+  ['registry', 'activated'],
+  ['pm25', 'activated'],
+]);
 
 interface Watch {
   subdistricts: { code: string; name: string | null; readings: Record<string, unknown>[] }[];
@@ -367,17 +366,22 @@ describe('What each retrieval came to', () => {
 
 describe('While the Module is not Activated', () => {
   const statuses = {
-    'Not Activated': async () => new Map([['registry', 'activated']]),
-    Suspended: async () => new Map([['pm25', 'suspended']]),
-    undeterminable: async () => Promise.reject(new Error('The status cannot be read')),
+    'Not Activated': recordedStatuses(MODULES, [['registry', 'activated']]),
+    Suspended: recordedStatuses(MODULES, [['pm25', 'suspended']]),
+    // Characterization (ADR-0040): the scheduler and the gate read the same standing.
+    'Awaiting Re-approval': recordedStatuses(MODULES.map(asDeclaredEarlier), [
+      ['registry', 'activated'],
+      ['pm25', 'activated'],
+    ]),
+    undeterminable: { read: async () => Promise.reject(new Error('The status cannot be read')) },
   };
 
   it.each(Object.entries(statuses))(
     'the retrieval job never reaches the provider: %s (BEH-008, BEH-009)',
-    async (_label, read) => {
+    async (_label, moduleStatuses) => {
       const { deployment } = district('9913', 2);
       const moment = '2026-12-15T07:02:00.000Z';
-      await at(moment, { deployment, dependencies: { moduleStatuses: { read } } }).tick();
+      await at(moment, { deployment, dependencies: { moduleStatuses } }).tick();
 
       const { lastRetrieval, subdistricts } = await (
         await at(moment, { deployment }).watch()
@@ -393,10 +397,11 @@ describe('While the Module is not Activated', () => {
   it.each([
     ['Not Activated', 'MODULE_NOT_ACTIVATED'],
     ['Suspended', 'MODULE_NOT_ACTIVATED'],
+    ['Awaiting Re-approval', 'MODULE_AWAITING_REAPPROVAL'],
     ['undeterminable', 'MODULE_STATUS_UNKNOWN'],
   ] as const)('the watch view is refused: %s (BEH-008)', async (status, code) => {
     const response = await at('2026-12-15T07:02:00.000Z', {
-      dependencies: { moduleStatuses: { read: statuses[status] } },
+      dependencies: { moduleStatuses: statuses[status] },
     }).watch();
     expect(response.status).toBe(403);
     expect(await response.json()).toMatchObject({ error: { code } });
@@ -471,13 +476,17 @@ describe('The scheduler', () => {
     };
     const careMap = at(moment, {
       deployment,
-      dependencies: {
-        modules: [registryModule, failing, createPm25Module(() => mockAirQualityProvider({ now }))],
-        moduleStatuses: {
-          read: async () => new Map(['registry', 'example', 'pm25'].map((id) => [id, 'activated'])),
+      dependencies: withStatuses(
+        {
+          modules: [
+            registryModule,
+            failing,
+            createPm25Module(() => mockAirQualityProvider({ now })),
+          ],
+          newId: () => 'correlation-0041',
         },
-        newId: () => 'correlation-0041',
-      },
+        ['registry', 'example', 'pm25'].map((id) => [id, 'activated']),
+      ),
     });
 
     await careMap.tick();

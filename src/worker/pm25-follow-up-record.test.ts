@@ -10,6 +10,7 @@ import { createScheduledHandler } from './scheduled';
 import { seedAccount } from './test/accounts';
 import { clearPm25, closeEpisodes } from './test/pm25';
 import { registeringAnyway, startDisposition } from './test/registry';
+import { withStatuses } from './test/modules';
 
 /**
  * Recording a follow-up within a PM2.5 Episode (#47; Spec #3 stories 40 and 44–55), through
@@ -78,18 +79,17 @@ function careMap({ declared = DECLARED_CRITERIA, synthetic = true, extra }: Scen
         ),
     };
   };
-  const dependencies: AppDependencies = {
-    modules: [registryModule, createPm25Module(provider, declared)],
-    moduleStatuses: {
-      read: async () =>
-        new Map([
-          ['registry', 'activated'],
-          ['pm25', 'activated'],
-        ] as const),
+  const dependencies: AppDependencies = withStatuses(
+    {
+      modules: [registryModule, createPm25Module(provider, declared)],
+      now: () => now,
+      ...extra,
     },
-    now: () => now,
-    ...extra,
-  };
+    [
+      ['registry', 'activated'],
+      ['pm25', 'activated'],
+    ] as const,
+  );
   const get = (path: string, headers: Headers) =>
     createApp(dependencies).request(`${BASE}/api${path}`, { headers }, deployment);
   const send = (path: string, headers: Headers, body: unknown) =>

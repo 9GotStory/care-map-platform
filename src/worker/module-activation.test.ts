@@ -4,6 +4,7 @@ import { createApp, type AppDependencies } from './app';
 import { MODULES } from './modules';
 import { seedAccount } from './test/accounts';
 import { exampleModule } from './test/example-module';
+import { declaringVersion, recordedStatuses } from './test/modules';
 
 const BASE = 'https://caremap.test';
 const STAFF = { 'X-Test-Identity': 'test|module-staff' };
@@ -21,6 +22,12 @@ const EXAMPLES = [
   'example-g',
   'example-h',
   'example-i',
+  'example-j',
+  'example-k',
+  'example-l',
+  'example-m',
+  'example-n',
+  'example-o',
 ].map((moduleId) => ({
   ...exampleModule,
   moduleId,
@@ -30,7 +37,17 @@ const EXAMPLES = [
 
 /** The test composition root: the deployed modules plus the example Module, nothing else changed. */
 const withExample = (dependencies: AppDependencies = {}) =>
-  createApp({ ...dependencies, modules: [...MODULES, ...EXAMPLES] });
+  createApp({ modules: [...MODULES, ...EXAMPLES], ...dependencies });
+
+/** The same composition root after a deploy in which one Module declares a new version. */
+const declaring = (moduleId: string, version: string): AppDependencies => ({
+  modules: [
+    ...MODULES,
+    ...EXAMPLES.map((manifest) =>
+      manifest.moduleId === moduleId ? declaringVersion(manifest, version) : manifest,
+    ),
+  ],
+});
 
 function get(path: string, headers: Record<string, string>, dependencies: AppDependencies = {}) {
   return withExample(dependencies).request(`${BASE}${path}`, { headers }, env);
@@ -98,6 +115,11 @@ const statusChange = (moduleId: string, outcome: 'granted' | 'refused') =>
     outcome,
     targetReference: moduleId,
   }) as unknown;
+
+/** The Modules the shell is told are Activated. */
+const activatedModules = async (dependencies: AppDependencies = {}) =>
+  ((await (await get('/api/me', STAFF, dependencies)).json()) as { activatedModules: string[] })
+    .activatedModules;
 
 const errorCode = async (response: Response) =>
   ((await response.json()) as { error: { code: string } }).error.code;
@@ -194,9 +216,9 @@ describe('Module Activation Status', () => {
   });
 
   it('denies when the status cannot be told: unrecognised or unreadable (BEH-008)', async () => {
-    const unrecognised = { read: async () => new Map([['example-f', 'enabled']]) };
+    const unrecognised = recordedStatuses(EXAMPLES, [['example-f', 'enabled']]);
     const unreadable = {
-      read: async (): Promise<Map<string, unknown>> => {
+      read: async (): Promise<never> => {
         throw new Error('status store unavailable');
       },
     };
@@ -245,6 +267,8 @@ describe('Module Activation Status', () => {
         recipients: ['โมดูลน้ำท่วม', 'โมดูลฝุ่น PM2.5'],
         retention: { pending: 'OI-12' },
       },
+      awaitingReapproval: false,
+      approvedVersion: null,
       history: [],
     });
     // Flood reads people through the registry, so it declares every field it reads (#116, #27).
@@ -299,6 +323,8 @@ describe('Module Activation Status', () => {
       displayName: 'โมดูลตัวอย่าง',
       status: 'activated',
       processingDeclaration: expect.objectContaining({ version: 'example-1' }),
+      awaitingReapproval: false,
+      approvedVersion: 'example-1',
       history: [
         {
           fromStatus: 'not_activated',
@@ -355,7 +381,7 @@ describe('Module Activation Status', () => {
     expect((await changeStatus(APPROVER, 'example-i', activation)).status).toBe(200);
     expect(await activated()).toContain('example-i');
 
-    const unrecognised = { read: async () => new Map([['example-i', 'enabled']]) };
+    const unrecognised = recordedStatuses(EXAMPLES, [['example-i', 'enabled']]);
     expect(await activated({ moduleStatuses: unrecognised })).toEqual([]);
   });
 
@@ -388,5 +414,121 @@ describe('Module Activation Status', () => {
       }),
     ]);
     expect(await auditedChanges('registry')).toContainEqual(statusChange('registry', 'granted'));
+  });
+});
+
+describe('a Module Awaiting Re-approval (ADR-0040, BEH-072)', () => {
+  it('refuses every path of a Module Activated under another version than it declares, and records it', async () => {
+    expect((await changeStatus(APPROVER, 'example-j', activation)).status).toBe(200);
+    expect((await get('/api/modules/example-j/notes', STAFF)).status).toBe(200);
+
+    const response = await get(
+      '/api/modules/example-j/notes',
+      STAFF,
+      declaring('example-j', 'example-2'),
+    );
+    expect(response.status).toBe(403);
+    expect(await errorCode(response)).toBe('MODULE_AWAITING_REAPPROVAL');
+
+    const audit = await searchAudit({ moduleId: 'example-j', action: 'module.request' });
+    expect(((await audit.json()) as { entries: unknown[] }).entries).toEqual([
+      expect.objectContaining({
+        actorId: '0b9f6a2e-0000-4000-8000-0000000000e1',
+        outcome: 'refused',
+        reason: 'MODULE_AWAITING_REAPPROVAL',
+      }),
+    ]);
+  });
+
+  // Characterization: the shell reads the same standing as the gate.
+  it('is left out of the Activated Modules the shell is told of', async () => {
+    expect((await changeStatus(APPROVER, 'example-k', activation)).status).toBe(200);
+    expect(await activatedModules()).toContain('example-k');
+
+    expect(await activatedModules(declaring('example-k', 'example-2'))).not.toContain('example-k');
+  });
+
+  it('is served again once the approver approves the version it declares, as Activated to Activated', async () => {
+    expect((await changeStatus(APPROVER, 'example-l', activation)).status).toBe(200);
+    const redeployed = declaring('example-l', 'example-2');
+    const reapproval = {
+      ...activation,
+      processingDeclarationVersion: 'example-2',
+      reviewReferences: ['REVIEW-SYN-002', 'SECURITY-SYN-002'],
+      reason: 'ทบทวนคำประกาศฉบับใหม่แล้ว (ข้อมูลสมมติ)',
+    };
+
+    const change = await changeStatus(APPROVER, 'example-l', reapproval, redeployed);
+    expect(change.status).toBe(200);
+    expect(await change.json()).toEqual({ moduleId: 'example-l', status: 'activated' });
+
+    expect((await get('/api/modules/example-l/notes', STAFF, redeployed)).status).toBe(200);
+    const list = await get('/api/module-activation', APPROVER, redeployed);
+    const { modules } = (await list.json()) as {
+      modules: { moduleId: string; history: unknown[] }[];
+    };
+    expect(modules.find((module) => module.moduleId === 'example-l')?.history).toEqual([
+      expect.objectContaining({
+        fromStatus: 'not_activated',
+        toStatus: 'activated',
+        processingDeclarationVersion: 'example-1',
+      }),
+      expect.objectContaining({
+        fromStatus: 'activated',
+        toStatus: 'activated',
+        processingDeclarationVersion: 'example-2',
+        reviewReferences: ['REVIEW-SYN-002', 'SECURITY-SYN-002'],
+        reason: 'ทบทวนคำประกาศฉบับใหม่แล้ว (ข้อมูลสมมติ)',
+      }),
+    ]);
+    expect(await auditedChanges('example-l')).toEqual([
+      statusChange('example-l', 'granted'),
+      statusChange('example-l', 'granted'),
+    ]);
+  });
+
+  it('refuses Activated to Activated under the version already approved, and records the refusal', async () => {
+    expect((await changeStatus(APPROVER, 'example-m', activation)).status).toBe(200);
+
+    const again = await changeStatus(APPROVER, 'example-m', activation);
+    expect(again.status).toBe(409);
+    expect(await errorCode(again)).toBe('TRANSITION_NOT_ALLOWED');
+
+    const list = await get('/api/module-activation', APPROVER);
+    const { modules } = (await list.json()) as {
+      modules: { moduleId: string; history: unknown[] }[];
+    };
+    expect(modules.find((module) => module.moduleId === 'example-m')?.history).toHaveLength(1);
+    expect(await auditedChanges('example-m')).toEqual([
+      statusChange('example-m', 'refused'),
+      statusChange('example-m', 'granted'),
+    ]);
+  });
+
+  it('denies when the version an Activated Module was approved on cannot be told (BEH-008)', async () => {
+    for (const processingDeclarationVersion of [undefined, null, '', 7]) {
+      const moduleStatuses = {
+        read: async () =>
+          new Map([['example-n', { status: 'activated', processingDeclarationVersion }]]),
+      };
+
+      const response = await get('/api/modules/example-n/notes', STAFF, { moduleStatuses });
+      expect(response.status).toBe(403);
+      expect(await errorCode(response)).toBe('MODULE_STATUS_UNKNOWN');
+      expect(await activatedModules({ moduleStatuses })).toEqual([]);
+    }
+  });
+
+  it('is shown to the approver as Awaiting Re-approval, with the version last approved', async () => {
+    expect((await changeStatus(APPROVER, 'example-o', activation)).status).toBe(200);
+
+    const list = await get('/api/module-activation', APPROVER, declaring('example-o', 'example-2'));
+    const { modules } = (await list.json()) as { modules: { moduleId: string }[] };
+    expect(modules.find((module) => module.moduleId === 'example-o')).toMatchObject({
+      status: 'activated',
+      processingDeclaration: { version: 'example-2' },
+      awaitingReapproval: true,
+      approvedVersion: 'example-1',
+    });
   });
 });

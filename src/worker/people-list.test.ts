@@ -1,6 +1,5 @@
 import { env } from 'cloudflare:workers';
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { ModuleActivationStatus } from '@shared/schemas/modules';
 import { createApp, type AppDependencies } from './app';
 import { seedAccount } from './test/accounts';
 import {
@@ -11,6 +10,8 @@ import {
   withNationalIdEntered,
   withUnknownAssessment,
 } from './test/registry';
+import { MODULES } from './modules';
+import { recordedStatuses } from './test/modules';
 
 /**
  * The people list as the daily working list (#19; #1 stories 14, 64–67 and 69), through the
@@ -50,9 +51,7 @@ const AT_THE_RIVER = { state: 'verified', latitude: 0.05, longitude: 0.05, accur
 
 const dependencies: AppDependencies = {
   now: () => NOW,
-  moduleStatuses: {
-    read: async () => new Map<string, ModuleActivationStatus>([['registry', 'activated']]),
-  },
+  moduleStatuses: recordedStatuses(MODULES, [['registry', 'activated']]),
 };
 
 type Headers = Record<string, string>;

@@ -9,7 +9,7 @@ import type { BackendModuleManifest } from './platform/modules/manifest';
 import { createScheduledHandler } from './scheduled';
 import { exampleModule } from './test/example-module';
 import { seedAccount } from './test/accounts';
-import { activateModule } from './test/modules';
+import { activateModule, recordedStatuses, withStatuses } from './test/modules';
 
 const BASE = 'https://caremap.test';
 const MASTER_DATA = `${BASE}/api/modules/registry/master-data`;
@@ -164,7 +164,7 @@ describe('master data while the registry is not Activated (BEH-008)', () => {
   // Characterization: the registry's routes sit behind the Module activation gate.
   it('is neither read nor changed', async () => {
     const notActivated: AppDependencies = {
-      moduleStatuses: { read: async () => new Map([['registry', 'not_activated']]) },
+      moduleStatuses: recordedStatuses(MODULES, [['registry', 'not_activated']]),
     };
 
     const responses = await Promise.all([
@@ -601,17 +601,15 @@ const listener: BackendModuleManifest = {
   ],
 };
 
-const withListener: AppDependencies = {
-  modules: [...MODULES, listener],
-  moduleStatuses: {
-    read: async () =>
-      new Map([
-        ['registry', 'activated'],
-        ['listener', 'activated'],
-      ]),
+const withListener: AppDependencies = withStatuses(
+  {
+    modules: [...MODULES, listener],
   },
-};
-
+  [
+    ['registry', 'activated'],
+    ['listener', 'activated'],
+  ],
+);
 async function heard(): Promise<string[]> {
   const response = await createApp(withListener).request(
     `${BASE}/api/modules/listener/heard`,

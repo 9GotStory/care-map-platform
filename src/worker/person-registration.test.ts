@@ -11,7 +11,7 @@ import { requirePermission } from './platform/authorization/require-permission';
 import { createScheduledHandler } from './scheduled';
 import { exampleModule } from './test/example-module';
 import { moveToServiceUnit, seedAccount } from './test/accounts';
-import { activateModule } from './test/modules';
+import { activateModule, recordedStatuses } from './test/modules';
 import { registeringAnyway } from './test/registry';
 
 /**
@@ -287,13 +287,13 @@ const listener: BackendModuleManifest = {
 const withListener: AppDependencies = {
   ...at(NOW),
   modules: [...MODULES, listener],
-  moduleStatuses: {
-    read: async () =>
-      new Map([
-        ['registry', 'activated'],
-        ['listener', 'activated'],
-      ]),
-  },
+  moduleStatuses: recordedStatuses(
+    [...MODULES, listener],
+    [
+      ['registry', 'activated'],
+      ['listener', 'activated'],
+    ],
+  ),
 };
 
 describe('a registration is a Domain Event (ADR-0013, BEH-063)', () => {
@@ -784,13 +784,13 @@ const neighbour: BackendModuleManifest = {
 const withNeighbour: AppDependencies = {
   ...at(NOW),
   modules: [...MODULES, neighbour],
-  moduleStatuses: {
-    read: async () =>
-      new Map([
-        ['registry', 'activated'],
-        ['neighbour', 'activated'],
-      ]),
-  },
+  moduleStatuses: recordedStatuses(
+    [...MODULES, neighbour],
+    [
+      ['registry', 'activated'],
+      ['neighbour', 'activated'],
+    ],
+  ),
 };
 
 describe('the central authorization service denies what it does not allow (ADR-0009)', () => {
@@ -865,7 +865,7 @@ describe('registration and reads fail closed', () => {
   it('serves nothing while the registry is not Activated', async () => {
     const notActivated: AppDependencies = {
       ...at(NOW),
-      moduleStatuses: { read: async () => new Map([['registry', 'not_activated']]) },
+      moduleStatuses: recordedStatuses(MODULES, [['registry', 'not_activated']]),
     };
 
     const responses = [
