@@ -341,6 +341,17 @@ async function runScheduler(extra: AppDependencies = {}): Promise<void> {
   );
 }
 
+/** Has D1 refuse to record a failed attempt at delivering the thing, until it is back for it. */
+async function failedAttemptsUnrecordable(
+  thingId: string,
+): Promise<{ d1Back: () => Promise<void> }> {
+  await env.DB.prepare('INSERT INTO test_unrecordable (thing_id) VALUES (?)').bind(thingId).run();
+  return {
+    d1Back: async () => {
+      await env.DB.prepare('DELETE FROM test_unrecordable WHERE thing_id = ?').bind(thingId).run();
+    },
+  };
+}
 beforeAll(async () => {
   await env.DB.batch([
     env.DB.prepare(
@@ -350,6 +361,17 @@ beforeAll(async () => {
     env.DB.prepare('CREATE TABLE example_stray (stray_id TEXT PRIMARY KEY)'),
     env.DB.prepare('CREATE TABLE "bystander-odd" (odd_id TEXT PRIMARY KEY)'),
     env.DB.prepare('CREATE TABLE bystander_seen (thing_id TEXT PRIMARY KEY)'),
+    // A fault a test arranges: while a thing is listed, no failed attempt at delivering it is saved.
+    env.DB.prepare('CREATE TABLE test_unrecordable (thing_id TEXT PRIMARY KEY)'),
+    env.DB.prepare(
+      `CREATE TRIGGER test_failed_attempt_unrecordable
+         BEFORE UPDATE ON platform_outbox_delivery
+         WHEN NEW.last_error_code IS NOT NULL
+          AND EXISTS (SELECT 1 FROM platform_outbox_event e
+                        JOIN test_unrecordable u ON u.thing_id = e.aggregate_id
+                       WHERE e.event_id = NEW.event_id)
+       BEGIN SELECT RAISE(ABORT, 'D1 is unavailable'); END`,
+    ),
   ]);
   await seedAccount(env.DB, {
     userId: '0b9f6a2e-0000-4000-8000-0000000000f1',
@@ -725,6 +747,129 @@ describe('failed deliveries are reviewable (BEH-012)', () => {
     const response = await get('/api/deliveries');
     expect(response.status).toBe(403);
     expect(((await response.json()) as { error: { code: string } }).error.code).toBe('FORBIDDEN');
+  });
+});
+
+describe('a failed attempt that cannot be recorded stays with its delivery (BEH-012)', () => {
+  it('still attempts the deliveries after it in the same run', async () => {
+    const t0 = Date.parse('2027-10-01T08:00:00.000Z');
+    await post('/api/modules/publisher/things', { thingId: 'F-6' }, { now: () => t0 });
+    await post('/api/modules/publisher/things', { thingId: 'T-6' }, { now: () => t0 + 1_000 });
+    await post('/api/modules/publisher/things', { thingId: 'T-7' }, { now: () => t0 + 2_000 });
+    const { d1Back } = await failedAttemptsUnrecordable('F-6');
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    await runScheduler({ now: () => t0 + 2_000 }).finally(async () => {
+      errorLog.mockRestore();
+      await d1Back();
+    });
+
+    expect((await notes()).filter((note) => /[FT]-[67]$/.test(note))).toEqual([
+      'recorded T-6',
+      'recorded T-7',
+    ]);
+  });
+
+  it('names the event and its subscriber in the Operational Log, and nothing of the payload', async () => {
+    const occurredAt = '2027-10-02T08:00:00.000Z';
+    const t0 = Date.parse(occurredAt);
+    await post('/api/modules/publisher/things', { thingId: 'F-7' }, { now: () => t0 });
+    const { d1Back } = await failedAttemptsUnrecordable('F-7');
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await runScheduler({ now: () => t0, newId: () => 'correlation-0084' }).finally(d1Back);
+    const logged = errorLog.mock.calls;
+    errorLog.mockRestore();
+    // The review lists it, and so tells its event ID, once a later attempt is recorded.
+    await runScheduler({ now: () => t0 });
+    const [recorded] = await reviewList(occurredAt);
+
+    expect(logged).toEqual([
+      [
+        {
+          level: 'error',
+          code: 'DELIVERY_ATTEMPT_NOT_RECORDED',
+          message: `${recorded?.eventId} to example`,
+          correlationId: 'correlation-0084',
+        },
+      ],
+    ]);
+  });
+
+  // Characterization: once its failure no longer ends the run, the delivery is due as it was.
+  it('leaves the delivery as last recorded, and a later run attempts it again', async () => {
+    const occurredAt = '2027-10-03T08:00:00.000Z';
+    const t0 = Date.parse(occurredAt);
+    await post('/api/modules/publisher/things', { thingId: 'F-8' }, { now: () => t0 });
+    const { d1Back } = await failedAttemptsUnrecordable('F-8');
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await runScheduler({ now: () => t0 }).finally(d1Back);
+    errorLog.mockRestore();
+
+    // Still pending, with no attempt counted: the review has nothing of it to list.
+    expect(await reviewList(occurredAt)).toEqual([]);
+
+    await runScheduler({ now: () => t0 });
+
+    expect(
+      (await reviewList(occurredAt)).map(({ state, attempts, lastErrorCode }) => ({
+        state,
+        attempts,
+        lastErrorCode,
+      })),
+    ).toEqual([{ state: 'retrying', attempts: 1, lastErrorCode: 'EXAMPLE_UNAVAILABLE' }]);
+  });
+
+  // Characterization: giving up on a delivery is recorded by the same step as any failed attempt.
+  it('does the same for a delivery whose subscriber no longer subscribes', async () => {
+    const [first, second] = ['2027-10-04T08:00:00.000Z', '2027-10-04T08:00:01.000Z'];
+    const now = () => Date.parse(second);
+    await post(
+      '/api/modules/publisher/things',
+      { thingId: 'S-2' },
+      { now: () => Date.parse(first) },
+    );
+    await post('/api/modules/publisher/things', { thingId: 'S-3' }, { now });
+    const exampleHeld = recordedStatuses(MODULES_UNDER_TEST, [
+      ['publisher', 'activated'],
+      ['example', 'suspended'],
+      ['bystander', 'activated'],
+    ]);
+    await runScheduler({ now, moduleStatuses: exampleHeld });
+    const unsubscribed = {
+      now,
+      modules: [...MODULES, publisher, { ...subscriber, eventSubscriptions: [] }, bystander],
+    };
+    const outcome = async (occurredAt: string) =>
+      (await reviewList(occurredAt)).map(({ state, attempts, lastErrorCode }) => ({
+        state,
+        attempts,
+        lastErrorCode,
+      }));
+    const gaveUp = [{ state: 'failed', attempts: 1, lastErrorCode: 'NO_SUBSCRIPTION' }];
+
+    const { d1Back } = await failedAttemptsUnrecordable('S-2');
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await runScheduler({ ...unsubscribed, newId: () => 'correlation-0084' }).finally(d1Back);
+    const logged = errorLog.mock.calls;
+    errorLog.mockRestore();
+
+    expect(await outcome(first)).toEqual([]);
+    expect(await outcome(second)).toEqual(gaveUp);
+
+    await runScheduler(unsubscribed);
+
+    expect(await outcome(first)).toEqual(gaveUp);
+    const [recorded] = await reviewList(first);
+    expect(logged).toEqual([
+      [
+        {
+          level: 'error',
+          code: 'DELIVERY_ATTEMPT_NOT_RECORDED',
+          message: `${recorded?.eventId} to example`,
+          correlationId: 'correlation-0084',
+        },
+      ],
+    ]);
   });
 });
 
