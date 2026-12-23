@@ -49,6 +49,9 @@ export default defineConfig({
           // tests prove nothing is tied to one district (ADR-0032, BEH-058).
           GEOGRAPHIC_SCOPE_PROVINCE: '99',
           GEOGRAPHIC_SCOPE_DISTRICT: '9901',
+          // The synthetic names of that district's office (DEC-020).
+          DISTRICT_HEALTH_OFFICE_NAME: 'สำนักงานสาธารณสุขอำเภอสมมติ',
+          DISTRICT_HEALTH_OFFICE_SHORT_NAME: 'สสอ.สมมติ',
           // A synthetic secret for sealing session-bound handles in tests (#12); never deployed.
           HANDLE_SECRET: 'synthetic-test-handle-secret-not-for-deployment',
           // Synthetic subdistrict boundaries (#17): squares in open sea off 0°N 0°E, far

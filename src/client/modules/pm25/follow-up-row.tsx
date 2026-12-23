@@ -14,7 +14,8 @@ import { ReviewFlags } from '@/components/shell/review-flags';
 import { selectedRowClass } from '@/components/shell/selection-mark';
 import { ShowOnMapButton } from '@/features/map/show-on-map-button';
 import { useRevealedRow, type Reveal } from '@/features/map/use-map-selection';
-import { effectiveText, organizationText } from '@/lib/recorded-by';
+import { useOrganizationText } from '@/features/session/district-health-office';
+import { effectiveText } from '@/lib/recorded-by';
 import { cn } from '@/lib/utils';
 import type { WayBack } from '@/lib/way-back';
 import { howText, LIST_COLUMNS, NO_UNIT } from './follow-up-labels';
@@ -123,6 +124,7 @@ function LastFollowUp({
   last: FollowedPerson['followUp']['last'];
   readAt: string;
 }) {
+  const organizationText = useOrganizationText();
   // Nothing recorded is where every episode starts, not a gap in the data.
   if (last === null) return <span className="text-mute italic">ยังไม่มีบันทึก</span>;
   const { recorded } = last;

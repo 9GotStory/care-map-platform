@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/App';
+import { DISTRICT_HEALTH_OFFICE } from '@/test/district-health-office';
 
 /**
  * Area-based Protection on an open episode's page (#49; Spec #3 stories 63–70), with the API
@@ -18,6 +19,7 @@ const UNIT = {
   roles: [{ role: 'service_unit_staff', serviceUnitId: 'SU-SYN-01' }],
   permissionSets: [],
   syntheticDataLabel: true,
+  districtHealthOffice: DISTRICT_HEALTH_OFFICE,
   activatedModules: ['registry', 'pm25'],
 };
 
@@ -167,7 +169,7 @@ describe('seeing what was done for the public (Spec #3 stories 69 and 70)', () =
     const table = await within(shown).findByRole('table', { name: TITLE });
     const rows = within(table).getAllByRole('row').slice(1);
     expect(rows.map((row) => within(row).getAllByRole('cell').map(textOf))).toEqual([
-      ['แจ้งเตือนผ่าน อสม.', 'สสอ.สอง', '4 หมู่บ้าน'],
+      ['แจ้งเตือนผ่าน อสม.', 'สสอ.สมมติ', '4 หมู่บ้าน'],
       ['แจกหน้ากาก', 'รพ.สต.สมมติเอ', '1,500 ชิ้น'],
       ['เปิดห้องปลอดฝุ่น', 'รพ.สต.สมมติเอ', '2 ห้อง'],
     ]);
@@ -494,7 +496,7 @@ describe('recording a Protection Action (Spec #3 stories 63–68)', () => {
     const user = userEvent.setup();
     renderEpisode();
 
-    expect(within(await opened(user)).getByText('บันทึกในนาม สสอ.สอง')).toBeVisible();
+    expect(within(await opened(user)).getByText('บันทึกในนาม สสอ.สมมติ')).toBeVisible();
   });
 });
 

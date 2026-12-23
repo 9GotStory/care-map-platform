@@ -1,5 +1,5 @@
 import { zValidator } from '@hono/zod-validator';
-import type { NotApprovedDetails } from '@shared/schemas/api-error';
+import type { LoadFailureDetails, NotApprovedDetails } from '@shared/schemas/api-error';
 import { Hono } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import { HTTPException } from 'hono/http-exception';
@@ -139,6 +139,7 @@ const signedIn = (dependencies: Required<AppDependencies>) =>
       const details: NotApprovedDetails = {
         signInReference: reference,
         syntheticDataLabel: configuration.syntheticDataLabel,
+        districtHealthOffice: configuration.districtHealthOffice,
       };
       return c.json(
         errorBody('NOT_APPROVED', 'This sign-in has no approved User Account', details),
@@ -244,7 +245,12 @@ export function createApp(overrides: AppDependencies = {}) {
         err.status,
       );
     }
-    return c.json(errorBody('INTERNAL_SERVER_ERROR', 'An unexpected error occurred'), 500);
+    // The shell that could not load still says which office to contact (DEC-020).
+    const { configuration } = c.var as Partial<AppEnv['Variables']>;
+    const details: LoadFailureDetails | undefined = configuration && {
+      districtHealthOffice: configuration.districtHealthOffice,
+    };
+    return c.json(errorBody('INTERNAL_SERVER_ERROR', 'An unexpected error occurred', details), 500);
   });
 
   /** Only an Activated Module contributes to the shell; an unknown status counts as not. */
@@ -272,6 +278,7 @@ export function createApp(overrides: AppDependencies = {}) {
         roles: c.var.account.roles,
         permissionSets: c.var.account.permissionSets,
         syntheticDataLabel: c.var.configuration.syntheticDataLabel,
+        districtHealthOffice: c.var.configuration.districtHealthOffice,
         activatedModules,
       });
     })

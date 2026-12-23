@@ -90,7 +90,7 @@ describe('a Priority Override in the list', () => {
     renderAt();
 
     expect(await cellOf(RECORDED.fullName, 'ความสำคัญ')).toHaveTextContent(
-      /สูง\s*ปรับโดย สสอ\.สอง · คำนวณได้ กลาง$/,
+      /สูง\s*ปรับโดย สสอ\.สมมติ · คำนวณได้ กลาง$/,
     );
   });
 
@@ -116,7 +116,7 @@ describe('a Priority Override in the list', () => {
     renderAt();
 
     const cell = await cellOf(BARE.fullName, 'ความสำคัญ');
-    expect(cell).toHaveTextContent(/กลาง\s*ปรับโดย สสอ\.สอง · คำนวณได้: ยังคำนวณไม่ได้$/);
+    expect(cell).toHaveTextContent(/กลาง\s*ปรับโดย สสอ\.สมมติ · คำนวณได้: ยังคำนวณไม่ได้$/);
     expect(cell).not.toHaveTextContent('ต่ำ');
   });
 });
@@ -287,7 +287,7 @@ describe('making an override', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(await screen.findByText(`ปรับความสำคัญของ ${RECORDED.fullName} เป็น สูง แล้ว`)).toBeVisible();
     expect(await cellOf(RECORDED.fullName, 'ความสำคัญ')).toHaveTextContent(
-      /สูง\s*ปรับโดย สสอ\.สอง · คำนวณได้ กลาง/,
+      /สูง\s*ปรับโดย สสอ\.สมมติ · คำนวณได้ กลาง/,
     );
   });
 
@@ -375,7 +375,7 @@ describe('withdrawing an override', () => {
       after: ORDERED,
     });
 
-    expect(panel()).toHaveTextContent('ตอนนี้: สูง ปรับโดย สสอ.สอง 09:40 บันทึกโดย สมหญิง ทดสอบ');
+    expect(panel()).toHaveTextContent('ตอนนี้: สูง ปรับโดย สสอ.สมมติ 09:40 บันทึกโดย สมหญิง ทดสอบ');
     expect(panel()).toHaveTextContent('เหตุผล: ติดเตียง น้ำขึ้นเร็ว');
     await user.type(within(panel()).getByLabelText('เหตุผล'), 'เหตุผลของการปรับ');
     await user.click(within(panel()).getByRole('button', { name: 'ถอนการปรับ…' }));

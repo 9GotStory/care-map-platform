@@ -24,6 +24,8 @@ const BOUNDARIES = JSON.stringify({ '990101': square(0), '990102': square(0.1) }
 const SCOPE = {
   GEOGRAPHIC_SCOPE_PROVINCE: '99',
   GEOGRAPHIC_SCOPE_DISTRICT: '9901',
+  DISTRICT_HEALTH_OFFICE_NAME: 'สำนักงานสาธารณสุขอำเภอสมมติ',
+  DISTRICT_HEALTH_OFFICE_SHORT_NAME: 'สสอ.สมมติ',
   HANDLE_SECRET: 'synthetic-test-handle-secret-not-for-deployment',
   SUBDISTRICT_BOUNDARIES: BOUNDARIES,
 };

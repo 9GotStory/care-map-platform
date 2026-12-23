@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/App';
+import { DISTRICT_HEALTH_OFFICE } from '@/test/district-health-office';
 
 const ADMIN_ID = '0b9f6a2e-0000-4000-8000-0000000000e1';
 const STAFF_ID = '0b9f6a2e-0000-4000-8000-0000000000f1';
@@ -405,7 +406,11 @@ describe('account management screens', () => {
             error: {
               code: 'NOT_APPROVED',
               message: 'x',
-              details: { signInReference: 'K7PQ-3MZA', syntheticDataLabel: true },
+              details: {
+                signInReference: 'K7PQ-3MZA',
+                syntheticDataLabel: true,
+                districtHealthOffice: DISTRICT_HEALTH_OFFICE,
+              },
             },
           },
           { status: 403 },

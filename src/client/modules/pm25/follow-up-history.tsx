@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { secondaryButtonClass } from '@/components/shell/form-controls';
 import { SavedNotice } from '@/components/shell/saved-notice';
-import { organizationText } from '@/lib/recorded-by';
+import { useOrganizationText } from '@/features/session/district-health-office';
 import { thaiDateTimeOfInstant } from '@/lib/thai-date';
 import { CorrectionPanel, OutcomePanel } from './follow-up-history-panels';
 import { howText, SCREENING_WORD } from './follow-up-labels';
@@ -18,8 +18,11 @@ import { monitoringQueryOptions } from './monitoring-queries';
 
 type Stamp = FollowUpEntry['recorded'];
 
-const stampText = ({ effectiveAt, organization, by }: Stamp) =>
-  `${thaiDateTimeOfInstant(effectiveAt)} · ${organizationText(organization)} · ${by ?? 'ไม่ทราบชื่อ'}`;
+function useStampText() {
+  const organizationText = useOrganizationText();
+  return ({ effectiveAt, organization, by }: Stamp) =>
+    `${thaiDateTimeOfInstant(effectiveAt)} · ${organizationText(organization)} · ${by ?? 'ไม่ทราบชื่อ'}`;
+}
 
 /** What is being worked on in a panel: a follow-up, by one of the two things done to it later. */
 type Working = { kind: 'outcome' | 'correction'; entry: FollowUpEntry };
@@ -103,6 +106,7 @@ function Entry({
   onOutcome: () => void;
   onCorrect: () => void;
 }) {
+  const stampText = useStampText();
   const { episode, referral, recorded, corrections } = entry;
   return (
     <li className="space-y-1 rounded-xl border border-line bg-card p-3 text-pretty break-words">

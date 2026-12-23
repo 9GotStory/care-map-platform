@@ -14,6 +14,7 @@ import {
   UNIT,
   type SaveAnswer,
 } from '@/test/flood-list';
+import { DISTRICT_HEALTH_OFFICE } from '@/test/district-health-office';
 
 /**
  * Reading and recording an Evacuation Status from a Flood Event's list (#29; Spec #2
@@ -94,7 +95,7 @@ describe('the stamp', () => {
     );
     renderAt();
 
-    expect(await stampOf(RECORDED.fullName)).toHaveTextContent(/14.ธ\.ค\. 22:30 · สสอ\.สอง/);
+    expect(await stampOf(RECORDED.fullName)).toHaveTextContent(/14.ธ\.ค\. 22:30 · สสอ\.สมมติ/);
   });
 });
 
@@ -538,7 +539,11 @@ describe('a save that did not happen', () => {
       'is no longer approved',
       403,
       'NOT_APPROVED',
-      { signInReference: 'SYN-0001', syntheticDataLabel: true },
+      {
+        signInReference: 'SYN-0001',
+        syntheticDataLabel: true,
+        districtHealthOffice: DISTRICT_HEALTH_OFFICE,
+      },
       'บัญชีนี้ยังใช้ Care Map ไม่ได้',
     ],
   ])(

@@ -1,3 +1,4 @@
+import type { DistrictHealthOffice } from '@shared/schemas/district-health-office';
 import { parseIdentity } from './authentication/test-adapter';
 import type { VerifiedIdentity } from './authentication/verified-identity';
 import {
@@ -37,6 +38,8 @@ export interface PlatformConfiguration {
   appEnv: string;
   auth: AuthConfiguration;
   geographicScope: GeographicScope;
+  /** What the shell and the stamps call the office, never written in code (DEC-020). */
+  districtHealthOffice: DistrictHealthOffice;
   /** The boundary of each subdistrict of the Geographic Scope, a village is checked against (#17). */
   subdistrictBoundaries: SubdistrictBoundaries;
   /** The secret session-bound handles are sealed with (#12); a deployment secret, never a var. */
@@ -72,6 +75,9 @@ export function readConfiguration(
   const scope = readGeographicScope(env);
   if ('problem' in scope) return scope;
   const { geographicScope } = scope;
+  const office = readDistrictHealthOffice(env);
+  if ('problem' in office) return office;
+  const { districtHealthOffice } = office;
   const boundaries = readSubdistrictBoundaries(
     env.SUBDISTRICT_BOUNDARIES,
     geographicScope.district,
@@ -100,6 +106,7 @@ export function readConfiguration(
         appEnv,
         syntheticDataLabel,
         geographicScope,
+        districtHealthOffice,
         subdistrictBoundaries,
         handleSecret,
         airQualityMockScript,
@@ -119,6 +126,7 @@ export function readConfiguration(
         appEnv,
         syntheticDataLabel,
         geographicScope,
+        districtHealthOffice,
         subdistrictBoundaries,
         handleSecret,
         airQualityMockScript,
@@ -200,6 +208,20 @@ function readGeographicScope(
     };
   }
   return { geographicScope: { province, district } };
+}
+
+/** The office's names are stated beside the Geographic Scope, and never defaulted either (DEC-020). */
+function readDistrictHealthOffice(
+  env: Record<string, unknown>,
+): { districtHealthOffice: DistrictHealthOffice } | { problem: string } {
+  const name = configured(env.DISTRICT_HEALTH_OFFICE_NAME);
+  const shortName = configured(env.DISTRICT_HEALTH_OFFICE_SHORT_NAME);
+  if (!name || !shortName) {
+    return {
+      problem: 'DISTRICT_HEALTH_OFFICE_NAME and DISTRICT_HEALTH_OFFICE_SHORT_NAME must be set',
+    };
+  }
+  return { districtHealthOffice: { name, shortName } };
 }
 
 /** The approvals ADR-0034 requires before real data, each named in REAL_DATA_GATE by its record. */

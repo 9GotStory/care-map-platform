@@ -1,7 +1,8 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useId, useState, type FormEvent } from 'react';
 import { SaveFailure } from '@/components/shell/save-failure';
-import { effectiveText, organizationText } from '@/lib/recorded-by';
+import { useOrganizationText } from '@/features/session/district-health-office';
+import { effectiveText } from '@/lib/recorded-by';
 import {
   emptyFollowUpDraft,
   followUpOf,
@@ -73,6 +74,7 @@ export function FollowUpPanel({
     setProblems({});
     save.mutate(followUp.values);
   };
+  const organizationText = useOrganizationText();
   const { state, last } = person.followUp;
   return (
     <Pm25Sheet

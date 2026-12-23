@@ -144,7 +144,7 @@ describe("a row of an episode's follow-up list", () => {
     renderEpisode();
 
     const last = await cellOf(RECORDED.fullName, 'ติดตามล่าสุด');
-    expect(last).toHaveTextContent(/เยี่ยมบ้าน ติดต่อได้ 15\s*ธ\.ค\. 10:12 สสอ\.สอง/);
+    expect(last).toHaveTextContent(/เยี่ยมบ้าน ติดต่อได้ 15\s*ธ\.ค\. 10:12 สสอ\.สมมติ/);
   });
 });
 

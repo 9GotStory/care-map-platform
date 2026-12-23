@@ -1,19 +1,30 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DISTRICT_HEALTH_OFFICE } from '@/test/district-health-office';
 import { App } from './App';
+
+const SIGNED_IN = {
+  user: { userId: 'u1', displayName: 'นางสาวทดสอบ ตัวอย่าง' },
+  roles: [],
+  permissionSets: [],
+  syntheticDataLabel: true,
+  districtHealthOffice: DISTRICT_HEALTH_OFFICE,
+  activatedModules: [],
+};
 
 function renderApp() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  const view = render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={['/']}>
         <App />
       </MemoryRouter>
     </QueryClientProvider>,
   );
+  return { ...view, queryClient };
 }
 
 function respondToMe(response: Response) {
@@ -46,6 +57,14 @@ describe('the Care Map shell', () => {
     );
   });
 
+  it("names the deployment's own office in the header, and Song's nowhere (DEC-020)", async () => {
+    respondToMe(Response.json(SIGNED_IN));
+    const { container } = renderApp();
+
+    expect(await within(screen.getByRole('banner')).findByText('สสอ.สมมติ')).toBeInTheDocument();
+    expect(container).not.toHaveTextContent('สอง');
+  });
+
   it('sends the Care Map request header with its API requests', async () => {
     const fetchSpy = respondToMe(
       Response.json({
@@ -71,16 +90,24 @@ describe('the Care Map shell', () => {
           error: {
             code: 'NOT_APPROVED',
             message: 'x',
-            details: { signInReference: 'K7PQ-3MZA', syntheticDataLabel: true },
+            details: {
+              signInReference: 'K7PQ-3MZA',
+              syntheticDataLabel: true,
+              districtHealthOffice: DISTRICT_HEALTH_OFFICE,
+            },
           },
         },
         { status: 403 },
       ),
     );
-    renderApp();
+    const { container } = renderApp();
 
     expect(await screen.findByText('K7PQ-3MZA')).toBeInTheDocument();
-    expect(screen.getByText(/ติดต่อสำนักงานสาธารณสุขอำเภอสอง/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/^กรุณาติดต่อสำนักงานสาธารณสุขอำเภอสมมติ และแจ้งรหัสอ้างอิงนี้/),
+    ).toBeInTheDocument();
+    expect(within(screen.getByRole('banner')).getByText('สสอ.สมมติ')).toBeInTheDocument();
+    expect(container).not.toHaveTextContent('สอง');
     expect(screen.queryAllByRole('button')).toEqual([]);
     expect(screen.getByText('ข้อมูลสมมติ')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'ออกจากระบบ' })).toBeInTheDocument();
@@ -100,6 +127,23 @@ describe('the Care Map shell', () => {
     vi.unstubAllGlobals();
   });
 
+  it('still names the office when the sign-in expires on an open screen', async () => {
+    let expired = false;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+      expired
+        ? Response.json({ error: { code: 'SESSION_EXPIRED', message: 'x' } }, { status: 401 })
+        : Response.json(SIGNED_IN),
+    );
+    const { queryClient } = renderApp();
+    await screen.findByText('สสอ.สมมติ');
+
+    expired = true;
+    await act(() => queryClient.invalidateQueries({ queryKey: ['session'] }));
+
+    expect(await screen.findByText('การเข้าสู่ระบบหมดอายุแล้ว')).toBeInTheDocument();
+    expect(within(screen.getByRole('banner')).getByText('สสอ.สมมติ')).toBeInTheDocument();
+  });
+
   it('keeps the Synthetic Data label in view when the account cannot be loaded', async () => {
     respondToMe(
       Response.json({ error: { code: 'INTERNAL_SERVER_ERROR', message: 'x' } }, { status: 500 }),
@@ -108,6 +152,40 @@ describe('the Care Map shell', () => {
 
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(screen.getByText('ข้อมูลสมมติ')).toBeInTheDocument();
+  });
+
+  it('tells a user whose account cannot be loaded to contact the deployment’s own office', async () => {
+    respondToMe(
+      Response.json(
+        {
+          error: {
+            code: 'INTERNAL_SERVER_ERROR',
+            message: 'x',
+            details: { districtHealthOffice: DISTRICT_HEALTH_OFFICE },
+          },
+        },
+        { status: 500 },
+      ),
+    );
+    const { container } = renderApp();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/ให้ติดต่อสำนักงานสาธารณสุขอำเภอสมมติ$/);
+    expect(within(screen.getByRole('banner')).getByText('สสอ.สมมติ')).toBeInTheDocument();
+    expect(container).not.toHaveTextContent('สอง');
+  });
+
+  it.each([
+    ['no answer comes', () => Promise.reject(new TypeError('synthetic network failure'))],
+    [
+      'the deployment is not configured',
+      async () =>
+        Response.json({ error: { code: 'CONFIGURATION_ERROR', message: 'x' } }, { status: 503 }),
+    ],
+  ])('names no office when %s', async (_, answer) => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(answer);
+    renderApp();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/ให้ติดต่อสำนักงานสาธารณสุขอำเภอ$/);
   });
 
   it('hides the label only when the deployment turns it off', async () => {

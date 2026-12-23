@@ -22,7 +22,7 @@ import { RadioRows } from '@/components/shell/radio-rows';
 import { StatusDetails } from './status-details';
 import { StatusFailure } from './status-failure';
 import { StatusGlyph } from './status-glyph';
-import { recorderText, stampLine, STATUS_WORD, statusText } from './status-labels';
+import { recorderText, STATUS_WORD, statusText, useStampLine } from './status-labels';
 import {
   emptyStatusDraft,
   updateOf,
@@ -54,6 +54,7 @@ export function UpdatePanel({
   const id = useId();
   const idOf = (field: StatusField) => `${id}-${field}`;
   const session = useQuery(sessionQueryOptions);
+  const stampLine = useStampLine();
   const form = useRef<HTMLFormElement>(null);
   // Today, for the panel: the list behind it may have been read before midnight.
   const [openedAt] = useState(() => Date.now());

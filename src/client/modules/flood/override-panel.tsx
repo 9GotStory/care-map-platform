@@ -24,9 +24,9 @@ import {
   CALCULATED_NOTE,
   calculatedText,
   IN_FORCE_NOTE,
-  overriddenBy,
   PRIORITY_WORD,
   withdrawalText,
+  useOverriddenBy,
 } from './priority-labels';
 import { PriorityBars } from './priority-mark';
 import { RadioRows } from '@/components/shell/radio-rows';
@@ -69,6 +69,7 @@ export function OverridePanel({
 }) {
   const id = useId();
   const session = useQuery(sessionQueryOptions);
+  const overriddenBy = useOverriddenBy();
   const form = useRef<HTMLFormElement>(null);
   const [openedAt] = useState(() => Date.now());
   const [mode, setMode] = useState<Mode>('override');

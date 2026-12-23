@@ -1,4 +1,4 @@
-import { organizationText } from '@/lib/recorded-by';
+import { useOrganizationText } from '@/features/session/district-health-office';
 import { PROTECTION_TITLE, quantityText } from './protection-labels';
 import type { ProtectionTotal } from './protection-queries';
 import { SubdistrictName } from './subdistrict-name';
@@ -19,6 +19,7 @@ function bySubdistrict(totals: readonly ProtectionTotal[]): ProtectionTotal[][] 
  * its own unit, so there is no total of them all. On a phone, a card for each subdistrict.
  */
 export function ProtectionTotals({ totals }: { totals: readonly ProtectionTotal[] }) {
+  const organizationText = useOrganizationText();
   return (
     <table
       aria-label={PROTECTION_TITLE}

@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 import { App } from '@/App';
 import { Address } from './address';
 import { BOUNDARIES, SUBDISTRICTS } from './boundaries';
+import { DISTRICT_HEALTH_OFFICE } from './district-health-office';
 
 /**
  * A PM2.5 Episode's follow-up list with the API faked at the fetch boundary, for the tests of
@@ -19,6 +20,7 @@ const me = (role: string) => ({
   roles: [role === 'service_unit_staff' ? { role, serviceUnitId: 'SU-SYN-01' } : { role }],
   permissionSets: [],
   syntheticDataLabel: true,
+  districtHealthOffice: DISTRICT_HEALTH_OFFICE,
   activatedModules: ['registry', 'pm25'],
 });
 export const DHO = me('district_health_office_staff');

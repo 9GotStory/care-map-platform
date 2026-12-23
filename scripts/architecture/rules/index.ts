@@ -1,6 +1,7 @@
 import type { Rule } from '../harness.ts';
 import { eventsCarryTheirEnvelope } from './dec-010.ts';
 import { noInlineSuppression } from './dec-011.ts';
+import { namesComeFromTheDeployment } from './dec-020.ts';
 import { artifactProtection } from './dec-023.ts';
 import { noDeployableTestAdapter } from './dec-025.ts';
 import { payloadsHoldNoFreeText } from './dec-026.ts';
@@ -23,6 +24,7 @@ export const rules: readonly Rule[] = [
   handlersAreGivenNoDatabase,
   eventsCarryTheirEnvelope,
   noInlineSuppression,
+  namesComeFromTheDeployment,
   artifactProtection,
   noDeployableTestAdapter,
   payloadsHoldNoFreeText,

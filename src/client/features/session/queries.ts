@@ -1,5 +1,7 @@
 import { queryOptions } from '@tanstack/react-query';
 import type { HeldPermissionSet, RoleAssignment } from '@shared/schemas/access';
+import type { DistrictHealthOffice } from '@shared/schemas/district-health-office';
+import { loadFailureDetailsSchema } from '@shared/schemas/api-error';
 import { apiClient, apiError, parseApiError, sessionEndOf, type SessionEnd } from '@/lib/api';
 
 export type Session =
@@ -10,10 +12,21 @@ export type Session =
       roles: RoleAssignment[];
       permissionSets: HeldPermissionSet[];
       syntheticDataLabel: boolean;
+      districtHealthOffice: DistrictHealthOffice;
       /** The Modules whose contributions the shell may show. */
       activatedModules: string[];
     }
   | SessionEnd;
+
+/** The account could not be loaded. An unexpected error names the office to contact; no other failure does. */
+export class SessionLoadError extends Error {
+  constructor(
+    message: string,
+    readonly districtHealthOffice: DistrictHealthOffice | undefined,
+  ) {
+    super(message);
+  }
+}
 
 export const sessionQueryOptions = queryOptions({
   queryKey: ['session'] as const,
@@ -28,12 +41,17 @@ export const sessionQueryOptions = queryOptions({
         roles: body.roles,
         permissionSets: body.permissionSets,
         syntheticDataLabel: body.syntheticDataLabel,
+        districtHealthOffice: body.districtHealthOffice,
         activatedModules: body.activatedModules,
       };
     }
-    const end = sessionEndOf(await apiError(response.clone()));
+    const error = await apiError(response.clone());
+    const end = sessionEndOf(error);
     if (end) return end;
-    throw new Error(await parseApiError(response));
+    throw new SessionLoadError(
+      await parseApiError(response),
+      loadFailureDetailsSchema.safeParse(error?.details).data?.districtHealthOffice,
+    );
   },
 });
 

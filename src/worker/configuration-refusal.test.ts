@@ -98,6 +98,28 @@ describe('a configuration refusal in the Operational Log (ADR-0029, ADR-0039)', 
     expect(JSON.stringify(errorLog.mock.calls)).not.toContain(secret);
   });
 
+  it.each([
+    ['full name', { DISTRICT_HEALTH_OFFICE_NAME: undefined }],
+    ['short name', { DISTRICT_HEALTH_OFFICE_SHORT_NAME: undefined }],
+    ['full name but a blank', { DISTRICT_HEALTH_OFFICE_NAME: ' ' }],
+    [
+      'short name but a placeholder',
+      { DISTRICT_HEALTH_OFFICE_SHORT_NAME: 'REPLACE_WITH_DISTRICT_HEALTH_OFFICE_SHORT_NAME' },
+    ],
+  ])('refuses a deployment that states no %s of the office (DEC-020)', async (_, names) => {
+    const response = await meIn({ ...env, ...names });
+
+    expect(response.status).toBe(503);
+    expect(configurationEntries()).toEqual([
+      {
+        level: 'error',
+        code: 'CONFIGURATION_ERROR',
+        message: 'DISTRICT_HEALTH_OFFICE_NAME and DISTRICT_HEALTH_OFFICE_SHORT_NAME must be set',
+        correlationId: 'correlation-0001',
+      },
+    ]);
+  });
+
   it('writes an entry for every refused request, not once per isolate (characterization)', async () => {
     const app = createApp();
     const deployment = { ...accessEnv, SYNTHETIC_DATA_LABEL: 'off' };

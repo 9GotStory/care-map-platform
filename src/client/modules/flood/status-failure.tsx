@@ -4,7 +4,7 @@ import { SaveFailure } from '@/components/shell/save-failure';
 import { failureCode } from '@/lib/failure-code';
 import { STATUS_REFUSAL } from './flood-labels';
 import { FloodError } from './flood-queries';
-import { stampLine, statusText } from './status-labels';
+import { statusText, useStampLine } from './status-labels';
 
 /** Spec #2 story 47, word for word. */
 const NOT_AUDITED = 'บันทึกไม่สำเร็จ: ระบบบันทึกประวัติการใช้งานไม่ได้ สถานะยังเป็นค่าเดิม กรุณาลองอีกครั้ง';
@@ -21,6 +21,7 @@ export function StatusFailure({
   /** The moment a day is told apart from today by. */
   asOf: number;
 }) {
+  const stampLine = useStampLine();
   if (failure instanceof FloodError && failure.newerStatus) {
     const { newerStatus } = failure;
     const standing = `${statusText(newerStatus)} ${stampLine(newerStatus, asOf)}`;

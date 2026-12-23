@@ -8,9 +8,9 @@ import { DataQualityTag, NotRecorded } from '@/components/shell/data-quality-tag
 import {
   calculatedText,
   NOT_CALCULABLE,
-  overriddenBy,
   PRIORITY_GAP,
   PRIORITY_WORD,
+  useOverriddenBy,
 } from './priority-labels';
 
 /** How many of the three bars each level fills, and in what (DESIGN.md, Priority Mark). */
@@ -56,6 +56,7 @@ export function PriorityCell({
   /** What may be done about it, under it. */
   children?: ReactNode;
 }) {
+  const overriddenBy = useOverriddenBy();
   return (
     <div className="space-y-0.5">
       {override ? (

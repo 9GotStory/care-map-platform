@@ -2,7 +2,7 @@ import type { EvacuationStatus } from '@shared/schemas/evacuation-status';
 import { focusRing } from '@/components/shell/form-controls';
 import type { ListedPerson } from './flood-queries';
 import { StatusGlyph } from './status-glyph';
-import { stampLine, STATUS_WORD } from './status-labels';
+import { STATUS_WORD, useStampLine } from './status-labels';
 import { STATUS_COLOUR } from './status-style';
 
 /** The outline that tells each status apart in greyscale (DESIGN.md, Status Stamp). */
@@ -29,6 +29,7 @@ export function StatusStamp({
   readAt: string;
   onPress: () => void;
 }) {
+  const stampLine = useStampLine();
   const { status } = evacuationStatus;
   const word = STATUS_WORD[status];
   const line = stampLine(evacuationStatus, Date.parse(readAt));
