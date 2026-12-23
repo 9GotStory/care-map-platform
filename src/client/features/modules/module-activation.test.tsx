@@ -227,20 +227,17 @@ describe('the Modules administration screen', () => {
     renderAt('/modules');
 
     const registry = await screen.findByRole('region', { name: 'ทะเบียนกลุ่มเปราะบาง' });
-    const declaration = within(registry).getByRole('group', {
-      name: 'คำประกาศการประมวลผล ฉบับ registry-draft-4',
-    });
-    expect(within(declaration).getByText('ระบุและติดตามดูแลกลุ่มเปราะบางในอำเภอ')).toBeInTheDocument();
-    expect(within(declaration).getAllByText('รอการทบทวน')).toHaveLength(2);
-    expect(within(declaration).getByText(/OI-08, OI-09/)).toBeInTheDocument();
+    expect(within(registry).getByText('ระบุและติดตามดูแลกลุ่มเปราะบางในอำเภอ')).toBeInTheDocument();
+    expect(within(registry).getAllByText('รอการทบทวน')).toHaveLength(2);
+    expect(within(registry).getByText(/OI-08, OI-09/)).toBeInTheDocument();
     // Each kind of data on a line of its own, numbered and counted, so each can be checked (#105).
     const entriesUnder = (label: string) =>
-      within(within(declaration).getByText(label).nextElementSibling as HTMLElement)
+      within(within(registry).getByText(label).nextElementSibling as HTMLElement)
         .getAllByRole('listitem')
         .map((entry) => entry.textContent);
     expect(entriesUnder('ข้อมูลที่ใช้ (2 รายการ)')).toEqual(['การอยู่ในกลุ่มเปราะบาง', 'หน่วยบริการร่วมดูแล']);
     expect(entriesUnder('ผู้รับข้อมูล (2 รายการ)')).toEqual(['โมดูลน้ำท่วม', 'โมดูลฝุ่น PM2.5']);
-    expect(within(declaration).queryByText('ยังไม่ได้ระบุ')).not.toBeInTheDocument();
+    expect(within(registry).queryByText('ยังไม่ได้ระบุ')).not.toBeInTheDocument();
 
     const namesNoData = screen.getByRole('region', { name: 'โมดูลตัวอย่างที่ยังไม่ระบุข้อมูล' });
     expect(within(namesNoData).getAllByText('ยังไม่ได้ระบุ')).toHaveLength(2);
@@ -248,6 +245,17 @@ describe('the Modules administration screen', () => {
     const example = screen.getByRole('region', { name: 'โมดูลตัวอย่าง' });
     expect(within(example).getByText('ชื่อสมมติ')).toBeInTheDocument();
     expect(within(example).queryByText('รอการทบทวน')).not.toBeInTheDocument();
+  });
+
+  it('names the Processing Declaration in a heading, announced once', async () => {
+    serve(APPROVER_ME, () => Response.json({ modules: [REGISTRY] }));
+    renderAt('/modules');
+
+    const registry = await screen.findByRole('region', { name: 'ทะเบียนกลุ่มเปราะบาง' });
+    const name = 'คำประกาศการประมวลผล ฉบับ registry-draft-4';
+    expect(within(registry).getAllByRole('heading', { name })).toHaveLength(1);
+    // Nothing is named by the heading inside it: a screen reader would say the name twice.
+    expect(within(registry).queryByRole('group', { name })).not.toBeInTheDocument();
   });
 
   it('says what a change will do before it is made, and what evidence to cite', async () => {

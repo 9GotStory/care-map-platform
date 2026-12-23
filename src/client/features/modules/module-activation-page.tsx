@@ -152,15 +152,17 @@ export function ModuleActivationPage() {
 
 type DeclarationView = ModuleView['processingDeclaration'];
 
+/** DESIGN.md's Body: what the approver reads and checks. Tabular; 15px, and 16px on a phone. */
+const bodyClass = 'text-body-phone tabular-nums sm:text-body';
+
+/**
+ * A list of labelled values inside a card's label-and-value grid. From 761px its labels stand
+ * in the grid's label column, so every such list of one card ends its labels at one width.
+ */
+const factsClass = 'grid sm:col-span-2 sm:grid-cols-subgrid sm:items-baseline';
+
 /** What the approval is tied to: the declaration itself, not only its version (critique F2). */
-function Declaration({
-  moduleId,
-  declaration,
-}: {
-  moduleId: string;
-  declaration: DeclarationView;
-}) {
-  const headingId = `${moduleId}-declaration`;
+function Declaration({ declaration }: { declaration: DeclarationView }) {
   const rows: [string, DeclarationView[keyof DeclarationView]][] = [
     ['วัตถุประสงค์', declaration.purpose],
     ['ฐานทางกฎหมาย', declaration.legalBasis],
@@ -169,18 +171,24 @@ function Declaration({
     ['ระยะเวลาเก็บ', declaration.retention],
   ];
   return (
-    <div role="group" aria-labelledby={headingId} className="space-y-2">
-      <h3 id={headingId} className="text-sm font-semibold text-mute">
+    // The heading names what follows it, and no group is named by it: it is announced once.
+    <div className="grid gap-y-2 sm:col-span-2 sm:grid-cols-subgrid">
+      {/* It names what the approval is tied to, so it is no weaker than the form's heading. */}
+      <h3 className="text-title font-bold sm:col-span-2">
         คำประกาศการประมวลผล ฉบับ <Version>{declaration.version}</Version>
       </h3>
-      <dl className="grid gap-y-1 text-sm sm:grid-cols-[auto_1fr] sm:gap-x-4">
+      {/*
+        On a phone a label stands on its value, and apart from the value above it. Beside their
+        labels, rows stand further apart than the entries of one row's list.
+      */}
+      <dl className={`${factsClass} gap-y-3 sm:gap-y-2`}>
         {rows.map(([label, value]) => (
-          <div key={label} className="contents">
-            <dt className="text-mute tabular-nums">
+          <div key={label} className="min-w-0 sm:contents">
+            <dt className="text-sm text-mute tabular-nums">
               {label}
               {hasSeveralEntries(value) && ` (${value.length} รายการ)`}
             </dt>
-            <dd>
+            <dd className={`min-w-0 ${bodyClass}`}>
               <DeclaredValue value={value} />
             </dd>
           </div>
@@ -324,13 +332,20 @@ function ReviewsCited({ id, entry }: { id: string; entry: HistoryEntry }) {
   }
   return (
     <div role="group" aria-labelledby={id}>
-      <p id={id}>หลักฐานการอนุมัติ</p>
-      <dl className="grid gap-x-3 pl-3 sm:grid-cols-[auto_1fr] sm:gap-y-1">
+      <p id={id} className="text-sm">
+        หลักฐานการอนุมัติ
+      </p>
+      {/* As in the declaration: on a phone a label stands on its own reference. */}
+      <dl className="mt-1 grid gap-x-3 gap-y-2 pl-3 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-baseline sm:gap-y-1">
         {REVIEW_KINDS.map((kind) => (
-          <div key={kind} className="contents">
-            <dt className="text-mute">{REVIEW_KIND_LABEL[kind]}</dt>
-            {/* An identifier, read whole: a browser's translation leaves it alone. */}
-            <dd translate="no" className="min-w-0 break-words tabular-nums max-sm:mb-1">
+          // On a phone the pair is one cell, which may be no wider than the card.
+          <div key={kind} className="min-w-0 sm:contents">
+            <dt className="text-sm text-mute">{REVIEW_KIND_LABEL[kind]}</dt>
+            {/*
+              An identifier, read whole: a browser's translation leaves it alone. It may be 100
+              characters with no space, and breaks inside its column however narrow.
+            */}
+            <dd translate="no" className={`min-w-0 break-words ${bodyClass}`}>
               {references[kind]}
             </dd>
           </div>
@@ -377,70 +392,81 @@ function ModuleSection({ module }: { module: ModuleView }) {
           บันทึกแล้ว: {saved.what} เวลา {timeText(saved.at)}
         </p>
       )}
-      <dl className="grid gap-y-1 sm:grid-cols-[auto_1fr] sm:gap-x-4">
-        <dt className="text-sm text-mute">สถานะ</dt>
-        <dd>
-          <span className="font-semibold">{MODULE_STATUS_LABEL[module.status]}</span>
-          {statusChange && (
-            // The Dated Stamp Rule: a recorded status says since when and by whom.
-            <span className="block text-sm text-mute tabular-nums">
-              ตั้งแต่ {timeText(statusChange.changedAt)} · {statusChange.approvedBy.displayName}
-            </span>
-          )}
-          {latest && approvesVersion(latest) && (
-            <span className="block text-sm text-mute tabular-nums">
-              อนุมัติคำประกาศฉบับ <Version>{latest.processingDeclarationVersion}</Version> เมื่อ{' '}
-              {timeText(latest.changedAt)} · {latest.approvedBy.displayName}
-            </span>
-          )}
-          {module.awaitingReapproval && (
-            // A condition of the Module, not a status: it stands beside the status it qualifies.
-            // Dashed is pending (DESIGN.md); the whole notice is outlined, as a part still
-            // awaiting review is only tagged, because this one stops the Module.
-            <div
-              role="group"
-              aria-labelledby={noticeId}
-              className="mt-2 space-y-1 rounded-lg border-[1.5px] border-dashed border-ctl px-3 py-2.5 text-sm"
-            >
-              <p id={noticeId} className="text-control font-semibold">
-                รออนุมัติคำประกาศฉบับใหม่
-              </p>
-              <p>งานปกติและหน้าจอของโมดูลหยุดอยู่จนกว่าจะอนุมัติฉบับใหม่</p>
-              <dl className="grid grid-cols-[auto_1fr] gap-x-3">
-                <dt className="text-mute">ฉบับที่อนุมัติไว้</dt>
-                <dd>
-                  <Version>{module.approvedVersion}</Version>
-                </dd>
-                <dt className="text-mute">ฉบับที่ประกาศขณะนี้</dt>
-                <dd>
-                  <Version>{module.processingDeclaration.version}</Version>
-                </dd>
-              </dl>
-              <p className="text-mute">หน้าที่ต่อข้อมูลที่ถืออยู่ยังดำเนินต่อ</p>
-            </div>
-          )}
-        </dd>
-      </dl>
-      <Declaration moduleId={module.moduleId} declaration={module.processingDeclaration} />
+      {/* One grid for the status and the declaration, so that their labels share a column. */}
+      <div className="grid gap-y-4 sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-x-4">
+        <dl className={factsClass}>
+          <dt className="text-sm text-mute">สถานะ</dt>
+          {/* A name in a stamp may be long and unspaced: it breaks inside the column. */}
+          <dd className={`min-w-0 break-words ${bodyClass}`}>
+            <span className="font-semibold">{MODULE_STATUS_LABEL[module.status]}</span>
+            {statusChange && (
+              // The Dated Stamp Rule: a recorded status says since when and by whom.
+              <span className="block text-sm text-mute tabular-nums">
+                ตั้งแต่ {timeText(statusChange.changedAt)} · {statusChange.approvedBy.displayName}
+              </span>
+            )}
+            {latest && approvesVersion(latest) && (
+              <span className="block text-sm text-mute tabular-nums">
+                อนุมัติคำประกาศฉบับ <Version>{latest.processingDeclarationVersion}</Version> เมื่อ{' '}
+                {timeText(latest.changedAt)} · {latest.approvedBy.displayName}
+              </span>
+            )}
+            {module.awaitingReapproval && (
+              // A condition of the Module, not a status: it stands beside the status it qualifies.
+              // Dashed is pending (DESIGN.md); the whole notice is outlined, as a part still
+              // awaiting review is only tagged, because this one stops the Module.
+              <div
+                role="group"
+                aria-labelledby={noticeId}
+                className="mt-2 space-y-1 rounded-lg border-[1.5px] border-dashed border-ctl px-3 py-2.5 text-sm"
+              >
+                <p id={noticeId} className="text-control font-semibold">
+                  รออนุมัติคำประกาศฉบับใหม่
+                </p>
+                <p>งานปกติและหน้าจอของโมดูลหยุดอยู่จนกว่าจะอนุมัติฉบับใหม่</p>
+                <dl className="grid grid-cols-[auto_1fr] gap-x-3">
+                  <dt className="text-mute">ฉบับที่อนุมัติไว้</dt>
+                  <dd>
+                    <Version>{module.approvedVersion}</Version>
+                  </dd>
+                  <dt className="text-mute">ฉบับที่ประกาศขณะนี้</dt>
+                  <dd>
+                    <Version>{module.processingDeclaration.version}</Version>
+                  </dd>
+                </dl>
+                <p className="text-mute">หน้าที่ต่อข้อมูลที่ถืออยู่ยังดำเนินต่อ</p>
+              </div>
+            )}
+          </dd>
+        </dl>
+        <Declaration declaration={module.processingDeclaration} />
+      </div>
       <h3 className="text-sm font-semibold text-mute">ประวัติการเปลี่ยนสถานะและการอนุมัติคำประกาศ</h3>
       {module.history.length === 0 ? (
         <p className="text-sm text-mute">ยังไม่มีการเปลี่ยนสถานะ</p>
       ) : (
         <ol className="space-y-3">
           {newestFirst.map((entry) => (
-            <li key={entry.changedAt} className="border-t border-rule pt-3 text-sm">
-              <p className="font-semibold tabular-nums">{changeText(entry, module.history)}</p>
-              <p className="text-mute tabular-nums">
-                <time dateTime={entry.changedAt}>{timeText(entry.changedAt)}</time>
-                {/* An approval of a version names it in its own line above. */}
-                {!approvesVersion(entry) && (
-                  <>
-                    {' '}
-                    · ฉบับ <Version>{entry.processingDeclarationVersion}</Version>
-                  </>
-                )}{' '}
-                · ผู้อนุมัติ {entry.approvedBy.displayName}
-              </p>
+            // What changed with its stamp, then the evidence, then the reason: three parts, set
+            // apart. A name or a reason may be long and unspaced, and breaks inside the card.
+            <li
+              key={entry.changedAt}
+              className={`space-y-2 border-t border-rule pt-3 break-words ${bodyClass}`}
+            >
+              <div>
+                <p className="font-semibold">{changeText(entry, module.history)}</p>
+                <p className="text-sm text-mute">
+                  <time dateTime={entry.changedAt}>{timeText(entry.changedAt)}</time>
+                  {/* An approval of a version names it in its own line above. */}
+                  {!approvesVersion(entry) && (
+                    <>
+                      {' '}
+                      · ฉบับ <Version>{entry.processingDeclarationVersion}</Version>
+                    </>
+                  )}{' '}
+                  · ผู้อนุมัติ {entry.approvedBy.displayName}
+                </p>
+              </div>
               <ReviewsCited
                 id={`${headingId}-reviews-${module.history.indexOf(entry)}`}
                 entry={entry}
