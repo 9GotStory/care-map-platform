@@ -51,7 +51,7 @@ const expiredToken = () =>
   });
 
 /** The viewer's own search of the Audit Log, which is itself recorded there. */
-const searchAuditLog = (app: ReturnType<typeof createApp>) =>
+const viewerSearch = (app: ReturnType<typeof createApp>) =>
   app.request(
     `${BASE}/api/audit/search`,
     {
@@ -123,29 +123,31 @@ describe('the correlation ID of a request the logs hold an entry of', () => {
   it("is the one of a configuration refusal's Operational Log entry, and the only ID made", async () => {
     const errorLog = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     try {
-      const response = await countingApp().request(
-        `${BASE}/api/me`,
-        {},
-        { ...accessEnv, SYNTHETIC_DATA_LABEL: 'off' },
-      );
+      const app = countingApp();
+      const refusal = async () =>
+        answerOf(
+          await app.request(`${BASE}/api/me`, {}, { ...accessEnv, SYNTHETIC_DATA_LABEL: 'off' }),
+        );
+      const refused = { status: 503, code: 'CONFIGURATION_ERROR' };
 
-      expect(await answerOf(response)).toEqual({
-        status: 503,
-        code: 'CONFIGURATION_ERROR',
-        correlationId: 'id-1',
-      });
-      expect(errorLog.mock.calls).toEqual([[expect.objectContaining({ correlationId: 'id-1' })]]);
+      expect(await refusal()).toEqual({ ...refused, correlationId: 'id-1' });
+      // The very next ID: the first refusal made no other.
+      expect(await refusal()).toEqual({ ...refused, correlationId: 'id-2' });
+      expect(errorLog.mock.calls).toEqual([
+        [expect.objectContaining({ correlationId: 'id-1' })],
+        [expect.objectContaining({ correlationId: 'id-2' })],
+      ]);
     } finally {
       errorLog.mockRestore();
     }
   });
 
   it('is the one of its Audit Log entry', async () => {
-    const response = await searchAuditLog(countingApp());
+    const response = await viewerSearch(countingApp());
 
     expect(await answerOf(response)).toMatchObject({ status: 200, correlationId: 'id-1' });
     const { entries } = await (
-      await searchAuditLog(createApp())
+      await viewerSearch(createApp())
     ).json<{
       entries: { correlationId: string }[];
     }>();
