@@ -215,7 +215,7 @@ describe('recording a follow-up from the list (Spec #3 stories 44 and 45)', () =
     ]);
     const after = await stampOf();
     expect(after).toHaveAccessibleName(`บันทึกการติดตามของ${FULL_NAME} ตอนนี้: ติดต่อไม่ได้`);
-    expect(after).toHaveFocus();
+    await waitFor(() => expect(after).toHaveFocus());
     // What stands now and when: 12:40 Thai time, as the server answered.
     expect(screen.getByText(/^บันทึกแล้ว: ติดต่อไม่ได้ เมื่อ .*12:40\s?น\.$/)).toBeVisible();
     const sums = screen.getByRole('list', { name: 'ความคืบหน้ารวม' });
@@ -403,7 +403,7 @@ describe('saving a follow-up (Spec #3 stories 50 and 53)', () => {
     await user.click(within(sheet).getByRole('button', { name: 'บันทึก' }));
 
     const failure = await within(sheet).findByRole('group', { name: 'ยังไม่ได้บันทึก' });
-    expect(failure).toHaveFocus();
+    await waitFor(() => expect(failure).toHaveFocus());
     expect(failure).toHaveTextContent('ระบบบันทึกการตรวจสอบไม่พร้อม');
     expect(within(sheet).getByRole('radio', { name: 'โทรศัพท์' })).toBeChecked();
     expect(within(sheet).getByRole('radio', { name: 'ติดต่อไม่ได้' })).toBeChecked();

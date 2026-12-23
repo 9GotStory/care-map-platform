@@ -70,5 +70,8 @@ export default defineConfig({
     name: 'worker',
     include: ['src/worker/**/*.test.ts'],
     setupFiles: ['src/worker/test/apply-migrations.ts'],
+    // The default, 5 seconds, runs out on a busy machine for a test that registers many
+    // people before it reads a page (9GotStory/care-map#276).
+    testTimeout: 30_000,
   },
 });

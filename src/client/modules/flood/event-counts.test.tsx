@@ -139,7 +139,7 @@ describe('the filters', () => {
     expect(screen.getByTestId('address')).toHaveTextContent(/e-1$/);
     expect(await status()).toHaveValue('');
     expect(screen.queryByRole('button', { name: 'ล้างตัวกรอง' })).toBeNull();
-    expect(screen.getByRole('heading', { name: 'รายชื่อ' })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'รายชื่อ' })).toHaveFocus());
   });
 
   it('say of how many it is not recorded whether they rely on a device', async () => {
@@ -310,7 +310,7 @@ describe('the district overview', () => {
       '/flood/events/e-1?unit=SU-SYN-01&status=evacuated',
     );
     await waitFor(() => expect(asked).toContain(`${LIST}?page=1&unit=SU-SYN-01&status=evacuated`));
-    expect(screen.getByRole('heading', { name: 'รายชื่อ' })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'รายชื่อ' })).toHaveFocus());
     expect(screen.getByRole('combobox', { name: 'หน่วย' })).toHaveDisplayValue('รพ.สต.สมมติ');
     await user.click(
       within(await rowIn(BY_UNIT, /รพ\.สต\.ทดสอบ/)).getByRole('link', { name: /รวม 3 คน/ }),

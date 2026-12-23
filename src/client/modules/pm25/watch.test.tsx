@@ -1,5 +1,5 @@
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -209,7 +209,7 @@ describe('The PM2.5 watch view', () => {
     expect(row).toHaveTextContent(/ข้อมูลเมื่อ 15/);
     expect(row).not.toHaveTextContent(/ปัจจุบัน/);
     await userEvent.click(within(notice).getByRole('button', { name: 'ลองใหม่' }));
-    await vi.waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
     expect(await rowOf(/ตำบลสมมติหนึ่ง/)).toHaveTextContent(/ปัจจุบัน ·/);
   });
 

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -83,7 +83,7 @@ describe('a save that did not happen', () => {
     expect(within(message).getByText('ยังไม่ได้บันทึก')).toBeInTheDocument();
     expect(within(message).getByText('ระบบขัดข้องชั่วคราว')).toBeInTheDocument();
     expect(within(message).getByText('ข้อมูลที่กรอกยังอยู่ แก้ไขแล้วบันทึกอีกครั้งได้')).toBeInTheDocument();
-    expect(message).toHaveFocus();
+    await waitFor(() => expect(message).toHaveFocus());
     expect(within(section).getByLabelText('เหตุผล')).toHaveValue('ลาออก');
   });
 });
@@ -107,7 +107,7 @@ describe('a save that got no answer', () => {
     const message = await within(section).findByRole('group', { name: 'ยังไม่แน่ใจว่าบันทึกแล้ว' });
     expect(within(message).getByText('ไม่ได้รับคำตอบจากระบบ')).toBeInTheDocument();
     expect(within(message).getByText('ตรวจในรายการก่อนบันทึกอีกครั้ง')).toBeInTheDocument();
-    expect(message).toHaveFocus();
+    await waitFor(() => expect(message).toHaveFocus());
     expect(within(section).queryByText('ยังไม่ได้บันทึก')).not.toBeInTheDocument();
   });
 });
@@ -154,7 +154,7 @@ describe('a new account that was not added', () => {
     const message = await screen.findByRole('group', { name: 'ยังไม่ได้บันทึก' });
     expect(within(message).getByText('ยังไม่ได้บันทึก')).toBeInTheDocument();
     expect(within(message).getByText('อีเมลไม่ตรงกับการเข้าสู่ระบบของรหัสอ้างอิงนี้')).toBeInTheDocument();
-    expect(message).toHaveFocus();
+    await waitFor(() => expect(message).toHaveFocus());
   });
 
   it('gives a missing role as the reason, before anything is sent', async () => {
@@ -164,7 +164,7 @@ describe('a new account that was not added', () => {
 
     const message = await screen.findByRole('group', { name: 'ยังไม่ได้บันทึก' });
     expect(within(message).getByText('เลือกบทบาทอย่างน้อยหนึ่งบทบาท')).toBeInTheDocument();
-    expect(message).toHaveFocus();
+    await waitFor(() => expect(message).toHaveFocus());
   });
 
   // Found by the critique: a second press with the same mistake changed nothing at all.
@@ -233,7 +233,7 @@ describe('a save under way', () => {
     // Found by the critique: a disabled button dropped the keyboard to the page.
     const saving = await within(section).findByRole('button', { name: 'กำลังบันทึก…' });
     expect(saving).toHaveAttribute('aria-disabled', 'true');
-    expect(saving).toHaveFocus();
+    await waitFor(() => expect(saving).toHaveFocus());
     await userEvent.click(saving);
     expect(sent()).toBe(1);
   });

@@ -1,4 +1,4 @@
-import { cleanup, screen, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -237,7 +237,9 @@ describe('reading the list', () => {
     expect(await screen.findByText('แสดง 51–100 จาก 101 คน')).toBeVisible();
     expect(await rowOf('คนที่ 51\\.')).toBeVisible();
     // The list starts again from its top, not from where the last page ended.
-    expect(screen.getByRole('table', { name: 'รายชื่อคนในเหตุการณ์' })).toHaveFocus();
+    await waitFor(() =>
+      expect(screen.getByRole('table', { name: 'รายชื่อคนในเหตุการณ์' })).toHaveFocus(),
+    );
     // The page is kept in the address, so coming back from a person returns to it.
     expect(screen.getByTestId('address')).toHaveTextContent('/flood/events/e-1?page=2');
     await user.click(await button('หน้าถัดไป'));

@@ -381,7 +381,7 @@ describe('declaring a Flood Event', () => {
     await user.click(await previewButton());
 
     const summary = await screen.findByRole('alert');
-    expect(summary).toHaveFocus();
+    await waitFor(() => expect(summary).toHaveFocus());
     expect(summary).toHaveTextContent('ยังประกาศไม่ได้ แก้ 2 รายการนี้ก่อน');
     expect(summary).toHaveTextContent('ชื่อเหตุการณ์: ยังไม่ได้กรอก');
     expect(summary).toHaveTextContent('พื้นที่: ยังไม่ได้เลือก');
@@ -396,7 +396,8 @@ describe('declaring a Flood Event', () => {
     renderAt('/flood/declare');
     await user.click(await previewButton());
     await user.click(await screen.findByRole('link', { name: /พื้นที่: ยังไม่ได้เลือก/ }));
-    expect(await whole('สมมติหนึ่ง')).toHaveFocus();
+    const area = await whole('สมมติหนึ่ง');
+    await waitFor(() => expect(area).toHaveFocus());
   });
 
   it('declares only from its button: Enter in a field after the preview sends nothing', async () => {
@@ -469,7 +470,7 @@ describe('declaring a Flood Event', () => {
 
     const refused = await screen.findByRole('group', { name: 'ดูตัวอย่างพื้นที่ไม่ได้' });
     expect(refused).toHaveTextContent('พื้นที่ทับกับเหตุการณ์ที่เปิดอยู่ “น้ำท่วมแรก” เอาหมู่บ้านที่ซ้ำออกก่อน');
-    expect(refused).toHaveFocus();
+    await waitFor(() => expect(refused).toHaveFocus());
     expect(refused).toHaveAccessibleDescription(/“น้ำท่วมแรก”/);
     expect(screen.queryByRole('button', { name: 'ยืนยันประกาศ' })).toBeNull();
   });

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -184,7 +184,7 @@ describe('the master data screen', () => {
     const message = await within(form).findByRole('group', { name: 'ยังไม่ได้บันทึก' });
     expect(within(message).getByText('ยังไม่ได้บันทึก')).toBeInTheDocument();
     expect(within(message).getByText(why)).toBeInTheDocument();
-    expect(message).toHaveFocus();
+    await waitFor(() => expect(message).toHaveFocus());
     expect(within(form).getByLabelText('ชื่อตำบล')).toHaveValue('ตำบลนอกขอบเขต');
   });
 
@@ -220,7 +220,7 @@ describe('the master data screen', () => {
     await userEvent.type(within(form).getByLabelText('ชื่อหมู่บ้าน'), 'บ้านทดสอบกลาง');
     await userEvent.click(within(form).getByRole('button', { name: 'เพิ่มหมู่บ้าน' }));
 
-    await vi.waitFor(() =>
+    await waitFor(() =>
       expect(calls).toContainEqual({
         method: 'POST',
         path: '/api/modules/registry/master-data/villages',
@@ -242,7 +242,7 @@ describe('the master data screen', () => {
     await userEvent.type(name, 'บ้านทดสอบใต้ใหม่');
     await userEvent.click(within(form).getByRole('button', { name: 'บันทึกชื่อ' }));
 
-    await vi.waitFor(() =>
+    await waitFor(() =>
       expect(calls).toContainEqual({
         method: 'PUT',
         path: '/api/modules/registry/master-data/villages/99010102',
@@ -264,7 +264,7 @@ describe('the master data screen', () => {
     await userEvent.type(name, 'ตำบลสมมติที่หนึ่ง');
     await userEvent.click(within(form).getByRole('button', { name: 'บันทึกชื่อ' }));
 
-    await vi.waitFor(() =>
+    await waitFor(() =>
       expect(calls).toContainEqual({
         method: 'PUT',
         path: '/api/modules/registry/master-data/subdistricts/990101',
@@ -288,7 +288,7 @@ describe('the master data screen', () => {
     await userEvent.selectOptions(within(form).getByLabelText('ประเภท'), 'รพ.');
     await userEvent.click(within(form).getByRole('button', { name: 'เพิ่มหน่วยบริการ' }));
 
-    await vi.waitFor(() =>
+    await waitFor(() =>
       expect(calls).toContainEqual({
         method: 'POST',
         path: '/api/modules/registry/master-data/service-units',
@@ -312,7 +312,7 @@ describe('the master data screen', () => {
     await userEvent.selectOptions(within(form).getByLabelText('ประเภท'), 'รพ.สต.');
     await userEvent.click(within(form).getByRole('button', { name: 'บันทึก' }));
 
-    await vi.waitFor(() =>
+    await waitFor(() =>
       expect(calls).toContainEqual({
         method: 'PUT',
         path: '/api/modules/registry/master-data/service-units/SU-SYN-02',
@@ -341,7 +341,7 @@ describe('the master data screen', () => {
     await userEvent.click(north);
     await userEvent.click(within(form).getByRole('button', { name: 'บันทึกเขตรับผิดชอบ' }));
 
-    await vi.waitFor(() =>
+    await waitFor(() =>
       expect(calls).toContainEqual({
         method: 'PUT',
         path: '/api/modules/registry/master-data/service-units/SU-SYN-01/service-area',

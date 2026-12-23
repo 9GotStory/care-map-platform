@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -378,7 +378,7 @@ describe('registering a Person (#12)', () => {
     expect(
       within(message).getByText('คะแนน ADL นี้อยู่ในระดับติดสังคม จึงยังไม่มีเหตุให้อยู่ในทะเบียน ตรวจคะแนนอีกครั้ง'),
     ).toBeInTheDocument();
-    expect(screen.getByLabelText('คะแนน ADL รวม')).toHaveFocus();
+    await waitFor(() => expect(screen.getByLabelText('คะแนน ADL รวม')).toHaveFocus());
     expect(calls.some(isSave)).toBe(false);
   });
 
@@ -391,7 +391,7 @@ describe('registering a Person (#12)', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('ยังบันทึกไม่ได้');
-    expect(alert).toHaveFocus();
+    await waitFor(() => expect(alert).toHaveFocus());
     expect(within(alert).getByRole('link', { name: 'ชื่อ-สกุล: ยังไม่ได้กรอก' })).toBeVisible();
     const name = screen.getByLabelText('ชื่อ-สกุล');
     expect(name).toHaveAttribute('aria-invalid', 'true');
@@ -790,8 +790,9 @@ describe('a Dwelling location (#17)', () => {
     const user = await fillMinimum();
 
     await user.click(screen.getByRole('button', { name: 'ใช้ตำแหน่งจากเครื่องนี้' }));
-    expect(await screen.findByRole('button', { name: 'ไม่ใช้ตำแหน่งนี้' })).toHaveFocus();
-    await user.click(screen.getByRole('button', { name: 'ไม่ใช้ตำแหน่งนี้' }));
+    const button = await screen.findByRole('button', { name: 'ไม่ใช้ตำแหน่งนี้' });
+    await waitFor(() => expect(button).toHaveFocus());
+    await user.click(button);
     expect(screen.getByRole('button', { name: 'ใช้ตำแหน่งจากเครื่องนี้' })).toHaveFocus();
   });
 
@@ -933,7 +934,7 @@ describe('a Relocation (#17)', () => {
       ),
     ).toBeVisible();
     // The keyboard and the view go to what was saved, wherever the form was scrolled to.
-    expect(notice).toHaveFocus();
+    await waitFor(() => expect(notice).toHaveFocus());
     // The matcher's text is compared with the page's text after its no-break spaces collapse.
     expect(screen.getByText(/^อยู่ที่นี่ตั้งแต่ 13 ธ.ค. 2569/)).toBeVisible();
     expect(calls.find(isSave)).toMatchObject({
@@ -1001,7 +1002,7 @@ describe('choosing a Dwelling, when it cannot go on (#17)', () => {
     expect(
       within(message).getByText('วันที่ย้ายต้องไม่ก่อนวันที่เริ่มอยู่บ้านปัจจุบัน', { exact: false }),
     ).toBeInTheDocument();
-    expect(message).toHaveFocus();
+    await waitFor(() => expect(message).toHaveFocus());
     expect(calls.find(isSave)?.body).toMatchObject({
       dwelling: { handle: 'dwelling-nine' },
     });

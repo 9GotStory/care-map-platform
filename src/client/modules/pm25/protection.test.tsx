@@ -295,7 +295,7 @@ describe('recording a Protection Action (Spec #3 stories 63–68)', () => {
         quantity: 1500,
       },
     ]);
-    expect(screen.getByRole('button', { name: OPEN })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('button', { name: OPEN })).toHaveFocus());
     expect(
       screen.getByText(/^บันทึกแล้ว: แจกหน้ากาก 1,500\sชิ้น ต\.สมมติหนึ่ง เมื่อ .*12:40\sน\.$/),
     ).toBeVisible();

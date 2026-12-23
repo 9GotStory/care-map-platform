@@ -622,13 +622,15 @@ describe("an item's resolution view (Spec #4 stories 8, 41, 51)", () => {
     renderAt();
     const name = 'นายทดสอบ สมมุติ';
     await userEvent.click(within(await list()).getByRole('link', { name }));
-    expect(await screen.findByRole('heading', { name })).toHaveFocus();
+    const heading = await screen.findByRole('heading', { name });
+    await waitFor(() => expect(heading).toHaveFocus());
 
     await userEvent.click(screen.getByRole('link', { name: 'กลับไปที่รายการ' }));
 
     expect(address()).toBe(TAB);
     expect(screen.queryByRole('region', { name })).toBeNull();
-    expect(within(await list()).getByRole('link', { name })).toHaveFocus();
+    const queue = await list();
+    await waitFor(() => expect(within(queue).getByRole('link', { name })).toHaveFocus());
   });
 
   it('says so when the item cannot be opened, with the way back', async () => {
@@ -752,7 +754,9 @@ describe('deciding one item after another (Spec #4 stories 9–16, 43; journey 1
       { path: `${LIST}/item-first/confirmation`, body: { reason: REASON, version: 2 } },
     ]);
     expect(address()).toBe(`${TAB}&subdistrict=990101#item-second`);
-    expect(screen.getByText('ยืนยันตามเดิมแล้ว: นางบัวเรียน สมมุติ').closest('p')).toHaveFocus();
+    await waitFor(() =>
+      expect(screen.getByText('ยืนยันตามเดิมแล้ว: นางบัวเรียน สมมุติ').closest('p')).toHaveFocus(),
+    );
     // The reason for one record is never carried to another.
     expect(reasonOf(next)).toHaveValue('');
     expect(within(await list()).getAllByRole('listitem')).toHaveLength(1);
@@ -832,7 +836,9 @@ describe('deciding one item after another (Spec #4 stories 9–16, 43; journey 1
         },
       },
     ]);
-    expect(screen.getByText('แก้ไขข้อมูลบ้านแล้ว: นางบัวเรียน สมมุติ').closest('p')).toHaveFocus();
+    await waitFor(() =>
+      expect(screen.getByText('แก้ไขข้อมูลบ้านแล้ว: นางบัวเรียน สมมุติ').closest('p')).toHaveFocus(),
+    );
   });
 
   it('says that the house is back in the queue when the corrected values still disagree', async () => {

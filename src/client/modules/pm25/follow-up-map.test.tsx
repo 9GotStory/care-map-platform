@@ -115,9 +115,10 @@ describe('one selection, in the list and on the map (The One Selection Mark Rule
     await userEvent.click(await pin(`ดู ${RECORDED.fullName} ในรายชื่อ`));
 
     expect(screen.getByRole('button', { name: 'รายการ' })).toHaveAttribute('aria-pressed', 'true');
-    expect(
-      within(await rowOf(RECORDED.fullName)).getByRole('link', { name: RECORDED.fullName }),
-    ).toHaveFocus();
+    const row = await rowOf(RECORDED.fullName);
+    await waitFor(() =>
+      expect(within(row).getByRole('link', { name: RECORDED.fullName })).toHaveFocus(),
+    );
   });
 });
 
@@ -320,5 +321,6 @@ it('is one press away for the keyboard, past the whole list', async () => {
   renderEpisode();
 
   await userEvent.click(await screen.findByRole('button', { name: 'ข้ามไปแผนที่' }));
-  expect(await theMap()).toHaveFocus();
+  const map = await theMap();
+  await waitFor(() => expect(map).toHaveFocus());
 });

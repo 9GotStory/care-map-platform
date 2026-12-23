@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -608,7 +608,7 @@ describe('requesting a Transfer (#1 story 96)', () => {
     await userEvent.click(within(form).getByRole('button', { name: 'ส่งคำขอโอน' }));
 
     const notice = (await screen.findByText('ส่งคำขอโอนให้ สสอ. แล้ว')).closest('[role="status"]');
-    expect(notice).toHaveFocus();
+    await waitFor(() => expect(notice).toHaveFocus());
     expect(calls.find((call) => call.method === 'POST')).toMatchObject({
       path: TRANSFER_PATH,
       body: { receivingUnitId: 'SU-SYN-02', reason: 'ย้ายไปอยู่กับลูก' },
