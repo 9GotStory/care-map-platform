@@ -55,8 +55,8 @@ export type ReviewKind = keyof ReviewReferences;
 /** The reviews in the order ADR-0015 names them, which is the order they are asked and shown in. */
 export const REVIEW_KINDS: readonly ReviewKind[] = reviewReferencesSchema.keyof().options;
 
-/** What every approved change of status carries. */
-const approvedChange = {
+/** What every change of status carries, whatever it changes to. */
+const versionAndReason = {
   /** The Processing Declaration version the approval is tied to. */
   processingDeclarationVersion: z.string().trim().min(1).max(50),
   reason: reasonSchema,
@@ -71,10 +71,10 @@ export const moduleStatusChangeSchema = z.discriminatedUnion('status', [
   z
     .object({
       status: z.literal('activated'),
-      ...approvedChange,
+      ...versionAndReason,
       reviewReferences: reviewReferencesSchema,
     })
     .strict(),
-  z.object({ status: z.enum(['suspended', 'retired']), ...approvedChange }).strict(),
+  z.object({ status: z.enum(['suspended', 'retired']), ...versionAndReason }).strict(),
 ]);
 export type ModuleStatusChange = z.infer<typeof moduleStatusChangeSchema>;

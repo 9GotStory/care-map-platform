@@ -1,7 +1,8 @@
-import type {
-  ModuleActivationStatus,
-  ModuleStatusChange,
-  ReviewReferences,
+import {
+  REVIEW_KINDS,
+  type ModuleActivationStatus,
+  type ModuleStatusChange,
+  type ReviewReferences,
 } from '@shared/schemas/modules';
 import type { Condition } from '../condition';
 import type { ModuleStatusSource } from './module-status';
@@ -141,15 +142,7 @@ export function recordStatusChangeStatement(
       reviews?.securityReview ?? null,
       reviews?.migrationVerification ?? null,
       // The list a Worker deployed before migration 0037 reads; dropped with its column.
-      JSON.stringify(
-        reviews
-          ? [
-              reviews.purposeAndLegalBasisReview,
-              reviews.securityReview,
-              reviews.migrationVerification,
-            ]
-          : [],
-      ),
+      JSON.stringify(reviews ? REVIEW_KINDS.map((kind) => reviews[kind]) : []),
       entry.change.reason,
       entry.approvedBy,
       entry.changedAt,

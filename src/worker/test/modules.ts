@@ -55,6 +55,10 @@ export const SYNTHETIC_REVIEWS = {
   migrationVerification: 'MIGRATION-SYN-TEST-001',
 };
 
+/** What a change to this status cites: only becoming Activated cites reviews (ADR-0040). */
+export const reviewsCitedFor = (status: string) =>
+  status === 'activated' ? { reviewReferences: SYNTHETIC_REVIEWS } : {};
+
 /** Activates a Module for API tests with a synthetic approval, as local fixtures do (#10). */
 export async function activateModule(
   db: D1Database,
@@ -63,6 +67,7 @@ export async function activateModule(
   approvedBy: string,
 ): Promise<void> {
   const { purposeAndLegalBasisReview, securityReview, migrationVerification } = SYNTHETIC_REVIEWS;
+  const cited = [purposeAndLegalBasisReview, securityReview, migrationVerification];
   await db
     .prepare(
       `INSERT INTO platform_module_status_change (module_id, sequence, from_status, to_status,
@@ -72,14 +77,6 @@ export async function activateModule(
        VALUES (?, 1, 'not_activated', 'activated', ?, ?, ?, ?, ?,
          'เปิดใช้สำหรับการทดสอบ (ข้อมูลสมมติ)', ?, '2026-12-10T00:00:00.000Z')`,
     )
-    .bind(
-      moduleId,
-      processingDeclarationVersion,
-      purposeAndLegalBasisReview,
-      securityReview,
-      migrationVerification,
-      JSON.stringify([purposeAndLegalBasisReview, securityReview, migrationVerification]),
-      approvedBy,
-    )
+    .bind(moduleId, processingDeclarationVersion, ...cited, JSON.stringify(cited), approvedBy)
     .run();
 }

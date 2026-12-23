@@ -309,8 +309,9 @@ describe('the Modules administration screen', () => {
 
       for (const [index, label] of REVIEW_LABELS.entries()) {
         const field = within(registry).getByLabelText(label);
-        expect(field).toHaveAttribute('aria-invalid', String(blank.includes(index)));
+        if (!blank.includes(index)) expect(field).not.toHaveAttribute('aria-invalid');
         if (blank.includes(index)) {
+          expect(field).toHaveAttribute('aria-invalid', 'true');
           // The problem is said first, then the hint; it does not repeat the field's label.
           expect(field).toHaveAccessibleDescription(/^ใส่เลขที่หรือรหัสอ้างอิงของเอกสาร ใส่เลขที่/);
         }
@@ -374,7 +375,7 @@ describe('the Modules administration screen', () => {
 
     await userEvent.type(securityReview, 'S');
 
-    expect(securityReview).toHaveAttribute('aria-invalid', 'false');
+    expect(securityReview).not.toHaveAttribute('aria-invalid');
     expect(securityReview).not.toHaveAccessibleDescription(/^ใส่เลขที่หรือรหัสอ้างอิงของเอกสาร ใส่/);
     expect(within(registry).getByLabelText('ผลตรวจการย้ายข้อมูล')).toHaveAttribute(
       'aria-invalid',
@@ -383,7 +384,7 @@ describe('the Modules administration screen', () => {
 
     await userEvent.type(reason, 'ผ');
 
-    expect(reason).toHaveAttribute('aria-invalid', 'false');
+    expect(reason).not.toHaveAttribute('aria-invalid');
     expect(reason).not.toHaveAccessibleDescription();
   });
 

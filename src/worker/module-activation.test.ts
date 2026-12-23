@@ -38,6 +38,9 @@ const EXAMPLES = [
   'example-w',
   'example-x',
   'example-y',
+  'example-z',
+  'example-aa',
+  'example-ab',
 ].map((moduleId) => ({
   ...exampleModule,
   moduleId,
@@ -394,11 +397,7 @@ describe('Module Activation Status', () => {
     ]);
     expect(responses.map((response) => response.status).sort()).toEqual([200, 409]);
 
-    const list = await get('/api/module-activation', APPROVER);
-    const { modules } = (await list.json()) as {
-      modules: { moduleId: string; history: unknown[] }[];
-    };
-    expect(modules.find((module) => module.moduleId === 'example-h')?.history).toHaveLength(1);
+    expect(await historyOf('example-h')).toHaveLength(1);
   });
 
   it('tells the shell which Modules are Activated, so the others contribute nothing', async () => {
@@ -496,11 +495,7 @@ describe('a Module Awaiting Re-approval (ADR-0040, BEH-072)', () => {
     expect(await change.json()).toEqual({ moduleId: 'example-l', status: 'activated' });
 
     expect((await get('/api/modules/example-l/notes', STAFF, redeployed)).status).toBe(200);
-    const list = await get('/api/module-activation', APPROVER, redeployed);
-    const { modules } = (await list.json()) as {
-      modules: { moduleId: string; history: unknown[] }[];
-    };
-    expect(modules.find((module) => module.moduleId === 'example-l')?.history).toEqual([
+    expect(await historyOf('example-l', redeployed)).toEqual([
       expect.objectContaining({
         fromStatus: 'not_activated',
         toStatus: 'activated',
@@ -527,11 +522,7 @@ describe('a Module Awaiting Re-approval (ADR-0040, BEH-072)', () => {
     expect(again.status).toBe(409);
     expect(await errorCode(again)).toBe('TRANSITION_NOT_ALLOWED');
 
-    const list = await get('/api/module-activation', APPROVER);
-    const { modules } = (await list.json()) as {
-      modules: { moduleId: string; history: unknown[] }[];
-    };
-    expect(modules.find((module) => module.moduleId === 'example-m')?.history).toHaveLength(1);
+    expect(await historyOf('example-m')).toHaveLength(1);
     expect(await auditedChanges('example-m')).toEqual([
       statusChange('example-m', 'refused'),
       statusChange('example-m', 'granted'),
@@ -572,11 +563,7 @@ describe('the reviews a change of status cites (ADR-0040, BEH-072)', () => {
     expect(change.status).toBe(200);
     expect((await changeStatus(APPROVER, 'example-q', suspension)).status).toBe(200);
 
-    const list = await get('/api/module-activation', APPROVER);
-    const { modules } = (await list.json()) as {
-      modules: { moduleId: string; history: unknown[] }[];
-    };
-    expect(modules.find((module) => module.moduleId === 'example-q')?.history).toEqual([
+    expect(await historyOf('example-q')).toEqual([
       expect.objectContaining({
         toStatus: 'activated',
         reviewReferences: {
@@ -620,7 +607,12 @@ describe('the reviews a change of status cites (ADR-0040, BEH-072)', () => {
       expect(await errorCode(change)).toBe('VALIDATION_ERROR');
 
       expect(await historyOf(moduleId)).toHaveLength(1 + before.length);
-      expect((await auditedChanges(moduleId))[0]).toEqual(statusChange(moduleId, 'refused'));
+      // One refusal beside the changes that were granted, whatever order the log gives them in.
+      const audited = await auditedChanges(moduleId);
+      expect(audited).toHaveLength(2 + before.length);
+      expect(
+        audited.filter((entry) => (entry as { outcome: string }).outcome === 'refused'),
+      ).toEqual([statusChange(moduleId, 'refused')]);
     },
   );
 
@@ -646,4 +638,57 @@ describe('the reviews a change of status cites (ADR-0040, BEH-072)', () => {
       );
     },
   );
+
+  // Characterization: the request is read before the Module's status, so the three reviews are
+  // asked the same of every way of becoming Activated.
+  it('refuses a reactivation, and the approval of a new version, that leaves a review out', async () => {
+    const lacking = { ...reviews, migrationVerification: undefined };
+
+    expect((await changeStatus(APPROVER, 'example-z', activation)).status).toBe(200);
+    expect((await changeStatus(APPROVER, 'example-z', suspension)).status).toBe(200);
+    const again = await changeStatus(APPROVER, 'example-z', {
+      ...activation,
+      reviewReferences: lacking,
+    });
+    expect(again.status).toBe(400);
+    expect(await errorCode(again)).toBe('VALIDATION_ERROR');
+    expect(await historyOf('example-z')).toHaveLength(2);
+    expect(await errorCode(await get('/api/modules/example-z/notes', STAFF))).toBe(
+      'MODULE_NOT_ACTIVATED',
+    );
+
+    expect((await changeStatus(APPROVER, 'example-aa', activation)).status).toBe(200);
+    const redeployed = declaring('example-aa', 'example-2');
+    const newVersion = await changeStatus(
+      APPROVER,
+      'example-aa',
+      { ...activation, processingDeclarationVersion: 'example-2', reviewReferences: lacking },
+      redeployed,
+    );
+    expect(newVersion.status).toBe(400);
+    expect(await errorCode(newVersion)).toBe('VALIDATION_ERROR');
+    expect(await historyOf('example-aa', redeployed)).toHaveLength(1);
+    expect(await errorCode(await get('/api/modules/example-aa/notes', STAFF, redeployed))).toBe(
+      'MODULE_AWAITING_REAPPROVAL',
+    );
+  });
+
+  // Characterization of migration 0037: a row from before it has a list and no kind.
+  it('reads an activation recorded before the reviews were named as citing none by kind', async () => {
+    await env.DB.prepare(
+      `INSERT INTO platform_module_status_change (module_id, sequence, from_status, to_status,
+         processing_declaration_version, review_references, reason, approved_by, changed_at)
+       VALUES ('example-ab', 1, 'not_activated', 'activated', 'example-1',
+         '["REVIEW-SYN-EARLIER-001"]', 'เปิดใช้ก่อนแยกผลทบทวน (ข้อมูลสมมติ)', ?,
+         '2026-12-09T00:00:00.000Z')`,
+    )
+      .bind(APPROVER_ID)
+      .run();
+
+    expect(await historyOf('example-ab')).toEqual([
+      expect.objectContaining({ toStatus: 'activated', reviewReferences: null }),
+    ]);
+    // It stands as the approval it was: the Module is served.
+    expect((await get('/api/modules/example-ab/notes', STAFF)).status).toBe(200);
+  });
 });

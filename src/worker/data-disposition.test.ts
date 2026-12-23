@@ -8,7 +8,7 @@ import type { BackendModuleManifest } from './platform/modules/manifest';
 import { createScheduledHandler } from './scheduled';
 import { seedAccount } from './test/accounts';
 import { createNoteTable, disposingModule } from './test/disposing-module';
-import { activateModule, declaringVersion, SYNTHETIC_REVIEWS } from './test/modules';
+import { activateModule, declaringVersion, reviewsCitedFor } from './test/modules';
 import { overtakenBy } from './test/overtaken';
 import { mentionEverywhere, mergeAway, recordedIdOf, registeringAnyway } from './test/registry';
 import { endHold, placeHold } from './test/retention-holds';
@@ -305,8 +305,7 @@ async function moveTo(manifest: BackendModuleManifest, status: string) {
   const response = await post(`${BASE}/api/module-activation/${manifest.moduleId}`, ADMIN, {
     status,
     processingDeclarationVersion: manifest.processingDeclaration.version,
-    // Only becoming Activated cites reviews (ADR-0040).
-    ...(status === 'activated' && { reviewReferences: SYNTHETIC_REVIEWS }),
+    ...reviewsCitedFor(status),
     reason: 'ทดสอบ (ข้อมูลสมมติ)',
   });
   return response;

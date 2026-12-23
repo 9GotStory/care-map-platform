@@ -15,6 +15,8 @@ import { SaveButton } from '@/components/shell/save-button';
 import { SaveFailure } from '@/components/shell/save-failure';
 import type { RefusalReasons } from '@/lib/failure-code';
 import { usePageRead } from '@/lib/use-page-read';
+import { wiring } from '@/components/shell/field-wiring';
+import { focusField } from '@/components/shell/focus-field';
 import { invalidControl } from '@/components/shell/form-fields';
 import {
   controlClass,
@@ -256,11 +258,14 @@ type FormField = ReviewKind | 'reason';
 /** The fields in the order they are asked, which is the order the keyboard is taken to them. */
 const FORM_FIELDS: readonly FormField[] = [...REVIEW_KINDS, 'reason'];
 
+/** A field's id, by which its label, its problem and the keyboard find it. */
+const fieldIdOf = (moduleId: string, field: FormField) => `${moduleId}-${field}`;
+
 /** What keeps each field from being sent; none of them when the server would take the change. */
 type Problems = Partial<Record<FormField, string>>;
 
 /** What was typed into a field, as the server reads it. */
-const typed = (form: FormData, field: FormField) => String(form.get(field)).trim();
+const enteredIn = (form: FormData, field: FormField) => String(form.get(field)).trim();
 
 /**
  * What the server would refuse of the form, said beside each field before anything is sent.
@@ -269,7 +274,7 @@ const typed = (form: FormData, field: FormField) => String(form.get(field)).trim
 function problemsOf(form: FormData, citesReviews: boolean): Problems {
   const problems: Problems = {};
   for (const kind of citesReviews ? REVIEW_KINDS : []) {
-    const { length } = typed(form, kind);
+    const { length } = enteredIn(form, kind);
     // Said under its own field, so neither repeats the field's label. A reference too long is
     // said to be, never cut: the history keeps it for good (critique F4).
     if (length === 0) problems[kind] = 'ใส่เลขที่หรือรหัสอ้างอิงของเอกสาร';
@@ -277,7 +282,7 @@ function problemsOf(form: FormData, citesReviews: boolean): Problems {
       problems[kind] = `ยาวเกิน ${MAX_REVIEW_REFERENCE_LENGTH} ตัวอักษร`;
     }
   }
-  if (typed(form, 'reason').length === 0) problems.reason = 'ใส่เหตุผล';
+  if (enteredIn(form, 'reason').length === 0) problems.reason = 'ใส่เหตุผล';
   return problems;
 }
 
@@ -460,19 +465,19 @@ function ModuleSection({ module }: { module: ModuleView }) {
  * number or code only, and is never filled in from an earlier approval.
  */
 function ReviewFields({
-  id,
+  moduleId,
   problems,
   citedBefore,
   onCorrect,
 }: {
-  id: string;
+  moduleId: string;
   problems: Problems;
   /** Whether an earlier approval of this Module cited reviews, which may be cited again. */
   citedBefore: boolean;
   /** A field was typed in: what was wrong with it no longer stands. */
   onCorrect: (field: FormField) => void;
 }) {
-  const hintId = `${id}-hint`;
+  const hintId = `${moduleId}-references-hint`;
   return (
     <fieldset>
       {/* The legend and what it asks for read as one heading, apart from the fields below. */}
@@ -486,16 +491,18 @@ function ReviewFields({
       )}
       <div className="mt-3 space-y-3">
         {REVIEW_KINDS.map((kind) => {
-          const fieldId = `${id}-${kind}`;
-          const problem = problems[kind];
+          const { control, message } = wiring(fieldIdOf(moduleId, kind), problems[kind]);
+          const problemId = control['aria-describedby'];
           return (
             // The form's width, as the reason is: a long reference is checked whole.
             <div key={kind} className="flex flex-col gap-1">
-              <label htmlFor={fieldId} className="text-sm text-mute">
+              <label htmlFor={control.id} className="text-sm text-mute">
                 {REVIEW_KIND_LABEL[kind]}
               </label>
               <input
-                id={fieldId}
+                {...control}
+                // What is wrong with it is said first, then what the field takes.
+                aria-describedby={problemId ? `${problemId} ${hintId}` : hintId}
                 name={kind}
                 required
                 // A code, not prose: nothing corrects, capitalises or translates it.
@@ -505,15 +512,9 @@ function ReviewFields({
                 spellCheck={false}
                 translate="no"
                 onChange={() => onCorrect(kind)}
-                aria-invalid={problem !== undefined}
-                aria-describedby={problem ? `${fieldId}-problem ${hintId}` : hintId}
                 className={`${controlClass} ${invalidControl} tabular-nums`}
               />
-              {problem && (
-                <p id={`${fieldId}-problem`} className="text-sm font-semibold text-crit-ink">
-                  {problem}
-                </p>
-              )}
+              {message}
             </div>
           );
         })}
@@ -547,7 +548,7 @@ function StatusChangeForm({
   if (offered.length === 0) return null;
   // One change needs no choosing. Of two, neither is chosen for the approver.
   const chosen = offered.length === 1 ? offered[0] : offered.find(({ key }) => key === chosenKey);
-  const reasonId = `${module.moduleId}-reason`;
+  const reason = wiring(fieldIdOf(module.moduleId, 'reason'), problems.reason);
   const headingId = `${module.moduleId}-change`;
   const summaryId = `${module.moduleId}-change-summary`;
   return (
@@ -566,13 +567,13 @@ function StatusChangeForm({
         setProblems(found);
         const first = FORM_FIELDS.find((field) => found[field] !== undefined);
         if (first) {
-          event.currentTarget.querySelector<HTMLElement>(`[name="${first}"]`)?.focus();
+          focusField(fieldIdOf(module.moduleId, first));
           return;
         }
         // The approval is tied to the declaration version shown here.
-        const approved = {
+        const versionAndReason = {
           processingDeclarationVersion: module.processingDeclaration.version,
-          reason: typed(form, 'reason'),
+          reason: enteredIn(form, 'reason'),
         };
         change.mutate({
           saved: chosen.saved,
@@ -580,15 +581,15 @@ function StatusChangeForm({
             chosen.status === 'activated'
               ? {
                   status: chosen.status,
-                  ...approved,
+                  ...versionAndReason,
                   reviewReferences: {
-                    purposeAndLegalBasisReview: typed(form, 'purposeAndLegalBasisReview'),
-                    securityReview: typed(form, 'securityReview'),
-                    migrationVerification: typed(form, 'migrationVerification'),
+                    purposeAndLegalBasisReview: enteredIn(form, 'purposeAndLegalBasisReview'),
+                    securityReview: enteredIn(form, 'securityReview'),
+                    migrationVerification: enteredIn(form, 'migrationVerification'),
                   },
                 }
               : // A suspension stops the use of data, so it cites a reason and no review.
-                { status: chosen.status, ...approved },
+                { status: chosen.status, ...versionAndReason },
         });
       }}
     >
@@ -621,29 +622,25 @@ function StatusChangeForm({
           </div>
           {chosen.status === 'activated' && (
             <ReviewFields
-              id={`${module.moduleId}-references`}
+              moduleId={module.moduleId}
               problems={problems}
               citedBefore={module.history.some((entry) => entry.reviewReferences !== null)}
               onCorrect={correct}
             />
           )}
-          <div className="flex flex-col gap-1 text-sm text-mute">
-            <label htmlFor={reasonId}>เหตุผล</label>
+          <div className="flex flex-col gap-1">
+            <label htmlFor={reason.control.id} className="text-sm text-mute">
+              เหตุผล
+            </label>
             <textarea
-              id={reasonId}
+              {...reason.control}
               name="reason"
               required
               maxLength={500}
               onChange={() => correct('reason')}
-              aria-invalid={problems.reason !== undefined}
-              aria-describedby={problems.reason ? `${reasonId}-problem` : undefined}
               className={`${textareaClass} ${invalidControl}`}
             />
-            {problems.reason && (
-              <p id={`${reasonId}-problem`} className="font-semibold text-crit-ink">
-                {problems.reason}
-              </p>
-            )}
+            {reason.message}
           </div>
           {change.isError && (
             <SaveFailure

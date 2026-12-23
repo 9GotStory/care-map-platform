@@ -17,7 +17,7 @@ ADR-0015 ties a Module's approval to a version of its `Processing Declaration` a
   - Its `Lifecycle Obligations` continue: `Lifecycle Commands` still reach it, as they reach a `Suspended` Module (ADR-0013).
 - **The new version is approved as `Activated` → `Activated`.** This change is allowed only when the requested version is the one the Module now declares and differs from the last approved version. It is recorded in the status history like any other change.
 - **Activation names each review by kind.** Becoming `Activated`, whether first, again or under a new version, requires exactly one reference for each of: the `Purpose and Legal Basis Review`, the security review and the migration verification. The approver's own approval is the fourth requirement. References from an earlier approval may be cited again when the approver judges they still hold, but the screen never fills them in.
-- **Suspension needs only a reason.** It stops the use of data rather than extending it.
+- **Suspension needs only a reason.** It stops the use of data rather than extending it. So does a Retirement, for the same reason (Product Owner, 2026-12-23, in the build of 9GotStory/care-map#75). Neither accepts review references.
 - **Parts of a declaration awaiting review do not block activation.** The approver sees them on the Modules screen and decides. Before real personal data, the `Real-Data Gate` (ADR-0034, ADR-0039) already requires the `Legal and Privacy Approval` for the whole Deployment, so a second legal gate per Module is not added.
 
 ## Considered Options
