@@ -73,6 +73,14 @@ export async function latestVersion(
 const LATEST = (versions: string, key: string) =>
   `v.version = (SELECT MAX(version) FROM ${versions} WHERE ${key} = v.${key})`;
 
+/** The code of every subdistrict held, whatever the deployment is configured to serve (#100). */
+export async function listSubdistrictCodes(db: D1Database): Promise<string[]> {
+  const { results } = await db
+    .prepare('SELECT code FROM registry_subdistrict ORDER BY code')
+    .all<{ code: string }>();
+  return results.map(({ code }) => code);
+}
+
 /** A subdistrict of the Geographic Scope as it is now, with its villages. */
 export interface SubdistrictView {
   code: string;

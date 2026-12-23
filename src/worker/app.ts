@@ -5,6 +5,7 @@ import { createMiddleware } from 'hono/factory';
 import { HTTPException } from 'hono/http-exception';
 import { secureHeaders } from 'hono/secure-headers';
 import { registryServiceUnits } from './account-service-units';
+import { geographicScopeCheck } from './geographic-scope-check';
 import { accountRoutes } from './platform/accounts/account-routes';
 import { findAccountByIdentity, noteSignIn } from './platform/accounts/account-repository';
 import { rememberPendingSignIn } from './platform/accounts/pending-sign-in';
@@ -94,8 +95,9 @@ function adapterFor(
 }
 
 /** Every /api request: access-policy and CSRF guards, configuration, authentication, then the User Account, checked afresh each time. */
-const signedIn = (dependencies: Required<AppDependencies>) =>
-  createMiddleware<AppEnv>(async (c, next) => {
+const signedIn = (dependencies: Required<AppDependencies>) => {
+  const scopeProblemOf = geographicScopeCheck();
+  return createMiddleware<AppEnv>(async (c, next) => {
     const url = new URL(c.req.url);
     if (bypassesAccessPolicy(url)) {
       return c.json(errorBody('ACCESS_BYPASS', 'Use the district address of Care Map'), 403);
@@ -103,21 +105,24 @@ const signedIn = (dependencies: Required<AppDependencies>) =>
     if (failsCsrfCheck(c.req.raw, url)) {
       return c.json(errorBody('CSRF_REJECTED', 'The request did not come from Care Map'), 403);
     }
-    const read = readConfiguration(c.env as unknown as Record<string, unknown>);
-    if ('problem' in read) {
+    const misconfigured = (problem: string) => {
       // The mistake is seen (ADR-0039) in the Operational Log, never the browser (ADR-0029).
       const correlationId = dependencies.newId();
       writeOperationalLog({
         level: 'error',
         code: 'CONFIGURATION_ERROR',
-        message: read.problem,
+        message: problem,
         correlationId,
       });
       c.header('X-Correlation-Id', correlationId);
       return c.json(errorBody('CONFIGURATION_ERROR', 'Care Map is not configured correctly'), 503);
-    }
+    };
+    const read = readConfiguration(c.env as unknown as Record<string, unknown>);
+    if ('problem' in read) return misconfigured(read.problem);
     const { configuration } = read;
     c.set('configuration', configuration);
+    const scopeProblem = await scopeProblemOf(c.env.DB, configuration.geographicScope);
+    if (scopeProblem !== undefined) return misconfigured(scopeProblem);
 
     const result = await adapterFor(configuration, dependencies).authenticate(c.req.raw);
     if ('failure' in result) {
@@ -183,6 +188,7 @@ const signedIn = (dependencies: Required<AppDependencies>) =>
     c.set('handles', new Handles(configuration.handleSecret, session));
     await next();
   });
+};
 
 const AUDIT_SEARCH: AuditedAction = { moduleId: PLATFORM_MODULE_ID, action: 'audit.search' };
 

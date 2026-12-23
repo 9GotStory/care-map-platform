@@ -23,13 +23,20 @@ import type { ExpectedRefusal, ModuleChange } from '../../platform/transactions'
 
 /**
  * The registry's Public Contract for Feature Modules (ADR-0013, #24): the only
- * part of the registry another Module may import. Every call carries the
+ * part of the registry another Module may import. Every call of RegistryContract carries the
  * AuthorizationContext the central service issued for the request, and the
  * registry applies its Organization Scope inside each query. Persons are named
  * by Person ID here; a Module's own routes give the browser handles instead.
  */
 
 export { dwellingMapOf, type LocationsByPerson } from './contract/dwelling-map';
+
+/**
+ * Subdistrict codes held (#100, ADR-0043): what the platform checks the Geographic Scope against
+ * before anyone is signed in, so it alone carries no AuthorizationContext (BEH-062). It answers
+ * administrative codes and nothing else; a Module asks RegistryContract instead.
+ */
+export { listSubdistrictCodes as subdistrictCodesHeld } from './master-data/master-data-repository';
 
 export const REGISTRY_CONTRACT = REGISTRY_MODULE.moduleId;
 
