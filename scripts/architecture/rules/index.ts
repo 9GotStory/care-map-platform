@@ -4,6 +4,7 @@ import { noInlineSuppression } from './dec-011.ts';
 import { artifactProtection } from './dec-023.ts';
 import { noDeployableTestAdapter } from './dec-025.ts';
 import { payloadsHoldNoFreeText } from './dec-026.ts';
+import { sizeIsNotWrittenAsTheSecondaryColour } from './dec-027.ts';
 import { onlyThroughPublicContract } from './dep-003.ts';
 import { coreDoesNotDependOnFeatures } from './dep-004.ts';
 import { featuresDoNotDependOnEachOther } from './dep-005.ts';
@@ -25,4 +26,5 @@ export const rules: readonly Rule[] = [
   artifactProtection,
   noDeployableTestAdapter,
   payloadsHoldNoFreeText,
+  sizeIsNotWrittenAsTheSecondaryColour,
 ];
