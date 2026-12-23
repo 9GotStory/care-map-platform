@@ -14,6 +14,7 @@ import { createScheduledHandler } from './scheduled';
 import { seedAccount } from './test/accounts';
 import { exampleModule } from './test/example-module';
 import { recordedStatuses, withStatuses } from './test/modules';
+import { holdSubdistricts } from './test/registry';
 
 /**
  * Detecting, confirming and dismissing a PM2.5 Episode (#43; Spec #3 stories 14–23 and
@@ -215,15 +216,7 @@ beforeAll(async () => {
       permissionSets: [...permissionSets],
     });
   }
-  await env.DB.batch(
-    SUBDISTRICTS.flatMap(({ code, name }) => [
-      env.DB.prepare('INSERT INTO registry_subdistrict (code) VALUES (?)').bind(code),
-      env.DB.prepare(
-        `INSERT INTO registry_subdistrict_version (code, version, name, effective_from, recorded_at, recorded_by)
-         VALUES (?, 1, ?, '2026-12-10T00:00:00.000Z', '2026-12-10T00:00:00.000Z', 'test')`,
-      ).bind(code, name),
-    ]),
-  );
+  await holdSubdistricts(env.DB, SUBDISTRICTS);
 });
 
 /** Puts away the episode an earlier test left, as a decision long ago would have. */

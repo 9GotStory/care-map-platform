@@ -453,3 +453,25 @@ export async function startDisposition(db: D1Database, fullName: string): Promis
       .bind(`disposition-${personId}`, personId, at),
   ]);
 }
+
+/**
+ * Puts subdistricts into registry master data past the application, which adds none outside the
+ * Geographic Scope. Test arrangement only: master data is append-only, so they stay for the rest
+ * of the test file. Synthetic Data only (ADR-0018).
+ */
+export async function holdSubdistricts(
+  db: D1Database,
+  subdistricts: readonly { code: string; name: string }[],
+): Promise<void> {
+  await db.batch(
+    subdistricts.flatMap(({ code, name }) => [
+      db.prepare('INSERT INTO registry_subdistrict (code) VALUES (?)').bind(code),
+      db
+        .prepare(
+          `INSERT INTO registry_subdistrict_version (code, version, name, effective_from, recorded_at, recorded_by)
+           VALUES (?, 1, ?, '2026-12-10T00:00:00.000Z', '2026-12-10T00:00:00.000Z', 'test')`,
+        )
+        .bind(code, name),
+    ]),
+  );
+}

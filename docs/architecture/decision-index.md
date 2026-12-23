@@ -2,7 +2,7 @@
 
 The architecture decision records of the Care Map replatforming. Architecture discovery was formally closed on 2026-12-08 (OI-58) with ADR-0001 to ADR-0034; ADR-0035 onwards were accepted after the closeout. The status line below gives the current count. Each line states the decision in brief; the ADR itself governs. Open items are listed in `docs/architecture/open-items.md`.
 
-**Statuses:** 42 recorded: 41 accepted, and ADR-0038 superseded by ADR-0041. ADR-0010 was accepted by the Product Owner's risk acceptance (ADR-0035), not by a legal opinion. Two accepted ADRs describe work that has not started or is not finished: ADR-0017 (template adoption, not started; amended by ADR-0036 to a new repository and by ADR-0042 for the v1.3.1 governance baseline) and ADR-0018 (real data found on 2026-12-09; remediation of this repository pending, OI-02).
+**Statuses:** 43 recorded: 42 accepted, and ADR-0038 superseded by ADR-0041. ADR-0010 was accepted by the Product Owner's risk acceptance (ADR-0035), not by a legal opinion. Two accepted ADRs describe work that has not started or is not finished: ADR-0017 (template adoption, not started; amended by ADR-0036 to a new repository and by ADR-0042 for the v1.3.1 governance baseline) and ADR-0018 (real data found on 2026-12-09; remediation of this repository pending, OI-02).
 
 ## Registry domain
 
@@ -37,13 +37,14 @@ The architecture decision records of the Care Map replatforming. Architecture di
 | ADR | Title | Status | Decision in brief |
 |---|---|---|---|
 | [0012](../adr/0012-cloudflare-is-a-working-target-behind-ports.md) | Cloudflare Workers + D1 is the working target, kept behind ports, not an approved production platform | Accepted | Ports and adapters; synthetic data only until approval; a named fallback, not built. |
-| [0013](../adr/0013-modules-talk-through-contracts-and-outbox-events.md) | Modules talk through public contracts and outbox-delivered events, in one direction | Accepted | The registry is the core module; one-way dependency; transactional outbox; at-least-once, idempotent delivery. |
+| [0013](../adr/0013-modules-talk-through-contracts-and-outbox-events.md) | Modules talk through public contracts and outbox-delivered events, in one direction | Accepted | The registry is the core module; one-way dependency; transactional outbox; at-least-once, idempotent delivery. Amended by ADR-0043 for one query. |
 | [0014](../adr/0014-one-database-with-table-ownership-and-no-cross-module-keys.md) | One D1 database per environment, with owned tables and no cross-module foreign keys | Accepted | Logical isolation by ownership; references by stable ID; one global migration sequence. |
 | [0015](../adr/0015-static-module-registration-with-separate-activation.md) | Modules are registered statically, and activation is a separate, approved step | Accepted | Typed manifests in one composition root; four activation states; a suspended module keeps its lifecycle obligations. |
 | [0016](../adr/0016-fitness-functions-and-verification-gates.md) | Architecture rules are automated, tested both ways, and gate every merge and deployment | Accepted | Three kinds of rule; a rule catalog; no inline suppression; fail closed. Merge gate not enforceable today (see 0028). |
 | [0028](../adr/0028-environments-and-deployment-gates-under-github-free.md) | Three isolated environments, with the deployment gate as the one gate GitHub can enforce today | Accepted | Local, staging, production; production not provisioned until approval; operator-run production deployment. |
 | [0030](../adr/0030-online-only-v1-with-operator-controlled-recovery.md) | V1 is online-only, recovers through Time Travel and operator-held Recovery Sets, and stays on the free tier | Accepted | No offline mode; handoff export for continuity; quota monitoring. No frequencies or targets set. |
-| [0032](../adr/0032-one-deployment-per-district-with-configurable-geographic-scope.md) | One deployment serves one district, and the district is configuration, not code | Accepted | No multi-tenancy; geographic scope from deployment configuration; service units as registry master data. |
+| [0032](../adr/0032-one-deployment-per-district-with-configurable-geographic-scope.md) | One deployment serves one district, and the district is configuration, not code | Accepted | No multi-tenancy; geographic scope from deployment configuration; service units as registry master data. Amended by ADR-0043. |
+| [0043](../adr/0043-a-deployments-geographic-scope-is-fixed-for-the-life-of-its-data.md) | A Deployment's Geographic Scope is fixed for the life of its data | Accepted | Amends ADR-0032 and, for one query, ADR-0013: registry master data holding a subdistrict of another district means the deployment is misconfigured, and every request is refused; nothing is hidden or moved. |
 | [0033](../adr/0033-data-enters-by-screens-or-declared-import-profiles.md) | Data enters through the screens or through declared Import Profiles, under the same rules | Accepted | Shared import foundation with the migration tool; static profiles; no arbitrary mapping. |
 
 ## Feature modules

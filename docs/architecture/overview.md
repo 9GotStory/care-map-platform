@@ -132,7 +132,7 @@ Field-level encryption with Worker secrets does not make data inaccessible to Cl
 
 ## 10. Deployment
 
-- One `Deployment` serves one district; the district is configuration, not code (ADR-0032).
+- One `Deployment` serves one district; the district is configuration, not code (ADR-0032), and never changes for the life of its data (ADR-0043).
 - Three environments: local, staging and production, each with its own configuration, database, secrets and authentication. Local and staging use `Synthetic Data` only. Production is not provisioned until `Legal and Privacy Approval` (ADR-0028). Real personal data is processed only after that approval, the Production Readiness Sign-off and every approval specific to the module or feature (ADR-0034).
 - Staging deploys only from CI, after the verification gate and secret scan pass for the same commit. Production is deployed by the `Operator`, never automatically. An AI agent never deploys and never runs remote database operations.
 - Recovery: D1 Time Travel first, then an encrypted, operator-held `Recovery Set`. Data that has been through `Data Disposition` is never brought back from a backup; the `Disposition Record` is used for that check before service resumes (ADR-0011, ADR-0030).

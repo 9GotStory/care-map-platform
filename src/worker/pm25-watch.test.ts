@@ -12,6 +12,7 @@ import { seedAccount } from './test/accounts';
 import { exampleModule } from './test/example-module';
 import { MODULES } from './modules';
 import { asDeclaredEarlier, recordedStatuses, withStatuses } from './test/modules';
+import { holdSubdistricts } from './test/registry';
 
 /**
  * Watching the air with the mock provider (#41; Spec #3), through the Worker HTTP
@@ -120,15 +121,6 @@ beforeAll(async () => {
     roles: [{ role: 'system_administrator' }],
     permissionSets: ['audit_viewer'],
   });
-  await env.DB.batch(
-    SUBDISTRICTS.flatMap(({ code, name }) => [
-      env.DB.prepare('INSERT INTO registry_subdistrict (code) VALUES (?)').bind(code),
-      env.DB.prepare(
-        `INSERT INTO registry_subdistrict_version (code, version, name, effective_from, recorded_at, recorded_by)
-         VALUES (?, 1, ?, '2026-12-10T00:00:00.000Z', '2026-12-10T00:00:00.000Z', 'test')`,
-      ).bind(code, name),
-    ]),
-  );
 });
 
 const forgetReadings = () =>
@@ -144,29 +136,6 @@ beforeEach(async () => {
 });
 
 describe('The watch view', () => {
-  it('gives each subdistrict its latest readings, each with its source, nature, averaging period and time', async () => {
-    const careMap = at('2026-12-15T07:02:00.000Z');
-    await careMap.tick();
-    const response = await careMap.watch();
-    expect(response.status).toBe(200);
-    const stated = {
-      state: 'current',
-      dataTime: '2026-12-15T07:00:00.000Z',
-      source: { id: 'mock', name: 'ข้อมูลจำลอง (ไม่ใช่ข้อมูลจริง)' },
-      nature: 'satellite_derived',
-      value: expect.any(Number) as number,
-    };
-    expect(await response.json()).toMatchObject({
-      subdistricts: SUBDISTRICTS.map((subdistrict) => ({
-        ...subdistrict,
-        readings: [
-          { averagingPeriod: '1h', ...stated },
-          { averagingPeriod: '24h', ...stated },
-        ],
-      })),
-    });
-  });
-
   it('keeps a reading Current at exactly twice the update interval, and shows it Stale with its time past that', async () => {
     await at('2026-12-16T07:02:00.000Z').tick();
 
@@ -565,5 +534,34 @@ describe('A scheduler tick on a configuration that is wrong', () => {
       ],
     ]);
     errorLog.mockRestore();
+  });
+});
+
+// Last, because master data is append-only: once it holds subdistricts of 9901, a deployment of
+// any other synthetic district is misconfigured (ADR-0043).
+describe('The watch view of subdistricts the registry names', () => {
+  beforeAll(() => holdSubdistricts(env.DB, SUBDISTRICTS));
+
+  it('gives each subdistrict its latest readings, each with its source, nature, averaging period and time', async () => {
+    const careMap = at('2026-12-15T07:02:00.000Z');
+    await careMap.tick();
+    const response = await careMap.watch();
+    expect(response.status).toBe(200);
+    const stated = {
+      state: 'current',
+      dataTime: '2026-12-15T07:00:00.000Z',
+      source: { id: 'mock', name: 'ข้อมูลจำลอง (ไม่ใช่ข้อมูลจริง)' },
+      nature: 'satellite_derived',
+      value: expect.any(Number) as number,
+    };
+    expect(await response.json()).toMatchObject({
+      subdistricts: SUBDISTRICTS.map((subdistrict) => ({
+        ...subdistrict,
+        readings: [
+          { averagingPeriod: '1h', ...stated },
+          { averagingPeriod: '24h', ...stated },
+        ],
+      })),
+    });
   });
 });

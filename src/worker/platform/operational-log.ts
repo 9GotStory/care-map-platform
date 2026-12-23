@@ -14,3 +14,16 @@ export function writeOperationalLog(entry: OperationalLogEntry): void {
   // An object, not a string, so Workers Logs indexes each field.
   console.error(entry);
 }
+
+/**
+ * Notes why a deployment is refused as misconfigured (ADR-0039): the mistake is seen here, and
+ * never in the browser (ADR-0029).
+ */
+export function writeConfigurationProblem(problem: string, correlationId: string): void {
+  writeOperationalLog({
+    level: 'error',
+    code: 'CONFIGURATION_ERROR',
+    message: problem,
+    correlationId,
+  });
+}
