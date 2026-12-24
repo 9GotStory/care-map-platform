@@ -14,12 +14,14 @@ import { tablePrefixOf } from './modules';
 /** What the Module notes as it closes an event; null, which its table refuses, makes that fail. */
 const closingSchema = z.object({ note: z.string().nullable() });
 
+const closingTableOf = (moduleId: string) => `${tablePrefixOf(moduleId)}closing`;
+
 /**
  * A test-only Module with events of its own (OI-40; #115), as Flood has: it gives bounded
  * grants for them, and reads the registry within one of them. Synthetic Data only (ADR-0018).
  */
 export function grantingModule(moduleId: string): BackendModuleManifest {
-  const table = `${tablePrefixOf(moduleId)}closing`;
+  const table = closingTableOf(moduleId);
   const permissions: ModulePermissions = {
     namespace: moduleId,
     actions: ['grant.give', 'person.assist', 'person.mark', 'person.export'],
@@ -104,7 +106,5 @@ export function grantingModule(moduleId: string): BackendModuleManifest {
 /** Creates the Module's table, as its own migration would. */
 export const createClosingTable = (db: D1Database, moduleId: string) =>
   db
-    .prepare(
-      `CREATE TABLE ${tablePrefixOf(moduleId)}closing (event TEXT NOT NULL, note TEXT NOT NULL)`,
-    )
+    .prepare(`CREATE TABLE ${closingTableOf(moduleId)} (event TEXT NOT NULL, note TEXT NOT NULL)`)
     .run();

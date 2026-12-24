@@ -2,8 +2,8 @@ import { z } from 'zod';
 import { reasonSchema } from './access';
 
 /**
- * A Module ID: permanent, and a segment of its Module's address, `/api/modules/<moduleId>`
- * (ADR-0015). A Module's own is declared through this schema; any other string is not one.
+ * A Module ID: permanent (ADR-0015), and a segment of its Module's address,
+ * `/api/modules/<moduleId>`. A Module declares its own through this schema.
  */
 export const moduleIdSchema = z
   .string()

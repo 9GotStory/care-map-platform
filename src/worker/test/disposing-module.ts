@@ -9,6 +9,8 @@ import { commitChange } from '../platform/transactions';
 import { exampleModule } from './example-module';
 import { tablePrefixOf } from './modules';
 
+const noteTableOf = (moduleId: string) => `${tablePrefixOf(moduleId)}note`;
+
 /**
  * A test-only Module that keeps notes about Persons in a table of its own (OI-40; #25), and
  * disposes of them when the Lifecycle Coordinator tells it to. Synthetic Data only (ADR-0018).
@@ -25,7 +27,7 @@ export function disposingModule(
     tells?: boolean;
   } = {},
 ): BackendModuleManifest {
-  const table = `${tablePrefixOf(moduleId)}note`;
+  const table = noteTableOf(moduleId);
   const permissions: ModulePermissions = {
     namespace: moduleId,
     actions: ['note'],
@@ -82,7 +84,5 @@ export function disposingModule(
 /** Creates the Module's table, as its own migration would. */
 export const createNoteTable = (db: D1Database, moduleId: string) =>
   db
-    .prepare(
-      `CREATE TABLE ${tablePrefixOf(moduleId)}note (person_id TEXT NOT NULL, text TEXT NOT NULL)`,
-    )
+    .prepare(`CREATE TABLE ${noteTableOf(moduleId)} (person_id TEXT NOT NULL, text TEXT NOT NULL)`)
     .run();

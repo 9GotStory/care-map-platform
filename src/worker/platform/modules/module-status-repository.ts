@@ -10,6 +10,7 @@ import type { ModuleStatusSource } from './module-status';
 
 /** The Module status history in D1: Platform Layer tables only (ADR-0014). */
 
+/** Its rows are written only for a registered Module, so their IDs are taken as Module IDs. */
 export const d1ModuleStatusSource: ModuleStatusSource = {
   async read(db) {
     const { results } = await db

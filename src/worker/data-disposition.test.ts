@@ -8,7 +8,7 @@ import type { BackendModuleManifest } from './platform/modules/manifest';
 import { createScheduledHandler } from './scheduled';
 import { seedAccount } from './test/accounts';
 import { createNoteTable, disposingModule } from './test/disposing-module';
-import { activateModule, declaringVersion, reviewsCitedFor, tablePrefixOf } from './test/modules';
+import { activateModule, declaringVersion, reviewsCitedFor } from './test/modules';
 import { overtakenBy } from './test/overtaken';
 import { mentionEverywhere, mergeAway, recordedIdOf, registeringAnyway } from './test/registry';
 import { endHold, placeHold } from './test/retention-holds';
@@ -253,8 +253,8 @@ const note = ({ moduleId }: BackendModuleManifest, handle: string, bindings?: En
     bindings,
   );
 
-const notesAbout = async ({ moduleId }: BackendModuleManifest, who: string) =>
-  env.DB.prepare(`SELECT COUNT(*) AS notes FROM ${tablePrefixOf(moduleId)}note WHERE person_id = ?`)
+const notesAbout = async ({ ownedTables }: BackendModuleManifest, who: string) =>
+  env.DB.prepare(`SELECT COUNT(*) AS notes FROM ${ownedTables.tables[0]} WHERE person_id = ?`)
     .bind(await personIdOf(who))
     .first<number>('notes');
 

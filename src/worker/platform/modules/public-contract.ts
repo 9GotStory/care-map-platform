@@ -1,3 +1,4 @@
+import type { ModuleId } from '@shared/schemas/modules';
 import type { DataQualityItemType } from '@shared/schemas/data-quality';
 import { createMiddleware } from 'hono/factory';
 import type { AuditLog } from '../audit/audit-log';
@@ -55,7 +56,7 @@ export interface PublicContractOffer {
 /** A Public Contract, with the Module that offers it. */
 interface OfferedContract {
   offer: PublicContractOffer;
-  offeredBy: string;
+  offeredBy: ModuleId;
 }
 
 /** The Public Contracts one Module may use in this request. */
@@ -82,7 +83,7 @@ export class PublicContracts {
 
 /** What a request brings for a command: all but the outbox, which is the offering Module's own. */
 export type CallerWriting = Omit<ContractWriting, 'outbox'> & {
-  outboxOf(moduleId: string): Outbox;
+  outboxOf(moduleId: ModuleId): Outbox;
 };
 
 /** What a request brings to the contracts; who is calling comes from the Module's manifest. */
@@ -131,7 +132,7 @@ export function contractsFor(
 export function provideContracts(
   manifest: BackendModuleManifest,
   manifests: readonly BackendModuleManifest[],
-  outboxOf: (db: D1Database, moduleId: string) => Outbox,
+  outboxOf: (db: D1Database, moduleId: ModuleId) => Outbox,
 ) {
   const contracts = contractsFor(manifest, manifests);
   return createMiddleware<AppEnv>(async (c, next) => {

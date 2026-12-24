@@ -337,7 +337,7 @@ export function createApp(overrides: AppDependencies = {}) {
 
   const declaredEvents = new DeclaredEvents(dependencies.modules);
   /** One Module's outbox for one request: it takes the events that Module declared, and no other's. */
-  const outboxOf = (db: D1Database, raisedBy: string) =>
+  const outboxOf = (db: D1Database, raisedBy: ModuleId) =>
     new Outbox({ db, now: dependencies.now, newId: dependencies.newId, declaredEvents, raisedBy });
   for (const manifest of dependencies.modules) {
     if (!manifest.routes) continue;

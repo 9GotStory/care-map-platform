@@ -20,13 +20,15 @@ const foundSchema = z.object({ person: registerInEmergencySchema, event: z.strin
 const endSchema = z.object({ event: z.string(), reason: z.string(), note });
 const requestSchema = z.object({ group: z.enum(VULNERABILITY_GROUPS), note });
 
+const foundTableOf = (moduleId: string) => `${tablePrefixOf(moduleId)}found`;
+
 /**
  * A test-only Module that calls the commands of the registry's Public Contract (OI-40; #114),
  * as Flood will for a Person found during an event: each with a change of its own, which
  * commits with the registry's or not at all.
  */
 export function commandingModule(moduleId: string): BackendModuleManifest {
-  const table = `${tablePrefixOf(moduleId)}found`;
+  const table = foundTableOf(moduleId);
   const permissions: ModulePermissions = {
     namespace: moduleId,
     actions: ['command'],
@@ -135,7 +137,5 @@ export function commandingModule(moduleId: string): BackendModuleManifest {
 /** Creates the Module's table, as its own migration would. */
 export const createFoundTable = (db: D1Database, moduleId: string) =>
   db
-    .prepare(
-      `CREATE TABLE ${tablePrefixOf(moduleId)}found (person_id TEXT NOT NULL, note TEXT NOT NULL)`,
-    )
+    .prepare(`CREATE TABLE ${foundTableOf(moduleId)} (person_id TEXT NOT NULL, note TEXT NOT NULL)`)
     .run();

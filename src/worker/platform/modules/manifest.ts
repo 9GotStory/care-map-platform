@@ -82,6 +82,7 @@ export function validateManifests(manifests: readonly BackendModuleManifest[]): 
   const seen = new Map<ModuleId, BackendModuleManifest>();
   for (const manifest of manifests) {
     const { moduleId } = manifest;
+    // One declared through the schema passed it as its file loaded; this refuses one cast to the type.
     const format = moduleIdSchema.safeParse(moduleId);
     if (!format.success) throw new ManifestError(format.error.issues[0]?.message);
     if (seen.has(moduleId)) throw new ManifestError(`Module ID ${moduleId} is registered twice`);

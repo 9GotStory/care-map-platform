@@ -10,6 +10,8 @@ import { registryContractOf } from '../modules/registry/public-contract';
 import { exampleModule } from './example-module';
 import { tablePrefixOf } from './modules';
 
+const enrollmentTableOf = (moduleId: string) => `${tablePrefixOf(moduleId)}enrollment`;
+
 /**
  * A test-only Module that enrolls Persons in a table of its own (OI-40; #21), as a Feature
  * Module does, and ends their enrollment when the Lifecycle Coordinator tells it to, or when
@@ -30,7 +32,7 @@ export function enrollingModule(
     handles?: boolean;
   } = {},
 ): BackendModuleManifest {
-  const table = `${tablePrefixOf(moduleId)}enrollment`;
+  const table = enrollmentTableOf(moduleId);
   const permissions: ModulePermissions = {
     namespace: moduleId,
     actions: ['enroll'],
@@ -112,6 +114,6 @@ export function enrollingModule(
 export const createEnrollmentTable = (db: D1Database, moduleId: string) =>
   db
     .prepare(
-      `CREATE TABLE ${tablePrefixOf(moduleId)}enrollment (person_id TEXT NOT NULL, ended INTEGER NOT NULL, enrolled_at TEXT NOT NULL)`,
+      `CREATE TABLE ${enrollmentTableOf(moduleId)} (person_id TEXT NOT NULL, ended INTEGER NOT NULL, enrolled_at TEXT NOT NULL)`,
     )
     .run();
