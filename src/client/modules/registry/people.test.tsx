@@ -781,6 +781,7 @@ describe('a Dwelling location (#17)', () => {
     expect(
       within(group).getByRole('button', { name: 'ใช้ตำแหน่งจากเครื่องนี้' }),
     ).toHaveAccessibleDescription('กดเมื่ออยู่ที่บ้านหลังนี้ ตำแหน่งส่งไปที่ Care Map เท่านั้น ไม่มีพิกัดก็บันทึกได้');
+    expect(within(group).getByText('Care Map')).toHaveAttribute('lang', 'en');
   });
 
   it('keeps the keyboard on the next control after a fix comes and after it is dropped', async () => {

@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { EnglishWords } from '@/components/shell/english-words';
 import {
   controlClass,
   linkClass,
@@ -9,12 +10,14 @@ import {
 } from '@/components/shell/form-controls';
 import { SaveButton } from '@/components/shell/save-button';
 import { SaveFailure } from '@/components/shell/save-failure';
+import { useDocumentTitle } from '@/lib/use-document-title';
 import { accessFrom, EMPTY_DRAFT } from './access-draft';
 import { AccessFields } from './access-fields';
 import { ACCOUNT_REFUSAL, correctionHint } from './labels';
 import { createAccount } from './queries';
 
 export function NewAccountPage() {
+  useDocumentTitle('เพิ่มบัญชีผู้ใช้');
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState(EMPTY_DRAFT);
@@ -54,7 +57,9 @@ export function NewAccountPage() {
       </Link>
       <h1 className="text-2xl leading-snug font-bold tracking-[-0.01em]">เพิ่มบัญชีผู้ใช้</h1>
       <p className="text-mute">
-        ใช้รหัสอ้างอิงที่ผู้ใช้เห็นในหน้า “บัญชีนี้ยังใช้ Care Map ไม่ได้” อีเมลใช้ตรวจทานเท่านั้น ไม่ใช้ผูกบัญชี
+        <EnglishWords>
+          ใช้รหัสอ้างอิงที่ผู้ใช้เห็นในหน้า “บัญชีนี้ยังใช้ Care Map ไม่ได้” อีเมลใช้ตรวจทานเท่านั้น ไม่ใช้ผูกบัญชี
+        </EnglishWords>
       </p>
       <form
         onSubmit={onSubmit}

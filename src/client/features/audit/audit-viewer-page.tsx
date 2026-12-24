@@ -1,7 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
+import { EnglishWords } from '@/components/shell/english-words';
 import { PageReadState } from '@/components/shell/page-read-state';
 import { failureCode } from '@/lib/failure-code';
+import { useDocumentTitle } from '@/lib/use-document-title';
 import { usePageRead } from '@/lib/use-page-read';
 import {
   controlClass,
@@ -77,6 +79,7 @@ function ListReadCell({ details }: { details: unknown }) {
 }
 
 export function AuditViewerPage() {
+  useDocumentTitle('บันทึกการตรวจสอบ');
   const [filters, setFilters] = useState<AuditFilters>({});
   const [page, setPage] = useState(1);
   const search = useQuery(auditSearchOptions(filters, page));
@@ -109,7 +112,7 @@ export function AuditViewerPage() {
           >
             {FIELDS.map((field) => (
               <label key={field.name} className="flex flex-col gap-1 text-sm text-mute">
-                {field.label}
+                <EnglishWords>{field.label}</EnglishWords>
                 <input name={field.name} type={field.type ?? 'text'} className={controlClass} />
               </label>
             ))}

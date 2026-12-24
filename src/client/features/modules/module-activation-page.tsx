@@ -14,6 +14,7 @@ import { RadioRows } from '@/components/shell/radio-rows';
 import { SaveButton } from '@/components/shell/save-button';
 import { SaveFailure } from '@/components/shell/save-failure';
 import type { RefusalReasons } from '@/lib/failure-code';
+import { useDocumentTitle } from '@/lib/use-document-title';
 import { usePageRead } from '@/lib/use-page-read';
 import { wiring } from '@/components/shell/field-wiring';
 import { focusField } from '@/components/shell/focus-field';
@@ -133,6 +134,7 @@ function offeredChanges(module: ModuleView): OfferedChange[] {
 
 /** Administration: each Module's activation status, changed only by the approver (ADR-0015). */
 export function ModuleActivationPage() {
+  useDocumentTitle('การเปิดใช้โมดูล');
   const modules = useQuery(modulesQueryOptions);
   const read = usePageRead(modules);
   return (

@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import { Link } from 'react-router';
 import type { OpenEvents } from '@/features/open-events/queries';
+import { useDocumentTitle } from '@/lib/use-document-title';
 import type { HomeTile } from '@/modules/manifest';
 import { DataQualityTag } from './data-quality-tag';
 import { FigurePlaceholder } from './loading-placeholder';
@@ -56,6 +57,7 @@ export function DistrictOverview({
   /** The figures Activated Modules contribute, in the order they are registered. */
   tiles: readonly HomeTile[];
 }) {
+  useDocumentTitle('ภาพรวมอำเภอ');
   const title = useId();
   const { entries, knowledge, settled, readAt } = openEvents;
   return (

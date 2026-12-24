@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { linkClass, primaryButtonClass } from '@/components/shell/form-controls';
 import { PageReadState } from '@/components/shell/page-read-state';
+import { useDocumentTitle } from '@/lib/use-document-title';
 import { usePageRead } from '@/lib/use-page-read';
 import { lastSignInText, PERMISSION_SET_LABEL, STATUS_LABEL } from './labels';
 import { accountsQueryOptions } from './queries';
@@ -9,6 +10,7 @@ import { RoleText } from './shown-role';
 
 /** Account management: staff accounts only; nothing here leads to a Person. */
 export function AccountsPage() {
+  useDocumentTitle('บัญชีผู้ใช้');
   const accounts = useQuery(accountsQueryOptions);
   const read = usePageRead(accounts);
 

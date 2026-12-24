@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { EnglishWords } from '@/components/shell/english-words';
 import { secondaryButtonClass } from '@/components/shell/form-controls';
 import { MAX_VERIFIED_ACCURACY_METERS, type DeviceFix } from '@shared/schemas/person';
 
@@ -132,7 +133,7 @@ export function DeviceLocation({
         </button>
       )}
       <p id={statusId} role="status" className="text-sm text-pretty text-mute tabular-nums">
-        {statusOf(attempt, value, without)}
+        <EnglishWords>{statusOf(attempt, value, without)}</EnglishWords>
       </p>
     </fieldset>
   );
