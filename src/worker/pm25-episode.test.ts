@@ -631,7 +631,11 @@ describe("adjusting an episode's area (#48)", () => {
     const response = await adjust(COORDINATOR, episodeId, MOVED);
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ episodeId, status: 'confirmed' });
+    expect(await response.json()).toEqual({
+      episodeId,
+      status: 'confirmed',
+      changedAt: new Date(today + 9 * 3_600_000).toISOString(),
+    });
     const now = { area: 'ต.ทดสอบลม, ต.ทดสอบดอย', subdistrictCodes: [WIND, HILL] };
     for (const reader of [COORDINATOR, DHO, UNIT]) {
       expect(await pageOf(careMap, reader, episodeId)).toMatchObject({

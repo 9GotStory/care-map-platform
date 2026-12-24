@@ -51,6 +51,13 @@ const MOVED = {
   adjustment: { ...STANDING.adjustment, version: 3 },
 };
 
+/** The answer to an adjustment that was saved. */
+const ADJUSTED = {
+  episodeId: 'ep-1',
+  status: 'confirmed',
+  changedAt: '2026-12-16T03:12:00.000Z',
+};
+
 afterEach(() => vi.restoreAllMocks());
 
 const opener = () => screen.findByRole('button', { name: 'ปรับพื้นที่…' });
@@ -136,7 +143,7 @@ describe('adjusting it', () => {
   it('sends the whole new area with its reason, then reads everything it changes again', async () => {
     const state = adjustable(() => {
       state.standing = MOVED;
-      return Response.json({ episodeId: 'ep-1', status: 'confirmed' });
+      return Response.json(ADJUSTED);
     });
     renderEpisode();
 
@@ -144,7 +151,8 @@ describe('adjusting it', () => {
     expect(within(panel).getByRole('checkbox', { name: 'ต.สมมติหนึ่ง' })).toBeChecked();
     expect(within(panel).getByRole('checkbox', { name: 'ต.สมมติสอง' })).toBeChecked();
     expect(within(panel).getByRole('checkbox', { name: 'ต.สมมติสาม' })).not.toBeChecked();
-    expect(panel).not.toHaveTextContent('บันทึกการติดตามที่ทำไว้ยังอยู่ครบ');
+    // Nothing is said of a change until there is one.
+    expect(within(panel).getByRole('button', { name: 'บันทึก' })).not.toHaveAccessibleDescription();
     await tick(panel, 'ต.สมมติสาม');
     expect(panel).toHaveTextContent('เพิ่ม ต.สมมติสาม');
     await tick(panel, 'ต.สมมติสอง');
@@ -156,7 +164,9 @@ describe('adjusting it', () => {
     const listed = state.listed;
     await press(panel);
 
-    expect(await screen.findByText('ปรับพื้นที่แล้ว: เพิ่ม ต.สมมติสาม · นำออก ต.สมมติสอง')).toBeVisible();
+    expect(
+      await screen.findByText(/^ปรับพื้นที่แล้ว: เพิ่ม ต\.สมมติสาม · นำออก ต\.สมมติสอง เมื่อ .*10:12\sน\.$/),
+    ).toBeVisible();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(state.sent).toEqual([
       { subdistrictCodes: ['990101', '990103'], reason: REASON, version: 2 },
@@ -205,7 +215,7 @@ describe('adjusting it', () => {
       state.standing = MOVED;
       return (body as { version: number }).version === 2
         ? refusal('AREA_CHANGED', 409)
-        : Response.json({ episodeId: 'ep-1', status: 'confirmed' });
+        : Response.json(ADJUSTED);
     });
     renderEpisode();
 
@@ -221,7 +231,7 @@ describe('adjusting it', () => {
     );
     await press(panel);
 
-    expect(await screen.findByText('ปรับพื้นที่แล้ว: เพิ่ม ต.สมมติสอง')).toBeVisible();
+    expect(await screen.findByText(/^ปรับพื้นที่แล้ว: เพิ่ม ต\.สมมติสอง เมื่อ/)).toBeVisible();
     expect(state.sent).toEqual([
       { ...ALL, version: 2 },
       { ...ALL, version: 3 },
@@ -260,7 +270,7 @@ describe('adjusting it', () => {
     const state = adjustable(() => {
       tries += 1;
       if (tries === 1) throw new TypeError('Failed to fetch');
-      return Response.json({ episodeId: 'ep-1', status: 'confirmed' });
+      return Response.json(ADJUSTED);
     });
     renderEpisode();
 

@@ -280,13 +280,14 @@ export const episodeRoutes = (providerFor: ProviderSource, criteria: DeclaredCri
           return refuse(c, ADJUST, { ...NOTHING_CHANGED, target: episodeId });
         }
         const names = await registryContractOf(c).subdistrictNames(c.var.authorization);
+        const changedAt = new Date(c.var.now()).toISOString();
         await commitChange(c.env.DB, {
           changes: adjustmentStatements(c.env.DB, {
             episodeId,
             version,
             area: { subdistrictCodes, description: describeArea(subdistrictCodes, names) },
             reason,
-            changedAt: new Date(c.var.now()).toISOString(),
+            changedAt,
             changedBy: c.var.account.userId,
           }),
           events: [
@@ -301,7 +302,7 @@ export const episodeRoutes = (providerFor: ProviderSource, criteria: DeclaredCri
           entry: { ...ADJUST, outcome: 'granted', targetReference: episodeId },
           refusals: [CHANGED_MEANWHILE],
         });
-        return c.json({ episodeId, status: 'confirmed' as const });
+        return c.json({ episodeId, status: 'confirmed' as const, changedAt });
       },
     );
 

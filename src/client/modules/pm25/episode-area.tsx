@@ -36,7 +36,7 @@ export function EpisodeArea({ episode }: { episode: Episode }) {
         )}
       </div>
       {/* There before it has anything to say, so that what it says is read out. */}
-      <div role="status">{saved && <p className={savedClass}>{saved}</p>}</div>
+      <div role="status">{saved && <p className={`max-w-3xl ${savedClass}`}>{saved}</p>}</div>
       {adjusting && (
         <AdjustAreaPanel
           episodeId={episode.episodeId}

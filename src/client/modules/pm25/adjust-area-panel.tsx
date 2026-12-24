@@ -9,7 +9,7 @@ import { areaInForce, movedText, sameArea, type AreaInForce } from './area-in-fo
 import { useReadEpisodeAgain } from './decision-save';
 import { adjustEpisodeArea, episodeQueryOptions } from './episode-queries';
 import { SAVE_AGAIN } from './follow-up-labels';
-import { ADJUST_REFUSAL } from './pm25-labels';
+import { ADJUST_REFUSAL, savedText } from './pm25-labels';
 import { Pm25Sheet } from './pm25-sheet';
 import { SubdistrictChoices } from './subdistrict-choices';
 import { useFirstProblem } from './use-first-problem';
@@ -46,9 +46,9 @@ export function AdjustAreaPanel({
     networkMode: 'always',
     mutationFn: ({ adjustment }: { adjustment: AdjustEpisodeArea; moved: string }) =>
       adjustEpisodeArea(episodeId, adjustment),
-    onSuccess: async (_answer, sent) => {
+    onSuccess: async ({ changedAt }, sent) => {
       await readAgain();
-      onSaved(`ปรับพื้นที่แล้ว: ${sent.moved}`);
+      onSaved(savedText(`ปรับพื้นที่แล้ว: ${sent.moved}`, changedAt, Date.now()));
     },
     onError: async (failure, { adjustment }) => {
       const code = failureCode(failure);
@@ -136,7 +136,7 @@ export function AdjustAreaPanel({
         />
       )}
       <p id={`${id}-moved`} className="text-sm text-pretty break-words">
-        <span className="block font-semibold">{moved || 'ยังไม่ได้เปลี่ยนพื้นที่'}</span>{' '}
+        {moved && <span className="block font-semibold">{moved}</span>}{' '}
         {narrower && <span className="text-mute">บันทึกการติดตามที่ทำไว้ยังอยู่ครบ</span>}
       </p>
     </Pm25Sheet>
