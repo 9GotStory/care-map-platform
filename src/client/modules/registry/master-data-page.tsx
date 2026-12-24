@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { PageReadState } from '@/components/shell/page-read-state';
+import { pageTitleClass } from '@/components/shell/page-style';
 import { SaveButton } from '@/components/shell/save-button';
 import { SaveFailure } from '@/components/shell/save-failure';
 import { useDocumentTitle } from '@/lib/use-document-title';
@@ -71,7 +72,7 @@ export function MasterDataPage() {
 
   return (
     <section className="space-y-6">
-      <h1 className="text-2xl leading-snug font-bold tracking-[-0.01em]">ข้อมูลหลัก</h1>
+      <h1 className={pageTitleClass}>ข้อมูลหลัก</h1>
 
       <PageReadState
         read={read}

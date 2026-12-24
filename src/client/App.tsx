@@ -12,6 +12,7 @@ import { EventHome } from '@/components/shell/event-home';
 import { LoadingPlaceholder } from '@/components/shell/loading-placeholder';
 import { NotFoundPage } from '@/components/shell/not-found-page';
 import { OpenEventAnnouncer, OpenEventStrip } from '@/components/shell/open-event-strip';
+import { pageTitleClass } from '@/components/shell/page-style';
 import { SyntheticDataLabel } from '@/components/shell/synthetic-data-label';
 import { AccountPage } from '@/features/accounts/account-page';
 import { AccountsPage } from '@/features/accounts/accounts-page';
@@ -295,7 +296,7 @@ function Notice({ title, children, role }: { title: string; children: ReactNode;
   useDocumentTitle(title);
   return (
     <section role={role} className="max-w-xl rounded-xl border border-line bg-card p-6">
-      <h1 className="mb-2 text-2xl leading-snug font-bold tracking-[-0.01em]">
+      <h1 className={`mb-2 ${pageTitleClass}`}>
         <EnglishWords>{title}</EnglishWords>
       </h1>
       <div className="text-ink">{children}</div>

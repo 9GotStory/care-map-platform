@@ -10,6 +10,7 @@ import {
 } from '@shared/schemas/modules';
 import { DataQualityTag, NotRecorded } from '@/components/shell/data-quality-tag';
 import { PageReadState } from '@/components/shell/page-read-state';
+import { pageTitleClass } from '@/components/shell/page-style';
 import { RadioRows } from '@/components/shell/radio-rows';
 import { SaveButton } from '@/components/shell/save-button';
 import { SaveFailure } from '@/components/shell/save-failure';
@@ -139,7 +140,7 @@ export function ModuleActivationPage() {
   const read = usePageRead(modules);
   return (
     <section className="max-w-3xl space-y-6">
-      <h1 className="text-2xl leading-snug font-bold tracking-[-0.01em]">การเปิดใช้โมดูล</h1>
+      <h1 className={pageTitleClass}>การเปิดใช้โมดูล</h1>
       <PageReadState
         read={read}
         title="โหลดรายการโมดูลไม่สำเร็จ"

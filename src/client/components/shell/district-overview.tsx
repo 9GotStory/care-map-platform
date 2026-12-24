@@ -6,6 +6,7 @@ import type { HomeTile } from '@/modules/manifest';
 import { DataQualityTag } from './data-quality-tag';
 import { FigurePlaceholder } from './loading-placeholder';
 import { OpenEventKnowledgeNote, OpenEventLine } from './open-event-strip';
+import { pageTitleClass } from './page-style';
 
 const figureFormat = new Intl.NumberFormat('th-TH');
 
@@ -62,7 +63,7 @@ export function DistrictOverview({
   const { entries, knowledge, settled, readAt } = openEvents;
   return (
     <section aria-labelledby={title} className="space-y-6">
-      <h1 id={title} className="text-xl leading-snug font-bold tracking-[-0.01em] sm:text-2xl">
+      <h1 id={title} className={pageTitleClass}>
         ภาพรวมอำเภอ
       </h1>
       <div className="space-y-2">

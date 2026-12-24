@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { EnglishWords } from '@/components/shell/english-words';
 import { PageReadState } from '@/components/shell/page-read-state';
+import { pageTitleClass } from '@/components/shell/page-style';
 import { failureCode } from '@/lib/failure-code';
 import { useDocumentTitle } from '@/lib/use-document-title';
 import { usePageRead } from '@/lib/use-page-read';
@@ -98,7 +99,7 @@ export function AuditViewerPage() {
 
   return (
     <section className="space-y-6">
-      <h1 className="text-2xl leading-snug font-bold tracking-[-0.01em]">บันทึกการตรวจสอบ</h1>
+      <h1 className={pageTitleClass}>บันทึกการตรวจสอบ</h1>
 
       {failure === 'FORBIDDEN' ? (
         <p className="max-w-xl rounded-xl border border-line bg-card p-6">
