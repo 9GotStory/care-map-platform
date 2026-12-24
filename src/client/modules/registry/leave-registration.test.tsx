@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { notifyManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { BrowserRouter } from 'react-router';
@@ -112,6 +112,7 @@ beforeEach(() => {
   window.history.pushState(null, '', '/people/new');
 });
 afterEach(() => {
+  notifyManager.setScheduler((told) => setTimeout(told, 0));
   vi.restoreAllMocks();
 });
 
@@ -306,25 +307,22 @@ describe('leaving the registration form with something typed (#108)', () => {
   });
 
   it('never says that nothing was saved when the save is answered while it asks', async () => {
-    let saved: (answer: Response) => void = () => undefined;
-    serve([], () => new Promise((resolve) => (saved = resolve)));
+    let answer: (response: Response) => void = () => undefined;
+    serve([], () => new Promise((resolve) => (answer = resolve)));
     const user = userEvent.setup();
     renderApp();
     await fillAndSave(user);
     await user.click(screen.getByRole('link', CANCEL));
-    await screen.findByRole('dialog', ASKED);
-    const said: string[] = [];
-    const watching = new MutationObserver(() => {
-      said.push(screen.queryByRole('dialog')?.textContent ?? '');
-    });
-    watching.observe(document.body, { childList: true, characterData: true, subtree: true });
+    const asked = await screen.findByRole('dialog', ASKED);
 
-    saved(Response.json({ handle: 'handle-new' }, { status: 201 }));
+    // The form hears of the answer before the next page is drawn, as on a slow phone.
+    notifyManager.setScheduler(queueMicrotask);
+    answer(Response.json({ handle: 'handle-new' }, { status: 201 }));
 
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    watching.disconnect();
-    expect(window.location.pathname).toBe('/person');
-    expect(said.join()).not.toContain('ยังไม่ได้บันทึก');
+    await waitFor(() => expect(asked).not.toBeInTheDocument());
+    // Taken off the page, it still holds the last it said.
+    expect(asked).toHaveTextContent('กำลังบันทึกอยู่');
+    await waitFor(() => expect(window.location.pathname).toBe('/person'));
   });
 
   const refused = () =>
