@@ -1,9 +1,9 @@
 -- Owner: Vulnerable Person Registry (ADR-0006, ADR-0014; #110). A Person Name in three
 -- parts (GLOSSARY), and where it stands in Thai dictionary order. Synthetic Data only (ADR-0018).
 --
--- Expand only (ADR-0028): full_name is still written, composed from the parts, for whoever
--- reads it. A name recorded before this migration has none of these: nothing splits it, and a
--- person records its parts through Correct Identity.
+-- Expand only (ADR-0014): full_name is still written, composed from the parts, for whoever
+-- reads it. A name recorded before this migration has none of these, and nothing splits it:
+-- its parts are for a person to record, once Correct Identity is built (#18).
 
 -- Always present where a name was recorded in parts.
 ALTER TABLE registry_person_identity_version ADD COLUMN given_name TEXT

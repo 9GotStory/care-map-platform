@@ -528,6 +528,25 @@ describe('the person page (#12)', () => {
     expect(identity).toHaveTextContent('คำนำหน้า: นาง ชื่อ: สมศรี นามสกุล: ไม่ได้ระบุ');
   });
 
+  it('shows all three parts of a name that has them', async () => {
+    const parted = {
+      ...PERSON,
+      fullName: 'นาง สมศรี ทดสอบ',
+      nameParts: { nameTitle: 'nang', givenName: 'สมศรี', familyName: 'ทดสอบ' },
+    };
+    serve(UNIT_STAFF_ME, (call) =>
+      call.path === '/api/modules/registry/people/handle-one'
+        ? Response.json({ person: parted })
+        : undefined,
+    );
+    renderAt('/person#handle-one');
+
+    expect(await screen.findByRole('heading', { name: 'นาง สมศรี ทดสอบ' })).toBeVisible();
+    expect(screen.getByRole('region', { name: 'ตัวตน' })).toHaveTextContent(
+      'คำนำหน้า: นาง ชื่อ: สมศรี นามสกุล: ทดสอบ',
+    );
+  });
+
   it('shows a name recorded before it had parts as it was recorded', async () => {
     serve(UNIT_STAFF_ME, (call) =>
       call.path === '/api/modules/registry/people/handle-one'

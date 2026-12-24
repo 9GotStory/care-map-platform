@@ -293,6 +293,9 @@ describe('registering begins with a search (#1 story 71)', () => {
     ['ด.ช.สมชาย ทดสอบ', ['เด็กชาย', 'สมชาย', 'ทดสอบ']],
     // Nothing follows the title, so it may be the name.
     ['นาง', ['ไม่ระบุ', 'นาง', '']],
+    ['นางสาว', ['ไม่ระบุ', 'นางสาว', '']],
+    // No name begins with a vowel sign, so the title is the shorter one.
+    ['นางสาวิตรี ทดสอบ', ['นาง', 'สาวิตรี', 'ทดสอบ']],
   ])('puts “%s”, looked for, into the parts of the name to check (#110)', async (typed, parts) => {
     serve(UNIT_STAFF);
     const user = userEvent.setup();

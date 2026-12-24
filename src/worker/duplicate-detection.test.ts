@@ -385,6 +385,8 @@ describe('how similar two Thai names must be (Spec #1, Duplicate Detection)', ()
       ['one letter in a name of three', 'นางแดง คงทดสอบ', 'นางแตง คงทดสอบ', false],
       ['another family name', 'นางสมพร คงทดสอบ', 'นางสมพร ใจสมมุติ', false],
       ['a family name not recorded', 'นางสมพร คงทดสอบ', 'นางสมพร', true],
+      ['a title with no name after it', 'นางสาว สมพร คงทดสอบ', 'นางสาว', true],
+      ['a given name that goes on from a title', 'นางสาวิตรี คงทดสอบ', 'สาวิตรี คงทดสอบ', true],
     ].map((row, index) => [...row, 1890 + index] as [string, string, string, boolean, number]),
   )('compares %s', async (_what, one, other, similar, year) => {
     expect(await meets(minimum(one, { year }), minimum(other, { year }))).toBe(similar);

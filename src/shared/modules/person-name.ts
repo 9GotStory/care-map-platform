@@ -30,6 +30,9 @@ const TITLE_TYPED: readonly (readonly [NameTitle, RegExp])[] = [
   ['dekying', /^(?:เด็กหญิง|ด\.?\s?ญ(?:\.|\s))\s*/],
 ];
 
+/** A vowel sign or mark, which no name begins with: what came before it was no title (นางสาวิตรี). */
+const GOES_ON = /^[\u0e30-\u0e3a\u0e47-\u0e4e]/;
+
 /**
  * The Name Title a name typed in one piece seems to begin with, and what follows it. A guess: a
  * given name may begin as a title does (นางนวล). It is never used to record a name unseen.
@@ -38,7 +41,9 @@ export function titleTyped(typed: string): { nameTitle?: NameTitle; untitled: st
   const name = typed.trim();
   for (const [nameTitle, written] of TITLE_TYPED) {
     const untitled = name.replace(written, '');
-    if (untitled !== name && untitled !== '') return { nameTitle, untitled };
+    if (untitled === name || GOES_ON.test(untitled)) continue;
+    // With nothing after it, it may be the name, and is no shorter title either.
+    return untitled === '' ? { untitled: name } : { nameTitle, untitled };
   }
   return { untitled: name };
 }
