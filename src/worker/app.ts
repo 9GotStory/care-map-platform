@@ -19,6 +19,7 @@ import {
   type AuditSink,
 } from './platform/audit/audit-log';
 import { auditSearchSchema, PAGE_SIZE } from '@shared/schemas/audit-search';
+import type { ModuleId } from '@shared/schemas/modules';
 import { searchAuditLog } from './platform/audit/audit-search';
 import {
   accessAuthenticationAdapter,
@@ -263,7 +264,7 @@ export function createApp(overrides: AppDependencies = {}) {
   });
 
   /** Only an Activated Module contributes to the shell; an unknown status counts as not. */
-  async function activatedModuleIds(db: D1Database): Promise<string[]> {
+  async function activatedModuleIds(db: D1Database): Promise<ModuleId[]> {
     const standings = await currentStandings(dependencies.moduleStatuses, db, dependencies.modules);
     return [...standings].filter(([, standing]) => standing === 'activated').map(([id]) => id);
   }
@@ -336,7 +337,7 @@ export function createApp(overrides: AppDependencies = {}) {
 
   const declaredEvents = new DeclaredEvents(dependencies.modules);
   /** One Module's outbox for one request: it takes the events that Module declared, and no other's. */
-  const outboxOf = (db: D1Database, raisedBy: string) =>
+  const outboxOf = (db: D1Database, raisedBy: ModuleId) =>
     new Outbox({ db, now: dependencies.now, newId: dependencies.newId, declaredEvents, raisedBy });
   for (const manifest of dependencies.modules) {
     if (!manifest.routes) continue;

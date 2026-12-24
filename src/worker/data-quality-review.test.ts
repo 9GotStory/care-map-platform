@@ -1,3 +1,4 @@
+import { moduleIdSchema } from '@shared/schemas/modules';
 import { env } from 'cloudflare:workers';
 import { createExecutionContext, createScheduledController } from 'cloudflare:test';
 import { Hono } from 'hono';
@@ -580,9 +581,9 @@ async function correct(
 /** A test-only Module that notes every item it hears was decided (OI-40). */
 const listener: BackendModuleManifest = {
   ...exampleModule,
-  moduleId: 'decision_listener',
+  moduleId: moduleIdSchema.parse('decision-listener'),
   ownedTables: { prefix: 'decision_listener_', tables: ['decision_listener_heard'] },
-  permissions: { namespace: 'decision_listener', actions: [] },
+  permissions: { namespace: 'decision-listener', actions: [] },
   routes: new Hono<AppEnv>().get('/heard', async (c) => {
     const { results } = await c.env.DB.prepare('SELECT heard FROM decision_listener_heard').all<{
       heard: string;
@@ -611,7 +612,7 @@ const withListener: AppDependencies = {
     [...MODULES, listener],
     [
       ['registry', 'activated'],
-      ['decision_listener', 'activated'],
+      ['decision-listener', 'activated'],
     ],
   ),
 };
@@ -631,7 +632,7 @@ async function heardEvents() {
   }
   return (
     await bodyOf<{ heard: string[] }>(
-      read(`${BASE}/api/modules/decision_listener/heard`, DHO, withListener),
+      read(`${BASE}/api/modules/decision-listener/heard`, DHO, withListener),
     )
   ).heard;
 }
@@ -1052,7 +1053,7 @@ const REPORT = { moduleId: 'reporter', action: 'report' };
 
 const reporter: BackendModuleManifest = {
   ...exampleModule,
-  moduleId: 'reporter',
+  moduleId: moduleIdSchema.parse('reporter'),
   ownedTables: { prefix: 'reporter_', tables: [] },
   permissions: REPORTER_PERMISSIONS,
   dataQualityItemTypes: [{ itemType: 'reading_conflict', version: 3 }],

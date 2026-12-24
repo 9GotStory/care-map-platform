@@ -69,7 +69,10 @@ const requireApprover = (action: AuditedAction) =>
 
 /** The audited platform operation that changes a Module Activation Status (ADR-0015). */
 export function moduleActivationRoutes(modules: readonly BackendModuleManifest[]) {
-  const registered = new Map(modules.map((manifest) => [manifest.moduleId, manifest]));
+  /** By the ID an address names, which is any string until a registered Module has it. */
+  const registered = new Map<string, BackendModuleManifest>(
+    modules.map((manifest) => [manifest.moduleId, manifest]),
+  );
 
   /** Only a registered Module's ID is ever recorded as the target. */
   const registeredId = (moduleId: string | undefined) =>
@@ -115,9 +118,8 @@ export function moduleActivationRoutes(modules: readonly BackendModuleManifest[]
       ),
       zValidator('json', moduleStatusChangeSchema),
       async (c) => {
-        const moduleId = c.req.param('moduleId');
         const change = c.req.valid('json');
-        const manifest = registered.get(moduleId);
+        const manifest = registered.get(c.req.param('moduleId'));
         if (!manifest) {
           return refuse(c, ACTION.changeStatus, {
             code: 'MODULE_NOT_FOUND',
@@ -125,6 +127,7 @@ export function moduleActivationRoutes(modules: readonly BackendModuleManifest[]
             status: 404,
           });
         }
+        const { moduleId } = manifest;
         const declared = manifest.processingDeclaration.version;
         if (change.processingDeclarationVersion !== declared) {
           return refuse(c, ACTION.changeStatus, {

@@ -2,6 +2,7 @@ import { env } from 'cloudflare:workers';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createExecutionContext, createScheduledController } from 'cloudflare:test';
 import { Hono } from 'hono';
+import { moduleIdSchema } from '@shared/schemas/modules';
 import { createApp, type AppDependencies, type AppEnv } from './app';
 import { MODULES } from './modules';
 import { registryModule } from './modules/registry/manifest';
@@ -796,9 +797,9 @@ const EVENTS = [
 /** A test-only Module that notes every #16 event it hears of (OI-40). */
 const listener: BackendModuleManifest = {
   ...exampleModule,
-  moduleId: 'cn_listener',
+  moduleId: moduleIdSchema.parse('cn-listener'),
   ownedTables: { prefix: 'cn_listener_', tables: ['cn_listener_heard'] },
-  permissions: { namespace: 'cn_listener', actions: [] },
+  permissions: { namespace: 'cn-listener', actions: [] },
   routes: new Hono<AppEnv>().get('/heard', async (c) => {
     const { results } = await c.env.DB.prepare(
       'SELECT heard FROM cn_listener_heard ORDER BY rowid',
@@ -825,7 +826,7 @@ const withListener: AppDependencies = {
     [...MODULES, listener],
     [
       ['registry', 'activated'],
-      ['cn_listener', 'activated'],
+      ['cn-listener', 'activated'],
     ],
   ),
 };
@@ -840,7 +841,7 @@ async function heard(): Promise<string[]> {
     );
   }
   const response = await createApp(withListener).request(
-    `${BASE}/api/modules/cn_listener/heard`,
+    `${BASE}/api/modules/cn-listener/heard`,
     { headers: ADMIN },
     env,
   );

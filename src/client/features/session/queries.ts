@@ -2,6 +2,7 @@ import { queryOptions } from '@tanstack/react-query';
 import type { HeldPermissionSet, RoleAssignment } from '@shared/schemas/access';
 import type { DistrictHealthOffice } from '@shared/schemas/district-health-office';
 import { loadFailureDetailsSchema } from '@shared/schemas/api-error';
+import type { ModuleId } from '@shared/schemas/modules';
 import { apiClient, apiError, parseApiError, sessionEndOf, type SessionEnd } from '@/lib/api';
 
 export type Session =
@@ -14,7 +15,7 @@ export type Session =
       syntheticDataLabel: boolean;
       districtHealthOffice: DistrictHealthOffice;
       /** The Modules whose contributions the shell may show. */
-      activatedModules: string[];
+      activatedModules: ModuleId[];
     }
   | SessionEnd;
 

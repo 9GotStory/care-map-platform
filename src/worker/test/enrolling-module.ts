@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { REGISTRATION_STATUS_CHANGED } from '@shared/modules/registry';
+import { moduleIdSchema } from '@shared/schemas/modules';
 import { requirePermission } from '../platform/authorization/require-permission';
 import type { ModulePermissions } from '../platform/authorization/authorization';
 import { errorBody, type AppEnv } from '../platform/http/app-env';
@@ -7,6 +8,9 @@ import type { BackendModuleManifest } from '../platform/modules/manifest';
 import type { Statement } from '../platform/outbox/handler';
 import { registryContractOf } from '../modules/registry/public-contract';
 import { exampleModule } from './example-module';
+import { tablePrefixOf } from './modules';
+
+const enrollmentTableOf = (moduleId: string) => `${tablePrefixOf(moduleId)}enrollment`;
 
 /**
  * A test-only Module that enrolls Persons in a table of its own (OI-40; #21), as a Feature
@@ -28,7 +32,7 @@ export function enrollingModule(
     handles?: boolean;
   } = {},
 ): BackendModuleManifest {
-  const table = `${moduleId}_enrollment`;
+  const table = enrollmentTableOf(moduleId);
   const permissions: ModulePermissions = {
     namespace: moduleId,
     actions: ['enroll'],
@@ -44,9 +48,9 @@ export function enrollingModule(
   });
   return {
     ...exampleModule,
-    moduleId,
+    moduleId: moduleIdSchema.parse(moduleId),
     displayName: `โมดูลตัวอย่าง ${moduleId}`,
-    ownedTables: { prefix: `${moduleId}_`, tables: [table] },
+    ownedTables: { prefix: tablePrefixOf(moduleId), tables: [table] },
     permissions,
     processingDeclaration: { ...exampleModule.processingDeclaration, requiredData: ['ชื่อสมมติ'] },
     openEvents: undefined,
@@ -110,6 +114,6 @@ export function enrollingModule(
 export const createEnrollmentTable = (db: D1Database, moduleId: string) =>
   db
     .prepare(
-      `CREATE TABLE ${moduleId}_enrollment (person_id TEXT NOT NULL, ended INTEGER NOT NULL, enrolled_at TEXT NOT NULL)`,
+      `CREATE TABLE ${enrollmentTableOf(moduleId)} (person_id TEXT NOT NULL, ended INTEGER NOT NULL, enrolled_at TEXT NOT NULL)`,
     )
     .run();

@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { createExecutionContext, createScheduledController } from 'cloudflare:test';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { moduleIdSchema } from '@shared/schemas/modules';
 import { createApp, type AppDependencies } from './app';
 import { MODULES } from './modules';
 import { registryContractFrom } from './modules/registry/public-contract';
@@ -769,9 +770,9 @@ const COMMAND_EVENTS = [
 ];
 const listener: typeof drill = {
   ...drill,
-  moduleId: 'command_listener',
+  moduleId: moduleIdSchema.parse('command-listener'),
   ownedTables: { prefix: 'command_listener_', tables: ['command_listener_heard'] },
-  permissions: { namespace: 'command_listener', actions: [] },
+  permissions: { namespace: 'command-listener', actions: [] },
   routes: undefined,
   eventSubscriptions: COMMAND_EVENTS.map((eventType) => ({
     eventType,

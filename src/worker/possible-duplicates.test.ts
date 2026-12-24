@@ -2,6 +2,7 @@ import { createExecutionContext, createScheduledController } from 'cloudflare:te
 import { env } from 'cloudflare:workers';
 import { Hono } from 'hono';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { moduleIdSchema } from '@shared/schemas/modules';
 import { createApp, type AppDependencies, type AppEnv } from './app';
 import { MODULES } from './modules';
 import { registryModule } from './modules/registry/manifest';
@@ -510,7 +511,7 @@ const IMPORT = { moduleId: 'importer', action: 'import' };
  */
 const importer: BackendModuleManifest = {
   ...exampleModule,
-  moduleId: 'importer',
+  moduleId: moduleIdSchema.parse('importer'),
   ownedTables: { prefix: 'importer_', tables: ['importer_heard'] },
   permissions: IMPORTER_PERMISSIONS,
   routes: new Hono<AppEnv>()

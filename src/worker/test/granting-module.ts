@@ -1,6 +1,7 @@
 import { zValidator } from '@hono/zod-validator';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
+import { moduleIdSchema } from '@shared/schemas/modules';
 import type { ModulePermissions, ProtectedField } from '../platform/authorization/authorization';
 import type { GrantBounds } from '../platform/authorization/bounded-grants';
 import { requirePermission } from '../platform/authorization/require-permission';
@@ -8,16 +9,19 @@ import { errorBody, type AppEnv } from '../platform/http/app-env';
 import type { BackendModuleManifest } from '../platform/modules/manifest';
 import { registryContractOf } from '../modules/registry/public-contract';
 import { exampleModule } from './example-module';
+import { tablePrefixOf } from './modules';
 
 /** What the Module notes as it closes an event; null, which its table refuses, makes that fail. */
 const closingSchema = z.object({ note: z.string().nullable() });
+
+const closingTableOf = (moduleId: string) => `${tablePrefixOf(moduleId)}closing`;
 
 /**
  * A test-only Module with events of its own (OI-40; #115), as Flood has: it gives bounded
  * grants for them, and reads the registry within one of them. Synthetic Data only (ADR-0018).
  */
 export function grantingModule(moduleId: string): BackendModuleManifest {
-  const table = `${moduleId}_closing`;
+  const table = closingTableOf(moduleId);
   const permissions: ModulePermissions = {
     namespace: moduleId,
     actions: ['grant.give', 'person.assist', 'person.mark', 'person.export'],
@@ -48,9 +52,9 @@ export function grantingModule(moduleId: string): BackendModuleManifest {
   const mayGive = requirePermission(permissions, 'grant.give', audited('grant.give'));
   return {
     ...exampleModule,
-    moduleId,
+    moduleId: moduleIdSchema.parse(moduleId),
     displayName: `โมดูลตัวอย่าง ${moduleId}`,
-    ownedTables: { prefix: `${moduleId}_`, tables: [table] },
+    ownedTables: { prefix: tablePrefixOf(moduleId), tables: [table] },
     permissions,
     openEvents: undefined,
     routes: new Hono<AppEnv>()
@@ -101,4 +105,6 @@ export function grantingModule(moduleId: string): BackendModuleManifest {
 
 /** Creates the Module's table, as its own migration would. */
 export const createClosingTable = (db: D1Database, moduleId: string) =>
-  db.prepare(`CREATE TABLE ${moduleId}_closing (event TEXT NOT NULL, note TEXT NOT NULL)`).run();
+  db
+    .prepare(`CREATE TABLE ${closingTableOf(moduleId)} (event TEXT NOT NULL, note TEXT NOT NULL)`)
+    .run();

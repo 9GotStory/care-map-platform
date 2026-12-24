@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Role } from '@shared/schemas/access';
+import type { ModuleId } from '@shared/schemas/modules';
 
 /**
  * Who a navigation entry or route is for: holders of any of these roles. With no
@@ -16,7 +17,7 @@ export interface ForRoles {
  * none of it unless the server reports the Module as Activated.
  */
 export interface FrontendModuleManifest {
-  moduleId: string;
+  moduleId: ModuleId;
   navigation: readonly ({ to: string; label: string } & ForRoles)[];
   routes: readonly ({ path: string; element: ReactNode } & ForRoles)[];
   /** The home a role starts on, when this Module provides it (information architecture §2). */
@@ -67,7 +68,7 @@ export interface PersonPageSection extends ForRoles {
 /** The manifests of the Modules the server reports as Activated; nothing of the others is shown. */
 export function activatedManifests(
   manifests: readonly FrontendModuleManifest[],
-  activatedModules: readonly string[],
+  activatedModules: readonly ModuleId[],
 ): FrontendModuleManifest[] {
   return manifests.filter((manifest) => activatedModules.includes(manifest.moduleId));
 }

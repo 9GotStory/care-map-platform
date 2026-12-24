@@ -2,6 +2,7 @@ import { env } from 'cloudflare:workers';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createExecutionContext, createScheduledController } from 'cloudflare:test';
 import { Hono } from 'hono';
+import { moduleIdSchema } from '@shared/schemas/modules';
 import { createApp, type AppDependencies, type AppEnv } from './app';
 import { MODULES } from './modules';
 import { registryModule } from './modules/registry/manifest';
@@ -549,9 +550,9 @@ const ADL_EVENTS = [
 /** A test-only Module that notes every ADL and membership event it hears of (OI-40). */
 const listener: BackendModuleManifest = {
   ...exampleModule,
-  moduleId: 'adl_listener',
+  moduleId: moduleIdSchema.parse('adl-listener'),
   ownedTables: { prefix: 'adl_listener_', tables: ['adl_listener_heard'] },
-  permissions: { namespace: 'adl_listener', actions: [] },
+  permissions: { namespace: 'adl-listener', actions: [] },
   routes: new Hono<AppEnv>().get('/heard', async (c) => {
     const { results } = await c.env.DB.prepare(
       'SELECT heard FROM adl_listener_heard ORDER BY rowid',
@@ -578,7 +579,7 @@ const withListener: AppDependencies = {
     [...MODULES, listener],
     [
       ['registry', 'activated'],
-      ['adl_listener', 'activated'],
+      ['adl-listener', 'activated'],
     ],
   ),
 };
@@ -593,7 +594,7 @@ async function heard(): Promise<string[]> {
     );
   }
   const response = await createApp(withListener).request(
-    `${BASE}/api/modules/adl_listener/heard`,
+    `${BASE}/api/modules/adl-listener/heard`,
     { headers: ADMIN },
     env,
   );

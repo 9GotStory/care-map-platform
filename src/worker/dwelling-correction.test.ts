@@ -2,6 +2,7 @@ import { env } from 'cloudflare:workers';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createExecutionContext, createScheduledController } from 'cloudflare:test';
 import { Hono } from 'hono';
+import { moduleIdSchema } from '@shared/schemas/modules';
 import { createApp, type AppDependencies, type AppEnv } from './app';
 import { MODULES } from './modules';
 import { registryModule } from './modules/registry/manifest';
@@ -417,9 +418,9 @@ async function auditEntries(action: string): Promise<Entry[]> {
 /** A test-only Module that notes every Dwelling Correction it hears of (OI-40). */
 const listener: BackendModuleManifest = {
   ...exampleModule,
-  moduleId: 'correction_listener',
+  moduleId: moduleIdSchema.parse('correction-listener'),
   ownedTables: { prefix: 'correction_listener_', tables: ['correction_listener_heard'] },
-  permissions: { namespace: 'correction_listener', actions: [] },
+  permissions: { namespace: 'correction-listener', actions: [] },
   routes: new Hono<AppEnv>().get('/heard', async (c) => {
     const { results } = await c.env.DB.prepare('SELECT heard FROM correction_listener_heard').all<{
       heard: string;
@@ -448,7 +449,7 @@ const withListener: AppDependencies = {
     [...MODULES, listener],
     [
       ['registry', 'activated'],
-      ['correction_listener', 'activated'],
+      ['correction-listener', 'activated'],
     ],
   ),
 };
@@ -484,7 +485,7 @@ describe('a Dwelling Correction is recorded and announced (ADR-0013, ADR-0029)',
       expect.objectContaining({ outcome: 'granted', targetReference: corrected }),
     );
     const heard = await createApp(withListener).request(
-      `${BASE}/api/modules/correction_listener/heard`,
+      `${BASE}/api/modules/correction-listener/heard`,
       { headers: ADMIN },
       env,
     );

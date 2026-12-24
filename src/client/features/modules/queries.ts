@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
-import type { ModuleStatusChange } from '@shared/schemas/modules';
+import type { ModuleId, ModuleStatusChange } from '@shared/schemas/modules';
 import type { InferResponseType } from 'hono/client';
 import { apiClient, okBody } from '@/lib/api';
 
@@ -24,7 +24,7 @@ export const modulesQueryOptions = queryOptions({
   queryFn: async () => unwrap(await apiClient.api['module-activation'].$get()),
 });
 
-export async function changeModuleStatus(moduleId: string, input: ModuleStatusChange) {
+export async function changeModuleStatus(moduleId: ModuleId, input: ModuleStatusChange) {
   return unwrap(
     await apiClient.api['module-activation'][':moduleId'].$post({
       param: { moduleId },

@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Hono } from 'hono';
+import { moduleIdSchema } from '@shared/schemas/modules';
 import { createApp, type AppDependencies, type AppEnv } from './app';
 import { MODULES } from './modules';
 import { commitChange } from './platform/transactions';
@@ -19,7 +20,7 @@ const HEADERS = {
 /** A test Module whose one route stands in for a Module's state change, served only while Activated. */
 const renamer = {
   ...exampleModule,
-  moduleId: 'renamer',
+  moduleId: moduleIdSchema.parse('renamer'),
   ownedTables: { prefix: 'renamer_', tables: [] },
   permissions: { namespace: 'renamer', actions: [] },
   routes: new Hono<AppEnv>().post('/rename', async (c) => {

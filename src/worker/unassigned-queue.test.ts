@@ -2,6 +2,7 @@ import { env } from 'cloudflare:workers';
 import { createExecutionContext, createScheduledController } from 'cloudflare:test';
 import { Hono } from 'hono';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { moduleIdSchema } from '@shared/schemas/modules';
 import { createApp, type AppDependencies, type AppEnv } from './app';
 import { MODULES } from './modules';
 import { registryModule } from './modules/registry/manifest';
@@ -468,9 +469,9 @@ describe('an assignment is saved whole or not at all (stories 17, 120–122)', (
 /** A test-only Module that notes every change of responsibility it hears of (OI-40). */
 const listener: BackendModuleManifest = {
   ...exampleModule,
-  moduleId: 'care_listener',
+  moduleId: moduleIdSchema.parse('care-listener'),
   ownedTables: { prefix: 'care_listener_', tables: ['care_listener_heard'] },
-  permissions: { namespace: 'care_listener', actions: [] },
+  permissions: { namespace: 'care-listener', actions: [] },
   routes: new Hono<AppEnv>().get('/heard', async (c) => {
     const { results } = await c.env.DB.prepare('SELECT heard FROM care_listener_heard').all<{
       heard: string;
@@ -499,7 +500,7 @@ const withListener: AppDependencies = {
     [...MODULES, listener],
     [
       ['registry', 'activated'],
-      ['care_listener', 'activated'],
+      ['care-listener', 'activated'],
     ],
   ),
 };
@@ -531,7 +532,7 @@ describe('an assignment is recorded and announced (ADR-0013, ADR-0029)', () => {
       expect.objectContaining({ outcome: 'granted', actorId: DHO_STAFF_ID, reason: REASON }),
     ]);
     const heard = await createApp(withListener).request(
-      `${BASE}/api/modules/care_listener/heard`,
+      `${BASE}/api/modules/care-listener/heard`,
       { headers: ADMIN },
       env,
     );

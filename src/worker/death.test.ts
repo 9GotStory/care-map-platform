@@ -57,11 +57,11 @@ let broken = false;
 /** What the broken Module's handler reads or changes outside its own tables, while a test says so. */
 let astray: { read?: string; change?: string } | undefined;
 const ENROLLING = [
-  enrollingModule('active_care'),
-  enrollingModule('suspended_care'),
-  enrollingModule('retired_care'),
-  enrollingModule('broken_care', { failing: () => broken, astray: () => astray }),
-  enrollingModule('waiting_care', { handles: false }),
+  enrollingModule('active-care'),
+  enrollingModule('suspended-care'),
+  enrollingModule('retired-care'),
+  enrollingModule('broken-care', { failing: () => broken, astray: () => astray }),
+  enrollingModule('waiting-care', { handles: false }),
 ];
 
 /**
@@ -623,7 +623,7 @@ describe('nothing begins for a Person whose death is confirmed (BEH-014, BEH-015
 });
 
 describe('every Module concerned ends its active enrollments (#1 stories 45, 50; BEH-066)', () => {
-  const MODULES_HERE = ENROLLING.map(({ moduleId }) => moduleId);
+  const MODULES_HERE: string[] = ENROLLING.map(({ moduleId }) => moduleId);
 
   /** Where each of these Modules stands with the command, as the office reads it. */
   async function progressOf(handle: string) {
@@ -647,22 +647,22 @@ describe('every Module concerned ends its active enrollments (#1 stories 45, 50;
     for (const moduleId of MODULES_HERE) {
       expect((await post(enrollment(moduleId, handle), UNIT_A, {})).status).toBe(201);
     }
-    await moveTo('suspended_care', 'suspended');
-    await moveTo('retired_care', 'retired');
+    await moveTo('suspended-care', 'suspended');
+    await moveTo('retired-care', 'retired');
     expect((await confirmDeath(handle)).status).toBe(201);
 
     await tick();
 
     const office = await handleFor(fullName, DHO);
     expect(await progressOf(office)).toEqual({
-      active_care: 'confirmed',
+      'active-care': 'confirmed',
       // Suspended stops its screens and jobs, never this duty (BEH-009).
-      suspended_care: 'confirmed',
-      broken_care: 'confirmed',
+      'suspended-care': 'confirmed',
+      'broken-care': 'confirmed',
       // No handler yet: it waits and is seen to wait, and nothing has failed.
-      waiting_care: 'waiting',
+      'waiting-care': 'waiting',
     });
-    expect(await enrollmentsIn('active_care', office)).toEqual(['ended']);
+    expect(await enrollmentsIn('active-care', office)).toEqual(['ended']);
   });
 
   it('asks nothing of the registry itself, which ends its own facts with the death (#105)', async () => {
@@ -674,14 +674,14 @@ describe('every Module concerned ends its active enrollments (#1 stories 45, 50;
 
     const { endingEnrollments } = await pageOf(await handleFor(fullName, DHO), DHO);
     const concerned = endingEnrollments.map(({ moduleId }) => moduleId);
-    expect(concerned).toContain('waiting_care');
+    expect(concerned).toContain('waiting-care');
     expect(concerned).not.toContain('registry');
   });
 
   it('never lets a failing Module block the death, and tracks it until it confirms (#1 story 47)', async () => {
     const fullName = 'นางสมมติ โมดูลเสีย';
     const handle = await register(fullName);
-    await post(enrollment('broken_care', handle), UNIT_A, {});
+    await post(enrollment('broken-care', handle), UNIT_A, {});
     broken = true;
 
     expect((await confirmDeath(handle)).status).toBe(201);
@@ -690,17 +690,17 @@ describe('every Module concerned ends its active enrollments (#1 stories 45, 50;
     await tick();
     expect(await pageOf(office, DHO)).toMatchObject({ vitalStatus: 'deceased', dwelling: null });
     expect(await progressOf(office)).toMatchObject({
-      active_care: 'confirmed',
-      broken_care: 'waiting',
+      'active-care': 'confirmed',
+      'broken-care': 'waiting',
     });
     // After its last try it waits for the reviewer, with a code and never the Person.
     for (const at of [2, 5, 10, 20]) await tick(minutes(at));
-    expect(await progressOf(office)).toMatchObject({ broken_care: 'failed' });
+    expect(await progressOf(office)).toMatchObject({ 'broken-care': 'failed' });
     const review = await read(`${BASE}/api/deliveries`, DHO);
     const { deliveries } = (await review.json()) as {
       deliveries: { eventId: string; subscriber: string; eventType: string }[];
     };
-    const stuck = deliveries.filter(({ subscriber }) => subscriber === 'broken_care');
+    const stuck = deliveries.filter(({ subscriber }) => subscriber === 'broken-care');
     expect(stuck).toEqual([
       expect.objectContaining({
         eventType: 'platform.end-active-enrollments',
@@ -712,12 +712,12 @@ describe('every Module concerned ends its active enrollments (#1 stories 45, 50;
     broken = false;
     await post(`${BASE}/api/deliveries/retry`, DHO, {
       eventId: stuck[0]?.eventId,
-      subscriber: 'broken_care',
+      subscriber: 'broken-care',
     });
     await tick(minutes(21));
 
-    expect(await progressOf(office)).toMatchObject({ broken_care: 'confirmed' });
-    expect(await enrollmentsIn('broken_care', office)).toEqual(['ended']);
+    expect(await progressOf(office)).toMatchObject({ 'broken-care': 'confirmed' });
+    expect(await enrollmentsIn('broken-care', office)).toEqual(['ended']);
   });
 
   // Characterization: a command's handler is given the port an event's handler is (#78, #227).
@@ -740,8 +740,8 @@ describe('every Module concerned ends its active enrollments (#1 stories 45, 50;
   ])('refuses %s by a command handler, and applies nothing of it', async (_label, name, sql) => {
     const fullName = `นางสมมติ ${name}`;
     const handle = await register(fullName);
-    await post(enrollment('broken_care', handle), UNIT_A, {});
-    await post(enrollment('waiting_care', handle), UNIT_A, {});
+    await post(enrollment('broken-care', handle), UNIT_A, {});
+    await post(enrollment('waiting-care', handle), UNIT_A, {});
     astray = sql;
 
     expect((await confirmDeath(handle)).status).toBe(201);
@@ -749,22 +749,22 @@ describe('every Module concerned ends its active enrollments (#1 stories 45, 50;
     await tick();
     astray = undefined;
 
-    expect(await progressOf(office)).toMatchObject({ broken_care: 'waiting' });
-    expect(await enrollmentsIn('waiting_care', office)).toEqual(['active']);
-    expect(await enrollmentsIn('broken_care', office)).toEqual(['active']);
+    expect(await progressOf(office)).toMatchObject({ 'broken-care': 'waiting' });
+    expect(await enrollmentsIn('waiting-care', office)).toEqual(['active']);
+    expect(await enrollmentsIn('broken-care', office)).toEqual(['active']);
     const review = await read(`${BASE}/api/deliveries`, DHO);
     const { deliveries } = (await review.json()) as {
       deliveries: { subscriber: string; state: string; lastErrorCode: string }[];
     };
-    expect(deliveries.filter(({ subscriber }) => subscriber === 'broken_care')).toEqual([
+    expect(deliveries.filter(({ subscriber }) => subscriber === 'broken-care')).toEqual([
       expect.objectContaining({ state: 'retrying', attempts: 1, lastErrorCode: 'FOREIGN_TABLE' }),
     ]);
 
     // Its own tables alone, it is carried out as any other.
     await tick(NOW + 2 * 60_000);
-    expect(await progressOf(office)).toMatchObject({ broken_care: 'confirmed' });
-    expect(await enrollmentsIn('broken_care', office)).toEqual(['ended']);
-    expect(await enrollmentsIn('waiting_care', office)).toEqual(['active']);
+    expect(await progressOf(office)).toMatchObject({ 'broken-care': 'confirmed' });
+    expect(await enrollmentsIn('broken-care', office)).toEqual(['ended']);
+    expect(await enrollmentsIn('waiting-care', office)).toEqual(['active']);
   });
 
   it('lets a Module see the death before its command arrives (#1 story 51; BEH-014)', async () => {
@@ -773,7 +773,7 @@ describe('every Module concerned ends its active enrollments (#1 stories 45, 50;
     expect((await confirmDeath(handle)).status).toBe(201);
     const office = await handleFor(fullName, DHO);
 
-    const response = await post(enrollment('active_care', office), DHO, {});
+    const response = await post(enrollment('active-care', office), DHO, {});
 
     expect(await progressOf(office)).toEqual({});
     expect(await refusalOf(response)).toEqual([409, 'PERSON_DECEASED']);
@@ -786,10 +786,10 @@ describe('every Module concerned ends its active enrollments (#1 stories 45, 50;
     const office = await handleFor(fullName, DHO);
 
     await tick(NOW, { moduleStatuses: { read: () => Promise.reject(new Error('unreadable')) } });
-    expect(await progressOf(office)).toMatchObject({ active_care: 'waiting' });
+    expect(await progressOf(office)).toMatchObject({ 'active-care': 'waiting' });
 
     await tick();
-    expect(await progressOf(office)).toMatchObject({ active_care: 'confirmed' });
+    expect(await progressOf(office)).toMatchObject({ 'active-care': 'confirmed' });
   });
 
   it('keeps the command waiting for Flood and PM2.5, which handle it with #38 and #52', async () => {
@@ -830,7 +830,7 @@ describe('a mistaken death is corrected, reopening nothing (#1 story 114; BEH-06
       from: '2026-12-12T03:00:00.000Z',
       by: UNIT_A_STAFF_ID,
     });
-    await post(enrollment('active_care', handle), UNIT_A, {});
+    await post(enrollment('active-care', handle), UNIT_A, {});
     expect((await confirmDeath(handle)).status).toBe(201);
     return handleFor(fullName, DHO);
   }
@@ -928,10 +928,10 @@ describe('a mistaken death is corrected, reopening nothing (#1 story 114; BEH-06
     await correct(handle);
     await tick(NOW + 60 * 60_000);
 
-    const response = await read(enrollment('active_care', handle), DHO);
+    const response = await read(enrollment('active-care', handle), DHO);
     expect(await response.json()).toEqual({ enrollments: ['ended'] });
     expect((await pageOf(handle, DHO)).endingEnrollments).toContainEqual(
-      expect.objectContaining({ moduleId: 'active_care', state: 'confirmed' }),
+      expect.objectContaining({ moduleId: 'active-care', state: 'confirmed' }),
     );
   });
 
@@ -941,10 +941,10 @@ describe('a mistaken death is corrected, reopening nothing (#1 story 114; BEH-06
     await correct(handle);
     await tick();
 
-    const response = await read(enrollment('active_care', handle), DHO);
+    const response = await read(enrollment('active-care', handle), DHO);
     expect(await response.json()).toEqual({ enrollments: ['active'] });
     expect((await pageOf(handle, DHO)).endingEnrollments).toContainEqual(
-      expect.objectContaining({ moduleId: 'active_care', state: 'withdrawn' }),
+      expect.objectContaining({ moduleId: 'active-care', state: 'withdrawn' }),
     );
   });
 
@@ -1094,7 +1094,7 @@ describe('a mistaken death is corrected, reopening nothing (#1 story 114; BEH-06
 
     await tick();
     expect((await pageOf(handle, DHO)).endingEnrollments).toContainEqual(
-      expect.objectContaining({ moduleId: 'active_care', state: 'confirmed' }),
+      expect.objectContaining({ moduleId: 'active-care', state: 'confirmed' }),
     );
   });
 

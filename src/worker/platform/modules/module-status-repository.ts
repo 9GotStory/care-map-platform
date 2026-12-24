@@ -1,6 +1,7 @@
 import {
   REVIEW_KINDS,
   type ModuleActivationStatus,
+  type ModuleId,
   type ModuleStatusChange,
   type ReviewReferences,
 } from '@shared/schemas/modules';
@@ -9,6 +10,7 @@ import type { ModuleStatusSource } from './module-status';
 
 /** The Module status history in D1: Platform Layer tables only (ADR-0014). */
 
+/** Its rows are written only for a registered Module, so their IDs are taken as Module IDs. */
 export const d1ModuleStatusSource: ModuleStatusSource = {
   async read(db) {
     const { results } = await db
@@ -18,7 +20,7 @@ export const d1ModuleStatusSource: ModuleStatusSource = {
           WHERE sequence = (SELECT MAX(sequence) FROM platform_module_status_change
                              WHERE module_id = c.module_id)`,
       )
-      .all<{ module_id: string; to_status: string; processing_declaration_version: string }>();
+      .all<{ module_id: ModuleId; to_status: string; processing_declaration_version: string }>();
     return new Map(
       results.map((row) => [
         row.module_id,
@@ -58,7 +60,7 @@ interface HistoryRow {
 /** A Module's status history, oldest first. */
 export async function statusHistory(
   db: D1Database,
-  moduleId: string,
+  moduleId: ModuleId,
 ): Promise<StatusHistoryEntry[]> {
   const { results } = await db
     .prepare(
@@ -112,7 +114,7 @@ export const REFUSED_MEANWHILE = /CHECK constraint failed: sequence >= 1/;
 export function recordStatusChangeStatement(
   db: D1Database,
   entry: {
-    moduleId: string;
+    moduleId: ModuleId;
     sequence: number;
     fromStatus: ModuleActivationStatus;
     change: ModuleStatusChange;

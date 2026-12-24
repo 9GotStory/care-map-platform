@@ -1,6 +1,19 @@
 import { z } from 'zod';
 import { reasonSchema } from './access';
 
+/**
+ * A Module ID: permanent (ADR-0015), and a segment of its Module's address,
+ * `/api/modules/<moduleId>`. A Module declares its own through this schema.
+ */
+export const moduleIdSchema = z
+  .string()
+  .regex(/^[a-z][a-z0-9-]{0,39}$/, {
+    error: ({ input }) =>
+      `"${String(input)}" is not a Module ID: a lowercase letter, then lowercase letters, digits or hyphens, 40 characters at most`,
+  })
+  .brand<'ModuleId'>();
+export type ModuleId = z.infer<typeof moduleIdSchema>;
+
 /** Module Activation Status (ADR-0015). Every Module starts Not Activated. */
 export const MODULE_ACTIVATION_STATUSES = [
   'not_activated',

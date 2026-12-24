@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { moduleIdSchema } from '@shared/schemas/modules';
 import { App } from '@/App';
 import { registryFrontend } from '@/modules/registry/manifest';
 import type { FrontendModuleManifest } from '@/modules/manifest';
@@ -693,7 +694,7 @@ function ExampleSection({ handle }: { handle: string }) {
 }
 
 const exampleFrontend: FrontendModuleManifest = {
-  moduleId: 'example',
+  moduleId: moduleIdSchema.parse('example'),
   navigation: [],
   routes: [],
   homeTiles: [],

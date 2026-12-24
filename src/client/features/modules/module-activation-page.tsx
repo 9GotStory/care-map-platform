@@ -5,6 +5,7 @@ import {
   MAX_REVIEW_REFERENCE_LENGTH,
   REVIEW_KINDS,
   type ModuleActivationStatus,
+  type ModuleId,
   type ModuleStatusChange,
   type ReviewKind,
 } from '@shared/schemas/modules';
@@ -299,7 +300,7 @@ type FormField = ReviewKind | 'reason';
 const FORM_FIELDS: readonly FormField[] = [...REVIEW_KINDS, 'reason'];
 
 /** A field's id, by which its label, its problem and the keyboard find it. */
-const fieldIdOf = (moduleId: string, field: FormField) => `${moduleId}-${field}`;
+const fieldIdOf = (moduleId: ModuleId, field: FormField) => `${moduleId}-${field}`;
 
 /** What keeps each field from being sent; none of them when the server would take the change. */
 type Problems = Partial<Record<FormField, string>>;
@@ -526,7 +527,7 @@ function ReviewFields({
   citedBefore,
   onCorrect,
 }: {
-  moduleId: string;
+  moduleId: ModuleId;
   problems: Problems;
   /** Whether an earlier approval of this Module cited reviews, which may be cited again. */
   citedBefore: boolean;

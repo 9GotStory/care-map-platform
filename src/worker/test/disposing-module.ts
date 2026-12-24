@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { moduleIdSchema } from '@shared/schemas/modules';
 import { requirePermission } from '../platform/authorization/require-permission';
 import type { ModulePermissions } from '../platform/authorization/authorization';
 import type { AppEnv } from '../platform/http/app-env';
@@ -6,6 +7,9 @@ import type { BackendModuleManifest } from '../platform/modules/manifest';
 import { registryContractOf } from '../modules/registry/public-contract';
 import { commitChange } from '../platform/transactions';
 import { exampleModule } from './example-module';
+import { tablePrefixOf } from './modules';
+
+const noteTableOf = (moduleId: string) => `${tablePrefixOf(moduleId)}note`;
 
 /**
  * A test-only Module that keeps notes about Persons in a table of its own (OI-40; #25), and
@@ -23,7 +27,7 @@ export function disposingModule(
     tells?: boolean;
   } = {},
 ): BackendModuleManifest {
-  const table = `${moduleId}_note`;
+  const table = noteTableOf(moduleId);
   const permissions: ModulePermissions = {
     namespace: moduleId,
     actions: ['note'],
@@ -34,9 +38,9 @@ export function disposingModule(
   ]);
   return {
     ...exampleModule,
-    moduleId,
+    moduleId: moduleIdSchema.parse(moduleId),
     displayName: `โมดูลตัวอย่าง ${moduleId}`,
-    ownedTables: { prefix: `${moduleId}_`, tables: [table] },
+    ownedTables: { prefix: tablePrefixOf(moduleId), tables: [table] },
     permissions,
     processingDeclaration: { ...exampleModule.processingDeclaration, requiredData: ['ชื่อสมมติ'] },
     openEvents: undefined,
@@ -79,4 +83,6 @@ export function disposingModule(
 
 /** Creates the Module's table, as its own migration would. */
 export const createNoteTable = (db: D1Database, moduleId: string) =>
-  db.prepare(`CREATE TABLE ${moduleId}_note (person_id TEXT NOT NULL, text TEXT NOT NULL)`).run();
+  db
+    .prepare(`CREATE TABLE ${noteTableOf(moduleId)} (person_id TEXT NOT NULL, text TEXT NOT NULL)`)
+    .run();

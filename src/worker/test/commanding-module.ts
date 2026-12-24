@@ -2,6 +2,7 @@ import { zValidator } from '@hono/zod-validator';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { VULNERABILITY_GROUPS } from '@shared/modules/adl-criteria';
+import { moduleIdSchema } from '@shared/schemas/modules';
 import { registerInEmergencySchema } from '@shared/schemas/person';
 import { requirePermission } from '../platform/authorization/require-permission';
 import type { ModulePermissions } from '../platform/authorization/authorization';
@@ -10,6 +11,7 @@ import type { BackendModuleManifest } from '../platform/modules/manifest';
 import type { ModuleChange } from '../platform/transactions';
 import { registryContractOf } from '../modules/registry/public-contract';
 import { exampleModule } from './example-module';
+import { tablePrefixOf } from './modules';
 
 /** What the Module notes of its own; null, which its table refuses, makes its change fail. */
 const note = z.string().nullable();
@@ -18,13 +20,15 @@ const foundSchema = z.object({ person: registerInEmergencySchema, event: z.strin
 const endSchema = z.object({ event: z.string(), reason: z.string(), note });
 const requestSchema = z.object({ group: z.enum(VULNERABILITY_GROUPS), note });
 
+const foundTableOf = (moduleId: string) => `${tablePrefixOf(moduleId)}found`;
+
 /**
  * A test-only Module that calls the commands of the registry's Public Contract (OI-40; #114),
  * as Flood will for a Person found during an event: each with a change of its own, which
  * commits with the registry's or not at all.
  */
 export function commandingModule(moduleId: string): BackendModuleManifest {
-  const table = `${moduleId}_found`;
+  const table = foundTableOf(moduleId);
   const permissions: ModulePermissions = {
     namespace: moduleId,
     actions: ['command'],
@@ -46,9 +50,9 @@ export function commandingModule(moduleId: string): BackendModuleManifest {
   });
   return {
     ...exampleModule,
-    moduleId,
+    moduleId: moduleIdSchema.parse(moduleId),
     displayName: `โมดูลตัวอย่าง ${moduleId}`,
-    ownedTables: { prefix: `${moduleId}_`, tables: [table] },
+    ownedTables: { prefix: tablePrefixOf(moduleId), tables: [table] },
     permissions,
     openEvents: undefined,
     routes: new Hono<AppEnv>()
@@ -132,4 +136,6 @@ export function commandingModule(moduleId: string): BackendModuleManifest {
 
 /** Creates the Module's table, as its own migration would. */
 export const createFoundTable = (db: D1Database, moduleId: string) =>
-  db.prepare(`CREATE TABLE ${moduleId}_found (person_id TEXT NOT NULL, note TEXT NOT NULL)`).run();
+  db
+    .prepare(`CREATE TABLE ${foundTableOf(moduleId)} (person_id TEXT NOT NULL, note TEXT NOT NULL)`)
+    .run();
