@@ -185,6 +185,7 @@ function renderAt(path: string | { pathname: string; hash: string; state: unknow
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.useRealTimers();
 });
 
 describe("my unit's people (#12)", () => {
@@ -292,6 +293,12 @@ async function openForm() {
   return user;
 }
 
+/** Answers what is known of the birth date. */
+const chooseBirth = (user: ReturnType<typeof userEvent.setup>, known: string) =>
+  user.click(
+    within(screen.getByRole('group', { name: 'ข้อมูลวันเกิด' })).getByRole('radio', { name: known }),
+  );
+
 /** Fills the minimum registration with a year of birth and an ADL total. */
 async function fillMinimum(score = '3') {
   const user = await openForm();
@@ -343,29 +350,184 @@ describe('registering a Person (#12)', () => {
     );
   });
 
-  it('keeps a full date of birth and a Recorded Age as entered', async () => {
+  it('asks for a Recorded Age only once the birth date is a year only or unknown (#109)', async () => {
+    serve(UNIT_STAFF_ME);
+    renderAt('/people/new');
+    const user = await openForm();
+    const age = () => screen.queryByLabelText('อายุที่บันทึก (ปี)');
+    const asOf = () => screen.queryByRole('group', { name: 'อายุนี้ ณ วันที่' });
+    const source = () => screen.queryByLabelText('ผู้ให้ข้อมูลอายุ');
+
+    for (const field of [age, asOf, source]) expect(field()).not.toBeInTheDocument();
+    for (const known of ['ปีเกิดเท่านั้น', 'ไม่ทราบ']) {
+      await chooseBirth(user, known);
+      for (const field of [age, asOf, source]) expect(field()).toBeVisible();
+      await chooseBirth(user, 'วันเดือนปี');
+      for (const field of [age, asOf, source]) expect(field()).not.toBeInTheDocument();
+    }
+  });
+
+  it('never sends a Recorded Age typed before a full date of birth was, and asks nothing of it (#109)', async () => {
     const calls = serve(UNIT_STAFF_ME);
     renderAt('/people/new');
     const user = await fillMinimum();
+    // Without its date or who stated it, which would stop the save if it were still asked for.
+    await user.type(screen.getByLabelText('อายุที่บันทึก (ปี)'), '76');
 
-    await user.click(screen.getByRole('radio', { name: 'วันเดือนปี' }));
+    await chooseBirth(user, 'วันเดือนปี');
     const born = screen.getByRole('group', { name: 'วันเกิด' });
     await user.type(within(born).getByLabelText('วัน'), '5');
     await user.selectOptions(within(born).getByLabelText('เดือน'), 'มีนาคม');
     await user.type(within(born).getByLabelText('ปี (พ.ศ.)'), '2493');
-    await user.type(screen.getByLabelText('อายุที่บันทึก (ปี)'), '76');
-    const asOf = screen.getByRole('group', { name: 'อายุนี้ ณ วันที่' });
-    await user.type(within(asOf).getByLabelText('วัน'), '1');
-    await user.selectOptions(within(asOf).getByLabelText('เดือน'), 'มิถุนายน');
-    await user.type(within(asOf).getByLabelText('ปี (พ.ศ.)'), '2569');
-    await user.selectOptions(screen.getByLabelText('ผู้ให้ข้อมูลอายุ'), 'ญาติ');
     await user.click(screen.getByRole('button', { name: 'บันทึกการลงทะเบียน' }));
 
     await screen.findByText('ลงทะเบียนแล้ว');
-    expect(calls.find(isSave)?.body).toMatchObject({
+    expect(calls.find(isSave)?.body).toEqual({
+      ...MINIMUM_BODY,
       dateOfBirth: { precision: 'date', date: '1950-03-05' },
-      recordedAge: { years: 76, asOf: '2026-06-01', source: 'a_relative' },
     });
+  });
+
+  // Characterization: the draft keeps what a hidden field held, as it does the birth date itself.
+  it('shows a Recorded Age again as typed after a full date was chosen by mistake (#109)', async () => {
+    serve(UNIT_STAFF_ME);
+    renderAt('/people/new');
+    const user = await openForm();
+    await chooseBirth(user, 'ไม่ทราบ');
+    await user.type(screen.getByLabelText('อายุที่บันทึก (ปี)'), '76');
+
+    await chooseBirth(user, 'วันเดือนปี');
+    await chooseBirth(user, 'ไม่ทราบ');
+
+    expect(screen.getByLabelText('อายุที่บันทึก (ปี)')).toHaveValue('76');
+  });
+
+  it.each([
+    ['in the afternoon', '2026-12-24T07:00:00.000Z', ['24', '12', '2569']],
+    // 1 January in Thailand, still 31 December in UTC: day, month and year all differ.
+    ['just after midnight in Thailand', '2026-12-31T17:30:00.000Z', ['1', '1', '2570']],
+  ])(
+    'fills a date with today in Thailand when asked, %s, and never by itself (#109)',
+    async (_when, now, [day, month, year]) => {
+      vi.useFakeTimers({ toFake: ['Date'], now: Date.parse(now) });
+      serve(UNIT_STAFF_ME);
+      renderAt('/people/new');
+      const user = await openForm();
+      await chooseBirth(user, 'ไม่ทราบ');
+
+      for (const date of ['วันที่ประเมิน', 'อายุนี้ ณ วันที่']) {
+        const fields = within(screen.getByRole('group', { name: date }));
+        expect(fields.getByLabelText('วัน')).toHaveValue('');
+        await user.click(screen.getByRole('button', { name: `วันนี้ (${date})` }));
+        expect(fields.getByLabelText('วัน')).toHaveValue(day);
+        expect(fields.getByLabelText('เดือน')).toHaveValue(month);
+        expect(fields.getByLabelText('ปี (พ.ศ.)')).toHaveValue(year);
+        // Still theirs to change.
+        await user.clear(fields.getByLabelText('วัน'));
+        await user.type(fields.getByLabelText('วัน'), '9');
+        expect(fields.getByLabelText('วัน')).toHaveValue('9');
+      }
+    },
+  );
+
+  it('says a Common Era year is not one as soon as its box is left, before any save (#109)', async () => {
+    serve(UNIT_STAFF_ME);
+    renderAt('/people/new');
+    const user = await openForm();
+    await chooseBirth(user, 'วันเดือนปี');
+
+    for (const date of ['วันเกิด', 'วันที่ประเมิน']) {
+      const fields = within(screen.getByRole('group', { name: date }));
+      const year = fields.getByLabelText('ปี (พ.ศ.)');
+      // Left empty, it is not wrong yet.
+      await user.click(year);
+      await user.tab();
+      expect(year).not.toHaveAttribute('aria-invalid');
+
+      await user.type(year, '1950');
+      expect(year).not.toHaveAttribute('aria-invalid');
+      await user.tab();
+      expect(fields.getByText('ต้องเป็นปี พ.ศ. 4 หลัก เช่น 2491')).toBeVisible();
+      expect(year).toHaveAttribute('aria-invalid', 'true');
+      expect(year).toHaveAccessibleDescription('ต้องเป็นปี พ.ศ. 4 หลัก เช่น 2491');
+      // The day and the month are not what is wrong.
+      expect(fields.getByLabelText('วัน')).not.toHaveAttribute('aria-invalid');
+
+      await user.clear(year);
+      await user.type(year, '2493');
+      expect(year).not.toHaveAttribute('aria-invalid');
+      expect(fields.queryByText('ต้องเป็นปี พ.ศ. 4 หลัก เช่น 2491')).not.toBeInTheDocument();
+    }
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('says so only once a press that left the box is over, so nothing moves from under it (#109)', async () => {
+    serve(UNIT_STAFF_ME);
+    renderAt('/people/new');
+    const user = await openForm();
+    const assessed = within(screen.getByRole('group', { name: 'วันที่ประเมิน' }));
+    await user.type(assessed.getByLabelText('ปี (พ.ศ.)'), '1950');
+
+    const elsewhere = screen.getByRole('radio', { name: 'หญิง' });
+    await user.pointer({ keys: '[MouseLeft>]', target: elsewhere });
+    expect(assessed.getByLabelText('ปี (พ.ศ.)')).not.toHaveFocus();
+    expect(assessed.queryByText('ต้องเป็นปี พ.ศ. 4 หลัก เช่น 2491')).not.toBeInTheDocument();
+
+    await user.pointer({ keys: '[/MouseLeft]', target: elsewhere });
+    expect(elsewhere).toBeChecked();
+    expect(await assessed.findByText('ต้องเป็นปี พ.ศ. 4 หลัก เช่น 2491')).toBeVisible();
+  });
+
+  // Characterization: the limit a year of birth already had.
+  it.each([
+    ['2026', false],
+    ['2399', false],
+    ['2400', true],
+  ])('takes %s for a Buddhist Era year: %s (#109)', async (typed, taken) => {
+    serve(UNIT_STAFF_ME);
+    renderAt('/people/new');
+    const user = await openForm();
+    const year = within(screen.getByRole('group', { name: 'วันที่ประเมิน' })).getByLabelText(
+      'ปี (พ.ศ.)',
+    );
+    await user.type(year, typed);
+    await user.tab();
+    if (taken) expect(year).not.toHaveAttribute('aria-invalid');
+    else expect(year).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('says the same of a year of birth alone, as soon as its box is left (#109)', async () => {
+    serve(UNIT_STAFF_ME);
+    renderAt('/people/new');
+    const user = await openForm();
+    await chooseBirth(user, 'ปีเกิดเท่านั้น');
+    const year = screen.getByLabelText('ปีเกิด (พ.ศ.)');
+
+    await user.type(year, '1950');
+    expect(year).not.toHaveAttribute('aria-invalid');
+    await user.tab();
+
+    expect(year).toHaveAttribute('aria-invalid', 'true');
+    expect(year).toHaveAccessibleDescription('ต้องเป็นปี พ.ศ. 4 หลัก เช่น 2491');
+  });
+
+  it('does not save a date in a Common Era year, and leads to the year to correct (#109)', async () => {
+    const calls = serve(UNIT_STAFF_ME);
+    renderAt('/people/new');
+    const user = await fillMinimum();
+    const assessed = within(screen.getByRole('group', { name: 'วันที่ประเมิน' }));
+    const year = assessed.getByLabelText('ปี (พ.ศ.)');
+    await user.clear(year);
+    await user.type(year, '1950');
+
+    await user.click(screen.getByRole('button', { name: 'บันทึกการลงทะเบียน' }));
+
+    const alert = await screen.findByRole('alert');
+    await user.click(
+      within(alert).getByRole('link', { name: 'วันที่ประเมิน: ต้องเป็นปี พ.ศ. 4 หลัก เช่น 2491' }),
+    );
+    expect(year).toHaveFocus();
+    expect(calls.some(isSave)).toBe(false);
   });
 
   it('offers the confirmed sources of a Recorded Age in their order, and sends the one chosen (#104)', async () => {

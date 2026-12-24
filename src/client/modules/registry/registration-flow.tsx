@@ -18,6 +18,7 @@ import {
 import { PageReadState } from '@/components/shell/page-read-state';
 import { SaveButton } from '@/components/shell/save-button';
 import { SaveFailure } from '@/components/shell/save-failure';
+import { useYearCheck } from '@/components/shell/use-year-check';
 import { usePageRead } from '@/lib/use-page-read';
 import { sessionQueryOptions } from '@/features/session/queries';
 import type { RefusalReasons } from '@/lib/failure-code';
@@ -49,6 +50,7 @@ import {
 } from './people-queries';
 import {
   adlScoreOf,
+  asksRecordedAge,
   EMPTY_DRAFT,
   FIELD_LABEL,
   type BirthPrecision,
@@ -203,6 +205,7 @@ export function RegistrationFlow<Registration extends RegisterInEmergency>({
   const problems: readonly Problem[] =
     attempts > 0 && 'problems' in checked ? checked.problems : [];
   const errorOf = (field: DraftField) => problems.find((item) => item.field === field)?.message;
+  const birthYearCheck = useYearCheck(draft.birthYear);
   const refusedLevel = attempts > 0 && problems.length === 0 && level === 'socially_active';
 
   useEffect(() => {
@@ -376,7 +379,7 @@ export function RegistrationFlow<Registration extends RegisterInEmergency>({
               <Field
                 id={fieldId('birthYear')}
                 label={FIELD_LABEL.birthYear}
-                error={errorOf('birthYear')}
+                error={errorOf('birthYear') ?? birthYearCheck.problem}
                 narrow
               >
                 {(control) => (
@@ -387,65 +390,69 @@ export function RegistrationFlow<Registration extends RegisterInEmergency>({
                     className={`${controlClass} ${invalidControl} w-28 tabular-nums`}
                     value={draft.birthYear}
                     onChange={(event) => set('birthYear', event.target.value)}
+                    onBlur={birthYearCheck.onBlur}
                   />
                 )}
               </Field>
             )}
-            <div className="space-y-3 pt-1">
-              <p className="text-sm text-pretty text-mute">
-                อายุที่มีคนบอกไว้ (ไม่บังคับ): เก็บตามที่บอก ไม่นำไปคิดเป็นวันเกิด
-              </p>
-              <div className="flex flex-wrap gap-3">
-                <Field
-                  id={fieldId('recordedAgeYears')}
-                  label={FIELD_LABEL.recordedAgeYears}
-                  error={errorOf('recordedAgeYears')}
-                  narrow
-                >
-                  {(control) => (
-                    <input
-                      {...control}
-                      inputMode="numeric"
-                      maxLength={3}
-                      className={`${controlClass} ${invalidControl} w-20 tabular-nums`}
-                      value={draft.recordedAgeYears}
-                      onChange={(event) => set('recordedAgeYears', event.target.value)}
-                    />
-                  )}
-                </Field>
-                <Field
-                  id={fieldId('recordedAgeSource')}
-                  label={FIELD_LABEL.recordedAgeSource}
-                  error={errorOf('recordedAgeSource')}
-                  narrow
-                >
-                  {(control) => (
-                    <select
-                      {...control}
-                      className={`${controlClass} ${invalidControl}`}
-                      value={draft.recordedAgeSource}
-                      onChange={(event) =>
-                        set('recordedAgeSource', event.target.value as RecordedAgeSource | '')
-                      }
-                    >
-                      <option value="">เลือก</option>
-                      {RECORDED_AGE_SOURCES.map((source) => (
-                        <option key={source} value={source}>
-                          {RECORDED_AGE_SOURCE_LABEL[source]}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                </Field>
+            {asksRecordedAge(draft) && (
+              <div className="space-y-3 pt-1">
+                <p className="text-sm text-pretty text-mute">
+                  อายุที่มีคนบอกไว้ (ไม่บังคับ): เก็บตามที่บอก ไม่นำไปคิดเป็นวันเกิด
+                </p>
+                <div className="flex flex-wrap gap-3">
+                  <Field
+                    id={fieldId('recordedAgeYears')}
+                    label={FIELD_LABEL.recordedAgeYears}
+                    error={errorOf('recordedAgeYears')}
+                    narrow
+                  >
+                    {(control) => (
+                      <input
+                        {...control}
+                        inputMode="numeric"
+                        maxLength={3}
+                        className={`${controlClass} ${invalidControl} w-20 tabular-nums`}
+                        value={draft.recordedAgeYears}
+                        onChange={(event) => set('recordedAgeYears', event.target.value)}
+                      />
+                    )}
+                  </Field>
+                  <Field
+                    id={fieldId('recordedAgeSource')}
+                    label={FIELD_LABEL.recordedAgeSource}
+                    error={errorOf('recordedAgeSource')}
+                    narrow
+                  >
+                    {(control) => (
+                      <select
+                        {...control}
+                        className={`${controlClass} ${invalidControl}`}
+                        value={draft.recordedAgeSource}
+                        onChange={(event) =>
+                          set('recordedAgeSource', event.target.value as RecordedAgeSource | '')
+                        }
+                      >
+                        <option value="">เลือก</option>
+                        {RECORDED_AGE_SOURCES.map((source) => (
+                          <option key={source} value={source}>
+                            {RECORDED_AGE_SOURCE_LABEL[source]}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </Field>
+                </div>
+                <DateFields
+                  id={fieldId('recordedAgeAsOf')}
+                  legend={FIELD_LABEL.recordedAgeAsOf}
+                  value={draft.recordedAgeAsOf}
+                  error={errorOf('recordedAgeAsOf')}
+                  offersToday
+                  onChange={(date) => set('recordedAgeAsOf', date)}
+                />
               </div>
-              <DateFields
-                id={fieldId('recordedAgeAsOf')}
-                legend={FIELD_LABEL.recordedAgeAsOf}
-                value={draft.recordedAgeAsOf}
-                error={errorOf('recordedAgeAsOf')}
-                onChange={(date) => set('recordedAgeAsOf', date)}
-              />
-            </div>
+            )}
           </Part>
 
           <Part title="เลขประจำตัวประชาชน">
@@ -514,6 +521,7 @@ export function RegistrationFlow<Registration extends RegisterInEmergency>({
                 legend={FIELD_LABEL.adlDate}
                 value={draft.adlDate}
                 error={errorOf('adlDate')}
+                offersToday
                 onChange={(date) => set('adlDate', date)}
               />
               <AdlResult level={level} />
