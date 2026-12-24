@@ -93,6 +93,7 @@ const listener = {
     'pm25.episode-proposed',
     'pm25.episode-confirmed',
     'pm25.episode-dismissed',
+    'pm25.episode-area-adjusted',
   ].map((eventType) => ({
     eventType,
     handle: async (event: RecordedEvent) => {
@@ -179,6 +180,8 @@ function at(hour: number, { air = {}, provider, criteria = 'on', declared, extra
       send(`/modules/pm25/episodes/${episodeId}/confirm`, headers, body),
     dismiss: (headers: Record<string, string>, episodeId: string, body: unknown) =>
       send(`/modules/pm25/episodes/${episodeId}/dismiss`, headers, body),
+    adjust: (headers: Record<string, string>, episodeId: string, body: unknown) =>
+      send(`/modules/pm25/episodes/${episodeId}/area`, headers, body),
     strip: async (headers: Record<string, string>) => {
       const response = await get('/open-events', headers);
       expect(response.status).toBe(200);
@@ -394,6 +397,8 @@ describe("an episode's page", () => {
         endStatement: 'ค่าเฉลี่ย 1 ชั่วโมงล่าสุดต่ำกว่า 33.3 มคก./ลบ.ม. ทุกตำบลในพื้นที่',
       },
       decision: { subdistricts: SUBDISTRICTS },
+      areaHistory: [],
+      adjustment: null,
     });
   });
 
@@ -589,6 +594,231 @@ describe('dismissing a proposal', () => {
     const later = at(32.5, { air });
     await later.tick();
     expect(await later.strip(COORDINATOR)).toMatchObject([{ state: 'proposed' }]);
+  });
+});
+
+/** An episode confirmed at 07:30 over the first two subdistricts, then met at this hour. */
+async function confirmed(hour = 9, extra?: AppDependencies) {
+  const { confirm, episodeId } = await proposed();
+  expect((await confirm(COORDINATOR, episodeId, NAMED)).status).toBe(200);
+  await at(7.5).delivered();
+  return { ...at(hour, { extra }), episodeId };
+}
+
+interface EpisodePage {
+  area: string;
+  subdistrictCodes: string[];
+  areaHistory: Record<string, unknown>[];
+  adjustment: { version: number; subdistricts: unknown[] } | null;
+}
+const pageOf = async (
+  careMap: Pick<ReturnType<typeof at>, 'episode'>,
+  headers: Record<string, string>,
+  episodeId: string,
+) => {
+  const response = await careMap.episode(headers, episodeId);
+  expect(response.status).toBe(200);
+  return response.json<EpisodePage>();
+};
+
+/** One subdistrict taken out of the confirmed area, and one brought in. */
+const MOVED = { subdistrictCodes: [HILL, WIND], reason: 'ควันย้ายขึ้นดอย (ข้อมูลสมมติ)', version: 2 };
+
+describe("adjusting an episode's area (#48)", () => {
+  it('puts the new area in force everywhere the episode is shown', async () => {
+    const { adjust, strip, watch, episodeId, ...careMap } = await confirmed();
+
+    const response = await adjust(COORDINATOR, episodeId, MOVED);
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ episodeId, status: 'confirmed' });
+    const now = { area: 'ต.ทดสอบลม, ต.ทดสอบดอย', subdistrictCodes: [WIND, HILL] };
+    for (const reader of [COORDINATOR, DHO, UNIT]) {
+      expect(await pageOf(careMap, reader, episodeId)).toMatchObject({
+        ...now,
+        status: 'confirmed',
+        name: NAMED.name,
+      });
+      expect(await strip(reader)).toMatchObject([
+        { key: episodeId, state: 'open', area: now.area },
+      ]);
+      expect((await watch(reader)).episode).toMatchObject(now);
+    }
+  });
+
+  it('keeps every area in its history, the latest first, with who, when and why, for every reader', async () => {
+    const { adjust, episodeId, ...careMap } = await confirmed();
+    expect((await adjust(OTHER_COORDINATOR, episodeId, MOVED)).status).toBe(200);
+
+    for (const reader of [COORDINATOR, DHO, UNIT]) {
+      expect((await pageOf(careMap, reader, episodeId)).areaHistory).toEqual([
+        {
+          area: 'ต.ทดสอบลม, ต.ทดสอบดอย',
+          reason: MOVED.reason,
+          changedAt: new Date(today + 9 * 3_600_000).toISOString(),
+          changedBy: 'ผู้ใช้สมมติ episode-coordinator-2',
+        },
+        {
+          area: 'ต.ทดสอบลม, ต.ทดสอบฟ้า',
+          // The area chosen at confirmation.
+          reason: null,
+          changedAt: new Date(today + 7.5 * 3_600_000).toISOString(),
+          changedBy: 'ผู้ใช้สมมติ episode-coordinator',
+        },
+      ]);
+    }
+  });
+
+  it('is offered to an Event Coordinator only, with every subdistrict there is to choose from', async () => {
+    const { episodeId, ...careMap } = await confirmed();
+
+    expect((await pageOf(careMap, COORDINATOR, episodeId)).adjustment).toEqual({
+      version: 2,
+      subdistricts: SUBDISTRICTS,
+    });
+    for (const reader of [DHO, UNIT]) {
+      expect((await pageOf(careMap, reader, episodeId)).adjustment).toBeNull();
+    }
+  });
+
+  it('writes one Domain Event with the area now in force and no reason, and one audit entry', async () => {
+    const { adjust, delivered, audited, episodeId } = await confirmed();
+    expect((await adjust(COORDINATOR, episodeId, MOVED)).status).toBe(200);
+
+    const events = await delivered();
+
+    expect(events).toMatchObject([
+      {
+        eventType: 'pm25.episode-area-adjusted',
+        aggregateId: episodeId,
+        aggregateVersion: 3,
+        occurredAt: new Date(today + 9 * 3_600_000).toISOString(),
+      },
+    ]);
+    // The reason stays in the Module: the event carries references only (BEH-063).
+    expect(events[0]?.payload).toEqual({ status: 'confirmed', subdistrictCodes: [WIND, HILL] });
+    expect(await audited('episode.adjust-area', episodeId)).toMatchObject([
+      { outcome: 'granted', reason: null },
+    ]);
+  });
+
+  it.each([
+    ['no reason', { ...MOVED, reason: '  ' }, 400, 'VALIDATION_ERROR'],
+    ['no subdistrict left', { ...MOVED, subdistrictCodes: [] }, 400, 'VALIDATION_ERROR'],
+    [
+      'a subdistrict outside the Geographic Scope',
+      { ...MOVED, subdistrictCodes: [WIND, '990170'] },
+      422,
+      'SUBDISTRICT_OUT_OF_SCOPE',
+    ],
+    [
+      'the area already in force',
+      { ...MOVED, subdistrictCodes: [SKY, WIND, WIND] },
+      422,
+      'NOTHING_CHANGED',
+    ],
+  ])('is refused with %s, and the area stays', async (_what, body, status, code) => {
+    const { adjust, delivered, episodeId, ...careMap } = await confirmed();
+
+    const response = await adjust(COORDINATOR, episodeId, body);
+
+    expect(response.status).toBe(status);
+    expect(await codeOf(response)).toBe(code);
+    const page = await pageOf(careMap, COORDINATOR, episodeId);
+    expect(page.subdistrictCodes).toEqual([WIND, SKY]);
+    expect(page.areaHistory).toHaveLength(1);
+    expect(await delivered()).toEqual([]);
+  });
+
+  it('is refused when it was decided on an area that has changed since', async () => {
+    const { adjust, delivered, audited, episodeId, ...careMap } = await confirmed();
+    expect((await adjust(COORDINATOR, episodeId, MOVED)).status).toBe(200);
+    await delivered();
+
+    const response = await adjust(OTHER_COORDINATOR, episodeId, {
+      subdistrictCodes: [SKY],
+      reason: 'ตัดสินจากพื้นที่เดิม (ข้อมูลสมมติ)',
+      version: 2,
+    });
+
+    expect(response.status).toBe(409);
+    expect(await codeOf(response)).toBe('AREA_CHANGED');
+    expect((await pageOf(careMap, UNIT, episodeId)).subdistrictCodes).toEqual([WIND, HILL]);
+    expect(await delivered()).toEqual([]);
+    expect((await audited('episode.adjust-area', episodeId)).map(({ reason }) => reason)).toContain(
+      'AREA_CHANGED',
+    );
+  });
+
+  it('when two are made at once: one stands, the other is a conflict, and one event is written', async () => {
+    const { adjust, delivered, episodeId, ...careMap } = await confirmed();
+
+    const answers = await Promise.all([
+      adjust(COORDINATOR, episodeId, MOVED),
+      adjust(OTHER_COORDINATOR, episodeId, { ...MOVED, subdistrictCodes: [WIND, SKY, HILL] }),
+    ]);
+
+    expect(answers.map(({ status }) => status).sort()).toEqual([200, 409]);
+    expect(await codeOf(answers.find(({ status }) => status === 409)!)).toBe('AREA_CHANGED');
+    const page = await pageOf(careMap, COORDINATOR, episodeId);
+    expect(page.areaHistory).toHaveLength(2);
+    expect(page.adjustment?.version).toBe(3);
+    expect(await delivered()).toMatchObject([
+      { aggregateVersion: 3, payload: { subdistrictCodes: page.subdistrictCodes } },
+    ]);
+  });
+
+  it('is refused for a proposal, a dismissed one and a closed one', async () => {
+    const { adjust, dismiss, strip, episodeId } = await proposed();
+    const ofProposal = await adjust(COORDINATOR, episodeId, { ...MOVED, version: 1 });
+    expect(ofProposal.status).toBe(409);
+    expect(await codeOf(ofProposal)).toBe('EPISODE_NOT_OPEN');
+    expect(await strip(COORDINATOR)).toMatchObject([{ key: episodeId, state: 'proposed' }]);
+
+    expect((await dismiss(COORDINATOR, episodeId, DISMISSED)).status).toBe(200);
+    expect(await codeOf(await adjust(COORDINATOR, episodeId, MOVED))).toBe('EPISODE_NOT_OPEN');
+
+    today += 48 * 3_600_000;
+    const closing = await confirmed();
+    await settleCurrentEpisode();
+    const ofClosed = await closing.adjust(COORDINATOR, closing.episodeId, { ...MOVED, version: 3 });
+    expect(ofClosed.status).toBe(409);
+    expect(await codeOf(ofClosed)).toBe('EPISODE_NOT_OPEN');
+  });
+
+  it.each([
+    ['District Health Office Staff who are no Event Coordinator', DHO],
+    ['Service Unit Staff', UNIT],
+    ['a System Administrator', ADMIN],
+  ])('is refused to %s, and recorded', async (_who, headers) => {
+    const { adjust, audited, episodeId, ...careMap } = await confirmed();
+
+    const response = await adjust(headers, episodeId, MOVED);
+
+    expect(response.status).toBe(403);
+    const [latest] = await audited('episode.adjust-area', null);
+    expect(latest).toMatchObject({
+      outcome: 'refused',
+      reason: 'FORBIDDEN',
+      occurredAt: new Date(today + 9 * 3_600_000).toISOString(),
+    });
+    expect((await pageOf(careMap, UNIT, episodeId)).subdistrictCodes).toEqual([WIND, SKY]);
+  });
+
+  it('changes nothing when the Audit Log cannot be written (BEH-047)', async () => {
+    const { adjust, episodeId } = await confirmed(9, {
+      auditSink: { statementFor: (db) => db.prepare('INSERT INTO no_such_audit_table VALUES (1)') },
+    });
+
+    const response = await adjust(COORDINATOR, episodeId, MOVED);
+
+    expect(response.status).toBe(503);
+    expect(await codeOf(response)).toBe('AUDIT_UNAVAILABLE');
+    const after = at(9);
+    const page = await pageOf(after, COORDINATOR, episodeId);
+    expect(page.subdistrictCodes).toEqual([WIND, SKY]);
+    expect(page.areaHistory).toHaveLength(1);
+    expect(await after.delivered()).toEqual([]);
   });
 });
 
@@ -794,6 +1024,7 @@ describe('while the Module is not Activated (BEH-008)', () => {
       await suspended.episode(COORDINATOR, episodeId),
       await suspended.confirm(COORDINATOR, episodeId, NAMED),
       await suspended.dismiss(COORDINATOR, episodeId, DISMISSED),
+      await suspended.adjust(COORDINATOR, episodeId, MOVED),
     ]) {
       expect(response.status).toBe(403);
       expect(await codeOf(response)).toBe('MODULE_NOT_ACTIVATED');

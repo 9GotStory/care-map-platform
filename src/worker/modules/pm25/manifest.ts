@@ -1,5 +1,6 @@
 import {
   PM25_EPISODES_PATH,
+  PM25_EPISODE_AREA_ADJUSTED,
   PM25_EPISODE_CONFIRMED,
   PM25_EPISODE_DISMISSED,
   PM25_EPISODE_PROPOSED,
@@ -75,7 +76,12 @@ export const createPm25Module = (
     .route(PM25_FOLLOW_UP_CORRECTIONS_PATH, correctionRoutes(criteria))
     .route(PM25_PEOPLE_PATH, monitoringRoutes(criteria)),
   permissions: PM25_PERMISSIONS,
-  raisedEvents: [PM25_EPISODE_PROPOSED, PM25_EPISODE_CONFIRMED, PM25_EPISODE_DISMISSED],
+  raisedEvents: [
+    PM25_EPISODE_PROPOSED,
+    PM25_EPISODE_CONFIRMED,
+    PM25_EPISODE_DISMISSED,
+    PM25_EPISODE_AREA_ADJUSTED,
+  ],
   eventSubscriptions: pm25EventSubscriptions,
   lifecycleHandlers: pm25LifecycleHandlers,
   recordsAbout: pm25RecordsAbout,
