@@ -11,14 +11,14 @@ export function DependencyLevelLines({ adl }: { adl: PersonView['adl'] }) {
   const label = <span className="text-mute">ระดับภาวะพึ่งพิง: </span>;
   if (adl.state !== 'assessed') {
     return (
-      <p>
+      <p className="py-1">
         {label}
         <DataQualityTag>{LEVEL_FILTER_LABEL[adl.state]}</DataQualityTag>
       </p>
     );
   }
   return (
-    <div>
+    <div className="py-1">
       <p>
         {label}
         <strong className="text-title font-bold">{DEPENDENCY_LEVEL_LABEL[adl.level]}</strong>

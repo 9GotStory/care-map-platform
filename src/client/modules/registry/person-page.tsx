@@ -2,7 +2,6 @@ import { useQuery } from '@tanstack/react-query';
 import { Fragment, useEffect, useState, type MouseEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { DataQualityTag } from '@/components/shell/data-quality-tag';
-import { focusField } from '@/components/shell/focus-field';
 import { PageReadState } from '@/components/shell/page-read-state';
 import { pageTitleClass, smallLinkClass } from '@/components/shell/page-style';
 import { ReviewFlags } from '@/components/shell/review-flags';
@@ -296,7 +295,10 @@ function ToComplete({ handle, items }: { handle: string; items: readonly PersonS
   if (items.length === 0) return null;
   const go = (item: PersonSection) => (event: MouseEvent) => {
     event.preventDefault();
-    focusField(sectionHeadingId(SECTION_OF[item]));
+    const heading = document.getElementById(sectionHeadingId(SECTION_OF[item]));
+    heading?.focus({ preventScroll: true });
+    // To the top: a tap draws no focus ring, so its place is what shows where it led.
+    heading?.scrollIntoView?.({ block: 'start' });
   };
   return (
     <section
@@ -306,7 +308,7 @@ function ToComplete({ handle, items }: { handle: string; items: readonly PersonS
       <h2 id="to-complete-title" className="mb-2 text-label font-semibold text-dq">
         ยังต้องเพิ่ม
       </h2>
-      <ul className="space-y-1.5">
+      <ul className="sm:space-y-1.5">
         {items.map((item) => (
           <li key={item} className="flex items-center gap-2">
             <svg aria-hidden="true" viewBox="0 0 16 16" className="size-4 shrink-0 text-dq">

@@ -123,4 +123,20 @@ describe('what is still to complete (#112)', () => {
       expect(window.location.pathname + window.location.hash).toBe('/person#handle-one');
     },
   );
+
+  it('brings the section to the top, since a tap draws no focus ring to find it by', async () => {
+    // jsdom has no scrolling.
+    const scrolled = vi.fn<(this: Element, options?: unknown) => void>();
+    Element.prototype.scrollIntoView = scrolled;
+    serve(UNIT_STAFF, () => ({ ...ALIVE, toComplete: ['caregiver'] }));
+    renderInBrowserAt('/person#handle-one');
+
+    const toComplete = within(await screen.findByRole('region', { name: 'ยังต้องเพิ่ม' }));
+    await userEvent.click(toComplete.getByRole('link', { name: 'ผู้ดูแล' }));
+
+    expect(scrolled.mock.contexts).toEqual([
+      screen.getByRole('heading', { level: 2, name: 'เครือข่ายผู้ดูแล' }),
+    ]);
+    expect(scrolled).toHaveBeenCalledWith({ block: 'start' });
+  });
 });

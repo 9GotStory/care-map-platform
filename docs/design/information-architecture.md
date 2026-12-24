@@ -6,7 +6,7 @@ Decided by the Product Owner on 2026-12-09 through `/grill-with-docs`, after the
 
 | Section | Who sees it |
 |---|---|
-| People in care (คนในความดูแล) | Users with access to people's data |
+| People in care (คนในความดูแล; for `District Health Office Staff`, ทะเบียนบุคคลกลุ่มเปราะบาง) | Users with access to people's data |
 | Flood (น้ำท่วม) | Users with access to people's data |
 | PM2.5 (ฝุ่น PM2.5) | Users with access to people's data |
 | District Health Office work (งานของ สสอ.) | `District Health Office Staff` only |
@@ -47,10 +47,13 @@ A section the user has no permission for is not shown at all (ADR-0009).
 
 1. **Header:**
    - name and age;
-   - `Primary Responsible Unit`;
+   - `Dependency Level`, the most prominent fact after the name, with the ADL score, the day it was assessed and whether the criteria are provisional (Product Owner, 2026-12-13, with `9GotStory/care-map#112`);
+   - `Primary Responsible Unit`, with since when, by whom and why. It is stated here and in no section;
    - `Registration Status` and `Vital Status`, shown separately;
    - any flags.
-2. **Registry sections:**
+
+   For a `Deceased` person the header leaves out the `Dependency Level` and the unit, and their sections state them.
+2. **Registry sections:** each item still to complete links to its section.
    - identity and identifiers (masked);
    - dwelling and residence;
    - care network;
