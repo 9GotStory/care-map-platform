@@ -75,6 +75,10 @@ export const EMPTY_DRAFT: Draft = {
   responsibleUnit: '',
 };
 
+/** Whether anything typed or chosen would be lost with the form: more than it began with (#108). */
+export const isChanged = (draft: Draft, { startsWith }: RegistrationKind<unknown>) =>
+  JSON.stringify(draft) !== JSON.stringify({ ...EMPTY_DRAFT, ...startsWith });
+
 /** The fields a problem can point to, with the one label the form and its error summary share. */
 export const FIELD_LABEL = {
   ...NAME_PART_LABEL,

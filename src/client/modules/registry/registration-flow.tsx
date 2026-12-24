@@ -18,10 +18,11 @@ import {
 import { PageReadState } from '@/components/shell/page-read-state';
 import { SaveButton } from '@/components/shell/save-button';
 import { SaveFailure } from '@/components/shell/save-failure';
+import { UnsavedGuard } from '@/components/shell/unsaved-guard';
 import { useYearCheck } from '@/components/shell/use-year-check';
 import { usePageRead } from '@/lib/use-page-read';
 import { sessionQueryOptions } from '@/features/session/queries';
-import type { RefusalReasons } from '@/lib/failure-code';
+import { saveOutcomeOf, type RefusalReasons } from '@/lib/failure-code';
 import { CURRENT_ADL_CRITERIA, type DependencyLevel } from '@shared/modules/adl-criteria';
 import { NAME_TITLE_TEXT } from '@shared/modules/person-name';
 import {
@@ -53,6 +54,7 @@ import {
   asksRecordedAge,
   EMPTY_DRAFT,
   FIELD_LABEL,
+  isChanged,
   type BirthPrecision,
   type RegistrationKind,
   type Draft,
@@ -249,6 +251,15 @@ export function RegistrationFlow<Registration extends RegisterInEmergency>({
 
   return (
     <div className={`space-y-5 ${cover.chosen}`}>
+      {isChanged(draft, kind) && (
+        <UnsavedGuard
+          outcomeUnknown={
+            register.isPending ||
+            (register.isError && saveOutcomeOf(register.error, reasons).saved === 'unknown')
+          }
+          primaryButton={cover.primaryButton}
+        />
+      )}
       <PageReadState
         read={optionsRead}
         title="โหลดแบบฟอร์มลงทะเบียนไม่สำเร็จ"

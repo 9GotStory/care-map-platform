@@ -387,6 +387,30 @@ describe('registering a Person who is not in the registry (Spec #2 stories 69, 7
     expect(sentTo(calls, REGISTER)).toEqual([{ method: 'POST', path: REGISTER, body: REGISTERED }]);
   });
 
+  it('asks before what was typed is lost, but not for what the form begins with (#108)', async () => {
+    serve(UNIT);
+    const user = userEvent.setup();
+    renderAt(ADD_PAGE);
+    await openForm(user);
+    const back = { name: `‹ ${EVENT.name}` };
+
+    await user.click(screen.getByRole('link', back));
+    await user.click(
+      within(await screen.findByRole('dialog', { name: 'ออกจากหน้านี้?' })).getByRole('button', {
+        name: 'อยู่ต่อ',
+      }),
+    );
+    expect(screen.getByTestId('address')).toHaveTextContent(ADD_PAGE);
+
+    await user.selectOptions(screen.getByLabelText('คำนำหน้า'), 'ไม่ระบุ');
+    await user.clear(screen.getByLabelText('ชื่อ'));
+    await user.clear(screen.getByLabelText('นามสกุล'));
+    expect(screen.getByLabelText('เหตุที่ยังไม่มีเลข')).toHaveValue('not_yet_known');
+    await user.click(screen.getByRole('link', back));
+
+    expect(await screen.findByRole('heading', { name: 'รายชื่อ' })).toBeVisible();
+  });
+
   it("offers only the villages of the event's area", async () => {
     serve(UNIT);
     const user = userEvent.setup();
