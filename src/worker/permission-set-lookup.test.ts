@@ -3,6 +3,11 @@ import { env } from 'cloudflare:workers';
 import { afterEach, beforeAll, expect, it } from 'vitest';
 import { seedAccount } from './test/accounts';
 
+/**
+ * The permission sets the database knows (ADR-0009; #79): a lookup table that a later
+ * migration adds a set to with one INSERT. Synthetic Data only.
+ */
+
 const HOLDER = 'permission-set-holder';
 
 const grant = (permissionSet: string) =>
@@ -20,10 +25,6 @@ async function heldSets(): Promise<string[]> {
   return results.map((row) => row.permission_set);
 }
 
-/**
- * The permission sets the database knows (ADR-0009; #79): a lookup table that a later
- * migration adds a set to with one INSERT. Synthetic Data only.
- */
 beforeAll(async () => {
   await seedAccount(env.DB, {
     userId: HOLDER,
@@ -60,12 +61,14 @@ it('lets an account hold a set once one INSERT has added it to the lookup table'
   expect(await heldSets()).toEqual(['synthetic_added_set']);
 });
 
-it('refuses a grant of a set it does not know, and takes every one it does', async () => {
+it('refuses a grant of a permission set it does not know', async () => {
   await expect(grant('synthetic_unknown_set').run()).rejects.toThrow(
     'FOREIGN KEY constraint failed',
   );
   expect(await heldSets()).toEqual([]);
+});
 
+it('takes a grant of every permission set the code declares', async () => {
   await env.DB.batch(HELD_PERMISSION_SETS.map(grant));
   expect(await heldSets()).toEqual([...HELD_PERMISSION_SETS].sort());
 });

@@ -1,7 +1,6 @@
 import { applyD1Migrations } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { expect, it } from 'vitest';
-import { seedAccount } from './test/accounts';
 
 /**
  * Migration 0038 as an upgrade from 0037 (#79): the grant table is replaced, and nothing it
@@ -14,79 +13,84 @@ it('keeps every grant, and a change of grants still moves the access version', a
   expect(before.length).toBe(37);
   await applyD1Migrations(db, before);
 
-  const everySet = [
-    'audit_viewer',
-    'delivery_reviewer',
-    'disposition_approver',
-    'event_coordinator',
-    'identifier_reveal',
-    'identifier_search',
-    'module_activation_approver',
-    'registry_steward',
+  // Every set 0037 knew, written out: a later set is no part of this upgrade.
+  const grantsBefore = [
+    ['holds-all', 'audit_viewer'],
+    ['holds-all', 'delivery_reviewer'],
+    ['holds-all', 'disposition_approver'],
+    ['holds-all', 'event_coordinator'],
+    ['holds-all', 'identifier_reveal'],
+    ['holds-all', 'identifier_search'],
+    ['holds-all', 'module_activation_approver'],
+    ['holds-all', 'registry_steward'],
+    ['holds-one', 'audit_viewer'],
   ];
-  const account = (userId: string, permissionSets: string[]) =>
-    seedAccount(db, {
-      userId,
-      displayName: 'ผู้ถือสิทธิ์ ทดสอบ',
-      status: 'approved',
-      issuer: 'test',
-      subject: userId,
-      permissionSets,
-    });
-  await account('holds-all', everySet);
-  await account('holds-one', ['audit_viewer']);
-  await account('holds-none', []);
-
-  const grants = async () =>
-    (
-      await db
+  await db.batch([
+    db.prepare(
+      `INSERT INTO platform_user_account (user_id, display_name, status)
+       VALUES ('holds-all', 'ผู้ถือสิทธิ์ทุกชุด ทดสอบ', 'approved'),
+              ('holds-one', 'ผู้ถือสิทธิ์ชุดเดียว ทดสอบ', 'approved')`,
+    ),
+    ...grantsBefore.map((grant) =>
+      db
         .prepare(
-          `SELECT user_id, permission_set FROM platform_permission_set_grant
-            ORDER BY user_id, permission_set`,
+          'INSERT INTO platform_permission_set_grant (user_id, permission_set) VALUES (?, ?)',
         )
-        .all()
-    ).results;
-  const versions = async () =>
-    (
-      await db
-        .prepare('SELECT user_id, access_version FROM platform_user_account ORDER BY user_id')
-        .all()
-    ).results;
-  const versionsBefore = await versions();
+        .bind(...grant),
+    ),
+  ]);
+  const accessVersions = async () => {
+    const { results } = await db
+      .prepare('SELECT user_id, access_version FROM platform_user_account ORDER BY user_id')
+      .all<{ user_id: string; access_version: number }>();
+    return results.map((row) => [row.user_id, row.access_version]);
+  };
+  const versionsBefore = [
+    ['holds-all', 8],
+    ['holds-one', 1],
+  ];
+  expect(await accessVersions()).toEqual(versionsBefore);
 
   await applyD1Migrations(db, migrations);
 
-  expect(await grants()).toEqual([
-    ...everySet.map((set) => ({ user_id: 'holds-all', permission_set: set })),
-    { user_id: 'holds-one', permission_set: 'audit_viewer' },
-  ]);
+  const { results } = await db
+    .prepare(
+      `SELECT user_id, permission_set FROM platform_permission_set_grant
+        ORDER BY user_id, permission_set`,
+    )
+    .all<{ user_id: string; permission_set: string }>();
+  expect(results.map((row) => [row.user_id, row.permission_set])).toEqual(grantsBefore);
   // The upgrade is not itself a change of anyone's access.
-  expect(await versions()).toEqual(versionsBefore);
+  expect(await accessVersions()).toEqual(versionsBefore);
 
-  const versionOfHoldsOne = async () =>
-    db
-      .prepare("SELECT access_version FROM platform_user_account WHERE user_id = 'holds-one'")
-      .first<number>('access_version');
-  const start = (await versionOfHoldsOne())!;
   await db
     .prepare(
       `INSERT INTO platform_permission_set_grant (user_id, permission_set)
        VALUES ('holds-one', 'registry_steward')`,
     )
     .run();
-  expect(await versionOfHoldsOne()).toBe(start + 1);
+  expect(await accessVersions()).toEqual([
+    ['holds-all', 8],
+    ['holds-one', 2],
+  ]);
   await db
     .prepare(
       `UPDATE platform_permission_set_grant SET permission_set = 'event_coordinator'
         WHERE user_id = 'holds-one' AND permission_set = 'registry_steward'`,
     )
     .run();
-  expect(await versionOfHoldsOne()).toBe(start + 2);
+  expect(await accessVersions()).toEqual([
+    ['holds-all', 8],
+    ['holds-one', 3],
+  ]);
   await db
     .prepare(
       `DELETE FROM platform_permission_set_grant
         WHERE user_id = 'holds-one' AND permission_set = 'event_coordinator'`,
     )
     .run();
-  expect(await versionOfHoldsOne()).toBe(start + 3);
+  expect(await accessVersions()).toEqual([
+    ['holds-all', 8],
+    ['holds-one', 4],
+  ]);
 });
