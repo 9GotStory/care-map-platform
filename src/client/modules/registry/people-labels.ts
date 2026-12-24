@@ -47,11 +47,16 @@ export const DEPENDENCY_LEVEL_LABEL: Record<DependencyLevel, string> = {
   socially_active: 'ติดสังคม',
 };
 
-/** What the people list can be kept to by level: the two ways of having none are told apart (#19). */
-export const LEVEL_FILTER_LABEL: Record<LevelFilter, string> = {
-  ...DEPENDENCY_LEVEL_LABEL,
+/** The two ways of having no Dependency Level, told apart (GLOSSARY: Not Assessed, Assessment Unknown). */
+export const NO_LEVEL_LABEL = {
   not_assessed: 'ยังไม่ได้ประเมิน',
   unknown: 'ไม่ทราบผลประเมิน',
+} as const;
+
+/** What the people list can be kept to by level (#19). */
+export const LEVEL_FILTER_LABEL: Record<LevelFilter, string> = {
+  ...DEPENDENCY_LEVEL_LABEL,
+  ...NO_LEVEL_LABEL,
 };
 
 /** What having no Primary Responsible Unit is called, as a value and as a choice. */
@@ -73,6 +78,9 @@ export const PEOPLE_ORDER_TEXT: Record<PeopleSort, Record<SortOrder, string>> = 
     desc: 'เรียงตามระดับพึ่งพิง ติดสังคมก่อน คนที่ยังไม่มีระดับอยู่ท้าย',
   },
 };
+
+/** What a person page opened from the people list calls the way back, whatever the list is titled (#112). */
+export const BACK_TO_PEOPLE = 'กลับไปรายชื่อ';
 
 /** Why the people list may not be read. */
 export const PEOPLE_LIST_REFUSAL: Refusals = {

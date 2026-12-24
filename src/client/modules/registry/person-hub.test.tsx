@@ -437,9 +437,13 @@ describe('the responsible units (#1 story 96; 9GotStory/care-map#161)', () => {
     renderPage();
 
     const units = await sectionTitled('หน่วยรับผิดชอบ');
-    expect(textOf(units)).toContain(
+    // The head of the page is the one place that names it, with since when, by whom and why (#112).
+    const header = screen.getByRole('heading', { level: 1 }).closest('header')!;
+    expect(textOf(header)).toContain(
       'หน่วยบริการหลักที่รับผิดชอบ: รพ.สต.ทดสอบหนึ่ง ตั้งแต่ 15 ธ.ค. 2569 · กำหนดโดย สมชาย ทดสอบ · เหตุผล: ยืนยันว่าดูแลอยู่',
     );
+    expect(screen.getAllByText(/รพ\.สต\.ทดสอบหนึ่ง/)).toHaveLength(1);
+    expect(units).not.toHaveTextContent('หน่วยบริการหลักที่รับผิดชอบ');
     expect(
       within(within(units).getByRole('list', { name: 'หน่วยบริการร่วมดูแล' }))
         .getAllByRole('listitem')

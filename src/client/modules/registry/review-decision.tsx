@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
-import { focusRing, secondaryButtonClass } from '@/components/shell/form-controls';
+import { secondaryButtonClass } from '@/components/shell/form-controls';
+import { reachedTitleClass } from '@/components/shell/page-style';
 import { PageReadState } from '@/components/shell/page-read-state';
 import { SaveFailure } from '@/components/shell/save-failure';
 import { failureCode, hasCode } from '@/lib/failure-code';
@@ -181,11 +182,7 @@ function ItemCorrection({
   }, [ready]);
   return (
     <div className="space-y-3">
-      <h3
-        ref={heading}
-        tabIndex={-1}
-        className={`scroll-mt-4 rounded-[4px] text-title font-bold ${focusRing}`}
-      >
+      <h3 ref={heading} tabIndex={-1} className={reachedTitleClass}>
         แก้ไขข้อมูลบ้าน
       </h3>
       {houseRead.status !== 'ready' || house.data === undefined ? (

@@ -1,21 +1,24 @@
 import type { ReactNode } from 'react';
-import type { PartState } from '@shared/schemas/person';
+import type { PartState, RegistrySection } from '@shared/schemas/person';
 import { NotRecorded } from '@/components/shell/data-quality-tag';
 import { PageSection } from '@/components/shell/page-section';
 import { SECTION_PART_LABEL } from './people-labels';
 import type { PersonView } from './people-queries';
 import { useNothingMissing } from './record-state';
+import { sectionHeadingId } from './section-heading';
 import { stampText, type Recorded } from './stamp-text';
 
 type SectionState = PersonView['sections'][keyof PersonView['sections']];
 
 /** A registry section of the page: what of it is recorded and since when, then its facts (#1 story 93). */
 export function Section({
+  name,
   title,
   state,
   action,
   children,
 }: {
+  name: RegistrySection;
   title: string;
   state: SectionState;
   /** What can be done to this section, beside its title. */
@@ -23,7 +26,7 @@ export function Section({
   children: ReactNode;
 }) {
   return (
-    <PageSection title={title} action={action}>
+    <PageSection title={title} headingId={sectionHeadingId(name)} action={action}>
       <StateLines state={state} />
       {children}
     </PageSection>

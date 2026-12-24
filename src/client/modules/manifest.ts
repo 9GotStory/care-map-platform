@@ -11,6 +11,12 @@ export interface ForRoles {
   roles?: readonly Role[];
 }
 
+/** One link of the shell's navigation; its label may depend on the roles the reader holds. */
+export interface NavigationEntry extends ForRoles {
+  to: string;
+  label: string | ((held: readonly Role[]) => string);
+}
+
 /**
  * A Module's frontend Module Manifest (ADR-0015): what it adds to the shell. It
  * agrees with the backend manifest through the Module ID, and the shell shows
@@ -18,7 +24,7 @@ export interface ForRoles {
  */
 export interface FrontendModuleManifest {
   moduleId: ModuleId;
-  navigation: readonly ({ to: string; label: string } & ForRoles)[];
+  navigation: readonly NavigationEntry[];
   routes: readonly ({ path: string; element: ReactNode } & ForRoles)[];
   /** The home a role starts on, when this Module provides it (information architecture §2). */
   roleHomes?: readonly { role: Role; element: ReactNode }[];

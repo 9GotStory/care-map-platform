@@ -1,7 +1,8 @@
 import { useQuery, type QueryKey, type UseQueryOptions } from '@tanstack/react-query';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { FailureMessage } from '@/components/shell/failure-message';
-import { focusRing, secondaryButtonClass } from '@/components/shell/form-controls';
+import { secondaryButtonClass } from '@/components/shell/form-controls';
+import { reachedTitleClass } from '@/components/shell/page-style';
 import { PageReadState } from '@/components/shell/page-read-state';
 import { failureCode } from '@/lib/failure-code';
 import { usePageRead } from '@/lib/use-page-read';
@@ -70,7 +71,7 @@ export function ItemView({
           id={id}
           ref={heading}
           tabIndex={-1}
-          className={`scroll-mt-4 rounded-[4px] text-title font-bold break-words tabular-nums ${focusRing}`}
+          className={`${reachedTitleClass} break-words tabular-nums`}
         >
           {about}
         </h2>

@@ -43,7 +43,7 @@ export function CareNetworkSection({ handle, person }: { handle: string; person:
   const volunteersId = useId();
   const primary = person.caregivers.find((member) => member.primary);
   return (
-    <Section title="เครือข่ายผู้ดูแล" state={person.sections.care_network}>
+    <Section name="care_network" title="เครือข่ายผู้ดูแล" state={person.sections.care_network}>
       <div className="space-y-1">
         <h3 id={caregiversId} className={subheadingClass}>
           ผู้ดูแล

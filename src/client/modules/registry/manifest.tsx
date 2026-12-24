@@ -7,6 +7,7 @@ import { CorrectDwellingPage } from './correct-dwelling-page';
 import { DistrictWorkPage } from './district-work-page';
 import { MasterDataPage } from './master-data-page';
 import { PeopleListPage } from './people-list-page';
+import { peopleListWords } from './people-list-words';
 import { PersonPage } from './person-page';
 import { RecordDeathPage } from './record-death-page';
 import { RecordAdlPage } from './record-adl-page';
@@ -32,7 +33,7 @@ const QUEUE_ROLES: readonly Role[] = ['district_health_office_staff'];
 export const registryFrontend: FrontendModuleManifest = {
   moduleId: REGISTRY_MODULE.moduleId,
   navigation: [
-    { to: '/people', label: 'คนในความดูแล', roles: PEOPLE_ROLES },
+    { to: '/people', label: (held) => peopleListWords(held).title, roles: PEOPLE_ROLES },
     { to: '/district-work', label: 'งานของ สสอ.', roles: QUEUE_ROLES },
     { to: '/master-data', label: 'ข้อมูลหลัก', roles: ['system_administrator'] },
   ],

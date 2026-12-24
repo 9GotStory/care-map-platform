@@ -6,6 +6,7 @@ import { History, HistoryEntry } from '@/components/shell/history';
 import { PastPeriod } from './person-history';
 import type { PersonView } from './people-queries';
 import { Section } from './person-section';
+import { useRecordClosed } from './record-state';
 import { stampText } from './stamp-text';
 import { TransferRequestAction } from './transfer-request';
 import { CurrentUnitText, ResponsibleUnitText } from './responsible-unit-text';
@@ -13,23 +14,13 @@ import { CurrentUnitText, ResponsibleUnitText } from './responsible-unit-text';
 type CareEntry = PersonView['careHistory'][number];
 
 /**
- * Who is responsible for the Person (#1 story 96): the Primary Responsible Unit, the
- * Supporting Care Units beside it, and who was before. A supporting unit is only shown:
- * it opens no access and cannot be added here yet (OI-52).
+ * The Primary Responsible Unit, since when, by whom and why. The page says it once (#112): at
+ * its head, or for a Deceased Person, whose head leaves it out, in the section below.
  */
-export function ResponsibleUnitsSection({
-  handle,
-  person,
-}: {
-  handle: string;
-  person: PersonView;
-}) {
-  const supportingId = useId();
-  const [current, ...before] = person.careHistory;
-  const supporting = person.supportingUnits;
-  const pending = person.openItems.find((item) => item.kind === 'transfer_request');
+export function PrimaryUnitLines({ person }: { person: PersonView }) {
+  const [current] = person.careHistory;
   return (
-    <Section title="หน่วยรับผิดชอบ" state={person.sections.responsible_units}>
+    <div>
       <p>
         <span className="text-mute">หน่วยบริการหลักที่รับผิดชอบ: </span>
         <CurrentUnitText unit={person.responsibleUnit} />
@@ -40,6 +31,30 @@ export function ResponsibleUnitsSection({
           {assignedText(current)}
         </p>
       )}
+    </div>
+  );
+}
+
+/**
+ * Who is responsible for the Person (#1 story 96) beside the Primary Responsible Unit: a
+ * Transfer that waits, the Supporting Care Units, and who was before. A supporting unit is only
+ * shown: it opens no access and cannot be added here yet (OI-52).
+ */
+export function ResponsibleUnitsSection({
+  handle,
+  person,
+}: {
+  handle: string;
+  person: PersonView;
+}) {
+  const supportingId = useId();
+  const closed = useRecordClosed();
+  const before = person.careHistory.slice(1);
+  const supporting = person.supportingUnits;
+  const pending = person.openItems.find((item) => item.kind === 'transfer_request');
+  return (
+    <Section name="responsible_units" title="หน่วยรับผิดชอบ" state={person.sections.responsible_units}>
+      {closed && <PrimaryUnitLines person={person} />}
       {pending && <PendingTransfer to={pending.receivingUnit.name} />}
       <TransferRequestAction handle={handle} person={person} />
       <div className="space-y-1 pt-3">

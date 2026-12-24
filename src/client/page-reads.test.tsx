@@ -114,7 +114,7 @@ describe('trying again to read a page', () => {
     available = true;
     await userEvent.click(within(banner).getByRole('button', { name: 'ลองใหม่' }));
 
-    expect(await screen.findByText('ยังไม่มีคนในความดูแล')).toBeInTheDocument();
+    expect(await screen.findByText('ยังไม่มีคนในทะเบียนบุคคลกลุ่มเปราะบาง')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 

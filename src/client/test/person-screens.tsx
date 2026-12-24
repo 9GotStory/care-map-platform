@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { BrowserRouter, MemoryRouter } from 'react-router';
 import { vi } from 'vitest';
 import { App } from '@/App';
 import { peoplePage } from './people-page';
@@ -123,6 +123,18 @@ export function renderAt(path: string) {
       <MemoryRouter initialEntries={[path]}>
         <App />
       </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+/** Renders the App at the browser's own address, for what `window.location` or its history decides. */
+export function renderInBrowser() {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <BrowserRouter>
+        <App />
+      </BrowserRouter>
     </QueryClientProvider>,
   );
 }

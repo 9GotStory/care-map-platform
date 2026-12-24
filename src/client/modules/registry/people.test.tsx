@@ -238,6 +238,51 @@ describe("my unit's people (#12)", () => {
     );
   });
 
+  // Characterization: someone who holds both roles sees the whole district, so its name stands.
+  it('is titled for the district for someone who holds both roles (#112)', async () => {
+    serve({ ...DISTRICT_STAFF_ME, roles: [...UNIT_STAFF_ME.roles, ...DISTRICT_STAFF_ME.roles] });
+    renderAt('/people');
+
+    const title = 'ทะเบียนบุคคลกลุ่มเปราะบาง';
+    expect(await screen.findByRole('heading', { level: 1, name: title })).toBeVisible();
+    expect(screen.getAllByRole('link', { name: title })).toHaveLength(1);
+    expect(screen.queryByText('คนในความดูแล')).toBeNull();
+  });
+
+  it('says plainly when nobody is in the registry yet, by its district name (#112)', async () => {
+    serve(DISTRICT_STAFF_ME, (call) =>
+      call.path.endsWith('/people') && call.method === 'GET'
+        ? Response.json(peoplePage([]))
+        : undefined,
+    );
+    renderAt('/people');
+
+    expect(await screen.findByText('ยังไม่มีคนในทะเบียนบุคคลกลุ่มเปราะบาง')).toBeVisible();
+  });
+
+  it.each([
+    [UNIT_STAFF_ME, 'คนในความดูแล'],
+    [DISTRICT_STAFF_ME, 'ทะเบียนบุคคลกลุ่มเปราะบาง'],
+  ])('is named by its title where another page leads back to it (#112)', async (me, title) => {
+    serve(me, (call) =>
+      call.path.startsWith('/api/modules/registry/people/handle')
+        ? Response.json({ error: { code: 'PERSON_NOT_FOUND', message: 'x' } }, { status: 404 })
+        : undefined,
+    );
+    const { unmount } = renderAt('/people/new');
+    expect(await screen.findByRole('link', { name: `‹ ${title}` })).toHaveAttribute(
+      'href',
+      '/people',
+    );
+    unmount();
+
+    renderAt('/person#handle-other');
+    expect(await screen.findByRole('link', { name: `กลับไปที่${title}` })).toHaveAttribute(
+      'href',
+      '/people',
+    );
+  });
+
   it('names the page in the browser tab', async () => {
     serve(UNIT_STAFF_ME);
     renderAt('/people');
@@ -266,10 +311,23 @@ describe("my unit's people (#12)", () => {
     ).not.toBeInTheDocument();
   });
 
+  it('is titled the Vulnerable Person Registry for District Health Office Staff, who see the whole district (#112)', async () => {
+    serve(DISTRICT_STAFF_ME);
+    renderAt('/people');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'ทะเบียนบุคคลกลุ่มเปราะบาง' }),
+    ).toBeVisible();
+    expect(document.title).toBe('ทะเบียนบุคคลกลุ่มเปราะบาง · Care Map');
+    expect(
+      await screen.findByRole('table', { name: 'รายชื่อในทะเบียนบุคคลกลุ่มเปราะบาง' }),
+    ).toBeVisible();
+  });
+
   it('is offered to District Health Office Staff, and not to a System Administrator', async () => {
     serve(DISTRICT_STAFF_ME);
     const { unmount } = renderAt('/');
-    expect(await screen.findByRole('link', { name: 'คนในความดูแล' })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: 'ทะเบียนบุคคลกลุ่มเปราะบาง' })).toHaveAttribute(
       'href',
       '/people',
     );
@@ -658,7 +716,7 @@ describe('the person page (#12)', () => {
   });
 
   it.each([
-    ['the ordinary list', null, 'คนในความดูแล', '/people'],
+    ['the ordinary list', null, 'กลับไปรายชื่อ', '/people'],
     [
       'the list it was opened from',
       { wayBack: { path: '/flood/events/e-1?page=2', label: 'รายชื่อในเหตุการณ์น้ำท่วม' } },
@@ -670,6 +728,18 @@ describe('the person page (#12)', () => {
     renderAt({ pathname: '/person', hash: '#handle-one', state });
 
     expect(await screen.findByRole('link', { name: `‹ ${name}` })).toHaveAttribute('href', path);
+  });
+
+  it('leads back to the page of the people list it was opened from', async () => {
+    serve(UNIT_STAFF_ME);
+    renderAt('/people?level=bed_bound');
+
+    await userEvent.click(await screen.findByRole('link', { name: 'นางสมมติ ทดสอบ' }));
+
+    expect(await screen.findByRole('link', { name: '‹ กลับไปรายชื่อ' })).toHaveAttribute(
+      'href',
+      '/people?level=bed_bound',
+    );
   });
 
   it('shows the three parts of the name, one not recorded told in plain words and never as a gap', async () => {
@@ -743,16 +813,12 @@ describe('the person page (#12)', () => {
     renderAt('/person#handle-one');
 
     const health = await screen.findByRole('region', { name: 'สุขภาพ' });
-    expect(within(health).getByText('ติดเตียง')).toBeVisible();
-    expect(
-      within(health).getByText(
-        'คะแนน ADL 3/20 · เกณฑ์ชั่วคราว · ประเมินเมื่อ 12 ธ.ค. 2569 · บันทึก 13 ธ.ค. 2569 โดย สมศรี ทดสอบ',
-      ),
-    ).toBeVisible();
+    expect(health).toHaveTextContent(
+      'การประเมิน ADL: คะแนน 3/20 · ประเมินเมื่อ 12 ธ.ค. 2569 · บันทึก 13 ธ.ค. 2569 โดย สมศรี ทดสอบ',
+    );
     const dwelling = screen.getByRole('region', { name: 'ที่อยู่อาศัย' });
     expect(within(dwelling).getByText('12/1 บ้านทดสอบเหนือ ม.1 ต.ตำบลสมมติหนึ่ง')).toBeVisible();
     expect(within(dwelling).getByText('ไม่มีพิกัด')).toBeVisible();
-    expect(within(health).getByText('ระดับภาวะพึ่งพิง:')).toBeVisible();
     const identity = screen.getByRole('region', { name: 'ตัวตน' });
     expect(within(identity).getByText('ปีเกิด พ.ศ. 2491')).toBeVisible();
     // Each fact with its own stamp: who they are, and the national ID.
@@ -892,8 +958,9 @@ describe('the history of the Primary Responsible Unit (Spec #4 story 99)', () =>
     renderAt('/person#handle-one');
 
     const care = await screen.findByRole('region', { name: 'หน่วยรับผิดชอบ' });
+    const header = screen.getByRole('heading', { level: 1 }).closest('header')!;
     expect(
-      within(care).getByText(
+      within(header).getByText(
         'ตั้งแต่ 14 ธ.ค. 2569 · กำหนดโดย สมชาย สาธารณสุขอำเภอ ทดสอบ · เหตุผล: โทรสอบถาม รพ.สต. แล้ว ยืนยันว่าดูแลอยู่',
       ),
     ).toBeVisible();
@@ -912,8 +979,10 @@ describe('the Primary Responsible Unit with no assignment behind it', () => {
     renderAt('/person#handle-one');
 
     const care = await screen.findByRole('region', { name: 'หน่วยรับผิดชอบ' });
-    expect(within(care).getByText('รพ.สต.ทดสอบหนึ่ง')).toBeVisible();
-    expect(within(care).queryByText(/เหตุผล|ประวัติ/)).not.toBeInTheDocument();
+    const header = screen.getByRole('heading', { level: 1 }).closest('header')!;
+    expect(within(header).getByText('รพ.สต.ทดสอบหนึ่ง')).toBeVisible();
+    expect(within(header).getByText('ตั้งแต่ 13 ธ.ค. 2569 · กำหนดโดย สมศรี ทดสอบ')).toBeVisible();
+    expect(within(care).queryByText(/ประวัติ/)).not.toBeInTheDocument();
   });
 });
 
