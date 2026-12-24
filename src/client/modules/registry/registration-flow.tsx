@@ -255,7 +255,8 @@ export function RegistrationFlow<Registration extends RegisterInEmergency>({
 
   return (
     <div className={`space-y-5 ${cover.chosen}`}>
-      {isChanged(draft, kind) && (
+      {/* Once saved, nothing is lost, though this may still stand while the next page is drawn. */}
+      {isChanged(draft, kind) && !register.isSuccess && (
         <UnsavedGuard
           saveSoFar={register.isPending ? 'saving' : maybeSaved ? 'unsure' : 'not_saved'}
           primaryButton={cover.primaryButton}

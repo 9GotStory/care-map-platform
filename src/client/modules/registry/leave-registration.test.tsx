@@ -296,12 +296,35 @@ describe('leaving the registration form with something typed (#108)', () => {
     await fillAndSave(user);
 
     await waitFor(() => expect(window.location.pathname).toBe('/person'));
+    // The address changes a moment before the page is drawn.
+    await waitFor(() => expect(browserAsks()).toBe(false));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(browserAsks()).toBe(false);
     await user.click(
       within(screen.getByRole('navigation')).getByRole('link', { name: 'คนในความดูแล' }),
     );
     expect(await onPeopleList()).toBeVisible();
+  });
+
+  it('never says that nothing was saved when the save is answered while it asks', async () => {
+    let saved: (answer: Response) => void = () => undefined;
+    serve([], () => new Promise((resolve) => (saved = resolve)));
+    const user = userEvent.setup();
+    renderApp();
+    await fillAndSave(user);
+    await user.click(screen.getByRole('link', CANCEL));
+    await screen.findByRole('dialog', ASKED);
+    const said: string[] = [];
+    const watching = new MutationObserver(() => {
+      said.push(screen.queryByRole('dialog')?.textContent ?? '');
+    });
+    watching.observe(document.body, { childList: true, characterData: true, subtree: true });
+
+    saved(Response.json({ handle: 'handle-new' }, { status: 201 }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    watching.disconnect();
+    expect(window.location.pathname).toBe('/person');
+    expect(said.join()).not.toContain('ยังไม่ได้บันทึก');
   });
 
   const refused = () =>
