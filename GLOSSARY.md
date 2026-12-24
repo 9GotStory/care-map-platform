@@ -267,7 +267,7 @@ A user who manages accounts and settings. The role carries no access to health d
 _Avoid_: Admin (meaning sees everything), superuser
 
 **Event Coordinator** (ผู้ประสานเหตุการณ์ภัย):
-A **District Health Office Staff** member granted the **Permission** to declare, adjust and close a **Flood Event**, and to confirm, dismiss and close a **PM2.5 Episode**. Service Unit Staff see events but hold no such Permission.
+A **District Health Office Staff** member granted the **Permission** to declare, adjust and close a **Flood Event**, and to confirm, dismiss, adjust the area of and close a **PM2.5 Episode**. Service Unit Staff see events but hold no such Permission.
 _Avoid_: Admin, incident commander, emergency mode user
 
 **Registry Steward** (ผู้ดูแลความถูกต้องของทะเบียน):
@@ -591,7 +591,7 @@ The state of an **Air Quality Reading** older than the age allowed for it. It is
 _Avoid_: Latest, current
 
 **PM2.5 Episode** (ช่วงสถานการณ์ฝุ่น):
-A period in which the **Air Quality Readings** for one or more subdistricts within the **Geographic Scope** exceed an approved level. The system detects and proposes it; an **Event Coordinator** confirms, dismisses or closes it, and it may be open at the same time as a **Flood Event**. Detection alone enrols nobody, contacts nobody and grants nothing.
+A period in which the **Air Quality Readings** for one or more subdistricts within the **Geographic Scope** exceed an approved level. The system detects and proposes it; an **Event Coordinator** confirms or dismisses it, adjusts its area while it is open, and closes it, and it may be open at the same time as a **Flood Event**. Detection alone enrols nobody, contacts nobody and grants nothing.
 _Avoid_: Alert, automatic warning, red day
 
 **Individual Monitoring** (การติดตามรายบุคคล):

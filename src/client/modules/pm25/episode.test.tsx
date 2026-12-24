@@ -67,6 +67,8 @@ const PROPOSED = {
     endStatement: 'ยังไม่ประเมิน',
   },
   decision: { subdistricts: [ONE, TWO, THREE] },
+  areaHistory: [],
+  adjustment: null,
 };
 const CONFIRMED = {
   ...PROPOSED,

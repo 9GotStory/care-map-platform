@@ -466,6 +466,60 @@ describe('the order of the list', () => {
   });
 });
 
+// Characterization: the list has read the area in force on each request since #45.
+describe("when the episode's area is adjusted (#48; Spec #3 stories 26 and 27)", () => {
+  const adjust = async (episodeId: string, version: number, subdistrictCodes: string[]) => {
+    const response = await careMap().send(`/modules/pm25/episodes/${episodeId}/area`, COORDINATOR, {
+      subdistrictCodes,
+      reason: 'ควันย้าย (ข้อมูลสมมติ)',
+      version,
+    });
+    expect(response.status).toBe(200);
+  };
+
+  it('lists at once the people a wider area brings in, to their own unit and the district', async () => {
+    await monitored('นางสมมติ อยู่ก่อนแล้ว');
+    await monitored('นางสมมติ เข้ามาใหม่', { villageCode: `${FOG}01` });
+    await monitored('นางสมมติ ของหน่วยบี', { headers: UNIT_B, villageCode: `${FOG}01` });
+    await monitored('นางสมมติ ยังอยู่นอก', { villageCode: `${CLOUD}01` });
+    const episodeId = await confirmed([SMOKE]);
+    expect(namesOf(await careMap().list(episodeId, DHO))).toEqual(['นางสมมติ อยู่ก่อนแล้ว']);
+
+    await adjust(episodeId, 2, [SMOKE, FOG]);
+
+    const ofUnit = await careMap().list(episodeId, UNIT_A);
+    expect(namesOf(ofUnit)).toEqual(['นางสมมติ อยู่ก่อนแล้ว', 'นางสมมติ เข้ามาใหม่']);
+    expect(ofUnit.people[1]?.followUp).toEqual({ state: 'not_followed_up', last: null });
+    expect(namesOf(await careMap().list(episodeId, UNIT_B))).toEqual(['นางสมมติ ของหน่วยบี']);
+    expect((await careMap().list(episodeId, DHO)).total).toBe(3);
+  });
+
+  it('keeps every Monitoring Record of the people a narrower area leaves out', async () => {
+    const fullName = 'นางสมมติ ออกจากพื้นที่';
+    const handle = await monitored(fullName, { villageCode: `${FOG}01` });
+    await monitored('นางสมมติ อยู่ในพื้นที่ต่อ');
+    const episodeId = await confirmed([SMOKE, FOG]);
+    await followUp(episodeId, fullName, { result: 'reached', effectiveAt: hoursAgo(1) });
+
+    await adjust(episodeId, 2, [SMOKE]);
+
+    expect(namesOf(await careMap().list(episodeId, UNIT_A))).toEqual(['นางสมมติ อยู่ในพื้นที่ต่อ']);
+    // Their own page still tells it.
+    const own = await careMap().get(`/modules/pm25/people/${handle}/monitoring`, UNIT_A);
+    expect(await own.json()).toMatchObject({
+      followUps: [{ result: 'reached', recorded: { effectiveAt: hoursAgo(1) } }],
+    });
+
+    // And it counts again once the smoke is back.
+    await adjust(episodeId, 3, [SMOKE, FOG]);
+    const { people } = await careMap().list(episodeId, UNIT_A);
+    expect(people.find((person) => person.fullName === fullName)?.followUp).toMatchObject({
+      state: 'followed_up',
+      last: { recorded: { effectiveAt: hoursAgo(1) } },
+    });
+  });
+});
+
 describe("a Person's follow-up state in the episode (Spec #3 story 34)", () => {
   type Attempt = {
     hours: number;

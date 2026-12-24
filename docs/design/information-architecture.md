@@ -99,6 +99,7 @@ Every section shows whether its data is recorded, not recorded or unknown, and w
 
 - **Watch view.** The section opens to the readings for Song's eight subdistricts. Everyone who can open the section sees it.
 - **Episode page.** While an episode is open, it holds the unit's follow-up list and the `Protection Actions`. The list comes right after the episode's name and area, and how the episode began goes to the foot of the page. The District Health Office sees everyone in the area, with progress by unit first (Product Owner, 2026-12-17, with `9GotStory/care-map#45`). The list has the map as its companion view, as a Flood Event's has (Product Owner, 2026-12-22, with `9GotStory/care-map#46`).
+- **Area.** An Event Coordinator adjusts an open episode's area from a button beside it, on a desktop only; a phone says so in its place. Its history stands folded at the foot of the page, from the area it was confirmed with on, each change with its reason, time and author. Everyone who can open the episode sees it, because it says why their list changed (Product Owner, 2026-12-24, with `9GotStory/care-map#48`).
 - **History.** Closed episodes are kept with their reviews.
 
 ## 8. District Health Office work

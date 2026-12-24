@@ -41,6 +41,8 @@ const CONFIRMED = {
     endStatement: 'ยังไม่ประเมิน',
   },
   decision: null,
+  areaHistory: [],
+  adjustment: null,
 };
 
 /** Nobody of this unit is followed up in the area, so the list stays out of the way. */

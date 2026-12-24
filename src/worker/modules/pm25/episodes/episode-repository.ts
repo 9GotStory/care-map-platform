@@ -6,6 +6,8 @@ export type EpisodeStatus = 'proposed' | 'confirmed' | 'dismissed' | 'closed';
 export interface EpisodeRow {
   episodeId: string;
   status: EpisodeStatus;
+  /** Counts its changes, so that one is made only to the episode as it was seen. */
+  version: number;
   rulesVersion: string;
   proposedAt: string;
   name: string | null;
@@ -18,7 +20,7 @@ export interface EpisodeRow {
 }
 
 const EPISODES = `
-  SELECT e.episode_id AS episodeId, e.status, e.rules_version AS rulesVersion,
+  SELECT e.episode_id AS episodeId, e.status, e.version, e.rules_version AS rulesVersion,
          e.proposed_at AS proposedAt, e.name, e.decided_at AS decidedAt,
          e.decided_by AS decidedBy, e.dismissal_reason AS dismissalReason,
          a.description AS areaDescription,
@@ -130,14 +132,40 @@ export async function triggersOf(
   return results;
 }
 
+/** One area an episode had: the first was chosen at confirmation, and has no reason of its own. */
+interface AreaVersion {
+  area: string;
+  reason: string | null;
+  changedAt: string;
+  changedBy: string;
+}
+
+/** Every area the episode has had, the one in force first; none while it is only proposed. */
+export async function areaHistoryOf(db: D1Database, episodeId: string): Promise<AreaVersion[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT description AS area, reason, changed_at AS changedAt, changed_by AS changedBy
+         FROM pm25_episode_area_version WHERE episode_id = ? ORDER BY version DESC`,
+    )
+    .bind(episodeId)
+    .all<AreaVersion>();
+  return results;
+}
+
 /** The version a proposal is decided at: it is proposed at 1, and decided once. */
 export const DECIDED_VERSION = 2;
+
+/** An area as it is written: its subdistricts, and the words it is kept under. */
+interface DescribedArea {
+  subdistrictCodes: readonly string[];
+  description: string;
+}
 
 /** A confirmation as it is written: the name, and the first version of the area. */
 export interface Confirmation {
   episodeId: string;
   name: string;
-  area: { subdistrictCodes: readonly string[]; description: string };
+  area: DescribedArea;
   confirmedAt: string;
   confirmedBy: string;
 }
@@ -166,6 +194,43 @@ export function confirmationStatements(
       .prepare(
         `INSERT INTO pm25_episode_area_subdistrict (episode_id, version, subdistrict_code)
          SELECT ?, 1, value FROM json_each(?)`,
+      )
+      .bind(episodeId, JSON.stringify(area.subdistrictCodes)),
+  ];
+}
+
+/** A change of an open episode's area as it is written, made to this version of the episode. */
+export interface AreaAdjustment {
+  episodeId: string;
+  version: number;
+  area: DescribedArea;
+  reason: string;
+  changedAt: string;
+  changedBy: string;
+}
+
+/** Refused by the database when the episode changed since that version. */
+export function adjustmentStatements(
+  db: D1Database,
+  { episodeId, version, area, reason, changedAt, changedBy }: AreaAdjustment,
+): D1PreparedStatement[] {
+  return [
+    db
+      .prepare('UPDATE pm25_episode SET version = ? WHERE episode_id = ?')
+      .bind(version + 1, episodeId),
+    db
+      .prepare(
+        `INSERT INTO pm25_episode_area_version (episode_id, version, description, reason,
+           changed_at, changed_by)
+         SELECT ?1, MAX(version) + 1, ?2, ?3, ?4, ?5
+           FROM pm25_episode_area_version WHERE episode_id = ?1`,
+      )
+      .bind(episodeId, area.description, reason, changedAt, changedBy),
+    db
+      .prepare(
+        `INSERT INTO pm25_episode_area_subdistrict (episode_id, version, subdistrict_code)
+         SELECT ?1, (SELECT MAX(version) FROM pm25_episode_area_version WHERE episode_id = ?1), value
+           FROM json_each(?2)`,
       )
       .bind(episodeId, JSON.stringify(area.subdistrictCodes)),
   ];

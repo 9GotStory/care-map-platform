@@ -80,6 +80,16 @@ export const PM25_EPISODE_DISMISSED = {
   },
 } as const;
 
+/** The Domain Event written when an Event Coordinator adjusts an open episode's area: the area now in force. */
+export const PM25_EPISODE_AREA_ADJUSTED = {
+  eventType: 'pm25.episode-area-adjusted',
+  schemaVersion: 1,
+  payloadSchema: {
+    status: { kind: 'code', oneOf: ['confirmed'] },
+    subdistrictCodes: SUBDISTRICT_CODES,
+  },
+} as const;
+
 /** Where the Module serves what a follow-up is recorded by choosing from (#47), under its Module path. */
 export const PM25_FOLLOW_UP_OPTIONS_PATH = '/follow-up-options';
 
