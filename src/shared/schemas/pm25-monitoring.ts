@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { calendarDateSchema } from './person';
+import { calendarDateSchema, type RegistrationStatus } from './person';
 
 /** The day it took effect: today when left out, never after today. */
 const effectiveDate = calendarDateSchema.optional();
@@ -27,3 +27,6 @@ export const endMonitoringSchema = z
   })
   .strict();
 export type EndMonitoring = z.infer<typeof endMonitoringSchema>;
+
+/** What the registry says of a Person that ends it with nobody ending it by hand (#52). */
+export type RegistryEnding = 'deceased' | Exclude<RegistrationStatus, 'active'>;

@@ -24,6 +24,7 @@ import {
 import {
   ENROLLING_CLOSED,
   MONITORING_REFUSAL,
+  REGISTRY_ENDING_LABEL,
   SECTION_REFUSAL,
   SYNTHETIC_RULE_SHORT,
   SYNTHETIC_RULE,
@@ -312,17 +313,22 @@ function EligibilityText({ monitoring: { criteria, eligibility } }: { monitoring
 
 function PastEnrollmentEntry({ past }: { past: PastEnrollment }) {
   const stampOf = useStampOf();
-  const { criteria, reason, started, ended, endReason } = past;
+  const { criteria, reason, started, ended, endReason, endedBecause } = past;
   return (
     <li className="space-y-0.5 py-1.5 text-sm text-pretty break-words tabular-nums">
       <p>
         {thaiDateOfInstant(started.effectiveAt)} – {thaiDateOfInstant(ended.effectiveAt)} ·{' '}
         <ReasonText reason={reason} />
       </p>
-      <p>เหตุผลที่ยุติ: {endReason}</p>
+      <p>เหตุผลที่ยุติ: {endedBecause ? REGISTRY_ENDING_LABEL[endedBecause] : endReason}</p>
       <p className="text-mute">{criteriaText(criteria)}</p>
       <p className="text-mute">เริ่ม: {stampOf(started)}</p>
-      <p className="text-mute">ยุติ: {stampOf(ended)}</p>
+      <p className="text-mute">
+        ยุติ:{' '}
+        {'organization' in ended
+          ? stampOf(ended)
+          : `ระบบยุติให้ตามทะเบียน ${thaiDateOfInstant(ended.enteredAt)}`}
+      </p>
     </li>
   );
 }

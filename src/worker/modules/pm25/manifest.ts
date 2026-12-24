@@ -19,6 +19,7 @@ import type { ProviderSource } from './air-quality/provider';
 import { retrieveReadings } from './air-quality/retrieval';
 import { watchRoutes } from './watch/watch-routes';
 import { DECLARED_CRITERIA, type DeclaredCriteria } from './criteria/criteria';
+import { pm25RecordsAbout } from './disposition-repository';
 import { proposeEpisode } from './episodes/detection';
 import { monitoringRoutes } from './enrollment/monitoring-routes';
 import { episodeRoutes } from './episodes/episode-routes';
@@ -29,6 +30,7 @@ import { followUpOptionsRoutes, recordRoutes } from './follow-up/record-routes';
 import { referralOutcomeRoutes } from './follow-up/referral-outcome-routes';
 import { PM25_PERMISSIONS } from './permissions';
 import { protectionRoutes } from './protection/protection-routes';
+import { pm25EventSubscriptions, pm25LifecycleHandlers } from './registry-lifecycle';
 
 /**
  * The PM2.5 Feature Module (Spec #3), with the one air-quality provider it reads from and
@@ -74,9 +76,9 @@ export const createPm25Module = (
     .route(PM25_PEOPLE_PATH, monitoringRoutes(criteria)),
   permissions: PM25_PERMISSIONS,
   raisedEvents: [PM25_EPISODE_PROPOSED, PM25_EPISODE_CONFIRMED, PM25_EPISODE_DISMISSED],
-  eventSubscriptions: [],
-  // DEC-008: a confirmed death and Data Disposition are handled with #52, once #21 and #25 deliver them.
-  lifecycleHandlers: [],
+  eventSubscriptions: pm25EventSubscriptions,
+  lifecycleHandlers: pm25LifecycleHandlers,
+  recordsAbout: pm25RecordsAbout,
   scheduledJobs: [
     {
       jobId: 'retrieve-readings',

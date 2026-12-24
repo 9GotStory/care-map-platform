@@ -1,4 +1,14 @@
+import type { RegistryEnding } from '@shared/schemas/pm25-monitoring';
 import type { RecordedMoment } from '../../../platform/accounts/recorded-stamp';
+import { ENDED_BY_REGISTRY } from './ended-enrollment-repository';
+
+/** An end somebody recorded, with the reason they gave. */
+type EndedByHand = RecordedMoment & { reason: string };
+
+/** An end that followed from what the registry said of the Person: nobody recorded it (#52). */
+type EndedByRegistry = Pick<RecordedMoment, 'effectiveAt' | 'enteredAt'> & {
+  because: RegistryEnding;
+};
 
 /** A Person under Individual Monitoring (GLOSSARY), now or before. */
 export interface Enrollment {
@@ -8,7 +18,7 @@ export interface Enrollment {
   reasonEntryId: string;
   started: RecordedMoment;
   /** When and why it ended; null while the Module follows the Person. */
-  ended: (RecordedMoment & { reason: string }) | null;
+  ended: EndedByHand | EndedByRegistry | null;
 }
 
 /** The only kind of registry fact the criteria declared so far accept. */
@@ -35,9 +45,10 @@ function endOf(row: EnrollmentRow): Enrollment['ended'] {
   if (endedAt === null || endEnteredAt === null || endedBy === null || endReason === null) {
     return null;
   }
+  const when = { effectiveAt: endedAt, enteredAt: endEnteredAt };
+  if (endedBy === ENDED_BY_REGISTRY) return { ...when, because: endReason as RegistryEnding };
   return {
-    effectiveAt: endedAt,
-    enteredAt: endEnteredAt,
+    ...when,
     enteredBy: endedBy,
     serviceUnitId: row.endServiceUnitId,
     reason: endReason,
@@ -112,7 +123,7 @@ export function enrollStatement(
 export function endStatement(
   db: D1Database,
   enrollmentId: string,
-  ended: NonNullable<Enrollment['ended']>,
+  ended: EndedByHand,
 ): D1PreparedStatement {
   return db
     .prepare(

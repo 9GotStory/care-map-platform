@@ -792,8 +792,8 @@ describe('every Module concerned ends its active enrollments (#1 stories 45, 50;
     expect(await progressOf(office)).toMatchObject({ 'active-care': 'confirmed' });
   });
 
-  it('reaches Flood though it is not Activated, and waits for PM2.5, which handles it with #52', async () => {
-    const fullName = 'นางสมมติ ถึงน้ำท่วมรอฝุ่น';
+  it('reaches Flood and PM2.5 though neither is Activated, and both confirm it', async () => {
+    const fullName = 'นางสมมติ ถึงน้ำท่วมและฝุ่น';
     const handle = await register(fullName);
     expect((await confirmDeath(handle)).status).toBe(201);
 
@@ -803,7 +803,7 @@ describe('every Module concerned ends its active enrollments (#1 stories 45, 50;
     expect(endingEnrollments).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ moduleId: 'flood', state: 'confirmed' }),
-        expect.objectContaining({ moduleId: 'pm25', state: 'waiting', settledAt: null }),
+        expect.objectContaining({ moduleId: 'pm25', state: 'confirmed' }),
       ]),
     );
     // A Module that declares no Person data is not concerned.

@@ -30,7 +30,7 @@ export async function monitoringView(
   const [names, units] = await Promise.all([
     displayNamesOf(c.env.DB, [
       ...[...(current ? [current] : []), ...earlier].flatMap(({ started, ended }) =>
-        ended ? [started.enteredBy, ended.enteredBy] : [started.enteredBy],
+        ended && 'enteredBy' in ended ? [started.enteredBy, ended.enteredBy] : [started.enteredBy],
       ),
       ...history.flatMap(({ recorded, outcome, corrections }) => [
         recorded.enteredBy,
@@ -70,6 +70,14 @@ export async function monitoringView(
       reason: cited ? { device: cited.device, since: cited.since, until: cited.until } : null,
       started: stampOf(started),
     };
+  };
+  const endView = (ended: NonNullable<Enrollment['ended']>) => {
+    if ('reason' in ended) {
+      return { ended: stampOf(ended), endReason: ended.reason, endedBecause: null };
+    }
+    // Nobody recorded it, so nobody is named: only what the registry said, and when.
+    const { because, ...when } = ended;
+    return { ended: when, endReason: null, endedBecause: because };
   };
   const eligibility = async () => {
     // Without criteria nothing says whether they are eligible, so neither does this.
@@ -137,15 +145,7 @@ export async function monitoringView(
       ),
     ),
     earlier: earlier.flatMap((enrollment) =>
-      enrollment.ended
-        ? [
-            {
-              ...viewOf(enrollment),
-              ended: stampOf(enrollment.ended),
-              endReason: enrollment.ended.reason,
-            },
-          ]
-        : [],
+      enrollment.ended ? [{ ...viewOf(enrollment), ...endView(enrollment.ended) }] : [],
     ),
   };
 }
