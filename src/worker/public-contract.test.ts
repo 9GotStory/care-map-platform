@@ -617,6 +617,7 @@ describe('open Data Quality Review items through the Public Contract (#55, Spec 
 const BATCHED = [
   'states',
   'canonical-persons',
+  'recorded-ids',
   'summaries',
   'dwellings',
   'dwelling-locations',
@@ -697,6 +698,7 @@ const CALLS = {
   area: 'contract.registry.persons-by-area',
   states: 'contract.registry.person-states',
   'canonical-persons': 'contract.registry.canonical-persons',
+  'recorded-ids': 'contract.registry.recorded-person-ids',
   summaries: 'contract.registry.person-summaries',
   dwellings: 'contract.registry.dwellings',
   'dwelling-locations': 'contract.registry.dwelling-locations',

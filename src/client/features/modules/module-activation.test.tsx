@@ -509,6 +509,42 @@ describe('the Modules administration screen', () => {
     await waitFor(() => expect(message).toHaveFocus());
   });
 
+  // An event cannot be closed while the Module is stopped, so the way out differs (#38).
+  it.each([
+    [
+      'an Activated Module',
+      { ...AWAITING, awaitingReapproval: false },
+      'โมดูลนี้มีเหตุการณ์ที่เปิดอยู่ ปิดเหตุการณ์ให้ครบก่อน แล้วจึงระงับได้',
+    ],
+    [
+      'one Awaiting Re-approval',
+      AWAITING,
+      'โมดูลนี้มีเหตุการณ์ที่เปิดอยู่ อนุมัติคำประกาศฉบับใหม่และปิดเหตุการณ์ให้ครบก่อน แล้วจึงระงับได้',
+    ],
+  ])(
+    'says that %s with an event open is not suspended, and what to do first',
+    async (_who, module, why) => {
+      serve(APPROVER_ME, ({ method }) =>
+        method === 'POST'
+          ? Response.json(
+              { error: { code: 'MODULE_HAS_OPEN_EVENT', message: 'x' } },
+              { status: 409 },
+            )
+          : Response.json({ modules: [module] }),
+      );
+      renderAt('/modules');
+      const region = await screen.findByRole('region', { name: module.displayName });
+      const choice = within(region).queryByRole('radio', { name: 'ระงับชั่วคราว' });
+      if (choice) await userEvent.click(choice);
+      await userEvent.type(within(region).getByLabelText('เหตุผล'), 'หยุดใช้ชั่วคราว');
+
+      await userEvent.click(within(region).getByRole('button', { name: 'ระงับชั่วคราว' }));
+
+      const message = await within(region).findByRole('group', { name: 'ยังไม่ได้บันทึก' });
+      expect(within(message).getByText(why)).toBeInTheDocument();
+    },
+  );
+
   // Found by the Spec review: the earlier failure stayed beside the evidence's own problem.
   it('lets go of an earlier failure once the evidence is refused before sending', async () => {
     serve(APPROVER_ME, ({ method }) =>

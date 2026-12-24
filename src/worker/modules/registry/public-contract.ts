@@ -212,6 +212,15 @@ export interface CanonicalPerson {
   canonicalPersonId: string;
 }
 
+/**
+ * Every Person ID that what a Module holds about a Person may be recorded under: the one that
+ * stands and each alias that leads to it, for a fact keeps the ID it was recorded under.
+ */
+export interface RecordedPersonIds extends MaybeAlias {
+  personId: string;
+  recordedIds: string[];
+}
+
 /** The Dwellings one query is about, at most CONTRACT_LIMIT of them. */
 export interface DwellingBatch {
   dwellingIds: readonly string[];
@@ -375,6 +384,14 @@ export interface RegistryContract {
    * holds IDs recorded before a Person Merge.
    */
   canonicalPersons(context: AuthorizationContext, query: PersonBatch): Promise<CanonicalPerson[]>;
+  /**
+   * The other way round (#38): every Person ID that leads to each Person in scope, for a Module
+   * that looks for what it holds about them.
+   */
+  recordedPersonIds(
+    context: AuthorizationContext,
+    query: PersonBatch,
+  ): Promise<RecordedPersonIds[]>;
   /**
    * The same for Dwellings (#113): the one that stands for each, of those in reach through
    * someone in scope who lives there now.

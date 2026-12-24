@@ -28,7 +28,7 @@ export function enrollingModule(
     failing?: () => boolean;
     /** SQL over tables not its own that its command handler reads or runs now too, as a faulty one might. */
     astray?: () => { read?: string; change?: string } | undefined;
-    /** Whether it has a handler at all; Flood and PM2.5 have none until #38 and #52. */
+    /** Whether it has a handler at all; PM2.5 has none until #52. */
     handles?: boolean;
   } = {},
 ): BackendModuleManifest {

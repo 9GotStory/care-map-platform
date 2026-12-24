@@ -37,6 +37,13 @@ const LEFT_MEANWHILE: ExpectedRefusal = {
   ...RETIREMENT_NOT_AVAILABLE,
 };
 
+/** A Module is not switched off while people work in an event of its own: that is closed first (BEH-009). */
+const EVENT_OPEN: ExpectedRefusal = {
+  matches: REFUSED_MEANWHILE,
+  code: 'MODULE_HAS_OPEN_EVENT',
+  message: 'The Module has an event open, so it cannot be Suspended',
+};
+
 /** Another change from the same status landed first; this one is not applied. */
 const STATUS_CHANGED: ExpectedRefusal = {
   matches: /UNIQUE constraint failed: platform_module_status_change/,
@@ -168,6 +175,12 @@ export function moduleActivationRoutes(modules: readonly BackendModuleManifest[]
             });
           }
         }
+        // Decided by the database as it saves, so whatever came meanwhile is seen too.
+        const barrier = retiring
+          ? { unless: anythingLeft(manifest, modules), refusal: LEFT_MEANWHILE }
+          : change.status === 'suspended' && manifest.hasOpenEvent
+            ? { unless: manifest.hasOpenEvent, refusal: EVENT_OPEN }
+            : undefined;
         await commitChange(c.env.DB, {
           changes: [
             recordStatusChangeStatement(c.env.DB, {
@@ -177,11 +190,11 @@ export function moduleActivationRoutes(modules: readonly BackendModuleManifest[]
               change,
               approvedBy: c.var.account.userId,
               changedAt: new Date(c.var.now()).toISOString(),
-              unless: retiring ? anythingLeft(manifest, modules) : undefined,
+              unless: barrier?.unless,
             }),
           ],
           audit: c.var.audit,
-          refusals: retiring ? [STATUS_CHANGED, LEFT_MEANWHILE] : [STATUS_CHANGED],
+          refusals: barrier ? [STATUS_CHANGED, barrier.refusal] : [STATUS_CHANGED],
           entry: {
             ...ACTION.changeStatus,
             outcome: 'granted',

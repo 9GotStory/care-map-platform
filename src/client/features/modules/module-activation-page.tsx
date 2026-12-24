@@ -82,6 +82,11 @@ function offeredChanges(module: ModuleView): OfferedChange[] {
       </>
     ),
     consequence: `งานปกติและหน้าจอของโมดูลยังหยุดต่อไปจนกว่าจะเปิดใช้อีกครั้ง ${KEEPS_ITS_OBLIGATIONS}`,
+    refusals: {
+      // Its screens are stopped too, so no event can be closed until the version is approved.
+      MODULE_HAS_OPEN_EVENT:
+        'โมดูลนี้มีเหตุการณ์ที่เปิดอยู่ อนุมัติคำประกาศฉบับใหม่และปิดเหตุการณ์ให้ครบก่อน แล้วจึงระงับได้',
+    },
   };
   const offered: Record<ModuleActivationStatus, OfferedChange[]> = {
     not_activated: [

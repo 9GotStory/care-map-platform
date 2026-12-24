@@ -71,6 +71,11 @@ export interface BackendModuleManifest {
   scheduledJobs: readonly ScheduledJob[];
   /** The events it has open, for the open-event strip; asked only while it is Activated. */
   openEvents?: (source: OpenEventSource) => Promise<readonly OpenEvent[]>;
+  /**
+   * That it has an event open, over its own tables: it is not Suspended while this holds
+   * (BEH-009). A Module with no such events leaves it out.
+   */
+  hasOpenEvent?: Condition;
   processingDeclaration: ProcessingDeclaration;
 }
 

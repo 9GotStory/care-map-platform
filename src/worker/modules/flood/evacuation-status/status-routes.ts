@@ -16,8 +16,8 @@ import { personOnOpenList } from '../event-list/person-on-list';
 import { FLOOD_ACTIONS, FLOOD_PERMISSIONS } from '../permissions';
 import { toTheMinute } from '../to-the-minute';
 import { currentOf, isRepeat, type StatusRecord } from './evacuation-status';
-import { listEvacuationLocations, statusRecordsOf, statusStatement } from './status-repository';
-import { statusesFrom, statusesOf } from './status-view';
+import { listEvacuationLocations, statusStatement } from './status-repository';
+import { statusesFrom, statusesOf, statusHistoryOf } from './status-view';
 
 const RECORD_STATUS = { moduleId: FLOOD_MODULE.moduleId, action: FLOOD_ACTIONS.recordStatus };
 
@@ -118,14 +118,17 @@ export const evacuationStatusRoutes = new Hono<AppEnv>().post(
     const currentStatus = async (): Promise<StatusChangedDetails> => ({
       current: (await statusesOf(reader, eventId, [personId]))(personId),
     });
-    const history = await statusRecordsOf(c.env.DB, eventId, [personId]);
+    const history = await statusHistoryOf(reader, eventId, [personId]);
     // A late entry for an earlier time joins the history, and whoever entered it is told so.
     const outcomeOf = async (records: readonly StatusRecord[], own: StatusRecord) => ({
       becameCurrent: currentOf(records) === own,
       current: (await statusesFrom(reader, records))(personId),
     });
-    const made = history.find(({ version }) => version === record.version);
-    if (made && isRepeat(record, made, { timeStated: update.effectiveAt !== undefined })) {
+    // Those of two records merged into one may share a version, so each is compared whole.
+    const made = history.find((earlier) =>
+      isRepeat(record, earlier, { timeStated: update.effectiveAt !== undefined }),
+    );
+    if (made) {
       await c.var.audit.record({
         ...RECORD_STATUS,
         outcome: 'granted',

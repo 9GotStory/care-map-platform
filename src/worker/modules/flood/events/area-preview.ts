@@ -4,6 +4,7 @@ import type {
 } from '../../../platform/authorization/authorization';
 import type { RegistryContract } from '../../registry/public-contract';
 import { enrolledAmong } from '../enrollment/enrollment-repository';
+import { recordedIdsOf } from '../recorded-ids';
 import { personsInArea } from './area-persons';
 
 /**
@@ -19,8 +20,16 @@ export interface AreaPreview {
   medicalDevice: { dependent: number; notRecorded: number };
 }
 
-/** The protected fields the counts are read from, never who anybody is (ADR-0010). */
-export const PREVIEW_FIELDS: readonly ProtectedField[] = ['residence', 'health', 'care'];
+/**
+ * The protected fields the counts are read from (ADR-0010): of identity, only which records were
+ * merged into one, never who anybody is.
+ */
+export const PREVIEW_FIELDS: readonly ProtectedField[] = [
+  'identity',
+  'residence',
+  'health',
+  'care',
+];
 
 /** Counts the people living in these villages, read from the registry a page at a time. */
 export async function previewArea(
@@ -38,7 +47,7 @@ export async function previewArea(
       registry.medicalDeviceDependencies(context, batch),
       registry.dwellings(context, batch),
       registry.responsibleUnits(context, batch),
-      enrolledAmong(db, personIds),
+      recordedIdsOf({ registry, context }, personIds).then((ids) => enrolledAmong(db, ids)),
     ]);
     const devices = dependencies.map(
       ({ medicalDeviceDependency }) => medicalDeviceDependency.state,

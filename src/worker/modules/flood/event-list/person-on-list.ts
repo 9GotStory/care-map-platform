@@ -42,13 +42,15 @@ export async function personOnOpenList(
   if (!event) return refuse(c, action, EVENT_NOT_FOUND);
   if (event.closedAt !== null) return refuse(c, action, { ...closed, target: event.eventId });
   const reader = { db: c.env.DB, registry: registryContractOf(c), context: c.var.authorization };
-  const personId = await c.var.handles.resolve('person', person);
-  if (!personId) return refuse(c, action, PERSON_NOT_FOUND);
+  const named = await c.var.handles.resolve('person', person);
+  if (!named) return refuse(c, action, PERSON_NOT_FOUND);
   // Read first: whoever is out of reach has no row here, and is never taken for Unassigned.
   const [responsible] = await reader.registry.responsibleUnits(reader.context, {
-    personIds: [personId],
+    personIds: [named],
   });
-  if (!responsible) return refuse(c, action, { ...PERSON_NOT_FOUND, target: personId });
+  if (!responsible) return refuse(c, action, { ...PERSON_NOT_FOUND, target: named });
+  // About the ID that stands, when the one the handle names was merged away (BEH-018).
+  const personId = responsible.aliasOf ?? named;
   const standing = await standingOnList(reader, event, personId);
   if (standing !== 'listed') {
     const refusal = standing === 'not_listed' ? PERSON_NOT_ON_LIST : PERSON_NOT_FOUND;

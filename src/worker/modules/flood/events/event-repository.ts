@@ -1,3 +1,4 @@
+import type { Condition } from '../../../platform/condition';
 import type { ExpandedArea } from './area';
 import type { AreaPreview } from './area-preview';
 
@@ -77,6 +78,12 @@ export async function findFloodEvent(
     .first<ListedEventColumns>();
   return row && listedEvent(row);
 }
+
+/** That any Flood Event is open. */
+export const FLOOD_EVENT_OPEN: Condition = {
+  sql: 'EXISTS (SELECT 1 FROM flood_event WHERE closed_at IS NULL)',
+  binds: [],
+};
 
 /** Every open Flood Event, the latest declared first. */
 export async function listOpenFloodEvents(db: D1Database): Promise<ListedEventRow[]> {
