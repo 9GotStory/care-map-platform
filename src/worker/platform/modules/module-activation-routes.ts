@@ -29,7 +29,7 @@ const ACTION = {
 const RETIREMENT_NOT_AVAILABLE = {
   code: 'RETIREMENT_NOT_AVAILABLE',
   message: 'The Module still holds data or has duties pending, so it cannot be Retired',
-};
+} as const;
 
 /** Something came to be left in the Module while its Retirement was being saved. */
 const LEFT_MEANWHILE: ExpectedRefusal = {

@@ -3,7 +3,8 @@ import { useEffect, useRef } from 'react';
 import { focusRing, secondaryButtonClass } from '@/components/shell/form-controls';
 import { PageReadState } from '@/components/shell/page-read-state';
 import { SaveFailure } from '@/components/shell/save-failure';
-import { failureCode } from '@/lib/failure-code';
+import { failureCode, hasCode } from '@/lib/failure-code';
+import type { ErrorCode } from '@shared/schemas/error-code';
 import { usePageRead } from '@/lib/use-page-read';
 import type { DwellingCorrection } from '@shared/schemas/person';
 import type { ItemOutcome } from '@shared/schemas/work-queues';
@@ -20,7 +21,11 @@ import { useReasonDraft } from './reason-draft';
 import { confirmItem } from './review-queries';
 
 /** Refusals for which what the view shows is out of date. */
-const SHOWN_IS_OLD = new Set(['VALUES_CHANGED', 'RESIDENTS_CHANGED', 'DWELLING_NOT_FOUND']);
+const SHOWN_IS_OLD: ReadonlySet<ErrorCode> = new Set([
+  'VALUES_CHANGED',
+  'RESIDENTS_CHANGED',
+  'DWELLING_NOT_FOUND',
+]);
 
 /** What a decision did: its outcome, and whether the house is back in the queue as a new item. */
 export interface Decided {
@@ -75,9 +80,8 @@ export function Decision({
       await onDecided(decided);
     },
     onError: async (failure) => {
-      const code = failureCode(failure) ?? '';
-      if (code === 'ITEM_ALREADY_DECIDED') await onOvertaken();
-      if (!SHOWN_IS_OLD.has(code)) return;
+      if (failureCode(failure) === 'ITEM_ALREADY_DECIDED') await onOvertaken();
+      if (!hasCode(failure, SHOWN_IS_OLD)) return;
       // The house first: the form starts again from it once the item's version moves on.
       await queryClient.invalidateQueries({ queryKey: DWELLINGS_KEY });
       await readAgain();

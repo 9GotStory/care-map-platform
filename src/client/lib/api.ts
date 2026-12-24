@@ -23,6 +23,7 @@ import {
   PM25_PEOPLE_PATH,
   PM25_WATCH_PATH,
 } from '@shared/modules/pm25';
+import { isErrorCode } from '@shared/schemas/error-code';
 import { hc } from 'hono/client';
 import type { SuccessStatusCode } from 'hono/utils/http-status';
 import type {
@@ -214,8 +215,9 @@ export const READS_ONLY = { readsOnly: true } as const;
 
 /** The session end an error reports, if it reports one. */
 export function sessionEndOf(error: ApiErrorResponse['error'] | undefined): SessionEnd | undefined {
-  if (error?.code === 'SESSION_EXPIRED') return { kind: 'session-expired' };
-  if (error?.code === 'NOT_APPROVED') {
+  if (error === undefined || !isErrorCode(error.code)) return undefined;
+  if (error.code === 'SESSION_EXPIRED') return { kind: 'session-expired' };
+  if (error.code === 'NOT_APPROVED') {
     const details = notApprovedDetailsSchema.safeParse(error.details);
     if (details.success) return { kind: 'not-approved', ...details.data };
   }

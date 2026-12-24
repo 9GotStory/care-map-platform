@@ -1,3 +1,4 @@
+import type { ErrorCode } from '@shared/schemas/error-code';
 import type { AuditEntryInput, AuditLog } from './audit/audit-log';
 
 /** A state change that could not be committed; nothing of it was saved. */
@@ -10,7 +11,7 @@ export class ChangeNotSavedError extends Error {
 /** A change the database refused for a reason the caller expected; nothing of it was saved. */
 export class ChangeRefusedError extends Error {
   constructor(
-    readonly code: string,
+    readonly code: ErrorCode,
     message: string,
     cause: unknown,
   ) {
@@ -23,7 +24,7 @@ export class ChangeRefusedError extends Error {
 /** A database refusal the caller expects, matched on the error it raises. */
 export interface ExpectedRefusal {
   matches: RegExp;
-  code: string;
+  code: ErrorCode;
   message: string;
   /** What the Audit Log holds in place of the code, as for any refusal (BEH-050). */
   auditedAs?: string;

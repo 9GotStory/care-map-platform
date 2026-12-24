@@ -14,7 +14,7 @@ export const villageName = ({ villageNumber, name }: { villageNumber: number; na
 const NOT_SERVED = {
   MODULE_NOT_ACTIVATED: 'โมดูลน้ำท่วมยังไม่ได้เปิดใช้',
   MODULE_AWAITING_REAPPROVAL: 'โมดูลน้ำท่วมรออนุมัติคำประกาศฉบับใหม่ จึงยังใช้งานไม่ได้',
-};
+} satisfies Refusals;
 
 /** Refusals of a Flood page that trying again cannot mend. */
 export const PAGE_REFUSAL: Refusals = {

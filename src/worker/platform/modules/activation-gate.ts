@@ -1,13 +1,18 @@
 import { createMiddleware } from 'hono/factory';
 import type { AppEnv } from '../http/app-env';
-import { refuse } from '../http/refusal';
+import { refuse, type Refusal } from '../http/refusal';
 import type { BackendModuleManifest } from './manifest';
 import { currentStandings, type ModuleStanding, type ModuleStatusSource } from './module-status';
 
-const NOT_ACTIVATED = { code: 'MODULE_NOT_ACTIVATED', message: 'This Module is not Activated' };
+type NotServed = Pick<Refusal, 'code' | 'message'>;
+
+const NOT_ACTIVATED: NotServed = {
+  code: 'MODULE_NOT_ACTIVATED',
+  message: 'This Module is not Activated',
+};
 
 /** Why a Module in each standing but Activated is not served. */
-const REFUSAL: Record<Exclude<ModuleStanding, 'activated'>, { code: string; message: string }> = {
+const REFUSAL: Record<Exclude<ModuleStanding, 'activated'>, NotServed> = {
   not_activated: NOT_ACTIVATED,
   suspended: NOT_ACTIVATED,
   retired: NOT_ACTIVATED,

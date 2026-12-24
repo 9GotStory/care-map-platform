@@ -15,7 +15,7 @@ Concise engineering standards enforced across this repository (used by contribut
 ## Worker API & Error Contract
 
 - **Validate at the boundary**: validate all incoming payloads with Zod (`@hono/zod-validator`) using schemas in `src/shared/schemas/`.
-- **Uniform JSON error envelope**: every `/api/*` error (400, 404, 500, 503) must return `{ error: { code: string, message: string, details?: unknown } }`.
+- **Uniform JSON error envelope**: every `/api/*` error (400, 404, 500, 503) must return `{ error: { code: ErrorCode, message: string, details?: unknown } }`. A new code is added to `ERROR_CODES` in `src/shared/schemas/error-code.ts` first.
 - **Keep `/api/*` isolated from SPA fallback**: never remove `run_worker_first: ["/api/*"]` in `wrangler.jsonc`.
 - **Security baseline**: keep `secureHeaders()` enabled on `/api/*` and never leak stack traces or internal SQL details in responses.
 

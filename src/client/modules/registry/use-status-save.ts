@@ -1,10 +1,12 @@
 import { useNavigate } from 'react-router';
+import type { FailureCode } from '@/lib/failure-code';
+import type { ErrorCode } from '@shared/schemas/error-code';
 import { usePersonReread } from './people-queries';
 import { savedState, type Saved } from './saved-state';
 import { useRetriedSave } from './use-retried-save';
 
 /** What a change is told when the status changed already, perhaps by its own first try. */
-const SAVED_ALREADY: ReadonlySet<string> = new Set([
+const SAVED_ALREADY: ReadonlySet<ErrorCode> = new Set([
   'PERSON_NOT_ACTIVE',
   'ALREADY_ACTIVE',
   'REGISTERED_IN_ERROR',
@@ -22,7 +24,11 @@ export function useStatusSave<T>(
     save,
     saved,
     onRefused,
-  }: { save: (input: T) => Promise<unknown>; saved: Saved; onRefused?: (code: string) => unknown },
+  }: {
+    save: (input: T) => Promise<unknown>;
+    saved: Saved;
+    onRefused?: (code: FailureCode) => unknown;
+  },
 ) {
   const navigate = useNavigate();
   const reread = usePersonReread(handle);

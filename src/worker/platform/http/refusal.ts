@@ -1,3 +1,4 @@
+import type { ErrorCode } from '@shared/schemas/error-code';
 import type { Context } from 'hono';
 import type { JSONValue } from 'hono/utils/types';
 import { createMiddleware } from 'hono/factory';
@@ -8,7 +9,7 @@ import { errorBody, type AppEnv } from './app-env';
 type RefusalStatus = 400 | 403 | 404 | 409 | 422;
 
 export interface Refusal {
-  code: string;
+  code: ErrorCode;
   message: string;
   status: RefusalStatus;
   /** A well-formed reference only; whatever the caller typed never reaches the Audit Log. */
@@ -24,7 +25,7 @@ export interface Refusal {
 
 /** A refusal by a service a Module called; it was recorded before this was thrown. */
 export class RecordedRefusal extends Error {
-  readonly code: string;
+  readonly code: ErrorCode;
   readonly status: Refusal['status'];
 
   constructor({ code, message, status }: Refusal) {
