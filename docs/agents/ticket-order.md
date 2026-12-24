@@ -31,12 +31,12 @@ gh issue view <n> --repo 9GotStory/care-map --json blockedBy \
 
 A ticket's **wave** is 0 when it has no open blocker, and otherwise one more than its highest-wave blocker. Tickets in one wave do not block each other.
 
-## Snapshot (2026-12-24, recomputed live after `#72` closed)
+## Snapshot (2026-12-24, recomputed live after `#74` closed)
 
-Live query against `9GotStory/care-map`: `228` open issues in total.
+Live query against `9GotStory/care-map`: `227` open issues in total.
 - `4` open Specs (`#1`–`#4`).
 - `23` V1 feature tickets under Specs `#1`–`#4`. `#46` closed.
-- `13` `ready-for-agent` fix-up tickets. `#295` and `#297` joined in triage on 2026-12-22, and `#267` and `#276` on 2026-12-23. `#290`, `#76`, `#75`, `#294`, `#118`, `#84`, `#83`, `#276`, `#267`, `#82`, `#97`, `#98`, `#100`, `#69`, `#70`, `#89` and `#72` closed.
+- `12` `ready-for-agent` fix-up tickets. `#295` and `#297` joined in triage on 2026-12-22, and `#267` and `#276` on 2026-12-23. `#290`, `#76`, `#75`, `#294`, `#118`, `#84`, `#83`, `#276`, `#267`, `#82`, `#97`, `#98`, `#100`, `#69`, `#70`, `#89`, `#72` and `#74` closed.
 - `188` `needs-triage` issues:
   - `#117`–`#137` (18 open), follow-ups from the delivery of `#26`; `#118` was delivered (9GotStory/care-map-platform#149);
   - `#139`–`#150` (11 open), follow-ups from the delivery of `#17`; `#138` was delivered with `#55`, and `#141` with `#22`;
@@ -204,7 +204,7 @@ Live query against `9GotStory/care-map`: `228` open issues in total.
 
     `#140` (subdistrict boundary data size) must be settled before real boundary data is loaded. `#167` (ADL writes racing) and `#186` (personal data left on screen after a refused re-read) are gaps to weigh before real data, as is `#210` (offline saves sent later, unseen). `#187` (an outcome for each averaging period) is best settled before `#42`.
 
-### Standalone Fix-Up Queue (`ready-for-agent`, rule 4; 13 open)
+### Standalone Fix-Up Queue (`ready-for-agent`, rule 4; 12 open)
 
 - **Safety and real-data gaps:** these may overtake the critical path (rule 4).
   - None open. `#75` (ADR-0040) is delivered (9GotStory/care-map-platform#144), after `#76` (9GotStory/care-map-platform#142): the registry, Flood and PM2.5 are each served only where the version they declare is approved (`registry-draft-4`, `flood-draft-3`, `pm25-draft-6`), and each approval names its three reviews. `#290` is delivered (9GotStory/care-map-platform#140), so `pnpm verify` holds the local fixture to those versions.
@@ -229,7 +229,7 @@ Live query against `9GotStory/care-map`: `228` open issues in total.
   - Master data history: `#99`, which needs the PO Design Approval Gate.
   - `#79` (permission-set lookup table).
   - Service Units of roles: none open. `#97` (9GotStory/care-map-platform#161) is delivered.
-  - Starter fix-ups: `#74`. `#69` (9GotStory/care-map-platform#167), `#70` (9GotStory/care-map-platform#169), `#89` (9GotStory/care-map-platform#171) and `#72` (9GotStory/care-map-platform#173) are delivered.
+  - Starter fix-ups: none open. `#69` (9GotStory/care-map-platform#167), `#70` (9GotStory/care-map-platform#169), `#89` (9GotStory/care-map-platform#171), `#72` (9GotStory/care-map-platform#173) and `#74` (9GotStory/care-map-platform#175) are delivered.
 - **Closed in triage on 2026-12-13:**
   - as duplicates: `#71` (into `#89`), `#80` (into `#77`), `#87` and `#88` (into `#90`), `#102` (into `#15`), `#103` (into `#20`), `#106` (into `#111`) and `#107` (into `#19`);
   - as already implemented: `#85`.
