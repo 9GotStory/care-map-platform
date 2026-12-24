@@ -48,7 +48,7 @@ export function ReturnToActivePage() {
     <StatusPage
       title="กลับเข้าทะเบียน"
       changes={['return_to_active']}
-      refused="การกลับเข้าทะเบียนเริ่มได้จากหน้าบุคคลของคนที่ย้ายออกหรือไม่ใช้งานเท่านั้น"
+      refused="การกลับเข้าทะเบียนเริ่มได้จากหน้าบุคคลของคนที่ย้ายออกหรือพักทะเบียนเท่านั้น"
     >
       {(handle, person) => <ReturnWithOptions handle={handle} person={person} />}
     </StatusPage>

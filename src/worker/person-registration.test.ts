@@ -105,6 +105,7 @@ interface PersonPage {
     responsibleUnit: { kind: string; serviceUnitId?: string; name?: string };
     registrationStatus: string;
     vitalStatus: string;
+    recordedAge: { years: number; asOf: string; source: string } | null;
   };
 }
 
@@ -583,6 +584,29 @@ describe('age, from what was recorded (#1 story 76; GLOSSARY: Recorded Age)', ()
       dateOfBirth: { precision: 'date', date: '1950-03-05' },
       recordedAge: null,
     });
+  });
+
+  it.each(['a_caregiver', 'a_health_volunteer'])(
+    'keeps %s as who stated the Recorded Age (#104)',
+    async (source) => {
+      const recordedAge = { years: 70, asOf: '2020-06-01', source };
+      const handle = await register(UNIT_A, { ...minimum('นางสมมติ ผู้ให้อายุ'), recordedAge });
+
+      expect((await personPage(handle, UNIT_A)).recordedAge).toEqual(recordedAge);
+    },
+  );
+
+  // Characterization: the schema accepts only the declared sources.
+  it('refuses any other source of a Recorded Age, and saves nothing', async () => {
+    const fullName = 'นางสมมติ ผู้ให้อายุไม่รู้จัก';
+    const response = await send('POST', `${REGISTRY}/people`, UNIT_A, {
+      ...minimum(fullName),
+      recordedAge: { years: 70, asOf: '2020-06-01', source: 'a_neighbour' },
+    });
+
+    expect(response.status).toBe(400);
+    expect(await errorCode(response)).toBe('VALIDATION_ERROR');
+    expect((await myPeople(UNIT_A)).map((person) => person.fullName)).not.toContain(fullName);
   });
 });
 

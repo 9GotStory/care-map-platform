@@ -100,11 +100,11 @@ _Avoid_: Timestamp (unqualified), created at, last updated
 Where a **Person** stands in the registry: **Active**, **Inactive**, **Moved Out** or **Registered in Error**. Every change records when it took effect, when it was recorded, why, by whom and from what source, and only the registry changes it, never a **Module**.
 _Avoid_: hidden, deleted, removed
 
-**Active**:
+**Active** (อยู่ในทะเบียน):
 The **Registration Status** of a **Person** the registry is currently looking after.
 _Avoid_: Visible, not hidden
 
-**Inactive**:
+**Inactive** (พักทะเบียน):
 The **Registration Status** of a **Person** who holds no **Vulnerability Membership** in effect and for whom a review found no reason to stay **Active**. They can become Active again under the same **Person ID**.
 _Avoid_: Hidden, archived, discharged
 

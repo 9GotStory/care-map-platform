@@ -242,7 +242,7 @@ describe('registering begins with a search (#1 story 71)', () => {
     expect(open).toHaveAttribute('target', '_blank');
     expect(alive).toHaveTextContent('ประมาณ 78 ปี');
     expect(alive).toHaveTextContent('12/1 บ้านทดสอบเหนือ ม.1');
-    expect(alive).toHaveTextContent('ใช้งาน');
+    expect(alive).toHaveTextContent('ทะเบียน: อยู่ในทะเบียน');
     expect(moved).toHaveTextContent('ย้ายออกนอกพื้นที่');
     expect(moved).toHaveTextContent('ไม่ทราบอายุ');
     expect(moved).toHaveTextContent('ไม่มีที่อยู่');

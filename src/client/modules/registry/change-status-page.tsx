@@ -122,7 +122,7 @@ function InactiveForm({ handle, person }: { handle: string; person: PersonView }
           role="status"
           className="space-y-1 rounded-xl border border-line bg-card p-4 text-pretty"
         >
-          <p className="font-semibold">ตั้งเป็น “ไม่ใช้งาน” ยังไม่ได้ เพราะคนนี้</p>
+          <p className="font-semibold">ตั้งเป็น “พักทะเบียน” ยังไม่ได้ เพราะคนนี้</p>
           <ul className="list-disc space-y-1 pl-5">
             {standing.map((reason) => (
               <li key={reason}>{reason}</li>
@@ -143,8 +143,8 @@ function InactiveForm({ handle, person }: { handle: string; person: PersonView }
   return (
     <DatedStatusForm
       handle={handle}
-      dayLabel="ไม่ใช้งานตั้งแต่วันที่"
-      saveLabel="บันทึกว่าไม่ใช้งาน"
+      dayLabel="พักทะเบียนตั้งแต่วันที่"
+      saveLabel="บันทึกการพักทะเบียน"
       save={({ on, reason }) => setInactive(handle, { inactiveFrom: on, reason })}
       saved="setInactive"
       notBefore={lastEnd === undefined ? undefined : { day: lastEnd, what: 'กลุ่มเปราะบางสิ้นสุด' }}

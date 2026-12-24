@@ -212,7 +212,8 @@ function CaregiverLine({ member }: { member: Caregiver }) {
       <span className="font-semibold">{member.name}</span>
       {member.role && ` · ${CAREGIVER_ROLE_LABEL[member.role]}`}
       {member.primary && <strong className="font-bold"> · ผู้ดูแลหลัก</strong>}
-      {member.linked && <span className="text-sm text-mute"> · อยู่ในทะเบียน</span>}
+      {/* Registered too, whatever their status: never the words for Active (#104). */}
+      {member.linked && <span className="text-sm text-mute"> · มีในทะเบียน</span>}
     </p>
   );
 }

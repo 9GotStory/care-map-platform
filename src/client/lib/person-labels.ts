@@ -7,9 +7,12 @@ import type { RecordedAgeSource } from '@shared/schemas/person';
  * pages and on a Feature Module's (#28).
  */
 
+/** Who stated a Recorded Age, confirmed by the Product Owner (#104). */
 export const RECORDED_AGE_SOURCE_LABEL: Record<RecordedAgeSource, string> = {
   the_person: 'เจ้าตัว',
   a_relative: 'ญาติ',
+  a_caregiver: 'ผู้ดูแล',
+  a_health_volunteer: 'อสม.',
   a_document: 'เอกสาร',
 };
 
