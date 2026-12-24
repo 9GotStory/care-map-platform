@@ -446,6 +446,14 @@ describe('reading the list', () => {
 });
 
 describe('where the list is reached from', () => {
+  it("is named in the browser tab as in its heading, as a unit's home", async () => {
+    serve(UNIT, answerWith(), [OPEN_EVENT]);
+    renderAt('/');
+
+    await screen.findByRole('heading', { name: 'รายชื่อในเหตุการณ์น้ำท่วม', level: 1 });
+    expect(document.title).toBe('รายชื่อในเหตุการณ์น้ำท่วม · Care Map');
+  });
+
   it("is a unit's home while the event holds its people, with the ordinary list one tap away", async () => {
     serve(UNIT, answerWith(), [OPEN_EVENT]);
     renderAt('/');
