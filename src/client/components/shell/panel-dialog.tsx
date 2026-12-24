@@ -8,11 +8,14 @@ import { secondaryButtonClass } from '@/components/shell/form-controls';
  */
 export function PanelDialog({
   labelledBy,
+  describedBy,
   held,
   onClose,
   children,
 }: {
   labelledBy: string;
+  /** What is asked, where the panel is a question and holds no form. */
+  describedBy?: string;
   /** A save is under way: leaving now would leave its outcome untold. */
   held: boolean;
   onClose: () => void;
@@ -29,6 +32,7 @@ export function PanelDialog({
     <dialog
       ref={dialog}
       aria-labelledby={labelledBy}
+      aria-describedby={describedBy}
       onCancel={(event) => {
         event.preventDefault();
         if (!held) onClose();

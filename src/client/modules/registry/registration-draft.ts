@@ -57,7 +57,7 @@ export interface Draft extends DwellingDraft {
   responsibleUnit: string;
 }
 
-export const EMPTY_DRAFT: Draft = {
+const EMPTY_DRAFT: Draft = {
   ...EMPTY_DWELLING,
   nameTitle: '',
   givenName: '',
@@ -74,6 +74,16 @@ export const EMPTY_DRAFT: Draft = {
   adlDate: NO_DATE,
   responsibleUnit: '',
 };
+
+/** The form as it begins, before anything is typed or chosen. */
+export const draftOf = ({ startsWith }: RegistrationKind<unknown>): Draft => ({
+  ...EMPTY_DRAFT,
+  ...startsWith,
+});
+
+/** Whether anything typed or chosen would be lost with the form: more than it began with (#108). */
+export const isChanged = (draft: Draft, kind: RegistrationKind<unknown>) =>
+  JSON.stringify(draft) !== JSON.stringify(draftOf(kind));
 
 /** The fields a problem can point to, with the one label the form and its error summary share. */
 export const FIELD_LABEL = {
