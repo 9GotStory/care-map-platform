@@ -2,7 +2,7 @@ import { Link } from 'react-router';
 import { smallLinkClass } from '@/components/shell/page-style';
 import { thaiDate } from '@/lib/thai-date';
 import { fromDeathSource } from './death-labels';
-import { VITAL_STATUS_LABEL } from './people-labels';
+import { VITAL_STATUS_LABEL } from '@/lib/person-labels';
 import type { PersonView } from './people-queries';
 import { stampText } from './stamp-text';
 import { VitalStatusText } from './vital-status-text';

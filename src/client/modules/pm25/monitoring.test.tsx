@@ -132,6 +132,7 @@ const ENDED = {
         organization: { kind: 'district_health_office' },
       },
       endReason: 'ไม่ต้องใช้ออกซิเจนแล้ว (สมมติ)',
+      endedBecause: null,
     },
   ],
 };
@@ -285,6 +286,36 @@ describe('what the section says (Spec #3 stories 57, 59, 61 and 62)', () => {
     expect(textOf(await readSection())).toContain(why);
     expect(screen.queryByRole('button', { name: /เริ่มการติดตาม/ })).not.toBeInTheDocument();
   });
+
+  it.each([
+    ['deceased', 'เสียชีวิต'],
+    ['moved_out', 'ย้ายออกนอกพื้นที่'],
+    ['inactive', 'พักทะเบียน'],
+    ['registered_in_error', 'ขึ้นทะเบียนผิดพลาด'],
+  ])(
+    'says of an enrolment the registry ended (%s) that nobody ended it by hand (#52)',
+    async (endedBecause, why) => {
+      const when = {
+        effectiveAt: '2026-12-13T17:00:00.000Z',
+        enteredAt: '2026-12-13T17:00:00.000Z',
+      };
+      serve(() => ({
+        ...ELIGIBLE,
+        earlier: [{ ...PAST, ended: when, endReason: null, endedBecause }],
+      }));
+      renderPage();
+
+      const region = await readSection();
+      await userEvent.click(within(region).getByText('ประวัติการติดตามรายบุคคล (1)'));
+      const said = textOf(within(region).getByRole('list', { name: 'ประวัติการติดตามรายบุคคล' }));
+      expect(said).toContain('10 ธ.ค. 2569 – 14 ธ.ค. 2569');
+      expect(said).toContain(`เหตุผลที่ยุติ: ${why}`);
+      expect(said).toContain('ยุติ: ระบบยุติให้ตามทะเบียน 14 ธ.ค. 2569');
+      // Neither a nameless recorder nor the office is said to have done it.
+      expect(said).not.toContain('ไม่ทราบชื่อ');
+      expect(said).not.toContain('สสอ.สมมติ');
+    },
+  );
 
   it('keeps every ended enrolment in the history, with why it ended', async () => {
     serve(() => ENDED);

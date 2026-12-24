@@ -8,7 +8,6 @@ import type {
   SectionPart,
   Sex,
   SortOrder,
-  VitalStatus,
 } from '@shared/schemas/person';
 import type { RefusalReasons, Refusals } from '@/lib/failure-code';
 import { NOT_ACTIVE } from '@/lib/person-labels';
@@ -128,12 +127,6 @@ export const SECTION_PART_LABEL: Record<SectionPart, string> = {
   contact_numbers: 'เบอร์ติดต่อ',
   address: 'ที่อยู่',
   memberships: 'กลุ่มเปราะบาง',
-};
-
-/** GLOSSARY's Thai for Vital Status (สถานะการมีชีวิต); unknown is shown as a data-quality tag. */
-export const VITAL_STATUS_LABEL: Record<Exclude<VitalStatus, 'unknown'>, string> = {
-  alive: 'มีชีวิต',
-  deceased: 'เสียชีวิต',
 };
 
 /** Why the server refused a registration, by its code. */

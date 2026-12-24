@@ -1,6 +1,6 @@
 import { DataQualityTag } from '@/components/shell/data-quality-tag';
 import type { VitalStatus } from '@shared/schemas/person';
-import { VITAL_STATUS_LABEL } from './people-labels';
+import { VITAL_STATUS_LABEL } from '@/lib/person-labels';
 
 /** A Vital Status beside a Person's other facts; unknown is a data-quality tag, never blank. */
 export function VitalStatusText({ status }: { status: VitalStatus }) {
