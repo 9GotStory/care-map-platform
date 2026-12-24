@@ -297,6 +297,25 @@ describe('recording a new ADL Assessment (#1 stories 97, 98)', () => {
 });
 
 describe('recording an ADL Assessment, when it changes nothing or cannot go on', () => {
+  it('does not save a day in a Common Era year, which every dated form refuses alike (#109)', async () => {
+    const calls = serve(HOME_BOUND);
+    renderAt('/person/adl-assessment#handle-one');
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText('คะแนน ADL รวม'), '3');
+    await user.click(screen.getByRole('radio', { name: 'เยี่ยมบ้าน' }));
+    const year = within(screen.getByRole('group', { name: 'วันที่ประเมิน' })).getByLabelText(
+      'ปี (พ.ศ.)',
+    );
+    await user.clear(year);
+    await user.type(year, '1950');
+
+    await user.click(screen.getByRole('button', { name: 'บันทึกการประเมิน' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('ต้องเป็นปี พ.ศ. 4 หลัก เช่น 2491');
+    expect(year).toHaveAttribute('aria-invalid', 'true');
+    expect(calls.filter((call) => call.method === 'POST')).toEqual([]);
+  });
+
   // Characterization: adlConsequenceOf and the named assessor were built with the record page.
   it('says an assessment carried out before the current one only joins the history, and sends who assessed by name', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });

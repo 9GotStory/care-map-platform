@@ -1,4 +1,12 @@
-import { dateOf, isBlank, NO_DATE, NOT_ENTERED, type DateDraft } from '@/lib/date-draft';
+import {
+  dateOf,
+  isBlank,
+  NO_DATE,
+  NOT_A_YEAR,
+  NOT_ENTERED,
+  yearOf,
+  type DateDraft,
+} from '@/lib/date-draft';
 import { ceYearOf } from '@/lib/thai-date';
 import type {
   NameTitle,
@@ -17,6 +25,10 @@ import {
 import { NAME_PART_LABEL } from './people-labels';
 
 export type BirthPrecision = 'date' | 'year' | 'unknown';
+
+/** Whether a Recorded Age is asked for: only when no full Date of Birth is known (GLOSSARY). */
+export const asksRecordedAge = ({ birthPrecision }: Draft) =>
+  birthPrecision === 'year' || birthPrecision === 'unknown';
 
 /** The value of the responsible-unit choice that means Unassigned. */
 export const UNASSIGNED = 'unassigned';
@@ -92,15 +104,6 @@ export const NOT_CHOSEN = 'ยังไม่ได้เลือก';
 
 /** A whole number typed into a field, or nothing. */
 const wholeNumber = (text: string) => (/^\d{1,4}$/.test(text.trim()) ? Number(text) : undefined);
-
-/** What is wrong with a year of birth that is not one. */
-export const NOT_A_BIRTH_YEAR = 'ต้องเป็นปี พ.ศ. 4 หลัก เช่น 2491';
-
-/** The Buddhist Era year of birth typed, when it can be one. */
-export function birthYearOf(text: string) {
-  const year = wholeNumber(text);
-  return year !== undefined && year >= 2400 ? year : undefined;
-}
 
 /** The ADL total typed, when it is one (0–20). */
 export function adlScoreOf(text: string) {
@@ -179,11 +182,13 @@ function checked<Reason extends object>(
   let birthYear: number | undefined;
   if (draft.birthPrecision === 'year') {
     birthYear =
-      birthYearOf(draft.birthYear) ??
-      problem('birthYear', draft.birthYear.trim() === '' ? NOT_ENTERED : NOT_A_BIRTH_YEAR);
+      yearOf(draft.birthYear) ??
+      problem('birthYear', draft.birthYear.trim() === '' ? NOT_ENTERED : NOT_A_YEAR);
   }
+  // One typed before a full date was chosen stays in the draft, unseen, and is not registered.
   const ageGiven =
-    draft.recordedAgeYears !== '' || !isBlank(draft.recordedAgeAsOf) || draft.recordedAgeSource;
+    asksRecordedAge(draft) &&
+    (draft.recordedAgeYears !== '' || !isBlank(draft.recordedAgeAsOf) || draft.recordedAgeSource);
   let recordedAge: RegisterPerson['recordedAge'];
   if (ageGiven) {
     const years =

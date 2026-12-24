@@ -1,7 +1,8 @@
 import type { PeopleSearch } from '@shared/schemas/person';
 import { titleTyped } from '@shared/modules/person-name';
+import { NOT_A_YEAR, yearOf } from '@/lib/date-draft';
 import { ceYearOf } from '@/lib/thai-date';
-import { birthYearOf, NOT_A_BIRTH_YEAR, type Draft } from './registration-draft';
+import type { Draft } from './registration-draft';
 
 /** What to look for a Person by, as typed. */
 export interface SearchDraft {
@@ -42,9 +43,9 @@ export function searchOf(
       problem: { field: 'name', message: 'กรอกชื่อ ปีเกิด หรือหมู่บ้านอย่างน้อยหนึ่งอย่าง' },
     };
   }
-  const birthYear = birthYearOf(typedYear);
+  const birthYear = yearOf(typedYear);
   if (typedYear && birthYear === undefined) {
-    return { problem: { field: 'birthYear', message: NOT_A_BIRTH_YEAR } };
+    return { problem: { field: 'birthYear', message: NOT_A_YEAR } };
   }
   return {
     searched: { ...draft, name, birthYear: typedYear },

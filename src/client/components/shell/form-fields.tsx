@@ -1,9 +1,11 @@
 import type { MouseEvent, ReactNode, Ref } from 'react';
-import type { DateDraft } from '@/lib/date-draft';
+import { NOT_A_YEAR, todayDraft, type DateDraft } from '@/lib/date-draft';
 import { THAI_MONTHS } from '@/lib/thai-date';
 import { focusField } from './focus-field';
 import { wiring, type ControlProps } from './field-wiring';
 import { controlClass } from './form-controls';
+import { smallLinkClass } from './page-style';
+import { useYearLeft } from './use-year-left';
 
 /** A control's red outline while it is invalid (DESIGN.md: Critical for what blocks saving). */
 export const invalidControl = 'aria-invalid:border-[1.5px] aria-invalid:border-crit';
@@ -61,20 +63,47 @@ export function DateFields({
   legend,
   value,
   error,
+  offersToday = false,
   onChange,
 }: {
   id: string;
   legend: string;
   value: DateDraft;
   error?: string;
+  /** Offers today in Thailand at a press, where it is a likely answer; it is never filled in unasked. */
+  offersToday?: boolean;
   onChange: (value: DateDraft) => void;
 }) {
-  const { control, message } = wiring(id, error);
-  const invalid = control['aria-invalid'];
+  const yearLeft = useYearLeft(value.year);
+  const shown = error ?? yearLeft.problem;
+  const { control, message } = wiring(id, shown);
+  const { 'aria-invalid': invalid, 'aria-describedby': describedBy } = control;
+  // A year that is not one is wrong by itself; anything else is wrong with the date as a whole.
+  const onlyYear = shown === NOT_A_YEAR;
   return (
-    <fieldset id={id} aria-describedby={control['aria-describedby']} className="space-y-1">
-      <legend className="mb-1 text-sm text-mute">{legend}</legend>
-      <div className="grid max-w-sm grid-cols-[4rem_minmax(0,1fr)_5.5rem] gap-2">
+    <fieldset
+      id={id}
+      aria-describedby={onlyYear ? undefined : describedBy}
+      className="relative max-w-sm space-y-1"
+    >
+      <legend
+        className={`text-sm text-mute ${offersToday ? 'flex min-h-11 items-center sm:mb-1 sm:min-h-0' : 'mb-1'}`}
+      >
+        {legend}
+      </legend>
+      {offersToday && (
+        // On the legend's line, so that it takes no row of its own on a phone.
+        <button
+          type="button"
+          // The visible word first, so it can be called by what it shows (WCAG 2.5.3).
+          aria-label={`วันนี้ (${legend})`}
+          onClick={() => onChange(todayDraft(Date.now()))}
+          className={`${smallLinkClass} absolute top-0 right-0 min-w-11 justify-center sm:min-w-0`}
+        >
+          วันนี้
+        </button>
+      )}
+      <div className="grid grid-cols-[4rem_minmax(0,1fr)_5.5rem] gap-2">
         <span className="flex flex-col gap-1">
           <label htmlFor={`${id}-day`} className="text-label text-mute">
             วัน
@@ -83,7 +112,7 @@ export function DateFields({
             id={`${id}-day`}
             inputMode="numeric"
             maxLength={2}
-            aria-invalid={invalid}
+            aria-invalid={onlyYear ? undefined : invalid}
             className={`${controlClass} ${invalidControl} w-full tabular-nums`}
             value={value.day}
             onChange={(event) => onChange({ ...value, day: event.target.value })}
@@ -95,7 +124,7 @@ export function DateFields({
           </label>
           <select
             id={`${id}-month`}
-            aria-invalid={invalid}
+            aria-invalid={onlyYear ? undefined : invalid}
             className={`${controlClass} ${invalidControl} w-full`}
             value={value.month}
             onChange={(event) => onChange({ ...value, month: event.target.value })}
@@ -117,9 +146,11 @@ export function DateFields({
             inputMode="numeric"
             maxLength={4}
             aria-invalid={invalid}
+            aria-describedby={onlyYear ? describedBy : undefined}
             className={`${controlClass} ${invalidControl} w-full tabular-nums`}
             value={value.year}
             onChange={(event) => onChange({ ...value, year: event.target.value })}
+            onBlur={yearLeft.onBlur}
           />
         </span>
       </div>
