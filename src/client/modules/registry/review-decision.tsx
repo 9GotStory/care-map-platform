@@ -3,7 +3,8 @@ import { useEffect, useRef } from 'react';
 import { focusRing, secondaryButtonClass } from '@/components/shell/form-controls';
 import { PageReadState } from '@/components/shell/page-read-state';
 import { SaveFailure } from '@/components/shell/save-failure';
-import { failureCode, hasCode, type FailureCode } from '@/lib/failure-code';
+import { failureCode, hasCode } from '@/lib/failure-code';
+import type { ErrorCode } from '@shared/schemas/error-code';
 import { usePageRead } from '@/lib/use-page-read';
 import type { DwellingCorrection } from '@shared/schemas/person';
 import type { ItemOutcome } from '@shared/schemas/work-queues';
@@ -20,7 +21,7 @@ import { useReasonDraft } from './reason-draft';
 import { confirmItem } from './review-queries';
 
 /** Refusals for which what the view shows is out of date. */
-const SHOWN_IS_OLD: ReadonlySet<FailureCode> = new Set([
+const SHOWN_IS_OLD: ReadonlySet<ErrorCode> = new Set([
   'VALUES_CHANGED',
   'RESIDENTS_CHANGED',
   'DWELLING_NOT_FOUND',

@@ -34,7 +34,11 @@ import { checkedBody, RecordedRefusal } from './platform/http/refusal';
 import { bypassesAccessPolicy, failsCsrfCheck } from './platform/http/request-guards';
 import { ChangeNotSavedError, ChangeRefusedError } from './platform/transactions';
 import { readConfiguration, type PlatformConfiguration } from './platform/configuration';
-import { writeConfigurationProblem, writeOperationalLog } from './platform/operational-log';
+import {
+  CONFIGURATION_ERROR,
+  writeConfigurationProblem,
+  writeOperationalLog,
+} from './platform/operational-log';
 import { PersonHoldings } from './platform/lifecycle/person-holdings';
 import { DeclaredEvents, EventRefusedError } from './platform/outbox/event-declaration';
 import { Outbox } from './platform/outbox/outbox';
@@ -116,7 +120,7 @@ const signedIn = (dependencies: Required<AppDependencies>) => {
     }
     const misconfigured = (problem: string) => {
       writeConfigurationProblem(problem, c.var.correlationId);
-      return c.json(errorBody('CONFIGURATION_ERROR', 'Care Map is not configured correctly'), 503);
+      return c.json(errorBody(CONFIGURATION_ERROR, 'Care Map is not configured correctly'), 503);
     };
     const read = readConfiguration(c.env as unknown as Record<string, unknown>);
     if ('problem' in read) return misconfigured(read.problem);

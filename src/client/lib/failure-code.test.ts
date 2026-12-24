@@ -17,8 +17,12 @@ it("takes a feature's reason only for a code the server can give", () => {
     // @ts-expect-error a code the server does not give
     EVENT_SHUT: 'ปิดแล้ว',
   };
+  const undeclared: RefusalReasons = {
+    // @ts-expect-error what the client reads for any other code is not one the server gives
+    UNDECLARED_CODE: 'ปิดแล้ว',
+  };
 
-  expect(refusals).toBeDefined();
+  expect([refusals, undeclared]).toHaveLength(2);
   expect(saveOutcomeOf(failedWith('EVENT_CLOSED'), reasons)).toEqual({
     saved: 'no',
     reason: 'ปิดแล้ว',

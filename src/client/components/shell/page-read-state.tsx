@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { failureCode, type FailureCode } from '@/lib/failure-code';
+import type { ErrorCode } from '@shared/schemas/error-code';
+import { failureCode, givenFor } from '@/lib/failure-code';
 import type { PageRead } from '@/lib/use-page-read';
 import { secondaryButtonClass } from './form-controls';
 import { LOADING, LoadingPlaceholder } from './loading-placeholder';
@@ -109,17 +110,16 @@ export function PageReadState({
   /** What that leaves unseen, where it is not the whole page. */
   notShown?: string;
   /** Failures that trying again cannot mend, each with its own notice. */
-  refusals?: Partial<Record<FailureCode, ReactNode>>;
+  refusals?: Partial<Record<ErrorCode, ReactNode>>;
 }) {
   if (read.status === 'loading') return <LoadingPlaceholder />;
   if (read.status === 'ready') return null;
-  const code = failureCode(read.failure);
-  const refusal = code === undefined ? undefined : refusals[code];
+  const refusal = givenFor(read.failure, refusals);
   if (refusal !== undefined) return <Refusal>{refusal}</Refusal>;
   return (
     <LoadFailure
       title={title}
-      reason={code === 'AUDIT_UNAVAILABLE' ? AUDIT_UNAVAILABLE : notShown}
+      reason={failureCode(read.failure) === 'AUDIT_UNAVAILABLE' ? AUDIT_UNAVAILABLE : notShown}
       read={read}
     />
   );

@@ -10,7 +10,8 @@ import { PageReadState } from '@/components/shell/page-read-state';
 import { pageTitleClass, smallLinkClass } from '@/components/shell/page-style';
 import { SaveButton } from '@/components/shell/save-button';
 import { SaveFailure } from '@/components/shell/save-failure';
-import { failureCode, hasCode, type FailureCode } from '@/lib/failure-code';
+import { failureCode, hasCode } from '@/lib/failure-code';
+import type { ErrorCode } from '@shared/schemas/error-code';
 import { thaiCalendarDateAt } from '@/lib/thai-date';
 import { useDocumentTitle } from '@/lib/use-document-title';
 import { usePageRead } from '@/lib/use-page-read';
@@ -40,7 +41,7 @@ import { savedState } from './saved-state';
 const fieldId = (field: DeathField) => `death-${field}`;
 
 /** What a confirmation is told when the death was confirmed already, perhaps by its own first try. */
-const SAVED_ALREADY: ReadonlySet<FailureCode> = new Set(['PERSON_NOT_FOUND', 'PERSON_DECEASED']);
+const SAVED_ALREADY: ReadonlySet<ErrorCode> = new Set(['PERSON_NOT_FOUND', 'PERSON_DECEASED']);
 
 const SOURCES = DEATH_SOURCES.map((value) => ({ value, label: DEATH_SOURCE_LABEL[value] }));
 

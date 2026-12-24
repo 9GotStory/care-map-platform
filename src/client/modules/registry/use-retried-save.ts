@@ -1,6 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { failureCode, hasCode, type FailureCode } from '@/lib/failure-code';
+import type { ErrorCode } from '@shared/schemas/error-code';
 
 /**
  * A save that may be pressed again after it got no answer (#22). What only a saved change
@@ -15,7 +16,7 @@ export function useRetriedSave<T>({
 }: {
   save: (input: T) => Promise<unknown>;
   /** The refusals a second try gets when the first one was saved. */
-  savedAlready: ReadonlySet<FailureCode>;
+  savedAlready: ReadonlySet<ErrorCode>;
   onSaved: (input: T) => Promise<unknown>;
   onRefused?: ((code: FailureCode) => unknown) | undefined;
 }) {

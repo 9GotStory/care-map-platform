@@ -8,7 +8,7 @@ import type { ExpectedRefusal } from './platform/transactions';
  * Checked by `pnpm typecheck`: an `@ts-expect-error` is itself an error once the line below it
  * compiles, so a place that takes any string again fails the Verification Gate.
  */
-const given = <T>(value: T) => value;
+const typeChecks = <T>(value: T) => value;
 
 it('the error envelope takes only a declared error code', () => {
   expect(errorBody('SAVE_FAILED', 'Nothing was saved')).toEqual({
@@ -20,8 +20,8 @@ it('the error envelope takes only a declared error code', () => {
 });
 
 it('a refusal takes only a declared error code', () => {
-  given<Refusal>({ code: 'FORBIDDEN', message: 'x', status: 403 });
-  given<Refusal>({
+  typeChecks<Refusal>({ code: 'FORBIDDEN', message: 'x', status: 403 });
+  typeChecks<Refusal>({
     // @ts-expect-error a misspelt code
     code: 'FORBIDEN',
     message: 'x',
@@ -30,8 +30,8 @@ it('a refusal takes only a declared error code', () => {
 });
 
 it('a refusal expected of the database takes only a declared error code', () => {
-  given<ExpectedRefusal>({ matches: /x/, code: 'STATUS_CHANGED', message: 'x' });
-  given<ExpectedRefusal>({
+  typeChecks<ExpectedRefusal>({ matches: /x/, code: 'STATUS_CHANGED', message: 'x' });
+  typeChecks<ExpectedRefusal>({
     matches: /x/,
     // @ts-expect-error a misspelt code
     code: 'STATUS_CHANGD',
@@ -41,8 +41,8 @@ it('a refusal expected of the database takes only a declared error code', () => 
 
 it('an Operational Log entry takes only a declared error code', () => {
   const entry = { level: 'error', message: 'x', correlationId: 'x' } as const;
-  given<OperationalLogEntry>({ ...entry, code: 'SCHEDULED_JOB_FAILED' });
-  given<OperationalLogEntry>({
+  typeChecks<OperationalLogEntry>({ ...entry, code: 'SCHEDULED_JOB_FAILED' });
+  typeChecks<OperationalLogEntry>({
     ...entry,
     // @ts-expect-error a misspelt code
     code: 'SCHEDULED_JOB_FAILD',

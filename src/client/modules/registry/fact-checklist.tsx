@@ -6,7 +6,8 @@ import {
 } from '@/components/shell/form-controls';
 import { SaveButton } from '@/components/shell/save-button';
 import { SaveFailure } from '@/components/shell/save-failure';
-import type { FailureCode, RefusalReasons } from '@/lib/failure-code';
+import type { RefusalReasons } from '@/lib/failure-code';
+import type { ErrorCode } from '@shared/schemas/error-code';
 import { addressLine } from './address-line';
 import { DEPENDENCY_LEVEL_LABEL } from './people-labels';
 import { usePersonReread, type EndableItem, type RestorableItem } from './people-queries';
@@ -15,7 +16,7 @@ import { useRetriedSave } from './use-retried-save';
 type Fact = EndableItem | RestorableItem;
 
 /** What an item is told when it was settled already, perhaps by its own first try. */
-const SETTLED_ALREADY: ReadonlySet<FailureCode> = new Set([
+const SETTLED_ALREADY: ReadonlySet<ErrorCode> = new Set([
   'NOTHING_TO_RESTORE',
   'NOTHING_TO_END',
   // Settling it may have closed the page to whoever did.

@@ -5,7 +5,8 @@ import type {
   RoleAssignment,
 } from '@shared/schemas/access';
 import { PENDING_SIGN_IN_DAYS } from '@shared/schemas/accounts';
-import { hasCode, type FailureCode, type RefusalReasons } from '@/lib/failure-code';
+import type { ErrorCode } from '@shared/schemas/error-code';
+import { hasCode, type RefusalReasons } from '@/lib/failure-code';
 
 export const ROLE_LABEL: Record<Role, string> = {
   service_unit_staff: 'เจ้าหน้าที่หน่วยบริการ',
@@ -83,7 +84,7 @@ export const ACCOUNT_REFUSAL: RefusalReasons = {
 };
 
 /** Refusals no edit to the form answers: the remedy is somewhere else, and their reason names it. */
-const REMEDY_ELSEWHERE: ReadonlySet<FailureCode> = new Set([
+const REMEDY_ELSEWHERE: ReadonlySet<ErrorCode> = new Set([
   'LAST_SYSTEM_ADMINISTRATOR',
   'REGISTRY_NOT_ACTIVATED',
 ]);
@@ -93,7 +94,7 @@ export const correctionHint = (error: unknown): null | undefined =>
   hasCode(error, REMEDY_ELSEWHERE) ? null : undefined;
 
 /** An account read that was refused: says why, then what was not shown. Saves use SaveFailure. */
-export function failureText(code: FailureCode | undefined, outcome: string): string {
+export function failureText(code: ErrorCode | undefined, outcome: string): string {
   const reason = code ? ACCOUNT_REFUSAL[code] : undefined;
   return reason ? `${reason} ${outcome}` : `${outcome} ลองใหม่อีกครั้ง`;
 }
