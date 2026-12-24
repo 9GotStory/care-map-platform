@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { notifyManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { BrowserRouter } from 'react-router';
@@ -112,6 +112,7 @@ beforeEach(() => {
   window.history.pushState(null, '', '/people/new');
 });
 afterEach(() => {
+  notifyManager.setScheduler((told) => setTimeout(told, 0));
   vi.restoreAllMocks();
 });
 
@@ -296,12 +297,32 @@ describe('leaving the registration form with something typed (#108)', () => {
     await fillAndSave(user);
 
     await waitFor(() => expect(window.location.pathname).toBe('/person'));
+    // The address changes a moment before the page is drawn.
+    await waitFor(() => expect(browserAsks()).toBe(false));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(browserAsks()).toBe(false);
     await user.click(
       within(screen.getByRole('navigation')).getByRole('link', { name: 'คนในความดูแล' }),
     );
     expect(await onPeopleList()).toBeVisible();
+  });
+
+  it('never says that nothing was saved when the save is answered while it asks', async () => {
+    let answer: (response: Response) => void = () => undefined;
+    serve([], () => new Promise((resolve) => (answer = resolve)));
+    const user = userEvent.setup();
+    renderApp();
+    await fillAndSave(user);
+    await user.click(screen.getByRole('link', CANCEL));
+    const asked = await screen.findByRole('dialog', ASKED);
+
+    // The form hears of the answer before the next page is drawn, as on a slow phone.
+    notifyManager.setScheduler(queueMicrotask);
+    answer(Response.json({ handle: 'handle-new' }, { status: 201 }));
+
+    await waitFor(() => expect(asked).not.toBeInTheDocument());
+    // Taken off the page, it still holds the last it said.
+    expect(asked).toHaveTextContent('กำลังบันทึกอยู่');
+    await waitFor(() => expect(window.location.pathname).toBe('/person'));
   });
 
   const refused = () =>
