@@ -1,11 +1,11 @@
 import type { MouseEvent, ReactNode, Ref } from 'react';
-import { NOT_A_YEAR, todayDraft, type DateDraft } from '@/lib/date-draft';
+import { todayDraft, yearProblemOf, type DateDraft } from '@/lib/date-draft';
 import { THAI_MONTHS } from '@/lib/thai-date';
 import { focusField } from './focus-field';
 import { wiring, type ControlProps } from './field-wiring';
 import { controlClass } from './form-controls';
 import { smallLinkClass } from './page-style';
-import { useYearLeft } from './use-year-left';
+import { useYearCheck } from './use-year-check';
 
 /** A control's red outline while it is invalid (DESIGN.md: Critical for what blocks saving). */
 export const invalidControl = 'aria-invalid:border-[1.5px] aria-invalid:border-crit';
@@ -74,12 +74,12 @@ export function DateFields({
   offersToday?: boolean;
   onChange: (value: DateDraft) => void;
 }) {
-  const yearLeft = useYearLeft(value.year);
-  const shown = error ?? yearLeft.problem;
+  const yearCheck = useYearCheck(value.year);
+  const shown = error ?? yearCheck.problem;
   const { control, message } = wiring(id, shown);
   const { 'aria-invalid': invalid, 'aria-describedby': describedBy } = control;
   // A year that is not one is wrong by itself; anything else is wrong with the date as a whole.
-  const onlyYear = shown === NOT_A_YEAR;
+  const onlyYear = yearProblemOf(value.year) !== undefined;
   return (
     <fieldset
       id={id}
@@ -96,7 +96,7 @@ export function DateFields({
             // The visible word first, so it can be called by what it shows (WCAG 2.5.3).
             aria-label={`วันนี้ (${legend})`}
             onClick={() => onChange(todayDraft(Date.now()))}
-            className={`${smallLinkClass} absolute right-0 bottom-full min-w-11 justify-end -mb-2 sm:mb-1 sm:min-w-0`}
+            className={`${smallLinkClass} absolute right-0 bottom-full min-w-11 items-end justify-end pb-1 sm:min-w-0`}
           >
             วันนี้
           </button>
@@ -148,7 +148,7 @@ export function DateFields({
               className={`${controlClass} ${invalidControl} w-full tabular-nums`}
               value={value.year}
               onChange={(event) => onChange({ ...value, year: event.target.value })}
-              onBlur={yearLeft.onBlur}
+              onBlur={yearCheck.onBlur}
             />
           </span>
         </div>

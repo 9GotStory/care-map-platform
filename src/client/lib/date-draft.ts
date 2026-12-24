@@ -13,17 +13,17 @@ export const NO_DATE: DateDraft = { day: '', month: '', year: '' };
 export const NOT_ENTERED = 'ยังไม่ได้กรอก';
 
 /** What is wrong with a year that is not a Buddhist Era one. */
-export const NOT_A_YEAR = 'ต้องเป็นปี พ.ศ. 4 หลัก เช่น 2491';
+const NOT_A_YEAR = 'ต้องเป็นปี พ.ศ. 4 หลัก เช่น 2491';
 
 /** The Buddhist Era year typed, when it can be one: before 2400 it is a Common Era year or a slip. */
-export function yearOf(text: string) {
+export function beYearTyped(text: string) {
   const year = /^\d{4}$/.test(text.trim()) ? Number(text) : undefined;
   return year !== undefined && year >= 2400 ? year : undefined;
 }
 
 /** What is wrong with a year typed, if anything; one left blank is not wrong, only missing. */
 export const yearProblemOf = (text: string) =>
-  text.trim() === '' || yearOf(text) !== undefined ? undefined : NOT_A_YEAR;
+  text.trim() === '' || beYearTyped(text) !== undefined ? undefined : NOT_A_YEAR;
 
 /** Whether nothing of the date has been typed. */
 export const isBlank = (draft: DateDraft) => !draft.day && !draft.month && !draft.year;

@@ -1,10 +1,10 @@
 import {
+  beYearTyped,
   dateOf,
   isBlank,
   NO_DATE,
-  NOT_A_YEAR,
   NOT_ENTERED,
-  yearOf,
+  yearProblemOf,
   type DateDraft,
 } from '@/lib/date-draft';
 import { ceYearOf } from '@/lib/thai-date';
@@ -26,7 +26,7 @@ import { NAME_PART_LABEL } from './people-labels';
 
 export type BirthPrecision = 'date' | 'year' | 'unknown';
 
-/** Whether a Recorded Age is asked for: only when no full Date of Birth is known (GLOSSARY). */
+/** Whether a Recorded Age is asked for: only when no full date of birth is known (#109). */
 export const asksRecordedAge = ({ birthPrecision }: Draft) =>
   birthPrecision === 'year' || birthPrecision === 'unknown';
 
@@ -182,8 +182,8 @@ function checked<Reason extends object>(
   let birthYear: number | undefined;
   if (draft.birthPrecision === 'year') {
     birthYear =
-      yearOf(draft.birthYear) ??
-      problem('birthYear', draft.birthYear.trim() === '' ? NOT_ENTERED : NOT_A_YEAR);
+      beYearTyped(draft.birthYear) ??
+      problem('birthYear', yearProblemOf(draft.birthYear) ?? NOT_ENTERED);
   }
   // One typed before a full date was chosen stays in the draft, unseen, and is not registered.
   const ageGiven =

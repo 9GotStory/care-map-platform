@@ -18,7 +18,7 @@ import {
 import { PageReadState } from '@/components/shell/page-read-state';
 import { SaveButton } from '@/components/shell/save-button';
 import { SaveFailure } from '@/components/shell/save-failure';
-import { useYearLeft } from '@/components/shell/use-year-left';
+import { useYearCheck } from '@/components/shell/use-year-check';
 import { usePageRead } from '@/lib/use-page-read';
 import { sessionQueryOptions } from '@/features/session/queries';
 import type { RefusalReasons } from '@/lib/failure-code';
@@ -205,7 +205,7 @@ export function RegistrationFlow<Registration extends RegisterInEmergency>({
   const problems: readonly Problem[] =
     attempts > 0 && 'problems' in checked ? checked.problems : [];
   const errorOf = (field: DraftField) => problems.find((item) => item.field === field)?.message;
-  const birthYearLeft = useYearLeft(draft.birthYear);
+  const birthYearCheck = useYearCheck(draft.birthYear);
   const refusedLevel = attempts > 0 && problems.length === 0 && level === 'socially_active';
 
   useEffect(() => {
@@ -379,7 +379,7 @@ export function RegistrationFlow<Registration extends RegisterInEmergency>({
               <Field
                 id={fieldId('birthYear')}
                 label={FIELD_LABEL.birthYear}
-                error={errorOf('birthYear') ?? birthYearLeft.problem}
+                error={errorOf('birthYear') ?? birthYearCheck.problem}
                 narrow
               >
                 {(control) => (
@@ -390,7 +390,7 @@ export function RegistrationFlow<Registration extends RegisterInEmergency>({
                     className={`${controlClass} ${invalidControl} w-28 tabular-nums`}
                     value={draft.birthYear}
                     onChange={(event) => set('birthYear', event.target.value)}
-                    onBlur={birthYearLeft.onBlur}
+                    onBlur={birthYearCheck.onBlur}
                   />
                 )}
               </Field>

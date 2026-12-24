@@ -461,6 +461,41 @@ describe('registering a Person (#12)', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('says so only once a press that left the box is over, so nothing moves from under it (#109)', async () => {
+    serve(UNIT_STAFF_ME);
+    renderAt('/people/new');
+    const user = await openForm();
+    const assessed = within(screen.getByRole('group', { name: 'วันที่ประเมิน' }));
+    await user.type(assessed.getByLabelText('ปี (พ.ศ.)'), '1950');
+
+    const elsewhere = screen.getByRole('radio', { name: 'หญิง' });
+    await user.pointer({ keys: '[MouseLeft>]', target: elsewhere });
+    expect(assessed.getByLabelText('ปี (พ.ศ.)')).not.toHaveFocus();
+    expect(assessed.queryByText('ต้องเป็นปี พ.ศ. 4 หลัก เช่น 2491')).not.toBeInTheDocument();
+
+    await user.pointer({ keys: '[/MouseLeft]', target: elsewhere });
+    expect(elsewhere).toBeChecked();
+    expect(await assessed.findByText('ต้องเป็นปี พ.ศ. 4 หลัก เช่น 2491')).toBeVisible();
+  });
+
+  // Characterization: the limit a year of birth already had.
+  it.each([
+    ['2026', false],
+    ['2399', false],
+    ['2400', true],
+  ])('takes %s for a Buddhist Era year: %s (#109)', async (typed, taken) => {
+    serve(UNIT_STAFF_ME);
+    renderAt('/people/new');
+    const user = await openForm();
+    const year = within(screen.getByRole('group', { name: 'วันที่ประเมิน' })).getByLabelText(
+      'ปี (พ.ศ.)',
+    );
+    await user.type(year, typed);
+    await user.tab();
+    if (taken) expect(year).not.toHaveAttribute('aria-invalid');
+    else expect(year).toHaveAttribute('aria-invalid', 'true');
+  });
+
   it('says the same of a year of birth alone, as soon as its box is left (#109)', async () => {
     serve(UNIT_STAFF_ME);
     renderAt('/people/new');
