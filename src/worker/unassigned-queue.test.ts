@@ -2,6 +2,7 @@ import { env } from 'cloudflare:workers';
 import { createExecutionContext, createScheduledController } from 'cloudflare:test';
 import { Hono } from 'hono';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { moduleIdSchema } from '@shared/schemas/modules';
 import { createApp, type AppDependencies, type AppEnv } from './app';
 import { MODULES } from './modules';
 import { registryModule } from './modules/registry/manifest';
@@ -468,7 +469,7 @@ describe('an assignment is saved whole or not at all (stories 17, 120–122)', (
 /** A test-only Module that notes every change of responsibility it hears of (OI-40). */
 const listener: BackendModuleManifest = {
   ...exampleModule,
-  moduleId: 'care-listener',
+  moduleId: moduleIdSchema.parse('care-listener'),
   ownedTables: { prefix: 'care_listener_', tables: ['care_listener_heard'] },
   permissions: { namespace: 'care-listener', actions: [] },
   routes: new Hono<AppEnv>().get('/heard', async (c) => {

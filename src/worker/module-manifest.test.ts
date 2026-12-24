@@ -1,6 +1,7 @@
 import * as floodDeclarations from '@shared/modules/flood';
 import * as pm25Declarations from '@shared/modules/pm25';
 import * as registryDeclarations from '@shared/modules/registry';
+import { moduleIdSchema, type ModuleId } from '@shared/schemas/modules';
 import { describe, expect, it } from 'vitest';
 import { createApp } from './app';
 import { MODULES } from './modules';
@@ -10,7 +11,7 @@ import { exampleModule } from './test/example-module';
 /** A second Module that collides with nothing: the example under its own ID, prefix and namespace. */
 const another = {
   ...exampleModule,
-  moduleId: 'another',
+  moduleId: moduleIdSchema.parse('another'),
   ownedTables: { prefix: 'another_', tables: [] },
   permissions: { namespace: 'another', actions: [] },
 };
@@ -22,18 +23,28 @@ describe('the composition root', () => {
 
   it('refuses two Modules with the same Module ID (DEC-002)', () => {
     expect(() =>
-      createApp({ modules: [...MODULES, exampleModule, { ...another, moduleId: 'example' }] }),
+      createApp({
+        modules: [...MODULES, exampleModule, { ...another, moduleId: exampleModule.moduleId }],
+      }),
     ).toThrow(/Module ID example is registered twice/);
   });
 
   it.each(['Bad_ID', '9lives', 'a'.repeat(41)])(
     'refuses the Module ID %s, which cannot be a segment of its address',
     (moduleId) => {
-      const starting = () => createApp({ modules: [...MODULES, { ...another, moduleId }] });
+      // Cast round the schema, which gives no such string the type.
+      const misnamed = { ...another, moduleId: moduleId as ModuleId };
+      const starting = () => createApp({ modules: [...MODULES, misnamed] });
       expect(starting).toThrow(ManifestError);
       expect(starting).toThrow(`"${moduleId}" is not a Module ID`);
     },
   );
+
+  // Characterization: the limit itself, and digits and hyphens after the first letter.
+  it.each(['a'.repeat(40), 'pm2-5'])('starts with a Module whose ID is %s', (moduleId) => {
+    const named = { ...another, moduleId: moduleIdSchema.parse(moduleId) };
+    expect(() => createApp({ modules: [...MODULES, named] })).not.toThrow();
+  });
 
   it('refuses two Modules that share a table prefix or a permission namespace (DEC-002)', () => {
     const samePrefix = { ...another, ownedTables: { prefix: 'example_', tables: [] } };
@@ -145,14 +156,14 @@ describe('the composition root', () => {
   });
 
   it('refuses a dependency on a Module that is not registered', () => {
-    const dependent = { ...another, dependencies: ['unknown'] };
+    const dependent = { ...another, dependencies: [moduleIdSchema.parse('unknown')] };
     expect(() => createApp({ modules: [...MODULES, dependent] })).toThrow(
       /another depends on unknown, which is not registered/,
     );
   });
 
   it('refuses a dependency on a Module that offers no Public Contract (ADR-0013)', () => {
-    const dependent = { ...another, dependencies: ['example'] };
+    const dependent = { ...another, dependencies: [exampleModule.moduleId] };
     expect(() => createApp({ modules: [...MODULES, exampleModule, dependent] })).toThrow(
       /another depends on example, which offers no Public Contract/,
     );

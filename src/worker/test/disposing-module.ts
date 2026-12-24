@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { moduleIdSchema } from '@shared/schemas/modules';
 import { requirePermission } from '../platform/authorization/require-permission';
 import type { ModulePermissions } from '../platform/authorization/authorization';
 import type { AppEnv } from '../platform/http/app-env';
@@ -35,7 +36,7 @@ export function disposingModule(
   ]);
   return {
     ...exampleModule,
-    moduleId,
+    moduleId: moduleIdSchema.parse(moduleId),
     displayName: `โมดูลตัวอย่าง ${moduleId}`,
     ownedTables: { prefix: tablePrefixOf(moduleId), tables: [table] },
     permissions,

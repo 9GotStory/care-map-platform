@@ -18,7 +18,7 @@ export function recordedStatuses(
       // Without a version the status would read as unknown, and a denial pass for that alone.
       if (!manifest) throw new Error(`${moduleId} is given a status, and is not among the Modules`);
       return [
-        moduleId,
+        manifest.moduleId,
         { status, processingDeclarationVersion: manifest.processingDeclaration.version },
       ] as const;
     }),

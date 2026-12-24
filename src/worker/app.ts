@@ -19,6 +19,7 @@ import {
   type AuditSink,
 } from './platform/audit/audit-log';
 import { auditSearchSchema, PAGE_SIZE } from '@shared/schemas/audit-search';
+import type { ModuleId } from '@shared/schemas/modules';
 import { searchAuditLog } from './platform/audit/audit-search';
 import {
   accessAuthenticationAdapter,
@@ -263,7 +264,7 @@ export function createApp(overrides: AppDependencies = {}) {
   });
 
   /** Only an Activated Module contributes to the shell; an unknown status counts as not. */
-  async function activatedModuleIds(db: D1Database): Promise<string[]> {
+  async function activatedModuleIds(db: D1Database): Promise<ModuleId[]> {
     const standings = await currentStandings(dependencies.moduleStatuses, db, dependencies.modules);
     return [...standings].filter(([, standing]) => standing === 'activated').map(([id]) => id);
   }

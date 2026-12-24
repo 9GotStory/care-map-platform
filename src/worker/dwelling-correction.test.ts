@@ -2,6 +2,7 @@ import { env } from 'cloudflare:workers';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createExecutionContext, createScheduledController } from 'cloudflare:test';
 import { Hono } from 'hono';
+import { moduleIdSchema } from '@shared/schemas/modules';
 import { createApp, type AppDependencies, type AppEnv } from './app';
 import { MODULES } from './modules';
 import { registryModule } from './modules/registry/manifest';
@@ -417,7 +418,7 @@ async function auditEntries(action: string): Promise<Entry[]> {
 /** A test-only Module that notes every Dwelling Correction it hears of (OI-40). */
 const listener: BackendModuleManifest = {
   ...exampleModule,
-  moduleId: 'correction-listener',
+  moduleId: moduleIdSchema.parse('correction-listener'),
   ownedTables: { prefix: 'correction_listener_', tables: ['correction_listener_heard'] },
   permissions: { namespace: 'correction-listener', actions: [] },
   routes: new Hono<AppEnv>().get('/heard', async (c) => {

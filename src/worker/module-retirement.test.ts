@@ -2,6 +2,7 @@ import { createExecutionContext, createScheduledController } from 'cloudflare:te
 import { env } from 'cloudflare:workers';
 import { Hono } from 'hono';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { moduleIdSchema } from '@shared/schemas/modules';
 import { createApp, type AppDependencies, type AppEnv } from './app';
 import { MODULES } from './modules';
 import type { BackendModuleManifest } from './platform/modules/manifest';
@@ -32,7 +33,7 @@ function keepingModule(moduleId: string): BackendModuleManifest {
   const table = `${tablePrefixOf(moduleId)}note`;
   return {
     ...exampleModule,
-    moduleId,
+    moduleId: moduleIdSchema.parse(moduleId),
     ownedTables: { prefix: tablePrefixOf(moduleId), tables: [table] },
     permissions: { namespace: moduleId, actions: [] },
     openEvents: undefined,
@@ -84,7 +85,7 @@ const KEEPING = [
  */
 const source: BackendModuleManifest = {
   ...exampleModule,
-  moduleId: 'source',
+  moduleId: moduleIdSchema.parse('source'),
   ownedTables: { prefix: 'source_', tables: [] },
   permissions: { namespace: 'source', actions: [] },
   openEvents: undefined,

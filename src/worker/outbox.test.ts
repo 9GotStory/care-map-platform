@@ -2,6 +2,7 @@ import { createExecutionContext, createScheduledController } from 'cloudflare:te
 import { env } from 'cloudflare:workers';
 import { Hono } from 'hono';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { moduleIdSchema } from '@shared/schemas/modules';
 import { createApp, type AppDependencies, type AppEnv } from './app';
 import { MODULES } from './modules';
 import type { BackendModuleManifest } from './platform/modules/manifest';
@@ -46,7 +47,7 @@ let jobAnnouncesUndeclared = false;
  */
 const publisher: BackendModuleManifest = {
   ...exampleModule,
-  moduleId: 'publisher',
+  moduleId: moduleIdSchema.parse('publisher'),
   ownedTables: { prefix: 'publisher_', tables: ['publisher_thing'] },
   permissions: { namespace: 'publisher', actions: [] },
   raisedEvents: [
@@ -253,7 +254,7 @@ const subscriber: BackendModuleManifest = {
 /** A second subscriber to the same event, which never fails. */
 const bystander: BackendModuleManifest = {
   ...exampleModule,
-  moduleId: 'bystander',
+  moduleId: moduleIdSchema.parse('bystander'),
   ownedTables: { prefix: 'bystander_', tables: ['bystander_seen'] },
   permissions: { namespace: 'bystander', actions: [] },
   routes: new Hono<AppEnv>().get('/seen', async (c) => {

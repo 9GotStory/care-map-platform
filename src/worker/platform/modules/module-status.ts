@@ -1,4 +1,8 @@
-import { MODULE_ACTIVATION_STATUSES, type ModuleActivationStatus } from '@shared/schemas/modules';
+import {
+  MODULE_ACTIVATION_STATUSES,
+  type ModuleActivationStatus,
+  type ModuleId,
+} from '@shared/schemas/modules';
 import type { BackendModuleManifest } from './manifest';
 
 /**
@@ -22,7 +26,7 @@ export interface RecordedStatus {
  */
 export interface ModuleStatusSource {
   /** The latest recorded status of each Module that has one. */
-  read(db: D1Database): Promise<ReadonlyMap<string, RecordedStatus>>;
+  read(db: D1Database): Promise<ReadonlyMap<ModuleId, RecordedStatus>>;
 }
 
 /** What the platform compares a Module's recorded status with: the version it declares now. */
@@ -61,10 +65,10 @@ export async function currentStandings(
   source: ModuleStatusSource,
   db: D1Database,
   modules: readonly DeclaringModule[],
-): Promise<Map<string, ModuleStanding>> {
+): Promise<Map<ModuleId, ModuleStanding>> {
   const recorded = await source.read(db).catch(() => undefined);
   return new Map(
-    modules.map(({ moduleId, processingDeclaration }): [string, ModuleStanding] => [
+    modules.map(({ moduleId, processingDeclaration }): [ModuleId, ModuleStanding] => [
       moduleId,
       recorded ? standingOf(recorded.get(moduleId), processingDeclaration.version) : 'unknown',
     ]),

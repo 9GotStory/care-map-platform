@@ -1,4 +1,5 @@
 import { MASTER_DATA_KINDS } from '../schemas/master-data';
+import { moduleIdSchema } from '../schemas/modules';
 import { REGISTRATION_STATUSES } from '../schemas/person';
 import { ITEM_OUTCOMES } from '../schemas/work-queues';
 import { VULNERABILITY_GROUPS } from './adl-criteria';
@@ -8,7 +9,7 @@ import { VULNERABILITY_GROUPS } from './adl-criteria';
  * Module ID they agree on and the name it is shown under.
  */
 export const REGISTRY_MODULE = {
-  moduleId: 'registry',
+  moduleId: moduleIdSchema.parse('registry'),
   displayName: 'ทะเบียนกลุ่มเปราะบาง',
 } as const;
 

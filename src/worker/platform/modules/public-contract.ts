@@ -94,8 +94,11 @@ export type ContractCaller = Omit<
 /** Who calls: a Module by its manifest, or a part of the platform by the same declarations (#97). */
 export type ContractUser = Pick<
   BackendModuleManifest,
-  'moduleId' | 'permissions' | 'dependencies' | 'dataQualityItemTypes'
->;
+  'permissions' | 'dependencies' | 'dataQualityItemTypes'
+> & {
+  /** Whom the owning Module records as the caller: wider than a Module ID, as the platform calls too. */
+  moduleId: string;
+};
 
 /** The contracts of the Modules this one depends on, and of no others, for one request at a time. */
 export function contractsFor(

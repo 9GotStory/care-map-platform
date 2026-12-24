@@ -2,6 +2,7 @@ import { env } from 'cloudflare:workers';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createExecutionContext, createScheduledController } from 'cloudflare:test';
 import { Hono } from 'hono';
+import { moduleIdSchema } from '@shared/schemas/modules';
 import { createApp, type AppDependencies, type AppEnv } from './app';
 import { MODULES } from './modules';
 import { registryModule } from './modules/registry/manifest';
@@ -549,7 +550,7 @@ const ADL_EVENTS = [
 /** A test-only Module that notes every ADL and membership event it hears of (OI-40). */
 const listener: BackendModuleManifest = {
   ...exampleModule,
-  moduleId: 'adl-listener',
+  moduleId: moduleIdSchema.parse('adl-listener'),
   ownedTables: { prefix: 'adl_listener_', tables: ['adl_listener_heard'] },
   permissions: { namespace: 'adl-listener', actions: [] },
   routes: new Hono<AppEnv>().get('/heard', async (c) => {

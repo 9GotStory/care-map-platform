@@ -2,6 +2,7 @@ import { createExecutionContext, createScheduledController } from 'cloudflare:te
 import { env } from 'cloudflare:workers';
 import { Hono } from 'hono';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { moduleIdSchema } from '@shared/schemas/modules';
 import { createApp, type AppDependencies, type AppEnv } from './app';
 import { MODULES } from './modules';
 import { registryModule } from './modules/registry/manifest';
@@ -575,7 +576,7 @@ describe('the Geographic Scope bounds master data (BEH-058)', () => {
 /** A test-only Module that notes every master data change it hears of (OI-40). */
 const listener: BackendModuleManifest = {
   ...exampleModule,
-  moduleId: 'listener',
+  moduleId: moduleIdSchema.parse('listener'),
   ownedTables: { prefix: 'listener_', tables: ['listener_heard'] },
   permissions: { namespace: 'listener', actions: [] },
   routes: new Hono<AppEnv>().get('/heard', async (c) => {

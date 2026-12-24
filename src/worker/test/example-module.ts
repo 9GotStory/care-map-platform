@@ -1,3 +1,5 @@
+import { REGISTRY_MODULE } from '@shared/modules/registry';
+import { moduleIdSchema } from '@shared/schemas/modules';
 import { Hono, type Context } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import { requirePermission } from '../platform/authorization/require-permission';
@@ -218,9 +220,9 @@ const personNotFound = errorBody('PERSON_NOT_FOUND', 'No such Person in reach');
  * Contract (#24).
  */
 export const exampleModule: BackendModuleManifest = {
-  moduleId: 'example',
+  moduleId: moduleIdSchema.parse('example'),
   displayName: 'โมดูลตัวอย่าง',
-  dependencies: ['registry'],
+  dependencies: [REGISTRY_MODULE.moduleId],
   publicContracts: [],
   ownedTables: { prefix: 'example_', tables: [] },
   routes: new Hono<AppEnv>()

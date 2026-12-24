@@ -1,9 +1,11 @@
+import { moduleIdSchema } from '../schemas/modules';
+
 /**
  * What the Flood Module's backend and frontend manifests share (ADR-0015): the
  * Module ID they agree on, which never changes, and the name it is shown under.
  */
 export const FLOOD_MODULE = {
-  moduleId: 'flood',
+  moduleId: moduleIdSchema.parse('flood'),
   displayName: 'น้ำท่วม',
 } as const;
 

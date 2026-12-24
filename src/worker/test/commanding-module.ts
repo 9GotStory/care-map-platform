@@ -2,6 +2,7 @@ import { zValidator } from '@hono/zod-validator';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { VULNERABILITY_GROUPS } from '@shared/modules/adl-criteria';
+import { moduleIdSchema } from '@shared/schemas/modules';
 import { registerInEmergencySchema } from '@shared/schemas/person';
 import { requirePermission } from '../platform/authorization/require-permission';
 import type { ModulePermissions } from '../platform/authorization/authorization';
@@ -47,7 +48,7 @@ export function commandingModule(moduleId: string): BackendModuleManifest {
   });
   return {
     ...exampleModule,
-    moduleId,
+    moduleId: moduleIdSchema.parse(moduleId),
     displayName: `โมดูลตัวอย่าง ${moduleId}`,
     ownedTables: { prefix: tablePrefixOf(moduleId), tables: [table] },
     permissions,

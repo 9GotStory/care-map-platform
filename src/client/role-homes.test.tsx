@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { moduleIdSchema } from '@shared/schemas/modules';
 import { App } from './App';
 import type { FrontendModuleManifest } from './modules/manifest';
 
@@ -34,7 +35,7 @@ const OPEN_EVENT = {
 
 /** The test-only example Module's frontend manifest (OI-40). */
 const exampleFrontend: FrontendModuleManifest = {
-  moduleId: 'example',
+  moduleId: moduleIdSchema.parse('example'),
   navigation: [],
   routes: [],
   homeTiles: [],
@@ -182,10 +183,14 @@ describe('the district overview, the home of District Health Office Staff', () =
     renderHome([
       {
         ...exampleFrontend,
-        moduleId: 'first',
+        moduleId: moduleIdSchema.parse('first'),
         homeTiles: [figure('a', 'ตัวเลขหนึ่ง'), figure('b', 'ตัวเลขสอง')],
       },
-      { ...exampleFrontend, moduleId: 'second', homeTiles: [figure('c', 'ตัวเลขสาม')] },
+      {
+        ...exampleFrontend,
+        moduleId: moduleIdSchema.parse('second'),
+        homeTiles: [figure('c', 'ตัวเลขสาม')],
+      },
     ]);
 
     const labels = within(await overview())

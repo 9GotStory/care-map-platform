@@ -623,7 +623,7 @@ describe('nothing begins for a Person whose death is confirmed (BEH-014, BEH-015
 });
 
 describe('every Module concerned ends its active enrollments (#1 stories 45, 50; BEH-066)', () => {
-  const MODULES_HERE = ENROLLING.map(({ moduleId }) => moduleId);
+  const MODULES_HERE: string[] = ENROLLING.map(({ moduleId }) => moduleId);
 
   /** Where each of these Modules stands with the command, as the office reads it. */
   async function progressOf(handle: string) {

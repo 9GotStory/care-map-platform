@@ -1,5 +1,5 @@
 import type { DataQualityItemType } from '@shared/schemas/data-quality';
-import { moduleIdSchema } from '@shared/schemas/modules';
+import { moduleIdSchema, type ModuleId } from '@shared/schemas/modules';
 import type { Hono } from 'hono';
 import type { Condition } from '../condition';
 import type { ModulePermissions } from '../authorization/authorization';
@@ -38,10 +38,10 @@ export interface PendingReview {
  */
 export interface BackendModuleManifest {
   /** Permanent; never changes with the display name. */
-  moduleId: string;
+  moduleId: ModuleId;
   displayName: string;
   /** The Module IDs whose Public Contract this Module uses. */
-  dependencies: readonly string[];
+  dependencies: readonly ModuleId[];
   /** The Public Contracts this Module offers to the others (ADR-0013). */
   publicContracts: readonly PublicContractOffer[];
   /** Every table it owns starts with its prefix (ADR-0014). */
@@ -79,7 +79,7 @@ export class ManifestError extends Error {}
 
 /** Checks the registered manifests together, before anything is served (ADR-0015, DEC-002). */
 export function validateManifests(manifests: readonly BackendModuleManifest[]): void {
-  const seen = new Map<string, BackendModuleManifest>();
+  const seen = new Map<ModuleId, BackendModuleManifest>();
   for (const manifest of manifests) {
     const { moduleId } = manifest;
     const format = moduleIdSchema.safeParse(moduleId);

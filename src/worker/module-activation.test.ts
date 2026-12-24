@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { moduleIdSchema } from '@shared/schemas/modules';
 import { createApp, type AppDependencies } from './app';
 import { MODULES } from './modules';
 import { seedAccount } from './test/accounts';
@@ -43,7 +44,7 @@ const EXAMPLES = [
   'example-ab',
 ].map((moduleId) => ({
   ...exampleModule,
-  moduleId,
+  moduleId: moduleIdSchema.parse(moduleId),
   ownedTables: { prefix: tablePrefixOf(moduleId), tables: [] },
   permissions: { namespace: moduleId, actions: [] },
 }));
@@ -530,10 +531,11 @@ describe('a Module Awaiting Re-approval (ADR-0040, BEH-072)', () => {
   });
 
   it('denies when the version an Activated Module was approved on cannot be told (BEH-008)', async () => {
+    const moduleId = moduleIdSchema.parse('example-n');
     for (const processingDeclarationVersion of [undefined, null, '', 7]) {
       const moduleStatuses = {
         read: async () =>
-          new Map([['example-n', { status: 'activated', processingDeclarationVersion }]]),
+          new Map([[moduleId, { status: 'activated', processingDeclarationVersion }]]),
       };
 
       const response = await get('/api/modules/example-n/notes', STAFF, { moduleStatuses });

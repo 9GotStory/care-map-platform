@@ -1,6 +1,7 @@
 import { zValidator } from '@hono/zod-validator';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
+import { moduleIdSchema } from '@shared/schemas/modules';
 import type { ModulePermissions, ProtectedField } from '../platform/authorization/authorization';
 import type { GrantBounds } from '../platform/authorization/bounded-grants';
 import { requirePermission } from '../platform/authorization/require-permission';
@@ -49,7 +50,7 @@ export function grantingModule(moduleId: string): BackendModuleManifest {
   const mayGive = requirePermission(permissions, 'grant.give', audited('grant.give'));
   return {
     ...exampleModule,
-    moduleId,
+    moduleId: moduleIdSchema.parse(moduleId),
     displayName: `โมดูลตัวอย่าง ${moduleId}`,
     ownedTables: { prefix: tablePrefixOf(moduleId), tables: [table] },
     permissions,

@@ -2,6 +2,7 @@ import { createExecutionContext, createScheduledController } from 'cloudflare:te
 import { env } from 'cloudflare:workers';
 import { Hono } from 'hono';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { moduleIdSchema } from '@shared/schemas/modules';
 import { createApp, type AppDependencies, type AppEnv } from './app';
 import { MODULES } from './modules';
 import type { BackendModuleManifest } from './platform/modules/manifest';
@@ -29,7 +30,7 @@ interface Burst {
 /** A test-only Module that records many things in one change, each with an event of its own. */
 const publisher: BackendModuleManifest = {
   ...exampleModule,
-  moduleId: 'publisher',
+  moduleId: moduleIdSchema.parse('publisher'),
   ownedTables: { prefix: 'publisher_', tables: ['publisher_burst'] },
   permissions: { namespace: 'publisher', actions: [] },
   raisedEvents: [

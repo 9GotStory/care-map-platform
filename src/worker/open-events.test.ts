@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { moduleIdSchema } from '@shared/schemas/modules';
 import { createApp, type AppDependencies } from './app';
 import { MODULES } from './modules';
 import { seedAccount } from './test/accounts';
@@ -56,7 +57,7 @@ const PROPOSED_EVENT = {
 /** A registered Module that was never Activated, with an event of its own. */
 const dormantModule: BackendModuleManifest = {
   ...exampleModule,
-  moduleId: 'dormant',
+  moduleId: moduleIdSchema.parse('dormant'),
   routes: undefined,
   ownedTables: { prefix: 'dormant_', tables: [] },
   permissions: { ...exampleModule.permissions, namespace: 'dormant' },
@@ -68,7 +69,7 @@ const dormantModule: BackendModuleManifest = {
 let failing = false;
 const failingModule: BackendModuleManifest = {
   ...dormantModule,
-  moduleId: 'failing',
+  moduleId: moduleIdSchema.parse('failing'),
   ownedTables: { prefix: 'failing_', tables: [] },
   permissions: { ...exampleModule.permissions, namespace: 'failing' },
   openEvents: () => (failing ? Promise.reject(new Error('unavailable')) : Promise.resolve([])),

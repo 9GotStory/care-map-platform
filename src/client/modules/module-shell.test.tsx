@@ -3,12 +3,13 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { moduleIdSchema } from '@shared/schemas/modules';
 import { App } from '@/App';
 import type { FrontendModuleManifest } from '@/modules/manifest';
 
 /** The test-only example Module's frontend manifest (OI-40), added without changing the shell. */
 const exampleFrontend: FrontendModuleManifest = {
-  moduleId: 'example',
+  moduleId: moduleIdSchema.parse('example'),
   navigation: [{ to: '/example', label: 'โมดูลตัวอย่าง' }],
   routes: [{ path: '/example', element: <h1>หน้าของโมดูลตัวอย่าง</h1> }],
   homeTiles: [

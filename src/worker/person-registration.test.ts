@@ -2,6 +2,7 @@ import { env } from 'cloudflare:workers';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createExecutionContext, createScheduledController } from 'cloudflare:test';
 import { Hono } from 'hono';
+import { moduleIdSchema } from '@shared/schemas/modules';
 import { createApp, type AppDependencies, type AppEnv } from './app';
 import { MODULES } from './modules';
 import { registryModule } from './modules/registry/manifest';
@@ -260,7 +261,7 @@ describe('a registration is recorded, and the Person ID stays out of sight (BEH-
 /** A test-only Module that notes every registration it hears of (OI-40). */
 const listener: BackendModuleManifest = {
   ...exampleModule,
-  moduleId: 'listener',
+  moduleId: moduleIdSchema.parse('listener'),
   ownedTables: { prefix: 'listener_', tables: ['listener_heard'] },
   permissions: { namespace: 'listener', actions: [] },
   routes: new Hono<AppEnv>().get('/heard', async (c) => {
@@ -757,7 +758,7 @@ const NEIGHBOUR_PERMISSIONS: ModulePermissions = {
 };
 const neighbour: BackendModuleManifest = {
   ...exampleModule,
-  moduleId: 'neighbour',
+  moduleId: moduleIdSchema.parse('neighbour'),
   ownedTables: { prefix: 'neighbour_', tables: [] },
   permissions: NEIGHBOUR_PERMISSIONS,
   routes: new Hono<AppEnv>()
