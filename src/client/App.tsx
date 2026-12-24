@@ -248,7 +248,7 @@ function SignedInShell({
         <nav aria-label="เมนู" className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
           {moduleLinks.map((link) => (
             <NavLink key={link.to} to={link.to} className={navLinkClass}>
-              {link.label}
+              {typeof link.label === 'string' ? link.label : link.label(held)}
             </NavLink>
           ))}
           {managesAccounts && (

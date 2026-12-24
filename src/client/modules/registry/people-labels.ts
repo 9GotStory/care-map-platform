@@ -74,6 +74,9 @@ export const PEOPLE_ORDER_TEXT: Record<PeopleSort, Record<SortOrder, string>> = 
   },
 };
 
+/** What a person page opened from the people list calls the way back, whatever the list is titled (#112). */
+export const BACK_TO_PEOPLE = 'กลับไปรายชื่อ';
+
 /** Why the people list may not be read. */
 export const PEOPLE_LIST_REFUSAL: Refusals = {
   FORBIDDEN: 'บัญชีนี้ไม่มีสิทธิ์ดูรายชื่อคนในความดูแล',

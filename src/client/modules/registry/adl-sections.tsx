@@ -16,7 +16,12 @@ import { markAdlInError, usePersonReread, type PersonView } from './people-queri
 import { History } from '@/components/shell/history';
 import { PastPeriod } from './person-history';
 import { FactStamp, Missing, Section } from './person-section';
-import { useNothingMissing, useRecordState, type RecordState } from './record-state';
+import {
+  useNothingMissing,
+  useRecordClosed,
+  useRecordState,
+  type RecordState,
+} from './record-state';
 import { stampText } from './stamp-text';
 
 /**
@@ -28,7 +33,7 @@ export function MembershipsSection({ person }: { person: PersonView }) {
   const nothingMissing = useNothingMissing();
   const known = person.sections.memberships.parts.every(({ state }) => state === 'recorded');
   return (
-    <Section title="กลุ่มเปราะบาง" state={person.sections.memberships}>
+    <Section name="memberships" title="กลุ่มเปราะบาง" state={person.sections.memberships}>
       {!known && !nothingMissing ? (
         // Bed-bound and Home-bound follow the ADL result: without one, "none" would be a guess.
         <Missing>ยังบอกไม่ได้ จนกว่าจะมีผลประเมิน ADL</Missing>
@@ -59,6 +64,36 @@ export function MembershipsSection({ person }: { person: PersonView }) {
         ))}
       </History>
     </Section>
+  );
+}
+
+/**
+ * The Current Assessment in the health section: what the Dependency Level at the head of the
+ * page rests on, with its stamp. The level is said here only for a Deceased Person, whose head
+ * leaves it out (#112).
+ */
+export function CurrentAssessment({ person: { adl, recorded } }: { person: PersonView }) {
+  const closed = useRecordClosed();
+  if (adl.state === 'not_assessed') return <DataQualityTag>ยังไม่ได้ประเมิน ADL</DataQualityTag>;
+  if (adl.state === 'unknown') {
+    return (
+      <p>
+        <DataQualityTag>ไม่ทราบผลประเมิน ADL</DataQualityTag> <FactStamp recorded={recorded.health} />
+      </p>
+    );
+  }
+  return (
+    <p className="tabular-nums">
+      <span className="text-mute">การประเมิน ADL: </span>
+      {closed && (
+        <>
+          <strong className="font-bold">{DEPENDENCY_LEVEL_LABEL[adl.level]}</strong>
+          {adl.provisional && ' (เกณฑ์ชั่วคราว)'} ·{' '}
+        </>
+      )}
+      คะแนน {adl.totalScore}/20 · ประเมินเมื่อ {thaiDate(adl.carriedOutOn)}{' '}
+      <FactStamp recorded={recorded.health} />
+    </p>
   );
 }
 

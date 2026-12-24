@@ -23,9 +23,15 @@ import { usePageTurn } from '@/lib/use-page-turn';
 import { PEOPLE_SORTS, type PeopleListQuery, type PeopleSort } from '@shared/schemas/person';
 import { PeopleFigures } from './people-figures';
 import { PeopleFilters } from './people-filters';
-import { PEOPLE_COLUMNS, PEOPLE_LIST_REFUSAL, PEOPLE_ORDER_TEXT } from './people-labels';
+import {
+  BACK_TO_PEOPLE,
+  PEOPLE_COLUMNS,
+  PEOPLE_LIST_REFUSAL,
+  PEOPLE_ORDER_TEXT,
+} from './people-labels';
 import { isFiltered, sameFilters, usePeopleListAddress } from './people-list-address';
 import { PeopleListRow } from './people-list-row';
+import { usePeopleListTitle } from './people-list-title';
 import { useNameSearch } from './people-name-search';
 import { PEOPLE_KEY, peopleListQueryOptions, type PeoplePage } from './people-queries';
 import { PeopleLeftOut } from './people-left-out';
@@ -39,12 +45,13 @@ const countFormat = new Intl.NumberFormat('th-TH');
  * phone; a row opens the person page and never expands in place.
  */
 export function PeopleListPage() {
-  useDocumentTitle('คนในความดูแล');
+  const title = usePeopleListTitle();
+  useDocumentTitle(title);
   const closed = useClosedHere();
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className={pageTitleClass}>คนในความดูแล</h1>
+        <h1 className={pageTitleClass}>{title}</h1>
         <Link
           to="/people/new"
           className={`${registryPrimaryButtonClass} inline-flex items-center gap-2 max-sm:w-full max-sm:justify-center`}
@@ -198,7 +205,7 @@ function PeopleList() {
       >
         {(read) =>
           nobodyYet ? (
-            <NobodyYet />
+            <NobodyYet ofDistrict={ofDistrict} />
           ) : (
             <>
               {shown && <PeopleLeftOut leftOut={shown.leftOut} />}
@@ -227,7 +234,7 @@ function PeopleList() {
                 <>
                   <PeopleTable
                     ref={table}
-                    label="รายชื่อคนในความดูแล"
+                    label={ofDistrict ? 'รายชื่อในทะเบียนบุคคลกลุ่มเปราะบาง' : 'รายชื่อคนในความดูแล'}
                     columns={columnsOf(read.asked, ofDistrict, sortBy)}
                   >
                     <tbody className={listBodyClass}>
@@ -236,7 +243,7 @@ function PeopleList() {
                           key={person.handle}
                           person={person}
                           showsUnit={ofDistrict}
-                          wayBack={{ path: pathname + search, label: 'คนในความดูแล' }}
+                          wayBack={{ path: pathname + search, label: BACK_TO_PEOPLE }}
                         />
                       ))}
                     </tbody>
@@ -340,9 +347,11 @@ function AboutList({
   );
 }
 
-const NobodyYet = () => (
+const NobodyYet = ({ ofDistrict }: { ofDistrict: boolean }) => (
   <div className="max-w-xl rounded-xl border border-line bg-card p-6">
-    <p className="font-semibold">ยังไม่มีคนในความดูแล</p>
+    <p className="font-semibold">
+      {ofDistrict ? 'ยังไม่มีคนในทะเบียนบุคคลกลุ่มเปราะบาง' : 'ยังไม่มีคนในความดูแล'}
+    </p>
     <p className="mt-1 text-sm text-mute">คนที่หน่วยลงทะเบียนจะปรากฏที่นี่ เรียงตามชื่อ</p>
   </div>
 );

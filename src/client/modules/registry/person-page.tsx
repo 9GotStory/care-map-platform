@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useState, type MouseEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { DataQualityTag } from '@/components/shell/data-quality-tag';
+import { focusField } from '@/components/shell/focus-field';
 import { PageReadState } from '@/components/shell/page-read-state';
 import { pageTitleClass, smallLinkClass } from '@/components/shell/page-style';
 import { ReviewFlags } from '@/components/shell/review-flags';
@@ -18,7 +19,7 @@ import { RECORDED_AGE_SOURCE_LABEL } from '@/lib/person-labels';
 import { CannotOpen } from './cannot-open';
 import { AgeText } from '@/components/shell/age-text';
 import {
-  DEPENDENCY_LEVEL_LABEL,
+  BACK_TO_PEOPLE,
   NAME_PART_LABEL,
   NO_NATIONAL_ID_REASON_LABEL,
   NUMBER_STILL_TO_COMPLETE,
@@ -26,16 +27,17 @@ import {
   SEX_LABEL,
 } from './people-labels';
 import { LocationText } from '@/components/shell/location-text';
-import { AdlHistory, MembershipsSection } from './adl-sections';
+import { AdlHistory, CurrentAssessment, MembershipsSection } from './adl-sections';
 import { CareNetworkSection } from './care-network-sections';
 import { ContactNumbers } from './contact-numbers';
+import { DependencyLevelLines } from './dependency-level-lines';
 import { DeviceDependency } from './device-dependency';
 import { History, HistoryEntry } from '@/components/shell/history';
 import { PastPeriod } from './person-history';
 import { FactStamp, Missing, Section } from './person-section';
+import { SECTION_OF, sectionHeadingId } from './section-heading';
 import { stampText } from './stamp-text';
-import { CurrentUnitText } from './responsible-unit-text';
-import { ResponsibleUnitsSection } from './responsible-units-section';
+import { PrimaryUnitLines, ResponsibleUnitsSection } from './responsible-units-section';
 import { MovedOutChecklist } from './moved-out-checklist';
 import { EndingEnrollments } from './ending-enrollments';
 import { RecordStateContext, recordStateOf, useRecordState } from './record-state';
@@ -96,7 +98,7 @@ function PersonHub({
   person: PersonView;
   saved: Saved | null;
 }) {
-  const wayBack = wayBackOf(useLocation().state) ?? { path: '/people', label: 'คนในความดูแล' };
+  const wayBack = wayBackOf(useLocation().state) ?? { path: '/people', label: BACK_TO_PEOPLE };
   const state = useRecordState();
   const deceased = state === 'closed';
   const active = state === 'open';
@@ -122,11 +124,12 @@ function PersonHub({
               SEX_LABEL[person.sex]
             )}
           </p>
+          {/* What matters in a hazard, which no longer concerns a Deceased Person (#21, #112). */}
           {!deceased && (
-            <p>
-              <span className="text-mute">หน่วยบริการหลักที่รับผิดชอบ: </span>
-              <CurrentUnitText unit={person.responsibleUnit} />
-            </p>
+            <>
+              <DependencyLevelLines adl={person.adl} />
+              <PrimaryUnitLines person={person} />
+            </>
           )}
           <RegistrationStatusLines handle={handle} person={person} />
           <VitalStatusLines handle={handle} person={person} />
@@ -146,11 +149,11 @@ function PersonHub({
 
       <div className="space-y-3 empty:hidden lg:col-start-2 lg:row-span-2 lg:row-start-1">
         <OpenItems items={person.openItems} />
-        <ToComplete sections={person.toComplete} />
+        <ToComplete handle={handle} items={person.toComplete} />
       </div>
 
       <div className="space-y-3 lg:col-start-1">
-        <Section title="ตัวตน" state={person.sections.identity}>
+        <Section name="identity" title="ตัวตน" state={person.sections.identity}>
           <NameParts person={person} />
           <p className="tabular-nums">
             <BirthText dateOfBirth={person.dateOfBirth} />{' '}
@@ -187,6 +190,7 @@ function PersonHub({
           </History>
         </Section>
         <Section
+          name="residence"
           title="ที่อยู่อาศัย"
           state={person.sections.residence}
           action={
@@ -229,6 +233,7 @@ function PersonHub({
         </Section>
         <CareNetworkSection handle={handle} person={person} />
         <Section
+          name="health"
           title="สุขภาพ"
           state={person.sections.health}
           action={
@@ -239,31 +244,7 @@ function PersonHub({
             )
           }
         >
-          {person.adl.state === 'assessed' ? (
-            <>
-              <p>
-                <span className="text-mute">ระดับภาวะพึ่งพิง: </span>
-                <strong className="font-bold">{DEPENDENCY_LEVEL_LABEL[person.adl.level]}</strong>
-              </p>
-              <p className="text-sm text-mute tabular-nums">
-                {[
-                  `คะแนน ADL ${person.adl.totalScore}/20`,
-                  person.adl.provisional ? 'เกณฑ์ชั่วคราว' : undefined,
-                  `ประเมินเมื่อ ${thaiDate(person.adl.carriedOutOn)}`,
-                  person.recorded.health && `บันทึก ${stampText(person.recorded.health)}`,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </p>
-            </>
-          ) : person.adl.state === 'unknown' ? (
-            <p>
-              <DataQualityTag>ไม่ทราบผลประเมิน ADL</DataQualityTag>{' '}
-              <FactStamp recorded={person.recorded.health} />
-            </p>
-          ) : (
-            <DataQualityTag>ยังไม่ได้ประเมิน ADL</DataQualityTag>
-          )}
+          <CurrentAssessment person={person} />
           <AdlHistory handle={handle} history={person.adlHistory} />
           <DeviceDependency handle={handle} person={person} />
         </Section>
@@ -306,9 +287,17 @@ function ResidenceHistory({ history }: { history: PersonView['residenceHistory']
   );
 }
 
-/** What the page still asks for, named in the data-quality language (DESIGN.md: violet, dotted). */
-function ToComplete({ sections }: { sections: readonly string[] }) {
-  if (sections.length === 0) return null;
+/**
+ * What the page still asks for, named in the data-quality language (DESIGN.md: violet, dotted),
+ * each a link to its section (#112). The fragment holds the Person's handle, so a link moves
+ * focus itself and leaves the address as it is.
+ */
+function ToComplete({ handle, items }: { handle: string; items: readonly PersonSection[] }) {
+  if (items.length === 0) return null;
+  const go = (item: PersonSection) => (event: MouseEvent) => {
+    event.preventDefault();
+    focusField(sectionHeadingId(SECTION_OF[item]));
+  };
   return (
     <section
       aria-labelledby="to-complete-title"
@@ -318,8 +307,8 @@ function ToComplete({ sections }: { sections: readonly string[] }) {
         ยังต้องเพิ่ม
       </h2>
       <ul className="space-y-1.5">
-        {sections.map((section) => (
-          <li key={section} className="flex items-center gap-2">
+        {items.map((item) => (
+          <li key={item} className="flex items-center gap-2">
             <svg aria-hidden="true" viewBox="0 0 16 16" className="size-4 shrink-0 text-dq">
               <circle
                 cx="8"
@@ -332,7 +321,9 @@ function ToComplete({ sections }: { sections: readonly string[] }) {
                 strokeLinecap="round"
               />
             </svg>
-            {PERSON_SECTION_LABEL[section as PersonSection] ?? section}
+            <a href={`#${handle}`} onClick={go(item)} className={smallLinkClass}>
+              {PERSON_SECTION_LABEL[item]}
+            </a>
           </li>
         ))}
       </ul>
