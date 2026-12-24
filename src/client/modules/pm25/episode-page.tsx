@@ -56,14 +56,12 @@ function EpisodeRecord({ episodeId }: { episodeId: string }) {
             <>
               <div className="space-y-1">
                 <EpisodeHeading episode={read} />
+                <EpisodeArea episode={read} />
+                {/* Past a follow-up list that may be long, above all on a phone. */}
                 {open && (
-                  <>
-                    <EpisodeArea episode={read} />
-                    {/* Past a follow-up list that may be long, above all on a phone. */}
-                    <a href={`#${PROTECTION_HEADING_ID}`} className={smallLinkClass}>
-                      ไปที่{PROTECTION_TITLE}
-                    </a>
-                  </>
+                  <a href={`#${PROTECTION_HEADING_ID}`} className={smallLinkClass}>
+                    ไปที่{PROTECTION_TITLE}
+                  </a>
                 )}
               </div>
               {outcome && (

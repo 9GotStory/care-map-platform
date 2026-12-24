@@ -155,11 +155,17 @@ export async function areaHistoryOf(db: D1Database, episodeId: string): Promise<
 /** The version a proposal is decided at: it is proposed at 1, and decided once. */
 export const DECIDED_VERSION = 2;
 
+/** An area as it is written: its subdistricts, and the words it is kept under. */
+interface DescribedArea {
+  subdistrictCodes: readonly string[];
+  description: string;
+}
+
 /** A confirmation as it is written: the name, and the first version of the area. */
 export interface Confirmation {
   episodeId: string;
   name: string;
-  area: { subdistrictCodes: readonly string[]; description: string };
+  area: DescribedArea;
   confirmedAt: string;
   confirmedBy: string;
 }
@@ -197,7 +203,7 @@ export function confirmationStatements(
 export interface AreaAdjustment {
   episodeId: string;
   version: number;
-  area: { subdistrictCodes: readonly string[]; description: string };
+  area: DescribedArea;
   reason: string;
   changedAt: string;
   changedBy: string;

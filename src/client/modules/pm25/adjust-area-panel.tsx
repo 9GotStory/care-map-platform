@@ -1,33 +1,53 @@
-import { MAX_AREA_REASON_LENGTH, type AdjustEpisodeArea } from '@shared/schemas/pm25-episode';
+import {
+  MAX_AREA_REASON_LENGTH,
+  sameArea,
+  type AdjustEpisodeArea,
+} from '@shared/schemas/pm25-episode';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useId, useState, type FormEvent } from 'react';
 import { textareaClass } from '@/components/shell/form-controls';
 import { Field, invalidControl } from '@/components/shell/form-fields';
 import { SaveFailure } from '@/components/shell/save-failure';
 import { failureCode } from '@/lib/failure-code';
-import { areaInForce, movedText, sameArea, type AreaInForce } from './area-in-force';
+import { areaInForce, movedText, type AreaInForce } from './area-in-force';
 import { useReadEpisodeAgain } from './decision-save';
 import { adjustEpisodeArea, episodeQueryOptions } from './episode-queries';
 import { SAVE_AGAIN } from './follow-up-labels';
-import { ADJUST_REFUSAL, savedText } from './pm25-labels';
+import { ADJUST_REFUSAL, NOT_SERVED, savedText } from './pm25-labels';
 import { Pm25Sheet } from './pm25-sheet';
 import { SubdistrictChoices } from './subdistrict-choices';
 import { useFirstProblem } from './use-first-problem';
 
-/** The area is what was chosen, though this save was not seen to make it so. */
-const ALREADY_SO = 'พื้นที่ตอนนี้เป็นตามที่คุณเลือกแล้ว ดูผู้ปรับและเหตุผลได้ในประวัติพื้นที่';
+/** How the panel ended by itself: with the area as it was chosen. */
+export type AreaOutcome =
+  | { kind: 'saved'; text: string }
+  /** A colleague had already made the same change, so nothing of this one was saved. */
+  | { kind: 'overtaken'; changed: string }
+  /** No answer came, and the area turned out to be as chosen. */
+  | { kind: 'unanswered'; changed: string };
+
+/** Refusals that sending the same again cannot mend. */
+const FINAL = new Set([
+  'FORBIDDEN',
+  'EPISODE_NOT_FOUND',
+  'EPISODE_NOT_OPEN',
+  ...Object.keys(NOT_SERVED),
+]);
 
 /** Adjusting an open episode's area with a reason (Spec #3 stories 25–27), in a Pm25Sheet. */
 export function AdjustAreaPanel({
   episodeId,
+  name,
   opened,
-  onSaved,
+  onDone,
   onClose,
 }: {
   episodeId: string;
+  /** The episode's name. */
+  name: string;
   /** The area as it stood when the panel was opened. */
   opened: AreaInForce;
-  onSaved: (text: string) => void;
+  onDone: (outcome: AreaOutcome) => void;
   onClose: () => void;
 }) {
   const id = useId();
@@ -48,17 +68,22 @@ export function AdjustAreaPanel({
       adjustEpisodeArea(episodeId, adjustment),
     onSuccess: async ({ changedAt }, sent) => {
       await readAgain();
-      onSaved(savedText(`ปรับพื้นที่แล้ว: ${sent.moved}`, changedAt, Date.now()));
+      onDone({
+        kind: 'saved',
+        text: savedText(`ปรับพื้นที่แล้ว: ${sent.moved}`, changedAt, Date.now()),
+      });
     },
     onError: async (failure, { adjustment }) => {
       const code = failureCode(failure);
-      if (code !== undefined && code !== 'AREA_CHANGED') return;
+      const mayHaveMoved =
+        code === undefined || code === 'AREA_CHANGED' || code === 'EPISODE_NOT_OPEN';
+      if (!mayHaveMoved) return;
       await readAgain();
       const episode = queryClient.getQueryData(episodeQueryOptions(episodeId).queryKey);
       const inForce = episode && areaInForce(episode);
       if (!inForce || inForce.version === adjustment.version) return;
-      if (sameArea(inForce.codes, adjustment.subdistrictCodes)) onSaved(ALREADY_SO);
-      else setFrom(inForce);
+      if (!sameArea(inForce.codes, adjustment.subdistrictCodes)) setFrom(inForce);
+      else onDone({ kind: code ? 'overtaken' : 'unanswered', changed: inForce.changed });
     },
   });
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -67,7 +92,7 @@ export function AdjustAreaPanel({
     const found = {
       ...(chosen.size === 0
         ? { area: 'ต้องเหลืออย่างน้อย 1 ตำบล' }
-        : moved === '' && { area: 'พื้นที่ยังเหมือนเดิม' }),
+        : moved === '' && { area: 'พื้นที่ยังเหมือนเดิม เลือกเพิ่มหรือนำออกอย่างน้อย 1 ตำบล' }),
       ...(reason.trim() === '' && { reason: 'ระบุเหตุผลที่ปรับพื้นที่' }),
     };
     setProblems(found);
@@ -86,12 +111,17 @@ export function AdjustAreaPanel({
   // Said once the area turned out to have changed since the save was made.
   const nowStands =
     save.isError && save.variables.adjustment.version !== from.version
-      ? `พื้นที่ตอนนี้คือ ${from.area} ตรวจสิ่งที่จะเพิ่มและนำออก แล้วบันทึกอีกครั้ง`
+      ? `ตรวจสิ่งที่จะเพิ่มและนำออก แล้วบันทึกอีกครั้ง พื้นที่ตอนนี้คือ ${from.area} ${from.changed}`
       : undefined;
+  const refused = save.isError ? failureCode(save.error) : undefined;
   return (
     <Pm25Sheet
       title="ปรับพื้นที่เหตุการณ์"
-      about={null}
+      about={
+        <p className="text-sm break-words text-mute">
+          {name} · ตอนนี้: {from.area}
+        </p>
+      }
       saving={save.isPending}
       onClose={onClose}
       onSubmit={onSubmit}
@@ -128,9 +158,11 @@ export function AdjustAreaPanel({
           failure={save.error}
           reasons={ADJUST_REFUSAL}
           whenNotSaved={
-            failureCode(save.error) === 'AREA_CHANGED'
+            refused === 'AREA_CHANGED'
               ? (nowStands ?? 'ยังอ่านพื้นที่ล่าสุดไม่ได้ กดบันทึกอีกครั้งเพื่อลองใหม่')
-              : undefined
+              : refused !== undefined && FINAL.has(refused)
+                ? null
+                : undefined
           }
           whenUnsure={nowStands ?? SAVE_AGAIN}
         />

@@ -9,6 +9,7 @@ import {
   adjustEpisodeAreaSchema,
   confirmEpisodeSchema,
   dismissEpisodeSchema,
+  sameArea,
 } from '@shared/schemas/pm25-episode';
 import { Hono, type Context } from 'hono';
 import { displayNamesOf } from '../../../platform/accounts/account-repository';
@@ -273,10 +274,7 @@ export const episodeRoutes = (providerFor: ProviderSource, criteria: DeclaredCri
         if (!subdistrictCodes) {
           return refuse(c, ADJUST, { ...SUBDISTRICT_OUT_OF_SCOPE, target: episodeId });
         }
-        if (
-          subdistrictCodes.length === inForce.length &&
-          subdistrictCodes.every((code) => inForce.includes(code))
-        ) {
+        if (sameArea(subdistrictCodes, inForce)) {
           return refuse(c, ADJUST, { ...NOTHING_CHANGED, target: episodeId });
         }
         const names = await registryContractOf(c).subdistrictNames(c.var.authorization);

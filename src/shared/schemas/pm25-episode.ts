@@ -4,6 +4,10 @@ import { subdistrictCodeSchema } from './master-data';
 /** The most subdistricts an episode may name: more than any one district has. */
 const MAX_EPISODE_SUBDISTRICTS = 100;
 
+/** Whether two areas are the same subdistricts, in whatever order; neither names one twice. */
+export const sameArea = (codes: readonly string[], others: readonly string[]) =>
+  codes.length === others.length && codes.every((code) => others.includes(code));
+
 export const MAX_EPISODE_NAME_LENGTH = 100;
 export const MAX_DISMISSAL_REASON_LENGTH = 500;
 export const MAX_AREA_REASON_LENGTH = 500;

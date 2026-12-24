@@ -74,7 +74,7 @@ describe("an episode's area", () => {
   it('is only told to everyone else', async () => {
     serve(UNIT, undefined, { ...STANDING, adjustment: null });
     renderEpisode();
-    expect(await screen.findByText('ต.สมมติหนึ่ง, ต.สมมติสอง')).toBeVisible();
+    expect(await screen.findByText('ต.สมมติหนึ่ง, ต.สมมติสอง', { selector: 'p' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'ปรับพื้นที่…' })).toBeNull();
     expect(screen.queryByText('ปรับพื้นที่ได้บนคอมพิวเตอร์')).toBeNull();
   });
@@ -96,18 +96,17 @@ describe("an episode's area", () => {
     expect(first).not.toHaveTextContent('เหตุผล');
   });
 
-  it('has no history to open while it never changed', async () => {
+  it('has a history from its confirmation on, before anything was changed', async () => {
     serve(UNIT, undefined, { ...STANDING, adjustment: null });
     renderEpisode();
-    expect(await screen.findByRole('heading', { name: 'ที่มาของเหตุการณ์' })).toBeVisible();
-    expect(screen.queryByText(/ประวัติพื้นที่/)).toBeNull();
+    expect(await screen.findByText('ประวัติพื้นที่ (1)')).toBeVisible();
   });
 });
 
 describe('adjusting it', () => {
   /** The episode as it reads now, and whatever is asked of its area. */
   function adjustable(adjust: (body: unknown) => Response | Promise<Response>) {
-    const state = { standing: STANDING as unknown, sent: [] as unknown[], listed: 0 };
+    const state = { standing: STANDING as unknown, sent: [] as unknown[], listed: 0, strips: 0 };
     serve(DHO, () => {
       state.listed += 1;
       return listing();
@@ -121,6 +120,7 @@ describe('adjusting it', () => {
         state.sent.push(body);
         return adjust(body);
       }
+      if (pathname === '/api/open-events') state.strips += 1;
       if (pathname === EPISODE) {
         return state.standing instanceof Response
           ? state.standing.clone()
@@ -148,6 +148,7 @@ describe('adjusting it', () => {
     renderEpisode();
 
     const panel = await opened();
+    expect(panel).toHaveTextContent('ฝุ่นสมมติ ธันวาคม · ตอนนี้: ต.สมมติหนึ่ง, ต.สมมติสอง');
     expect(within(panel).getByRole('checkbox', { name: 'ต.สมมติหนึ่ง' })).toBeChecked();
     expect(within(panel).getByRole('checkbox', { name: 'ต.สมมติสอง' })).toBeChecked();
     expect(within(panel).getByRole('checkbox', { name: 'ต.สมมติสาม' })).not.toBeChecked();
@@ -161,7 +162,7 @@ describe('adjusting it', () => {
       'เพิ่ม ต.สมมติสาม · นำออก ต.สมมติสอง บันทึกการติดตามที่ทำไว้ยังอยู่ครบ',
     );
     await userEvent.type(reason(panel), ` ${REASON} `);
-    const listed = state.listed;
+    const { listed, strips } = state;
     await press(panel);
 
     expect(
@@ -173,6 +174,7 @@ describe('adjusting it', () => {
     ]);
     expect(screen.getByText('ต.สมมติหนึ่ง, ต.สมมติสาม', { selector: 'p' })).toBeVisible();
     expect(state.listed).toBeGreaterThan(listed);
+    expect(state.strips).toBeGreaterThan(strips);
   });
 
   it('sends nothing without a change, a subdistrict or a reason, and says which', async () => {
@@ -182,7 +184,7 @@ describe('adjusting it', () => {
     const area = within(panel).getByRole('group', { name: 'พื้นที่' });
 
     await press(panel);
-    expect(area).toHaveAccessibleDescription('พื้นที่ยังเหมือนเดิม');
+    expect(area).toHaveAccessibleDescription('พื้นที่ยังเหมือนเดิม เลือกเพิ่มหรือนำออกอย่างน้อย 1 ตำบล');
     expect(reason(panel)).toHaveAccessibleDescription('ระบุเหตุผลที่ปรับพื้นที่');
     await waitFor(() =>
       expect(within(panel).getByRole('checkbox', { name: 'ต.สมมติหนึ่ง' })).toHaveFocus(),
@@ -223,7 +225,11 @@ describe('adjusting it', () => {
 
     const failure = await within(panel).findByRole('group', { name: 'ยังไม่ได้บันทึก' });
     expect(failure).toHaveTextContent('มีคนปรับพื้นที่ไปก่อนแล้ว');
-    expect(failure).toHaveTextContent('พื้นที่ตอนนี้คือ ต.สมมติหนึ่ง, ต.สมมติสาม');
+    // Who changed it and why, so that their reason is weighed before it is undone.
+    expect(failure).toHaveTextContent(
+      `พื้นที่ตอนนี้คือ ต.สมมติหนึ่ง, ต.สมมติสาม ปรับโดย สมปอง ทดสอบ เหตุผล: ${REASON}`,
+    );
+    expect(panel).toHaveTextContent('ตอนนี้: ต.สมมติหนึ่ง, ต.สมมติสาม');
     // What was chosen and typed is kept, and said against the area as it now is.
     expect(reason(panel)).toHaveValue(REASON);
     expect(within(panel).getByRole('button', { name: 'บันทึก' })).toHaveAccessibleDescription(
@@ -247,8 +253,11 @@ describe('adjusting it', () => {
 
     await widened();
 
-    expect(await screen.findByText(/^พื้นที่ตอนนี้เป็นตามที่คุณเลือกแล้ว/)).toBeVisible();
+    // Theirs was saved, not this one: nothing here passes for a save of one's own.
+    const notice = await screen.findByRole('group', { name: 'มีคนปรับเป็นพื้นที่นี้ไปก่อนแล้ว' });
+    expect(notice).toHaveTextContent('เหตุผลที่คุณกรอกไม่ได้บันทึก');
     expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByText(/^ปรับพื้นที่แล้ว/)).toBeNull();
   });
 
   it('finds that it was saved when only the answer was lost', async () => {
@@ -260,7 +269,8 @@ describe('adjusting it', () => {
 
     await widened();
 
-    expect(await screen.findByText(/^พื้นที่ตอนนี้เป็นตามที่คุณเลือกแล้ว/)).toBeVisible();
+    const notice = await screen.findByRole('group', { name: 'ไม่ได้รับคำตอบตอนบันทึก' });
+    expect(notice).toHaveTextContent('พื้นที่ตอนนี้เป็นตามที่คุณเลือกแล้ว');
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(state.sent).toHaveLength(1);
   });
@@ -285,8 +295,7 @@ describe('adjusting it', () => {
 
   it.each([
     ['AUDIT_UNAVAILABLE', 503, 'ระบบบันทึกการตรวจสอบไม่พร้อม'],
-    ['FORBIDDEN', 403, 'เฉพาะผู้ประสานเหตุการณ์ภัยปรับพื้นที่ได้'],
-    ['EPISODE_NOT_OPEN', 409, 'เหตุการณ์นี้ไม่ได้เปิดอยู่แล้ว'],
+    ['SAVE_FAILED', 503, 'ข้อมูลที่กรอกยังอยู่'],
   ])('keeps what was entered when the server refuses with %s', async (code, status, why) => {
     adjustable(() => refusal(code, status));
     renderEpisode();
@@ -297,5 +306,35 @@ describe('adjusting it', () => {
     expect(failure).toHaveTextContent(why);
     expect(reason(panel)).toHaveValue(REASON);
     expect(within(panel).getByRole('checkbox', { name: 'ต.สมมติสาม' })).toBeChecked();
+  });
+
+  it.each([
+    ['FORBIDDEN', 403, 'เฉพาะผู้ประสานเหตุการณ์ภัยปรับพื้นที่ได้'],
+    ['EPISODE_NOT_OPEN', 409, 'เหตุการณ์นี้ไม่ได้เปิดอยู่แล้ว'],
+  ])('never tells anyone to try again what %s cannot let through', async (code, status, why) => {
+    adjustable(() => refusal(code, status));
+    renderEpisode();
+
+    const panel = await widened();
+
+    const failure = await within(panel).findByRole('group', { name: 'ยังไม่ได้บันทึก' });
+    expect(failure).toHaveTextContent(why);
+    expect(failure).not.toHaveTextContent('บันทึกอีกครั้ง');
+    expect(reason(panel)).toHaveValue(REASON);
+  });
+
+  it('shows the page as closed when it was closed meanwhile, and still says why nothing was saved', async () => {
+    const state = adjustable(() => {
+      state.standing = { ...STANDING, status: 'closed', adjustment: null };
+      return refusal('EPISODE_NOT_OPEN', 409);
+    });
+    renderEpisode();
+
+    const panel = await widened();
+
+    expect(await within(panel).findByText('เหตุการณ์นี้ไม่ได้เปิดอยู่แล้ว')).toBeVisible();
+    expect(screen.getByText('ปิดแล้ว')).toBeInTheDocument();
+    await press(panel, 'ยกเลิก');
+    expect(screen.queryByRole('button', { name: 'ปรับพื้นที่…' })).toBeNull();
   });
 });
