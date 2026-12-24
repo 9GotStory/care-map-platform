@@ -275,7 +275,7 @@ describe('what the section says (Spec #3 stories 57, 59, 61 and 62)', () => {
       'the Person is not Active',
       {},
       'person_not_active',
-      'เริ่มการติดตามไม่ได้ เพราะทะเบียนของคนนี้ไม่ได้ใช้งานอยู่',
+      'เริ่มการติดตามไม่ได้ เพราะสถานะของคนนี้ไม่ใช่ “อยู่ในทะเบียน”',
     ],
     ['the Person has died', {}, 'person_deceased', 'เริ่มการติดตามไม่ได้ เพราะบันทึกว่าเสียชีวิตแล้ว'],
   ])('offers no enrolment and says why when %s', async (_when, over, because, why) => {
@@ -410,6 +410,21 @@ describe('starting it (Spec #3 stories 56 and 58)', () => {
       'วันที่เริ่มต้องไม่ก่อนวันที่เริ่มใช้อุปกรณ์ที่อ้างเป็นเหตุผล',
     );
     expect(within(form).getByLabelText('วัน')).toHaveValue('1');
+  });
+
+  it('says so when the Person is no longer Active on saving', async () => {
+    serve(
+      () => ELIGIBLE,
+      () => refusal('PERSON_NOT_ACTIVE', 409),
+    );
+    renderPage();
+
+    const form = await openStart();
+    await userEvent.click(within(form).getByRole('button', { name: 'เริ่มการติดตาม' }));
+
+    expect(await screen.findByRole('group', { name: 'ยังไม่ได้บันทึก' })).toHaveTextContent(
+      'สถานะของคนนี้ไม่ใช่ “อยู่ในทะเบียน”',
+    );
   });
 
   it('says so when a colleague has started it meanwhile, and shows theirs', async () => {

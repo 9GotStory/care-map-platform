@@ -208,7 +208,7 @@ describe('the Care Network as the person page shows it (#1 story 106)', () => {
     ).getAllByRole('listitem');
     expect(daughter).toHaveTextContent('นางสาวสมมติ ลูกสาวดูแล · บุตร · ผู้ดูแลหลัก');
     expect(daughter).toHaveTextContent('โทร 081-000-0016');
-    expect(husband).toHaveTextContent('นายสมมติ สามีในทะเบียน · คู่สมรส · อยู่ในทะเบียน');
+    expect(husband).toHaveTextContent('นายสมมติ สามีในทะเบียน · คู่สมรส · มีในทะเบียน');
     expect(husband).not.toHaveTextContent('· ผู้ดูแลหลัก');
     const [volunteer] = within(within(section).getByRole('list', { name: 'อสม.' })).getAllByRole(
       'listitem',

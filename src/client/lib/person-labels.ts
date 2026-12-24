@@ -1,15 +1,29 @@
 import type { CaregiverRole } from '@shared/schemas/care-network';
 import type { MedicalDevice } from '@shared/schemas/medical-device';
-import type { RecordedAgeSource } from '@shared/schemas/person';
+import type { RecordedAgeSource, RegistrationStatus } from '@shared/schemas/person';
 
 /**
  * Thai labels for what any Module may show of a Person, said one way on the registry's
  * pages and on a Feature Module's (#28).
  */
 
+/** GLOSSARY's Thai for Registration Status (สถานะการขึ้นทะเบียน). */
+export const REGISTRATION_STATUS_LABEL: Record<RegistrationStatus, string> = {
+  active: 'อยู่ในทะเบียน',
+  inactive: 'พักทะเบียน',
+  moved_out: 'ย้ายออกนอกพื้นที่',
+  registered_in_error: 'ขึ้นทะเบียนผิดพลาด',
+};
+
+/** What is said of a Person who is not Active, alone or before what it rules out (#22). */
+export const NOT_ACTIVE = `สถานะของคนนี้ไม่ใช่ “${REGISTRATION_STATUS_LABEL.active}”`;
+
+/** Who stated a Recorded Age, confirmed by the Product Owner (#104). */
 export const RECORDED_AGE_SOURCE_LABEL: Record<RecordedAgeSource, string> = {
   the_person: 'เจ้าตัว',
   a_relative: 'ญาติ',
+  a_caregiver: 'ผู้ดูแล',
+  a_health_volunteer: 'อสม.',
   a_document: 'เอกสาร',
 };
 

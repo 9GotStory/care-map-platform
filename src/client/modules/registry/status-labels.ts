@@ -1,4 +1,5 @@
 import type { RefusalReasons } from '@/lib/failure-code';
+import { NOT_ACTIVE, REGISTRATION_STATUS_LABEL } from '@/lib/person-labels';
 import { PERSON_DECEASED, REGISTRATION_REFUSAL, RELOCATION_REFUSAL } from './people-labels';
 import type { PersonView } from './people-queries';
 
@@ -23,7 +24,7 @@ export const STATUS_REFUSAL: RefusalReasons = {
   BEFORE_MEMBERSHIP_ENDED: 'วันที่อยู่ก่อนวันที่กลุ่มเปราะบางสิ้นสุด',
   MEMBERSHIP_IN_EFFECT: 'คนนี้ยังอยู่ในกลุ่มเปราะบาง',
   TEMPORARY_REASON_STANDS: 'คนนี้ยังมีเหตุผลชั่วคราวจากโมดูลอื่นให้อยู่ในทะเบียน',
-  PERSON_NOT_ACTIVE: 'คนนี้ไม่ได้ใช้งานอยู่ในทะเบียนแล้ว',
+  PERSON_NOT_ACTIVE: `${NOT_ACTIVE} แล้ว`,
   PERSON_DECEASED,
   REGISTRATION_STATUS_CHANGED: CHANGED_MEANWHILE,
   REGISTERED_IN_ERROR: 'คนนี้ถูกทำเครื่องหมายว่าขึ้นทะเบียนผิดพลาดแล้ว',
@@ -39,7 +40,7 @@ export const RETURN_REFUSAL: RefusalReasons = {
   ...RELOCATION_REFUSAL,
   ...REGISTRATION_REFUSAL,
   ...STATUS_REFUSAL,
-  ALREADY_ACTIVE: 'คนนี้ใช้งานอยู่ในทะเบียนแล้ว',
+  ALREADY_ACTIVE: `สถานะของคนนี้เป็น “${REGISTRATION_STATUS_LABEL.active}” แล้ว`,
   DWELLING_REQUIRED: 'ต้องระบุว่าตอนนี้อยู่ที่ไหน',
   RESIDENCE_IN_EFFECT: CHANGED_MEANWHILE,
   RESPONSIBLE_UNIT_IN_EFFECT: CHANGED_MEANWHILE,

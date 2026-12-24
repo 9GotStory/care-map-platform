@@ -1,5 +1,6 @@
 import type { AveragingPeriod, ReadingNature } from '@shared/schemas/air-quality';
 import type { RefusalReasons, Refusals } from '@/lib/failure-code';
+import { NOT_ACTIVE } from '@/lib/person-labels';
 import { effectiveText } from '@/lib/recorded-by';
 
 export const PERIOD_LABEL: Record<AveragingPeriod, string> = {
@@ -57,7 +58,7 @@ export const PAGE_REFUSAL: Refusals = {
 export const ENROLLING_CLOSED = {
   no_approved_criteria: 'เริ่มการติดตามไม่ได้ เพราะยังไม่มีเกณฑ์ที่อนุมัติ',
   not_eligible: 'เริ่มการติดตามได้เมื่อมีเหตุผลตามเกณฑ์ อายุหรือการตั้งครรภ์อย่างเดียวไม่ใช่เหตุผล',
-  person_not_active: 'เริ่มการติดตามไม่ได้ เพราะทะเบียนของคนนี้ไม่ได้ใช้งานอยู่',
+  person_not_active: `เริ่มการติดตามไม่ได้ เพราะ${NOT_ACTIVE}`,
   person_deceased: 'เริ่มการติดตามไม่ได้ เพราะบันทึกว่าเสียชีวิตแล้ว',
 } as const;
 
@@ -68,7 +69,7 @@ export const MONITORING_REFUSAL: RefusalReasons = {
   ENROLLMENT_NOT_FOUND: 'ไม่พบการติดตามครั้งนี้แล้ว',
   REASON_NOT_ACCEPTED: 'ใช้เหตุผลนี้ไม่ได้แล้ว อาจเลิกใช้อุปกรณ์ไปแล้ว หรือเกณฑ์เปลี่ยน',
   NO_APPROVED_CRITERIA: 'ยังไม่มีเกณฑ์ที่อนุมัติ',
-  PERSON_NOT_ACTIVE: 'ทะเบียนของคนนี้ไม่ได้ใช้งานอยู่',
+  PERSON_NOT_ACTIVE: NOT_ACTIVE,
   PERSON_DECEASED: 'บันทึกว่าคนนี้เสียชีวิตแล้ว',
   PERSON_NOT_FOUND: 'ไม่พบข้อมูลของคนนี้ หรือบัญชีนี้ไม่มีสิทธิ์ดู',
   BEFORE_REASON: 'วันที่เริ่มต้องไม่ก่อนวันที่เริ่มใช้อุปกรณ์ที่อ้างเป็นเหตุผล',

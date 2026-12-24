@@ -9,9 +9,9 @@ import {
 import { REASON_MAX_LENGTH } from './work-queues';
 
 /**
- * Declared lists for registration. Provisional until the Product Owner supplies
- * them (Spec #1, Further Notes): stored by these stable codes, so the wording can
- * change without touching recorded facts.
+ * Declared lists for registration, confirmed by the Product Owner (#104): stored by
+ * these stable codes, so the wording can change without touching recorded facts. A
+ * code is never reused, and a retired one stays readable for facts already recorded.
  */
 export const SEXES = ['male', 'female', 'unknown'] as const;
 export type Sex = (typeof SEXES)[number];
@@ -125,8 +125,14 @@ export const dwellingCorrectionSchema = newDwellingSchema
   .strict();
 export type DwellingCorrection = z.infer<typeof dwellingCorrectionSchema>;
 
-/** Who stated a Recorded Age. */
-export const RECORDED_AGE_SOURCES = ['the_person', 'a_relative', 'a_document'] as const;
+/** Who stated a Recorded Age, in the order the form offers them. */
+export const RECORDED_AGE_SOURCES = [
+  'the_person',
+  'a_relative',
+  'a_caregiver',
+  'a_health_volunteer',
+  'a_document',
+] as const;
 export type RecordedAgeSource = (typeof RECORDED_AGE_SOURCES)[number];
 
 /** A calendar date as YYYY-MM-DD (Gregorian), and a real one. */

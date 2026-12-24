@@ -364,6 +364,32 @@ describe('registering a Person (#12)', () => {
     });
   });
 
+  it('offers the confirmed sources of a Recorded Age in their order, and sends the one chosen (#104)', async () => {
+    const calls = serve(UNIT_STAFF_ME);
+    renderAt('/people/new');
+    const user = await fillMinimum();
+
+    const source = screen.getByLabelText('ผู้ให้ข้อมูลอายุ');
+    expect(
+      within(source)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['เลือก', 'เจ้าตัว', 'ญาติ', 'ผู้ดูแล', 'อสม.', 'เอกสาร']);
+
+    await user.type(screen.getByLabelText('อายุที่บันทึก (ปี)'), '76');
+    const asOf = screen.getByRole('group', { name: 'อายุนี้ ณ วันที่' });
+    await user.type(within(asOf).getByLabelText('วัน'), '1');
+    await user.selectOptions(within(asOf).getByLabelText('เดือน'), 'มิถุนายน');
+    await user.type(within(asOf).getByLabelText('ปี (พ.ศ.)'), '2569');
+    await user.selectOptions(source, 'อสม.');
+    await user.click(screen.getByRole('button', { name: 'บันทึกการลงทะเบียน' }));
+
+    await screen.findByText('ลงทะเบียนแล้ว');
+    expect(calls.find(isSave)?.body).toMatchObject({
+      recordedAge: { years: 76, asOf: '2026-06-01', source: 'a_health_volunteer' },
+    });
+  });
+
   it('says a Socially Active result gives no reason to register, and does not send it', async () => {
     const calls = serve(UNIT_STAFF_ME);
     renderAt('/people/new');
@@ -482,7 +508,7 @@ describe('the person page (#12)', () => {
 
     await screen.findByRole('heading', { name: 'นางสมมติ ทดสอบ' });
     expect(screen.getByText('ประมาณ 78 ปี (จากปีเกิด) · หญิง')).toBeVisible();
-    expect(screen.getByText('สถานะการขึ้นทะเบียน: ใช้งาน')).toBeVisible();
+    expect(screen.getByText('สถานะการขึ้นทะเบียน: อยู่ในทะเบียน')).toBeVisible();
     expect(screen.getByText('สถานะการมีชีวิต: มีชีวิต')).toBeVisible();
     const toComplete = screen.getByRole('region', { name: 'ยังต้องเพิ่ม' });
     expect(
@@ -516,25 +542,34 @@ describe('the person page (#12)', () => {
     expect(within(care).getByText('ผู้ดูแลยังไม่บันทึก')).toBeVisible();
   });
 
-  it('shows a Recorded Age as stated, with its date and who stated it, beside an unknown Date of Birth', async () => {
-    serve(UNIT_STAFF_ME, (call) =>
-      call.path.startsWith('/api/modules/registry/people/')
-        ? Response.json({
-            person: {
-              ...PERSON,
-              age: { years: 70, basis: 'recorded', asOf: '2020-06-01' },
-              dateOfBirth: { precision: 'unknown' },
-              recordedAge: { years: 70, asOf: '2020-06-01', source: 'a_relative' },
-            },
-          })
-        : undefined,
-    );
-    renderAt('/person#handle-one');
+  it.each([
+    ['a_relative', 'ญาติ'],
+    ['a_caregiver', 'ผู้ดูแล'],
+    ['a_health_volunteer', 'อสม.'],
+  ])(
+    'shows a Recorded Age stated by %s, with its date, beside an unknown Date of Birth',
+    async (source, statedBy) => {
+      serve(UNIT_STAFF_ME, (call) =>
+        call.path.startsWith('/api/modules/registry/people/')
+          ? Response.json({
+              person: {
+                ...PERSON,
+                age: { years: 70, basis: 'recorded', asOf: '2020-06-01' },
+                dateOfBirth: { precision: 'unknown' },
+                recordedAge: { years: 70, asOf: '2020-06-01', source },
+              },
+            })
+          : undefined,
+      );
+      renderAt('/person#handle-one');
 
-    expect(await screen.findByText('70 ปี เมื่อ 1 มิ.ย. 2563 (อายุที่บันทึก จากญาติ) · หญิง')).toBeVisible();
-    const identity = screen.getByRole('region', { name: 'ตัวตน' });
-    expect(within(identity).getByText('ไม่ทราบวันเกิด')).toBeVisible();
-  });
+      expect(
+        await screen.findByText(`70 ปี เมื่อ 1 มิ.ย. 2563 (อายุที่บันทึก จาก${statedBy}) · หญิง`),
+      ).toBeVisible();
+      const identity = screen.getByRole('region', { name: 'ตัวตน' });
+      expect(within(identity).getByText('ไม่ทราบวันเกิด')).toBeVisible();
+    },
+  );
 
   it('shows Unassigned and an unknown age in the data-quality language', async () => {
     serve(DISTRICT_STAFF_ME, (call) =>

@@ -7,6 +7,7 @@ import {
   CAREGIVER_ROLE_LABEL,
   MEDICAL_DEVICE_LABEL,
   RECORDED_AGE_SOURCE_LABEL,
+  REGISTRATION_STATUS_LABEL,
 } from '@/lib/person-labels';
 import { beYearOf, thaiDate } from '@/lib/thai-date';
 import { addressLine } from './address-line';
@@ -14,7 +15,6 @@ import {
   DEPENDENCY_LEVEL_LABEL,
   NO_NATIONAL_ID_REASON_LABEL,
   NUMBER_STILL_TO_COMPLETE,
-  REGISTRATION_STATUS_LABEL,
   SEX_LABEL,
 } from './people-labels';
 import type { PersonView } from './people-queries';

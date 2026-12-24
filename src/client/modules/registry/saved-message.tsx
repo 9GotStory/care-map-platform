@@ -66,7 +66,7 @@ function messageOf(saved: Saved, person: PersonView): { title: string; more?: Re
     case 'careEnded':
       return { title: 'สิ้นสุดหน่วยที่รับผิดชอบแล้ว' };
     case 'setInactive':
-      return { title: 'ตั้งเป็นไม่ใช้งานแล้ว', more: 'กลับเข้าทะเบียนได้เมื่อมีเหตุผลอีกครั้ง' };
+      return { title: 'พักทะเบียนแล้ว', more: 'กลับเข้าทะเบียนได้เมื่อมีเหตุผลอีกครั้ง' };
     case 'markedInError':
       return { title: 'ทำเครื่องหมายว่าขึ้นทะเบียนผิดพลาดแล้ว' };
     case 'errorReversed':

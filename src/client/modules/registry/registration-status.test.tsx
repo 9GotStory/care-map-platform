@@ -90,7 +90,7 @@ describe('the Registration Status at the head of the person page', () => {
     await userEvent.click(screen.getByText('ประวัติสถานะการขึ้นทะเบียน (1)'));
     const history = screen.getByRole('list', { name: 'ประวัติสถานะการขึ้นทะเบียน' });
     expect(within(history).getByRole('listitem')).toHaveTextContent(
-      'ใช้งาน ตั้งแต่ 1 ธ.ค. 2569 · ลงทะเบียน · บันทึก 1 ธ.ค. 2569 โดย สมศรี ทดสอบ',
+      'อยู่ในทะเบียน ตั้งแต่ 1 ธ.ค. 2569 · ลงทะเบียน · บันทึก 1 ธ.ค. 2569 โดย สมศรี ทดสอบ',
     );
   });
 
@@ -173,7 +173,9 @@ describe('the page of someone who is not Active', () => {
     for (const path of ['/person/relocation', '/person/adl-assessment']) {
       const page = renderAt(`${path}#handle-one`);
       expect(
-        await screen.findByText('คนนี้ไม่ได้ใช้งานอยู่ในทะเบียน จึงบันทึกไม่ได้ ดูสถานะและสิ่งที่ทำได้ในหน้าบุคคล'),
+        await screen.findByText(
+          'สถานะของคนนี้ไม่ใช่ “อยู่ในทะเบียน” จึงบันทึกไม่ได้ ดูสถานะและสิ่งที่ทำได้ในหน้าบุคคล',
+        ),
       ).toBeVisible();
       page.unmount();
     }
@@ -269,16 +271,19 @@ describe('recording Moved Out', () => {
     expect(saves(calls)).toEqual([]);
   });
 
-  it('says why it was refused, and keeps what was typed', async () => {
+  it.each([
+    ['BEFORE_CURRENT_STATUS', 422, 'วันที่อยู่ก่อนวันที่สถานะปัจจุบันเริ่มมีผล'],
+    ['PERSON_NOT_ACTIVE', 409, 'สถานะของคนนี้ไม่ใช่ “อยู่ในทะเบียน” แล้ว'],
+  ])('says why it was refused (%s), and keeps what was typed', async (code, status, why) => {
     serve(
       UNIT_STAFF,
       () => ALIVE,
-      ({ method }) => (method === 'POST' ? refusal('BEFORE_CURRENT_STATUS', 422) : undefined),
+      ({ method }) => (method === 'POST' ? refusal(code, status) : undefined),
     );
     renderAt('/person/registration-status#handle-one');
     await type('เหตุผล', 'ย้าย');
     await press('บันทึกการย้ายออก');
-    expect(await screen.findByText('วันที่อยู่ก่อนวันที่สถานะปัจจุบันเริ่มมีผล')).toBeVisible();
+    expect(await screen.findByText(why)).toBeVisible();
     expect(screen.getByLabelText('เหตุผล')).toHaveValue('ย้าย');
   });
 
@@ -335,10 +340,11 @@ describe('setting Inactive', () => {
     expect(screen.queryByRole('radio', { name: /^ขึ้นทะเบียนผิดพลาด/ })).toBeNull();
     expect(screen.queryByLabelText('เหตุผล')).toBeNull();
 
-    await choose(/^ไม่ใช้งาน/);
+    await choose(/^พักทะเบียน/);
+    expect(screen.getByRole('group', { name: 'พักทะเบียนตั้งแต่วันที่' })).toBeVisible();
     await type('เหตุผล', 'หายดีแล้ว');
-    await press('บันทึกว่าไม่ใช้งาน');
-    expect(await screen.findByText('ตั้งเป็นไม่ใช้งานแล้ว')).toBeVisible();
+    await press('บันทึกการพักทะเบียน');
+    expect(await screen.findByText('พักทะเบียนแล้ว')).toBeVisible();
     expect(saves(calls)).toEqual([
       {
         method: 'POST',
@@ -358,7 +364,8 @@ describe('setting Inactive', () => {
     };
     serve(OFFICE, () => person);
     const first = renderAt('/person/registration-status#handle-one');
-    await choose(/^ไม่ใช้งาน/);
+    await choose(/^พักทะเบียน/);
+    expect(screen.getByText('ตั้งเป็น “พักทะเบียน” ยังไม่ได้ เพราะคนนี้')).toBeVisible();
     expect(screen.getByText(/ยังอยู่ในกลุ่มติดเตียง/)).toBeVisible();
     expect(await linkTo('บันทึกการประเมิน ADL ใหม่')).toBe('/person/adl-assessment#handle-one');
     expect(await linkTo('ยกเลิก')).toBe('/person#handle-one');
@@ -367,7 +374,7 @@ describe('setting Inactive', () => {
 
     person = { ...OFFICE_VIEW, temporaryReasonStands: true };
     renderAt('/person/registration-status#handle-one');
-    await choose(/^ไม่ใช้งาน/);
+    await choose(/^พักทะเบียน/);
     expect(screen.getByText(/ยังมีเหตุผลชั่วคราว/)).toBeVisible();
     expect(screen.queryByRole('link', { name: 'บันทึกการประเมิน ADL ใหม่' })).toBeNull();
     expect(screen.queryByRole('button', { name: /^บันทึก/ })).toBeNull();
@@ -389,12 +396,12 @@ describe('setting Inactive', () => {
       },
     }));
     renderAt('/person/registration-status#handle-one');
-    await choose(/^ไม่ใช้งาน/);
+    await choose(/^พักทะเบียน/);
     await type('เหตุผล', 'หายดีแล้ว');
     const day = screen.getByLabelText('วัน');
     await userEvent.clear(day);
     await userEvent.type(day, '15');
-    await press('บันทึกว่าไม่ใช้งาน');
+    await press('บันทึกการพักทะเบียน');
     expect(screen.getByRole('alert')).toHaveTextContent(
       'ต้องไม่ก่อนวันที่กลุ่มเปราะบางสิ้นสุด (16 ธ.ค. 2569)',
     );
@@ -878,16 +885,23 @@ describe('Return to Active (#1 story 116)', () => {
     expect(screen.queryByLabelText('คะแนน ADL รวม')).toBeNull();
   });
 
-  it('says why it was refused, and opens only where it is offered', async () => {
-    returning(UNIT_STAFF, STILL_HERE, () => refusal('NO_REGISTRY_REASON', 422));
-    const first = renderAt('/person/return-to-active#handle-one');
+  it.each([
+    ['NO_REGISTRY_REASON', 422, 'ผลการประเมินนี้ยังไม่มีเหตุให้อยู่ในทะเบียน'],
+    ['ALREADY_ACTIVE', 409, 'สถานะของคนนี้เป็น “อยู่ในทะเบียน” แล้ว'],
+  ])('says why it was refused (%s)', async (code, status, why) => {
+    returning(UNIT_STAFF, STILL_HERE, () => refusal(code, status));
+    renderAt('/person/return-to-active#handle-one');
     await type('เหตุผล', 'กลับมา');
     await press('บันทึกการกลับเข้าทะเบียน');
-    expect(await screen.findByText('ผลการประเมินนี้ยังไม่มีเหตุให้อยู่ในทะเบียน')).toBeVisible();
-    first.unmount();
+    expect(await screen.findByText(why)).toBeVisible();
+  });
 
+  it('opens only where it is offered, and says for whom', async () => {
     serve(UNIT_STAFF, () => ALIVE);
     renderAt('/person/return-to-active#handle-one');
     expect(await heading('เปิดหน้านี้ไม่ได้')).toBeVisible();
+    expect(
+      screen.getByText('การกลับเข้าทะเบียนเริ่มได้จากหน้าบุคคลของคนที่ย้ายออกหรือพักทะเบียนเท่านั้น'),
+    ).toBeVisible();
   });
 });
