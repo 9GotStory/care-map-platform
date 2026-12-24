@@ -84,75 +84,74 @@ export function DateFields({
     <fieldset
       id={id}
       aria-describedby={onlyYear ? undefined : describedBy}
-      className="relative max-w-sm space-y-1"
+      className="max-w-sm space-y-1"
     >
-      <legend
-        className={`text-sm text-mute ${offersToday ? 'flex min-h-11 items-center sm:mb-1 sm:min-h-0' : 'mb-1'}`}
-      >
-        {legend}
-      </legend>
-      {offersToday && (
-        // On the legend's line, so that it takes no row of its own on a phone.
-        <button
-          type="button"
-          // The visible word first, so it can be called by what it shows (WCAG 2.5.3).
-          aria-label={`วันนี้ (${legend})`}
-          onClick={() => onChange(todayDraft(Date.now()))}
-          className={`${smallLinkClass} absolute top-0 right-0 min-w-11 justify-center sm:min-w-0`}
-        >
-          วันนี้
-        </button>
-      )}
-      <div className="grid grid-cols-[4rem_minmax(0,1fr)_5.5rem] gap-2">
-        <span className="flex flex-col gap-1">
-          <label htmlFor={`${id}-day`} className="text-label text-mute">
-            วัน
-          </label>
-          <input
-            id={`${id}-day`}
-            inputMode="numeric"
-            maxLength={2}
-            aria-invalid={onlyYear ? undefined : invalid}
-            className={`${controlClass} ${invalidControl} w-full tabular-nums`}
-            value={value.day}
-            onChange={(event) => onChange({ ...value, day: event.target.value })}
-          />
-        </span>
-        <span className="flex flex-col gap-1">
-          <label htmlFor={`${id}-month`} className="text-label text-mute">
-            เดือน
-          </label>
-          <select
-            id={`${id}-month`}
-            aria-invalid={onlyYear ? undefined : invalid}
-            className={`${controlClass} ${invalidControl} w-full`}
-            value={value.month}
-            onChange={(event) => onChange({ ...value, month: event.target.value })}
+      <legend className="mb-1 text-sm text-mute">{legend}</legend>
+      <div className="relative">
+        {offersToday && (
+          // On the legend's line, its 44px reaching over the gap above it, so that it takes no
+          // height of its own on a phone.
+          <button
+            type="button"
+            // The visible word first, so it can be called by what it shows (WCAG 2.5.3).
+            aria-label={`วันนี้ (${legend})`}
+            onClick={() => onChange(todayDraft(Date.now()))}
+            className={`${smallLinkClass} absolute right-0 bottom-full min-w-11 justify-end -mb-2 sm:mb-1 sm:min-w-0`}
           >
-            <option value="">เลือก</option>
-            {THAI_MONTHS.map((month, index) => (
-              <option key={month} value={String(index + 1)}>
-                {month}
-              </option>
-            ))}
-          </select>
-        </span>
-        <span className="flex flex-col gap-1">
-          <label htmlFor={`${id}-year`} className="text-label text-mute">
-            ปี (พ.ศ.)
-          </label>
-          <input
-            id={`${id}-year`}
-            inputMode="numeric"
-            maxLength={4}
-            aria-invalid={invalid}
-            aria-describedby={onlyYear ? describedBy : undefined}
-            className={`${controlClass} ${invalidControl} w-full tabular-nums`}
-            value={value.year}
-            onChange={(event) => onChange({ ...value, year: event.target.value })}
-            onBlur={yearLeft.onBlur}
-          />
-        </span>
+            วันนี้
+          </button>
+        )}
+        <div className="grid grid-cols-[4rem_minmax(0,1fr)_5.5rem] gap-2">
+          <span className="flex flex-col gap-1">
+            <label htmlFor={`${id}-day`} className="text-label text-mute">
+              วัน
+            </label>
+            <input
+              id={`${id}-day`}
+              inputMode="numeric"
+              maxLength={2}
+              aria-invalid={onlyYear ? undefined : invalid}
+              className={`${controlClass} ${invalidControl} w-full tabular-nums`}
+              value={value.day}
+              onChange={(event) => onChange({ ...value, day: event.target.value })}
+            />
+          </span>
+          <span className="flex flex-col gap-1">
+            <label htmlFor={`${id}-month`} className="text-label text-mute">
+              เดือน
+            </label>
+            <select
+              id={`${id}-month`}
+              aria-invalid={onlyYear ? undefined : invalid}
+              className={`${controlClass} ${invalidControl} w-full`}
+              value={value.month}
+              onChange={(event) => onChange({ ...value, month: event.target.value })}
+            >
+              <option value="">เลือก</option>
+              {THAI_MONTHS.map((month, index) => (
+                <option key={month} value={String(index + 1)}>
+                  {month}
+                </option>
+              ))}
+            </select>
+          </span>
+          <span className="flex flex-col gap-1">
+            <label htmlFor={`${id}-year`} className="text-label text-mute">
+              ปี (พ.ศ.)
+            </label>
+            <input
+              id={`${id}-year`}
+              inputMode="numeric"
+              maxLength={4}
+              aria-invalid={invalid}
+              aria-describedby={onlyYear ? describedBy : undefined}
+              className={`${controlClass} ${invalidControl} w-full tabular-nums`}
+              value={value.year}
+              onChange={(event) => onChange({ ...value, year: event.target.value })}
+              onBlur={yearLeft.onBlur}
+            />
+          </span>
+        </div>
       </div>
       {message}
     </fieldset>
