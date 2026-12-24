@@ -44,6 +44,8 @@ export const CONFIRMED = {
     endStatement: 'ยังไม่ประเมิน',
   },
   decision: null,
+  areaHistory: [],
+  adjustment: null,
 };
 
 export const UNIT_A = { kind: 'unit', serviceUnitId: 'SU-SYN-01', name: 'รพ.สต.สมมติเอ' };

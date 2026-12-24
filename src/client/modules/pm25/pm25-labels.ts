@@ -93,6 +93,18 @@ export const SECTION_REFUSAL: Refusals = {
   PERSON_NOT_FOUND: 'ไม่พบข้อมูลของคนนี้ หรือบัญชีนี้ไม่มีสิทธิ์ดู',
 };
 
+/** Why the server refused to adjust an episode's area, by its code. */
+export const ADJUST_REFUSAL: RefusalReasons = {
+  AREA_CHANGED: 'มีคนปรับพื้นที่ไปก่อนแล้ว',
+  NOTHING_CHANGED: 'พื้นที่ยังเหมือนเดิม',
+  SUBDISTRICT_OUT_OF_SCOPE: 'มีตำบลที่เลือกอยู่นอกพื้นที่ของระบบ',
+  VALIDATION_ERROR: 'ข้อมูลที่กรอกไม่ถูกต้อง',
+  FORBIDDEN: 'เฉพาะผู้ประสานเหตุการณ์ภัยปรับพื้นที่ได้',
+  ...NOT_SERVED,
+  EPISODE_NOT_FOUND: 'ไม่พบเหตุการณ์ฝุ่น PM2.5 นี้',
+  EPISODE_NOT_OPEN: 'เหตุการณ์นี้ไม่ได้เปิดอยู่แล้ว',
+};
+
 /** Why the server refused a decision on a proposal, by its code. */
 export const DECISION_REFUSAL: RefusalReasons = {
   SUBDISTRICT_OUT_OF_SCOPE: 'มีตำบลที่เลือกอยู่นอกพื้นที่ของระบบ',

@@ -1,5 +1,5 @@
 import { PM25_MODULE } from '@shared/modules/pm25';
-import type { ConfirmEpisode } from '@shared/schemas/pm25-episode';
+import type { AdjustEpisodeArea, ConfirmEpisode } from '@shared/schemas/pm25-episode';
 import { queryOptions } from '@tanstack/react-query';
 import type { InferResponseType } from 'hono/client';
 import { okBody, pm25EpisodesClient } from '@/lib/api';
@@ -35,5 +35,11 @@ export const dismissEpisode = async (episodeId: string, reason: string) =>
       param: { episodeId },
       json: { reason },
     }),
+    pm25Error,
+  );
+
+export const adjustEpisodeArea = async (episodeId: string, json: AdjustEpisodeArea) =>
+  okBody(
+    await pm25EpisodesClient[':episodeId'].area.$post({ param: { episodeId }, json }),
     pm25Error,
   );

@@ -9,6 +9,7 @@ import { thaiDateTimeOfInstant } from '@/lib/thai-date';
 import { useDocumentTitle } from '@/lib/use-document-title';
 import { outcomeOf, useDecision } from './decision-save';
 import { DecisionNotice, EpisodeDecision } from './episode-decision';
+import { AreaHistory, EpisodeArea } from './episode-area';
 import { episodeQueryOptions, type Episode } from './episode-queries';
 import { EpisodeCapsule } from './episode-status';
 import { FollowUpList } from './follow-up-list';
@@ -57,7 +58,7 @@ function EpisodeRecord({ episodeId }: { episodeId: string }) {
                 <EpisodeHeading episode={read} />
                 {open && (
                   <>
-                    <p className="text-pretty break-words">{read.area}</p>
+                    <EpisodeArea episode={read} />
                     {/* Past a follow-up list that may be long, above all on a phone. */}
                     <a href={`#${PROTECTION_HEADING_ID}`} className={smallLinkClass}>
                       ไปที่{PROTECTION_TITLE}
@@ -85,6 +86,7 @@ function EpisodeRecord({ episodeId }: { episodeId: string }) {
               <div className={`max-w-3xl space-y-5 ${open ? 'pt-3' : ''}`}>
                 {open && <h2 className="text-title font-bold">ที่มาของเหตุการณ์</h2>}
                 <EpisodeFacts episode={read} />
+                <AreaHistory history={read.areaHistory} />
                 <TriggeringReadings triggers={read.triggers} rules={read.rules} />
                 {offered && !outcome && (
                   <EpisodeDecision

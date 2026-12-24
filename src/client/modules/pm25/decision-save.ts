@@ -16,14 +16,19 @@ export type DecisionOutcome =
   /** No answer came, and the episode turned out to be decided. */
   | { kind: 'unanswered' };
 
-/** Sends a decision, then reads again all that it changes before it is said to be done. */
-export function useDecision(episodeId: string) {
+/** Reads again all that a change of an episode shows in: the Module's own reads, and the strip. */
+export function useReadEpisodeAgain() {
   const queryClient = useQueryClient();
-  const readAgain = () =>
+  return () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: [PM25_MODULE.moduleId] }),
       queryClient.invalidateQueries({ queryKey: openEventsQueryOptions.queryKey }),
     ]);
+}
+
+/** Sends a decision, then reads again all that it changes before it is said to be done. */
+export function useDecision(episodeId: string) {
+  const readAgain = useReadEpisodeAgain();
   return useMutation({
     // Offline it fails and says so: held back, it would be sent later, unseen, and cannot be undone.
     networkMode: 'always',
