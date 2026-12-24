@@ -1,4 +1,4 @@
-import type { RegistryEnding } from '@shared/schemas/pm25-monitoring';
+import { registryEndingSchema, type RegistryEnding } from '@shared/schemas/pm25-monitoring';
 import type { RecordedMoment } from '../../../platform/accounts/recorded-stamp';
 import { ENDED_BY_REGISTRY } from './ended-enrollment-repository';
 
@@ -46,7 +46,8 @@ function endOf(row: EnrollmentRow): Enrollment['ended'] {
     return null;
   }
   const when = { effectiveAt: endedAt, enteredAt: endEnteredAt };
-  if (endedBy === ENDED_BY_REGISTRY) return { ...when, because: endReason as RegistryEnding };
+  if (endedBy === ENDED_BY_REGISTRY)
+    return { ...when, because: registryEndingSchema.parse(endReason) };
   return {
     ...when,
     enteredBy: endedBy,

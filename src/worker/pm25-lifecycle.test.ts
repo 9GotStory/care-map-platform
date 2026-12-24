@@ -333,6 +333,24 @@ describe('a confirmed death ends Individual Monitoring (Spec #3 story 85; BEH-01
   });
 });
 
+describe('a death corrected before its command arrives (BEH-014)', () => {
+  it('ends no Individual Monitoring', async () => {
+    const fullName = 'นางสมมติ แก้ทันก่อนคำสั่ง';
+    const handle = await monitored(fullName);
+    await confirmDeath(handle);
+    const office = await handleFor(fullName);
+    await change(office, '/death-correction', DHO, { reason: 'บันทึกผิดคน' });
+
+    now += MINUTE;
+    await tick();
+
+    expect(await pm25Progress(office)).toBe('withdrawn');
+    const { enrollment, earlier } = await sectionOf(office);
+    expect(enrollment).not.toBeNull();
+    expect(earlier).toEqual([]);
+  });
+});
+
 interface FollowUpList {
   people: { fullName: string }[];
   total: number;
@@ -452,7 +470,8 @@ describe('news of a Person that comes twice, together or late (BEH-013)', () => 
     expect(await pm25Progress(office)).toBe('confirmed');
     const { enrollment, earlier } = await sectionOf(office);
     expect(enrollment).toBeNull();
-    expect(earlier).toHaveLength(1);
+    // They had left before they died, so it ended for that.
+    expect(earlier).toEqual([expect.objectContaining({ endedBecause: 'moved_out' })]);
   });
 
   it('ends no enrollment entered since they returned, though dated to before they left', async () => {

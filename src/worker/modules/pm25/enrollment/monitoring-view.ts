@@ -30,7 +30,7 @@ export async function monitoringView(
   const [names, units] = await Promise.all([
     displayNamesOf(c.env.DB, [
       ...[...(current ? [current] : []), ...earlier].flatMap(({ started, ended }) =>
-        ended && 'enteredBy' in ended ? [started.enteredBy, ended.enteredBy] : [started.enteredBy],
+        ended && 'reason' in ended ? [started.enteredBy, ended.enteredBy] : [started.enteredBy],
       ),
       ...history.flatMap(({ recorded, outcome, corrections }) => [
         recorded.enteredBy,

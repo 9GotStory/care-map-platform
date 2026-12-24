@@ -6,7 +6,7 @@ const ABOUT_A_PERSON = ['pm25_enrollment', 'pm25_monitoring_record'] as const;
 
 /**
  * What else a Monitoring Record holds, by its record alone, each before what it refers to: the
- * database keeps none of them once the record is gone.
+ * database lets no record go while one of these remains.
  */
 const PART_OF_A_RECORD = [
   'pm25_referral_outcome',

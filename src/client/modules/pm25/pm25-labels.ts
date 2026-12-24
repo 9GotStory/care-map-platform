@@ -1,7 +1,7 @@
 import type { AveragingPeriod, ReadingNature } from '@shared/schemas/air-quality';
 import type { RegistryEnding } from '@shared/schemas/pm25-monitoring';
 import type { RefusalReasons, Refusals } from '@/lib/failure-code';
-import { NOT_ACTIVE, REGISTRATION_STATUS_LABEL } from '@/lib/person-labels';
+import { NOT_ACTIVE, REGISTRATION_STATUS_LABEL, VITAL_STATUS_LABEL } from '@/lib/person-labels';
 import { effectiveText } from '@/lib/recorded-by';
 
 export const PERIOD_LABEL: Record<AveragingPeriod, string> = {
@@ -64,10 +64,8 @@ export const ENROLLING_CLOSED = {
 } as const;
 
 /** What the registry said of a Person that ended their Individual Monitoring (#52). */
-export const REGISTRY_ENDING_LABEL: Record<RegistryEnding, string> = {
-  ...REGISTRATION_STATUS_LABEL,
-  deceased: 'เสียชีวิต',
-};
+export const registryEndingText = (because: RegistryEnding) =>
+  because === 'deceased' ? VITAL_STATUS_LABEL.deceased : REGISTRATION_STATUS_LABEL[because];
 
 /** Why the server refused to start or end Individual Monitoring, by its code. */
 export const MONITORING_REFUSAL: RefusalReasons = {

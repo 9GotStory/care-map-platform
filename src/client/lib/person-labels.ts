@@ -1,6 +1,6 @@
 import type { CaregiverRole } from '@shared/schemas/care-network';
 import type { MedicalDevice } from '@shared/schemas/medical-device';
-import type { RecordedAgeSource, RegistrationStatus } from '@shared/schemas/person';
+import type { RecordedAgeSource, RegistrationStatus, VitalStatus } from '@shared/schemas/person';
 
 /**
  * Thai labels for what any Module may show of a Person, said one way on the registry's
@@ -13,6 +13,12 @@ export const REGISTRATION_STATUS_LABEL: Record<RegistrationStatus, string> = {
   inactive: 'พักทะเบียน',
   moved_out: 'ย้ายออกนอกพื้นที่',
   registered_in_error: 'ขึ้นทะเบียนผิดพลาด',
+};
+
+/** GLOSSARY's Thai for Vital Status (สถานะการมีชีวิต); unknown is shown as a data-quality tag. */
+export const VITAL_STATUS_LABEL: Record<Exclude<VitalStatus, 'unknown'>, string> = {
+  alive: 'มีชีวิต',
+  deceased: 'เสียชีวิต',
 };
 
 /** What is said of a Person who is not Active, alone or before what it rules out (#22). */

@@ -24,7 +24,7 @@ import {
 import {
   ENROLLING_CLOSED,
   MONITORING_REFUSAL,
-  REGISTRY_ENDING_LABEL,
+  registryEndingText,
   SECTION_REFUSAL,
   SYNTHETIC_RULE_SHORT,
   SYNTHETIC_RULE,
@@ -320,12 +320,12 @@ function PastEnrollmentEntry({ past }: { past: PastEnrollment }) {
         {thaiDateOfInstant(started.effectiveAt)} – {thaiDateOfInstant(ended.effectiveAt)} ·{' '}
         <ReasonText reason={reason} />
       </p>
-      <p>เหตุผลที่ยุติ: {endedBecause ? REGISTRY_ENDING_LABEL[endedBecause] : endReason}</p>
+      <p>เหตุผลที่ยุติ: {endedBecause === null ? endReason : registryEndingText(endedBecause)}</p>
       <p className="text-mute">{criteriaText(criteria)}</p>
       <p className="text-mute">เริ่ม: {stampOf(started)}</p>
       <p className="text-mute">
         ยุติ:{' '}
-        {'organization' in ended
+        {endedBecause === null
           ? stampOf(ended)
           : `ระบบยุติให้ตามทะเบียน ${thaiDateOfInstant(ended.enteredAt)}`}
       </p>
