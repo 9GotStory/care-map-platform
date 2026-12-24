@@ -171,7 +171,7 @@ function SessionView({
           {session.unsaved && <NotSaved />}
           <p>กรุณาติดต่อ{session.districtHealthOffice.name} และแจ้งรหัสอ้างอิงนี้ เพื่อให้ผู้ดูแลระบบเปิดบัญชีให้</p>
           <p className="mt-4 text-label text-mute">รหัสอ้างอิงการเข้าสู่ระบบ</p>
-          <p className="text-2xl font-bold tabular-nums">{session.signInReference}</p>
+          <p className="text-xl font-bold tabular-nums sm:text-2xl">{session.signInReference}</p>
         </Notice>
       );
     case 'session-expired':

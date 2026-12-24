@@ -33,13 +33,23 @@ function stepOfTheme(step: string) {
   };
 }
 
+/** Every opening `<h1>` tag of a screen, its attributes in braces whole, an arrow function included. */
+const titlesIn = (text: string) =>
+  [...text.matchAll(/<h1\b(?:[^>{]|\{(?:[^{}]|\{[^{}]*\})*\})*>/g)].map(([tag]) => tag);
+
+/** The classes that set a size, by Tailwind's names, DESIGN.md's or a value in brackets. */
+const SIZE =
+  'text-(?:xs|sm|base|lg|\\d*xl|caption|label|secondary|body|control|title|figure|wordmark|headline|\\[|\\()';
+const TYPE = new RegExp(`(?<![\\w-])(?:${SIZE}|font-|leading-|tracking-)|\\sstyle=`);
+
+/** Whether a title states any of its type itself; its colour and place are its page's own. */
+const isStyledByHand = (tag: string) => !tag.includes('pageTitleClass') || TYPE.test(tag);
+
 describe("a page's title", () => {
-  it.each([
-    ['headline', '24px'],
-    ['headline-phone', '20px'],
-  ])("has DESIGN.md's %s step in the theme", (step, size) => {
+  it.each(['headline', 'headline-phone'])("has DESIGN.md's %s step in the theme", (step) => {
     const design = stepOfDesign(step);
-    expect(design).toEqual({ size, lineHeight: '1.3', weight: '700', tracking: '-0.01em' });
+    // A step this cannot read must not pass by being as absent from the theme.
+    expect(Object.values(design)).not.toContain(undefined);
     expect(stepOfTheme(step)).toEqual(design);
   });
 
@@ -55,17 +65,30 @@ describe("a page's title", () => {
   });
 
   it('takes its type from that one class on every page', () => {
-    const titles = globSync('src/client/**/*.tsx', { cwd: ROOT, exclude: ['**/*.test.tsx'] })
-      .sort()
-      .flatMap((path) =>
-        [...source(path).matchAll(/<h1\b[^>]*>/g)].map(([tag]) => ({ path, tag })),
-      );
-    const byHand = titles.filter(
-      ({ tag }) =>
-        !tag.includes('pageTitleClass') ||
-        /(?<![\w-])(?:font-|leading-|tracking-|text-(?!pretty|left|center|right))/.test(tag),
+    const pages = globSync('src/client/**/*.tsx', { cwd: ROOT, exclude: ['**/*.test.tsx'] }).sort();
+    const titles = pages.flatMap((path) =>
+      titlesIn(source(path)).map((title) => ({ path, title })),
     );
     expect(titles).not.toEqual([]);
-    expect(byHand).toEqual([]);
+    expect(titles.filter(({ title }) => isStyledByHand(title))).toEqual([]);
+  });
+
+  it.each([
+    ['its size, weight and tracking', '<h1 className="text-2xl font-bold tracking-tight">'],
+    ['another step of the scale', '<h1 className="text-title">'],
+    ['a size beside the class', '<h1 className={`${pageTitleClass} sm:text-[30px]`}>'],
+    ['a line height beside the class', '<h1 className={`${pageTitleClass} leading-snug`}>'],
+    ['a style of its own', '<h1 className={pageTitleClass} style={{ fontSize: 30 }}>'],
+    ['nothing at all', '<h1>'],
+  ])('is caught when it states %s', (_case, tag) => {
+    expect(titlesIn(`${tag}ก</h1>`).map(isStyledByHand)).toEqual([true]);
+  });
+
+  it.each([
+    ['a colour', '<h1 className={`${pageTitleClass} text-ink`}>'],
+    ['its place in the layout', '<h1 className={`mb-2 min-w-0 break-words ${pageTitleClass}`}>'],
+    ['a handler', '<h1 ref={(node) => node?.focus()} className={pageTitleClass}>'],
+  ])('may state %s', (_case, tag) => {
+    expect(titlesIn(`${tag}ก</h1>`).map(isStyledByHand)).toEqual([false]);
   });
 });
