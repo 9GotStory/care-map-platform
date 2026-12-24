@@ -94,6 +94,15 @@ function adapterFor(
   });
 }
 
+/** The first step of every /api request: its one correlation ID, sent with whatever is answered. */
+const correlated = (dependencies: Required<AppDependencies>) =>
+  createMiddleware<AppEnv>(async (c, next) => {
+    const correlationId = dependencies.newId();
+    c.set('correlationId', correlationId);
+    c.header('X-Correlation-Id', correlationId);
+    await next();
+  });
+
 /** Every /api request: access-policy and CSRF guards, configuration, authentication, then the User Account, checked afresh each time. */
 const signedIn = (dependencies: Required<AppDependencies>) => {
   const scopeProblemOf = geographicScopeCheck();
@@ -106,9 +115,7 @@ const signedIn = (dependencies: Required<AppDependencies>) => {
       return c.json(errorBody('CSRF_REJECTED', 'The request did not come from Care Map'), 403);
     }
     const misconfigured = (problem: string) => {
-      const correlationId = dependencies.newId();
-      writeConfigurationProblem(problem, correlationId);
-      c.header('X-Correlation-Id', correlationId);
+      writeConfigurationProblem(problem, c.var.correlationId);
       return c.json(errorBody('CONFIGURATION_ERROR', 'Care Map is not configured correctly'), 503);
     };
     const read = readConfiguration(c.env as unknown as Record<string, unknown>);
@@ -154,9 +161,6 @@ const signedIn = (dependencies: Required<AppDependencies>) => {
       new Map(dependencies.modules.map(({ moduleId, displayName }) => [moduleId, displayName])),
     );
     c.set('personHoldings', new PersonHoldings(dependencies.modules));
-    const correlationId = dependencies.newId();
-    c.header('X-Correlation-Id', correlationId);
-    c.set('correlationId', correlationId);
     c.set(
       'audit',
       new AuditLog({
@@ -167,7 +171,7 @@ const signedIn = (dependencies: Required<AppDependencies>) => {
           roles: account.roles,
           permissionSets: account.permissionSets,
         },
-        correlationId,
+        correlationId: c.var.correlationId,
         now: dependencies.now,
         newId: dependencies.newId,
       }),
@@ -206,6 +210,7 @@ export function createApp(overrides: AppDependencies = {}) {
   const baseApp = new Hono<AppEnv>();
 
   baseApp.use('*', secureHeaders(WORKER_HEADERS));
+  baseApp.use('/api/*', correlated(dependencies));
   baseApp.use('/api/*', signedIn(dependencies));
 
   baseApp.onError((err, c) => {
