@@ -1,6 +1,6 @@
 import { DataQualityTag } from '@/components/shell/data-quality-tag';
 import { thaiDate } from '@/lib/thai-date';
-import { DEPENDENCY_LEVEL_LABEL, LEVEL_FILTER_LABEL } from './people-labels';
+import { DEPENDENCY_LEVEL_LABEL, NO_LEVEL_LABEL } from './people-labels';
 import type { PersonView } from './people-queries';
 
 /**
@@ -13,7 +13,7 @@ export function DependencyLevelLines({ adl }: { adl: PersonView['adl'] }) {
     return (
       <p className="py-1">
         {label}
-        <DataQualityTag>{LEVEL_FILTER_LABEL[adl.state]}</DataQualityTag>
+        <DataQualityTag>{NO_LEVEL_LABEL[adl.state]}</DataQualityTag>
       </p>
     );
   }

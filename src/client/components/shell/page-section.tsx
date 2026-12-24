@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from 'react';
-import { focusRing } from './form-controls';
+import { reachedTitleClass } from './page-style';
 
 /** One titled section of a page that holds several, as the person page does. */
 export function PageSection({
@@ -23,7 +23,7 @@ export function PageSection({
         <h2
           id={id}
           tabIndex={headingId === undefined ? undefined : -1}
-          className={`scroll-mt-4 rounded-[4px] text-title font-bold ${focusRing}`}
+          className={reachedTitleClass}
         >
           {title}
         </h2>

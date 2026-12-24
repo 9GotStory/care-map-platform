@@ -4,7 +4,7 @@ import type { PersonSection, RegistrySection } from '@shared/schemas/person';
 export const sectionHeadingId = (name: RegistrySection) => `section-${name}`;
 
 /** The section of the page where each thing still to complete is filled in. */
-export const SECTION_OF: Record<PersonSection, RegistrySection> = {
+export const SECTION_OF_ITEM: Record<PersonSection, RegistrySection> = {
   date_of_birth: 'identity',
   national_id: 'identity',
   dwelling_location: 'residence',

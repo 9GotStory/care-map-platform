@@ -34,7 +34,7 @@ import { DeviceDependency } from './device-dependency';
 import { History, HistoryEntry } from '@/components/shell/history';
 import { PastPeriod } from './person-history';
 import { FactStamp, Missing, Section } from './person-section';
-import { SECTION_OF, sectionHeadingId } from './section-heading';
+import { SECTION_OF_ITEM, sectionHeadingId } from './section-heading';
 import { stampText } from './stamp-text';
 import { PrimaryUnitLines, ResponsibleUnitsSection } from './responsible-units-section';
 import { MovedOutChecklist } from './moved-out-checklist';
@@ -295,7 +295,7 @@ function ToComplete({ handle, items }: { handle: string; items: readonly PersonS
   if (items.length === 0) return null;
   const go = (item: PersonSection) => (event: MouseEvent) => {
     event.preventDefault();
-    const heading = document.getElementById(sectionHeadingId(SECTION_OF[item]));
+    const heading = document.getElementById(sectionHeadingId(SECTION_OF_ITEM[item]));
     heading?.focus({ preventScroll: true });
     // To the top: a tap draws no focus ring, so its place is what shows where it led.
     heading?.scrollIntoView?.({ block: 'start' });

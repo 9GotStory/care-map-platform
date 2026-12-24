@@ -1,10 +1,9 @@
-import { notifyManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { notifyManager } from '@tanstack/react-query';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
-import { BrowserRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from '@/App';
 import { peoplePage } from '@/test/people-page';
+import { renderInBrowser } from '@/test/person-screens';
 
 /**
  * Leaving the registration form with what was typed not saved (#108), with the API faked at
@@ -65,18 +64,6 @@ function serve(people: object[] = [], registered?: () => Promise<Response>) {
   });
 }
 
-function renderApp() {
-  return render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-    >
-      <BrowserRouter>
-        <App />
-      </BrowserRouter>
-    </QueryClientProvider>,
-  );
-}
-
 /** Opens the form as someone does: a search, then registering whoever was not found. */
 async function openForm(user: UserEvent) {
   await user.type(await screen.findByLabelText('ชื่อ-สกุล'), 'นางสมมติ ทดสอบ');
@@ -120,7 +107,7 @@ describe('leaving the registration form with something typed (#108)', () => {
   it('asks first, and leaves without saving once told to', async () => {
     serve();
     const user = userEvent.setup();
-    renderApp();
+    renderInBrowser();
     await openForm(user);
     await user.type(screen.getByLabelText('ชื่อ'), 'ก');
 
@@ -140,7 +127,7 @@ describe('leaving the registration form with something typed (#108)', () => {
   it('leaves at once while nobody is being registered yet', async () => {
     serve();
     const user = userEvent.setup();
-    renderApp();
+    renderInBrowser();
     await user.type(await screen.findByLabelText('ชื่อ-สกุล'), 'นางสมมติ');
 
     await user.click(screen.getByRole('link', { name: '‹ คนในความดูแล' }));
@@ -152,7 +139,7 @@ describe('leaving the registration form with something typed (#108)', () => {
   it('leaves at once when what was filled in has been emptied again', async () => {
     serve();
     const user = userEvent.setup();
-    renderApp();
+    renderInBrowser();
     await openForm(user);
     await user.selectOptions(screen.getByLabelText('คำนำหน้า'), 'ไม่ระบุ');
     await user.clear(screen.getByLabelText('ชื่อ'));
@@ -169,7 +156,7 @@ describe('leaving the registration form with something typed (#108)', () => {
   ])('stays on %s, with everything kept and the keyboard back where it was', async (_by, stay) => {
     serve();
     const user = userEvent.setup();
-    renderApp();
+    renderInBrowser();
     await openForm(user);
     await user.click(screen.getByRole('link', CANCEL));
     await screen.findByRole('dialog', ASKED);
@@ -188,7 +175,7 @@ describe('leaving the registration form with something typed (#108)', () => {
   it('does not ask about a link that leaves this page open', async () => {
     serve([FOUND]);
     const user = userEvent.setup();
-    renderApp();
+    renderInBrowser();
     await openForm(user);
     await user.click(screen.getByRole('button', { name: '‹ กลับไปค้นหา' }));
     // Where a click opens a new tab, the test DOM has none to open: only the asking is told.
@@ -206,7 +193,7 @@ describe('leaving the registration form with something typed (#108)', () => {
   it('does not ask about a link to a field of the form itself', async () => {
     serve();
     const user = userEvent.setup();
-    renderApp();
+    renderInBrowser();
     await openForm(user);
     await user.click(screen.getByRole('button', { name: 'บันทึกการลงทะเบียน' }));
 
@@ -222,7 +209,7 @@ describe('leaving the registration form with something typed (#108)', () => {
   it('has the browser ask before a reload or a closed tab, only while something is typed', async () => {
     serve();
     const user = userEvent.setup();
-    renderApp();
+    renderInBrowser();
     await screen.findByLabelText('ชื่อ-สกุล');
     expect(browserAsks()).toBe(false);
 
@@ -239,7 +226,7 @@ describe('leaving the registration form with something typed (#108)', () => {
     serve();
     window.history.pushState(null, '', '/people');
     const user = userEvent.setup();
-    renderApp();
+    renderInBrowser();
     await user.click(await screen.findByRole('link', { name: 'ลงทะเบียนคนใหม่' }));
     await openForm(user);
     await user.type(screen.getByLabelText('บ้านเลขที่'), '99/1');
@@ -267,7 +254,7 @@ describe('leaving the registration form with something typed (#108)', () => {
     serve();
     window.history.pushState(null, '', '/people');
     const user = userEvent.setup();
-    renderApp();
+    renderInBrowser();
     await user.click(await screen.findByRole('link', { name: 'ลงทะเบียนคนใหม่' }));
     await openForm(user);
     window.history.back();
@@ -293,7 +280,7 @@ describe('leaving the registration form with something typed (#108)', () => {
   it('says nothing more once the registration is saved', async () => {
     serve([], () => Promise.resolve(Response.json({ handle: 'handle-new' }, { status: 201 })));
     const user = userEvent.setup();
-    renderApp();
+    renderInBrowser();
     await fillAndSave(user);
 
     await waitFor(() => expect(window.location.pathname).toBe('/person'));
@@ -310,7 +297,7 @@ describe('leaving the registration form with something typed (#108)', () => {
     let answer: (response: Response) => void = () => undefined;
     serve([], () => new Promise((resolve) => (answer = resolve)));
     const user = userEvent.setup();
-    renderApp();
+    renderInBrowser();
     await fillAndSave(user);
     await user.click(screen.getByRole('link', CANCEL));
     const asked = await screen.findByRole('dialog', ASKED);
@@ -354,7 +341,7 @@ describe('leaving the registration form with something typed (#108)', () => {
   ])('%s', async (_says, answer, told, lost, leave) => {
     serve([], answer);
     const user = userEvent.setup();
-    renderApp();
+    renderInBrowser();
     await fillAndSave(user);
     await told();
 
@@ -373,7 +360,7 @@ describe('leaving the registration form with something typed (#108)', () => {
     ];
     serve([], () => answers.shift()!());
     const user = userEvent.setup();
-    renderApp();
+    renderInBrowser();
     await fillAndSave(user);
     await screen.findByRole('group', { name: 'ยังไม่แน่ใจว่าบันทึกแล้ว' });
     await user.click(screen.getByRole('button', { name: 'บันทึกการลงทะเบียน' }));
@@ -389,7 +376,7 @@ describe('leaving the registration form with something typed (#108)', () => {
   it('asks on a link of the shell too, and carries the Synthetic Data label', async () => {
     serve();
     const user = userEvent.setup();
-    renderApp();
+    renderInBrowser();
     await openForm(user);
 
     await user.click(
@@ -403,7 +390,7 @@ describe('leaving the registration form with something typed (#108)', () => {
   it('asks in the way a Chromium before 119 knows as well', async () => {
     serve();
     const user = userEvent.setup();
-    renderApp();
+    renderInBrowser();
     await openForm(user);
     // There, only a value given to the event asks.
     const unload = Object.defineProperty(new Event('beforeunload'), 'returnValue', {

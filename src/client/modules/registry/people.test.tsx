@@ -238,6 +238,17 @@ describe("my unit's people (#12)", () => {
     );
   });
 
+  // Characterization: someone who holds both roles sees the whole district, so its name stands.
+  it('is titled for the district for someone who holds both roles (#112)', async () => {
+    serve({ ...DISTRICT_STAFF_ME, roles: [...UNIT_STAFF_ME.roles, ...DISTRICT_STAFF_ME.roles] });
+    renderAt('/people');
+
+    const title = 'ทะเบียนบุคคลกลุ่มเปราะบาง';
+    expect(await screen.findByRole('heading', { level: 1, name: title })).toBeVisible();
+    expect(screen.getAllByRole('link', { name: title })).toHaveLength(1);
+    expect(screen.queryByText('คนในความดูแล')).toBeNull();
+  });
+
   it('says plainly when nobody is in the registry yet, by its district name (#112)', async () => {
     serve(DISTRICT_STAFF_ME, (call) =>
       call.path.endsWith('/people') && call.method === 'GET'

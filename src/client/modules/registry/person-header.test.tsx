@@ -1,10 +1,15 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { BrowserRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { App } from '@/App';
-import { ALIVE, OFFICE, RECORDED, renderAt, serve, UNIT_STAFF } from '@/test/person-screens';
+import {
+  ALIVE,
+  OFFICE,
+  RECORDED,
+  renderAt,
+  renderInBrowser,
+  serve,
+  UNIT_STAFF,
+} from '@/test/person-screens';
 
 /** What the person page leads with (#112), with the API faked at the fetch boundary. Synthetic Data only. */
 
@@ -88,19 +93,6 @@ describe('the health section below it (#112)', () => {
   });
 });
 
-/** Renders the App at the browser's own address, whose fragment holds the Person's handle. */
-function renderInBrowserAt(path: string) {
-  window.history.replaceState(null, '', path);
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
-    <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <App />
-      </BrowserRouter>
-    </QueryClientProvider>,
-  );
-}
-
 describe('what is still to complete (#112)', () => {
   it.each([
     ['date_of_birth', 'วันเกิด', 'ตัวตน'],
@@ -114,7 +106,8 @@ describe('what is still to complete (#112)', () => {
     'leads from %s to its section, the handle left in the address',
     async (item, name, section) => {
       serve(UNIT_STAFF, () => ({ ...ALIVE, toComplete: [item] }));
-      renderInBrowserAt('/person#handle-one');
+      window.history.replaceState(null, '', '/person#handle-one');
+      renderInBrowser();
 
       const toComplete = within(await screen.findByRole('region', { name: 'ยังต้องเพิ่ม' }));
       await userEvent.click(toComplete.getByRole('link', { name }));
@@ -129,7 +122,8 @@ describe('what is still to complete (#112)', () => {
     const scrolled = vi.fn<(this: Element, options?: unknown) => void>();
     Element.prototype.scrollIntoView = scrolled;
     serve(UNIT_STAFF, () => ({ ...ALIVE, toComplete: ['caregiver'] }));
-    renderInBrowserAt('/person#handle-one');
+    window.history.replaceState(null, '', '/person#handle-one');
+    renderInBrowser();
 
     const toComplete = within(await screen.findByRole('region', { name: 'ยังต้องเพิ่ม' }));
     await userEvent.click(toComplete.getByRole('link', { name: 'ผู้ดูแล' }));

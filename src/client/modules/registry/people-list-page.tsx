@@ -31,7 +31,7 @@ import {
 } from './people-labels';
 import { isFiltered, sameFilters, usePeopleListAddress } from './people-list-address';
 import { PeopleListRow } from './people-list-row';
-import { usePeopleListTitle } from './people-list-title';
+import { usePeopleListWords } from './people-list-words';
 import { useNameSearch } from './people-name-search';
 import { PEOPLE_KEY, peopleListQueryOptions, type PeoplePage } from './people-queries';
 import { PeopleLeftOut } from './people-left-out';
@@ -45,7 +45,7 @@ const countFormat = new Intl.NumberFormat('th-TH');
  * phone; a row opens the person page and never expands in place.
  */
 export function PeopleListPage() {
-  const title = usePeopleListTitle();
+  const { title } = usePeopleListWords();
   useDocumentTitle(title);
   const closed = useClosedHere();
   return (
@@ -107,6 +107,7 @@ function PeopleList() {
   const ofDistrict =
     session.data?.kind === 'signed-in' &&
     session.data.roles.some((role) => role.role === 'district_health_office_staff');
+  const words = usePeopleListWords();
   const { pathname, search } = useLocation();
   const { query: asked, setPage, choose, clear, sortBy } = usePeopleListAddress();
   // A unit has only its own people to list, whatever an address it was given names.
@@ -205,7 +206,7 @@ function PeopleList() {
       >
         {(read) =>
           nobodyYet ? (
-            <NobodyYet ofDistrict={ofDistrict} />
+            <NobodyYet title={words.nobodyYet} />
           ) : (
             <>
               {shown && <PeopleLeftOut leftOut={shown.leftOut} />}
@@ -234,7 +235,7 @@ function PeopleList() {
                 <>
                   <PeopleTable
                     ref={table}
-                    label={ofDistrict ? 'รายชื่อในทะเบียนบุคคลกลุ่มเปราะบาง' : 'รายชื่อคนในความดูแล'}
+                    label={words.rows}
                     columns={columnsOf(read.asked, ofDistrict, sortBy)}
                   >
                     <tbody className={listBodyClass}>
@@ -347,11 +348,9 @@ function AboutList({
   );
 }
 
-const NobodyYet = ({ ofDistrict }: { ofDistrict: boolean }) => (
+const NobodyYet = ({ title }: { title: string }) => (
   <div className="max-w-xl rounded-xl border border-line bg-card p-6">
-    <p className="font-semibold">
-      {ofDistrict ? 'ยังไม่มีคนในทะเบียนบุคคลกลุ่มเปราะบาง' : 'ยังไม่มีคนในความดูแล'}
-    </p>
+    <p className="font-semibold">{title}</p>
     <p className="mt-1 text-sm text-mute">คนที่หน่วยลงทะเบียนจะปรากฏที่นี่ เรียงตามชื่อ</p>
   </div>
 );
