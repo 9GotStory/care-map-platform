@@ -1,7 +1,10 @@
-import { underStandingIds, type RecordedIds } from '../recorded-ids';
+import { byCanonicalId, type CanonicalByRecordedId } from '../recorded-ids';
 
 /** Which of these Persons are enrolled in Flood now. */
-export async function enrolledAmong(db: D1Database, ids: RecordedIds): Promise<Set<string>> {
+export async function enrolledAmong(
+  db: D1Database,
+  ids: CanonicalByRecordedId,
+): Promise<Set<string>> {
   const { results } = await db
     .prepare(
       `SELECT person_id AS personId FROM flood_enrollment
@@ -9,7 +12,7 @@ export async function enrolledAmong(db: D1Database, ids: RecordedIds): Promise<S
     )
     .bind(JSON.stringify([...ids.keys()]))
     .all<{ personId: string }>();
-  return new Set(underStandingIds(results, ids).map(({ personId }) => personId));
+  return new Set(byCanonicalId(results, ids).map(({ personId }) => personId));
 }
 
 /**

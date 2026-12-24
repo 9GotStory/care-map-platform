@@ -216,7 +216,7 @@ export interface CanonicalPerson {
  * Every Person ID that what a Module holds about a Person may be recorded under: the one that
  * stands and each alias that leads to it, for a fact keeps the ID it was recorded under.
  */
-export interface RecordedPersonIds {
+export interface RecordedPersonIds extends MaybeAlias {
   personId: string;
   recordedIds: string[];
 }

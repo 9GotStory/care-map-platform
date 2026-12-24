@@ -1,5 +1,5 @@
 import type { PriorityLevel } from '@shared/schemas/evacuation-priority';
-import { underStandingIds, type RecordedIds } from '../recorded-ids';
+import { byCanonicalId, type CanonicalByRecordedId } from '../recorded-ids';
 
 /** One row of a Person's Priority Override history in one event: an override gives a level, a withdrawal none. */
 export type OverrideRecord = {
@@ -19,7 +19,7 @@ export type OverrideInForce = Extract<OverrideRecord, { kind: 'override' }>;
 export async function overrideRecordsOf(
   db: D1Database,
   eventId: string,
-  ids: RecordedIds,
+  ids: CanonicalByRecordedId,
 ): Promise<OverrideRecord[]> {
   const { results } = await db
     .prepare(
@@ -31,14 +31,14 @@ export async function overrideRecordsOf(
     )
     .bind(eventId, JSON.stringify([...ids.keys()]))
     .all<OverrideRecord>();
-  return underStandingIds(results, ids);
+  return byCanonicalId(results, ids);
 }
 
 /** The override in force for each of these Persons in this event, if any: overrides never cross events. */
 export async function overridesInForce(
   db: D1Database,
   eventId: string,
-  ids: RecordedIds,
+  ids: CanonicalByRecordedId,
 ): Promise<Map<string, OverrideInForce>> {
   const latest = new Map<string, OverrideRecord>();
   for (const record of await overrideRecordsOf(db, eventId, ids)) {

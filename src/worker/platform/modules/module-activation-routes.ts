@@ -175,8 +175,12 @@ export function moduleActivationRoutes(modules: readonly BackendModuleManifest[]
             });
           }
         }
-        // Decided by the database as it saves, so an event opened meanwhile is seen too.
-        const openEvent = change.status === 'suspended' ? manifest.hasOpenEvent : undefined;
+        // Decided by the database as it saves, so whatever came meanwhile is seen too.
+        const barrier = retiring
+          ? { unless: anythingLeft(manifest, modules), refusal: LEFT_MEANWHILE }
+          : change.status === 'suspended' && manifest.hasOpenEvent
+            ? { unless: manifest.hasOpenEvent, refusal: EVENT_OPEN }
+            : undefined;
         await commitChange(c.env.DB, {
           changes: [
             recordStatusChangeStatement(c.env.DB, {
@@ -186,11 +190,11 @@ export function moduleActivationRoutes(modules: readonly BackendModuleManifest[]
               change,
               approvedBy: c.var.account.userId,
               changedAt: new Date(c.var.now()).toISOString(),
-              unless: retiring ? anythingLeft(manifest, modules) : openEvent,
+              unless: barrier?.unless,
             }),
           ],
           audit: c.var.audit,
-          refusals: [STATUS_CHANGED, retiring ? LEFT_MEANWHILE : EVENT_OPEN],
+          refusals: barrier ? [STATUS_CHANGED, barrier.refusal] : [STATUS_CHANGED],
           entry: {
             ...ACTION.changeStatus,
             outcome: 'granted',

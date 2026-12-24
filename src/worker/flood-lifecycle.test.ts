@@ -311,7 +311,7 @@ describe('a confirmed death ends the Flood enrollment (Spec #2 story 102; BEH-01
     });
   });
 
-  it('leaves them out before the command arrives, by the latest Vital Status (story 103)', async () => {
+  it('leaves them out before the command arrives, by the latest Vital Status (BEH-014)', async () => {
     const fullName = 'นางสมมติ คำสั่งยังไม่มา';
     const handle = await register(fullName);
     await enrolled(fullName);
@@ -412,7 +412,7 @@ async function shownThen(handle: string, path: string) {
   return change(handle, path, DHO, { reason: 'ข้อมูลสมมติ', seen });
 }
 
-describe('someone no longer Active leaves the event (Spec #2 story 104; ADR-0008)', () => {
+describe('someone no longer Active leaves the event (Spec #2 story 102; ADR-0008)', () => {
   it.each(LEAVING)(
     'takes someone $status off the list and out of its counts, and keeps what was recorded',
     async ({ status, leave, comeBack }) => {
@@ -490,7 +490,7 @@ describe('news of a Person that comes twice, together or late (BEH-013)', () => 
   });
 });
 
-describe('a Person who moves or changes unit during an event (Spec #2 story 106)', () => {
+describe('a Person who moves or changes unit during an event (Spec #2 story 103)', () => {
   const relocate = (handle: string, villageCode: string, houseNumber: string) =>
     change(handle, '/relocation', UNIT_A, {
       dwelling: { houseNumber, villageCode },
@@ -531,7 +531,7 @@ describe('a Person who moves or changes unit during an event (Spec #2 story 106)
   });
 });
 
-describe('a Person merged from two records (Spec #2 story 106; BEH-018)', () => {
+describe('a Person merged from two records (Spec #2 story 104; BEH-018)', () => {
   let pairs = 0;
   /** Two records of one Person, each on the list, and what merges the second into the first. */
   async function twoRecords() {
@@ -636,18 +636,27 @@ describe('a Person merged from two records (Spec #2 story 106; BEH-018)', () => 
     },
   );
 
-  it('keeps an Emergency Enrollment made under the merged-away ID, whether Active or not', async () => {
-    const { staying, mergedAway, handles, merge } = await twoRecords();
-    await outOfEveryGroup(mergedAway);
-    await enrolInEmergency(handles.mergedAway);
-    await merge();
-    const rows = async () => (await listOf()).people.filter(({ fullName }) => fullName === staying);
-    expect(await rows()).toMatchObject([{ enrollment: 'emergency' }]);
+  it.each([
+    ['is Active', false],
+    ['had moved out before', true],
+  ])(
+    'keeps an Emergency Enrollment made under the merged-away ID, when the one that stands %s',
+    async (_which, movedOut) => {
+      const { staying, mergedAway, handles, merge } = await twoRecords();
+      if (movedOut) await moveOut(handles.staying);
+      now += MINUTE;
+      await tick();
+      await outOfEveryGroup(mergedAway);
+      await enrolInEmergency(handles.mergedAway);
 
-    await moveOut(handles.staying);
+      await merge();
 
-    expect(await rows()).toMatchObject([{ enrollment: 'emergency' }]);
-  });
+      const { people } = await listOf();
+      expect(people.filter(({ fullName }) => fullName === staying)).toMatchObject([
+        { enrollment: 'emergency' },
+      ]);
+    },
+  );
 
   it('counts an enrollment made under the merged-away ID when an area is previewed', async () => {
     const { mergedAway, merge } = await twoRecords();
@@ -679,7 +688,7 @@ const moveTo = (status: 'suspended' | 'activated') =>
     reason: 'ทดสอบ (ข้อมูลสมมติ)',
   });
 
-describe('suspending Flood (Spec #2, Platform behaviour; BEH-009)', () => {
+describe('suspending Flood (Spec #2 story 106; BEH-009)', () => {
   it('is refused while a Flood Event is open, and recorded as refused', async () => {
     expect(await refusalOf(await moveTo('suspended'))).toEqual([409, 'MODULE_HAS_OPEN_EVENT']);
 

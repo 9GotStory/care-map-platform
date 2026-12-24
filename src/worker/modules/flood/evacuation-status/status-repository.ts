@@ -1,11 +1,11 @@
-import { underStandingIds, type RecordedIds } from '../recorded-ids';
+import { byCanonicalId, type CanonicalByRecordedId } from '../recorded-ids';
 import type { StatusRecord } from './evacuation-status';
 
 /** Every record of these Persons in this event, in the order those under each ID were entered. */
 export async function statusRecordsOf(
   db: D1Database,
   eventId: string,
-  ids: RecordedIds,
+  ids: CanonicalByRecordedId,
 ): Promise<StatusRecord[]> {
   const { results } = await db
     .prepare(
@@ -20,7 +20,7 @@ export async function statusRecordsOf(
     )
     .bind(eventId, JSON.stringify([...ids.keys()]))
     .all<StatusRecord>();
-  return underStandingIds(results, ids);
+  return byCanonicalId(results, ids);
 }
 
 /** When each Service Unit last entered a status in this event, whoever it was about. */

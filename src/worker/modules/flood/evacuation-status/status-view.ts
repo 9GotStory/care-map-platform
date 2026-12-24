@@ -40,16 +40,19 @@ function viewOf(
   }
 }
 
+/** Every record of these Persons in this event, whichever Person ID each was made under. */
+export const statusHistoryOf = async (
+  reader: ListReader,
+  eventId: string,
+  personIds: readonly string[],
+) => statusRecordsOf(reader.db, eventId, await recordedIdsOf(reader, personIds));
+
 /** How each of these Persons stands in the event now; nobody is left out. */
 export const statusesOf = async (
   reader: ListReader,
   eventId: string,
   personIds: readonly string[],
-) =>
-  statusesFrom(
-    reader,
-    await statusRecordsOf(reader.db, eventId, await recordedIdsOf(reader, personIds)),
-  );
+) => statusesFrom(reader, await statusHistoryOf(reader, eventId, personIds));
 
 /** How a Person stands by these records of one event, every one of theirs among them. */
 export async function statusesFrom(

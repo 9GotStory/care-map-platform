@@ -311,21 +311,19 @@ export function registryContract(request: ContractRequest): RegistryContract {
       (await batched(request, CALL.canonicalPersons, context, query, personStatesOf)).map(
         ({ personId, aliasOf }) => ({ personId, canonicalPersonId: aliasOf ?? personId }),
       ),
-    recordedPersonIds: async (context, query) =>
-      (
-        await batched(request, CALL.recordedPersonIds, context, query, async (db, scope, ids) => {
-          const inReach = await personStatesOf(db, scope, ids);
-          const standing = inReach.map(({ personId }) => personId);
-          const aliases = await aliasesOf(db, 'person', standing);
-          return standing.map((personId): RecordedPersonIds & MaybeAlias => ({
-            personId,
-            recordedIds: [
-              personId,
-              ...aliases.filter(({ aliasOf }) => aliasOf === personId).map(({ id }) => id),
-            ],
-          }));
-        })
-      ).map(({ personId, recordedIds }) => ({ personId, recordedIds })),
+    recordedPersonIds: (context, query) =>
+      batched(request, CALL.recordedPersonIds, context, query, async (db, scope, ids) => {
+        const recordedUnder = new Map(
+          (await personStatesOf(db, scope, ids)).map(({ personId }) => [personId, [personId]]),
+        );
+        for (const { id, aliasOf } of await aliasesOf(db, 'person', [...recordedUnder.keys()])) {
+          recordedUnder.get(aliasOf)?.push(id);
+        }
+        return [...recordedUnder].map(([personId, recordedIds]): RecordedPersonIds => ({
+          personId,
+          recordedIds,
+        }));
+      }),
     async standingDwellings(context, { dwellingIds }) {
       const call = CALL.standingDwellings;
       const { organizationScope } = await checkedContext(request, call, context);

@@ -29,7 +29,7 @@ import { byPriority } from '../priority/evacuation-priority';
 import { overridesInForce, type OverrideInForce } from '../priority/override-repository';
 import { overrideViewsOf } from '../priority/override-view';
 import { prioritiesOf } from '../priority/priorities';
-import { recordedIdsOf, type RecordedIds } from '../recorded-ids';
+import { recordedIdsOf, type CanonicalByRecordedId } from '../recorded-ids';
 import type { CalculatedPriority } from '@shared/schemas/evacuation-priority';
 
 /** A Person on the list, with the facts that put them there. */
@@ -70,7 +70,7 @@ async function membersAmong(
   { db, registry, context }: ListReader,
   dwellings: readonly PersonDwelling[],
   emergency: ReadonlySet<string>,
-  ids: RecordedIds,
+  ids: CanonicalByRecordedId,
 ): Promise<ListMember[]> {
   const batch = { personIds: dwellings.map(({ personId }) => personId) };
   const [memberships, dependencies, enrolled] = await Promise.all([

@@ -14,11 +14,10 @@ import { ChangeRefusedError, commitChange } from '../../../platform/transactions
 import { LIST_FIELDS } from '../event-list/event-list';
 import { personOnOpenList } from '../event-list/person-on-list';
 import { FLOOD_ACTIONS, FLOOD_PERMISSIONS } from '../permissions';
-import { recordedIdsOf } from '../recorded-ids';
 import { toTheMinute } from '../to-the-minute';
 import { currentOf, isRepeat, type StatusRecord } from './evacuation-status';
-import { listEvacuationLocations, statusRecordsOf, statusStatement } from './status-repository';
-import { statusesFrom, statusesOf } from './status-view';
+import { listEvacuationLocations, statusStatement } from './status-repository';
+import { statusesFrom, statusesOf, statusHistoryOf } from './status-view';
 
 const RECORD_STATUS = { moduleId: FLOOD_MODULE.moduleId, action: FLOOD_ACTIONS.recordStatus };
 
@@ -119,11 +118,7 @@ export const evacuationStatusRoutes = new Hono<AppEnv>().post(
     const currentStatus = async (): Promise<StatusChangedDetails> => ({
       current: (await statusesOf(reader, eventId, [personId]))(personId),
     });
-    const history = await statusRecordsOf(
-      c.env.DB,
-      eventId,
-      await recordedIdsOf(reader, [personId]),
-    );
+    const history = await statusHistoryOf(reader, eventId, [personId]);
     // A late entry for an earlier time joins the history, and whoever entered it is told so.
     const outcomeOf = async (records: readonly StatusRecord[], own: StatusRecord) => ({
       becameCurrent: currentOf(records) === own,
