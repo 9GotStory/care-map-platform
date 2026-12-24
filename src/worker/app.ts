@@ -374,6 +374,7 @@ export type { RegistrationOptionsRoutes } from './modules/registry/people/regist
 export type { EvacuationStatusRoutes } from './modules/flood/evacuation-status/status-routes';
 export type { FloodEnrollmentRoutes } from './modules/flood/enrollment/enrollment-routes';
 export type { FloodEventListRoutes } from './modules/flood/event-list/event-list-routes';
+export type { FloodEventChangeRoutes } from './modules/flood/events/change-routes';
 export type { FloodEventRoutes } from './modules/flood/events/event-routes';
 export type { PriorityOverrideRoutes } from './modules/flood/priority/override-routes';
 export type { Pm25EpisodeRoutes } from './modules/pm25/episodes/episode-routes';

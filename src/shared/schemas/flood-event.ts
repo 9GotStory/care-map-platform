@@ -20,16 +20,48 @@ export type FloodArea = z.infer<typeof floodAreaSchema>;
 
 export const MAX_EVENT_NAME_LENGTH = 100;
 
+const eventNameSchema = z.string().trim().min(1).max(MAX_EVENT_NAME_LENGTH);
+/** When the flood began: earlier than now is fine, later is refused by the server's clock. */
+const startedAtSchema = z.iso.datetime({ offset: true });
+
 /** Declaring a Flood Event (Spec #2 stories 1 and 5). */
 export const declareFloodEventSchema = z
   .object({
-    name: z.string().trim().min(1).max(MAX_EVENT_NAME_LENGTH),
-    /** When the flood began: earlier than now is fine, later is refused by the server's clock. */
-    startedAt: z.iso.datetime({ offset: true }),
+    name: eventNameSchema,
+    startedAt: startedAtSchema,
     area: floodAreaSchema,
   })
   .strict();
 export type DeclareFloodEvent = z.infer<typeof declareFloodEventSchema>;
+
+/**
+ * Adjusting an open Flood Event's area (Spec #2 story 8): the whole area as it is to be, and the
+ * version of the area it was decided on, so that no change overwrites one unseen.
+ */
+export const adjustFloodAreaSchema = z
+  .object({ area: floodAreaSchema, version: z.int().min(1) })
+  .strict();
+export type AdjustFloodArea = z.infer<typeof adjustFloodAreaSchema>;
+
+export const MAX_CORRECTION_REASON_LENGTH = 500;
+
+/**
+ * Correcting an open Flood Event's name or start time (Spec #2 story 10): both as they are to be,
+ * why, and how many corrections there were when it was decided.
+ */
+export const correctFloodEventSchema = z
+  .object({
+    name: eventNameSchema,
+    startedAt: startedAtSchema,
+    reason: z.string().trim().min(1).max(MAX_CORRECTION_REASON_LENGTH),
+    version: z.int().min(0),
+  })
+  .strict();
+export type CorrectFloodEvent = z.infer<typeof correctFloodEventSchema>;
+
+/** What a refusal of a start later than a recorded status carries: from when the earliest is, never whose. */
+export const startAfterStatusDetailsSchema = z.object({ earliestStatusAt: z.iso.datetime() });
+export type StartAfterStatusDetails = z.infer<typeof startAfterStatusDetailsSchema>;
 
 /** What a refusal for an overlapping area carries: the names of the open events in the way. */
 export const overlapDetailsSchema = z.object({ events: z.array(z.string()).min(1) });

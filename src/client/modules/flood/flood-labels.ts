@@ -1,4 +1,6 @@
-import type { RefusalReasons, Refusals } from '@/lib/failure-code';
+import { startAfterStatusDetailsSchema } from '@shared/schemas/flood-event';
+import { failureDetails, isRefused, type RefusalReasons, type Refusals } from '@/lib/failure-code';
+import { thaiDateTimeOfInstant } from '@/lib/thai-date';
 import { FloodError, type ResponsibleUnit } from './flood-queries';
 
 export const NO_UNIT = 'ไม่มีหน่วยรับผิดชอบ';
@@ -42,6 +44,15 @@ export const LIST_REFUSAL: Refusals = {
   EVENT_CLOSED: 'เหตุการณ์นี้ปิดแล้ว จึงไม่มีรายชื่อให้ติดตาม',
 };
 
+/** Refusals of one event and its history, which is read after it is closed too. */
+export const EVENT_REFUSAL: Refusals = {
+  ...PAGE_REFUSAL,
+  EVENT_NOT_FOUND: 'ไม่พบเหตุการณ์น้ำท่วมนี้',
+};
+
+/** Said where the account that made a change has no name to show. */
+export const UNKNOWN_CHANGER = 'ไม่ทราบชื่อผู้ปรับ';
+
 /** Why the server refused a preview or a declaration, by its code. */
 export const DECLARE_REFUSAL: RefusalReasons = {
   START_IN_FUTURE: 'เวลาเริ่มเลยเวลาปัจจุบันของระบบ',
@@ -52,14 +63,53 @@ export const DECLARE_REFUSAL: RefusalReasons = {
   ...NOT_SERVED,
 };
 
-/** The reasons above, with the open events in the way named when the area overlaps them. */
-export const reasonsFor = (failure: unknown): RefusalReasons =>
+/** Why the server refused an adjustment of an event's area, or its preview, by its code. */
+export const ADJUST_REFUSAL: RefusalReasons = {
+  ...DECLARE_REFUSAL,
+  EVENT_NOT_FOUND: 'ไม่พบเหตุการณ์น้ำท่วมนี้',
+  EVENT_CLOSED: 'เหตุการณ์นี้ปิดแล้ว จึงปรับพื้นที่ไม่ได้',
+  AREA_CHANGED: 'มีคนปรับพื้นที่ไปก่อนแล้ว',
+  NOTHING_CHANGED: 'พื้นที่ยังเหมือนเดิม',
+  FORBIDDEN: 'เฉพาะผู้ประสานเหตุการณ์ภัยปรับพื้นที่ได้',
+};
+
+const CORRECT_REFUSAL: RefusalReasons = {
+  EVENT_NOT_FOUND: 'ไม่พบเหตุการณ์น้ำท่วมนี้',
+  EVENT_CLOSED: 'เหตุการณ์นี้ปิดแล้ว จึงแก้ข้อมูลไม่ได้',
+  CHANGED_MEANWHILE: 'มีคนแก้ข้อมูลเหตุการณ์ไปก่อนแล้ว',
+  NOTHING_CHANGED: 'ชื่อและเวลาเริ่มยังเหมือนเดิม',
+  START_AFTER_DECLARED: 'เวลาเริ่มต้องไม่หลังเวลาที่ประกาศเหตุการณ์',
+  START_AFTER_STATUS: 'มีสถานะการอพยพที่บันทึกไว้ก่อนเวลาเริ่มนี้',
+  VALIDATION_ERROR: 'ข้อมูลที่กรอกไม่ถูกต้อง',
+  FORBIDDEN: 'เฉพาะผู้ประสานเหตุการณ์ภัยแก้ข้อมูลเหตุการณ์ได้',
+  ...NOT_SERVED,
+};
+
+/** Why the server refused a correction, with the time of the recorded status in its way (#33). */
+export function correctionReasonsFor(failure: unknown): RefusalReasons {
+  const inTheWay = startAfterStatusDetailsSchema.safeParse(failureDetails(failure));
+  return inTheWay.success
+    ? {
+        ...CORRECT_REFUSAL,
+        START_AFTER_STATUS: `มีสถานะการอพยพที่บันทึกไว้ตั้งแต่ ${thaiDateTimeOfInstant(inTheWay.data.earliestStatusAt)} เวลาเริ่มต้องไม่หลังจากนั้น`,
+      }
+    : CORRECT_REFUSAL;
+}
+
+/** Whether sending the same change of an event again cannot mend its refusal. */
+export const isFinalRefusal = (failure: unknown) => isRefused(failure, LIST_REFUSAL);
+
+/** These reasons, with the open events in the way named when the area overlaps them. */
+export const reasonsFor = (
+  failure: unknown,
+  reasons: RefusalReasons = DECLARE_REFUSAL,
+): RefusalReasons =>
   failure instanceof FloodError && failure.overlapping.length > 0
     ? {
-        ...DECLARE_REFUSAL,
+        ...reasons,
         AREA_OVERLAPS: `พื้นที่ทับกับเหตุการณ์ที่เปิดอยู่ ${failure.overlapping.map((name) => `“${name}”`).join(', ')} เอาหมู่บ้านที่ซ้ำออกก่อน`,
       }
-    : DECLARE_REFUSAL;
+    : reasons;
 
 /** Refusals of the page that adds someone, and the same of each attempt. */
 export const ADD_PAGE_REFUSAL = {

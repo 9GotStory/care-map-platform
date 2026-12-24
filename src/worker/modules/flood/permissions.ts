@@ -20,6 +20,8 @@ export const FLOOD_ACTIONS = {
   recordStatus: 'evacuation-status.record',
   enrolInEmergency: 'emergency-enrollment.record',
   declareEvent: 'event.declare',
+  adjustArea: 'event.adjust-area',
+  correctEvent: 'event.correct',
   overridePriority: 'priority-override.record',
 } as const;
 
@@ -29,7 +31,11 @@ const VIEWING = [FLOOD_ACTIONS.viewEvents, FLOOD_ACTIONS.viewList];
 const FOLLOWING = [...VIEWING, FLOOD_ACTIONS.recordStatus, FLOOD_ACTIONS.enrolInEmergency];
 
 /** District Health Office Staff's, and only with the Event Coordinator permission set besides (OI-52). */
-const COORDINATING = [FLOOD_ACTIONS.declareEvent];
+const COORDINATING = [
+  FLOOD_ACTIONS.declareEvent,
+  FLOOD_ACTIONS.adjustArea,
+  FLOOD_ACTIONS.correctEvent,
+];
 
 /**
  * Its own permission (Spec #2 story 59): District Health Office Staff's, for anyone in the

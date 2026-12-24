@@ -13,6 +13,7 @@ import { DISTRICT_HEALTH_OFFICE } from './district-health-office';
  */
 
 export const LIST = '/api/modules/flood/events/e-1/people';
+export const EVENT_PATH = '/api/modules/flood/events/e-1';
 const SAVE = '/api/modules/flood/events/e-1/evacuation-status';
 
 export const me = (role: string) => ({
@@ -119,6 +120,22 @@ export const listing = (over: { total?: number } & Record<string, unknown> = {})
   ...over,
 });
 
+/** The event itself, as someone who may not change it reads it. */
+export const EVENT_PAGE = {
+  ...EVENT,
+  history: [
+    {
+      kind: 'declared',
+      area: EVENT.area,
+      moved: null,
+      // 08:10 in Thailand.
+      changedAt: '2026-12-15T01:10:00.000Z',
+      changedBy: 'สมหญิง ทดสอบ',
+    },
+  ],
+  coordination: null,
+};
+
 export const OPEN_EVENT = {
   moduleId: 'flood',
   key: 'e-1',
@@ -164,6 +181,7 @@ export function serve(
       return Response.json({ entries: openEvents, incomplete: false });
     }
     if (url.pathname === LIST) return list(url);
+    if (url.pathname === EVENT_PATH) return Response.json(EVENT_PAGE);
     if (url.pathname === BOUNDARIES) return boundaries(url);
     if (save && url.pathname === SAVE && init?.method === 'POST') {
       return save(JSON.parse(String(init.body)) as Record<string, unknown>);

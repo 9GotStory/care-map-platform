@@ -19,7 +19,7 @@ import {
   type RecordedFollowUp,
 } from './follow-up-record-queries';
 import { Pm25Sheet } from './pm25-sheet';
-import { useFirstProblem } from './use-first-problem';
+import { useFirstProblem } from '@/components/shell/use-first-problem';
 
 /**
  * Recording one follow-up of one Person on an episode's list (Spec #3 stories 40 and 44–50), in

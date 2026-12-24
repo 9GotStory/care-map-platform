@@ -14,6 +14,7 @@ import { evacuationStatusRoutes } from './evacuation-status/status-routes';
 import { eventListRoutes } from './event-list/event-list-routes';
 import { openFloodEvents } from './event-list/open-events';
 import { FLOOD_EVENT_OPEN } from './events/event-repository';
+import { eventChangeRoutes } from './events/change-routes';
 import { eventRoutes } from './events/event-routes';
 import { FLOOD_PERMISSIONS } from './permissions';
 import { DECLARED_PRIORITY_CRITERIA, type PriorityCriteria } from './priority/criteria';
@@ -37,6 +38,7 @@ export const createFloodModule = (
       'flood_event',
       'flood_event_area_version',
       'flood_event_area_village',
+      'flood_event_correction',
       'flood_enrollment',
       'flood_evacuation_location',
       'flood_evacuation_status',
@@ -46,6 +48,7 @@ export const createFloodModule = (
   },
   routes: new Hono<AppEnv>()
     .route(FLOOD_EVENTS_PATH, eventRoutes)
+    .route(FLOOD_EVENTS_PATH, eventChangeRoutes)
     .route(FLOOD_EVENTS_PATH, eventListRoutes(priorityCriteria))
     .route(FLOOD_EVENTS_PATH, evacuationStatusRoutes)
     .route(FLOOD_EVENTS_PATH, enrollmentRoutes)

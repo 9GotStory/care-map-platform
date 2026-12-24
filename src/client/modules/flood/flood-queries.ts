@@ -7,6 +7,8 @@ import {
 } from '@shared/schemas/evacuation-status';
 import {
   overlapDetailsSchema,
+  type AdjustFloodArea,
+  type CorrectFloodEvent,
   type DeclareFloodEvent,
   type EventListQuery,
   type FloodArea,
@@ -21,6 +23,7 @@ import type { InferResponseType } from 'hono/client';
 import {
   evacuationStatusClient,
   floodEnrollmentClient,
+  floodEventChangesClient,
   floodEventListClient,
   floodEventsClient,
   okBody,
@@ -83,6 +86,17 @@ export const previewArea = async (area: FloodArea) =>
 
 export const declareFloodEvent = async (declaration: DeclareFloodEvent) =>
   okBody(await floodEventsClient.index.$post({ json: declaration }), floodError);
+
+export type FloodEventPage = InferResponseType<(typeof floodEventsClient)[':eventId']['$get'], 200>;
+export type EventHistoryEntry = FloodEventPage['history'][number];
+
+/** One event with its history, and what a change is made from for whoever may make one (#33). */
+export const eventQueryOptions = (eventId: string) =>
+  queryOptions({
+    queryKey: [FLOOD_MODULE.moduleId, 'event', eventId] as const,
+    queryFn: async () =>
+      okBody(await floodEventsClient[':eventId'].$get({ param: { eventId } }), floodError),
+  });
 
 export type EventListPage = InferResponseType<
   (typeof floodEventListClient)[':eventId']['people']['$get'],
@@ -202,6 +216,40 @@ export const withdrawOverride = async (eventId: string, withdrawal: WithdrawPrio
   okBody(
     await priorityOverrideClient[':eventId']['priority-override'].withdrawal.$post(
       { param: { eventId }, json: withdrawal },
+      saveInit(),
+    ),
+    floodError,
+  );
+
+export type AreaMovement = InferResponseType<
+  (typeof floodEventChangesClient)[':eventId']['area']['preview']['$post'],
+  200
+>;
+
+/** Who would join an open event's list and who would leave it, as counts, were its area this (#33). */
+export const previewAdjustment = async (eventId: string, adjustment: AdjustFloodArea) =>
+  okBody(
+    await floodEventChangesClient[':eventId'].area.preview.$post({
+      param: { eventId },
+      json: adjustment,
+    }),
+    floodError,
+  );
+
+export const adjustFloodArea = async (eventId: string, adjustment: AdjustFloodArea) =>
+  okBody(
+    await floodEventChangesClient[':eventId'].area.$post(
+      { param: { eventId }, json: adjustment },
+      saveInit(),
+    ),
+    floodError,
+  );
+
+/** Corrects an open event's name or start, with a reason (#33). */
+export const correctFloodEvent = async (eventId: string, correction: CorrectFloodEvent) =>
+  okBody(
+    await floodEventChangesClient[':eventId'].correction.$post(
+      { param: { eventId }, json: correction },
       saveInit(),
     ),
     floodError,

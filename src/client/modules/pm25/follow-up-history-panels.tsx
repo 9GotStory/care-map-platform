@@ -26,7 +26,7 @@ import {
   type FollowUpOptions,
 } from './follow-up-record-queries';
 import { Pm25Sheet } from './pm25-sheet';
-import { useFirstProblem } from './use-first-problem';
+import { useFirstProblem } from '@/components/shell/use-first-problem';
 import { savedText } from './pm25-labels';
 import { legendClass } from './pm25-style';
 
