@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { linkClass, primaryButtonClass } from '@/components/shell/form-controls';
 import { PageReadState } from '@/components/shell/page-read-state';
+import { pageTitleClass } from '@/components/shell/page-style';
 import { useDocumentTitle } from '@/lib/use-document-title';
 import { usePageRead } from '@/lib/use-page-read';
 import { lastSignInText, PERMISSION_SET_LABEL, STATUS_LABEL } from './labels';
@@ -17,7 +18,7 @@ export function AccountsPage() {
   return (
     <section className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl leading-snug font-bold tracking-[-0.01em]">บัญชีผู้ใช้</h1>
+        <h1 className={pageTitleClass}>บัญชีผู้ใช้</h1>
         <Link to="/accounts/new" className={`${primaryButtonClass} inline-flex items-center`}>
           เพิ่มบัญชี
         </Link>

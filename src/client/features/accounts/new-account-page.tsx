@@ -8,6 +8,7 @@ import {
   primaryButtonClass,
   textareaClass,
 } from '@/components/shell/form-controls';
+import { pageTitleClass } from '@/components/shell/page-style';
 import { SaveButton } from '@/components/shell/save-button';
 import { SaveFailure } from '@/components/shell/save-failure';
 import { useDocumentTitle } from '@/lib/use-document-title';
@@ -55,7 +56,7 @@ export function NewAccountPage() {
       <Link to="/accounts" className={`${linkClass} text-sm`}>
         ← บัญชีผู้ใช้
       </Link>
-      <h1 className="text-2xl leading-snug font-bold tracking-[-0.01em]">เพิ่มบัญชีผู้ใช้</h1>
+      <h1 className={pageTitleClass}>เพิ่มบัญชีผู้ใช้</h1>
       <p className="text-mute">
         <EnglishWords>
           ใช้รหัสอ้างอิงที่ผู้ใช้เห็นในหน้า “บัญชีนี้ยังใช้ Care Map ไม่ได้” อีเมลใช้ตรวจทานเท่านั้น ไม่ใช้ผูกบัญชี

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import { PageReadState } from '@/components/shell/page-read-state';
+import { pageTitleClass } from '@/components/shell/page-style';
 import { SaveButton } from '@/components/shell/save-button';
 import { SaveFailure } from '@/components/shell/save-failure';
 import { useDocumentTitle } from '@/lib/use-document-title';
@@ -63,7 +64,7 @@ function AccountView({ account }: { account: AccountDetail }) {
   const ownAccount = useIsOwnAccount(account.userId);
   return (
     <>
-      <h1 className="text-2xl leading-snug font-bold tracking-[-0.01em]">{account.displayName}</h1>
+      <h1 className={pageTitleClass}>{account.displayName}</h1>
       <dl className="grid gap-x-6 gap-y-3 rounded-xl border border-line bg-card p-4 sm:grid-cols-[auto_1fr] sm:p-6">
         <dt className="text-sm text-mute">สถานะ</dt>
         <dd className={`font-semibold ${account.status === 'suspended' ? 'text-crit-ink' : ''}`}>

@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { DataQualityTag, NotRecorded } from '@/components/shell/data-quality-tag';
 import { focusRing } from '@/components/shell/form-controls';
+import { pageTitleClass } from '@/components/shell/page-style';
 import { RereadPage } from '@/components/shell/reread-page';
 import { isRefused } from '@/lib/failure-code';
 import { thaiDateTimeOfInstant } from '@/lib/thai-date';
@@ -35,7 +36,7 @@ export function WatchPage() {
   const watch = useQuery(watchQueryOptions);
   return (
     <section className="space-y-4">
-      <h1 className="flex items-center gap-2.5 text-xl leading-snug font-bold tracking-[-0.01em] sm:text-2xl">
+      <h1 className={`flex items-center gap-2.5 ${pageTitleClass}`}>
         {/* The Module's cover colour as its swatch; its own shell waits for one (Cover Colour Rule). */}
         <span aria-hidden="true" className="h-[18px] w-[9px] shrink-0 bg-haze" />
         ฝุ่น PM2.5

@@ -72,7 +72,7 @@
   /* Where a list and its map fit side by side: the list's 888px, the map's 288px and the gaps. */
   --breakpoint-beside: 77.5rem;
 
-  /* DESIGN.md's type sizes; weight is set where each is used. */
+  /* DESIGN.md's type sizes; weight is set where each is used, but for Headline. */
   --text-caption: 12px;
   --text-label: 13px;
   --text-secondary: 14px;
@@ -87,6 +87,15 @@
   --text-figure-phone--line-height: 1.2;
   --text-wordmark: 20px;
   --text-wordmark-phone: 18px;
+  /* DESIGN.md's Headline, whole: a page's title, by `pageTitleClass` alone (24px, 20px on a phone). */
+  --text-headline: 24px;
+  --text-headline--line-height: 1.3;
+  --text-headline--font-weight: 700;
+  --text-headline--letter-spacing: -0.01em;
+  --text-headline-phone: 20px;
+  --text-headline-phone--line-height: 1.3;
+  --text-headline-phone--font-weight: 700;
+  --text-headline-phone--letter-spacing: -0.01em;
 
   /* DESIGN.md's one motion: the phone's update sheet rising into view. */
   --animate-sheet-rise: sheet-rise 0.32s cubic-bezier(0.16, 1, 0.3, 1);
