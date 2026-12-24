@@ -1,3 +1,5 @@
+import type { ErrorCode } from '@shared/schemas/error-code';
+
 /**
  * One structured Operational Log entry, held by Workers observability (ADR-0029).
  * It names codes and configuration only: never personal data, health data,
@@ -5,7 +7,7 @@
  */
 export interface OperationalLogEntry {
   level: 'error';
-  code: string;
+  code: ErrorCode;
   message: string;
   correlationId: string;
 }

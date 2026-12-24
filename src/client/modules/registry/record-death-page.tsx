@@ -10,7 +10,7 @@ import { PageReadState } from '@/components/shell/page-read-state';
 import { pageTitleClass, smallLinkClass } from '@/components/shell/page-style';
 import { SaveButton } from '@/components/shell/save-button';
 import { SaveFailure } from '@/components/shell/save-failure';
-import { failureCode } from '@/lib/failure-code';
+import { failureCode, hasCode, type FailureCode } from '@/lib/failure-code';
 import { thaiCalendarDateAt } from '@/lib/thai-date';
 import { useDocumentTitle } from '@/lib/use-document-title';
 import { usePageRead } from '@/lib/use-page-read';
@@ -40,7 +40,7 @@ import { savedState } from './saved-state';
 const fieldId = (field: DeathField) => `death-${field}`;
 
 /** What a confirmation is told when the death was confirmed already, perhaps by its own first try. */
-const SAVED_ALREADY: ReadonlySet<string> = new Set(['PERSON_NOT_FOUND', 'PERSON_DECEASED']);
+const SAVED_ALREADY: ReadonlySet<FailureCode> = new Set(['PERSON_NOT_FOUND', 'PERSON_DECEASED']);
 
 const SOURCES = DEATH_SOURCES.map((value) => ({ value, label: DEATH_SOURCE_LABEL[value] }));
 
@@ -138,7 +138,7 @@ function DeathForm({ handle, person }: { handle: string; person: PersonView }) {
   const failure = report.error ?? confirm.error;
   // Tried again, what only a saved death explains is no proof that nothing was saved.
   const perhapsSaved =
-    unanswered !== null && SAVED_ALREADY.has(failureCode(failure) ?? '') ? unanswered : failure;
+    unanswered !== null && hasCode(failure, SAVED_ALREADY) ? unanswered : failure;
 
   const checked = deathOf(draft, today);
   const problems = attempts > 0 && 'problems' in checked ? checked.problems : [];

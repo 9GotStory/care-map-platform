@@ -1,4 +1,5 @@
 import type { JSONValue } from 'hono/utils/types';
+import type { ErrorCode } from '@shared/schemas/error-code';
 import type { SignedInAccount } from '../accounts/account-repository';
 import type { AuditLog } from '../audit/audit-log';
 import type { AuthorizationContext, OrganizationScope } from '../authorization/authorization';
@@ -42,6 +43,6 @@ export interface AppEnv {
 }
 
 /** The uniform error envelope: anything more than the code and message goes in details. */
-export function errorBody(code: string, message: string, details?: JSONValue) {
+export function errorBody(code: ErrorCode, message: string, details?: JSONValue) {
   return { error: { code, message, ...(details === undefined ? {} : { details }) } };
 }

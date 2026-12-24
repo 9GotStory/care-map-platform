@@ -44,7 +44,7 @@ export const SYNTHETIC_RULE_SHORT = '(เกณฑ์สมมติ)';
 export const NOT_SERVED = {
   MODULE_NOT_ACTIVATED: 'โมดูลฝุ่น PM2.5 ยังไม่ได้เปิดใช้',
   MODULE_AWAITING_REAPPROVAL: 'โมดูลฝุ่น PM2.5 รออนุมัติคำประกาศฉบับใหม่ จึงยังใช้งานไม่ได้',
-};
+} satisfies Refusals;
 
 /** Refusals of a PM2.5 page that trying again cannot mend. */
 export const PAGE_REFUSAL: Refusals = {

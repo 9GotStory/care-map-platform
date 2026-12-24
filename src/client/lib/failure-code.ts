@@ -1,8 +1,23 @@
+import { isErrorCode, type ErrorCode } from '@shared/schemas/error-code';
+
+/**
+ * A request error's code: one the Worker declares, or `UNDECLARED_CODE` for any other, such as
+ * `REFUSED_BEFORE_CARE_MAP` from `okBody`, or a code of a Worker newer than this page.
+ */
+export type FailureCode = ErrorCode | 'UNDECLARED_CODE';
+
 /** The server's failure code, when a request error carries one (each feature's request error does). */
-export function failureCode(failure: unknown): string | undefined {
-  return failure instanceof Error && 'code' in failure && typeof failure.code === 'string'
-    ? failure.code
-    : undefined;
+export function failureCode(failure: unknown): FailureCode | undefined {
+  if (!(failure instanceof Error && 'code' in failure && typeof failure.code === 'string')) {
+    return undefined;
+  }
+  return isErrorCode(failure.code) ? failure.code : 'UNDECLARED_CODE';
+}
+
+/** Whether a request error carries one of these codes. */
+export function hasCode(failure: unknown, codes: ReadonlySet<FailureCode>): boolean {
+  const code = failureCode(failure);
+  return code !== undefined && codes.has(code);
 }
 
 /** What else the server's answer held, when a request error kept it, for whoever can read it. */
@@ -18,7 +33,7 @@ const AUDIT_UNAVAILABLE = 'ระบบบันทึกการตรวจ�
  * answer, or a 5xx without Care Map's envelope: it may have happened (PO, #26).
  */
 /** A feature's reason for each refusal code its server can give. */
-export type RefusalReasons = Partial<Record<string, string>>;
+export type RefusalReasons = Partial<Record<FailureCode, string>>;
 
 export type SaveOutcome = { saved: 'no'; reason: string } | { saved: 'unknown' };
 
@@ -32,8 +47,10 @@ export function saveOutcomeOf(failure: unknown, reasons: RefusalReasons): SaveOu
 }
 
 /** Failures of a read that trying again cannot mend, each with its own notice. */
-export type Refusals = Partial<Record<string, string>>;
+export type Refusals = Partial<Record<FailureCode, string>>;
 
 /** Whether a read was refused for good, so that nothing it once gave may stay on screen. */
-export const isRefused = (error: unknown, refusals: Refusals) =>
-  refusals[failureCode(error) ?? ''] !== undefined;
+export function isRefused(error: unknown, refusals: Refusals): boolean {
+  const code = failureCode(error);
+  return code !== undefined && refusals[code] !== undefined;
+}

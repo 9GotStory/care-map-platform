@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { failureCode } from '@/lib/failure-code';
+import { failureCode, type FailureCode } from '@/lib/failure-code';
 import type { PageRead } from '@/lib/use-page-read';
 import { secondaryButtonClass } from './form-controls';
 import { LOADING, LoadingPlaceholder } from './loading-placeholder';
@@ -109,7 +109,7 @@ export function PageReadState({
   /** What that leaves unseen, where it is not the whole page. */
   notShown?: string;
   /** Failures that trying again cannot mend, each with its own notice. */
-  refusals?: Partial<Record<string, ReactNode>>;
+  refusals?: Partial<Record<FailureCode, ReactNode>>;
 }) {
   if (read.status === 'loading') return <LoadingPlaceholder />;
   if (read.status === 'ready') return null;
