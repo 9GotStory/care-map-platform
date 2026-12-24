@@ -25,7 +25,10 @@ export type PermissionSet = (typeof PERMISSION_SETS)[number];
  */
 export const UNGRANTABLE_PERMISSION_SETS = ['delivery_reviewer', 'disposition_approver'] as const;
 
-/** Every permission set an account may hold. */
+/**
+ * Every permission set an account may hold. The database takes a grant of these alone: a new
+ * one also needs a migration that inserts it into `platform_permission_set` (#79).
+ */
 export const HELD_PERMISSION_SETS = [...PERMISSION_SETS, ...UNGRANTABLE_PERMISSION_SETS] as const;
 export type HeldPermissionSet = (typeof HELD_PERMISSION_SETS)[number];
 
