@@ -7,7 +7,7 @@ import { registryModule } from './modules/registry/manifest';
 import { seedAccount } from './test/accounts';
 import { createClosingTable, grantingModule } from './test/granting-module';
 import { activateModule } from './test/modules';
-import { registeringAnyway } from './test/registry';
+import { named, registeringAnyway } from './test/registry';
 
 /**
  * Bounded grants in the central authorization service (#115; Spec #1 story 25): what a grant
@@ -182,7 +182,7 @@ beforeAll(async () => {
     ['นางตัวอย่าง ของหน่วยเอง', OWN_VILLAGE, HOLDER],
   ] as const) {
     const registered = await registeringAnyway((body) => send(`${REGISTRY}/people`, unit, body), {
-      fullName,
+      ...named(fullName),
       sex: 'female',
       dateOfBirth: { precision: 'year', year: 1950 },
       dwelling: { houseNumber: '115/1', villageCode },

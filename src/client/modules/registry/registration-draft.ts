@@ -1,6 +1,7 @@
 import { dateOf, isBlank, NO_DATE, NOT_ENTERED, type DateDraft } from '@/lib/date-draft';
 import { ceYearOf } from '@/lib/thai-date';
 import type {
+  NameTitle,
   NoNationalIdReason,
   RecordedAgeSource,
   RegisterInEmergency,
@@ -13,6 +14,7 @@ import {
   EMPTY_DWELLING,
   type DwellingDraft,
 } from './dwelling-draft';
+import { NAME_PART_LABEL } from './people-labels';
 
 export type BirthPrecision = 'date' | 'year' | 'unknown';
 
@@ -27,7 +29,9 @@ export const responsibleUnitOf = (
 
 /** The registration form as typed, before it is a registration. */
 export interface Draft extends DwellingDraft {
-  fullName: string;
+  nameTitle: NameTitle | '';
+  givenName: string;
+  familyName: string;
   sex: Sex | '';
   birthPrecision: BirthPrecision | '';
   birthDate: DateDraft;
@@ -43,7 +47,9 @@ export interface Draft extends DwellingDraft {
 
 export const EMPTY_DRAFT: Draft = {
   ...EMPTY_DWELLING,
-  fullName: '',
+  nameTitle: '',
+  givenName: '',
+  familyName: '',
   sex: '',
   birthPrecision: '',
   birthDate: NO_DATE,
@@ -59,7 +65,7 @@ export const EMPTY_DRAFT: Draft = {
 
 /** The fields a problem can point to, with the one label the form and its error summary share. */
 export const FIELD_LABEL = {
-  fullName: 'ชื่อ-สกุล',
+  ...NAME_PART_LABEL,
   sex: 'เพศ',
   birthPrecision: 'ข้อมูลวันเกิด',
   birthDate: 'วันเกิด',
@@ -163,7 +169,9 @@ function checked<Reason extends object>(
     return 'date' in result ? result.date : problem(field, result.problem);
   };
 
-  const fullName = draft.fullName.trim() || problem('fullName', NOT_ENTERED);
+  // The one part asked for: a Name Title or family name not known is left out, and is no problem.
+  const givenName = draft.givenName.trim() || problem('givenName', NOT_ENTERED);
+  const familyName = draft.familyName.trim();
   const sex = draft.sex || problem('sex', NOT_CHOSEN);
   if (!draft.birthPrecision) problem('birthPrecision', NOT_CHOSEN);
   const birthDate =
@@ -193,12 +201,14 @@ function checked<Reason extends object>(
   const reason = reasonOf({ problem, dated });
   if (choosesUnit && !draft.responsibleUnit) problem('responsibleUnit', NOT_CHOSEN);
 
-  if (problems.length > 0 || !fullName || !sex || !noNumberReason || !dwelling || !reason) {
+  if (problems.length > 0 || !givenName || !sex || !noNumberReason || !dwelling || !reason) {
     return { problems };
   }
   return {
     registration: {
-      fullName,
+      ...(draft.nameTitle && { nameTitle: draft.nameTitle }),
+      givenName,
+      ...(familyName && { familyName }),
       sex,
       dateOfBirth:
         draft.birthPrecision === 'date' && birthDate

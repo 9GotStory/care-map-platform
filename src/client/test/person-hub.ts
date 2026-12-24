@@ -9,6 +9,7 @@ const recorded = (part: string) => ({ part, state: 'recorded' });
 const notRecorded = (part: string) => ({ part, state: 'not_recorded' });
 
 export const HUB = {
+  nameParts: null,
   sections: {
     identity: {
       parts: [

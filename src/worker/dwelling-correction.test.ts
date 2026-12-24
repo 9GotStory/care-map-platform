@@ -11,7 +11,7 @@ import { createScheduledHandler } from './scheduled';
 import { exampleModule } from './test/example-module';
 import { seedAccount } from './test/accounts';
 import { activateModule, recordedStatuses } from './test/modules';
-import { registeringAnyway } from './test/registry';
+import { named, registeringAnyway } from './test/registry';
 
 /**
  * Dwelling Correction (#17; #1 story 105), through the Worker HTTP API
@@ -72,7 +72,7 @@ function read(url: string, headers: Record<string, string>) {
 
 /** The minimum registration, at this Dwelling: a new one, or one chosen by its handle. */
 const registration = (fullName: string, dwelling: unknown) => ({
-  fullName,
+  ...named(fullName),
   sex: 'female',
   dateOfBirth: { precision: 'year', year: 1946 },
   dwelling,

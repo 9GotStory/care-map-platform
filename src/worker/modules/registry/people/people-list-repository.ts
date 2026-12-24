@@ -10,13 +10,15 @@ import {
   DEVICE_COLUMNS,
   inScope,
   LIVES_THERE_NOW,
+  NAME_PARTS,
   type Condition,
   type DeviceDependencyRow,
   type ListedPersonRow,
+  type NamePartsRow,
 } from './person-repository';
 
 /** A row of the people list, as it is shown. What it is filtered and counted by stays in the query. */
-export interface PeopleListRow extends ListedPersonRow, DeviceDependencyRow {
+export interface PeopleListRow extends ListedPersonRow, NamePartsRow, DeviceDependencyRow {
   totalScore: number | null;
   criteriaVersion: string | null;
   carriedOutOn: string | null;
@@ -24,12 +26,19 @@ export interface PeopleListRow extends ListedPersonRow, DeviceDependencyRow {
 }
 
 /**
+ * Where a name stands: by the key recorded with its parts (#110). A name recorded before it had
+ * parts stands by itself as it was written, since nothing splits it.
+ */
+const NAME_ORDER = 'COALESCE(i.name_sort_key, i.full_name)';
+
+/**
  * Everyone the list may show: the Active, not Deceased Persons in scope (Spec #1, Lists and
  * screens), the scope applied here so that no figure can reveal anyone outside it. One with no
  * Residence is listed too, with no village.
  */
 const listed = (reach: Condition) => `listed AS MATERIALIZED (
-  SELECT p.person_id AS personId, i.full_name AS fullName,
+  SELECT p.person_id AS personId, i.full_name AS fullName, ${NAME_PARTS},
+         ${NAME_ORDER} AS nameOrder,
          i.birth_date_precision AS birthDatePrecision, i.birth_date AS birthDate,
          ra.age_years AS recordedAgeYears, ra.as_of AS recordedAgeAsOf,
          c.primary_service_unit_id AS serviceUnitId, u.name AS serviceUnitName,
@@ -111,8 +120,7 @@ const LEVEL_PLACE = `CASE level ${Object.entries(LEVEL_PLACES)
 
 /** In what order each sort puts the rows; those it puts together go by name. */
 const ORDER_BY: Record<PeopleSort, (order: SortOrder) => string> = {
-  // By code point until the name is recorded in three parts (9GotStory/care-map#110).
-  name: (order) => `fullName ${order}`,
+  name: (order) => `nameOrder ${order}`,
   age: (order) => `${AGE} IS NULL, ${AGE} ${order}`,
   // A village's code begins with its subdistrict's.
   village: (order) => `villageCode IS NULL, villageCode ${order}`,
@@ -201,7 +209,7 @@ export async function listPeople(
     db
       .prepare(
         `${from} SELECT * FROM judged WHERE ${kept}
-          ORDER BY ${ORDER_BY[query.sort](query.order)}, fullName, personId LIMIT ? OFFSET ?`,
+          ORDER BY ${ORDER_BY[query.sort](query.order)}, nameOrder, personId LIMIT ? OFFSET ?`,
       )
       .bind(...binds, pageSize, (query.page - 1) * pageSize),
     db.prepare(`${from} SELECT ${figures.join(', ')} FROM judged`).bind(...binds),

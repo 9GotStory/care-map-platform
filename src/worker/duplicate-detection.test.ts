@@ -4,7 +4,7 @@ import { createApp, type AppDependencies } from './app';
 import { registryModule } from './modules/registry/manifest';
 import { seedAccount } from './test/accounts';
 import { activateModule } from './test/modules';
-import { recordStatus } from './test/registry';
+import { named, recordStatus } from './test/registry';
 
 /**
  * Search-first registration and Duplicate Detection (#14), through the Worker HTTP API
@@ -67,7 +67,7 @@ const minimum = (
   fullName: string,
   { year = 1948 as number | null, village = VILLAGE, ...more }: Record<string, unknown> = {},
 ) => ({
-  fullName,
+  ...named(fullName),
   sex: 'female',
   dateOfBirth: year === null ? { precision: 'unknown' } : { precision: 'year', year },
   dwelling: { houseNumber: '12/1', villageCode: village },

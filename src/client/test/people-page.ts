@@ -4,6 +4,7 @@
 export const COMPLETE = {
   handle: 'h-complete',
   fullName: 'นางบัวเรียน สมมุติ',
+  nameParts: null,
   age: { years: 82, basis: 'date' },
   responsibleUnit: { kind: 'unit', serviceUnitId: 'SU-SYN-01', name: 'รพ.สต.ทดสอบหนึ่ง' },
   village: { code: '99010101', villageNumber: 1, name: 'บ้านทดสอบเหนือ' },

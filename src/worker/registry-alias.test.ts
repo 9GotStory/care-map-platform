@@ -7,7 +7,7 @@ import { registryModule } from './modules/registry/manifest';
 import { seedAccount } from './test/accounts';
 import { exampleModule } from './test/example-module';
 import { activateModule } from './test/modules';
-import { mergeAway, recordedIdOf, recordStatus, registeringAnyway } from './test/registry';
+import { mergeAway, named, recordedIdOf, recordStatus, registeringAnyway } from './test/registry';
 
 /**
  * The registry's alias model (#113): a merged-away Person ID or Dwelling ID leads to the one
@@ -67,7 +67,7 @@ async function register(
   location?: unknown,
 ) {
   const response = await registeringAnyway((body) => post(`${REGISTRY}/people`, headers, body), {
-    fullName,
+    ...named(fullName),
     sex: 'female',
     dateOfBirth: { precision: 'year', year: 1950 },
     dwelling: { houseNumber: '113/1', villageCode, ...(location ? { location } : {}) },

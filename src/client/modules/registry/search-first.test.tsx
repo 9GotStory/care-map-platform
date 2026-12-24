@@ -184,6 +184,13 @@ async function lookFor(user: UserEvent) {
   await user.click(screen.getByRole('button', { name: 'ค้นหา' }));
 }
 
+/** The Name Title as it is written, the given name and the family name, as the form holds them. */
+const nameInForm = () => [
+  within(screen.getByLabelText('คำนำหน้า')).getByRole('option', { selected: true }).textContent,
+  screen.getByLabelText<HTMLInputElement>('ชื่อ').value,
+  screen.getByLabelText<HTMLInputElement>('นามสกุล').value,
+];
+
 /** Looks for another name only. */
 async function lookForNameOnly(user: UserEvent, name: string) {
   const step = within(await searchStep());
@@ -272,11 +279,29 @@ describe('registering begins with a search (#1 story 71)', () => {
 
     expect(screen.getByRole('button', { name: 'บันทึกการลงทะเบียน' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'ค้นหา' })).not.toBeInTheDocument();
-    expect(screen.getByLabelText('ชื่อ-สกุล')).toHaveValue('นางบัวเรียม สมมุติ');
+    expect(nameInForm()).toEqual(['นาง', 'บัวเรียม', 'สมมุติ']);
     expect(screen.getByRole('radio', { name: 'ปีเกิดเท่านั้น' })).toBeChecked();
     expect(screen.getByLabelText('ปีเกิด (พ.ศ.)')).toHaveValue('2491');
     expect(screen.getByLabelText('หมู่บ้าน')).toHaveValue('99010101');
     expect(screen.getByRole('heading', { name: 'ข้อมูลของคนใหม่' })).toHaveFocus();
+  });
+
+  it.each([
+    ['บัวเรียม', ['ไม่ระบุ', 'บัวเรียม', '']],
+    ['นาง สมศรี ทดสอบ', ['นาง', 'สมศรี', 'ทดสอบ']],
+    ['นางสาวสมศรี ณ ทดสอบ', ['นางสาว', 'สมศรี', 'ณ ทดสอบ']],
+    ['ด.ช.สมชาย ทดสอบ', ['เด็กชาย', 'สมชาย', 'ทดสอบ']],
+    // Nothing follows the title, so it may be the name.
+    ['นาง', ['ไม่ระบุ', 'นาง', '']],
+  ])('puts “%s”, looked for, into the parts of the name to check (#110)', async (typed, parts) => {
+    serve(UNIT_STAFF);
+    const user = userEvent.setup();
+    renderAt('/people/new');
+    await lookForNameOnly(user, typed);
+
+    await user.click(await screen.findByRole('button', { name: 'ลงทะเบียนคนใหม่' }));
+
+    expect(nameInForm()).toEqual(parts);
   });
 
   it('goes back to the answer, with the form kept as it was typed', async () => {
@@ -287,8 +312,8 @@ describe('registering begins with a search (#1 story 71)', () => {
     const proceed = { name: 'ไม่ใช่คนเหล่านี้ ลงทะเบียนคนใหม่' };
     await user.click(await screen.findByRole('button', proceed));
     await user.type(screen.getByLabelText('บ้านเลขที่'), '99/1');
-    await user.clear(screen.getByLabelText('ชื่อ-สกุล'));
-    await user.type(screen.getByLabelText('ชื่อ-สกุล'), 'นางแก้เอง สมมุติ');
+    await user.clear(screen.getByLabelText('ชื่อ'));
+    await user.type(screen.getByLabelText('ชื่อ'), 'แก้เอง');
 
     await user.click(screen.getByRole('button', { name: '‹ กลับไปค้นหา' }));
 
@@ -296,7 +321,7 @@ describe('registering begins with a search (#1 story 71)', () => {
     await waitFor(() => expect(heading).toHaveFocus());
     await user.click(screen.getByRole('button', proceed));
     // What was typed over the search's answer stays.
-    expect(screen.getByLabelText('ชื่อ-สกุล')).toHaveValue('นางแก้เอง สมมุติ');
+    expect(nameInForm()).toEqual(['นาง', 'แก้เอง', 'สมมุติ']);
     expect(screen.getByLabelText('บ้านเลขที่')).toHaveValue('99/1');
   });
 
@@ -311,7 +336,7 @@ describe('registering begins with a search (#1 story 71)', () => {
     await lookForNameOnly(user, 'นางอื่น สมมุติ');
     await user.click(await screen.findByRole('button', { name: 'ลงทะเบียนคนใหม่' }));
 
-    expect(screen.getByLabelText('ชื่อ-สกุล')).toHaveValue('นางอื่น สมมุติ');
+    expect(nameInForm()).toEqual(['นาง', 'อื่น', 'สมมุติ']);
     expect(screen.getByLabelText('ปีเกิด (พ.ศ.)')).toHaveValue('2491');
     expect(screen.getByLabelText('หมู่บ้าน')).toHaveValue('99010101');
   });
@@ -416,7 +441,7 @@ describe('registering begins with a search (#1 story 71)', () => {
 
     await user.click(await screen.findByRole('button', { name: 'ลงทะเบียนคนใหม่' }));
 
-    expect(screen.getByLabelText('ชื่อ-สกุล')).toHaveValue('นางบัวเรียม สมมุติ');
+    expect(nameInForm()).toEqual(['นาง', 'บัวเรียม', 'สมมุติ']);
   });
 
   it('asks for the village of a subdistrict, rather than search past it unsaid', async () => {
@@ -636,7 +661,7 @@ describe('a registration that meets a possible duplicate (#1 stories 72, 73)', (
     ).toHaveAttribute('target', '_blank');
     expect(warning).toHaveTextContent('อาจมีคนนี้อยู่ที่ รพ.สต.ทดสอบบี (ไม่แสดงข้อมูล)');
     expect(warning).toHaveTextContent('อาจมีคนนี้ที่ยังไม่มีหน่วยรับผิดชอบ (ไม่แสดงข้อมูล)');
-    expect(screen.getByLabelText('ชื่อ-สกุล')).toHaveValue('นางบัวเรียม สมมุติ');
+    expect(nameInForm()).toEqual(['นาง', 'บัวเรียม', 'สมมุติ']);
     expect(screen.getByLabelText('คะแนน ADL รวม')).toHaveValue('3');
   });
 
@@ -720,12 +745,12 @@ describe('a registration that meets a possible duplicate (#1 stories 72, 73)', (
     await user.type(screen.getByLabelText('บ้านเลขที่'), '2');
     expect(screen.getByRole('button', { name: ANYWAY })).toBeVisible();
 
-    await user.type(screen.getByLabelText('ชื่อ-สกุล'), 'ก');
+    await user.type(screen.getByLabelText('ชื่อ'), 'ก');
 
     expect(screen.queryByRole('button', { name: ANYWAY })).not.toBeInTheDocument();
     expect(screen.queryByText('ยังไม่ได้บันทึก')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: SAVE })).toBeVisible();
-    expect(screen.getByLabelText('ชื่อ-สกุล')).toHaveFocus();
+    expect(screen.getByLabelText('ชื่อ')).toHaveFocus();
   });
 
   it('says why registering anyway failed, in place of the warning', async () => {
@@ -765,7 +790,7 @@ describe('a registration that meets a possible duplicate (#1 stories 72, 73)', (
   it('does not warn of one name over another typed while it was being saved', async () => {
     const user = userEvent.setup();
     const answer = await savePending(user);
-    await user.type(screen.getByLabelText('ชื่อ-สกุล'), 'ก');
+    await user.type(screen.getByLabelText('ชื่อ'), 'ก');
 
     answer(possibleDuplicate({ seen: 'seen-1', people: [found()], elsewhere: [] }));
 

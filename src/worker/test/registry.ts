@@ -167,6 +167,15 @@ export async function recordSupportingCareUnit(
 }
 
 /**
+ * This name in the parts a registration takes, for a test about something else: its first word
+ * is the given name, as it is written, so the Person is shown by the very same name.
+ */
+export function named(fullName: string): { givenName: string; familyName?: string } {
+  const [givenName = '', ...family] = fullName.split(' ');
+  return { givenName, ...(family.length > 0 && { familyName: family.join(' ') }) };
+}
+
+/**
  * Registers a Person, and registers them anyway when they are stopped as a possible
  * duplicate (#14): synthetic names are alike, and most tests are about something else.
  */

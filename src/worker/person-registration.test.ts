@@ -13,7 +13,12 @@ import { createScheduledHandler } from './scheduled';
 import { exampleModule } from './test/example-module';
 import { moveToServiceUnit, seedAccount } from './test/accounts';
 import { activateModule, recordedStatuses } from './test/modules';
-import { registeringAnyway } from './test/registry';
+import {
+  insertPersonWithoutResidence,
+  named,
+  recordResponsibleUnit,
+  registeringAnyway,
+} from './test/registry';
 
 /**
  * Registering a Person and finding them again (#12), through the Worker HTTP API
@@ -81,7 +86,7 @@ function read(url: string, headers: Record<string, string>, dependencies = at(NO
 
 /** The minimum a Service Unit Staff member records (#1 story 75). */
 const minimum = (fullName: string) => ({
-  fullName,
+  ...named(fullName),
   sex: 'female',
   dateOfBirth: { precision: 'year', year: 1948 },
   dwelling: { houseNumber: '12/1', villageCode: VILLAGE },
@@ -199,6 +204,71 @@ describe('registering a Person (#1 stories 75, 86, 89, 92)', () => {
       responsibleUnit: { kind: 'unit', serviceUnitId: UNIT_A_ID, name: 'รพ.สต.ทดสอบเอ' },
       registrationStatus: 'active',
       vitalStatus: 'alive',
+    });
+  });
+});
+
+describe('a Person Name in three parts (GLOSSARY: Person Name, Name Title; #110)', () => {
+  // An undefined part is not sent at all.
+  const withName = (name: object) => ({ ...minimum(''), givenName: undefined, ...name });
+
+  it('records the Name Title, the given name and the family name apart', async () => {
+    const handle = await register(
+      UNIT_A,
+      withName({ nameTitle: 'nang', givenName: 'สมศรี', familyName: 'ทดสอบ' }),
+    );
+
+    expect(await personPage(handle, UNIT_A)).toMatchObject({
+      fullName: 'นาง สมศรี ทดสอบ',
+      nameParts: { nameTitle: 'nang', givenName: 'สมศรี', familyName: 'ทดสอบ' },
+    });
+  });
+
+  // Characterization, for the rest: the schema that takes the three parts decides these too.
+  it('takes a given name alone, and leaves the parts not known empty', async () => {
+    const handle = await register(UNIT_A, withName({ givenName: 'สมชาย' }));
+
+    expect(await personPage(handle, UNIT_A)).toMatchObject({
+      fullName: 'สมชาย',
+      nameParts: { nameTitle: null, givenName: 'สมชาย', familyName: null },
+    });
+  });
+
+  it('keeps one space between words and none around them', async () => {
+    const handle = await register(
+      UNIT_A,
+      withName({ nameTitle: 'nai', givenName: '  บุญ   มา ', familyName: ' ณ  ทดสอบ ' }),
+    );
+
+    expect(await personPage(handle, UNIT_A)).toMatchObject({
+      fullName: 'นาย บุญ มา ณ ทดสอบ',
+      nameParts: { nameTitle: 'nai', givenName: 'บุญ มา', familyName: 'ณ ทดสอบ' },
+    });
+  });
+
+  it.each([
+    ['a Name Title that is not on the list', { nameTitle: 'doctor', givenName: 'ไม่บันทึก' }],
+    ['a blank given name', { nameTitle: 'nang', givenName: '   ', familyName: 'ไม่บันทึก' }],
+    ['no given name', { familyName: 'ไม่บันทึก' }],
+    ['a name in one piece', { fullName: 'นางสมศรี ไม่บันทึก' }],
+  ])('refuses %s, and saves nothing', async (_, name) => {
+    const response = await send('POST', `${REGISTRY}/people`, UNIT_A, withName(name));
+
+    expect(response.status).toBe(400);
+    expect(await errorCode(response)).toBe('VALIDATION_ERROR');
+    expect((await myPeople(UNIT_A)).filter(({ fullName }) => /ไม่บันทึก/.test(fullName))).toEqual([]);
+  });
+
+  it('shows a name recorded before it had parts as it was written', async () => {
+    await insertPersonWithoutResidence(env.DB, 'whole-name', 'นางสมมติ ก่อนแยกส่วน');
+    await recordResponsibleUnit(env.DB, 'whole-name', UNIT_A_ID);
+    const listed = (await myPeople(UNIT_A)).find(
+      ({ fullName }) => fullName === 'นางสมมติ ก่อนแยกส่วน',
+    );
+
+    expect(await personPage(String(listed?.handle), UNIT_A)).toMatchObject({
+      fullName: 'นางสมมติ ก่อนแยกส่วน',
+      nameParts: null,
     });
   });
 });
@@ -917,7 +987,7 @@ describe('registration and reads fail closed', () => {
   // Characterization: checkedBody refuses and records a malformed body.
   it('refuses a registration that is not the minimum, saying nothing about who', async () => {
     const withoutName: Partial<ReturnType<typeof minimum>> = minimum('');
-    delete withoutName.fullName;
+    delete withoutName.givenName;
     const response = await send('POST', `${REGISTRY}/people`, UNIT_A, withoutName);
 
     expect(response.status).toBe(400);

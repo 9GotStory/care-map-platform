@@ -9,7 +9,7 @@ import { registryModule } from './modules/registry/manifest';
 import { createScheduledHandler } from './scheduled';
 import { seedAccount } from './test/accounts';
 import { clearPm25, closeEpisodes } from './test/pm25';
-import { registeringAnyway, startDisposition } from './test/registry';
+import { named, registeringAnyway, startDisposition } from './test/registry';
 import { withStatuses } from './test/modules';
 
 /**
@@ -183,7 +183,7 @@ async function monitored(
   houses += 1;
   const { get, send } = careMap();
   const registered = await registeringAnyway((body) => send(`${REGISTRY}/people`, headers, body), {
-    fullName,
+    ...named(fullName),
     sex: 'female',
     dateOfBirth: { precision: 'date', date: '1944-12-01' },
     dwelling: { houseNumber: String(houses), villageCode },

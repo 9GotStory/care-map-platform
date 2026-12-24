@@ -10,7 +10,13 @@ import { seedAccount } from './test/accounts';
 import { createNoteTable, disposingModule } from './test/disposing-module';
 import { activateModule, declaringVersion, reviewsCitedFor } from './test/modules';
 import { overtakenBy } from './test/overtaken';
-import { mentionEverywhere, mergeAway, recordedIdOf, registeringAnyway } from './test/registry';
+import {
+  mentionEverywhere,
+  mergeAway,
+  named,
+  recordedIdOf,
+  registeringAnyway,
+} from './test/registry';
 import { endHold, placeHold } from './test/retention-holds';
 
 /**
@@ -103,7 +109,7 @@ async function register(fullName: string, more: Record<string, unknown> = {}) {
   const response = await registeringAnyway(
     (body) => post(`${REGISTRY}/people`, UNIT, body, dependencies(REGISTERED_AT)),
     {
-      fullName,
+      ...named(fullName),
       sex: 'female',
       dateOfBirth: { precision: 'year', year: 1946 },
       dwelling: { houseNumber: '25', villageCode: VILLAGE },

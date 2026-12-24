@@ -11,7 +11,7 @@ import { createScheduledHandler } from './scheduled';
 import { exampleModule } from './test/example-module';
 import { seedAccount } from './test/accounts';
 import { activateModule, recordedStatuses } from './test/modules';
-import { insertPersonWithoutResidence, recordStatus } from './test/registry';
+import { insertPersonWithoutResidence, named, recordStatus } from './test/registry';
 
 /**
  * The งานของ สสอ. queues and the Unassigned queue (#53; Spec #4 stories 1–4, 10, 17,
@@ -84,7 +84,7 @@ function read(
 
 /** The minimum registration by District Health Office Staff, Unassigned unless a unit is named. */
 const registration = (fullName: string, villageCode: string, serviceUnitId?: string) => ({
-  fullName,
+  ...named(fullName),
   sex: 'female',
   dateOfBirth: { precision: 'year', year: 1946 },
   dwelling: { houseNumber: '1', villageCode },

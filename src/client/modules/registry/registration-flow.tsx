@@ -22,10 +22,14 @@ import { usePageRead } from '@/lib/use-page-read';
 import { sessionQueryOptions } from '@/features/session/queries';
 import type { RefusalReasons } from '@/lib/failure-code';
 import { CURRENT_ADL_CRITERIA, type DependencyLevel } from '@shared/modules/adl-criteria';
+import { NAME_TITLE_TEXT } from '@shared/modules/person-name';
 import {
+  NAME_PART_MAX_LENGTH,
+  NAME_TITLES,
   NO_NATIONAL_ID_REASONS,
   RECORDED_AGE_SOURCES,
   SEXES,
+  type NameTitle,
   type NoNationalIdReason,
   type PossibleDuplicates,
   type RecordedAgeSource,
@@ -68,7 +72,9 @@ const FORM_STEP = 'form';
 
 /** What Duplicate Detection compares: a change to any of them asks the question anew. */
 const COMPARED = [
-  'fullName',
+  'nameTitle',
+  'givenName',
+  'familyName',
   'birthPrecision',
   'birthDate',
   'birthYear',
@@ -294,21 +300,51 @@ export function RegistrationFlow<Registration extends RegisterInEmergency>({
             </p>
           </div>
           <Part title="ตัวตน">
-            <Field
-              id={fieldId('fullName')}
-              label={FIELD_LABEL.fullName}
-              error={errorOf('fullName')}
-            >
-              {(control) => (
-                <input
-                  {...control}
-                  className={`${controlClass} ${invalidControl}`}
-                  autoComplete="off"
-                  value={draft.fullName}
-                  onChange={(event) => set('fullName', event.target.value)}
-                />
-              )}
-            </Field>
+            <p className="text-sm text-pretty text-mute">
+              ต้องมีชื่อ ส่วนคำนำหน้าและนามสกุล ถ้าไม่มีหรือไม่ทราบให้เว้นไว้
+            </p>
+            <div className="grid max-w-2xl items-start gap-3 sm:grid-cols-[8rem_minmax(0,1fr)_minmax(0,1fr)]">
+              <Field
+                id={fieldId('nameTitle')}
+                label={FIELD_LABEL.nameTitle}
+                error={errorOf('nameTitle')}
+              >
+                {(control) => (
+                  <select
+                    {...control}
+                    className={`${controlClass} ${invalidControl}`}
+                    value={draft.nameTitle}
+                    onChange={(event) => set('nameTitle', event.target.value as NameTitle | '')}
+                  >
+                    <option value="">ไม่ระบุ</option>
+                    {NAME_TITLES.map((title) => (
+                      <option key={title} value={title}>
+                        {NAME_TITLE_TEXT[title]}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </Field>
+              {(['givenName', 'familyName'] as const).map((part) => (
+                <Field
+                  key={part}
+                  id={fieldId(part)}
+                  label={FIELD_LABEL[part]}
+                  error={errorOf(part)}
+                >
+                  {(control) => (
+                    <input
+                      {...control}
+                      className={`${controlClass} ${invalidControl}`}
+                      autoComplete="off"
+                      maxLength={NAME_PART_MAX_LENGTH}
+                      value={draft[part]}
+                      onChange={(event) => set(part, event.target.value)}
+                    />
+                  )}
+                </Field>
+              ))}
+            </div>
             <Choice
               id={fieldId('sex')}
               legend={FIELD_LABEL.sex}

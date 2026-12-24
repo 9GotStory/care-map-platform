@@ -6,7 +6,7 @@ import { registryModule } from './modules/registry/manifest';
 import { moveToServiceUnit, seedAccount } from './test/accounts';
 import { exampleModule } from './test/example-module';
 import { activateModule } from './test/modules';
-import { recordStatus, recordSupportingCareUnit, registeringAnyway } from './test/registry';
+import { named, recordStatus, recordSupportingCareUnit, registeringAnyway } from './test/registry';
 
 /**
  * The person page as hub (#20; #1 stories 93, 95, 96), through the Worker HTTP API
@@ -75,7 +75,7 @@ const read = (url: string, headers: Record<string, string>, now = NOW) =>
 /** The minimum registration (ADL 5/20, Home-bound), with what a test changes. */
 async function register(fullName: string, change: object = {}, headers = UNIT_A) {
   const response = await registeringAnyway((body) => send(`${REGISTRY}/people`, headers, body), {
-    fullName,
+    ...named(fullName),
     sex: 'female',
     dateOfBirth: { precision: 'year', year: 1940 },
     dwelling: { houseNumber: '20', villageCode: VILLAGE },

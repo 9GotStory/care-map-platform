@@ -17,6 +17,7 @@ import {
   type PersonBatch,
   type RegistryContract,
 } from '../modules/registry/public-contract';
+import { named } from './registry';
 
 /** Its own actions, in its own namespace: registry access grants none of them (#1 story 17). */
 const EXAMPLE_PERMISSIONS: ModulePermissions = {
@@ -44,7 +45,7 @@ const lookup = requirePermission(EXAMPLE_PERMISSIONS, 'person.lookup', LOOKUP_AC
 const NO_REASON = { personId: '', eventReference: 'EVENT-SYN', reason: 'ข้อมูลสมมติ' };
 const SOMEONE_FOUND: EmergencyRegistration = {
   person: {
-    fullName: 'นางสมมติ ไม่ควรถูกบันทึก',
+    ...named('นางสมมติ ไม่ควรถูกบันทึก'),
     sex: 'unknown',
     dateOfBirth: { precision: 'unknown' },
     dwelling: { dwellingId: null },

@@ -1,7 +1,9 @@
+import { titleTyped, typedOneWay } from '@shared/modules/person-name';
+
 /**
  * How alike two Thai names are (Product Owner, 2026-12-16; fixed by the tests over
- * synthetic names). Names are one field until Name Title, given name and family name are
- * recorded apart (9GotStory/care-map#110), so the parts are read from it here.
+ * synthetic names). A name recorded before it had parts (#110) is one piece, and so is one typed
+ * into a search, so the parts of every name are read from the whole of it here.
  */
 
 /** A name's parts, folded for comparing. The family name is empty when none is recorded. */
@@ -12,23 +14,11 @@ interface NameParts {
   words: string[];
 }
 
-/**
- * The general Name Titles (GLOSSARY), the longest first, and their short forms: either dot
- * may be left out (นส. น.ส), as long as something ends them.
- */
-const NAME_TITLE = /^(?:นางสาว|เด็กชาย|เด็กหญิง|นาย|นาง|(?:น\.?\s?ส|ด\.?\s?[ชญ])(?:\.|\s))\s*/;
-
-/** The four tone marks, which no name is told apart by here, and what is typed unseen. */
-const MARKS = /[\u0e48-\u0e4b\u200b-\u200d\ufeff]/g;
+/** The four tone marks, which no name is told apart by here. */
+const TONE_MARKS = /[\u0e48-\u0e4b]/g;
 
 /** A word as it is compared: without tone marks, and each vowel typed the one way. */
-const fold = (word: string) =>
-  word
-    .normalize('NFC')
-    .replace(MARKS, '')
-    .replaceAll('\u0e4d\u0e32', '\u0e33')
-    .replaceAll('\u0e40\u0e40', '\u0e41')
-    .toLowerCase();
+const fold = (word: string) => typedOneWay(word).replace(TONE_MARKS, '').toLowerCase();
 
 function partsOf(name: string): NameParts {
   const words = name.split(/\s+/).map(fold);
@@ -42,8 +32,7 @@ function partsOf(name: string): NameParts {
  */
 function readingsOf(fullName: string): { untitled: NameParts; written: NameParts } {
   const written = fullName.trim();
-  const untitled = written.replace(NAME_TITLE, '');
-  return { untitled: partsOf(untitled || written), written: partsOf(written) };
+  return { untitled: partsOf(titleTyped(written).untitled), written: partsOf(written) };
 }
 
 /** How many letters must change to turn one word into the other (Levenshtein). */

@@ -9,6 +9,7 @@ import { recordEnrollment } from './test/flood';
 import { overtakenBy } from './test/overtaken';
 import {
   mergeAway,
+  named,
   recordedIdOf,
   recordMembership,
   recordResponsibleUnit,
@@ -139,7 +140,7 @@ async function register(
 ): Promise<string> {
   houses += 1;
   const response = await registeringAnyway((body) => send(`${REGISTRY}/people`, headers, body), {
-    fullName,
+    ...named(fullName),
     sex: 'female',
     dateOfBirth: { precision: 'date', date: '1944-12-01' },
     dwelling: { houseNumber: String(houses), villageCode },
@@ -233,7 +234,7 @@ const ENROL = 'emergency-enrollment.record';
 
 /** The minimum a Person found during an event is registered with: no ADL Assessment, no number. */
 const found = (fullName: string, more: object = {}) => ({
-  fullName,
+  ...named(fullName),
   sex: 'female',
   dateOfBirth: { precision: 'unknown' },
   dwelling: { houseNumber: '34', villageCode: VILLAGE },

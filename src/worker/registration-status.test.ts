@@ -9,7 +9,7 @@ import { seedAccount } from './test/accounts';
 import { createEnrollmentTable, enrollingModule } from './test/enrolling-module';
 import { activateModule } from './test/modules';
 import { overtakenBy } from './test/overtaken';
-import { recordSupportingCareUnit } from './test/registry';
+import { named, recordSupportingCareUnit } from './test/registry';
 
 /**
  * Moved Out, Inactive, Return to Active and Registered in Error (#22; Spec #1 stories 22 and
@@ -103,7 +103,7 @@ const person = (handle: string, path = '') => `${REGISTRY}/people/${handle}${pat
 /** Registers a Person of unit A, Bed-bound by a score of 3, and answers the registrar's handle. */
 async function register(fullName: string, more: Record<string, unknown> = {}, headers = UNIT_A) {
   const registration = {
-    fullName,
+    ...named(fullName),
     sex: 'female',
     dateOfBirth: { precision: 'year', year: 1946 },
     dwelling: { houseNumber: '22', villageCode: VILLAGE },

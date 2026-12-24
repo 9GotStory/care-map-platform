@@ -16,6 +16,10 @@ import { REASON_MAX_LENGTH } from './work-queues';
 export const SEXES = ['male', 'female', 'unknown'] as const;
 export type Sex = (typeof SEXES)[number];
 
+/** The general Name Titles (GLOSSARY): no rank. It says nothing about sex, nor sex about it. */
+export const NAME_TITLES = ['nai', 'nang', 'nangsao', 'dekchai', 'dekying'] as const;
+export type NameTitle = (typeof NAME_TITLES)[number];
+
 /** Why the Thai national ID has no number yet. The number itself arrives with #13. */
 export const NO_NATIONAL_ID_REASONS = [
   'no_card',
@@ -180,6 +184,15 @@ export const responsibleUnitSchema = z.discriminatedUnion('kind', [
 ]);
 export type ResponsibleUnit = z.infer<typeof responsibleUnitSchema>;
 
+/** The longest a given or a family name may be. */
+export const NAME_PART_MAX_LENGTH = 100;
+
+/** A given or a family name, with no space around it and one between its words. */
+const namePartSchema = z
+  .string()
+  .transform((part) => part.trim().replace(/\s+/g, ' '))
+  .pipe(z.string().min(1).max(NAME_PART_MAX_LENGTH));
+
 /**
  * The minimum a Person is registered with (#1 story 75, brief decision 4). Service
  * Unit Staff leave the unit out: theirs is the Primary Responsible Unit. District
@@ -187,7 +200,10 @@ export type ResponsibleUnit = z.infer<typeof responsibleUnitSchema>;
  */
 export const registerPersonSchema = z
   .object({
-    fullName: z.string().trim().min(1).max(200),
+    /** Only the given name is asked for: a part left out is not known, and never invented. */
+    nameTitle: z.enum(NAME_TITLES).optional(),
+    givenName: namePartSchema,
+    familyName: namePartSchema.optional(),
     sex: z.enum(SEXES),
     dateOfBirth: dateOfBirthSchema,
     recordedAge: recordedAgeSchema.optional(),

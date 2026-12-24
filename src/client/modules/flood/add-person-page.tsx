@@ -1,4 +1,5 @@
 import { addPersonPath, floodEventPath } from '@shared/modules/flood';
+import { fullNameOf } from '@shared/modules/person-name';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router';
 import { floodCover } from '@/components/shell/form-controls';
@@ -85,7 +86,7 @@ function AddPerson({
       register={(registration) =>
         adding(registerAndEnrol(eventId, registration), ({ handle }) => ({
           handle,
-          fullName: registration.fullName,
+          fullName: fullNameOf(registration),
         }))
       }
       onRegistered={toList}

@@ -3,6 +3,7 @@ import {
   type DateOfBirth,
   type DwellingLocation,
   type LocationState,
+  type NameTitle,
   type NewDwelling,
   type NoNationalIdReason,
   type RecordedAgeSource,
@@ -11,6 +12,7 @@ import {
   type Sex,
   type VitalStatus,
 } from '@shared/schemas/person';
+import { fullNameOf, nameSortKey, type PersonName } from '@shared/modules/person-name';
 import type { VulnerabilityGroup } from '@shared/modules/adl-criteria';
 import { standingIdOf, stands } from '../aliases/alias-repository';
 import type { ScoredAssessment } from './adl';
@@ -180,7 +182,21 @@ export const ADDRESS_COLUMNS = `a.house_number AS houseNumber, a.village_code AS
   vi.subdistrict_code AS subdistrictCode, sv.name AS subdistrictName,
   a.location_state AS locationState, a.accuracy_m AS accuracyMeters`;
 
-export interface PersonRow {
+/** The parts of a Person Name (#110); none of them for one recorded before it had parts. */
+export interface NamePartsRow {
+  nameTitle: NameTitle | null;
+  givenName: string | null;
+  familyName: string | null;
+}
+
+export const NAME_PARTS =
+  'i.name_title AS nameTitle, i.given_name AS givenName, i.family_name AS familyName';
+
+/** The parts as they were recorded, or null for a name recorded whole, which nothing splits. */
+export const namePartsFrom = ({ nameTitle, givenName, familyName }: NamePartsRow) =>
+  givenName === null ? null : { nameTitle, givenName, familyName };
+
+export interface PersonRow extends NamePartsRow {
   personId: string;
   fullName: string;
   sex: Sex;
@@ -202,7 +218,7 @@ export interface PersonRow {
 }
 
 const PERSON_COLUMNS = `
-  p.person_id AS personId, i.full_name AS fullName, i.sex,
+  p.person_id AS personId, i.full_name AS fullName, ${NAME_PARTS}, i.sex,
   i.birth_date_precision AS birthDatePrecision, i.birth_date AS birthDate,
   ra.age_years AS recordedAgeYears, ra.as_of AS recordedAgeAsOf, ra.age_source AS recordedAgeSource,
   c.primary_service_unit_id AS serviceUnitId, u.name AS serviceUnitName,
@@ -386,7 +402,7 @@ export interface Registration {
   personId: string;
   /** The Dwelling the Person lives at: one that exists, or one created in the same batch first. */
   dwellingId: string;
-  person: Pick<RegisterPerson, 'fullName' | 'sex' | 'dateOfBirth' | 'recordedAge' | 'nationalId'>;
+  person: PersonName & Pick<RegisterPerson, 'sex' | 'dateOfBirth' | 'recordedAge' | 'nationalId'>;
   /** Their first ADL Assessment, or null when they were registered without one (#114). */
   assessment: (ScoredAssessment & { assessmentId: string }) | null;
   /** The group that assessment places them in, or null for none. */
@@ -500,13 +516,18 @@ export function registrationStatements(
       .bind(personId, at, by),
     db
       .prepare(
-        `INSERT INTO registry_person_identity_version (person_id, version, full_name, sex,
+        `INSERT INTO registry_person_identity_version (person_id, version, full_name,
+           name_title, given_name, family_name, name_sort_key, sex,
            birth_date_precision, birth_date, effective_from, recorded_at, recorded_by, source)
-         VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         personId,
-        person.fullName,
+        fullNameOf(person),
+        person.nameTitle ?? null,
+        person.givenName,
+        person.familyName ?? null,
+        nameSortKey(person),
         person.sex,
         person.dateOfBirth.precision,
         birthDateOf(person.dateOfBirth),
