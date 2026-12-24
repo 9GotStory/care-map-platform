@@ -4,6 +4,7 @@ import * as registryDeclarations from '@shared/modules/registry';
 import { describe, expect, it } from 'vitest';
 import { createApp } from './app';
 import { MODULES } from './modules';
+import { ManifestError } from './platform/modules/manifest';
 import { exampleModule } from './test/example-module';
 
 /** A second Module that collides with nothing: the example under its own ID, prefix and namespace. */
@@ -24,6 +25,15 @@ describe('the composition root', () => {
       createApp({ modules: [...MODULES, exampleModule, { ...another, moduleId: 'example' }] }),
     ).toThrow(/Module ID example is registered twice/);
   });
+
+  it.each(['Bad_ID', '9lives', 'a'.repeat(41)])(
+    'refuses the Module ID %s, which cannot be a segment of its address',
+    (moduleId) => {
+      const starting = () => createApp({ modules: [...MODULES, { ...another, moduleId }] });
+      expect(starting).toThrow(ManifestError);
+      expect(starting).toThrow(`"${moduleId}" is not a Module ID`);
+    },
+  );
 
   it('refuses two Modules that share a table prefix or a permission namespace (DEC-002)', () => {
     const samePrefix = { ...another, ownedTables: { prefix: 'example_', tables: [] } };

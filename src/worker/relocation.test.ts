@@ -324,9 +324,9 @@ async function auditEntries(action: string): Promise<Entry[]> {
 /** A test-only Module that notes every Relocation it hears of (OI-40). */
 const listener: BackendModuleManifest = {
   ...exampleModule,
-  moduleId: 'relocation_listener',
+  moduleId: 'relocation-listener',
   ownedTables: { prefix: 'relocation_listener_', tables: ['relocation_listener_heard'] },
-  permissions: { namespace: 'relocation_listener', actions: [] },
+  permissions: { namespace: 'relocation-listener', actions: [] },
   routes: new Hono<AppEnv>().get('/heard', async (c) => {
     const { results } = await c.env.DB.prepare('SELECT heard FROM relocation_listener_heard').all<{
       heard: string;
@@ -355,7 +355,7 @@ const withListener: AppDependencies = {
     [...MODULES, listener],
     [
       ['registry', 'activated'],
-      ['relocation_listener', 'activated'],
+      ['relocation-listener', 'activated'],
     ],
   ),
 };
@@ -387,7 +387,7 @@ describe('a Relocation is recorded and announced (ADR-0013, ADR-0029)', () => {
       expect.objectContaining({ outcome: 'granted', targetReference: personId }),
     );
     const heard = await createApp(withListener).request(
-      `${BASE}/api/modules/relocation_listener/heard`,
+      `${BASE}/api/modules/relocation-listener/heard`,
       { headers: ADMIN },
       env,
     );

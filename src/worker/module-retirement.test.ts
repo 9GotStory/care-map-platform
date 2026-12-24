@@ -9,7 +9,7 @@ import { commitChange } from './platform/transactions';
 import { createScheduledHandler } from './scheduled';
 import { seedAccount } from './test/accounts';
 import { exampleModule } from './test/example-module';
-import { activateModule, reviewsCitedFor } from './test/modules';
+import { activateModule, reviewsCitedFor, tablePrefixOf } from './test/modules';
 import { overtakenBy } from './test/overtaken';
 import { endHold, placeHold } from './test/retention-holds';
 
@@ -29,11 +29,11 @@ let broken = false;
 
 /** A Module that keeps notes in a table of its own, and has a duty of each kind. */
 function keepingModule(moduleId: string): BackendModuleManifest {
-  const table = `${moduleId}_note`;
+  const table = `${tablePrefixOf(moduleId)}note`;
   return {
     ...exampleModule,
     moduleId,
-    ownedTables: { prefix: `${moduleId}_`, tables: [table] },
+    ownedTables: { prefix: tablePrefixOf(moduleId), tables: [table] },
     permissions: { namespace: moduleId, actions: [] },
     openEvents: undefined,
     processingDeclaration: { ...exampleModule.processingDeclaration, requiredData: ['ชื่อสมมติ'] },
@@ -69,13 +69,13 @@ function keepingModule(moduleId: string): BackendModuleManifest {
 }
 
 const KEEPING = [
-  'empty_care',
-  'full_care',
-  'listening_care',
-  'obliged_care',
-  'held_care',
-  'raced_care',
-  'gone_care',
+  'empty-care',
+  'full-care',
+  'listening-care',
+  'obliged-care',
+  'held-care',
+  'raced-care',
+  'gone-care',
 ].map(keepingModule);
 
 /**
@@ -222,14 +222,14 @@ beforeAll(async () => {
 
 describe('Retirement (#1 story 46; BEH-010)', () => {
   it('retires a Suspended Module that holds no data and has nothing pending, and records it', async () => {
-    expect((await moveTo('empty_care', 'suspended')).status).toBe(200);
+    expect((await moveTo('empty-care', 'suspended')).status).toBe(200);
 
-    expect((await moveTo('empty_care', 'retired')).status).toBe(200);
+    expect((await moveTo('empty-care', 'retired')).status).toBe(200);
 
-    expect(await statusOf('empty_care')).toBe('retired');
+    expect(await statusOf('empty-care')).toBe('retired');
     const audit = await post(
       '/api/audit/search',
-      { filters: { targetReference: 'empty_care' } },
+      { filters: { targetReference: 'empty-care' } },
       AUDITOR,
     );
     const { entries } = (await audit.json()) as { entries: unknown[] };
@@ -240,91 +240,91 @@ describe('Retirement (#1 story 46; BEH-010)', () => {
   });
 
   it('refuses while the Module holds any data, saying so, and retires it once that is gone', async () => {
-    expect((await post('/api/modules/full_care/notes')).status).toBe(200);
-    await moveTo('full_care', 'suspended');
+    expect((await post('/api/modules/full-care/notes')).status).toBe(200);
+    await moveTo('full-care', 'suspended');
 
-    expect(await refusalOf(await moveTo('full_care', 'retired'))).toEqual(stillPending('data'));
-    expect(await statusOf('full_care')).toBe('suspended');
+    expect(await refusalOf(await moveTo('full-care', 'retired'))).toEqual(stillPending('data'));
+    expect(await statusOf('full-care')).toBe('suspended');
 
-    await moveTo('full_care', 'activated');
-    await post('/api/modules/full_care/notes/clear');
-    await moveTo('full_care', 'suspended');
-    expect((await moveTo('full_care', 'retired')).status).toBe(200);
+    await moveTo('full-care', 'activated');
+    await post('/api/modules/full-care/notes/clear');
+    await moveTo('full-care', 'suspended');
+    expect((await moveTo('full-care', 'retired')).status).toBe(200);
   });
 
   it('refuses while an event is still to reach the Module, whether or not it has been handed out', async () => {
-    await moveTo('listening_care', 'suspended');
-    await announce('listening_care-happened');
+    await moveTo('listening-care', 'suspended');
+    await announce('listening-care-happened');
 
-    expect(await refusalOf(await moveTo('listening_care', 'retired'))).toEqual(
+    expect(await refusalOf(await moveTo('listening-care', 'retired'))).toEqual(
       stillPending('events'),
     );
     await tick();
-    expect(await refusalOf(await moveTo('listening_care', 'retired'))).toEqual(
+    expect(await refusalOf(await moveTo('listening-care', 'retired'))).toEqual(
       stillPending('events'),
     );
 
     // Delivered once it is Activated again, after which nothing is left.
-    await moveTo('listening_care', 'activated');
+    await moveTo('listening-care', 'activated');
     await tick();
-    await moveTo('listening_care', 'suspended');
-    expect((await moveTo('listening_care', 'retired')).status).toBe(200);
+    await moveTo('listening-care', 'suspended');
+    expect((await moveTo('listening-care', 'retired')).status).toBe(200);
   });
 
   it('refuses while a Lifecycle Command is still to be confirmed, one not yet sent included', async () => {
-    await moveTo('obliged_care', 'suspended');
+    await moveTo('obliged-care', 'suspended');
     await announce('ended');
 
-    expect(await refusalOf(await moveTo('obliged_care', 'retired'))).toEqual(
+    expect(await refusalOf(await moveTo('obliged-care', 'retired'))).toEqual(
       stillPending('commands'),
     );
     broken = true;
     await tick();
     broken = false;
-    expect(await refusalOf(await moveTo('obliged_care', 'retired'))).toEqual(
+    expect(await refusalOf(await moveTo('obliged-care', 'retired'))).toEqual(
       stillPending('commands'),
     );
 
     // Its obligation is met while Suspended; the failed attempt is tried again a minute later.
     await tick(NOW + 60_000);
-    expect((await moveTo('obliged_care', 'retired')).status).toBe(200);
+    expect((await moveTo('obliged-care', 'retired')).status).toBe(200);
   });
 
   it('refuses while a Retention Hold covers the Module, until the hold is ended', async () => {
-    await placeHold(env.DB, { holdId: 'HOLD-SYN-25', moduleId: 'held_care' });
-    await moveTo('held_care', 'suspended');
+    await placeHold(env.DB, { holdId: 'HOLD-SYN-25', moduleId: 'held-care' });
+    await moveTo('held-care', 'suspended');
 
-    expect(await refusalOf(await moveTo('held_care', 'retired'))).toEqual(stillPending('holds'));
+    expect(await refusalOf(await moveTo('held-care', 'retired'))).toEqual(stillPending('holds'));
 
     await endHold(env.DB, 'HOLD-SYN-25');
-    expect((await moveTo('held_care', 'retired')).status).toBe(200);
+    expect((await moveTo('held-care', 'retired')).status).toBe(200);
   });
 
   it('is refused, saving nothing, when something is left in the Module as it is being saved', async () => {
-    await moveTo('raced_care', 'suspended');
+    await moveTo('raced-care', 'suspended');
     const overtaken = overtakenBy(() =>
-      placeHold(env.DB, { holdId: 'HOLD-SYN-25-RACE', moduleId: 'raced_care' }),
+      placeHold(env.DB, { holdId: 'HOLD-SYN-25-RACE', moduleId: 'raced-care' }),
     );
 
-    const response = await moveTo('raced_care', 'retired', overtaken);
+    const response = await moveTo('raced-care', 'retired', overtaken);
 
     expect((await refusalOf(response)).slice(0, 2)).toEqual([409, 'RETIREMENT_NOT_AVAILABLE']);
-    expect(await statusOf('raced_care')).toBe('suspended');
+    expect(await statusOf('raced-care')).toBe('suspended');
   });
 
   it('hands no later event to a Retired Module, so nothing is left waiting for it', async () => {
-    await moveTo('gone_care', 'suspended');
-    expect((await moveTo('gone_care', 'retired')).status).toBe(200);
+    await moveTo('gone-care', 'suspended');
+    expect((await moveTo('gone-care', 'retired')).status).toBe(200);
 
-    await announce('gone_care-happened');
+    await announce('gone-care-happened');
     await tick();
 
     // Nobody listens any more: were it opened, its delivery would wait for good.
-    expect(await waitingFor('gone_care')).toBe(0);
+    expect(await waitingFor('gone-care')).toBe(0);
   });
 
   it('hands it none either while the statuses cannot be read, though everything else waits', async () => {
-    await announce('gone_care-happened');
+    await announce('gone-care-happened');
     await tick(NOW, {
       moduleStatuses: {
         read: async () => {
@@ -333,7 +333,7 @@ describe('Retirement (#1 story 46; BEH-010)', () => {
       },
     });
 
-    expect(await waitingFor('gone_care')).toBe(0);
+    expect(await waitingFor('gone-care')).toBe(0);
   });
 
   it('is refused to a Module still Activated, whose normal work has not stopped', async () => {

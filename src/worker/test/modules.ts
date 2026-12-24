@@ -1,6 +1,9 @@
 import type { BackendModuleManifest } from '../platform/modules/manifest';
 import type { ModuleStatusSource } from '../platform/modules/module-status';
 
+/** The prefix of a test Module's tables: its Module ID in the letters an SQL name may have. */
+export const tablePrefixOf = (moduleId: string) => `${moduleId.replaceAll('-', '_')}_`;
+
 /**
  * A status port for tests: each named Module in the status given, as approved under the
  * Processing Declaration version its manifest declares, so that none is Awaiting Re-approval.

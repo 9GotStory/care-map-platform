@@ -1,4 +1,5 @@
 import type { DataQualityItemType } from '@shared/schemas/data-quality';
+import { moduleIdSchema } from '@shared/schemas/modules';
 import type { Hono } from 'hono';
 import type { Condition } from '../condition';
 import type { ModulePermissions } from '../authorization/authorization';
@@ -81,6 +82,8 @@ export function validateManifests(manifests: readonly BackendModuleManifest[]): 
   const seen = new Map<string, BackendModuleManifest>();
   for (const manifest of manifests) {
     const { moduleId } = manifest;
+    const format = moduleIdSchema.safeParse(moduleId);
+    if (!format.success) throw new ManifestError(format.error.issues[0]?.message);
     if (seen.has(moduleId)) throw new ManifestError(`Module ID ${moduleId} is registered twice`);
     seen.set(moduleId, manifest);
   }

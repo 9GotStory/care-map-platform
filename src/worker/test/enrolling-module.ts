@@ -7,6 +7,7 @@ import type { BackendModuleManifest } from '../platform/modules/manifest';
 import type { Statement } from '../platform/outbox/handler';
 import { registryContractOf } from '../modules/registry/public-contract';
 import { exampleModule } from './example-module';
+import { tablePrefixOf } from './modules';
 
 /**
  * A test-only Module that enrolls Persons in a table of its own (OI-40; #21), as a Feature
@@ -28,7 +29,7 @@ export function enrollingModule(
     handles?: boolean;
   } = {},
 ): BackendModuleManifest {
-  const table = `${moduleId}_enrollment`;
+  const table = `${tablePrefixOf(moduleId)}enrollment`;
   const permissions: ModulePermissions = {
     namespace: moduleId,
     actions: ['enroll'],
@@ -46,7 +47,7 @@ export function enrollingModule(
     ...exampleModule,
     moduleId,
     displayName: `โมดูลตัวอย่าง ${moduleId}`,
-    ownedTables: { prefix: `${moduleId}_`, tables: [table] },
+    ownedTables: { prefix: tablePrefixOf(moduleId), tables: [table] },
     permissions,
     processingDeclaration: { ...exampleModule.processingDeclaration, requiredData: ['ชื่อสมมติ'] },
     openEvents: undefined,
@@ -110,6 +111,6 @@ export function enrollingModule(
 export const createEnrollmentTable = (db: D1Database, moduleId: string) =>
   db
     .prepare(
-      `CREATE TABLE ${moduleId}_enrollment (person_id TEXT NOT NULL, ended INTEGER NOT NULL, enrolled_at TEXT NOT NULL)`,
+      `CREATE TABLE ${tablePrefixOf(moduleId)}enrollment (person_id TEXT NOT NULL, ended INTEGER NOT NULL, enrolled_at TEXT NOT NULL)`,
     )
     .run();

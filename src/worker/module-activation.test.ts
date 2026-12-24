@@ -4,7 +4,7 @@ import { createApp, type AppDependencies } from './app';
 import { MODULES } from './modules';
 import { seedAccount } from './test/accounts';
 import { exampleModule } from './test/example-module';
-import { declaringVersion, recordedStatuses } from './test/modules';
+import { declaringVersion, recordedStatuses, tablePrefixOf } from './test/modules';
 
 const BASE = 'https://caremap.test';
 const STAFF = { 'X-Test-Identity': 'test|module-staff' };
@@ -44,7 +44,7 @@ const EXAMPLES = [
 ].map((moduleId) => ({
   ...exampleModule,
   moduleId,
-  ownedTables: { prefix: `${moduleId.replace('-', '_')}_`, tables: [] },
+  ownedTables: { prefix: tablePrefixOf(moduleId), tables: [] },
   permissions: { namespace: moduleId, actions: [] },
 }));
 

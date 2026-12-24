@@ -49,7 +49,7 @@ const UNIT_C_ID = 'SU-T22-C';
 const SUBDISTRICT = '990122';
 const VILLAGE = '99012201';
 
-const ENROLLING = enrollingModule('status_care');
+const ENROLLING = enrollingModule('status-care');
 
 const at = (now = NOW): AppDependencies => ({
   now: () => now,

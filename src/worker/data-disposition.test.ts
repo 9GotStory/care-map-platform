@@ -8,7 +8,7 @@ import type { BackendModuleManifest } from './platform/modules/manifest';
 import { createScheduledHandler } from './scheduled';
 import { seedAccount } from './test/accounts';
 import { createNoteTable, disposingModule } from './test/disposing-module';
-import { activateModule, declaringVersion, reviewsCitedFor } from './test/modules';
+import { activateModule, declaringVersion, reviewsCitedFor, tablePrefixOf } from './test/modules';
 import { overtakenBy } from './test/overtaken';
 import { mentionEverywhere, mergeAway, recordedIdOf, registeringAnyway } from './test/registry';
 import { endHold, placeHold } from './test/retention-holds';
@@ -56,7 +56,7 @@ const AFTER_LEAVING: DataRetentionPolicy = {
 
 /** What the Module does with its command now: a broken one fails, or confirms and leaves its data. */
 let behaviour: 'disposes' | 'fails' | 'leaves' = 'disposes';
-const CARE = disposingModule('disposal_care', { behaviour: () => behaviour });
+const CARE = disposingModule('disposal-care', { behaviour: () => behaviour });
 
 const dependencies = (
   now = NOW,
@@ -254,7 +254,7 @@ const note = ({ moduleId }: BackendModuleManifest, handle: string, bindings?: En
   );
 
 const notesAbout = async ({ moduleId }: BackendModuleManifest, who: string) =>
-  env.DB.prepare(`SELECT COUNT(*) AS notes FROM ${moduleId}_note WHERE person_id = ?`)
+  env.DB.prepare(`SELECT COUNT(*) AS notes FROM ${tablePrefixOf(moduleId)}note WHERE person_id = ?`)
     .bind(await personIdOf(who))
     .first<number>('notes');
 
@@ -446,7 +446,7 @@ describe('preview, review and approval (#1 story 52)', () => {
   it('shows what the registry and each Module hold before anything is decided', async () => {
     const { who, unitHandle } = await someoneDue('นางสมมติ ดูก่อนลบ');
     expect(
-      (await post(`${BASE}/api/modules/disposal_care/people/${unitHandle}/notes`, UNIT)).status,
+      (await post(`${BASE}/api/modules/disposal-care/people/${unitHandle}/notes`, UNIT)).status,
     ).toBe(201);
 
     expect(await preview(who)).toMatchObject({
@@ -462,7 +462,7 @@ describe('preview, review and approval (#1 story 52)', () => {
         contact: 0,
         work_items: 0,
       },
-      modules: [{ moduleId: 'disposal_care', holds: 'yes' }],
+      modules: [{ moduleId: 'disposal-care', holds: 'yes' }],
       blockedBy: [],
       review: null,
     });
@@ -641,7 +641,7 @@ describe('each Module, then the registry (#1 story 52; BEH-016)', () => {
       policy: { policyId: 'person-moved-out', version: 'synthetic-1' },
       method: 'permanent_deletion',
       disposed: held,
-      modules: [{ moduleId: 'disposal_care', confirmedAt: new Date(NOW).toISOString() }],
+      modules: [{ moduleId: 'disposal-care', confirmedAt: new Date(NOW).toISOString() }],
       reviewedBy: 'เจ้าหน้าที่ disposal-reviewer',
       approvedBy: 'เจ้าหน้าที่ disposal-approver',
       startedAt: new Date(NOW).toISOString(),
@@ -674,7 +674,7 @@ describe('each Module, then the registry (#1 story 52; BEH-016)', () => {
     await runOutOfAttempts();
 
     expect(await underway(who)).toMatchObject({
-      modules: [{ moduleId: 'disposal_care', state: 'failed' }],
+      modules: [{ moduleId: 'disposal-care', state: 'failed' }],
     });
     // The registry has not touched its own part.
     expect((await read(person(unitHandle), UNIT)).status).toBe(200);
@@ -695,7 +695,7 @@ describe('each Module, then the registry (#1 story 52; BEH-016)', () => {
     await runOutOfAttempts();
 
     expect(await underway(who)).toMatchObject({
-      modules: [{ moduleId: 'disposal_care', state: 'failed' }],
+      modules: [{ moduleId: 'disposal-care', state: 'failed' }],
     });
     expect((await read(person(unitHandle), UNIT)).status).toBe(200);
     const [failed] = await failedDeliveries(CARE);
@@ -708,7 +708,7 @@ describe('each Module, then the registry (#1 story 52; BEH-016)', () => {
   });
 
   it('never counts a Module as verified that does not say how to tell, unless it is empty', async () => {
-    const silent = disposingModule('disposal_silent', { tells: false });
+    const silent = disposingModule('disposal-silent', { tells: false });
     const on = (now: number) => dependencies(now, { modules: [CARE, silent] });
     await createNoteTable(env.DB, silent.moduleId);
     // About someone else, which the platform cannot tell.
@@ -719,12 +719,12 @@ describe('each Module, then the registry (#1 story 52; BEH-016)', () => {
 
     expect(await underway(who, on(NOW))).toMatchObject({
       modules: [
-        { moduleId: 'disposal_care', state: 'confirmed' },
-        { moduleId: 'disposal_silent', state: 'failed' },
+        { moduleId: 'disposal-care', state: 'confirmed' },
+        { moduleId: 'disposal-silent', state: 'failed' },
       ],
       holdings: [
-        { moduleId: 'disposal_care', holds: 'no' },
-        { moduleId: 'disposal_silent', holds: 'unknown' },
+        { moduleId: 'disposal-care', holds: 'no' },
+        { moduleId: 'disposal-silent', holds: 'unknown' },
       ],
     });
 
@@ -737,7 +737,7 @@ describe('each Module, then the registry (#1 story 52; BEH-016)', () => {
 
   it('says that a Module added since still holds something, and waits for it', async () => {
     const { who } = await started('นางสมมติ โมดูลมาทีหลัง');
-    const late = disposingModule('disposal_late');
+    const late = disposingModule('disposal-late');
     await createNoteTable(env.DB, late.moduleId);
     await env.DB.prepare('INSERT INTO disposal_late_note (person_id, text) VALUES (?, ?)')
       .bind(await personIdOf(who), 'ข้อความสมมติ')
@@ -751,10 +751,10 @@ describe('each Module, then the registry (#1 story 52; BEH-016)', () => {
     await tick(later, withLate);
     expect(await underway(who, withLate)).toEqual(
       expect.objectContaining({
-        modules: [expect.objectContaining({ moduleId: 'disposal_care', state: 'confirmed' })],
+        modules: [expect.objectContaining({ moduleId: 'disposal-care', state: 'confirmed' })],
         holdings: [
-          { moduleId: 'disposal_care', holds: 'no' },
-          { moduleId: 'disposal_late', holds: 'yes' },
+          { moduleId: 'disposal-care', holds: 'no' },
+          { moduleId: 'disposal-late', holds: 'yes' },
         ],
         underHold: false,
       }),
