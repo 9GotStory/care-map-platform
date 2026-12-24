@@ -85,7 +85,7 @@ async function openForm(user: UserEvent) {
 }
 
 /** Opens the form, fills the rest of the minimum and presses save. */
-async function save(user: UserEvent) {
+async function fillAndSave(user: UserEvent) {
   await openForm(user);
   await user.click(screen.getByRole('radio', { name: 'หญิง' }));
   const birth = within(screen.getByRole('group', { name: 'ข้อมูลวันเกิด' }));
@@ -293,7 +293,7 @@ describe('leaving the registration form with something typed (#108)', () => {
     serve([], () => Promise.resolve(Response.json({ handle: 'handle-new' }, { status: 201 })));
     const user = userEvent.setup();
     renderApp();
-    await save(user);
+    await fillAndSave(user);
 
     await waitFor(() => expect(window.location.pathname).toBe('/person'));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -304,29 +304,94 @@ describe('leaving the registration form with something typed (#108)', () => {
     expect(await onPeopleList()).toBeVisible();
   });
 
+  const refused = () =>
+    Response.json({ error: { code: 'AUDIT_UNAVAILABLE', message: 'x' } }, { status: 503 });
+  const UNSURE = 'ยังไม่แน่ใจว่าบันทึกแล้ว ถ้าออกตอนนี้ ให้ตรวจในรายการก่อนลงทะเบียนอีกครั้ง';
+
   it.each([
     [
-      'a save is under way',
+      'says to wait for a save under way',
       () => new Promise<Response>(() => undefined),
       () => screen.findByRole('button', { name: 'กำลังบันทึก…' }),
+      'กำลังบันทึกอยู่ รอสักครู่เพื่อดูว่าบันทึกสำเร็จหรือไม่',
+      'ออกจากหน้านี้',
     ],
     [
-      'a save got no answer',
+      'says to look first after a save that got no answer',
       () => Promise.reject(new TypeError('offline')),
       () => screen.findByRole('group', { name: 'ยังไม่แน่ใจว่าบันทึกแล้ว' }),
+      UNSURE,
+      'ออกจากหน้านี้',
     ],
-  ])('never says that nothing was saved while %s', async (_when, answer, told) => {
+    [
+      'says nothing was saved after a refused save',
+      () => Promise.resolve(refused()),
+      () => screen.findByRole('group', { name: 'ยังไม่ได้บันทึก' }),
+      'ข้อมูลที่กรอกไว้ยังไม่ได้บันทึกและจะหายไป',
+      'ออกโดยไม่บันทึก',
+    ],
+  ])('%s', async (_says, answer, told, lost, leave) => {
     serve([], answer);
     const user = userEvent.setup();
     renderApp();
-    await save(user);
+    await fillAndSave(user);
     await told();
 
     await user.click(screen.getByRole('link', CANCEL));
 
     const asked = await screen.findByRole('dialog', ASKED);
-    expect(asked).toHaveAccessibleDescription('ยังไม่แน่ใจว่าบันทึกแล้ว ถ้าออกตอนนี้ ข้อมูลที่กรอกไว้จะหายไป');
-    await user.click(within(asked).getByRole('button', { name: 'ออกจากหน้านี้' }));
+    expect(asked).toHaveAccessibleDescription(lost);
+    await user.click(within(asked).getByRole('button', { name: leave }));
     expect(await onPeopleList()).toBeVisible();
+  });
+
+  it('stays unsure of a save that got no answer, whatever is pressed after it', async () => {
+    const answers = [
+      () => Promise.reject(new TypeError('offline')),
+      () => Promise.resolve(refused()),
+    ];
+    serve([], () => answers.shift()!());
+    const user = userEvent.setup();
+    renderApp();
+    await fillAndSave(user);
+    await screen.findByRole('group', { name: 'ยังไม่แน่ใจว่าบันทึกแล้ว' });
+    await user.click(screen.getByRole('button', { name: 'บันทึกการลงทะเบียน' }));
+    await screen.findByRole('group', { name: 'ยังไม่ได้บันทึก' });
+    await user.clear(screen.getByLabelText('ชื่อ'));
+    await user.click(screen.getByRole('button', { name: 'บันทึกการลงทะเบียน' }));
+
+    await user.click(screen.getByRole('link', CANCEL));
+
+    expect(await screen.findByRole('dialog', ASKED)).toHaveAccessibleDescription(UNSURE);
+  });
+
+  it('asks on a link of the shell too, and carries the Synthetic Data label', async () => {
+    serve();
+    const user = userEvent.setup();
+    renderApp();
+    await openForm(user);
+
+    await user.click(
+      within(screen.getByRole('navigation')).getByRole('link', { name: 'คนในความดูแล' }),
+    );
+
+    const asked = await screen.findByRole('dialog', ASKED);
+    expect(within(asked).getByText('ข้อมูลสมมติ')).toBeVisible();
+  });
+
+  it('asks in the way a Chromium before 119 knows as well', async () => {
+    serve();
+    const user = userEvent.setup();
+    renderApp();
+    await openForm(user);
+    // There, only a value given to the event asks.
+    const unload = Object.defineProperty(new Event('beforeunload'), 'returnValue', {
+      value: '',
+      writable: true,
+    });
+
+    window.dispatchEvent(unload);
+
+    expect(unload.returnValue).toBeTruthy();
   });
 });

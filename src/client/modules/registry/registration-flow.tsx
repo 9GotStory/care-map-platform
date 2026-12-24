@@ -52,7 +52,7 @@ import {
 import {
   adlScoreOf,
   asksRecordedAge,
-  EMPTY_DRAFT,
+  draftOf,
   FIELD_LABEL,
   isChanged,
   type BirthPrecision,
@@ -145,7 +145,7 @@ export function RegistrationFlow<Registration extends RegisterInEmergency>({
   const optionsRead = usePageRead(everyOption);
   const options = everyOption.data && onlyThese(everyOption.data, villageCodes);
   const navigate = useNavigate();
-  const [draft, setDraft] = useState<Draft>({ ...EMPTY_DRAFT, ...kind.startsWith });
+  const [draft, setDraft] = useState(() => draftOf(kind));
   const [searchDraft, setSearchDraft] = useState(EMPTY_SEARCH);
   const search = usePeopleSearch();
   /** What the form was filled from; nothing until a search's answer has opened it (#14). */
@@ -166,6 +166,8 @@ export function RegistrationFlow<Registration extends RegisterInEmergency>({
   /** How many times saving was tried: problems show once it has been, and the summary takes focus each time. */
   const [attempts, setAttempts] = useState(0);
   const summary = useRef<HTMLDivElement>(null);
+  /** A save got no answer, so it may have happened: no later answer or press takes that back. */
+  const [maybeSaved, setMaybeSaved] = useState(false);
   const register = useMutation({
     // Without a signal it fails at once and says so, rather than waiting to be sent unseen.
     networkMode: 'always',
@@ -173,10 +175,12 @@ export function RegistrationFlow<Registration extends RegisterInEmergency>({
       registering(registration),
     // Kept while registering anyway, so the button pressed stays under the keyboard.
     // Someone else typed meanwhile was not compared, so the answer is not shown as theirs.
-    onError: (failure, { compared }) =>
+    onError: (failure, { compared }) => {
       setDuplicates(
         compared === comparedIn(latestDraft.current) ? possibleDuplicatesIn(failure) : undefined,
-      ),
+      );
+      if (saveOutcomeOf(failure, reasons).saved === 'unknown') setMaybeSaved(true);
+    },
   });
   const latestDraft = useRef(draft);
   useEffect(() => {
@@ -253,10 +257,7 @@ export function RegistrationFlow<Registration extends RegisterInEmergency>({
     <div className={`space-y-5 ${cover.chosen}`}>
       {isChanged(draft, kind) && (
         <UnsavedGuard
-          outcomeUnknown={
-            register.isPending ||
-            (register.isError && saveOutcomeOf(register.error, reasons).saved === 'unknown')
-          }
+          saveSoFar={register.isPending ? 'saving' : maybeSaved ? 'unsure' : 'not_saved'}
           primaryButton={cover.primaryButton}
         />
       )}
