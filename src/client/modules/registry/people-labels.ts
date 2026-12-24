@@ -5,13 +5,13 @@ import type {
   NoNationalIdReason,
   PeopleSort,
   PersonSection,
-  RegistrationStatus,
   SectionPart,
   Sex,
   SortOrder,
   VitalStatus,
 } from '@shared/schemas/person';
 import type { RefusalReasons, Refusals } from '@/lib/failure-code';
+import { NOT_ACTIVE } from '@/lib/person-labels';
 
 /** Thai labels for the registry's declared lists (#12), confirmed by the Product Owner (#104). */
 export const SEX_LABEL: Record<Sex, string> = {
@@ -115,14 +115,6 @@ export const SECTION_PART_LABEL: Record<SectionPart, string> = {
   memberships: 'กลุ่มเปราะบาง',
 };
 
-/** GLOSSARY's Thai for Registration Status (สถานะการขึ้นทะเบียน). */
-export const REGISTRATION_STATUS_LABEL: Record<RegistrationStatus, string> = {
-  active: 'อยู่ในทะเบียน',
-  inactive: 'พักทะเบียน',
-  moved_out: 'ย้ายออกนอกพื้นที่',
-  registered_in_error: 'ขึ้นทะเบียนผิดพลาด',
-};
-
 /** GLOSSARY's Thai for Vital Status (สถานะการมีชีวิต); unknown is shown as a data-quality tag. */
 export const VITAL_STATUS_LABEL: Record<Exclude<VitalStatus, 'unknown'>, string> = {
   alive: 'มีชีวิต',
@@ -154,8 +146,7 @@ export const SEARCH_REFUSAL: RefusalReasons = {
 export const PERSON_DECEASED = 'คนนี้ยืนยันการเสียชีวิตแล้ว จึงบันทึกเพิ่มไม่ได้';
 
 /** What a change that only an Active registration allows is told (#22). */
-export const PERSON_NOT_ACTIVE =
-  'สถานะของคนนี้ไม่ใช่ “อยู่ในทะเบียน” จึงบันทึกไม่ได้ ดูสถานะและสิ่งที่ทำได้ในหน้าบุคคล';
+export const PERSON_NOT_ACTIVE = `${NOT_ACTIVE} จึงบันทึกไม่ได้ ดูสถานะและสิ่งที่ทำได้ในหน้าบุคคล`;
 
 /** Why a Relocation was refused, as the one save-failure message says it. */
 export const RELOCATION_REFUSAL: RefusalReasons = {

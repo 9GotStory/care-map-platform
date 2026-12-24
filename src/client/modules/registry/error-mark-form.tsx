@@ -12,8 +12,8 @@ import { SaveButton } from '@/components/shell/save-button';
 import { SaveFailure } from '@/components/shell/save-failure';
 import { NOT_ENTERED } from '@/lib/date-draft';
 import { usePageRead } from '@/lib/use-page-read';
+import { REGISTRATION_STATUS_LABEL } from '@/lib/person-labels';
 import { FactRows } from './facts-list';
-import { REGISTRATION_STATUS_LABEL } from './people-labels';
 import {
   errorConsequencesQueryOptions,
   markRegisteredInError,

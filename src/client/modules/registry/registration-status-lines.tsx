@@ -2,7 +2,7 @@ import { Link } from 'react-router';
 import { History, HistoryEntry } from '@/components/shell/history';
 import { smallLinkClass } from '@/components/shell/page-style';
 import { thaiDate } from '@/lib/thai-date';
-import { REGISTRATION_STATUS_LABEL } from './people-labels';
+import { REGISTRATION_STATUS_LABEL } from '@/lib/person-labels';
 import type { PersonView } from './people-queries';
 import { stampText } from './stamp-text';
 import { STATUS_OPERATION_LABEL } from './status-labels';

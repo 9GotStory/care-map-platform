@@ -5,10 +5,11 @@ import { DateFields, ErrorSummary } from '@/components/shell/form-fields';
 import { smallLinkClass } from '@/components/shell/page-style';
 import { SaveButton } from '@/components/shell/save-button';
 import { SaveFailure } from '@/components/shell/save-failure';
+import { REGISTRATION_STATUS_LABEL } from '@/lib/person-labels';
 import { thaiCalendarDateAt } from '@/lib/thai-date';
 import { Choice } from './choice';
 import { ErrorMarkForm } from './error-mark-form';
-import { DEPENDENCY_LEVEL_LABEL, REGISTRATION_STATUS_LABEL } from './people-labels';
+import { DEPENDENCY_LEVEL_LABEL } from './people-labels';
 import { recordMovedOut, setInactive, type PersonView } from './people-queries';
 import { ReasonField } from './reason-field';
 import {
@@ -122,7 +123,9 @@ function InactiveForm({ handle, person }: { handle: string; person: PersonView }
           role="status"
           className="space-y-1 rounded-xl border border-line bg-card p-4 text-pretty"
         >
-          <p className="font-semibold">ตั้งเป็น “พักทะเบียน” ยังไม่ได้ เพราะคนนี้</p>
+          <p className="font-semibold">
+            ตั้งเป็น “{REGISTRATION_STATUS_LABEL.inactive}” ยังไม่ได้ เพราะคนนี้
+          </p>
           <ul className="list-disc space-y-1 pl-5">
             {standing.map((reason) => (
               <li key={reason}>{reason}</li>

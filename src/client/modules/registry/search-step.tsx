@@ -86,7 +86,7 @@ export function SearchStep({
       <form noValidate onSubmit={onSubmit}>
         <Part title="ค้นหาก่อนลงทะเบียน">
           <p className="text-sm text-pretty text-mute">
-            เผื่อคนนี้อยู่ในทะเบียนแล้ว ใส่เท่าที่รู้ อย่างใดอย่างหนึ่งก็ค้นได้
+            เผื่อมีคนนี้ในทะเบียนแล้ว ใส่เท่าที่รู้ อย่างใดอย่างหนึ่งก็ค้นได้
           </p>
           <Field id={searchId('name')} label="ชื่อ-สกุล" error={errorOf('name')}>
             {(control) => (

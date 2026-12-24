@@ -4,7 +4,7 @@ import { AgeText } from '@/components/shell/age-text';
 import { DataQualityTag } from '@/components/shell/data-quality-tag';
 import { smallLinkClass } from '@/components/shell/page-style';
 import { linkClass } from '@/components/shell/form-controls';
-import { REGISTRATION_STATUS_LABEL } from './people-labels';
+import { REGISTRATION_STATUS_LABEL } from '@/lib/person-labels';
 import type { FoundPerson } from './people-queries';
 import { ResponsibleUnitText } from './responsible-unit-text';
 import { VitalStatusText } from './vital-status-text';
