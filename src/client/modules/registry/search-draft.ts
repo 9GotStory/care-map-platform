@@ -1,4 +1,5 @@
 import type { PeopleSearch } from '@shared/schemas/person';
+import { titleTyped } from '@shared/modules/person-name';
 import { ceYearOf } from '@/lib/thai-date';
 import { birthYearOf, NOT_A_BIRTH_YEAR, type Draft } from './registration-draft';
 
@@ -67,10 +68,25 @@ export function searchedSoFar(earlier: SearchDraft, later: SearchDraft): SearchD
 }
 
 /**
+ * The name looked for in the form's parts, for whoever registers to check before it is saved
+ * (Product Owner, 2026-12-24). A name that begins as a title does (นางนวล) is theirs to put right.
+ */
+function namePartsOf(typed: string): Pick<Draft, 'nameTitle' | 'givenName' | 'familyName'> {
+  const { nameTitle = '', untitled } = titleTyped(typed);
+  const [givenName = '', ...family] = untitled.split(/\s+/);
+  return { nameTitle, givenName, familyName: family.join(' ') };
+}
+
+/**
  * The registration form with what was looked for in it. A field changed since `earlier`
  * filled it keeps what was typed there.
  */
 export function filledFrom(draft: Draft, searched: SearchDraft, earlier: SearchDraft): Draft {
+  const filled = namePartsOf(earlier.name);
+  const nameUntouched =
+    draft.nameTitle === filled.nameTitle &&
+    draft.givenName === filled.givenName &&
+    draft.familyName === filled.familyName;
   const yearUntouched = draft.birthYear === earlier.birthYear;
   const placeMoves =
     draft.subdistrictCode === earlier.subdistrictCode &&
@@ -78,7 +94,7 @@ export function filledFrom(draft: Draft, searched: SearchDraft, earlier: SearchD
     searched.villageCode !== earlier.villageCode;
   return {
     ...draft,
-    ...(draft.fullName === earlier.name && { fullName: searched.name }),
+    ...(nameUntouched && namePartsOf(searched.name)),
     ...(yearUntouched && { birthYear: searched.birthYear }),
     ...(yearUntouched &&
       searched.birthYear &&

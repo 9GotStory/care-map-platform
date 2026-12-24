@@ -20,6 +20,13 @@ export const SEX_LABEL: Record<Sex, string> = {
   unknown: 'ไม่ทราบ',
 };
 
+/** The parts of a Person Name (#110; Product Owner, 2026-12-13). */
+export const NAME_PART_LABEL = {
+  nameTitle: 'คำนำหน้า',
+  givenName: 'ชื่อ',
+  familyName: 'นามสกุล',
+} as const;
+
 export const NO_NATIONAL_ID_REASON_LABEL: Record<NoNationalIdReason, string> = {
   no_card: 'ไม่มีบัตรประชาชน',
   not_yet_known: 'ยังไม่ทราบเลข',

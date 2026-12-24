@@ -7,7 +7,7 @@ import type { PriorityCriteria } from './modules/flood/priority/criteria';
 import { registryModule } from './modules/registry/manifest';
 import { seedAccount } from './test/accounts';
 import { recordEnrollment } from './test/flood';
-import { registeringAnyway, startDisposition } from './test/registry';
+import { named, registeringAnyway, startDisposition } from './test/registry';
 import { withStatuses } from './test/modules';
 
 /**
@@ -134,7 +134,7 @@ async function register(
 ): Promise<string> {
   const { houseNumber, villageCode = VILLAGE_1, by = UNIT_A, ...rest } = over;
   const response = await registeringAnyway((body) => send(`${REGISTRY}/people`, by, body), {
-    fullName,
+    ...named(fullName),
     sex: 'female',
     dateOfBirth: { precision: 'date', date: '1944-12-01' },
     dwelling: { houseNumber, villageCode },

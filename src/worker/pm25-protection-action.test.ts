@@ -8,7 +8,7 @@ import { registryModule } from './modules/registry/manifest';
 import { createScheduledHandler } from './scheduled';
 import { seedAccount } from './test/accounts';
 import { clearPm25, closeEpisodes } from './test/pm25';
-import { registeringAnyway } from './test/registry';
+import { named, registeringAnyway } from './test/registry';
 import { withStatuses } from './test/modules';
 
 /**
@@ -604,7 +604,7 @@ describe('seeing them by subdistrict, type and unit (Spec #3 stories 64, 69 and 
 async function monitored(fullName: string): Promise<void> {
   const { get, send } = careMap();
   const registered = await registeringAnyway((body) => send(`${REGISTRY}/people`, UNIT_A, body), {
-    fullName,
+    ...named(fullName),
     sex: 'female',
     dateOfBirth: { precision: 'date', date: '1944-12-01' },
     dwelling: { houseNumber: '49', villageCode: `${SMOKE}01` },

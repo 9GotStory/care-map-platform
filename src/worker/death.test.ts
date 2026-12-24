@@ -9,7 +9,7 @@ import { createEnrollmentTable, enrollingModule } from './test/enrolling-module'
 import { exampleModule } from './test/example-module';
 import { seedAccount } from './test/accounts';
 import { activateModule } from './test/modules';
-import { recordSupportingCareUnit } from './test/registry';
+import { named, recordSupportingCareUnit } from './test/registry';
 
 /**
  * Recording and correcting a death (#21; Spec #1 stories 45, 50, 51 and 112 to 114),
@@ -124,7 +124,7 @@ const person = (handle: string, path = '') => `${REGISTRY}/people/${handle}${pat
 /** Registers a Person of unit A, Bed-bound by a score of 3, and answers unit A's handle. */
 async function register(fullName: string, more: Record<string, unknown> = {}, headers = UNIT_A) {
   const response = await post(`${REGISTRY}/people`, headers, {
-    fullName,
+    ...named(fullName),
     sex: 'female',
     dateOfBirth: { precision: 'year', year: 1946 },
     dwelling: { houseNumber: '21', villageCode: VILLAGE },

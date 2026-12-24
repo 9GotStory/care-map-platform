@@ -5,7 +5,7 @@ import { registryModule } from './modules/registry/manifest';
 import { exampleModule } from './test/example-module';
 import { moveToServiceUnit, seedAccount } from './test/accounts';
 import { activateModule } from './test/modules';
-import { recordMembership, recordStatus, registeringAnyway } from './test/registry';
+import { named, recordMembership, recordStatus, registeringAnyway } from './test/registry';
 import { MODULES } from './modules';
 
 /**
@@ -76,7 +76,7 @@ async function register(
   const response = await registeringAnyway(
     (body) => send('POST', `${REGISTRY}/people`, headers, body),
     {
-      fullName,
+      ...named(fullName),
       sex: 'female',
       dateOfBirth: { precision: 'year', year: 1950 },
       dwelling: { houseNumber: '24/1', villageCode: VILLAGE, ...(location ? { location } : {}) },

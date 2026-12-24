@@ -15,7 +15,7 @@ import { createScheduledHandler } from './scheduled';
 import { seedAccount } from './test/accounts';
 import { exampleModule } from './test/example-module';
 import { activateModule, recordedStatuses } from './test/modules';
-import { mergeAway, recordedIdOf, registeringAnyway } from './test/registry';
+import { mergeAway, named, recordedIdOf, registeringAnyway } from './test/registry';
 
 /**
  * Possible duplicate Persons and "not the same Person" (#60; Spec #4 stories 10–22, 56–58,
@@ -99,7 +99,7 @@ async function register(
 ): Promise<string> {
   const { handle } = await bodyOf<{ handle: string }>(
     registeringAnyway((body) => send(`${REGISTRY}/people`, headers, body, at(now)), {
-      fullName,
+      ...named(fullName),
       sex: 'female',
       dateOfBirth: { precision: 'year', year },
       dwelling: { houseNumber, villageCode: village },
@@ -823,7 +823,7 @@ describe('a Person in two queues at once (Spec #4 story 14)', () => {
     const registerUnassigned = async (fullName: string) =>
       bodyOf(
         registeringAnyway((body) => send(`${REGISTRY}/people`, DHO, body), {
-          fullName,
+          ...named(fullName),
           sex: 'female',
           dateOfBirth: { precision: 'year', year: 1911 },
           dwelling: { houseNumber: '5', villageCode: VILLAGE },

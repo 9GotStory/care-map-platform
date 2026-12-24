@@ -11,6 +11,7 @@ import { registryModule } from './modules/registry/manifest';
 import { createScheduledHandler } from './scheduled';
 import { seedAccount } from './test/accounts';
 import {
+  named,
   recordMembership,
   recordStatus,
   registeringAnyway,
@@ -203,7 +204,7 @@ async function register(
   houses += 1;
   const { send } = careMap();
   const response = await registeringAnyway((body) => send(`${REGISTRY}/people`, headers, body), {
-    fullName,
+    ...named(fullName),
     sex: 'female',
     dateOfBirth: { precision: 'date', date: '1944-12-01' },
     dwelling: { houseNumber: String(houses), villageCode: VILLAGE },

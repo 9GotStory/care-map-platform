@@ -352,7 +352,9 @@ async function fillIn(user: UserEvent) {
 const BROWSER_BACK = { name: 'back' };
 const SAVE_NEW = { name: 'ลงทะเบียนและเพิ่มเข้ารายชื่อ' };
 const REGISTERED = {
-  fullName: 'นางพบใหม่ สมมุติ',
+  nameTitle: 'nang',
+  givenName: 'พบใหม่',
+  familyName: 'สมมุติ',
   sex: 'female',
   dateOfBirth: { precision: 'unknown' },
   dwelling: { houseNumber: '34', villageCode: '99010101' },
@@ -377,7 +379,7 @@ describe('registering a Person who is not in the registry (Spec #2 stories 69, 7
     await fillIn(user);
     await user.click(screen.getByRole('button', SAVE_NEW));
 
-    expect(await screen.findByText('เพิ่ม นางพบใหม่ สมมุติ เข้ารายชื่อแล้ว')).toBeVisible();
+    expect(await screen.findByText('เพิ่ม นาง พบใหม่ สมมุติ เข้ารายชื่อแล้ว')).toBeVisible();
     expect(screen.getByRole('link', { name: 'เปิดหน้าบุคคล' })).toHaveAttribute(
       'href',
       '/person#h-new',

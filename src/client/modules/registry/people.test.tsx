@@ -288,14 +288,16 @@ async function openForm() {
   await user.type(await screen.findByLabelText('ชื่อ-สกุล'), 'น');
   await user.click(screen.getByRole('button', { name: 'ค้นหา' }));
   await user.click(await screen.findByRole('button', { name: 'ลงทะเบียนคนใหม่' }));
-  await user.clear(screen.getByLabelText('ชื่อ-สกุล'));
+  await user.clear(screen.getByLabelText('ชื่อ'));
   return user;
 }
 
 /** Fills the minimum registration with a year of birth and an ADL total. */
 async function fillMinimum(score = '3') {
   const user = await openForm();
-  await user.type(await screen.findByLabelText('ชื่อ-สกุล'), 'นางสมมติ ลงทะเบียน');
+  await user.selectOptions(screen.getByLabelText('คำนำหน้า'), 'นาง');
+  await user.type(screen.getByLabelText('ชื่อ'), '  สมศรี  ');
+  await user.type(screen.getByLabelText('นามสกุล'), 'ลงทะเบียน');
   await user.click(screen.getByRole('radio', { name: 'หญิง' }));
   await user.click(screen.getByRole('radio', { name: 'ปีเกิดเท่านั้น' }));
   await user.type(screen.getByLabelText('ปีเกิด (พ.ศ.)'), '2491');
@@ -312,7 +314,9 @@ async function fillMinimum(score = '3') {
 }
 
 const MINIMUM_BODY = {
-  fullName: 'นางสมมติ ลงทะเบียน',
+  nameTitle: 'nang',
+  givenName: 'สมศรี',
+  familyName: 'ลงทะเบียน',
   sex: 'female',
   dateOfBirth: { precision: 'year', year: 1948 },
   dwelling: { houseNumber: '12/1', villageCode: '99010102' },
@@ -418,8 +422,10 @@ describe('registering a Person (#12)', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('ยังบันทึกไม่ได้');
     await waitFor(() => expect(alert).toHaveFocus());
-    expect(within(alert).getByRole('link', { name: 'ชื่อ-สกุล: ยังไม่ได้กรอก' })).toBeVisible();
-    const name = screen.getByLabelText('ชื่อ-สกุล');
+    expect(within(alert).getByRole('link', { name: 'ชื่อ: ยังไม่ได้กรอก' })).toBeVisible();
+    // Only the given name is asked for.
+    expect(within(alert).queryByRole('link', { name: /^(คำนำหน้า|นามสกุล):/ })).toBeNull();
+    const name = screen.getByLabelText('ชื่อ');
     expect(name).toHaveAttribute('aria-invalid', 'true');
     expect(name).toHaveAccessibleDescription('ยังไม่ได้กรอก');
     expect(calls.some(isSave)).toBe(false);
@@ -474,7 +480,9 @@ describe('registering a Person (#12)', () => {
     expect(await screen.findByRole('group', { name: 'ยังไม่ได้บันทึก' })).toHaveTextContent(
       'วันที่ต้องไม่เลยวันนี้',
     );
-    expect(screen.getByLabelText('ชื่อ-สกุล')).toHaveValue('นางสมมติ ลงทะเบียน');
+    expect(screen.getByLabelText('คำนำหน้า')).toHaveValue('nang');
+    expect(screen.getByLabelText('ชื่อ')).toHaveValue('  สมศรี  ');
+    expect(screen.getByLabelText('นามสกุล')).toHaveValue('ลงทะเบียน');
   });
 });
 
@@ -500,6 +508,56 @@ describe('the person page (#12)', () => {
     renderAt({ pathname: '/person', hash: '#handle-one', state });
 
     expect(await screen.findByRole('link', { name: `‹ ${name}` })).toHaveAttribute('href', path);
+  });
+
+  it('shows the three parts of the name, one not recorded told in plain words and never as a gap', async () => {
+    const parted = {
+      ...PERSON,
+      fullName: 'นาง สมศรี',
+      nameParts: { nameTitle: 'nang', givenName: 'สมศรี', familyName: null },
+    };
+    serve(UNIT_STAFF_ME, (call) =>
+      call.path === '/api/modules/registry/people/handle-one'
+        ? Response.json({ person: parted })
+        : undefined,
+    );
+    renderAt('/person#handle-one');
+
+    expect(await screen.findByRole('heading', { name: 'นาง สมศรี' })).toBeVisible();
+    const identity = screen.getByRole('region', { name: 'ตัวตน' });
+    expect(identity).toHaveTextContent('คำนำหน้า: นาง ชื่อ: สมศรี นามสกุล: ไม่ได้ระบุ');
+  });
+
+  it('shows all three parts of a name that has them', async () => {
+    const parted = {
+      ...PERSON,
+      fullName: 'นาง สมศรี ทดสอบ',
+      nameParts: { nameTitle: 'nang', givenName: 'สมศรี', familyName: 'ทดสอบ' },
+    };
+    serve(UNIT_STAFF_ME, (call) =>
+      call.path === '/api/modules/registry/people/handle-one'
+        ? Response.json({ person: parted })
+        : undefined,
+    );
+    renderAt('/person#handle-one');
+
+    expect(await screen.findByRole('heading', { name: 'นาง สมศรี ทดสอบ' })).toBeVisible();
+    expect(screen.getByRole('region', { name: 'ตัวตน' })).toHaveTextContent(
+      'คำนำหน้า: นาง ชื่อ: สมศรี นามสกุล: ทดสอบ',
+    );
+  });
+
+  it('shows a name recorded before it had parts as it was recorded', async () => {
+    serve(UNIT_STAFF_ME, (call) =>
+      call.path === '/api/modules/registry/people/handle-one'
+        ? Response.json({ person: { ...PERSON, nameParts: null } })
+        : undefined,
+    );
+    renderAt('/person#handle-one');
+
+    const identity = await screen.findByRole('region', { name: 'ตัวตน' });
+    expect(identity).toHaveTextContent('ชื่อ-สกุลตามที่บันทึก: นางสมมติ ทดสอบ');
+    expect(identity).not.toHaveTextContent('คำนำหน้า');
   });
 
   it('shows the header, both statuses apart, and what is still to complete', async () => {

@@ -18,7 +18,7 @@ import { deviceDependencyFrom } from './fact-state';
 import { listPeople, type PeopleListRow } from './people-list-repository';
 import { ageFrom } from './person-age';
 import { registryAction } from './person-operation';
-import { responsibleUnitOf } from './person-repository';
+import { namePartsFrom, responsibleUnitOf } from './person-repository';
 
 const LIST = registryAction(PERSON_ACTIONS.list);
 
@@ -63,6 +63,7 @@ async function peoplePage(c: Context<AppEnv>, query: PeopleListQuery, name?: str
   const rowView = async (row: PeopleListRow) => ({
     handle: await c.var.handles.issue('person', row.personId),
     fullName: row.fullName,
+    nameParts: namePartsFrom(row),
     age: ageFrom(row, now),
     responsibleUnit: responsibleUnitOf(row),
     // Null for someone with no Residence, as one whose mistaken death was corrected (#21).

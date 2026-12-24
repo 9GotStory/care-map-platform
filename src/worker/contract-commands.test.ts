@@ -13,6 +13,7 @@ import { activateModule, recordedStatuses } from './test/modules';
 import { overtakenBy } from './test/overtaken';
 import {
   mergeAway,
+  named,
   recordedIdOf,
   recordMembership,
   recordStatus,
@@ -88,7 +89,7 @@ const read = (url: string, headers: Record<string, string>) =>
 
 /** The minimum a Person found during an event is registered with: no ADL Assessment, no number. */
 const foundPerson = (fullName: string, more: object = {}) => ({
-  fullName,
+  ...named(fullName),
   sex: 'female',
   dateOfBirth: { precision: 'unknown' },
   dwelling: { houseNumber: '114', villageCode: VILLAGE },

@@ -112,6 +112,14 @@ afterEach(() => {
 });
 
 describe('a row of the people list (#1 story 64)', () => {
+  it('shows a name recorded in parts with one space between them (#110)', async () => {
+    const nameParts = { nameTitle: 'nang', givenName: 'สมศรี', familyName: 'ทดสอบ' };
+    serve(UNIT, () => peoplePage([{ ...COMPLETE, fullName: 'นาง สมศรี ทดสอบ', nameParts }]));
+    renderAt('/people');
+
+    expect(await screen.findByRole('link', { name: 'นาง สมศรี ทดสอบ' })).toBeVisible();
+  });
+
   it('shows who they are, where they live, their Dependency Level and the device they rely on', async () => {
     serve(UNIT, () => peoplePage([COMPLETE]));
     renderAt();

@@ -4,6 +4,7 @@ import { createApp, type AppDependencies } from './app';
 import { seedAccount } from './test/accounts';
 import {
   insertPersonWithoutResidence,
+  named,
   recordResponsibleUnit,
   recordStatus,
   registeringAnyway,
@@ -39,6 +40,10 @@ const UNIT_B_ID = 'SU-T19-B';
 const UNIT_C_ID = 'SU-T19-C';
 /** One with more people than a page holds. */
 const UNIT_D_ID = 'SU-T19-D';
+/** Those whose people are there for the order of their names. */
+const UNIT_E_ID = 'SU-T19-E';
+const UNIT_F_ID = 'SU-T19-F';
+const UNIT_G_ID = 'SU-T19-G';
 
 /** Two subdistricts with a configured boundary, and the villages people live in. */
 const RIVER = '990170';
@@ -83,7 +88,7 @@ async function register(
 ): Promise<string> {
   const { village = RIVER_1, location, ...rest } = over;
   const response = await registeringAnyway((body) => send(`${REGISTRY}/people`, headers, body), {
-    fullName,
+    ...named(fullName),
     sex: 'female',
     dateOfBirth: { precision: 'date', date: '1944-12-01' },
     dwelling: { houseNumber: '19/1', villageCode: village, ...(location ? { location } : {}) },
@@ -166,7 +171,7 @@ beforeAll(async () => {
     ['/villages', { subdistrictCode: RIVER, villageNumber: 1, name: 'บ้านธารหนึ่ง' }],
     ['/villages', { subdistrictCode: RIVER, villageNumber: 2, name: 'บ้านธารสอง' }],
     ['/villages', { subdistrictCode: HILL, villageNumber: 1, name: 'บ้านเนินหนึ่ง' }],
-    ...[UNIT_A_ID, UNIT_B_ID, UNIT_C_ID, UNIT_D_ID].map(
+    ...[UNIT_A_ID, UNIT_B_ID, UNIT_C_ID, UNIT_D_ID, UNIT_E_ID, UNIT_F_ID, UNIT_G_ID].map(
       (serviceUnitId) =>
         [
           '/service-units',
@@ -228,6 +233,7 @@ describe('a row of the people list (#1 story 64)', () => {
     expect(people.find(({ fullName }) => fullName === COMPLETE)).toEqual({
       handle: expect.any(String) as string,
       fullName: COMPLETE,
+      nameParts: { nameTitle: null, givenName: 'กานดา', familyName: 'สมมติครบ' },
       age: { years: 82, basis: 'date' },
       village: { code: RIVER_1, villageNumber: 1, name: 'บ้านธารหนึ่ง' },
       subdistrict: { code: RIVER, name: 'ทดสอบธาร' },
@@ -433,6 +439,71 @@ describe('the order of the list (#1 story 63)', () => {
     expect([first, second, beyond].map(({ people }) => people.length)).toEqual([50, 2, 0]);
     expect([first, second, beyond].map(({ total }) => total)).toEqual([52, 52, 52]);
     expect(new Set([...namesOf(first), ...namesOf(second)]).size).toBe(52);
+  });
+});
+
+describe('the order of Thai names (#110)', () => {
+  const of = (serviceUnitId: string) => ({ responsibleUnit: { kind: 'unit', serviceUnitId } });
+  const NAMES = [
+    { nameTitle: 'nai', givenName: 'สมศรี', familyName: 'ทดสอบ' },
+    { givenName: 'ไพร', familyName: 'ทดสอบ' },
+    { nameTitle: 'nangsao', givenName: 'ขวัญ', familyName: 'ทดสอบ' },
+    { nameTitle: 'nang', givenName: 'แก้ว', familyName: 'สมมติ' },
+    { nameTitle: 'nai', givenName: 'แก้ว', familyName: 'เกตุทดลอง' },
+    { nameTitle: 'nang', givenName: 'เกศ' },
+    { nameTitle: 'dekying', givenName: 'กมล', familyName: 'ทดสอบ' },
+  ];
+
+  it('goes by given name and then family name as a dictionary does, whatever the Name Title', async () => {
+    for (const name of NAMES) await register(name.givenName, { ...of(UNIT_E_ID), ...name }, DHO);
+
+    expect(namesOf(await listOf({ unit: UNIT_E_ID }, DHO))).toEqual([
+      'เด็กหญิง กมล ทดสอบ',
+      'นาง เกศ',
+      'นาย แก้ว เกตุทดลอง',
+      'นาง แก้ว สมมติ',
+      'นางสาว ขวัญ ทดสอบ',
+      'ไพร ทดสอบ',
+      'นาย สมศรี ทดสอบ',
+    ]);
+  });
+
+  it('gives the parts of each name, and the name alone for one recorded before it had parts', async () => {
+    const whole = 'นางขจี สมมติก่อนแยก';
+    await insertPersonWithoutResidence(env.DB, 'before-parts', whole);
+    await recordResponsibleUnit(env.DB, 'before-parts', UNIT_F_ID);
+    await register('มาลี', { ...of(UNIT_F_ID), nameTitle: 'nang' }, DHO);
+
+    expect(
+      (await listOf({ unit: UNIT_F_ID }, DHO)).people.map(({ fullName, nameParts }) => [
+        fullName,
+        nameParts,
+      ]),
+    ).toEqual([
+      // As it was written, title and all: nothing takes the title off it.
+      [whole, null],
+      ['นาง มาลี', { nameTitle: 'nang', givenName: 'มาลี', familyName: null }],
+    ]);
+  });
+
+  // Characterization: the Person ID broke ties before the order was a dictionary's (#12).
+  it('turns the page between two of the same name with neither lost nor shown twice', async () => {
+    const twin = { ...of(UNIT_G_ID), nameTitle: 'nang', familyName: 'สมมติคู่แฝด' };
+    for (let index = 1; index <= 49; index += 1) {
+      await insertPersonWithoutResidence(env.DB, `before-twins-${index}`, `กลอยใจ คนที่${index}`);
+      await recordResponsibleUnit(env.DB, `before-twins-${index}`, UNIT_G_ID);
+    }
+    for (const year of [1940, 1950]) {
+      await register('ขจี', { ...twin, dateOfBirth: { precision: 'year', year } }, DHO);
+    }
+    const page = async (number: string) =>
+      (await listOf({ unit: UNIT_G_ID, page: number }, DHO)).people;
+    const [first, second] = [await page('1'), await page('2')];
+
+    expect([first.length, second.length]).toEqual([50, 1]);
+    const twins = [...first, ...second].filter((one) => one.fullName === 'นาง ขจี สมมติคู่แฝด');
+    expect(twins.map(({ age }) => (age as { years: number }).years).sort()).toEqual([76, 86]);
+    expect(new Set([...first, ...second].map(({ fullName }) => fullName)).size).toBe(50);
   });
 });
 

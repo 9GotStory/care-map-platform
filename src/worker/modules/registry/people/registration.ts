@@ -1,6 +1,7 @@
 import { CURRENT_ADL_CRITERIA } from '@shared/modules/adl-criteria';
 import { MEMBERSHIP_STARTED, PERSON_REGISTERED } from '@shared/modules/registry';
 import { subdistrictCodeOf } from '@shared/schemas/master-data';
+import { fullNameOf } from '@shared/modules/person-name';
 import type { RegisterPerson, ResponsibleUnit } from '@shared/schemas/person';
 import type { AuditedAction } from '../../../platform/audit/audit-log';
 import type { OrganizationScope } from '../../../platform/authorization/authorization';
@@ -143,7 +144,7 @@ export async function registerPerson(
     return { refusal: OUTSIDE_AREA };
   }
   const candidate = {
-    fullName: person.fullName,
+    fullName: fullNameOf(person),
     dateOfBirth: person.dateOfBirth,
     subdistrictCode: subdistrictCodeOf(dwelling.villageCode),
   };

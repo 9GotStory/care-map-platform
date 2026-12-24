@@ -11,6 +11,7 @@ import { usePageRead } from '@/lib/use-page-read';
 import { contactNumberText } from '@/lib/contact-number';
 import { beYearOf, thaiDate } from '@/lib/thai-date';
 import { useDocumentTitle } from '@/lib/use-document-title';
+import { NAME_TITLE_TEXT } from '@shared/modules/person-name';
 import type { PersonSection } from '@shared/schemas/person';
 import { usePersonPageSections } from '../person-page-sections';
 import { RECORDED_AGE_SOURCE_LABEL } from '@/lib/person-labels';
@@ -18,6 +19,7 @@ import { CannotOpen } from './cannot-open';
 import { AgeText } from '@/components/shell/age-text';
 import {
   DEPENDENCY_LEVEL_LABEL,
+  NAME_PART_LABEL,
   NO_NATIONAL_ID_REASON_LABEL,
   NUMBER_STILL_TO_COMPLETE,
   PERSON_SECTION_LABEL,
@@ -149,6 +151,7 @@ function PersonHub({
 
       <div className="space-y-3 lg:col-start-1">
         <Section title="ตัวตน" state={person.sections.identity}>
+          <NameParts person={person} />
           <p className="tabular-nums">
             <BirthText dateOfBirth={person.dateOfBirth} />{' '}
             <FactStamp recorded={person.recorded.identity} />
@@ -334,6 +337,39 @@ function ToComplete({ sections }: { sections: readonly string[] }) {
         ))}
       </ul>
     </section>
+  );
+}
+
+/**
+ * The Person Name in its three parts (#110). One not known is said in plain words, never as a
+ * gap to fill; a name recorded before it had parts is shown whole, for nothing splits it.
+ */
+function NameParts({ person: { fullName, nameParts } }: { person: PersonView }) {
+  if (!nameParts) {
+    return (
+      <p>
+        <span className="text-mute">ชื่อ-สกุลตามที่บันทึก: </span>
+        {fullName}
+      </p>
+    );
+  }
+  const { nameTitle, givenName, familyName } = nameParts;
+  const parts = [
+    [NAME_PART_LABEL.nameTitle, nameTitle && NAME_TITLE_TEXT[nameTitle]],
+    [NAME_PART_LABEL.givenName, givenName],
+    [NAME_PART_LABEL.familyName, familyName],
+  ] as const;
+  return (
+    <p className="flex flex-wrap gap-x-4 gap-y-1">
+      {parts.map(([label, value]) => (
+        <Fragment key={label}>
+          <span className="break-words">
+            <span className="text-mute">{label}: </span>
+            {value ?? <span className="text-mute">ไม่ได้ระบุ</span>}
+          </span>{' '}
+        </Fragment>
+      ))}
+    </p>
   );
 }
 

@@ -17,6 +17,7 @@ import { exampleModule } from './test/example-module';
 import { activateModule, recordedStatuses } from './test/modules';
 import {
   mergeAway,
+  named,
   recordedIdOf,
   recordStatus,
   registeringAnyway,
@@ -118,7 +119,7 @@ const registration = (
     unit = UNIT_A_ID as string | null,
   } = {},
 ) => ({
-  fullName,
+  ...named(fullName),
   sex: 'female',
   dateOfBirth: { precision: 'year', year: 1946 },
   dwelling: dwelling ?? { houseNumber, villageCode, location },

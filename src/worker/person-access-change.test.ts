@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { RoleAssignment } from '@shared/schemas/access';
 import { createApp, type AppDependencies } from './app';
 import { seedAccount } from './test/accounts';
-import { registeringAnyway } from './test/registry';
+import { named, registeringAnyway } from './test/registry';
 import { MODULES } from './modules';
 import { recordedStatuses } from './test/modules';
 
@@ -83,7 +83,7 @@ async function register(headers: Headers, fullName: string): Promise<string> {
   const response = await registeringAnyway(
     (body) => send('POST', `${REGISTRY}/people`, headers, body),
     {
-      fullName,
+      ...named(fullName),
       sex: 'female',
       dateOfBirth: { precision: 'year', year: 1948 },
       dwelling: { houseNumber: '101/1', villageCode: VILLAGE },

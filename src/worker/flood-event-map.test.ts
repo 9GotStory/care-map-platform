@@ -3,7 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from './app';
 import { MODULES } from './modules';
 import { seedAccount } from './test/accounts';
-import { registeringAnyway } from './test/registry';
+import { named, registeringAnyway } from './test/registry';
 import { withStatuses } from './test/modules';
 
 /**
@@ -113,7 +113,7 @@ const at = (latitude: number, longitude: number) => ({
 
 async function register(headers: Headers, fullName: string, dwelling: unknown): Promise<void> {
   const response = await registeringAnyway((body) => send(`${REGISTRY}/people`, headers, body), {
-    fullName,
+    ...named(fullName),
     sex: 'female',
     dateOfBirth: { precision: 'date', date: '1944-12-01' },
     dwelling,

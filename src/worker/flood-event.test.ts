@@ -9,7 +9,7 @@ import { createScheduledHandler } from './scheduled';
 import { seedAccount } from './test/accounts';
 import { exampleModule, setExampleOpenEvents } from './test/example-module';
 import { recordEnrollment } from './test/flood';
-import { recordStatus, registeringAnyway } from './test/registry';
+import { named, recordStatus, registeringAnyway } from './test/registry';
 import { recordedStatuses, withStatuses } from './test/modules';
 
 /**
@@ -198,7 +198,7 @@ describe('choosing and previewing an area before declaring', () => {
     birthYear = 1950,
   ): Promise<string> {
     const response = await registeringAnyway((body) => send(`${REGISTRY}/people`, DHO, body), {
-      fullName,
+      ...named(fullName),
       sex: 'female',
       dateOfBirth: { precision: 'year', year: birthYear },
       dwelling,
@@ -482,7 +482,7 @@ describe('a declaration grants nobody more access (BEH-041)', () => {
   it("leaves another unit's account, and the people it reaches, as they were", async () => {
     await closeAll();
     const registered = await send(`${REGISTRY}/people`, UNIT_A, {
-      fullName: 'นางสมมติ ดอนของหน่วยเอ',
+      ...named('นางสมมติ ดอนของหน่วยเอ'),
       sex: 'female',
       dateOfBirth: { precision: 'year', year: 1950 },
       dwelling: { houseNumber: '27/9', villageCode: '99012703' },

@@ -4,7 +4,7 @@ import { createApp, type AppDependencies } from './app';
 import { registryModule } from './modules/registry/manifest';
 import { seedAccount } from './test/accounts';
 import { activateModule } from './test/modules';
-import { registeringAnyway } from './test/registry';
+import { named, registeringAnyway } from './test/registry';
 
 /**
  * A Dwelling's location and the village check (#17), through the Worker HTTP API
@@ -70,7 +70,7 @@ function read(url: string, headers: Record<string, string>) {
 
 /** The minimum registration, at a new Dwelling in this village with this location. */
 const registration = (fullName: string, villageCode: string, location?: unknown) => ({
-  fullName,
+  ...named(fullName),
   sex: 'male',
   dateOfBirth: { precision: 'year', year: 1950 },
   dwelling: { houseNumber: '7', villageCode, ...(location === undefined ? {} : { location }) },

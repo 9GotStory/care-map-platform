@@ -8,7 +8,7 @@ import { createScheduledHandler } from './scheduled';
 import { seedAccount } from './test/accounts';
 import { exampleModule } from './test/example-module';
 import { recordEnrollment, recordEvacuationLocation } from './test/flood';
-import { recordStatus, registeringAnyway, startDisposition } from './test/registry';
+import { named, recordStatus, registeringAnyway, startDisposition } from './test/registry';
 import { recordedStatuses, withStatuses } from './test/modules';
 
 /**
@@ -131,7 +131,7 @@ async function register(
 ): Promise<string> {
   houses += 1;
   const response = await registeringAnyway((body) => send(`${REGISTRY}/people`, headers, body), {
-    fullName,
+    ...named(fullName),
     sex: 'female',
     dateOfBirth: { precision: 'date', date: '1944-12-01' },
     dwelling: { houseNumber: String(houses), villageCode },
