@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 import { irreversibleButtonClass } from './form-controls';
 import { PanelActions, PanelDialog } from './panel-dialog';
@@ -7,8 +7,17 @@ import { PanelActions, PanelDialog } from './panel-dialog';
 const opensElsewhere = (event: MouseEvent) =>
   event.ctrlKey || event.metaKey || event.shiftKey || event.altKey;
 
-/** Where in the tab's history an entry stands, as the router numbers the ones it makes. */
-const placeOf = (state: unknown) => (state as { idx?: number } | null)?.idx;
+/** What the router keeps with each entry it makes in the tab's history: its place there, and its key. */
+const entryOf = (state: unknown) => (state ?? {}) as { idx?: number; key?: string };
+
+/** What stands in the way of the browser's Back while a guard is shown. */
+let onBack: ((event: PopStateEvent) => void) | undefined;
+/**
+ * Chromium calls what listens to `popstate` in the order it was added, with no regard to
+ * `capture`. So this listens from when the app is loaded, before BrowserRouter does: a guard
+ * that began to listen once it is shown would hear of it only after the router had left.
+ */
+window.addEventListener('popstate', (event) => onBack?.(event));
 
 /**
  * Asks before a link, the browser's Back, a reload or a closed tab leaves the page a form is
@@ -24,7 +33,9 @@ export function UnsavedGuard({
   primaryButton: string;
 }) {
   const id = useId();
-  const location = useLocation();
+  const { pathname, key } = useLocation();
+  /** Where in the tab's history this page stands. */
+  const place = useRef<number>(undefined);
   /** The way out that was stopped, to be taken if they still want to leave. */
   const [wayOut, setWayOut] = useState<() => void>();
   const [leaving, setLeaving] = useState(false);
@@ -42,28 +53,30 @@ export function UnsavedGuard({
     };
     // The browser asks in its own words before a reload or a closed tab.
     const onUnload = (event: BeforeUnloadEvent) => event.preventDefault();
+    // The browser may be ahead of the router, on the way back already: that is another entry.
+    const { idx, key: keyNow = 'default' } = entryOf(window.history.state);
+    if (keyNow === key) place.current = idx;
     // The browser has gone back already, and only the router has yet to follow: this returns
     // it to the page, for BrowserRouter has no blocker of its own.
-    const here = window.location.pathname;
-    const place = placeOf(window.history.state);
-    const onPopState = (event: PopStateEvent) => {
-      const landed = placeOf(event.state);
-      if (window.location.pathname === here || place === undefined || landed === undefined) return;
+    onBack = (event) => {
+      const { idx: landed } = entryOf(event.state);
+      const from = place.current;
+      if (window.location.pathname === pathname || from === undefined || landed === undefined)
+        return;
       event.stopImmediatePropagation();
-      window.history.go(place - landed);
-      setWayOut(() => () => window.history.go(landed - place));
+      window.history.go(from - landed);
+      setWayOut(() => () => window.history.go(landed - from));
     };
     // Before the router hears of it, wherever on the page the link is.
     document.addEventListener('click', onClick, { capture: true });
     window.addEventListener('beforeunload', onUnload);
-    window.addEventListener('popstate', onPopState, { capture: true });
     return () => {
       document.removeEventListener('click', onClick, { capture: true });
       window.removeEventListener('beforeunload', onUnload);
-      window.removeEventListener('popstate', onPopState, { capture: true });
+      onBack = undefined;
     };
     // Each step of the page stands at another place in history.
-  }, [leaving, location]);
+  }, [leaving, pathname, key]);
 
   useEffect(() => {
     // Once nothing listens any more, so that it is not stopped again.

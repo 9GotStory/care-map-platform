@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { BrowserRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -260,6 +260,33 @@ describe('leaving the registration form with something typed (#108)', () => {
     await user.click(await screen.findByRole('button', LEAVE));
     expect(await onPeopleList()).toBeVisible();
     expect(window.location.pathname).toBe('/people');
+  });
+
+  it('keeps whoever stays, on a Back that comes before the form is drawn', async () => {
+    serve();
+    window.history.pushState(null, '', '/people');
+    const user = userEvent.setup();
+    renderApp();
+    await user.click(await screen.findByRole('link', { name: 'ลงทะเบียนคนใหม่' }));
+    await openForm(user);
+    window.history.back();
+    const returning = await screen.findByRole('button', { name: 'กลับไปที่แบบฟอร์มที่กรอกไว้' });
+    const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+    // Outside what the test library waits for, and with the page kept busy, the browser has
+    // gone back before React draws the form.
+    returning.click();
+    window.history.go(-2);
+    // A browser takes a moment to go where it is sent, and React draws the form meanwhile.
+    const go = window.history.go.bind(window.history);
+    vi.spyOn(window.history, 'go').mockImplementation((delta) => void setTimeout(go, 50, delta));
+    const start = performance.now();
+    while (performance.now() - start < 20);
+
+    await user.click(await screen.findByRole('button', STAY));
+    await act(() => wait(300));
+    expect(window.location.pathname).toBe('/people/new');
+    expect(screen.getByRole('heading', { name: 'ลงทะเบียนคนใหม่', level: 1 })).toBeVisible();
   });
 
   it('says nothing more once the registration is saved', async () => {
