@@ -12,7 +12,7 @@ import {
   type ContractCall,
   type ContractRequest,
 } from '../../../platform/modules/public-contract';
-import { resolveIds } from '../aliases/alias-repository';
+import { aliasesOf, resolveIds } from '../aliases/alias-repository';
 import { digestOf, POSSIBLE_DUPLICATE, tellingOf } from '../duplicates/duplicate-detection';
 import {
   exists,
@@ -60,6 +60,7 @@ import {
   type PersonCareNetworkContact,
   type PersonBatch,
   type PersonSummary,
+  type RecordedPersonIds,
   type RegistryContract,
 } from '../public-contract';
 
@@ -75,6 +76,7 @@ const CALL = {
   // Refused or not, it says something of their standing in the registry, as personStates does.
   newReferences: { action: 'contract.registry.new-references', fields: ['identity'] },
   canonicalPersons: { action: 'contract.registry.canonical-persons', fields: ['identity'] },
+  recordedPersonIds: { action: 'contract.registry.recorded-person-ids', fields: ['identity'] },
   standingDwellings: { action: 'contract.registry.standing-dwellings', fields: ['residence'] },
   latestStatuses: { action: 'contract.registry.latest-statuses', fields: ['identity'] },
   // Name, age and statuses; the village; the Dependency Level.
@@ -309,6 +311,21 @@ export function registryContract(request: ContractRequest): RegistryContract {
       (await batched(request, CALL.canonicalPersons, context, query, personStatesOf)).map(
         ({ personId, aliasOf }) => ({ personId, canonicalPersonId: aliasOf ?? personId }),
       ),
+    recordedPersonIds: async (context, query) =>
+      (
+        await batched(request, CALL.recordedPersonIds, context, query, async (db, scope, ids) => {
+          const inReach = await personStatesOf(db, scope, ids);
+          const standing = inReach.map(({ personId }) => personId);
+          const aliases = await aliasesOf(db, 'person', standing);
+          return standing.map((personId): RecordedPersonIds & MaybeAlias => ({
+            personId,
+            recordedIds: [
+              personId,
+              ...aliases.filter(({ aliasOf }) => aliasOf === personId).map(({ id }) => id),
+            ],
+          }));
+        })
+      ).map(({ personId, recordedIds }) => ({ personId, recordedIds })),
     async standingDwellings(context, { dwellingIds }) {
       const call = CALL.standingDwellings;
       const { organizationScope } = await checkedContext(request, call, context);

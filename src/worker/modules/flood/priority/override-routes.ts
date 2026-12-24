@@ -14,6 +14,7 @@ import { ChangeRefusedError, commitChange } from '../../../platform/transactions
 import { LIST_FIELDS } from '../event-list/event-list';
 import { personOnOpenList } from '../event-list/person-on-list';
 import { FLOOD_ACTIONS, FLOOD_PERMISSIONS, WITHDRAW_OVERRIDE_AUDIT_ACTION } from '../permissions';
+import { recordedIdsOf } from '../recorded-ids';
 import { priorityCriteriaInForce, type PriorityCriteria } from './criteria';
 import { overrideRecordsOf, overrideStatement, type OverrideRecord } from './override-repository';
 
@@ -83,7 +84,11 @@ async function save(
   const found = await personOnOpenList(c, audited, { eventId, person, closed: EVENT_CLOSED });
   if (found instanceof Response) return found;
   const { personId, responsibleUnit, reader } = found;
-  const history = await overrideRecordsOf(c.env.DB, eventId, [personId]);
+  const history = await overrideRecordsOf(
+    c.env.DB,
+    eventId,
+    await recordedIdsOf(reader, [personId]),
+  );
   if (change.kind === 'withdrawal' && history.at(-1)?.kind !== 'override') {
     return refuse(c, audited, { ...NO_OVERRIDE, target: personId });
   }

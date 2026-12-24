@@ -221,6 +221,32 @@ describe('a merged-away ID leads to the one that stands (BEH-018, #1 story 119, 
     ]);
   });
 
+  it('gives every Person ID that what is known of a Person may be recorded under (#38)', async () => {
+    const [first, second, standing, alone] = [
+      'นางสมมติ ไอดีแรก',
+      'นางสมมติ ไอดีสอง',
+      'นางสมมติ ไอดีที่ยืนอยู่',
+      'นางสมมติ ไอดีเดียว',
+    ] as const;
+    const handles = [];
+    for (const name of [first, standing, alone]) handles.push(await register(UNIT_A, name));
+    await register(UNIT_A, second);
+    // The first leads to the one that stands by a later merge, as the second does by its own.
+    await mergeAway(env.DB, 'person', first, second);
+    await mergeAway(env.DB, 'person', second, standing);
+    const idOf = (name: string) => recordedIdOf(env.DB, 'person', name);
+    const all = await Promise.all([first, second, standing].map(idOf));
+
+    const answers = await batch('recorded-ids', UNIT_A, handles);
+
+    expect(answers.map(({ recordedIds }) => [...(recordedIds as string[])].sort())).toEqual([
+      all.toSorted(),
+      all.toSorted(),
+      [await idOf(alone)],
+    ]);
+    expect(await batch('recorded-ids', UNIT_B, handles)).toEqual([]);
+  });
+
   it('gives the Dwelling that stands for each Dwelling asked about, itself when it stands', async () => {
     const away = await dwellingOf(await register(UNIT_A, 'นางสมมติ บ้านถูกรวมหาไอดี'), UNIT_A);
     const kept = await dwellingOf(await register(UNIT_A, 'นางสมมติ บ้านยืนอยู่หาไอดี'), UNIT_A);

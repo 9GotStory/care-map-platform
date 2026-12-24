@@ -29,6 +29,7 @@ import { byPriority } from '../priority/evacuation-priority';
 import { overridesInForce, type OverrideInForce } from '../priority/override-repository';
 import { overrideViewsOf } from '../priority/override-view';
 import { prioritiesOf } from '../priority/priorities';
+import { recordedIdsOf, type RecordedIds } from '../recorded-ids';
 import type { CalculatedPriority } from '@shared/schemas/evacuation-priority';
 
 /** A Person on the list, with the facts that put them there. */
@@ -69,12 +70,13 @@ async function membersAmong(
   { db, registry, context }: ListReader,
   dwellings: readonly PersonDwelling[],
   emergency: ReadonlySet<string>,
+  ids: RecordedIds,
 ): Promise<ListMember[]> {
   const batch = { personIds: dwellings.map(({ personId }) => personId) };
   const [memberships, dependencies, enrolled] = await Promise.all([
     registry.memberships(context, batch).then(byPerson),
     registry.medicalDeviceDependencies(context, batch).then(byPerson),
-    enrolledAmong(db, batch.personIds),
+    enrolledAmong(db, ids),
   ]);
   return dwellings.flatMap((dwelling) => {
     const { personId } = dwelling;
@@ -137,6 +139,20 @@ async function dwellingsByEnrollment(
   return dwellings.filter((dwelling) => isInArea({ villageCodes }, dwelling));
 }
 
+/** The Canonical Person IDs of those with an Emergency Enrollment in this event whom this reader reaches. */
+async function inEmergency(
+  { db, registry, context }: ListReader,
+  eventId: string,
+): Promise<Set<string>> {
+  const canonical = new Set<string>();
+  for (const personIds of batchesOf(await emergencyEnrolledIn(db, eventId))) {
+    for (const { canonicalPersonId } of await registry.canonicalPersons(context, { personIds })) {
+      canonical.add(canonicalPersonId);
+    }
+  }
+  return canonical;
+}
+
 /** Where one Person in the area lives, and whose they are: one for each of them. */
 export interface Home {
   dwellingId: string;
@@ -173,16 +189,19 @@ export async function membersOf(
   criteria: PriorityCriteria | undefined,
 ): Promise<EventMembers> {
   const { db, registry, context } = reader;
-  const emergency = new Set(await emergencyEnrolledIn(db, eventId));
+  const emergency = await inEmergency(reader, eventId);
   const notYetMet = new Set(emergency);
+  const recordedIds = new Map<string, string>();
   const members: ListMember[] = [];
   const unitOf = new Map<string, PrimaryResponsibleUnit>();
   const homes: Home[] = [];
   const add = async (dwellings: readonly PersonDwelling[]) => {
     const personIds = dwellings.map(({ personId }) => personId);
+    const ids = await recordedIdsOf(reader, personIds);
+    ids.forEach((personId, id) => recordedIds.set(id, personId));
     const [units, among] = await Promise.all([
       registry.responsibleUnits(context, { personIds }),
-      membersAmong(reader, dwellings, emergency),
+      membersAmong(reader, dwellings, emergency, ids),
     ]);
     units.forEach(({ personId, responsibleUnit }) => unitOf.set(personId, responsibleUnit));
     for (const { personId, dwellingId } of dwellings) {
@@ -200,9 +219,9 @@ export async function membersOf(
   }
   const personIds = members.map(({ personId }) => personId);
   const [statusRecords, priorities, overrides] = await Promise.all([
-    statusRecordsOf(db, eventId, personIds),
+    statusRecordsOf(db, eventId, recordedIds),
     prioritiesOf(reader, personIds, criteria),
-    overridesInForce(db, eventId, personIds),
+    overridesInForce(db, eventId, recordedIds),
   ]);
   const recordsOf = recordsByPerson(statusRecords);
   const standing: StandingMember[] = members.sort(byPlace).flatMap((member) => {
@@ -238,11 +257,11 @@ export async function standingOnList(
   { eventId, villageCodes }: ListedEvent,
   personId: string,
 ): Promise<'listed' | 'not_listed' | 'out_of_reach'> {
-  const { db, registry, context } = reader;
+  const { registry, context } = reader;
   const batch = { personIds: [personId] };
   const [state] = await registry.personStates(context, batch);
   if (!state) return 'out_of_reach';
-  const emergency = new Set(await emergencyEnrolledIn(db, eventId));
+  const emergency = await inEmergency(reader, eventId);
   // "Persons by area" answers for the Active, not Deceased; anyone else is there by enrollment.
   const counted = state.registrationStatus === 'active' && state.vitalStatus !== 'deceased';
   const dwellings = counted
@@ -254,7 +273,9 @@ export async function standingOnList(
         villageCodes,
         emergency.has(personId) ? batch.personIds : [],
       );
-  return (await membersAmong(reader, dwellings, emergency)).length > 0 ? 'listed' : 'not_listed';
+  const ids = await recordedIdsOf(reader, batch.personIds);
+  const members = await membersAmong(reader, dwellings, emergency, ids);
+  return members.length > 0 ? 'listed' : 'not_listed';
 }
 
 /** The fields it takes to say whether an event holds anyone: where people live and whether they are still there. */

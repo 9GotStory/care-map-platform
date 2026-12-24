@@ -792,8 +792,8 @@ describe('every Module concerned ends its active enrollments (#1 stories 45, 50;
     expect(await progressOf(office)).toMatchObject({ 'active-care': 'confirmed' });
   });
 
-  it('keeps the command waiting for Flood and PM2.5, which handle it with #38 and #52', async () => {
-    const fullName = 'นางสมมติ รอน้ำท่วมและฝุ่น';
+  it('reaches Flood though it is not Activated, and waits for PM2.5, which handles it with #52', async () => {
+    const fullName = 'นางสมมติ ถึงน้ำท่วมรอฝุ่น';
     const handle = await register(fullName);
     expect((await confirmDeath(handle)).status).toBe(201);
 
@@ -802,7 +802,7 @@ describe('every Module concerned ends its active enrollments (#1 stories 45, 50;
     const { endingEnrollments } = await pageOf(await handleFor(fullName, DHO), DHO);
     expect(endingEnrollments).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ moduleId: 'flood', state: 'waiting', settledAt: null }),
+        expect.objectContaining({ moduleId: 'flood', state: 'confirmed' }),
         expect.objectContaining({ moduleId: 'pm25', state: 'waiting', settledAt: null }),
       ]),
     );
@@ -1144,7 +1144,7 @@ describe('what the screens ask the server instead of guessing (#21)', () => {
 
     expect(page.canCorrectDeath).toBe(true);
     expect(page.endingEnrollments).toContainEqual(
-      expect.objectContaining({ moduleId: 'flood', moduleName: 'น้ำท่วม', state: 'waiting' }),
+      expect.objectContaining({ moduleId: 'flood', moduleName: 'น้ำท่วม', state: 'confirmed' }),
     );
   });
 });

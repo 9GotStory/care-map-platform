@@ -73,6 +73,25 @@ export async function resolveIds(
   };
 }
 
+/** Every alias that leads to one of these IDs, which stand, in one query. */
+export async function aliasesOf(
+  db: D1Database,
+  kind: AliasKind,
+  standingIds: readonly string[],
+): Promise<GivenAlias[]> {
+  if (standingIds.length === 0) return [];
+  const { results } = await db
+    .prepare(
+      `SELECT l.alias_id AS id, l.standing_id AS aliasOf FROM registry_alias l
+        WHERE l.subject_kind = ? AND l.standing_id IN (SELECT value FROM json_each(?))
+          AND ${inForce('l')}
+        ORDER BY l.alias_id`,
+    )
+    .bind(kind, JSON.stringify(standingIds))
+    .all<{ id: string; aliasOf: string }>();
+  return results.map((alias) => ({ kind, ...alias }));
+}
+
 /**
  * Records that one ID was merged into another (#1 story 119), to commit in the merge's own
  * change (#61, #63). Every alias that led to the merged-away ID leads to the standing one from

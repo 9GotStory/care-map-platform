@@ -3,6 +3,7 @@ import type { RecordedStamp } from '@shared/schemas/recorded-stamp';
 import { displayNamesOf } from '../../../platform/accounts/account-repository';
 import { recordedStampOf } from '../../../platform/accounts/recorded-stamp';
 import type { ListReader } from '../../registry/public-contract';
+import { recordedIdsOf } from '../recorded-ids';
 import { currentOf, recordsByPerson, type StatusRecord } from './evacuation-status';
 import { listEvacuationLocations, statusRecordsOf } from './status-repository';
 
@@ -44,7 +45,11 @@ export const statusesOf = async (
   reader: ListReader,
   eventId: string,
   personIds: readonly string[],
-) => statusesFrom(reader, await statusRecordsOf(reader.db, eventId, personIds));
+) =>
+  statusesFrom(
+    reader,
+    await statusRecordsOf(reader.db, eventId, await recordedIdsOf(reader, personIds)),
+  );
 
 /** How a Person stands by these records of one event, every one of theirs among them. */
 export async function statusesFrom(

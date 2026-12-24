@@ -90,6 +90,7 @@ const CALLS: Record<
   area: { field: 'residence' },
   states: { field: 'identity', batched: (contract) => contract.personStates },
   'canonical-persons': { field: 'identity', batched: (contract) => contract.canonicalPersons },
+  'recorded-ids': { field: 'identity', batched: (contract) => contract.recordedPersonIds },
   summaries: { field: 'health', batched: (contract) => contract.personSummaries },
   dwellings: { field: 'residence', batched: (contract) => contract.dwellings },
   'dwelling-locations': { field: 'residence', batched: (contract) => contract.dwellingLocations },
