@@ -101,6 +101,17 @@ describe('account management screens', () => {
     }
   });
 
+  it('names the account list in the browser tab', async () => {
+    serve({
+      'GET /api/me': () => Response.json(ADMIN_ME),
+      'GET /api/accounts': () => Response.json({ accounts: [STAFF] }),
+    });
+    renderAt('/accounts');
+
+    await screen.findByRole('heading', { name: 'บัญชีผู้ใช้' });
+    expect(document.title).toBe('บัญชีผู้ใช้ · Care Map');
+  });
+
   it('keeps the office home for someone who is also District Health Office Staff', async () => {
     serve({
       'GET /api/me': () =>
@@ -150,6 +161,35 @@ describe('account management screens', () => {
       permissionSets: ['identifier_reveal'],
       reason: 'เริ่มงานตามคำสั่ง',
     });
+  });
+
+  it('names the page for adding an account in the browser tab', async () => {
+    serve({ 'GET /api/me': () => Response.json(ADMIN_ME) });
+    renderAt('/accounts/new');
+
+    await screen.findByRole('heading', { name: 'เพิ่มบัญชีผู้ใช้' });
+    expect(document.title).toBe('เพิ่มบัญชีผู้ใช้ · Care Map');
+  });
+
+  it('never names whose account is open in the browser tab', async () => {
+    serve({
+      'GET /api/me': () => Response.json(ADMIN_ME),
+      [`GET /api/accounts/${STAFF_ID}`]: () =>
+        Response.json({ account: { ...STAFF, identities: [] } }),
+    });
+    renderAt(`/accounts/${STAFF_ID}`);
+
+    await screen.findByRole('heading', { name: 'สมศรี ทดสอบ' });
+    // The heading is the account's name; the browser keeps a title beyond the session.
+    expect(document.title).toBe('หน้าบัญชีผู้ใช้ · Care Map');
+  });
+
+  it('marks the English name in what it says of the sign-in reference', async () => {
+    serve({ 'GET /api/me': () => Response.json(ADMIN_ME) });
+    renderAt('/accounts/new');
+
+    const hint = await screen.findByText(/^ใช้รหัสอ้างอิงที่ผู้ใช้เห็นในหน้า/);
+    expect(within(hint).getByText('Care Map')).toHaveAttribute('lang', 'en');
   });
 
   it('names each permission set by its label alone, with what it needs as its description', async () => {
@@ -419,7 +459,7 @@ describe('account management screens', () => {
     renderAt('/accounts');
 
     expect(await screen.findByText('K7PQ-3MZA')).toBeInTheDocument();
-    expect(screen.getByText('บัญชีนี้ยังใช้ Care Map ไม่ได้')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'บัญชีนี้ยังใช้ Care Map ไม่ได้' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'บัญชีผู้ใช้' })).not.toBeInTheDocument();
     expect(screen.queryByText('ผู้ดูแลระบบ ทดสอบ')).not.toBeInTheDocument();
   });

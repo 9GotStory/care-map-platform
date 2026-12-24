@@ -11,6 +11,7 @@ import {
 import { PageReadState } from '@/components/shell/page-read-state';
 import { SaveButton } from '@/components/shell/save-button';
 import { SaveFailure } from '@/components/shell/save-failure';
+import { useDocumentTitle } from '@/lib/use-document-title';
 import { usePageRead } from '@/lib/use-page-read';
 import {
   controlClass,
@@ -48,6 +49,7 @@ const TABS: readonly { tab: Tab; label: string }[] = [
 
 /** Registry master data (#9): the Geographic Scope's subdistricts and villages, Service Units and Service Areas. */
 export function MasterDataPage() {
+  useDocumentTitle('ข้อมูลหลัก');
   const masterData = useQuery(masterDataQueryOptions);
   const [tab, setTab] = useState<Tab>('areas');
   const read = usePageRead(masterData);

@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router';
 import { PageReadState } from '@/components/shell/page-read-state';
 import { SaveButton } from '@/components/shell/save-button';
 import { SaveFailure } from '@/components/shell/save-failure';
+import { useDocumentTitle } from '@/lib/use-document-title';
 import { usePageRead } from '@/lib/use-page-read';
 import {
   controlClass,
@@ -35,6 +36,7 @@ import { RoleText } from './shown-role';
 const SAVED = 'บันทึกแล้ว มีผลตั้งแต่คำขอถัดไปของผู้ใช้';
 
 export function AccountPage() {
+  useDocumentTitle('หน้าบัญชีผู้ใช้');
   const { userId = '' } = useParams();
   const account = useQuery(accountQueryOptions(userId));
   const read = usePageRead(account);

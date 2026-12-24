@@ -112,7 +112,9 @@ interface SavedStatus {
 
 /** A unit's own people in the event's area, or everyone there for the district (Spec #2 stories 13–25). */
 function EventList({ eventId, atHome = false }: { eventId: string; atHome?: boolean }) {
-  useDocumentTitle('เหตุการณ์น้ำท่วม');
+  // As its heading, without the event's own name, which is free text.
+  const title = atHome ? 'รายชื่อในเหตุการณ์น้ำท่วม' : 'เหตุการณ์น้ำท่วม';
+  useDocumentTitle(title);
   const session = useQuery(sessionQueryOptions);
   // District Health Office Staff see many units' people, so each row says whose they are.
   const showsUnit =
@@ -246,7 +248,7 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
     <section data-wide className="space-y-4">
       <div className="space-y-1">
         <h1 className={`${pageTitleClass} break-words`}>
-          {atHome ? 'รายชื่อในเหตุการณ์น้ำท่วม' : (event?.name ?? 'เหตุการณ์น้ำท่วม')}
+          {atHome ? title : (event?.name ?? title)}
         </h1>
         {!atHome && event && <p className="text-pretty break-words">{event.area}</p>}
       </div>

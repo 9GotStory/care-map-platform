@@ -110,6 +110,14 @@ describe('the master data screen', () => {
     expect(screen.queryByRole('heading', { name: 'ข้อมูลหลัก' })).not.toBeInTheDocument();
   });
 
+  it('is named in the browser tab as in its heading', async () => {
+    serve(ADMIN_ME);
+    renderAt('/master-data');
+
+    await screen.findByRole('heading', { name: 'ข้อมูลหลัก' });
+    expect(document.title).toBe('ข้อมูลหลัก · Care Map');
+  });
+
   it('shows the subdistricts of the Geographic Scope with their villages', async () => {
     serve(ADMIN_ME);
     renderAt('/master-data');

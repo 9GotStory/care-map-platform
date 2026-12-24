@@ -553,7 +553,7 @@ describe('a save that did not happen', () => {
       await user.click(choose('รออพยพ'));
       await user.click(saveButton());
 
-      expect(await screen.findByText(title)).toBeVisible();
+      expect(await screen.findByRole('heading', { name: title })).toBeVisible();
       expect(screen.getByText(/สิ่งที่เพิ่งกดบันทึกยังไม่ได้บันทึก/)).toBeVisible();
       expect(screen.queryByText(RECORDED.fullName)).toBeNull();
     },

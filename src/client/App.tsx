@@ -7,6 +7,7 @@ import {
 import { useEffect, useState, type ReactNode } from 'react';
 import { NavLink, Route, Routes } from 'react-router';
 import { DistrictOverview } from '@/components/shell/district-overview';
+import { EnglishWords } from '@/components/shell/english-words';
 import { EventHome } from '@/components/shell/event-home';
 import { LoadingPlaceholder } from '@/components/shell/loading-placeholder';
 import { NotFoundPage } from '@/components/shell/not-found-page';
@@ -29,6 +30,7 @@ import {
   type Session,
 } from '@/features/session/queries';
 import { SessionEndedError, type SessionEnd } from '@/lib/api';
+import { useDocumentTitle } from '@/lib/use-document-title';
 import { FRONTEND_MODULES } from '@/modules';
 import { PersonPageSections } from '@/modules/person-page-sections';
 import { activatedManifests, isForRoles, type FrontendModuleManifest } from '@/modules/manifest';
@@ -94,7 +96,10 @@ export function App({
       <header className="border-b border-line bg-card">
         <div className="mx-auto flex max-w-(--shell-width) items-center gap-4 px-4 py-3">
           <div className="leading-tight whitespace-nowrap">
-            <span className="block text-wordmark-phone font-bold tracking-[-0.01em] sm:text-wordmark">
+            <span
+              lang="en"
+              className="block text-wordmark-phone font-bold tracking-[-0.01em] sm:text-wordmark"
+            >
               Care Map
             </span>
             {/* The line keeps its height until the office is known. */}
@@ -185,6 +190,12 @@ function SessionView({
   }
 }
 
+/** The home while no Module draws one for the user's role. */
+function EmptyHome() {
+  useDocumentTitle('หน้าแรก');
+  return <p className="text-mute">ยังไม่มีงานในหน้านี้ เมนูของแต่ละงานจะเพิ่มเข้ามาภายหลัง</p>;
+}
+
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   `inline-flex min-h-11 items-center rounded-[4px] font-semibold text-flood hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flood sm:min-h-0 ${isActive ? 'underline underline-offset-4' : ''}`;
 
@@ -205,7 +216,7 @@ function SignedInShell({
   const managesAccounts = held.includes('system_administrator');
   const canReadAuditLog = permissionSets.includes('audit_viewer');
   const approvesModules = permissionSets.includes('module_activation_approver');
-  const emptyHome = <p className="text-mute">ยังไม่มีงานในหน้านี้ เมนูของแต่ละงานจะเพิ่มเข้ามาภายหลัง</p>;
+  const emptyHome = <EmptyHome />;
   const moduleLinks = modules
     .flatMap((manifest) => manifest.navigation)
     .filter((link) => isForRoles(link, held));
@@ -281,9 +292,12 @@ function SignedInShell({
 }
 
 function Notice({ title, children, role }: { title: string; children: ReactNode; role?: 'alert' }) {
+  useDocumentTitle(title);
   return (
     <section role={role} className="max-w-xl rounded-xl border border-line bg-card p-6">
-      <h1 className="mb-2 text-2xl leading-snug font-bold tracking-[-0.01em]">{title}</h1>
+      <h1 className="mb-2 text-2xl leading-snug font-bold tracking-[-0.01em]">
+        <EnglishWords>{title}</EnglishWords>
+      </h1>
       <div className="text-ink">{children}</div>
     </section>
   );

@@ -150,6 +150,13 @@ describe('the Modules administration screen', () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
+  it('is named in the browser tab as in its heading', async () => {
+    serve(APPROVER_ME, () => Response.json({ modules: [REGISTRY] }));
+    renderAt('/modules');
+
+    await screen.findByRole('heading', { name: 'การเปิดใช้โมดูล' });
+    expect(document.title).toBe('การเปิดใช้โมดูล · Care Map');
+  });
 
   it('is offered only to the module activation approver', async () => {
     serve({ ...APPROVER_ME, permissionSets: [] }, () => Response.json({ modules: [] }));

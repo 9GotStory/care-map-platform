@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DISTRICT_HEALTH_OFFICE } from '@/test/district-health-office';
+import indexHtml from '../../index.html?raw';
 import { App } from './App';
 
 const SIGNED_IN = {
@@ -30,6 +31,14 @@ function renderApp() {
 function respondToMe(response: Response) {
   return vi.spyOn(globalThis, 'fetch').mockImplementation(async () => response.clone());
 }
+
+describe('the document', () => {
+  // Characterization: the page was in Thai already; mutation-checked against `lang="en"`.
+  it('is in Thai, so a screen reader reads it with a Thai voice (WCAG 3.1.1)', () => {
+    const page = new DOMParser().parseFromString(indexHtml, 'text/html');
+    expect(page.documentElement.lang).toBe('th');
+  });
+});
 
 describe('the Care Map shell', () => {
   afterEach(() => {
@@ -111,6 +120,52 @@ describe('the Care Map shell', () => {
     expect(screen.queryAllByRole('button')).toEqual([]);
     expect(screen.getByText('ข้อมูลสมมติ')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'ออกจากระบบ' })).toBeInTheDocument();
+  });
+
+  it.each([
+    [
+      'waits for its account to be approved',
+      'บัญชีนี้ยังใช้ Care Map ไม่ได้ · Care Map',
+      403,
+      {
+        code: 'NOT_APPROVED',
+        message: 'x',
+        details: {
+          signInReference: 'K7PQ-3MZA',
+          syntheticDataLabel: true,
+          districtHealthOffice: DISTRICT_HEALTH_OFFICE,
+        },
+      },
+    ],
+    [
+      'has expired',
+      'การเข้าสู่ระบบหมดอายุแล้ว · Care Map',
+      401,
+      { code: 'SESSION_EXPIRED', message: 'x' },
+    ],
+    [
+      'cannot be read',
+      'เปิด Care Map ไม่สำเร็จ · Care Map',
+      500,
+      { code: 'INTERNAL_SERVER_ERROR', message: 'x' },
+    ],
+  ])('names the page in the browser tab when the sign-in %s', async (_, title, status, error) => {
+    respondToMe(Response.json({ error }, { status }));
+    renderApp();
+
+    await screen.findByRole('heading', { level: 1 });
+    expect(document.title).toBe(title);
+  });
+
+  it('marks its own name as English, for a screen reader to say it so (WCAG 3.1.2)', async () => {
+    respondToMe(
+      Response.json({ error: { code: 'INTERNAL_SERVER_ERROR', message: 'x' } }, { status: 500 }),
+    );
+    renderApp();
+
+    const heading = await screen.findByRole('heading', { name: 'เปิด Care Map ไม่สำเร็จ' });
+    expect(within(heading).getByText('Care Map')).toHaveAttribute('lang', 'en');
+    expect(within(screen.getByRole('banner')).getByText('Care Map')).toHaveAttribute('lang', 'en');
   });
 
   it('tells a user whose sign-in expired, and signs in again on the same page', async () => {

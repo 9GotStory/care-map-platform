@@ -93,6 +93,14 @@ describe('the district overview, the home of District Health Office Staff', () =
     ).toHaveAttribute('href', '/example/events/event-1');
   });
 
+  it('is named in the browser tab as in its heading', async () => {
+    serve(DHO_STAFF, []);
+    renderHome();
+
+    await screen.findByRole('heading', { name: 'ภาพรวมอำเภอ' });
+    expect(document.title).toBe('ภาพรวมอำเภอ · Care Map');
+  });
+
   it('says so when no event is open', async () => {
     serve(DHO_STAFF, []);
     renderHome();
@@ -291,5 +299,19 @@ describe('the home of someone who holds several roles', () => {
     renderHome([withUnitHome]);
 
     expect(await screen.findByRole('heading', { name: 'บัญชีผู้ใช้' })).toBeInTheDocument();
+  });
+});
+
+describe('the home of someone with no work on it yet', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('is named in the browser tab as the home', async () => {
+    serve([], []);
+    renderHome();
+
+    await screen.findByText(/ยังไม่มีงานในหน้านี้/);
+    expect(document.title).toBe('หน้าแรก · Care Map');
   });
 });

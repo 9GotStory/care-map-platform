@@ -66,6 +66,14 @@ describe('the Audit Viewer screen', () => {
     expect(screen.queryByRole('link', { name: 'บันทึกการตรวจสอบ' })).not.toBeInTheDocument();
   });
 
+  it('is named in the browser tab as in its heading', async () => {
+    serve(VIEWER_ME, () => Response.json({ entries: [ENTRY], total: 1, page: 1, pageSize: 50 }));
+    renderAt('/audit');
+
+    await screen.findByRole('heading', { name: 'บันทึกการตรวจสอบ' });
+    expect(document.title).toBe('บันทึกการตรวจสอบ · Care Map');
+  });
+
   it('lists entries with their outcome in words', async () => {
     serve(VIEWER_ME, () => Response.json({ entries: [ENTRY], total: 1, page: 1, pageSize: 50 }));
     renderAt('/');
@@ -181,6 +189,14 @@ describe('the Audit Viewer screen', () => {
     renderAt('/audit');
 
     expect(await screen.findByText('บนแผนที่ 87 คน')).toBeInTheDocument();
+  });
+
+  it('marks the English words of a filter, which keeps its name', async () => {
+    serve(VIEWER_ME, () => Response.json({ entries: [], total: 0, page: 1, pageSize: 50 }));
+    renderAt('/audit');
+
+    expect(await screen.findByRole('textbox', { name: 'ผู้กระทำ (User ID)' })).toBeInTheDocument();
+    expect(screen.getByText('User ID')).toHaveAttribute('lang', 'en');
   });
 
   it('sends the filters in the request body, never in the address', async () => {
