@@ -190,6 +190,39 @@ describe('The reading history of a subdistrict', () => {
   });
 });
 
+// BEH-045: after an outage longer than the span, the latest reading is not among the entries.
+describe('A latest reading from before the span', () => {
+  it('is shown as Stale with its time, its source and its nature', async () => {
+    const gap = { kind: 'gap', from: HISTORY.from, to: '2026-12-15T07:00:00.000Z' };
+    const latest = {
+      state: 'stale',
+      value: 22.5,
+      dataTime: '2026-12-13T07:00:00.000Z',
+      source: MOCK,
+      nature,
+    };
+    serve(() =>
+      Response.json({
+        ...HISTORY,
+        history: [
+          { averagingPeriod: '1h', latest, entries: [gap] },
+          { averagingPeriod: '24h', latest: { state: 'unavailable' }, entries: [gap] },
+        ],
+      }),
+    );
+    renderHistory();
+
+    const oneHour = await period('เฉลี่ย 1 ชั่วโมง');
+
+    expect(oneHour).toHaveTextContent('22.5');
+    expect(within(oneHour).getByText('ข้อมูลไม่เป็นปัจจุบัน')).toBeVisible();
+    expect(oneHour).toHaveTextContent(/ข้อมูลเมื่อ 13\s*ธ\.ค\.\s*2569 14:00/);
+    expect(screen.getByText(/^แหล่ง:/)).toHaveTextContent(
+      'แหล่ง: ข้อมูลจำลอง (ไม่ใช่ข้อมูลจริง) · ประมาณจากข้อมูลดาวเทียม',
+    );
+  });
+});
+
 describe('How far back the reading history goes', () => {
   it('is seven days at first, and what is chosen after that, kept in the address', async () => {
     const asked = serve(() => Response.json(HISTORY));

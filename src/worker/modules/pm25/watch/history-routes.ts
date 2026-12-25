@@ -10,6 +10,7 @@ import { registryContractOf } from '../../registry/public-contract';
 import type { ProviderSource } from '../air-quality/provider';
 import { intervalStart, withGaps } from '../air-quality/reading-history';
 import { latestReadings, subdistrictReadingsSince } from '../air-quality/reading-repository';
+import { MINUTE_MS } from '../air-quality/reading-state';
 import { statedReading } from '../air-quality/stated-reading';
 import { versionsInForce, type DeclaredCriteria } from '../criteria/criteria';
 import { namingOf } from '../episodes/area';
@@ -17,7 +18,6 @@ import { PM25_PERMISSIONS, READING_ACTIONS } from '../permissions';
 
 const VIEW = { moduleId: PM25_MODULE.moduleId, action: READING_ACTIONS.view };
 
-const HOUR_MS = 3_600_000;
 const SPAN_HOURS: Record<HistorySpan, number> = { '24h': 24, '7d': 7 * 24, '30d': 30 * 24 };
 
 const SUBDISTRICT_NOT_FOUND: Refusal = {
@@ -46,7 +46,7 @@ export const historyRoutes = (providerFor: ProviderSource, criteria: DeclaredCri
       const provider = providerFor({ configuration, now });
       const { sourceId, sourceName, updateIntervalMinutes } = provider;
       const readAt = now();
-      const from = intervalStart(readAt, updateIntervalMinutes) - SPAN_HOURS[span] * HOUR_MS;
+      const from = intervalStart(readAt, updateIntervalMinutes) - SPAN_HOURS[span] * 60 * MINUTE_MS;
       const since = new Date(from).toISOString();
       const [names, stored, latest] = await Promise.all([
         registryContractOf(c).subdistrictNames(c.var.authorization),
@@ -65,9 +65,8 @@ export const historyRoutes = (providerFor: ProviderSource, criteria: DeclaredCri
         history: provider.averagingPeriods.map((averagingPeriod) => ({
           averagingPeriod,
           latest: statedReading(
-            latest.find(
-              (row) => row.subdistrictCode === code && row.averagingPeriod === averagingPeriod,
-            ),
+            latest,
+            { subdistrictCode: code, averagingPeriod },
             provider,
             readAt,
           ),
@@ -80,4 +79,4 @@ export const historyRoutes = (providerFor: ProviderSource, criteria: DeclaredCri
     },
   );
 
-export type HistoryRoutes = ReturnType<typeof historyRoutes>;
+export type ReadingHistoryRoutes = ReturnType<typeof historyRoutes>;

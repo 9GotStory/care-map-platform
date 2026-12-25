@@ -5,7 +5,7 @@ import { Link } from 'react-router';
 import { DataQualityTag } from '@/components/shell/data-quality-tag';
 import { FigurePlaceholder } from '@/components/shell/loading-placeholder';
 import { thaiDateTimeOfInstant } from '@/lib/thai-date';
-import { PERIOD_LABEL } from './pm25-labels';
+import { PERIOD_LABEL, STATE_LABEL } from './pm25-labels';
 import { SubdistrictName } from './subdistrict-name';
 import { watchQueryOptions, type WatchedReading, type WatchView } from './watch-queries';
 
@@ -55,7 +55,7 @@ function Subdistricts({ subdistricts }: Pick<WatchView, 'subdistricts'>) {
           key={subdistrict.code}
           className="border-t border-r border-line px-4 py-2 max-sm:flex max-sm:items-start max-sm:justify-between max-sm:gap-x-4"
         >
-          <span className="block text-body font-semibold">
+          <span className="block text-body-phone font-semibold sm:text-body">
             <SubdistrictName subdistrict={subdistrict} prefix="" />
           </span>{' '}
           <Status readings={subdistrict.readings} />
@@ -88,11 +88,12 @@ function sameStatus(one: WatchedReading, other: WatchedReading): boolean {
 }
 
 function State({ reading }: { reading: WatchedReading }) {
-  if (reading.state === 'unavailable') return <DataQualityTag>ไม่มีข้อมูล</DataQualityTag>;
-  if (reading.state === 'current') return <span className="text-mute">ปัจจุบัน</span>;
+  if (reading.state === 'unavailable')
+    return <DataQualityTag>{STATE_LABEL.unavailable}</DataQualityTag>;
+  if (reading.state === 'current') return <span className="text-mute">{STATE_LABEL.current}</span>;
   return (
     <span className="max-sm:text-right">
-      <DataQualityTag>ข้อมูลไม่เป็นปัจจุบัน</DataQualityTag>{' '}
+      <DataQualityTag>{STATE_LABEL.stale}</DataQualityTag>{' '}
       <span className="block text-label text-mute">
         ข้อมูลเมื่อ {thaiDateTimeOfInstant(reading.dataTime)}
       </span>

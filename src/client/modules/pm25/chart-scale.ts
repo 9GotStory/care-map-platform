@@ -1,7 +1,7 @@
 import type { HistorySpan } from '@shared/schemas/air-quality';
 import { instantOf, thaiCalendarDateAt, thaiDayMonth, thaiTimeAt } from '@/lib/thai-date';
 
-const HOUR_MS = 3_600_000;
+export const HOUR_MS = 3_600_000;
 const STEPS = [5, 10, 20, 25, 50, 100, 200, 250, 500];
 const MOST_STEPS = 4;
 

@@ -70,12 +70,10 @@ export const watchRoutes = (providerFor: ProviderSource, criteria: DeclaredCrite
           ? triggers.some(({ subdistrictCode }) => subdistrictCode === code)
           : null,
         // Each averaging period on its own: two measures are never combined.
-        readings: provider.averagingPeriods.map((averagingPeriod) => {
-          const reading = stored.find(
-            (row) => row.subdistrictCode === code && row.averagingPeriod === averagingPeriod,
-          );
-          return { averagingPeriod, ...statedReading(reading, provider, now()) };
-        }),
+        readings: provider.averagingPeriods.map((averagingPeriod) => ({
+          averagingPeriod,
+          ...statedReading(stored, { subdistrictCode: code, averagingPeriod }, provider, now()),
+        })),
       })),
     });
   });

@@ -12,10 +12,18 @@ import { thaiDateTimeOfInstant } from '@/lib/thai-date';
 import { useDocumentTitle } from '@/lib/use-document-title';
 import { figureTicks } from './chart-scale';
 import { NoLevelBands } from './no-level-bands';
-import { figureOf, NATURE_LABEL, PAGE_REFUSAL, PERIOD_LABEL, UNIT } from './pm25-labels';
+import {
+  figureOf,
+  NATURE_LABEL,
+  PAGE_REFUSAL,
+  PERIOD_LABEL,
+  STATE_LABEL,
+  UNIT,
+} from './pm25-labels';
 import { ReadingChart } from './reading-chart';
 import {
   readingHistoryQueryOptions,
+  readingsOf,
   type PeriodHistory,
   type ReadingHistory,
 } from './reading-history-queries';
@@ -47,8 +55,8 @@ function useSpanInAddress() {
 export function ReadingHistoryPage() {
   const { subdistrictCode = '' } = useParams();
   const [span, chooseSpan] = useSpanInAddress();
-  const history = useQuery(readingHistoryQueryOptions(subdistrictCode, span));
-  const shown = isRefused(history.error, PAGE_REFUSAL) ? undefined : history.data;
+  const query = useQuery(readingHistoryQueryOptions(subdistrictCode, span));
+  const shown = isRefused(query.error, PAGE_REFUSAL) ? undefined : query.data;
   const name = shown?.subdistrict.name;
   useDocumentTitle(name ? `${TITLE} ต.${name}` : TITLE);
   return (
@@ -78,7 +86,7 @@ export function ReadingHistoryPage() {
         ))}
       </div>
       <RereadPage
-        query={history}
+        query={query}
         title="โหลดค่าฝุ่นย้อนหลังไม่สำเร็จ"
         refusals={PAGE_REFUSAL}
         outdated={(readAt) => `หน้านี้อ่านเมื่อ ${readAt} สถานะอาจเปลี่ยนไปแล้ว`}
@@ -87,12 +95,13 @@ export function ReadingHistoryPage() {
           <>
             {view.approvedCriteria.level_bands === null && <NoLevelBands />}
             <SourceLine view={view} />
-            {view.history.map((each) => (
+            {view.history.map((period) => (
               <PeriodSection
-                key={each.averagingPeriod}
+                key={period.averagingPeriod}
                 view={view}
-                history={each}
-                stateKnown={!history.isRefetchError}
+                period={period}
+                ticks={figureTicks(highestOf(view))}
+                stateKnown={!query.isRefetchError}
               />
             ))}
           </>
@@ -105,32 +114,33 @@ export function ReadingHistoryPage() {
 /** Where every figure on the page comes from, and what kind of data it is, said once. */
 function SourceLine({ view: { source, history } }: { view: ReadingHistory }) {
   const natures = new Set(
-    history.flatMap(({ entries }) =>
-      entries.flatMap((entry) => (entry.kind === 'reading' ? [NATURE_LABEL[entry.nature]] : [])),
-    ),
+    history.flatMap((period) => [
+      ...readingsOf(period).map(({ nature }) => NATURE_LABEL[nature]),
+      // The latest is shown even when it is from before the span.
+      ...(period.latest.state === 'unavailable' ? [] : [NATURE_LABEL[period.latest.nature]]),
+    ]),
   );
   return <p className="text-sm text-mute">แหล่ง: {[source.name, ...natures].join(' · ')}</p>;
 }
 
+/** The highest reading of any period: one scale lets the charts be read against one another. */
+const highestOf = ({ history }: ReadingHistory) =>
+  Math.max(0, ...history.flatMap(readingsOf).map(({ value }) => value));
+
 function PeriodSection({
-  view: { span, from, to, history: periods },
-  history,
+  view: { span, from, to },
+  period,
+  ticks,
   stateKnown,
 }: {
   view: ReadingHistory;
-  history: PeriodHistory;
+  period: PeriodHistory;
+  ticks: readonly number[];
   stateKnown: boolean;
 }) {
   const id = useId();
-  const { averagingPeriod, latest, entries } = history;
+  const { averagingPeriod, latest, entries } = period;
   const gaps = entries.filter((entry) => entry.kind === 'gap');
-  // One scale for every period, so that the charts can be read against one another.
-  const highest = Math.max(
-    0,
-    ...periods.flatMap((period) =>
-      period.entries.flatMap((entry) => (entry.kind === 'reading' ? [entry.value] : [])),
-    ),
-  );
   return (
     <section
       aria-labelledby={id}
@@ -148,13 +158,7 @@ function PeriodSection({
         </p>
       ) : (
         <>
-          <ReadingChart
-            history={history}
-            span={span}
-            from={from}
-            to={to}
-            ticks={figureTicks(highest)}
-          />
+          <ReadingChart history={period} span={span} from={from} to={to} ticks={ticks} />
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm">
             {gaps.length === 0 ? (
               <p className="text-mute">ไม่มีช่วงที่ขาดข้อมูล</p>
@@ -165,7 +169,7 @@ function PeriodSection({
                 </NotRecorded>
               </p>
             )}
-            <ReadingTable history={history} />
+            <ReadingTable history={period} />
           </div>
         </>
       )}
@@ -185,20 +189,22 @@ function LatestReading({
   if (latest.state === 'unavailable') {
     return (
       <p className="flex flex-wrap items-center gap-x-2 text-sm text-mute">
-        <DataQualityTag>ไม่มีข้อมูล</DataQualityTag> ยังไม่เคยได้ค่าที่ใช้ได้
+        <DataQualityTag>{STATE_LABEL.unavailable}</DataQualityTag> ยังไม่เคยได้ค่าที่ใช้ได้
       </p>
     );
   }
   const time = thaiDateTimeOfInstant(latest.dataTime);
   return (
     <p className="text-sm text-mute">
-      ค่าล่าสุด <b className="text-body font-bold text-ink">{figureOf(latest.value)}</b> {UNIT} ·{' '}
+      ค่าล่าสุด{' '}
+      <b className="text-body-phone font-bold text-ink sm:text-body">{figureOf(latest.value)}</b>{' '}
+      {UNIT} ·{' '}
       {latest.state === 'stale' ? (
         <>
-          <DataQualityTag>ข้อมูลไม่เป็นปัจจุบัน</DataQualityTag> ข้อมูลเมื่อ {time}
+          <DataQualityTag>{STATE_LABEL.stale}</DataQualityTag> ข้อมูลเมื่อ {time}
         </>
       ) : (
-        `${stateKnown ? 'ปัจจุบัน · ' : 'ข้อมูลเมื่อ '}${time}`
+        `${stateKnown ? `${STATE_LABEL.current} · ` : 'ข้อมูลเมื่อ '}${time}`
       )}
     </p>
   );

@@ -15,6 +15,7 @@ import {
   NATURE_LABEL,
   PAGE_REFUSAL,
   PERIOD_LABEL,
+  STATE_LABEL,
   SYNTHETIC_RULE,
   UNIT,
   UNNAMED_EPISODE,
@@ -201,7 +202,7 @@ function Reading({ reading, stateKnown }: { reading: WatchedReading; stateKnown:
   if (reading.state === 'unavailable') {
     return (
       <>
-        <DataQualityTag>ไม่มีข้อมูล</DataQualityTag>
+        <DataQualityTag>{STATE_LABEL.unavailable}</DataQualityTag>
         <span className="mt-0.5 block text-sm text-mute">ยังไม่เคยได้ค่าที่ใช้ได้</span>
       </>
     );
@@ -217,10 +218,10 @@ function Reading({ reading, stateKnown }: { reading: WatchedReading; stateKnown:
           </span>{' '}
           <span className="text-(length:--text-secondary) font-medium text-mute">{UNIT}</span>
         </span>
-        {reading.state === 'stale' && <DataQualityTag>ข้อมูลไม่เป็นปัจจุบัน</DataQualityTag>}
+        {reading.state === 'stale' && <DataQualityTag>{STATE_LABEL.stale}</DataQualityTag>}
       </span>
       <span className="block text-sm text-mute">
-        {reading.state === 'current' && stateKnown ? 'ปัจจุบัน · ' : 'ข้อมูลเมื่อ '}
+        {reading.state === 'current' && stateKnown ? `${STATE_LABEL.current} · ` : 'ข้อมูลเมื่อ '}
         {time}
       </span>
     </>

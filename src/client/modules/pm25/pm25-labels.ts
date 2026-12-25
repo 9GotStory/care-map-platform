@@ -9,6 +9,13 @@ export const PERIOD_LABEL: Record<AveragingPeriod, string> = {
   '24h': 'เฉลี่ย 24 ชั่วโมง',
 };
 
+/** What a reading's freshness is called, as the server states it. */
+export const STATE_LABEL = {
+  current: 'ปัจจุบัน',
+  stale: 'ข้อมูลไม่เป็นปัจจุบัน',
+  unavailable: 'ไม่มีข้อมูล',
+} as const;
+
 export const NATURE_LABEL: Record<ReadingNature, string> = {
   satellite_derived: 'ประมาณจากข้อมูลดาวเทียม',
 };

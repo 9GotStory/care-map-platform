@@ -1,7 +1,7 @@
 import { thaiCalendarDateAt, thaiDateTimeOfInstant, thaiTimeAt } from '@/lib/thai-date';
+import { HOUR_MS } from './chart-scale';
 import type { HistoryGap } from './reading-history-queries';
 
-const HOUR_MS = 3_600_000;
 const hourFormat = new Intl.NumberFormat('th-TH', { maximumFractionDigits: 1 });
 
 /** How long the gaps are together, as "3 ชั่วโมง". */
