@@ -8,6 +8,8 @@ status: accepted
 
 **Amended by ADR-0046 (2026-12-25):** Care Map's product is the Incident Map. The Population Copy, the Source Update, who reaches whom and the location on the Dwelling stand; memberships, Staff Confirmation, the work lists and the other steps below are not built. The text below records the original decision.
 
+**Amended by ADR-0047 (2026-12-26):** the Health Volunteers of ThaiPHC join what the Source Update copies, and a person's sex, date of birth and the national ID of the volunteer named for them are among the facts copied.
+
 Care Map was built to register people itself. The Ministry of Public Health already keeps a list of the district's people, about 32,700 of every age, with addresses, service units, chronic disease groups, the `Three Doctors` of each person and the dependency level of the elderly. A second registration would enter the same people twice, and the two would drift apart. That data has no location of the house, no medical devices, no way a person can be moved and no caregiver at home. Those are what a flood or a power cut makes urgent. Whether the list is everyone who lives in the district is not yet known (OI-61).
 
 On 2026-12-25 the Product Owner decided that people come from the public-health source and that Care Map never edits what the source states, and accepted every point below.
