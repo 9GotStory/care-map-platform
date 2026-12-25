@@ -63,9 +63,24 @@ export const ENROLLING_CLOSED = {
   person_deceased: 'เริ่มการติดตามไม่ได้ เพราะบันทึกว่าเสียชีวิตแล้ว',
 } as const;
 
+/** Why no equipment can be issued to someone whose monitoring is only about to end (#50). */
+export const ISSUING_CLOSED = {
+  person_not_active: `ให้ยืมไม่ได้ เพราะ${NOT_ACTIVE}`,
+  person_deceased: 'ให้ยืมไม่ได้ เพราะบันทึกว่าเสียชีวิตแล้ว',
+} as const;
+
 /** What the registry said of a Person that ended their Individual Monitoring (#52). */
 export const registryEndingText = (because: RegistryEnding) =>
   because === 'deceased' ? VITAL_STATUS_LABEL.deceased : REGISTRATION_STATUS_LABEL[because];
+
+/** Refusals that any dated form of the section can meet. */
+const DATED_FORM_REFUSAL = {
+  FUTURE_DATE: 'วันที่ต้องไม่เลยวันนี้',
+  PERSON_NOT_FOUND: 'ไม่พบข้อมูลของคนนี้ หรือบัญชีนี้ไม่มีสิทธิ์ดู',
+  VALIDATION_ERROR: 'ข้อมูลที่กรอกไม่ถูกต้อง',
+  FORBIDDEN: 'บัญชีนี้ไม่มีสิทธิ์ทำรายการนี้',
+  ...NOT_SERVED,
+} satisfies RefusalReasons;
 
 /** Why the server refused to start or end Individual Monitoring, by its code. */
 export const MONITORING_REFUSAL: RefusalReasons = {
@@ -76,14 +91,31 @@ export const MONITORING_REFUSAL: RefusalReasons = {
   NO_APPROVED_CRITERIA: 'ยังไม่มีเกณฑ์ที่อนุมัติ',
   PERSON_NOT_ACTIVE: NOT_ACTIVE,
   PERSON_DECEASED: 'บันทึกว่าคนนี้เสียชีวิตแล้ว',
-  PERSON_NOT_FOUND: 'ไม่พบข้อมูลของคนนี้ หรือบัญชีนี้ไม่มีสิทธิ์ดู',
   BEFORE_REASON: 'วันที่เริ่มต้องไม่ก่อนวันที่เริ่มใช้อุปกรณ์ที่อ้างเป็นเหตุผล',
   BEFORE_LAST_END: 'วันที่เริ่มต้องไม่ก่อนวันที่ยุติครั้งก่อน',
   BEFORE_START: 'วันที่ยุติต้องไม่ก่อนวันที่เริ่มติดตาม',
-  FUTURE_DATE: 'วันที่ต้องไม่เลยวันนี้',
-  VALIDATION_ERROR: 'ข้อมูลที่กรอกไม่ถูกต้อง',
-  FORBIDDEN: 'บัญชีนี้ไม่มีสิทธิ์ทำรายการนี้',
-  ...NOT_SERVED,
+  ...DATED_FORM_REFUSAL,
+};
+
+/** Why the server refused to record that equipment was issued, by its code (#50). */
+export const ISSUE_REFUSAL: RefusalReasons = {
+  NOT_ENROLLED: 'คนนี้ไม่ได้อยู่ในการติดตามรายบุคคลแล้ว',
+  PERSON_NOT_ACTIVE: NOT_ACTIVE,
+  PERSON_DECEASED: 'บันทึกว่าคนนี้เสียชีวิตแล้ว',
+  NO_PRIMARY_RESIDENCE: 'คนนี้ไม่มีที่อยู่ปัจจุบันในทะเบียนแล้ว',
+  CHANGED_MEANWHILE: 'ที่อยู่ของคนนี้เปลี่ยนไปแล้ว ตรวจบ้านที่จะให้ยืมอีกครั้ง',
+  RECORD_ID_TAKEN: 'การกดครั้งก่อนบันทึกไปแล้ว ค่าที่แก้หลังจากนั้นไม่ได้บันทึก',
+  TYPE_NOT_DECLARED: 'อุปกรณ์นี้ไม่อยู่ในรายการแล้ว',
+  BEFORE_START: 'วันที่ให้ยืมต้องไม่ก่อนวันที่เริ่มติดตาม',
+  ...DATED_FORM_REFUSAL,
+};
+
+/** Why the server refused to record that equipment came back, by its code (#50). */
+export const RETURN_REFUSAL: RefusalReasons = {
+  ALREADY_RETURNED: 'เครื่องนี้บันทึกรับคืนไปแล้ว',
+  EQUIPMENT_NOT_FOUND: 'ไม่พบรายการให้ยืมนี้แล้ว',
+  BEFORE_ISSUE: 'วันที่รับคืนต้องไม่ก่อนวันที่ให้ยืม',
+  ...DATED_FORM_REFUSAL,
 };
 
 /** Refusals of the section's read that trying again cannot mend. */

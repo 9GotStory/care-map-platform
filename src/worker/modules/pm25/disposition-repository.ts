@@ -1,7 +1,7 @@
 import type { Condition } from '../../platform/condition';
 import type { Statement } from '../../platform/outbox/handler';
 
-/** Every table of PM2.5 that names a Person. */
+/** Every table of PM2.5 that names a Person; equipment is about one through an enrollment. */
 const ABOUT_A_PERSON = ['pm25_enrollment', 'pm25_monitoring_record'] as const;
 
 /**
@@ -32,6 +32,12 @@ export const everythingAboutDeleted = (personId: string): Statement[] => [
            WHERE record_id IN (SELECT record_id FROM pm25_monitoring_record WHERE person_id = ?)`,
     binds: [personId],
   })),
+  // Issued under their enrollments, and gone before them: still out or not (#50).
+  {
+    sql: `DELETE FROM pm25_issued_equipment
+           WHERE enrollment_id IN (SELECT enrollment_id FROM pm25_enrollment WHERE person_id = ?)`,
+    binds: [personId],
+  },
   ...ABOUT_A_PERSON.map((table) => ({
     sql: `DELETE FROM ${table} WHERE person_id = ?`,
     binds: [personId],

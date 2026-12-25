@@ -37,6 +37,16 @@ export const MONITORING_ACTIONS = {
 } as const;
 
 /**
+ * Equipment issued to the Dwelling of someone under Individual Monitoring (#50): held as
+ * Individual Monitoring is, and as provisionally (OI-52; Product Owner, 2026-12-25).
+ */
+export const EQUIPMENT_ACTIONS = {
+  issue: 'equipment.issue',
+  /** Recording that it came back, whatever has become of the Person since. */
+  return: 'equipment.return',
+} as const;
+
+/**
  * Area-based Protection (#49): what was done for the public in a subdistrict. Any unit and the
  * District Health Office record it for any subdistrict, and see every unit's, as none names a
  * Person (Spec #3 stories 63–69).
@@ -50,7 +60,7 @@ const WATCHING = [READING_ACTIONS.view, EPISODE_ACTIONS.view];
 
 const PROTECTING = Object.values(PROTECTION_ACTIONS);
 
-const MONITORING = Object.values(MONITORING_ACTIONS);
+const MONITORING = [...Object.values(MONITORING_ACTIONS), ...Object.values(EQUIPMENT_ACTIONS)];
 
 /** District Health Office Staff's; deciding needs the Event Coordinator permission set besides (OI-52). */
 const COORDINATING = [EPISODE_ACTIONS.viewDismissed, EPISODE_ACTIONS.decide];

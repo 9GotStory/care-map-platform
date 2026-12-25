@@ -28,6 +28,7 @@ export type HandleKind =
   | 'contact-number'
   | 'monitoring-enrollment'
   | 'monitoring-record'
+  | 'issued-equipment'
   | 'work-item'
   | 'possible-duplicates';
 

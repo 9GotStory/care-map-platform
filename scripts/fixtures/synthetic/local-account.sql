@@ -64,7 +64,7 @@ INSERT OR IGNORE INTO platform_module_status_change (module_id, sequence, from_s
   processing_declaration_version, purpose_and_legal_basis_review_reference,
   security_review_reference, migration_verification_reference, review_references,
   reason, approved_by, changed_at)
-VALUES ('pm25', 1, 'not_activated', 'activated', 'pm25-draft-6',
+VALUES ('pm25', 1, 'not_activated', 'activated', 'pm25-draft-7',
   'PLBR-SYN-LOCAL-002', 'SECURITY-SYN-LOCAL-002', 'MIGRATION-SYN-LOCAL-002',
   '["PLBR-SYN-LOCAL-002","SECURITY-SYN-LOCAL-002","MIGRATION-SYN-LOCAL-002"]',
   'เปิดใช้สำหรับการพัฒนาในเครื่อง (ข้อมูลสมมติ)',

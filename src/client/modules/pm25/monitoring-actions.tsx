@@ -4,38 +4,26 @@ import { useId, useState } from 'react';
 import { DatedAction } from '@/components/shell/dated-action';
 import { controlClass, textareaClass } from '@/components/shell/form-controls';
 import { Field, invalidControl } from '@/components/shell/form-fields';
+import type { RefusalReasons } from '@/lib/failure-code';
 import { MEDICAL_DEVICE_LABEL } from '@/lib/person-labels';
-import { thaiCalendarDateAt, thaiDate, thaiDateOfInstant } from '@/lib/thai-date';
+import { thaiDateOfInstant } from '@/lib/thai-date';
+import { SHARED_FORM, tooEarly } from './dated-form';
 import {
   endMonitoring,
   enroll,
   type CurrentEnrollment,
   type EligibleReason,
 } from './monitoring-queries';
-import { MONITORING_REFUSAL } from './pm25-labels';
 
 /** What both actions need: whose section it is, and what follows a save or its failure. */
 interface MonitoringActionProps {
   handle: string;
+  reasons: RefusalReasons;
   onOpen: () => void;
   onSaved: () => Promise<void>;
   onFailed: (failure: unknown) => void;
   onClose: () => void;
 }
-
-/** What is wrong with a day before the one something began on, if it is. */
-const tooEarly = (date: string, instant: string | undefined, what: string) => {
-  if (instant === undefined) return undefined;
-  const first = thaiCalendarDateAt(Date.parse(instant));
-  return date < first ? `ต้องไม่ก่อน ${thaiDate(first)} ซึ่งเป็น${what}` : undefined;
-};
-
-const SHARED = {
-  reasons: MONITORING_REFUSAL,
-  whenUnsure: 'ดูสถานะล่าสุดในส่วนนี้ก่อนบันทึกอีกครั้ง',
-  // Held back offline, it would be sent later, unseen.
-  networkMode: 'always',
-} as const;
 
 /** Enrols the Person, citing one of the facts the criteria accept (Spec #3 story 56). */
 export function StartMonitoringAction({
@@ -55,7 +43,7 @@ export function StartMonitoringAction({
   const chosen = accepted.find(({ device }) => device === picked);
   return (
     <DatedAction
-      {...SHARED}
+      {...SHARED_FORM}
       {...after}
       label="เริ่มการติดตามรายบุคคล…"
       dateLabel="เริ่มติดตามตั้งแต่วันที่"
@@ -112,7 +100,7 @@ export function EndMonitoringAction({
   const missing = reason.trim() === '';
   return (
     <DatedAction
-      {...SHARED}
+      {...SHARED_FORM}
       {...after}
       label="ยุติการติดตาม…"
       dateLabel="ติดตามถึงวันที่"

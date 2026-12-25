@@ -1,18 +1,14 @@
 import { PM25_MODULE } from '@shared/modules/pm25';
-import type { RecordedStamp } from '@shared/schemas/recorded-stamp';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
 import { DataQualityTag } from '@/components/shell/data-quality-tag';
-import { FailureMessage } from '@/components/shell/failure-message';
 import { History } from '@/components/shell/history';
 import { PageSection } from '@/components/shell/page-section';
 import { RereadPage } from '@/components/shell/reread-page';
-import { SaveFailure } from '@/components/shell/save-failure';
-import { SavedNotice } from '@/components/shell/saved-notice';
 import { isRefused } from '@/lib/failure-code';
 import { MEDICAL_DEVICE_LABEL } from '@/lib/person-labels';
-import { useOrganizationText } from '@/features/session/district-health-office';
 import { thaiDateOfInstant } from '@/lib/thai-date';
+import { EQUIPMENT_TERM, EquipmentFacts } from './equipment-facts';
 import { FollowUpHistory } from './follow-up-history';
 import { EndMonitoringAction, StartMonitoringAction } from './monitoring-actions';
 import {
@@ -29,6 +25,9 @@ import {
   SYNTHETIC_RULE_SHORT,
   SYNTHETIC_RULE,
 } from './pm25-labels';
+import { OutcomeNotice } from './outcome-notice';
+import { useEnteredText } from './use-entered-text';
+import { useMonitoringForms, type AfterForm } from './use-monitoring-forms';
 
 /**
  * The PM2.5 section of the person page (#44; Spec #3 stories 56–62), shown for someone not
@@ -36,29 +35,9 @@ import {
  */
 export function MonitoringSection({ handle }: { handle: string }) {
   const query = useQuery(monitoringQueryOptions(handle));
-  const queryClient = useQueryClient();
-  const [outcome, setOutcome] = useState<Outcome | null>(null);
-  const reread = () => queryClient.invalidateQueries(monitoringQueryOptions(handle));
-  /** What follows a save made from the form open on this offer. */
-  const after = (offer: Offer, saved: 'started' | 'ended') => ({
-    onOpen: () => setOutcome({ kind: 'open', offer }),
-    // What was saved is still to be said once the form has closed; a failure went with its form.
-    onClose: () =>
-      setOutcome((last) => (last?.kind === 'open' || last?.kind === 'failed' ? null : last)),
-    onSaved: async () => {
-      const at = Date.now();
-      setOutcome(null);
-      await reread();
-      setOutcome({ kind: saved, at });
-    },
-    onFailed: (failure: unknown) => {
-      setOutcome({ kind: 'failed', offer, failure });
-      // A colleague may have acted first, or this save may have happened after all.
-      void reread();
-    },
-  });
+  const { outcome, after } = useMonitoringForms(handle);
   // What was read before the last save is known to be wrong, so it is neither shown nor acted on.
-  const overtaken = outcome !== null && 'at' in outcome && query.dataUpdatedAt < outcome.at;
+  const overtaken = outcome?.kind === 'saved' && query.dataUpdatedAt < outcome.at;
   const monitoring = overtaken || isRefused(query.error, SECTION_REFUSAL) ? undefined : query.data;
   return (
     <PageSection
@@ -70,7 +49,7 @@ export function MonitoringSection({ handle }: { handle: string }) {
             handle={handle}
             accepted={monitoring.eligibility.reasons}
             lastEnded={monitoring.earlier[0]?.ended.effectiveAt}
-            {...after('start', 'started')}
+            {...after('start', MONITORING_REFUSAL, () => STARTED)}
           />
         )
       }
@@ -96,13 +75,18 @@ export function MonitoringSection({ handle }: { handle: string }) {
                 monitoring.enrollment && (
                   <EndMonitoringAction
                     // Another enrolment gets a form of its own: what was written was for this one.
-                    key={offerOf(monitoring)}
+                    key={monitoring.enrollment.started.enteredAt}
                     handle={handle}
                     enrollment={monitoring.enrollment}
-                    {...after(offerOf(monitoring), 'ended')}
+                    {...after(
+                      `end ${monitoring.enrollment.started.enteredAt}`,
+                      MONITORING_REFUSAL,
+                      () => ENDED,
+                    )}
                   />
                 )
               }
+              after={after}
             />
           )
         }
@@ -111,81 +95,31 @@ export function MonitoringSection({ handle }: { handle: string }) {
   );
 }
 
-/** What the section offers to do: start, end the enrolment entered at this time, or nothing. */
-type Offer = 'start' | `end ${string}` | 'nothing';
-
-const offerOf = ({ enrollment, enrolling }: Monitoring): Offer => {
-  if (enrollment) return `end ${enrollment.started.enteredAt}`;
-  return enrolling.open ? 'start' : 'nothing';
+/** What is said once an enrolment has started, and once it has ended. */
+const STARTED = {
+  what: 'เริ่มการติดตามรายบุคคลแล้ว',
+  when: ({ enrollment }: Monitoring) =>
+    enrollment ? `ตั้งแต่วันที่ ${thaiDateOfInstant(enrollment.started.effectiveAt)}` : undefined,
+};
+const ENDED = {
+  what: 'ยุติการติดตามรายบุคคลแล้ว',
+  when: ({ earlier: [last] }: Monitoring) =>
+    last ? `ถึงวันที่ ${thaiDateOfInstant(last.ended.effectiveAt)}` : undefined,
 };
 
-/** What became of the form last opened from the section. */
-type Outcome =
-  | { kind: 'open'; offer: Offer }
-  | { kind: 'failed'; offer: Offer; failure: unknown }
-  | { kind: 'started' | 'ended'; /** When it was saved. */ at: number };
-
-const SEE_STATE = 'ดูสถานะล่าสุดในส่วนนี้';
-
-/**
- * Says what was saved. A form tells its own failure, unless what it was about is no longer
- * offered: then the form is gone, and this says why.
- */
-function OutcomeNotice({
-  outcome,
-  monitoring,
-}: {
-  outcome: Outcome;
-  monitoring: Monitoring | undefined;
-}) {
-  if ('at' in outcome) {
-    const started = outcome.kind === 'started';
-    const day = started
-      ? monitoring?.enrollment?.started.effectiveAt
-      : monitoring?.earlier[0]?.ended.effectiveAt;
-    return (
-      <SavedNotice key={outcome.kind}>
-        <strong>{started ? 'เริ่มการติดตามรายบุคคลแล้ว' : 'ยุติการติดตามรายบุคคลแล้ว'}</strong>
-        {day !== undefined && (
-          <span className="text-sm tabular-nums">
-            {' '}
-            {started ? 'ตั้งแต่วันที่' : 'ถึงวันที่'} {thaiDateOfInstant(day)}
-          </span>
-        )}
-      </SavedNotice>
-    );
-  }
-  if (monitoring === undefined || outcome.offer === offerOf(monitoring)) return null;
-  if (outcome.kind === 'open') {
-    return (
-      <FailureMessage
-        tone="ink"
-        what="ฟอร์มปิดแล้ว เพราะสถานะเปลี่ยนไป"
-        details={['ยังไม่ได้บันทึกสิ่งที่กรอกไว้', SEE_STATE]}
-      />
-    );
-  }
-  return (
-    <SaveFailure
-      failure={outcome.failure}
-      reasons={MONITORING_REFUSAL}
-      whenNotSaved={SEE_STATE}
-      whenUnsure={SEE_STATE}
-    />
-  );
-}
-
-/** Enrolment, eligibility and risk, each said on its own: none is ever read from another. */
+/** Enrolment, eligibility, risk and equipment, each said on its own: none is ever read from another. */
 function MonitoringFacts({
   handle,
   monitoring,
   end,
+  after,
 }: {
   handle: string;
   monitoring: Monitoring;
   end: ReactNode;
+  after: AfterForm;
 }) {
-  const { approvedCriteria, enrollment, earlier, followUps } = monitoring;
+  const { approvedCriteria, enrollment, earlier, equipment, followUps } = monitoring;
   return (
     <>
       <dl className="space-y-3">
@@ -212,6 +146,16 @@ function MonitoringFacts({
             <DataQualityTag>ยังไม่ได้ประเมินความเสี่ยง</DataQualityTag>
           )}
         </Fact>
+        {(enrollment !== null || earlier.length > 0) && (
+          <Fact term={EQUIPMENT_TERM}>
+            <EquipmentFacts
+              handle={handle}
+              equipment={equipment}
+              enrolledAt={enrollment?.started.effectiveAt}
+              after={after}
+            />
+          </Fact>
+        )}
         {(enrollment !== null || earlier.length > 0 || followUps.length > 0) && (
           <Fact term="บันทึกการติดตาม">
             <FollowUpHistory handle={handle} followUps={followUps} />
@@ -236,12 +180,6 @@ function Fact({ term, children }: { term: string; children: ReactNode }) {
   );
 }
 
-function useStampOf() {
-  const organizationText = useOrganizationText();
-  return ({ enteredAt, by, organization }: RecordedStamp) =>
-    `บันทึก ${thaiDateOfInstant(enteredAt)} โดย ${by ?? 'ไม่ทราบชื่อ'} (${organizationText(organization)})`;
-}
-
 const criteriaText = ({ version, synthetic }: CurrentEnrollment['criteria']) =>
   `เกณฑ์ ${version}${synthetic ? ` ${SYNTHETIC_RULE_SHORT}` : ''}`;
 
@@ -260,7 +198,7 @@ function ReasonText({ reason }: { reason: CurrentEnrollment['reason'] }) {
 }
 
 function EnrollmentText({ enrollment }: { enrollment: CurrentEnrollment }) {
-  const stampOf = useStampOf();
+  const enteredText = useEnteredText();
   const { criteria, reason, started } = enrollment;
   return (
     <>
@@ -272,7 +210,7 @@ function EnrollmentText({ enrollment }: { enrollment: CurrentEnrollment }) {
         เหตุผล: <ReasonText reason={reason} />
       </p>
       <p className="text-sm text-mute">{criteriaText(criteria)}</p>
-      <p className="text-sm text-mute">{stampOf(started)}</p>
+      <p className="text-sm text-mute">{enteredText(started)}</p>
     </>
   );
 }
@@ -312,7 +250,7 @@ function EligibilityText({ monitoring: { criteria, eligibility } }: { monitoring
 }
 
 function PastEnrollmentEntry({ past }: { past: PastEnrollment }) {
-  const stampOf = useStampOf();
+  const enteredText = useEnteredText();
   const { criteria, reason, started, ended, endReason, endedBecause } = past;
   return (
     <li className="space-y-0.5 py-1.5 text-sm text-pretty break-words tabular-nums">
@@ -322,11 +260,11 @@ function PastEnrollmentEntry({ past }: { past: PastEnrollment }) {
       </p>
       <p>เหตุผลที่ยุติ: {endedBecause === null ? endReason : registryEndingText(endedBecause)}</p>
       <p className="text-mute">{criteriaText(criteria)}</p>
-      <p className="text-mute">เริ่ม: {stampOf(started)}</p>
+      <p className="text-mute">เริ่ม: {enteredText(started)}</p>
       <p className="text-mute">
         ยุติ:{' '}
         {endedBecause === null
-          ? stampOf(ended)
+          ? enteredText(ended)
           : `ระบบยุติให้ตามทะเบียน ${thaiDateOfInstant(ended.enteredAt)}`}
       </p>
     </li>

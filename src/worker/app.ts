@@ -383,6 +383,7 @@ export type { CorrectionRoutes } from './modules/pm25/follow-up/correction-route
 export type { FollowUpOptionsRoutes, RecordRoutes } from './modules/pm25/follow-up/record-routes';
 export type { ReferralOutcomeRoutes } from './modules/pm25/follow-up/referral-outcome-routes';
 export type { ProtectionRoutes } from './modules/pm25/protection/protection-routes';
+export type { EquipmentRoutes } from './modules/pm25/equipment/equipment-routes';
 export type { MonitoringRoutes } from './modules/pm25/enrollment/monitoring-routes';
 export type { WatchRoutes } from './modules/pm25/watch/watch-routes';
 export type { WorkQueueRoutes } from './modules/registry/work-queues/work-queue-routes';
