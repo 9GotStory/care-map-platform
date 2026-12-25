@@ -8,6 +8,21 @@ Not every ADR has a rule. A decision about process is verified by a checklist or
 
 Exceptions are not recorded here. They live in the central exception registry, `docs/architecture/exception-registry.json` (OI-57), each with rule ID, scope (one repository path), owner, reason, ADR reference and review date. The gate fails on an exception that has expired, no longer matches a violation, names an unknown rule or leaves a field empty. The registry is empty.
 
+## Rules that change with ADR-0044
+
+ADR-0044 (2026-12-25) changes what the rules below protect. Each row further down keeps its present wording, which is what the code enforces or is planned to enforce today, until the work that delivers ADR-0044 changes it. ADR-0045 is proposed and changes no rule yet.
+
+| Rule ID | What becomes of it |
+|---|---|
+| BEH-002 | Reworded: staff of a Service Unit reach only the people whose unit, as the source states it, is theirs, the people living in its Service Area, and the Persons it supports. |
+| BEH-015 | Stands. A confirmed death ends the Person's Care Responsibility in Care Map, whatever unit the source goes on stating until it is corrected. |
+| BEH-018 | Reworded: no two Persons are ever joined, and a Record Relink ties one Person to a new Population Record without changing the Person ID; two recorded Dwellings are never merged automatically. The part about a merged-away Person ID is retired. |
+| BEH-019 | Stands for an import file. Added beside it: absence from the source's whole list marks a person Not in Source and changes no Registration Status, Vital Status or Vulnerability Membership. |
+| BEH-020 | Stands. A level the source states is shown as stated by the source, never as the result of an assessment. |
+| BEH-034 | Reworded: exact-match search works through the blind index; a national ID the source states twice is stored twice and recognises nobody. |
+| BEH-059, BEH-060, DEC-022 | Stand for a Data Import. A Source Update is declared in the same way and follows ADR-0044. |
+| BEH-064 | Reworded: a concurrent Record Relink or Data Disposition takes the place of a concurrent Person Merge. |
+
 ## Dependency rules
 
 What may import what.

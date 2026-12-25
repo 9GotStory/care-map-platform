@@ -4,6 +4,8 @@ status: accepted
 
 # Person Identifiers are encrypted field by field, searched by blind index, and revealed only on purpose
 
+**Amended by ADR-0044 (2026-12-25):** the unique constraint cannot cover a national ID that the source states twice. The text below records the original decision.
+
 The legacy system stores the national ID as plain text, sends it with every list row and writes it into the audit log. The ThaiPHC Portal stores it as plain text with an index on it. The starter template's documentation suggests exporting the production database to `backup.sql` inside the repository. ADR-0006 requires a national ID to be unique and used for exact matching on import, so it must be searchable by equality. In V1, as a mandatory security baseline, every `Person Identifier` is encrypted at field level before it is stored in D1, using AES-256-GCM, and is found and de-duplicated through a blind index computed with HMAC-SHA-256. We chose the national ID for field-level encryption because it does the most harm if leaked and is never needed for filtering or mapping, so encrypting it costs no capability.
 
 **Limit that must be stated plainly to the legal reviewer.** This protects against leaks from dumps, backups, exports and direct database access. It does **not** make the data inaccessible to Cloudflare: the keys are Worker secrets, which Cloudflare holds. Worker secrets are not customer-controlled external key management. Field-level encryption is never, by itself, evidence that Cloudflare cannot access the data or that cross-border transfer requirements are met, and it does not make data anonymous. `Legal and Privacy Approval` (ADR-0010, ADR-0012) remains a mandatory gate.

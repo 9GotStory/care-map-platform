@@ -4,6 +4,8 @@ status: accepted
 
 # People who live together share a Dwelling, and there is no Household
 
+**Amended by ADR-0044 (2026-12-25):** a Dwelling has no "verified" state for its location, and Persons whose source address is one house share a Dwelling from the start. The text below records the original decision.
+
 The legacy Care Map stores an address and a pair of coordinates on every patient row, so two bed-bound people in the same house are two pins that drift apart whenever one is corrected. The registry instead has a `Dwelling`: one physical place with a permanent `Dwelling ID`, its address, its location and whether that location has been verified. A `Residence` is the fact that a `Person` lives at a `Dwelling` during a period, and several Persons may live at the same one. We chose this because the unit that responders act on is the house (a boat collects from a house; an air purifier is issued to a house), not the individual.
 
 ## Considered Options

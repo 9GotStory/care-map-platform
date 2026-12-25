@@ -4,6 +4,8 @@ status: accepted
 
 # Data enters through the screens or through declared Import Profiles, under the same rules
 
+**Amended by ADR-0044 (2026-12-25):** a Source Update is a third way in, and direct integration with the public-health source is part of V1. The text below records the original decision.
+
 ADR-0026 settled the one-off migration but not how data arrives afterwards. In the legacy system, file import is a routine administrator task that accepts any column of the patient table, has a "replace" mode that clears a value when a cell is blank, and hides anyone missing from the file; administrators also edit the spreadsheet directly, bypassing validation and audit. Several ADRs already assume continuing imports (ADL results in ADR-0005, data from several service units in ADR-0006, chronic-disease lists in ADR-0024). V1 supports two ways in: entry through the UI, and `Data Import` from a file. The migration tool and routine import share one import foundation and the same domain application services, so the rules agreed in other ADRs apply to all data and not only to what is typed by hand.
 
 ## Considered Options

@@ -4,6 +4,8 @@ status: accepted
 
 # The Audit Log is a platform record separate from operational logs, and sensitive actions fail closed without it
 
+**Amended by ADR-0044 (2026-12-25):** copying from the source is audited once for each Source Update, not once for each record. The text below records the original decision.
+
 Several ADRs require auditing but none defines the audit log itself. The legacy system keeps its audit trail in a sheet of the same spreadsheet as the data, editable by its owner, with national IDs in before/after values and no viewer. The ThaiPHC Portal's `audit_logs` table is append-only by comment only, and is read with database commands. The starter template's error handler returns a 500 and records nothing, and it enables Workers observability with no guidance on what must stay out of logs. Research found that Workers logs store the method and URL of every request and everything passed to `console.log`, may be stored in Cloudflare's core data centres globally, and are kept at most 7 days.
 
 We therefore keep two things strictly apart. The `Audit Log` is an accountability record in D1, owned by the platform, written through one central audit service used by every `Module`. The `Operational Log` is for diagnosing faults and is held by Cloudflare. Mixing them would put the record of who viewed whom in a place we cannot choose, where it disappears in a week.

@@ -4,6 +4,8 @@ status: accepted
 
 # A registration lifecycle and a separate vital status replace `hidden`
 
+**Amended by ADR-0044 (2026-12-25):** Inactive is reached without a review, Registration Review is removed, and absence from the source marks a person Not in Source without changing a status. The text below records the original decision.
+
 The legacy Care Map has two ways for a patient to disappear: `patient_status = deceased`, with no date or source, and a `hidden` flag that stands for every other reason (moved away, entered by mistake, duplicate) with no reason recorded. Its import also hides anyone in the sheet who is missing from the uploaded file. The registry replaces both with two independent facts. `Registration Status` is `Active`, `Inactive`, `Moved Out` or `Registered in Error`. `Vital Status` is alive, `Deceased` or unknown. They are kept apart so that whether someone is alive is never mixed up with whether they are registered. Every change of either records its effective date, recorded date, reason, actor, data source and history.
 
 ## Considered Options

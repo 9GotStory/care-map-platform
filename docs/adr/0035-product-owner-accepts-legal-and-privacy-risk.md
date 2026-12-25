@@ -4,6 +4,8 @@ status: accepted
 
 # The Product Owner accepts the legal and privacy risk in place of a written legal opinion
 
+**Amended by ADR-0044 (2026-12-25):** the Product Owner extends the risk acceptance to the Population Copy and to the source's passwords held as Worker secrets. The text below records the original decision.
+
 ADR-0010 left the legal basis proposed until the organisation's legal or PDPA officer confirmed it, and ADR-0034 made `Legal and Privacy Approval` a condition of the Final Architecture Sign-off and of processing real data. On 2026-12-09 a request for that opinion was drafted (`docs/legal/pdpa-review-request.md`, covering OI-07 to OI-10). The same day the Product Owner decided not to send it. The Product Owner's position is that the District Health Office processes this data in the public interest, under its official mandate, for the benefit of the people of the district, and the Product Owner accepts the risk of proceeding without a written opinion.
 
 **No written legal opinion has been obtained.** This record is a risk acceptance by the Product Owner and must never be cited as legal advice or as a confirmation by the PDPA officer.

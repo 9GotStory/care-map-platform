@@ -4,6 +4,8 @@ status: accepted
 
 # Care Responsibility is explicit, shared between units, and separate from access
 
+**Amended by ADR-0044 (2026-12-25):** the Primary Responsible Unit is the unit the source states; it and the Service Area give a unit its reach; a Supporting Care Unit reaches its Person; Transfer is removed. The text below records the original decision.
+
 The legacy Care Map gives each patient one `hospital_id`, calls the District Health Office a "hospital" (code `00588`), assigns `00588` to any imported row that names no unit, offers no way to change the unit, and uses that same field to decide who may see the record. The registry replaces this with `Care Responsibility`: the fact that a `Service Unit` looks after a `Person` in a stated role and scope over a period, with history. A Person has at most one `Primary Responsible Unit` in effect and any number of `Supporting Care Units`. The `District Health Office` oversees the district; it is not a Service Unit and is never the default. A person with no primary unit is `Unassigned`, which is a real state the office must resolve.
 
 ## Considered Options

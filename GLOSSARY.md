@@ -7,11 +7,35 @@ Domain language for the multi-hazard health platform of the Song District Public
 ### Registry
 
 **Vulnerable Person Registry** (ทะเบียนบุคคลกลุ่มเปราะบาง):
-The single authoritative record of every **Person** the district health office tracks because of vulnerability. It is neither a register of the whole district population nor a medical record system.
+The single authoritative record of every **Person** the district health office tracks because of vulnerability. It is neither a register of the whole district population, which the **Population Copy** holds beneath it, nor a medical record system.
 _Avoid_: Central Health Registry, patient registry, population registry, patients sheet
 
+**Source** (ต้นทาง):
+The Ministry of Public Health's systems that Care Map copies from: its population system, for people, and ThaiPHC, for villages, **Service Units** and **Service Areas**. Care Map reads them and never writes to them.
+_Avoid_: Upstream, ThaiPHC (for both), HDC
+
+**Population Copy** (สำเนาประชากร):
+The read-only copy of everyone the **Source** lists in the district, updated one way from it and never edited in Care Map. The **Vulnerable Person Registry** stands on it and owns it.
+_Avoid_: Population registry, master patient index, synced data
+
+**Population Record**:
+One individual in the **Population Copy**, with the facts the source states about them. It becomes a **Person** when a **Vulnerability Membership** or an **Emergency Enrollment** begins. One that never became a Person is permanently deleted without review once it has been **Not in Source** for a set period. One whose Person's data has been through **Data Disposition** carries a mark of that, and what the **Source** states begins no membership for it again.
+_Avoid_: Citizen row, source person, personal record
+
+**Source Update** (การอัปเดตจากต้นทาง):
+One reading of the source that renews the **Population Copy** and the master data. It is declared as an **Import Profile** is, changes nothing that Care Map recorded itself, and never writes to the source.
+_Avoid_: Sync, scrape, import, round
+
+**Not in Source** (ไม่พบในต้นทาง):
+The condition of a **Population Record** that a reading of the **Source**'s whole list no longer found. It takes a **Person** off the ordinary lists and is not a **Registration Status**; a Person on the lists of an open **Flood Event** or with an open **Module Enrollment** stays there until it closes. The record stays findable with the mark, and the mark goes when the source lists the person again.
+_Avoid_: Hidden, deleted, missing, inactive
+
+**Population Count** (ยอดประชากรรายรอบ):
+The totals one **Source Update** records about the **Population Copy**, including how many people became **Not in Source** and how many returned. It is kept after the records it counted are gone.
+_Avoid_: Snapshot, statistics table, headcount
+
 **Person** (บุคคล):
-An individual recorded in the **Vulnerable Person Registry** because they hold, or have held, at least one **Vulnerability Membership**. A migrated record with no membership remains a Person while its **Registration Review** is pending.
+Someone in the **Population Copy** who holds, or has held, at least one **Vulnerability Membership** or an **Emergency Enrollment**, and is therefore in the **Vulnerable Person Registry**.
 _Avoid_: Patient (ผู้ป่วย), resident, case
 
 **Person ID**:
@@ -27,15 +51,15 @@ What a **Person** is called, recorded as three separate parts: a **Name Title**,
 _Avoid_: Full name as one field, display name
 
 **Name Title** (คำนำหน้าชื่อ):
-The form of address placed before a **Person**'s given name, chosen from a declared list of general titles (นาย, นาง, นางสาว, เด็กชาย, เด็กหญิง) that holds no rank. It is recorded apart from the name and from sex, and neither is ever worked out from the other.
+The form of address placed before a **Person**'s given name, one of a declared list of general titles (นาย, นาง, นางสาว, เด็กชาย, เด็กหญิง) that holds no rank, taken from the **Source** where it states one. It is kept apart from the name and from sex, and neither is ever worked out from the other.
 _Avoid_: Prefix, rank, salutation
 
 **Person Identifier** (เอกสารระบุตัวตน):
-A number from an identity document held by a **Person**, recorded with its type and who issued it, and kept apart from **Person Identity**. A Person may have several or none; the Thai national ID is one type, and one is never invented. At registration the Thai national ID is always answered, either with the number or with a reason from a declared list why there is none, such as no card or not yet known; a Person without one is shown as incomplete.
+A number from an identity document held by a **Person**, kept with its type and apart from **Person Identity**. A Person may have several or none; the Thai national ID is one type, and one is never invented. The Thai national ID is the one the source states; a person the source gives none is shown as having none.
 _Avoid_: id_card, ID number, เลขบัตรสมมติ
 
 **Identifier Validation**:
-Checking that a **Person Identifier** is well formed and not already held by another **Person**. It says nothing about whether the number belongs to this Person.
+Checking that a **Person Identifier** is well formed and held by no other record. One that fails is kept as the **Source** states it, shown as failing, and recognises nobody. It says nothing about whether the number belongs to this individual.
 _Avoid_: Identity check, verified ID
 
 **Identity Verification** (การยืนยันตัวตน):
@@ -62,24 +86,16 @@ _Avoid_: Age, estimated birthday
 An age stated for a **Person** together with the date it was true and where it came from, kept when no **Date of Birth** is known. It is never turned into an exact Date of Birth.
 _Avoid_: Age, current age
 
-**Duplicate Detection**:
-Flagging that two **Persons** may be the same individual. It only raises a warning and never combines them. When the possible match is held by another **Service Unit**, the user learns only that a match may exist at that unit, sees none of its data, and the case goes to the **District Health Office**.
-_Avoid_: Auto-merge, deduplication
-
-**Person Merge** (การรวมบุคคล):
-Declaring that two recorded **Persons** are the same individual, done by an authorised person after checking, with nothing lost or silently overwritten and with a way back if it proves wrong. Nothing is deleted: every fact keeps the Person ID it was recorded under. It can be undone at any time until the alias is disposed of; on undo, a person decides which Person each fact recorded since the merge belongs to. Two records whose **Vital Status** or **Registration Status** differ are never merged until that difference is resolved.
-_Avoid_: Deduplication, auto-merge, delete duplicate
-
-**Canonical Person ID**:
-The **Person ID** that stands for an individual after a **Person Merge**, chosen by the person performing the merge. The other Person ID survives as an alias that leads to it, so nothing that referred to it breaks.
-_Avoid_: Surviving record, master ID
+**Record Relink** (การผูกรายการใหม่):
+Tying a **Person** to a new **Population Record** of the same individual, when the source listed them again under a record Care Map could not recognise. It is done by an authorised person after checking, the **Person ID** does not change, and it can be undone. Care Map joins no two records in any other way.
+_Avoid_: Merge, deduplication, carry-over
 
 **Data Import** (การนำเข้าข้อมูล):
 Bringing a batch of records into the platform from a file in normal operation. It passes the same validation, authorization, audit and domain rules as entry through the screens, and differs from the one-off migration only in its workflow and permissions.
 _Avoid_: Upload, bulk edit, table import, ETL
 
 **Import Profile**:
-The fixed, versioned declaration of one kind of **Data Import**: which domain owns it, where the data comes from, which fields it accepts, who may run it and for what **Processing Purpose**. Nothing is imported except through a profile.
+The fixed, versioned declaration of one kind of **Data Import**: which domain owns it, where the data comes from, which fields it accepts, who may run it and for what **Processing Purpose**. Nothing is imported from a file except through a profile.
 _Avoid_: Column mapping, import settings, generic import
 
 **Import Batch**:
@@ -87,7 +103,7 @@ One run of a **Data Import**, with its own identity and a recorded outcome for e
 _Avoid_: Upload, job, file
 
 **Source Record**:
-The record in another system that a piece of registry data was imported from, named by its source system and its identifier there, so that importing it again changes nothing.
+The record in another system that a piece of registry data was copied from, named by its source system and its identifier there, so that reading it again changes nothing.
 _Avoid_: Import row, external ID
 
 **Effective Time** (เวลาที่เกิดขึ้นจริง):
@@ -105,7 +121,7 @@ The **Registration Status** of a **Person** the registry is currently looking af
 _Avoid_: Visible, not hidden
 
 **Inactive** (พักทะเบียน):
-The **Registration Status** of a **Person** who holds no **Vulnerability Membership** in effect and for whom a review found no reason to stay **Active**. They can become Active again under the same **Person ID**.
+The **Registration Status** of a **Person** who holds no **Vulnerability Membership** in effect and no open **Emergency Enrollment**. They become Active again under the same **Person ID** when one begins.
 _Avoid_: Hidden, archived, discharged
 
 **Moved Out** (ย้ายออกนอกพื้นที่):
@@ -113,7 +129,7 @@ The **Registration Status** of a **Person** who now lives outside the district. 
 _Avoid_: Hidden, deleted, relocated
 
 **Registered in Error** (ขึ้นทะเบียนผิดพลาด):
-The **Registration Status** of a record that should never have existed. It is not counted as valid in any report or operational list, keeps its audit trail, and differs from a **Person Merge**, which is for two records of one real individual.
+The **Registration Status** of a **Person** who should never have been one: the wrong person added by staff, or the second of two Persons that a **Record Relink** found to be one individual. It is not counted as valid in any report or operational list, and keeps its audit trail.
 _Avoid_: Deleted, duplicate, void
 
 **Vital Status** (สถานะการมีชีวิต):
@@ -127,7 +143,7 @@ _Avoid_: Hidden, removed, inactive
 ### Residence and care
 
 **Dwelling** (หลังคาเรือน):
-A physical place where one or more **Persons** live, recorded once in the **Vulnerable Person Registry** with its address, its location and whether that location has been verified. Its village is the one named in its address, never one inferred from its location; where the two disagree, the Dwelling goes to **Data Quality Review**. It carries no facts about any hazard and no list of occupants who are not Persons.
+A physical place where one or more **Persons** live, recorded once in the **Vulnerable Person Registry** with its address and its location. It is made from the address the source states, and Persons whose address there is the same house share it until staff separate them. Its village is the one named in its address, never one inferred from its location; where the two disagree, the Dwelling goes to **Data Quality Review**. It carries no facts about any hazard and no list of occupants who are not Persons.
 _Avoid_: Household (ครัวเรือน), house row, home coordinates
 
 **Dwelling ID**:
@@ -147,15 +163,15 @@ A **Person** moving from one **Dwelling** to another, which ends one **Residence
 _Avoid_: Address change, editing the address
 
 **Dwelling Correction** (การแก้ไขข้อมูลหลังคาเรือน):
-Fixing the recorded address or location of a **Dwelling** because it was wrong. Nobody has moved, and everyone living there is affected together.
+Putting right the address or location of a **Dwelling** because it was wrong: the address when the **Source** corrected it, the location by staff. Nobody has moved, and everyone living there is affected together.
 _Avoid_: Moving the pin, relocation
 
 **Dwelling Merge** (การรวมหลังคาเรือน):
-Declaring that two recorded **Dwellings** are the same physical place. It happens only after a person has checked and confirmed it, never from a matching house number or location alone, and can be undone in the same way as a **Person Merge**.
+Declaring that two recorded **Dwellings** are the same physical place. It happens only after a person has checked and confirmed it, never from a matching house number or location alone, and can be undone.
 _Avoid_: Deduplication, auto-match
 
 **Care Network** (เครือข่ายผู้ดูแล):
-The people who look after a **Person**: their **Caregivers** and **Health Volunteers**, each with a role, a status and a history of changes. It belongs to the **Vulnerable Person Registry**.
+The people who look after a **Person**: the **Caregivers** that staff record, each with a role, a status and a history of changes, and the **Three Doctors** the source names. It belongs to the **Vulnerable Person Registry**.
 _Avoid_: Contacts, caregiver fields
 
 **Caregiver** (ผู้ดูแล):
@@ -167,8 +183,12 @@ The **Caregiver** who carries the main responsibility for a **Person**.
 _Avoid_: Main contact, next of kin
 
 **Health Volunteer** (อสม.):
-A village health volunteer in a **Person**'s **Care Network** who looks in on them. A Person may have several.
-_Avoid_: Volunteer (also used for neighbours who help informally, จิตอาสา)
+The village health volunteer the source names for a **Person**, the first of their **Three Doctors**. Care Map shows them and does not record them itself.
+_Avoid_: Volunteer (also used for neighbours who help informally, จิตอาสา), caregiver (ผู้ดูแล)
+
+**Three Doctors** (3 หมอ):
+The three people the source names for each person: a **Health Volunteer**, a public-health officer and a family doctor, each with a contact number.
+_Avoid_: Care team, responsible staff
 
 **No Caregiver** (ไม่มีผู้ดูแล):
 The established fact that nobody is caring for a **Person**.
@@ -189,27 +209,23 @@ The body that oversees every **Service Unit** in the district. It is not a Servi
 _Avoid_: Hospital 00588, default unit
 
 **Care Responsibility** (ความรับผิดชอบดูแล):
-The fact, kept by the **Vulnerable Person Registry**, that a **Service Unit** looks after a **Person** in a stated role and scope over a period of time, with a history of changes. It grants no access to data by itself and is separate from **Module Enrollment**.
+The fact that a **Service Unit** looks after a **Person**: as the **Primary Responsible Unit** the source states, or as a **Supporting Care Unit** the **District Health Office** names. It decides which units' staff reach the Person, is separate from **Module Enrollment**, and ends with a confirmed death whatever the **Source** goes on stating.
 _Avoid_: hospital_id, owner, assigned hospital
 
 **Primary Responsible Unit** (หน่วยบริการหลักที่รับผิดชอบ):
-The **Service Unit** that carries the main **Care Responsibility** for a **Person**. A Person has at most one in effect at a time. When a **Service Unit** registers a Person, that unit becomes the Primary Responsible Unit. When the **District Health Office** registers a Person, it chooses the unit or **Unassigned**. The unit is never inferred from where the Person lives, and the District Health Office is never the Primary Responsible Unit.
+The **Service Unit** the source states for a **Person**. A Person has at most one, and Care Map never assigns it.
 _Avoid_: Owning hospital, home unit
 
 **Supporting Care Unit** (หน่วยบริการร่วมดูแล):
-A **Service Unit** that shares in the care of a **Person** alongside the **Primary Responsible Unit**. A Person may have several.
+A **Service Unit** that the **District Health Office** names to share in the care of one **Person** alongside the **Primary Responsible Unit**, such as a hospital that follows home oxygen outside its own **Service Area**. Its staff reach that Person. A Person may have several.
 _Avoid_: Secondary hospital, co-owner
 
-**Transfer** (การโอนความรับผิดชอบ):
-Moving the **Primary Responsible Unit** role for a **Person** from one **Service Unit** to another, done deliberately by an authorised person. The sending or receiving unit may request one with a reason; the **District Health Office** approves or rejects the request, or performs a Transfer directly. A Person has at most one pending request, which the requesting unit may withdraw. A request that waits is cancelled when the Person dies or is marked **Registered in Error**. The Primary Responsible Unit does not change while a request is pending. A **Relocation** may prompt a review but never causes a Transfer.
-_Avoid_: Changing hospital_id, reassignment on move
-
 **Unassigned** (ยังไม่มีหน่วยรับผิดชอบ):
-The state of a **Person** who has no **Primary Responsible Unit**. It is a legitimate state that the **District Health Office** sees and resolves, never hidden by a default unit. The District Health Office may choose it when it registers a Person whose unit is not yet known.
+The state of a **Person** for whom the source states no unit and whose village lies in no **Service Area**. Only the **District Health Office** reaches them, and they are listed as such, never hidden by a default unit.
 _Avoid_: 00588, default unit, district-owned
 
 **Service Area** (เขตรับผิดชอบ):
-The villages a **Service Unit** normally covers. It is used to suggest a unit for a **Person**, never to assign one. A Person living outside their **Primary Responsible Unit**'s Service Area is normal and is not treated as a data problem.
+The villages a **Service Unit** covers, as the source states. Staff of the unit reach the people who live there.
 _Avoid_: Catchment rule, automatic assignment
 
 ### Users and access
@@ -235,7 +251,7 @@ A short code, derived from an **External Identity** and the same every time, tha
 _Avoid_: Invitation code, registration code, OTP
 
 **Pending Sign-in**:
-What the platform keeps of a sign-in that has no **User Account** yet (the **External Identity**, the email the provider sent and when it last signed in), only so that a System Administrator can bind it by its **Sign-in Reference**. It binds only for a short period after its last sign-in, which is its **Retention Trigger**; signing in again restarts the period. After that it is permanently deleted without review, the one kind of data that is.
+What the platform keeps of a sign-in that has no **User Account** yet (the **External Identity**, the email the provider sent and when it last signed in), only so that a System Administrator can bind it by its **Sign-in Reference**. It binds only for a short period after its last sign-in, which is its **Retention Trigger**; signing in again restarts the period. After that it is permanently deleted without review, one of the few kinds of data that are.
 _Avoid_: Registration request, access request, pending account
 
 **Verified Identity**:
@@ -255,11 +271,11 @@ A user given the separate **Permission** to read the **Audit Log**. It does not 
 _Avoid_: Admin, log access
 
 **Service Unit Staff** (เจ้าหน้าที่หน่วยบริการ):
-A user who works at a **Service Unit** and reaches **Persons** only through what that unit's **Care Responsibility** and their own permissions allow.
+A user who works at a **Service Unit** and reaches people only through that unit's **Care Responsibility**, its **Service Area** and their own permissions.
 _Avoid_: Viewer, hospital user
 
 **District Health Office Staff** (เจ้าหน้าที่ สสอ.):
-A user who works at the **District Health Office**. District-wide access is granted to them explicitly for an oversight duty, never implied by where they work. That access covers every **Person** in the **Geographic Scope** and the data of every **Module**, whichever unit is responsible.
+A user who works at the **District Health Office**. District-wide access is granted to them explicitly for an oversight duty, never implied by where they work. That access covers everyone in the **Population Copy** and the data of every **Module**, whichever unit is responsible.
 _Avoid_: Supervisor, 00588 user, full-access user
 
 **System Administrator** (ผู้ดูแลระบบ):
@@ -271,7 +287,7 @@ A **District Health Office Staff** member granted the **Permission** to declare,
 _Avoid_: Admin, incident commander, emergency mode user
 
 **Registry Steward** (ผู้ดูแลความถูกต้องของทะเบียน):
-A **District Health Office Staff** member granted the **Permission** to perform and undo a **Person Merge** or a **Dwelling Merge**, and to mark a record **Registered in Error** or reverse that mark. Other District Health Office work, such as resolving **Data Quality Review**, assigning a unit to an **Unassigned** Person and deciding a **Transfer** request, needs no such Permission.
+A **District Health Office Staff** member granted the **Permission** to perform and undo a **Dwelling Merge** or a **Record Relink**, and to reverse a **Registered in Error** mark. Other District Health Office work, such as resolving **Data Quality Review** and naming a **Supporting Care Unit**, needs no such Permission.
 _Avoid_: Admin, data admin, superuser
 
 **Permission**:
@@ -313,11 +329,11 @@ The check a new **Module**'s **Processing Declaration** must pass before the Mod
 _Avoid_: Module approval, onboarding
 
 **Privacy Notice** (ประกาศความเป็นส่วนตัว):
-The versioned statement telling a **Person**, or their lawful representative, how their data is used. The registry records whether, when and to whom each version was given, including when it could not be given. It is not consent.
+The versioned statement telling someone whose data Care Map holds, **Person** or not, or their lawful representative, how their data is used. The registry records whether, when and to whom each version was given, including when it could not be given. It is not consent.
 _Avoid_: Consent form, ใบยินยอม
 
 **Data Subject Request** (คำขอใช้สิทธิของเจ้าของข้อมูล):
-A request by a **Person** or their representative to exercise a legal right over their data, which is considered, decided, recorded and tracked to completion.
+A request by someone whose data Care Map holds, **Person** or not, or by their representative, to exercise a legal right over their data, which is considered, decided, recorded and tracked to completion.
 _Avoid_: Complaint, delete request
 
 **Data Retention Policy** (นโยบายการเก็บรักษาข้อมูล):
@@ -325,7 +341,7 @@ The versioned rule for one category of data, within one domain and **Processing 
 _Avoid_: Retention setting, cleanup rule, TTL
 
 **Retention Trigger**:
-The identifiable event from which a retention period is counted, such as a **Person** leaving **Active** status, a confirmed death or the end of a **Module Enrollment**. The date a record was last edited is never one.
+The identifiable event from which a retention period is counted, such as a **Person** leaving **Active** status, a confirmed death, a Person becoming **Not in Source** or the end of a **Module Enrollment**. The date a record was last edited is never one.
 _Avoid_: Last updated, age of record
 
 **Data Disposition** (การกำจัดข้อมูล):
@@ -405,11 +421,27 @@ A **Health Assessment** that scores how far a **Person** depends on others for a
 _Avoid_: ADL status, patient type
 
 **Dependency Level** (ระดับภาวะพึ่งพิง):
-The result of an **ADL Assessment**: bed-bound (ติดเตียง), home-bound (ติดบ้าน) or socially active (ติดสังคม). It is always worked out from the score under the **Assessment Criteria** and is never set on its own.
+How far a **Person** depends on others: bed-bound (ติดเตียง), home-bound (ติดบ้าน) or socially active (ติดสังคม). It is stated by the source or by a **Staff Confirmation**, which staff make directly or through an **ADL Assessment**, and each level shown says where it came from.
 _Avoid_: ADL group, patient group
 
+**Staff Confirmation** (เจ้าหน้าที่ยืนยัน):
+A fact about a **Person** that staff state in Care Map from what they know at first hand, such as a **Dependency Level**, a disease, a death or a move out of the district, shown apart from what the source states. Where the two differ, the latest confirmation is the one Care Map uses.
+_Avoid_: Override, correction, edit, verified
+
+**Recheck** (ควรตรวจใหม่):
+The mark on a fact or a **Residence** that staff should look at again: the **Source** changed after a **Staff Confirmation**, or Care Map made the Residence without them. What Care Map uses keeps applying until staff confirm, so it is not **Data Quality Review**.
+_Avoid_: Stale, conflict, needs review
+
+**Chronic Disease Group** (กลุ่มโรคเรื้อรัง):
+One of the groups of long-term illness recorded for a person, stated by the source or added by a **Staff Confirmation**. Staff never remove one the source states, and none starts a **Vulnerability Membership** by itself.
+_Avoid_: Diagnosis, NCD flag
+
+**Movement Need** (การเคลื่อนย้าย):
+A **Health Profile** fact stating how a **Person** can be moved: walking, with support, by wheelchair or on a stretcher.
+_Avoid_: Mobility score, ADL
+
 **Bed-bound** (ติดเตียง) and **Home-bound** (ติดบ้าน):
-The two **Dependency Levels** that are also **Vulnerability Groups**; the registry begins and ends their **Vulnerability Memberships** from a **Person**'s **Current Assessment**.
+The two **Dependency Levels** that are also **Vulnerability Groups**.
 _Avoid_: ADL group
 
 **Socially Active** (ติดสังคม):
@@ -428,10 +460,6 @@ _Avoid_: Not assessed, blank
 The process in which a person examines records that contradict themselves, with the original values kept intact. Nothing is corrected, and no value is chosen as true, without it.
 _Avoid_: Auto-fix, cleanup, data cleansing
 
-**Registration Review** (การทบทวนเหตุผลการขึ้นทะเบียน):
-The process in which a person establishes why a **Person** is in the registry when no **Vulnerability Membership** explains it. The Person is never removed while it is pending.
-_Avoid_: Purge, orphan cleanup
-
 **Periodic Review** (การทบทวนข้อมูลตามรอบ):
 The regular check by the **Primary Responsible Unit** that a **Person**'s registry facts are still current, at an interval set by the responsible health officer. The review date belongs to the Person, but facts may be confirmed one section at a time; the Person counts as reviewed once every section is confirmed. A Person past their review date is shown as possibly out of date; nothing is changed, removed or treated as wrong because a review is overdue.
 _Avoid_: Expiry, stale record, re-registration
@@ -441,6 +469,14 @@ _Avoid_: Expiry, stale record, re-registration
 **Vulnerability Group** (กลุ่มเปราะบาง):
 A named category of people who need extra protection, such as bed-bound adults or young children with asthma. It belongs to the **Vulnerable Person Registry**, says why someone is vulnerable, and is not tied to any hazard.
 _Avoid_: Risk group, target group, patient category
+
+**Home Medical Device Dependent** (ผู้พึ่งพาอุปกรณ์การแพทย์ที่บ้าน):
+The **Vulnerability Group** of **Persons** who have a **Medical Device Dependency**.
+_Avoid_: Oxygen patient, device user
+
+**Individual Follow-up Need** (ผู้มีโรคที่ต้องติดตามรายบุคคล):
+The **Vulnerability Group** of **Persons** with a health condition that needs following one by one, such as a young child with asthma. It begins only by a **Staff Confirmation**, never from a **Chronic Disease Group** alone.
+_Avoid_: Chronic patient, NCD group, risk group
 
 **Vulnerability Membership**:
 The fact that a **Person** belongs to a **Vulnerability Group**, recorded by the **Vulnerable Person Registry** with where the information came from, when it began, when it ended and how it changed. A Person may hold several at once, and ending one never removes the Person or their history.
@@ -553,8 +589,12 @@ The **Dwellings** that have no **Flood Exposure Assessment** yet. Being in the q
 _Avoid_: Safe list, default low risk
 
 **Emergency Enrollment**:
-Enrolling a **Person** in the Flood **Module** during a **Flood Event** although they were not assessed or not enrolled before, under the permissions and criteria set for it. **Service Unit Staff** and an **Event Coordinator** may do it. A Person not yet in the registry is registered with the usual minimum facts, and being found during the Flood Event stands as a temporary reason for being in the registry; when the event closes, that Person goes to **Registration Review**.
+Enrolling a **Person** in the Flood **Module** during a **Flood Event** although they were not assessed or not enrolled before, under the permissions and criteria set for it. **Service Unit Staff** and an **Event Coordinator** may do it. Someone the **Source** lists who holds no **Vulnerability Membership** becomes a Person by it, **Active** while it is open; when the event closes, staff confirm a membership or the Person becomes **Inactive**.
 _Avoid_: Ad hoc add, temporary patient
+
+**Event Outsider** (คนนอกทะเบียน):
+Someone who needs help during a **Flood Event** and whom the **Source** does not list. They are recorded in that Flood Event only, are not a **Person**, and the record closes with the event.
+_Avoid_: Unregistered patient, temporary Person, walk-in
 
 **Flood Event** (เหตุการณ์น้ำท่วม):
 A real flood declared by an authorised person, with an identity, an area, a period, a status and a history of changes. Its area is a set of subdistricts or villages within the **Geographic Scope**, which may be widened or narrowed while the event is open, with each change kept in its history. Its name and start time may be corrected with a reason while it is open, and the original values stay in that history. Several Flood Events may be open at once, but their areas never overlap. Only an **Event Coordinator** declares, adjusts, corrects or closes one. Once closed it is read-only, except for a correction made with a reason, which keeps the original value and is shown in the event's summary. It is not the search area or radius a user draws on a map, and declaring it grants nobody **Emergency Access** by itself.
@@ -669,5 +709,5 @@ Invented records that describe no real individual, and the only personal-looking
 _Avoid_: Test patients, sample of real data, masked production data
 
 **Migration Baseline**:
-The records held by the legacy Care Map at cutover, used as the starting population of the **Vulnerable Person Registry** without dictating its shape.
+The records held by the legacy Care Map at cutover. They give only what Care Map records itself, such as the locations of houses, matched to **Population Records**; they do not supply the people.
 _Avoid_: Legacy schema, seed data

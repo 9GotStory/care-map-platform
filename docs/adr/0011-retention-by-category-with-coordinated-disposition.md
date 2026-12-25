@@ -6,6 +6,8 @@ status: accepted
 
 **Amended by ADR-0037 (2026-12-10):** Pending Sign-ins are kept for seven days and then deleted automatically, without review. The text below records the original decision and still governs every other category.
 
+**Amended by ADR-0044 (2026-12-25):** Not in Source is a retention trigger for a Person; a Population Record that never became a Person and is Not in Source is deleted automatically; a mark stays on the Population Record after disposition. The text below records the original decision.
+
 The legacy Care Map deletes only expired sessions; hidden patients, the deceased and an audit log that stores national IDs in its before/after values are kept forever under no rule. In the replatformed system a `Data Retention Policy` exists per domain, `Processing Purpose` and data category, each with a version, a `Retention Trigger`, a period, a disposition method and an owner. Each `Module` is responsible for retention of its own data, and the registry coordinates `Data Disposition` for a whole `Person` across all modules. No retention period is fixed as a number until `Legal and Privacy Approval` (ADR-0010); this ADR decides the structure only.
 
 ## Considered Options

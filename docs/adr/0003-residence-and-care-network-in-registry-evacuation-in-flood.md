@@ -4,6 +4,8 @@ status: accepted
 
 # Residence and Care Network live in the registry; evacuation planning lives in Flood
 
+**Amended by ADR-0044 (2026-12-25):** Health Volunteers are no longer recorded in Care Map; the source names them. The Care Network keeps the caregivers staff record. The text below records the original decision.
+
 The legacy patient row mixes where a person lives, who cares for them, their evacuation place and their oxygen use into one record. We place each by who needs it and what it describes. `Residence` and `Care Network` are facts every `Module` must see identically and that change without the person's identity changing, so they belong to the `Vulnerable Person Registry`, apart from `Person Identity`, each with history. `Medical Device Dependency` (oxygen equipment and any other device) is a health fact and belongs to the `Health Profile`. `Evacuation Plan` and `Evacuation Location` are a response to one hazard and belong to the Flood `Module`.
 
 ## Considered Options
