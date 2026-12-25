@@ -9,7 +9,7 @@ import {
 } from '@/components/shell/form-controls';
 import { LOADING } from '@/components/shell/loading-placeholder';
 import { RereadButton } from '@/components/shell/page-read-state';
-import { pageTitleClass } from '@/components/shell/page-style';
+import { pageTitleClass, smallLinkClass } from '@/components/shell/page-style';
 import { ListPages, listBodyClass, PeopleTable } from '@/components/shell/people-list';
 import { RereadPage } from '@/components/shell/reread-page';
 import { SavedNotice } from '@/components/shell/saved-notice';
@@ -35,6 +35,7 @@ import { usePeopleListWords } from './people-list-words';
 import { useNameSearch } from './people-name-search';
 import { PEOPLE_KEY, peopleListQueryOptions, type PeoplePage } from './people-queries';
 import { PeopleLeftOut } from './people-left-out';
+import { UNIT_TRANSFERS_PATH, UNIT_TRANSFERS_TITLE } from './review-address';
 import { savedIn, type Saved } from './saved-state';
 
 const countFormat = new Intl.NumberFormat('th-TH');
@@ -52,23 +53,26 @@ export function PeopleListPage() {
     <section className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h1 className={pageTitleClass}>{title}</h1>
-        <Link
-          to="/people/new"
-          className={`${registryPrimaryButtonClass} inline-flex items-center gap-2 max-sm:w-full max-sm:justify-center`}
-        >
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 18 18"
-            className="size-[18px]"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 max-sm:w-full">
+          <UnitTransfersLink />
+          <Link
+            to="/people/new"
+            className={`${registryPrimaryButtonClass} inline-flex items-center gap-2 max-sm:w-full max-sm:justify-center`}
           >
-            <path d="M9 3.5v11M3.5 9h11" />
-          </svg>
-          ลงทะเบียนคนใหม่
-        </Link>
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 18 18"
+              className="size-[18px]"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+            >
+              <path d="M9 3.5v11M3.5 9h11" />
+            </svg>
+            ลงทะเบียนคนใหม่
+          </Link>
+        </div>
       </div>
       {closed && (
         <SavedNotice>
@@ -78,6 +82,20 @@ export function PeopleListPage() {
       )}
       <PeopleList />
     </section>
+  );
+}
+
+/** What became of the Transfers the unit asked for: only a unit asks for one (#59). */
+function UnitTransfersLink() {
+  const { data: session } = useQuery(sessionQueryOptions);
+  const ofUnit =
+    session?.kind === 'signed-in' &&
+    session.roles.some(({ role }) => role === 'service_unit_staff');
+  if (!ofUnit) return null;
+  return (
+    <Link to={UNIT_TRANSFERS_PATH} className={smallLinkClass}>
+      {UNIT_TRANSFERS_TITLE}
+    </Link>
   );
 }
 

@@ -14,6 +14,10 @@ export const DUPLICATE_QUEUE_PATH = '/district-work?tab=duplicates';
 /** Where the Transfer requests are (#59), the open one after `#` too. */
 export const TRANSFER_QUEUE_PATH = '/district-work?tab=transfers';
 
+/** The page of a unit's own Transfer requests, and what it is called wherever it is named (#59). */
+export const UNIT_TRANSFERS_PATH = '/people/transfer-requests';
+export const UNIT_TRANSFERS_TITLE = 'คำขอโอนของหน่วย';
+
 /** What a queue's list may be asked for; the possible duplicates have no type to choose. */
 type ListSchema = typeof dataQualityListQuerySchema | typeof duplicateListQuerySchema;
 

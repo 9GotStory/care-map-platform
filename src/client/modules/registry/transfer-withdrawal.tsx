@@ -7,6 +7,8 @@ import { TRANSFER_WITHDRAWAL_REFUSAL } from './people-labels';
 import { PEOPLE_KEY, PERSON_KEY } from './people-queries';
 import { UNIT_TRANSFERS_KEY, withdrawTransfer } from './unit-transfer-queries';
 
+const ENDED_FIRST = 'คำขอนี้สิ้นสุดไปก่อนแล้ว โหลดหน้านี้ใหม่เพื่อดูผล';
+
 interface Withdrawal {
   /** The request's own handle. */
   request: string;
@@ -73,7 +75,12 @@ function WithdrawalForm({
           <SaveFailure
             key={withdraw.submittedAt}
             failure={withdraw.error}
-            reasons={TRANSFER_WITHDRAWAL_REFUSAL}
+            // The unit's own list tells what became of it, and there needs reading again.
+            reasons={
+              about
+                ? { ...TRANSFER_WITHDRAWAL_REFUSAL, ITEM_ALREADY_DECIDED: ENDED_FIRST }
+                : TRANSFER_WITHDRAWAL_REFUSAL
+            }
           />
         )
       }

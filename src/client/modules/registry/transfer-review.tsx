@@ -5,9 +5,8 @@ import { smallLinkClass } from '@/components/shell/page-style';
 import { NOT_ACTIVE, REGISTRATION_STATUS_LABEL } from '@/lib/person-labels';
 import { thaiDateOfInstant } from '@/lib/thai-date';
 import { wayBackState, type WayBack } from '@/lib/way-back';
-import type { TransferCancellation } from '@shared/schemas/work-queues';
 import { FactRow } from './facts-list';
-import { placeText, settledText } from './item-text';
+import { CANCELLED_BECAUSE, placeText, settledText } from './item-text';
 import { ItemView, ReadItem, Resolution } from './opened-item';
 import { RecordStateContext, recordStateOf } from './record-state';
 import { CurrentUnitText, ResponsibleUnitText } from './responsible-unit-text';
@@ -16,12 +15,6 @@ import { TransferDecisionForm } from './transfer-decision-form';
 import { transferQueryOptions, type TransferAnswer, type TransferView } from './transfer-queries';
 import { VitalStatusText } from './vital-status-text';
 import type { OpenedItem } from './work-queue';
-
-/** What cancelled a request that nobody decided (story 117). */
-const CANCELLED_BECAUSE: Record<TransferCancellation, string> = {
-  deceased: 'คนนี้เสียชีวิต',
-  registered_in_error: 'รายชื่อนี้ขึ้นทะเบียนผิดพลาด',
-};
 
 /** How a request ended: whoever caused a cancellation recorded something else, and decided nothing. */
 const endedWords = (resolution: NonNullable<TransferView['request']['resolution']>) => {
