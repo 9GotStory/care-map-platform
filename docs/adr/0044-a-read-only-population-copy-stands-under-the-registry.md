@@ -6,6 +6,8 @@ status: accepted
 
 **Amends ADR-0001, 0002, 0003, 0004, 0005, 0006, 0007, 0008, 0009, 0011, 0012, 0014, 0022, 0023, 0024, 0026, 0029, 0030, 0032, 0033 and 0035.**
 
+**Amended by ADR-0046 (2026-12-25):** Care Map's product is the Incident Map. The Population Copy, the Source Update, who reaches whom and the location on the Dwelling stand; memberships, Staff Confirmation, the work lists and the other steps below are not built. The text below records the original decision.
+
 Care Map was built to register people itself. The Ministry of Public Health already keeps a list of the district's people, about 32,700 of every age, with addresses, service units, chronic disease groups, the `Three Doctors` of each person and the dependency level of the elderly. A second registration would enter the same people twice, and the two would drift apart. That data has no location of the house, no medical devices, no way a person can be moved and no caregiver at home. Those are what a flood or a power cut makes urgent. Whether the list is everyone who lives in the district is not yet known (OI-61).
 
 On 2026-12-25 the Product Owner decided that people come from the public-health source and that Care Map never edits what the source states, and accepted every point below.

@@ -6,6 +6,8 @@ status: accepted
 
 **Amended by ADR-0044 (2026-12-25):** Person Merge is removed, and a Record Relink is the only joining left. A national ID is kept as the source states it, even when it fails its check or is stated twice. The text below records the original decision.
 
+**Set aside by ADR-0046 (2026-12-25):** Care Map's product is the Incident Map, and the Person ID and Person Merge are not part of it now. The decision is not reversed; what is built of it stays until OI-76 is decided.
+
 The legacy Care Map requires a 13-digit national ID to create a patient, matches imports on it, validates it only by length on edit (so two rows can end up sharing one), never checks its check digit, and stores a bare age with no date of birth. In the registry a `Person ID` is a system-generated UUID with no business meaning that never changes and is never reused. Document numbers are `Person Identifiers`, kept apart from `Person Identity`, of several types and issuers, and optional: a person can be registered without a national ID when the reason and their `Identity Verification` status are recorded. Possible duplicates are only flagged; two people become one only through a `Person Merge` confirmed by an authorised person.
 
 ## Considered Options

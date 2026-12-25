@@ -6,6 +6,8 @@ status: accepted
 
 **Amended by ADR-0044 (2026-12-25):** a fourth Vulnerability Group, Individual Follow-up Need, admits the young child with asthma. The Product Owner's direction for the PM2.5 criteria awaits the health officer (OI-26). The text below records the original decision.
 
+**Set aside by ADR-0046 (2026-12-25):** Care Map's product is the Incident Map, and PM2.5 Episodes and Individual Monitoring are not part of it now. The decision is not reversed; what is built of it stays until OI-76 is decided.
+
 The legacy system has nothing about PM2.5, so there are no business rules to carry over. PM2.5 differs from flooding in one way that shapes the module: smoke affects a whole area at once, so where someone lives cannot select who to follow, as it does for Flood (ADR-0023). Only health can. The official risk groups are broad (young children, pregnant women, older people, people with heart or respiratory disease); enrolling them all individually would grow the registry from hundreds of people to thousands and turn it into the population register that ADR-0001 rules out. The PM2.5 `Module` therefore works in two ways: `Individual Monitoring` for people whose vulnerability and need for one-by-one follow-up are confirmed, and `Area-based Protection` for the general public and at-risk people who are not registered.
 
 ## Considered Options
