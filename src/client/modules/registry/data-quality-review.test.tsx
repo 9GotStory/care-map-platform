@@ -101,6 +101,7 @@ function serve(items: () => Listed[], handler: Handler = () => undefined) {
         unassigned: { open: 3 },
         dataQuality: { open, byType: [{ ...TYPE, open }] },
         possibleDuplicates: { open: 0 },
+        transfers: { open: 0 },
       });
     }
     if (call.path === LIST) {

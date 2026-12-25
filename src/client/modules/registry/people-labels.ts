@@ -217,6 +217,15 @@ export const DECISION_REFUSAL: RefusalReasons = {
   FORBIDDEN: 'บัญชีนี้ตัดสินรายการนี้ไม่ได้',
 };
 
+/** Why a Transfer request was not decided, by the server's refusal code (#59). */
+export const TRANSFER_DECISION_REFUSAL: RefusalReasons = {
+  ...DECISION_REFUSAL,
+  PERSON_NOT_ACTIVE,
+  PERSON_DECEASED,
+  RESPONSIBLE_UNIT_CHANGED: 'หน่วยบริการหลักที่รับผิดชอบเปลี่ยนไปแล้วหลังจากส่งคำขอนี้',
+  FORBIDDEN: 'บัญชีนี้ตัดสินคำขอโอนไม่ได้',
+};
+
 /** Where a recorded address or location came from (#17). */
 export const RESIDENCE_SOURCE_LABEL: Partial<Record<string, string>> = {
   registration: 'ตอนลงทะเบียน',
@@ -237,14 +246,27 @@ export const ASSIGNMENT_REFUSAL: RefusalReasons = {
 
 /** Why a Transfer request was not sent, by the server's refusal code (#20). */
 export const TRANSFER_REFUSAL: RefusalReasons = {
+  PERSON_DECEASED,
+  PERSON_NOT_ACTIVE,
   TRANSFER_PENDING: 'มีคำขอโอนของคนนี้รอ สสอ. ตัดสินอยู่แล้ว',
   NOTHING_TO_TRANSFER: 'คนนี้ยังไม่มีหน่วยบริการหลักที่รับผิดชอบให้โอน',
   SAME_UNIT: 'หน่วยที่เลือกเป็นหน่วยบริการหลักที่รับผิดชอบอยู่แล้ว',
+  RESPONSIBLE_UNIT_CHANGED: 'หน่วยบริการหลักที่รับผิดชอบเพิ่งเปลี่ยน โหลดหน้านี้ใหม่แล้วตรวจอีกครั้งก่อนบันทึก',
   SERVICE_UNIT_NOT_FOUND: 'ไม่พบหน่วยบริการนี้ในข้อมูลหลัก',
   REASON_REQUIRED: 'ต้องระบุเหตุผลที่ขอโอน',
-  PERSON_NOT_FOUND: 'เปิดหน้าบุคคลนี้ไม่ได้แล้ว',
+  // Nothing in the system is left to a unit out of reach (Spec #4 story 108).
+  PERSON_NOT_FOUND: 'หน่วยของคุณเปิดหน้าบุคคลนี้ไม่ได้แล้ว ถ้ายังต้องโอน ให้ติดต่อ สสอ. โดยตรง',
   FORBIDDEN: 'บัญชีนี้ขอโอนความรับผิดชอบของคนนี้ไม่ได้',
   VALIDATION_ERROR: 'ข้อมูลบางช่องไม่ถูกต้อง',
+};
+
+/** Why the office's own Transfer was not saved (#59). */
+export const DIRECT_TRANSFER_REFUSAL: RefusalReasons = {
+  ...TRANSFER_REFUSAL,
+  TRANSFER_PENDING: 'มีคำขอโอนของคนนี้รอตัดสินอยู่ โหลดหน้านี้ใหม่แล้วตัดสินคำขอนั้นก่อน',
+  REASON_REQUIRED: 'ต้องระบุเหตุผลที่โอน',
+  PERSON_NOT_FOUND: 'เปิดหน้าบุคคลนี้ไม่ได้แล้ว',
+  FORBIDDEN: 'บัญชีนี้โอนความรับผิดชอบของคนนี้ไม่ได้',
 };
 
 /** Why a Care Network change was refused, as the one save-failure message says it (#16). */

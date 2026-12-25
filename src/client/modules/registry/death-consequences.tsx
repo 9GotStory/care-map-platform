@@ -3,6 +3,7 @@ import type { DeathConsequences } from './people-queries';
 
 /** Everything a confirmed death ends, told before it is confirmed (#1 story 112; ADR-0008). */
 export function DeathConsequencesList({ consequences }: { consequences: DeathConsequences }) {
+  const { cancelsTransfers } = consequences;
   return (
     <section
       aria-labelledby="death-ends"
@@ -13,6 +14,11 @@ export function DeathConsequencesList({ consequences }: { consequences: DeathCon
       </h2>
       <dl className="divide-y divide-rule">
         <FactRows facts={consequences} />
+        {cancelsTransfers.length > 0 && (
+          <FactRow what="คำขอโอนที่รอ สสอ. ตัดสิน">
+            คำขอของ {cancelsTransfers.map(({ name }) => name).join(', ')} จะถูกยกเลิก
+          </FactRow>
+        )}
         <FactRow what="การติดตามในโมดูลอื่น">ทุกรายการที่ยังเปิดอยู่</FactRow>
       </dl>
       <p className="text-sm text-pretty">

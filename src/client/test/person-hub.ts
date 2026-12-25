@@ -32,6 +32,7 @@ export const HUB = {
   },
   openItems: [],
   canRequestTransfer: false,
+  canTransfer: false,
   supportingUnits: { current: [], earlier: [] },
   residenceHistory: { earlier: [], corrections: [] },
   contactNumberHistory: [],

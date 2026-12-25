@@ -112,6 +112,7 @@ function serve(me: unknown, handler: Handler = () => undefined) {
         unassigned: { open: UNASSIGNED.people.length },
         dataQuality: { open: 0, byType: [] },
         possibleDuplicates: { open: 0 },
+        transfers: { open: 0 },
       });
     }
     if (url.pathname === `${QUEUES}/unassigned`) return Response.json(UNASSIGNED);
@@ -154,7 +155,7 @@ describe('the งานของ สสอ. section (Spec #4 stories 1, 4)', () 
       expect.stringContaining('ทบทวนคุณภาพข้อมูล'),
       'ทบทวนเหตุผลการขึ้นทะเบียน',
       expect.stringContaining('อาจซ้ำกัน'),
-      'คำขอโอน',
+      expect.stringContaining('คำขอโอน'),
     ]);
     expect(screen.getByRole('tab', { name: /ยังไม่มีหน่วยรับผิดชอบ/ })).toHaveAttribute(
       'aria-selected',
@@ -265,7 +266,7 @@ describe('the tabs from the keyboard (WAI-ARIA tabs pattern)', () => {
     first.focus();
     await userEvent.keyboard('{End}');
 
-    const last = screen.getByRole('tab', { name: 'คำขอโอน' });
+    const last = screen.getByRole('tab', { name: /คำขอโอน/ });
     expect(last).toHaveFocus();
     expect(last).toHaveAttribute('aria-selected', 'true');
     await userEvent.keyboard('{Home}');
@@ -278,9 +279,9 @@ describe('the queues not yet built (#53)', () => {
     serve(DHO_ME);
     renderAt('/district-work');
 
-    await userEvent.click(await screen.findByRole('tab', { name: 'คำขอโอน' }));
+    await userEvent.click(await screen.findByRole('tab', { name: 'ทบทวนเหตุผลการขึ้นทะเบียน' }));
 
-    const panel = screen.getByRole('tabpanel', { name: 'คำขอโอน' });
+    const panel = screen.getByRole('tabpanel', { name: 'ทบทวนเหตุผลการขึ้นทะเบียน' });
     expect(within(panel).getByText('คิวนี้ยังไม่เปิดใช้งาน')).toBeInTheDocument();
     expect(within(panel).queryByText(/^0|ไม่มีรายการ/)).not.toBeInTheDocument();
   });

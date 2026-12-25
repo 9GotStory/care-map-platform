@@ -4,6 +4,9 @@ import { secondaryButtonClass } from '@/components/shell/form-controls';
 import { SaveButton } from '@/components/shell/save-button';
 import { DECISION_REASON_MISSING, ReasonField } from './reason-field';
 
+/** Tells the button of the other answer from the first's. */
+const OTHER = 'other';
+
 /**
  * One decision on an open item, with the reason it always needs (Spec #4 story 10): nothing
  * is sent without one. What the decision does is said beside its button, which is no more
@@ -19,6 +22,7 @@ export function DecisionForm({
   failure,
   clearFailure,
   onDecide,
+  other,
   children,
 }: {
   title: string;
@@ -30,23 +34,28 @@ export function DecisionForm({
   failure: ReactNode;
   clearFailure: () => void;
   onDecide: () => void;
-  /** Any other answer, beside the first. */
+  /** The other answer the same reason may be given for, beside the first and no less prominent. */
+  other?: { action: string; saving: boolean; onDecide: () => void };
+  /** Any other way on, beside the answers. */
   children?: ReactNode;
 }) {
   const [checked, setChecked] = useState(false);
   const id = useId();
   const reasonId = `${id}-reason`;
   const missing = reason.trim() === '';
+  const blocked = saving || (other?.saving ?? false);
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
-    if (saving) return;
+    if (blocked) return;
     setChecked(true);
     if (missing) {
       clearFailure();
       focusField(reasonId);
       return;
     }
-    onDecide();
+    const { submitter } = event.nativeEvent as SubmitEvent;
+    if (other && submitter?.getAttribute('value') === OTHER) other.onDecide();
+    else onDecide();
   };
   return (
     <form
@@ -72,9 +81,20 @@ export function DecisionForm({
         <SaveButton
           label={action}
           saving={saving}
+          blocked={blocked}
           describedBy={`${id}-effect`}
           className={`${secondaryButtonClass} max-sm:w-full`}
         />
+        {other && (
+          <SaveButton
+            label={other.action}
+            saving={other.saving}
+            blocked={blocked}
+            value={OTHER}
+            describedBy={`${id}-effect`}
+            className={`${secondaryButtonClass} max-sm:w-full`}
+          />
+        )}
         {children}
       </div>
     </form>

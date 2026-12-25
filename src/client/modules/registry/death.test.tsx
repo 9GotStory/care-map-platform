@@ -41,6 +41,7 @@ const CONSEQUENCES = {
   residence: ADDRESS,
   responsibleUnit: { kind: 'unit', ...UNIT_ONE },
   supportingUnits: [UNIT_TWO],
+  cancelsTransfers: [] as { serviceUnitId: string; name: string }[],
   endsYourAccess: true,
 };
 
@@ -100,6 +101,35 @@ describe('where a death is recorded from', () => {
       'href',
       '/person/death-correction#handle-one',
     );
+  });
+});
+
+describe('a Transfer request that waits when a death is confirmed (Spec #4 story 117)', () => {
+  it.each([
+    ['is told to be cancelled, naming whose it is', [UNIT_ONE], true],
+    ['is not spoken of when there is none', [], false],
+  ])('%s', async (_what, cancelsTransfers, told) => {
+    serve(
+      UNIT_STAFF,
+      () => ALIVE,
+      (call) =>
+        call.path.endsWith('/death-consequences')
+          ? Response.json({ consequences: { ...CONSEQUENCES, cancelsTransfers }, seen: 'seen-one' })
+          : undefined,
+    );
+    renderAt('/person/death#handle-one');
+    await choose(/^ยืนยัน/);
+
+    const ends = (await screen.findByRole('heading', { name: 'เมื่อยืนยันแล้ว สิ่งเหล่านี้จะสิ้นสุด' })).closest(
+      'section',
+    )!;
+    const words = 'คำขอโอนที่รอ สสอ. ตัดสิน';
+    if (told) {
+      expect(ends).toHaveTextContent(words);
+      expect(ends).toHaveTextContent('คำขอของ รพ.สต.ทดสอบหนึ่ง จะถูกยกเลิก');
+    } else {
+      expect(ends).not.toHaveTextContent(words);
+    }
   });
 });
 
