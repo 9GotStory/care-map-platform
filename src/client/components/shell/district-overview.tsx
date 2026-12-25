@@ -1,8 +1,8 @@
-import { useId } from 'react';
+import { Fragment, useId } from 'react';
 import { Link } from 'react-router';
 import type { OpenEvents } from '@/features/open-events/queries';
 import { useDocumentTitle } from '@/lib/use-document-title';
-import type { HomeTile } from '@/modules/manifest';
+import type { HomeTile, OverviewSection } from '@/modules/manifest';
 import { DataQualityTag } from './data-quality-tag';
 import { FigurePlaceholder } from './loading-placeholder';
 import { OpenEventKnowledgeNote, OpenEventLine } from './open-event-strip';
@@ -48,15 +48,19 @@ function FigureTile({ tile }: { tile: HomeTile }) {
 
 /**
  * The home of District Health Office Staff (information architecture §2): the open
- * events first, then the figures Modules contribute, each opening the list behind it.
+ * events first, then the figures Modules contribute, each opening the list behind it, then
+ * the sections they draw themselves.
  */
 export function DistrictOverview({
   openEvents,
   tiles,
+  sections,
 }: {
   openEvents: OpenEvents;
   /** The figures Activated Modules contribute, in the order they are registered. */
   tiles: readonly HomeTile[];
+  /** What Activated Modules draw beneath the figures, in the same order. */
+  sections: readonly OverviewSection[];
 }) {
   useDocumentTitle('ภาพรวมอำเภอ');
   const title = useId();
@@ -99,6 +103,9 @@ export function DistrictOverview({
           </div>
         )}
       </div>
+      {sections.map(({ key, section }) => (
+        <Fragment key={key}>{section}</Fragment>
+      ))}
     </section>
   );
 }

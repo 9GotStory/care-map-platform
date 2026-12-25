@@ -12,7 +12,7 @@ import { mayCoordinate, maySee, PM25_PERMISSIONS, READING_ACTIONS } from '../per
 import type { ProviderSource } from '../air-quality/provider';
 import { latestReadings } from '../air-quality/reading-repository';
 import { lastRetrieval } from '../air-quality/retrieval-repository';
-import { freshnessOf } from '../air-quality/reading-state';
+import { statedReading } from '../air-quality/stated-reading';
 
 const viewReadings = requirePermission(PM25_PERMISSIONS, READING_ACTIONS.view, {
   moduleId: PM25_MODULE.moduleId,
@@ -70,21 +70,10 @@ export const watchRoutes = (providerFor: ProviderSource, criteria: DeclaredCrite
           ? triggers.some(({ subdistrictCode }) => subdistrictCode === code)
           : null,
         // Each averaging period on its own: two measures are never combined.
-        readings: provider.averagingPeriods.map((averagingPeriod) => {
-          const reading = stored.find(
-            (row) => row.subdistrictCode === code && row.averagingPeriod === averagingPeriod,
-          );
-          // Nothing usable was ever stored: said as Unavailable, with no figure at all.
-          if (!reading) return { averagingPeriod, state: 'unavailable' as const };
-          return {
-            averagingPeriod,
-            state: freshnessOf(reading.dataTime, provider.updateIntervalMinutes, now()),
-            value: reading.value,
-            dataTime: reading.dataTime,
-            source: { id: provider.sourceId, name: provider.sourceName },
-            nature: reading.nature,
-          };
-        }),
+        readings: provider.averagingPeriods.map((averagingPeriod) => ({
+          averagingPeriod,
+          ...statedReading(stored, { subdistrictCode: code, averagingPeriod }, provider, now()),
+        })),
       })),
     });
   });

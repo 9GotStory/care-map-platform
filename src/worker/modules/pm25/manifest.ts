@@ -18,6 +18,7 @@ import type { BackendModuleManifest } from '../../platform/modules/manifest';
 import { mockAirQualityProvider } from './air-quality/mock-provider';
 import type { ProviderSource } from './air-quality/provider';
 import { retrieveReadings } from './air-quality/retrieval';
+import { historyRoutes } from './watch/history-routes';
 import { watchRoutes } from './watch/watch-routes';
 import { DECLARED_CRITERIA, type DeclaredCriteria } from './criteria/criteria';
 import { pm25RecordsAbout } from './disposition-repository';
@@ -69,6 +70,7 @@ export const createPm25Module = (
   },
   routes: new Hono<AppEnv>()
     .route(PM25_WATCH_PATH, watchRoutes(providerFor, criteria))
+    .route(PM25_WATCH_PATH, historyRoutes(providerFor, criteria))
     .route(PM25_EPISODES_PATH, episodeRoutes(providerFor, criteria))
     .route(PM25_EPISODES_PATH, followUpRoutes(criteria))
     .route(PM25_EPISODES_PATH, recordRoutes(criteria))

@@ -246,6 +246,15 @@ describe('The PM2.5 watch view', () => {
     expect(await rowOf(/ตำบลสมมติหนึ่ง/)).not.toHaveTextContent(/ปัจจุบัน/);
   });
 
+  it('leads from each subdistrict to its readings over time', async () => {
+    serve(me('service_unit_staff'), () => Response.json(VIEW));
+    renderWatch();
+    const link = within(await rowOf(/ตำบลสมมติหนึ่ง/)).getByRole('link', {
+      name: 'ดูย้อนหลัง ตำบลสมมติหนึ่ง',
+    });
+    expect(link).toHaveAttribute('href', '/pm25/subdistricts/990101');
+  });
+
   it('asks nothing of any outside address (story 12)', async () => {
     const asked = serve(me('district_health_office_staff'), () => Response.json(VIEW));
     renderWatch();

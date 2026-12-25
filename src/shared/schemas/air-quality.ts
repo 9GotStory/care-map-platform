@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 /**
  * What an Air Quality Reading (GLOSSARY) is said to be, shared by the Worker and
  * the watch view (#41, ADR-0025).
@@ -19,3 +21,12 @@ export const NO_VALUE_REASONS = [
   'absent_or_invalid',
 ] as const;
 export type NoValueReason = (typeof NO_VALUE_REASONS)[number];
+
+/** How far back a subdistrict's reading history goes (#42; Product Owner, 2026-12-25). */
+export const HISTORY_SPANS = ['24h', '7d', '30d'] as const;
+export type HistorySpan = (typeof HISTORY_SPANS)[number];
+export const DEFAULT_HISTORY_SPAN: HistorySpan = '7d';
+
+export const readingHistoryQuerySchema = z.strictObject({
+  span: z.enum(HISTORY_SPANS).default(DEFAULT_HISTORY_SPAN),
+});

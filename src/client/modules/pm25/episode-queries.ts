@@ -4,6 +4,7 @@ import { queryOptions } from '@tanstack/react-query';
 import type { InferResponseType } from 'hono/client';
 import { okBody, pm25EpisodesClient } from '@/lib/api';
 import { pm25Error } from './pm25-error';
+import { KEPT_UP_TO_DATE } from './watch-queries';
 
 export type Episode = InferResponseType<(typeof pm25EpisodesClient)[':episodeId']['$get'], 200>;
 export type EpisodeStatus = Episode['status'];
@@ -16,9 +17,7 @@ export type TriggeringReading = Episode['triggers'][number];
 export const episodeQueryOptions = (episodeId: string) =>
   queryOptions({
     queryKey: [PM25_MODULE.moduleId, 'episode', episodeId] as const,
-    refetchInterval: 60_000,
-    refetchOnWindowFocus: true,
-    networkMode: 'always',
+    ...KEPT_UP_TO_DATE,
     queryFn: async () =>
       okBody(await pm25EpisodesClient[':episodeId'].$get({ param: { episodeId } }), pm25Error),
   });

@@ -1,17 +1,16 @@
-import { createExecutionContext, createScheduledController } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createApp, type AppDependencies } from './app';
+import { createApp } from './app';
 import { mockAirQualityProvider } from './modules/pm25/air-quality/mock-provider';
 import { createPm25Module } from './modules/pm25/manifest';
 import { registryModule } from './modules/registry/manifest';
 import type { MockScript } from './platform/configuration';
 import type { BackendModuleManifest } from './platform/modules/manifest';
-import { createScheduledHandler } from './scheduled';
 import { seedAccount } from './test/accounts';
 import { exampleModule } from './test/example-module';
 import { MODULES } from './modules';
 import { asDeclaredEarlier, recordedStatuses, withStatuses } from './test/modules';
+import { airQualityAt as at, district, forgetReadings } from './test/air-quality';
 import { holdSubdistricts } from './test/registry';
 
 /**
@@ -21,9 +20,7 @@ import { holdSubdistricts } from './test/registry';
  */
 
 const BASE = 'https://caremap.test';
-const WATCH = `${BASE}/api/modules/pm25/watch`;
 
-const DHO_STAFF = { 'X-Test-Identity': 'test|pm25-district' };
 const UNIT_STAFF = { 'X-Test-Identity': 'test|pm25-unit' };
 const ADMIN = { 'X-Test-Identity': 'test|pm25-admin' };
 
@@ -32,11 +29,6 @@ const SUBDISTRICTS = [
   { code: '990170', name: 'ตำบลทดสอบลม' },
   { code: '990171', name: 'ตำบลทดสอบฟ้า' },
 ];
-
-const activated: AppDependencies['moduleStatuses'] = recordedStatuses(MODULES, [
-  ['registry', 'activated'],
-  ['pm25', 'activated'],
-]);
 
 interface Watch {
   subdistricts: { code: string; name: string | null; readings: Record<string, unknown>[] }[];
@@ -47,52 +39,6 @@ async function readingsOf(response: Response | Promise<Response>) {
   const answered = await response;
   expect(answered.status).toBe(200);
   return ((await answered.json()) as Watch).subdistricts.flatMap(({ readings }) => readings);
-}
-
-interface Scene {
-  /** What the mock provider plays; current readings unless a test says otherwise. */
-  script?: MockScript;
-  /** The deployment's configuration, when it is not the one every test file shares. */
-  deployment?: Cloudflare.Env;
-  dependencies?: AppDependencies;
-}
-
-/**
- * A synthetic district of its own, with this many subdistricts, so that a test
- * starts with nothing stored and no count of subdistricts is built in (BEH-058).
- */
-function district(code: string, subdistricts: number) {
-  const codes = Array.from({ length: subdistricts }, (_, index) => `${code}0${index + 1}`);
-  const square = [[[[0, 0], [0.1, 0], [0.1, 0.1], [0, 0.1], [0, 0]]]]; // prettier-ignore
-  return {
-    codes,
-    deployment: {
-      ...env,
-      GEOGRAPHIC_SCOPE_DISTRICT: code,
-      SUBDISTRICT_BOUNDARIES: JSON.stringify(Object.fromEntries(codes.map((c) => [c, square]))),
-    } as Cloudflare.Env,
-  };
-}
-
-/** Care Map at one moment, with the mock provider playing a script. */
-function at(moment: string, { script, deployment = env, dependencies: extra }: Scene = {}) {
-  const now = () => Date.parse(moment);
-  const dependencies: AppDependencies = {
-    modules: [registryModule, createPm25Module(() => mockAirQualityProvider({ now, script }))],
-    moduleStatuses: activated,
-    now,
-    ...extra,
-  };
-  return {
-    tick: () =>
-      createScheduledHandler(dependencies)(
-        createScheduledController(),
-        deployment,
-        createExecutionContext(),
-      ),
-    watch: (headers: Record<string, string> = DHO_STAFF) =>
-      createApp(dependencies).request(WATCH, { headers }, deployment),
-  };
 }
 
 beforeAll(async () => {
@@ -123,16 +69,9 @@ beforeAll(async () => {
   });
 });
 
-const forgetReadings = () =>
-  env.DB.batch(
-    ['pm25_air_quality_reading', 'pm25_retrieval_outcome', 'pm25_retrieval'].map((table) =>
-      env.DB.prepare(`DELETE FROM ${table}`),
-    ),
-  );
-
 /** Each test starts with nothing retrieved, whatever the time it is set at. */
 beforeEach(async () => {
-  await forgetReadings();
+  await forgetReadings(env.DB);
 });
 
 describe('The watch view', () => {
@@ -496,7 +435,7 @@ describe('The mock provider', () => {
     const rising = await valuesOver('9916', 'rising');
     expect(rising[0]).toBeLessThan(rising[1]!);
     expect(rising[1]).toBeLessThan(rising[2]!);
-    await forgetReadings();
+    await forgetReadings(env.DB);
     const falling = await valuesOver('9917', 'falling');
     expect(falling[0]).toBeGreaterThan(falling[1]!);
     expect(falling[1]).toBeGreaterThan(falling[2]!);

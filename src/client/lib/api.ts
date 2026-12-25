@@ -50,6 +50,7 @@ import type {
   RegistrationOptionsRoutes,
   WatchRoutes,
   WorkQueueRoutes,
+  ReadingHistoryRoutes,
 } from '../../worker/app';
 
 /** Every request carries the Care Map request header, which the Worker requires for CSRF protection. */
@@ -95,6 +96,12 @@ export const workQueuesClient = hc<WorkQueueRoutes>(
 
 /** The PM2.5 watch view (#41): the only place the browser gets an Air Quality Reading from. */
 export const watchClient = hc<WatchRoutes>(
+  `/api/modules/${PM25_MODULE.moduleId}${PM25_WATCH_PATH}`,
+  { headers: REQUEST_HEADERS },
+);
+
+/** One subdistrict's readings over time (#42), beside the watch view. */
+export const readingHistoryClient = hc<ReadingHistoryRoutes>(
   `/api/modules/${PM25_MODULE.moduleId}${PM25_WATCH_PATH}`,
   { headers: REQUEST_HEADERS },
 );

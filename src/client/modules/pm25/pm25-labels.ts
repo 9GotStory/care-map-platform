@@ -9,6 +9,13 @@ export const PERIOD_LABEL: Record<AveragingPeriod, string> = {
   '24h': 'เฉลี่ย 24 ชั่วโมง',
 };
 
+/** What a reading's freshness is called, as the server states it. */
+export const STATE_LABEL = {
+  current: 'ปัจจุบัน',
+  stale: 'ข้อมูลไม่เป็นปัจจุบัน',
+  unavailable: 'ไม่มีข้อมูล',
+} as const;
+
 export const NATURE_LABEL: Record<ReadingNature, string> = {
   satellite_derived: 'ประมาณจากข้อมูลดาวเทียม',
 };
@@ -53,6 +60,7 @@ export const PAGE_REFUSAL: Refusals = {
   FORBIDDEN: 'บัญชีนี้ไม่มีสิทธิ์ดูค่าฝุ่น PM2.5',
   ...NOT_SERVED,
   EPISODE_NOT_FOUND: 'ไม่พบเหตุการณ์ฝุ่น PM2.5 นี้',
+  SUBDISTRICT_NOT_FOUND: 'ไม่พบตำบลนี้ในพื้นที่ของระบบ',
 };
 
 /** Why nobody can enrol this Person now, where the section does not already say it. */
