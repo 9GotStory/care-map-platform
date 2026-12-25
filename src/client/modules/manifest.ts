@@ -30,6 +30,8 @@ export interface FrontendModuleManifest {
   roleHomes?: readonly { role: Role; element: ReactNode }[];
   /** Its figures on the district overview, the home of District Health Office Staff. */
   homeTiles: readonly HomeTile[];
+  /** Its sections of the district overview, for what one figure cannot say (#42). */
+  overviewSections?: readonly OverviewSection[];
   /**
    * An open event's list, which becomes a unit's home while the server says the event
    * holds the unit's people (information architecture §2).
@@ -57,6 +59,16 @@ export interface HomeTile {
 
 export type FigureReading =
   { status: 'loading' } | { status: 'known'; value: number } | { status: 'unknown' };
+
+/**
+ * A section a Module draws on the district overview, beneath the figures: such as each
+ * subdistrict's reading status (information architecture §2). It names itself, opens what is
+ * behind it, and says so itself when it cannot be read.
+ */
+export interface OverviewSection {
+  key: string;
+  section: ReactNode;
+}
 
 /**
  * A section a Module adds to the person page (#1 story 94). It reads the Module's own

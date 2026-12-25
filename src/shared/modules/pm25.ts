@@ -20,6 +20,11 @@ export const PM25_EPISODE_PATH = `${PM25_SECTION_PATH}/episodes/:episodeId`;
 export const pm25EpisodePath = (episodeId: string) =>
   PM25_EPISODE_PATH.replace(':episodeId', encodeURIComponent(episodeId));
 
+/** One subdistrict's readings over time (#42). A subdistrict code is master data and names no Person. */
+export const PM25_READING_HISTORY_PATH = `${PM25_SECTION_PATH}/subdistricts/:subdistrictCode`;
+export const pm25ReadingHistoryPath = (subdistrictCode: string) =>
+  PM25_READING_HISTORY_PATH.replace(':subdistrictCode', encodeURIComponent(subdistrictCode));
+
 /**
  * The kinds of PM2.5 criteria the health officer approves (OI-26), each declared in
  * versions. What depends on a kind is off while no version of it is approved (#43).

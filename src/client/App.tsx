@@ -225,11 +225,14 @@ function SignedInShell({
     .flatMap((manifest) => manifest.personPageSections)
     .filter((section) => isForRoles(section, held));
   const homeTiles = modules.flatMap((manifest) => manifest.homeTiles);
+  const overviewSections = modules.flatMap((manifest) => manifest.overviewSections ?? []);
   const moduleHome = modules
     .flatMap((manifest) => manifest.roleHomes ?? [])
     .find((entry) => entry.role === home)?.element;
   const homeOfRole = {
-    district_health_office_staff: <DistrictOverview openEvents={openEvents} tiles={homeTiles} />,
+    district_health_office_staff: (
+      <DistrictOverview openEvents={openEvents} tiles={homeTiles} sections={overviewSections} />
+    ),
     system_administrator: <AccountsPage />,
     // Only a unit's home gives way to an open event's list; the server marks no event for the others.
     service_unit_staff: (

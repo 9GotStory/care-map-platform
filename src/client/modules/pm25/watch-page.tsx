@@ -1,14 +1,15 @@
-import { pm25EpisodePath } from '@shared/modules/pm25';
+import { pm25EpisodePath, pm25ReadingHistoryPath } from '@shared/modules/pm25';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { DataQualityTag, NotRecorded } from '@/components/shell/data-quality-tag';
 import { focusRing } from '@/components/shell/form-controls';
-import { pageTitleClass } from '@/components/shell/page-style';
+import { pageTitleClass, smallLinkClass } from '@/components/shell/page-style';
 import { RereadPage } from '@/components/shell/reread-page';
 import { isRefused } from '@/lib/failure-code';
 import { thaiDateTimeOfInstant } from '@/lib/thai-date';
 import { useDocumentTitle } from '@/lib/use-document-title';
 import { EpisodeCapsule } from './episode-status';
+import { NoLevelBands } from './no-level-bands';
 import {
   figureOf,
   NATURE_LABEL,
@@ -67,12 +68,7 @@ export function WatchPage() {
 function Criteria({ view: { approvedCriteria, episodeRules } }: { view: WatchView }) {
   return (
     <div className="max-w-3xl space-y-1">
-      {approvedCriteria.level_bands === null && (
-        <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-          <DataQualityTag>ยังไม่มีเกณฑ์</DataQualityTag>
-          <span>ยังไม่มีเกณฑ์สุขภาพที่อนุมัติ ตัวเลขนี้จึงไม่ได้บอกว่าอากาศดีหรือไม่ดี</span>
-        </p>
-      )}
+      {approvedCriteria.level_bands === null && <NoLevelBands />}
       {episodeRules === null && <p>ยังไม่มีเกณฑ์เริ่มเหตุการณ์ที่อนุมัติ ระบบจึงไม่เสนอเหตุการณ์ฝุ่น PM2.5</p>}
       {episodeRules?.startStatement != null && (
         <p className="text-sm text-pretty text-mute">
@@ -170,6 +166,13 @@ function ReadingTable({
               {subdistrict.meetsStartRule === true && statesKnown && (
                 <span className="block text-label font-semibold text-haze">ค่าถึงเกณฑ์เริ่มเหตุการณ์</span>
               )}
+              <Link
+                to={pm25ReadingHistoryPath(subdistrict.code)}
+                aria-label={`ดูย้อนหลัง ${subdistrict.name ?? subdistrict.code}`}
+                className={`w-fit sm:flex ${smallLinkClass}`}
+              >
+                ดูย้อนหลัง
+              </Link>
             </th>
             {subdistrict.readings.map((reading) => (
               <td key={reading.averagingPeriod} className="px-4 py-[9px] max-sm:block max-sm:p-0">
