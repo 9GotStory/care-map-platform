@@ -4,6 +4,8 @@ status: accepted
 
 # Care Map is an Incident Map: staff look, and record only where a house stands
 
+**Amended by ADR-0047 (2026-12-26):** staff record three things, not one (a house's location, Risk Areas and Evacuation Places); the map opens on the Vulnerable Group and counts it and the At-Risk Group inside a chosen area; and the way of working left open below was chosen.
+
 **Amends ADR-0001 and ADR-0044. Sets aside, without reversing, ADR-0001, 0002, 0003, 0005, 0006, 0007, 0008, 0021, 0023, 0024 and 0025, which move to `docs/archive/adr/`.**
 
 Care Map grew into a registry with memberships, assessments, reviews and work queues, a Flood Module that declares events and tracks each person's status, and a PM2.5 Module that enrols and follows people. ADR-0044 took registration out and kept the rest, with lists of its own. On 2026-12-25 the Product Owner, asked to settle the cases that design left open (OI-74), decided that it asks too many steps of a small office. What the office needs is a map to look at when something happens, so that it can plan the work of its staff, and nothing that asks a step of them.

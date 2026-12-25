@@ -1,6 +1,6 @@
 # Architecture overview
 
-Care Map is the Incident Map of Song district (ADR-0046): a read-only copy of the Ministry's population data, the location of each house, and a map to look at when something happens. This page says what stands in the code today. The overview of the earlier product is `docs/archive/architecture-overview.md`.
+Care Map is the Incident Map of Song district (ADR-0046, ADR-0047): a read-only copy of the Ministry's population data, the location of houses, the Risk Areas and Evacuation Places each unit enters, and a map to look at when something happens. This page says what stands in the code today. The overview of the earlier product is `docs/archive/architecture-overview.md`.
 
 ## What the product needs
 
@@ -13,7 +13,9 @@ Care Map is the Incident Map of Song district (ADR-0046): a read-only copy of th
 | The map and the list beside it | `src/client/features/map` | Built over the district's boundaries, with no roads (OI-35) |
 | Protected national IDs | `src/worker/modules/registry` | Built in part (ADR-0022) |
 | The Population Copy and the Source Update | none yet | Not built (`9GotStory/care-map#352`) |
-| The Incident Map screen | none yet | Not built (`9GotStory/care-map#352`) |
+| Health Volunteers from ThaiPHC | none yet | Not built (`9GotStory/care-map#352`) |
+| Risk Areas and Evacuation Places | none yet | Not built (`9GotStory/care-map#352`) |
+| The Incident Map screen | none yet | Not built; waits for a map background (OI-35, `9GotStory/care-map#352`) |
 
 ## What is built and not part of the product
 
