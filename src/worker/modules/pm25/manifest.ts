@@ -22,6 +22,7 @@ import { watchRoutes } from './watch/watch-routes';
 import { DECLARED_CRITERIA, type DeclaredCriteria } from './criteria/criteria';
 import { pm25RecordsAbout } from './disposition-repository';
 import { proposeEpisode } from './episodes/detection';
+import { equipmentRoutes } from './equipment/equipment-routes';
 import { monitoringRoutes } from './enrollment/monitoring-routes';
 import { episodeRoutes } from './episodes/episode-routes';
 import { openPm25Episodes } from './episodes/open-episodes';
@@ -63,6 +64,7 @@ export const createPm25Module = (
       'pm25_screening_answer',
       'pm25_monitoring_correction',
       'pm25_protection_action',
+      'pm25_issued_equipment',
     ],
   },
   routes: new Hono<AppEnv>()
@@ -74,7 +76,8 @@ export const createPm25Module = (
     .route(PM25_FOLLOW_UP_OPTIONS_PATH, followUpOptionsRoutes(criteria))
     .route(PM25_REFERRAL_OUTCOMES_PATH, referralOutcomeRoutes)
     .route(PM25_FOLLOW_UP_CORRECTIONS_PATH, correctionRoutes(criteria))
-    .route(PM25_PEOPLE_PATH, monitoringRoutes(criteria)),
+    .route(PM25_PEOPLE_PATH, monitoringRoutes(criteria))
+    .route(PM25_PEOPLE_PATH, equipmentRoutes(criteria)),
   permissions: PM25_PERMISSIONS,
   raisedEvents: [
     PM25_EPISODE_PROPOSED,
@@ -100,10 +103,11 @@ export const createPm25Module = (
   openEvents: openPm25Episodes,
   processingDeclaration: {
     // A draft until the Purpose and Legal Basis Review (OI-18); Synthetic Data only.
-    version: 'pm25-draft-6',
-    // Area-based Protection names no Person, so it adds no required data (#49).
+    version: 'pm25-draft-7',
+    // Area-based Protection names no Person, so it adds no required data (#49). Lent equipment
+    // is told apart by the address already read (#50).
     purpose:
-      'เฝ้าระวังคุณภาพอากาศรายตำบล เสนอช่วงสถานการณ์ฝุ่นให้ผู้ประสานเหตุการณ์ตัดสิน ติดตามรายบุคคลเฉพาะคนที่มีเหตุผลด้านสุขภาพที่ยืนยันแล้วตามเกณฑ์ที่อนุมัติ และบันทึกมาตรการป้องกันระดับพื้นที่',
+      'เฝ้าระวังคุณภาพอากาศรายตำบล เสนอช่วงสถานการณ์ฝุ่นให้ผู้ประสานเหตุการณ์ตัดสิน ติดตามรายบุคคลเฉพาะคนที่มีเหตุผลด้านสุขภาพที่ยืนยันแล้วตามเกณฑ์ที่อนุมัติ บันทึกมาตรการป้องกันระดับพื้นที่ และติดตามอุปกรณ์ที่ให้หลังคาเรือนของคนที่ติดตามรายบุคคลยืม',
     legalBasis: { pending: 'OI-18' },
     // Every field its calls on the registry's Public Contract read (#44, #45, #46).
     requiredData: [

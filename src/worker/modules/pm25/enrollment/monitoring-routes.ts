@@ -1,26 +1,21 @@
 import { zValidator } from '@hono/zod-validator';
 import { PM25_MODULE } from '@shared/modules/pm25';
 import { endMonitoringSchema, enrollSchema } from '@shared/schemas/pm25-monitoring';
-import { Hono, type Context } from 'hono';
-import type { RecordedMoment } from '../../../platform/accounts/recorded-stamp';
-import { recordingUnit } from '../../../platform/accounts/recording-unit';
+import { Hono } from 'hono';
 import type { AuditedAction } from '../../../platform/audit/audit-log';
 import type { ProtectedField } from '../../../platform/authorization/authorization';
 import { requirePermission } from '../../../platform/authorization/require-permission';
 import type { AppEnv } from '../../../platform/http/app-env';
 import { checkedBody, refuse, type Refusal } from '../../../platform/http/refusal';
-import { effectiveTimeOn, thaiDateOf, todayInThailand } from '../../../platform/thai-calendar';
 import { commitChange } from '../../../platform/transactions';
 import type { DeclaredCriteria } from '../criteria/criteria';
 import { registryContractOf } from '../../registry/public-contract';
 import { MONITORING_ACTIONS, PM25_PERMISSIONS } from '../permissions';
+import { equipmentView } from '../equipment/equipment-view';
 import { endStatement, enrollStatement } from './enrollment-repository';
+import { momentOf, monitoredPerson } from './monitored-person';
 import { monitoringView } from './monitoring-view';
-import {
-  personMonitoring,
-  type EnrollingStanding,
-  type PersonMonitoring,
-} from './person-monitoring';
+import type { EnrollingStanding } from './person-monitoring';
 
 const action = (name: string): AuditedAction => ({ moduleId: PM25_MODULE.moduleId, action: name });
 
@@ -31,12 +26,8 @@ const END = action(MONITORING_ACTIONS.end);
 /** Who the Person is to the registry, whose they are, and the health facts a reason is cited from. */
 const FIELDS: readonly ProtectedField[] = ['identity', 'care', 'health'];
 
-/** What a refused or unknown handle gets: nothing that says whether a Person exists. */
-const PERSON_NOT_FOUND = {
-  code: 'PERSON_NOT_FOUND',
-  message: 'No such Person in reach',
-  status: 404,
-} as const satisfies Refusal;
+/** The same, and where they live: the section says which Dwelling equipment is issued to (#50). */
+const SECTION_FIELDS: readonly ProtectedField[] = [...FIELDS, 'residence'];
 
 /**
  * What the Audit Log holds when the Person themselves is why: never whether they died, left or
@@ -80,12 +71,6 @@ const CLOSED: Record<Extract<EnrollingStanding, { open: false }>['because'], Ref
   not_eligible: REASON_NOT_ACCEPTED,
 };
 
-const FUTURE_DATE: Refusal = {
-  code: 'FUTURE_DATE',
-  message: 'Nothing is recorded as happening after today',
-  status: 422,
-};
-
 const BEFORE_REASON: Refusal = {
   code: 'BEFORE_REASON',
   message: 'It begins on or after the day the cited reason did',
@@ -117,58 +102,26 @@ const ALREADY_ENDED = {
 } as const satisfies Refusal;
 
 /**
- * When something happened on the day stated, or today, and for whom this account records it:
- * never after today, nor before anything it follows.
- */
-function momentOf(
-  c: Context<AppEnv>,
-  { responsibleUnit }: PersonMonitoring,
-  statedDate: string | undefined,
-  follows: readonly { instant: string; refusal: Refusal }[],
-): RecordedMoment | { refusal: Refusal } {
-  const now = c.var.now();
-  const today = todayInThailand(now);
-  const date = statedDate ?? today;
-  if (date > today) return { refusal: FUTURE_DATE };
-  const broken = follows.find(({ instant }) => date < thaiDateOf(instant));
-  if (broken) return { refusal: broken.refusal };
-  const latest = follows
-    .map(({ instant }) => instant)
-    .sort()
-    .at(-1);
-  return {
-    effectiveAt: effectiveTimeOn(date, now, latest),
-    enteredAt: new Date(now).toISOString(),
-    enteredBy: c.var.account.userId,
-    serviceUnitId: recordingUnit(c.var.account, responsibleUnit),
-  };
-}
-
-/**
  * Individual Monitoring of one Person (Spec #3 stories 56–62), started and ended from their page.
  * Neither writes a Domain Event: the Spec names none, and no other Module turns on it.
  */
-export const monitoringRoutes = (criteria: DeclaredCriteria) => {
-  /** The Person of the path, in reach, or the refusal that names them to the Audit Log alone. */
-  const monitoredPerson = async (
-    c: Context<AppEnv>,
-  ): Promise<{ person: PersonMonitoring } | { refusal: Refusal }> => {
-    const personId = await c.var.handles.resolve('person', c.req.param('handle') ?? '');
-    const person = personId ? await personMonitoring(c, criteria, personId) : null;
-    return person ? { person } : { refusal: { ...PERSON_NOT_FOUND, target: personId } };
-  };
-  return new Hono<AppEnv>()
+export const monitoringRoutes = (criteria: DeclaredCriteria) =>
+  new Hono<AppEnv>()
     .get(
       '/:handle/monitoring',
-      requirePermission(PM25_PERMISSIONS, MONITORING_ACTIONS.view, VIEW, FIELDS),
+      requirePermission(PM25_PERMISSIONS, MONITORING_ACTIONS.view, VIEW, SECTION_FIELDS),
       async (c) => {
-        const found = await monitoredPerson(c);
+        const found = await monitoredPerson(c, criteria);
         if ('refusal' in found) return refuse(c, VIEW, found.refusal);
         const { person } = found;
         // A protected read is recorded before anything is returned (ADR-0029).
         await c.var.audit.record({ ...VIEW, outcome: 'granted', targetReference: person.personId });
         c.header('Cache-Control', 'no-store');
-        return c.json(await monitoringView(c, criteria, person));
+        const [monitoring, equipment] = await Promise.all([
+          monitoringView(c, criteria, person),
+          equipmentView(c, person),
+        ]);
+        return c.json({ ...monitoring, equipment });
       },
     )
     .post(
@@ -177,7 +130,7 @@ export const monitoringRoutes = (criteria: DeclaredCriteria) => {
       checkedBody(enrollSchema, ENROLL),
       zValidator('json', enrollSchema),
       async (c) => {
-        const found = await monitoredPerson(c);
+        const found = await monitoredPerson(c, criteria);
         if ('refusal' in found) return refuse(c, ENROLL, found.refusal);
         const { personId, criteriaInForce, acceptedEntries, earlier, standing } = found.person;
         if (!standing.open) {
@@ -230,7 +183,7 @@ export const monitoringRoutes = (criteria: DeclaredCriteria) => {
       checkedBody(endMonitoringSchema, END),
       zValidator('json', endMonitoringSchema),
       async (c) => {
-        const found = await monitoredPerson(c);
+        const found = await monitoredPerson(c, criteria);
         if ('refusal' in found) return refuse(c, END, found.refusal);
         const { personId, current, earlier } = found.person;
         const { enrollment, reason, effectiveDate } = c.req.valid('json');
@@ -264,7 +217,6 @@ export const monitoringRoutes = (criteria: DeclaredCriteria) => {
         return c.json({ ended: true as const });
       },
     );
-};
 
 /** The routes' type, for the client's Hono RPC client (codegen-free). */
 export type MonitoringRoutes = ReturnType<typeof monitoringRoutes>;

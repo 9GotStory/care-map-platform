@@ -25,6 +25,8 @@ export type EnrollingStanding =
 /** What enrolling a Person, ending it and showing it are worked out from. */
 export interface PersonMonitoring {
   personId: string;
+  /** How they stand in the registry now, which may end their enrollment before it is ended here. */
+  state: Pick<PersonState, 'registrationStatus' | 'vitalStatus'>;
   responsibleUnit: PrimaryResponsibleUnit;
   criteriaInForce: EnrollmentCriteria | null;
   /** Every Medical Device Dependency entry the registry holds, ended ones too. */
@@ -84,6 +86,7 @@ export async function personMonitoring(
   const current = enrollments.find(({ ended }) => ended === null) ?? null;
   return {
     personId,
+    state,
     responsibleUnit: responsible.responsibleUnit,
     criteriaInForce,
     deviceEntries,

@@ -231,6 +231,7 @@ async function register(fullName: string): Promise<string> {
 }
 
 interface Section {
+  equipment: { issuing: { dwelling?: { handle: string } }; out: { handle: string }[] };
   eligibility: { reasons?: { handle: string }[] };
   enrollment: { handle: string } | null;
   followUps: { handle: string }[];
@@ -269,6 +270,16 @@ const followUp = (handle: string) =>
     person: handle,
     ...REACHED,
   });
+
+/** Lends an air purifier to the Dwelling of this Person, who is under Individual Monitoring. */
+async function lend(handle: string) {
+  const { equipment } = await sectionOf(handle, UNIT);
+  await done(`${PM25}/people/${handle}/equipment`, UNIT, {
+    record: crypto.randomUUID(),
+    kind: 'air_purifier',
+    dwelling: equipment.issuing.dwelling?.handle,
+  });
+}
 
 /** Someone under Individual Monitoring, already followed up once: the unit's handle for them. */
 async function monitored(fullName: string): Promise<string> {
@@ -330,6 +341,37 @@ describe('a confirmed death ends Individual Monitoring (Spec #3 story 85; BEH-01
     expect(enrollment).toBeNull();
     expect(earlier).toEqual([expect.objectContaining(endedByRegistry('deceased', commanded))]);
     expect(followUps).toHaveLength(1);
+  });
+});
+
+describe('equipment still out when someone dies (#50)', () => {
+  it('is kept, and the District Health Office records its return', async () => {
+    const fullName = 'นางสมมติ เครื่องยังไม่คืน';
+    const handle = await monitored(fullName);
+    await lend(handle);
+    await confirmDeath(handle);
+    const office = await handleFor(fullName);
+    now += MINUTE;
+    await tick();
+
+    const { equipment } = await sectionOf(office);
+    expect(equipment).toMatchObject({
+      issuing: { open: false, because: 'person_deceased' },
+      out: [{ kind: 'air_purifier' }],
+    });
+    // No unit answers for them any more, so the unit that lent it no longer reaches the record.
+    const unit = await post(`${PM25}/people/${handle}/equipment/return`, UNIT, {
+      equipment: equipment.out[0]?.handle,
+    });
+    expect(unit.status).toBe(404);
+
+    await done(`${PM25}/people/${office}/equipment/return`, DHO, {
+      equipment: equipment.out[0]?.handle,
+    });
+    expect((await sectionOf(office)).equipment).toMatchObject({
+      out: [],
+      returned: [{ returned: { organization: { kind: 'district_health_office' } } }],
+    });
   });
 });
 
@@ -616,9 +658,10 @@ describe('the Data Disposition of a Person (Spec #3 story 84; BEH-016)', () => {
     return shown;
   }
 
-  /** Someone with a row of every kind in PM2.5: the referral's outcome, and a correction too. */
+  /** Someone with a row of every kind in PM2.5: the referral's outcome, a correction and equipment too. */
   async function someonePm25Knew(fullName: string) {
     const handle = await monitored(fullName);
+    await lend(handle);
     const referred = async () => (await sectionOf(handle, UNIT)).followUps[0]?.handle;
     await done(`${PM25}/referral-outcomes`, UNIT, {
       referral: await referred(),
@@ -661,6 +704,7 @@ describe('the Data Disposition of a Person (Spec #3 story 84; BEH-016)', () => {
     await expectCompleted(leaving);
     expect(await sectionOf(await handleFor(staying))).toMatchObject({
       enrollment: { criteria: { version: 'enrollment-synthetic-1' } },
+      equipment: { out: [{ kind: 'air_purifier' }] },
       followUps: [
         {
           channel: 'home_visit',
@@ -697,6 +741,12 @@ describe('a System Administrator (Spec #3 story 86; BEH-004)', () => {
       await read(monitoring, ADMIN),
       await post(monitoring, ADMIN, { reason: 'x' }),
       await post(`${monitoring}/end`, ADMIN, { enrollment: 'x', reason: 'ทดสอบ' }),
+      await post(`${PM25}/people/${handle}/equipment`, ADMIN, {
+        record: crypto.randomUUID(),
+        kind: 'air_purifier',
+        dwelling: 'x',
+      }),
+      await post(`${PM25}/people/${handle}/equipment/return`, ADMIN, { equipment: 'x' }),
       await read(`${PM25}/episodes/${episodeId}/people`, ADMIN),
       await read(`${PM25}/follow-up-options`, ADMIN),
       await post(`${PM25}/episodes/${episodeId}/follow-ups`, ADMIN, {
