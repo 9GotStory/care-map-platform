@@ -2,9 +2,9 @@ import type { ReactNode, Ref } from 'react';
 import { Link } from 'react-router';
 import { focusRing } from '@/components/shell/form-controls';
 import { thaiDateOfInstant } from '@/lib/thai-date';
-import type { ItemOutcome, ItemState, PairOutcome } from '@shared/schemas/work-queues';
+import type { ItemState } from '@shared/schemas/work-queues';
 import { ItemStateMark } from './item-state';
-import { ITEM_OUTCOME_WORD, waitedText } from './item-text';
+import { ITEM_OUTCOME_WORD, settledText, waitedText, type AnyOutcome } from './item-text';
 import type { ReviewAddress } from './review-address';
 
 /** What every queue says of an item it lists: where it stands, and since when. */
@@ -13,7 +13,7 @@ export interface QueueItem {
   state: ItemState;
   openedAt: string;
   waitedDays: number | null;
-  decided: { outcome: ItemOutcome | PairOutcome; at: string } | null;
+  decided: { outcome: AnyOutcome; at: string } | null;
 }
 
 /** How a row is opened, for its `RowLink`. */
@@ -102,13 +102,14 @@ export function RowLink({
 
 /** Whether an item waits and for how long, or how and when it was decided. */
 export function RowStanding({ item }: { item: QueueItem }) {
+  const settled = item.decided && settledText(item.decided.outcome);
   return (
     <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
-      <ItemStateMark state={item.state} />{' '}
+      <ItemStateMark state={item.state} word={settled?.state} />{' '}
       {item.decided && <span>{ITEM_OUTCOME_WORD[item.decided.outcome]}</span>}
       {item.waitedDays !== null && <span>{waitedText(item.waitedDays)}</span>}{' '}
       <span className="text-mute">
-        {item.decided ? 'ตัดสินเมื่อ ' : (item.waitedDays ?? 0) > 0 ? 'ตั้งแต่ ' : ''}
+        {settled ? `${settled.since} ` : (item.waitedDays ?? 0) > 0 ? 'ตั้งแต่ ' : ''}
         {thaiDateOfInstant(item.decided?.at ?? item.openedAt)}
       </span>
     </p>

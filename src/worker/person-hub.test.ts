@@ -334,6 +334,8 @@ describe('a Transfer is requested from the person page (#1 story 96; #4 story 10
         receivingUnit: { serviceUnitId: UNIT_B_ID, name: 'สสช.ฮับบี' },
         reason: 'ย้ายไปอยู่กับลูกในเขต สสช.ฮับบี',
         opened: { at: new Date(NOW).toISOString(), by: BY_UNIT_A },
+        // Only whoever decides it opens the request itself (#59).
+        handle: null,
       },
     ]);
     expect(page.responsibleUnit).toMatchObject({ kind: 'unit', serviceUnitId: UNIT_A_ID });

@@ -8,9 +8,11 @@ import { useDocumentTitle } from '@/lib/use-document-title';
 import { UnassignedQueue } from './unassigned-queue';
 import { DuplicateQueue } from './duplicate-queue';
 import { ReviewQueue } from './review-queue';
+import { TransferQueue } from './transfer-queue';
 import {
   useDataQualityFigure,
   usePossibleDuplicatesFigure,
+  useTransfersFigure,
   useUnassignedFigure,
 } from './work-queue-queries';
 
@@ -30,6 +32,7 @@ const BUILT: Partial<Record<QueueKey, ReactNode>> = {
   unassigned: <UnassignedQueue />,
   'data-quality': <ReviewQueue />,
   duplicates: <DuplicateQueue />,
+  transfers: <TransferQueue />,
 };
 
 const isQueue = (value: string | null): value is QueueKey =>
@@ -51,6 +54,7 @@ export function DistrictWorkPage() {
     unassigned: useUnassignedFigure(),
     'data-quality': useDataQualityFigure(),
     duplicates: usePossibleDuplicatesFigure(),
+    transfers: useTransfersFigure(),
   };
   const id = useId();
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);

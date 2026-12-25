@@ -48,10 +48,12 @@ const OWN_TYPE = itemTypeKey({
  */
 export function ReviewFilters({
   address,
+  states = ITEM_STATE_WORD,
   listedRef,
   onClear,
 }: {
   address: ReviewAddress;
+  states?: Record<ItemState, string>;
   /** The button of the list now shown, which stays when the filters are cleared. */
   listedRef: Ref<HTMLButtonElement>;
   onClear: () => void;
@@ -86,7 +88,7 @@ export function ReviewFilters({
               onClick={() => choose({ state: state === 'open' ? '' : state, sort: '' })}
               className={`${segmentClass} aria-pressed:bg-registry`}
             >
-              {ITEM_STATE_WORD[state]}
+              {states[state]}
             </button>
           ))}
         </div>

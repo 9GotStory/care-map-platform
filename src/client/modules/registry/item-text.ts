@@ -1,4 +1,9 @@
-import type { ItemOutcome, ItemState, PairOutcome } from '@shared/schemas/work-queues';
+import type {
+  ItemOutcome,
+  ItemState,
+  PairOutcome,
+  TransferOutcome,
+} from '@shared/schemas/work-queues';
 
 /** Who an item is about: the first of them by name, and how many more. */
 export function aboutWhom(
@@ -22,12 +27,31 @@ export const ITEM_STATE_WORD: Record<ItemState, string> = {
   resolved: 'ตัดสินแล้ว',
 };
 
+/** How an item of any queue may end. */
+export type AnyOutcome = ItemOutcome | PairOutcome | TransferOutcome;
+
 /** The outcomes of every queue, each said one way on lists, in saved messages and on a decided item. */
-export const ITEM_OUTCOME_WORD: Record<ItemOutcome | PairOutcome, string> = {
+export const ITEM_OUTCOME_WORD: Record<AnyOutcome, string> = {
   confirmed: 'ยืนยันตามเดิม',
   corrected: 'แก้ไขข้อมูลบ้าน',
   not_same: 'ไม่ใช่คนเดียวกัน',
+  approved: 'อนุมัติการโอน',
+  rejected: 'ไม่อนุมัติการโอน',
+  withdrawn: 'หน่วยถอนคำขอ',
+  cancelled: 'ยกเลิกอัตโนมัติ',
 };
+
+/** The outcomes nobody at the office decided, so that they are never said to have. */
+const NOT_DECIDED: readonly AnyOutcome[] = ['withdrawn', 'cancelled'];
+
+/** Of an item that no longer waits when nothing says it was decided. */
+export const ENDED = 'สิ้นสุดแล้ว';
+
+/** What is said of an item that no longer waits: that it was decided, or only that it ended. */
+export const settledText = (outcome: AnyOutcome) =>
+  NOT_DECIDED.includes(outcome)
+    ? ({ state: ENDED, since: 'สิ้นสุดเมื่อ' } as const)
+    : ({ state: ITEM_STATE_WORD.resolved, since: 'ตัดสินเมื่อ' } as const);
 
 /** Where a row's Person or house is, as far as it is recorded. */
 export const placeText = ({

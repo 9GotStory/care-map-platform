@@ -33,6 +33,7 @@ import {
   SUPPORTING_CARE_UNIT_ENDED,
   SUPPORTING_CARE_UNIT_RESTORED,
   TEMPORARY_REASON_ENDED,
+  TRANSFER_REQUEST_RESOLVED,
   TRANSFER_REQUESTED,
 } from '@shared/modules/registry';
 import { VILLAGE_LOCATION_MISMATCH } from '@shared/schemas/data-quality';
@@ -106,6 +107,7 @@ export const createRegistryModule = (
       'registry_contact_number',
       'registry_contact_number_end',
       'registry_transfer_request',
+      'registry_transfer_outcome',
       'registry_supporting_care_unit',
       'registry_supporting_care_unit_end',
       'registry_temporary_reason',
@@ -139,6 +141,7 @@ export const createRegistryModule = (
     MEDICAL_DEVICE_DEPENDENCY_CHANGED,
     CONTACT_NUMBERS_CHANGED,
     TRANSFER_REQUESTED,
+    TRANSFER_REQUEST_RESOLVED,
     DATA_QUALITY_ITEM_RESOLVED,
     POSSIBLE_DUPLICATE_RESOLVED,
     DEATH_REPORTED,
@@ -172,7 +175,7 @@ export const createRegistryModule = (
   scheduledJobs: [{ jobId: 'finish-dispositions', obligation: true, run: finishDispositions }],
   processingDeclaration: {
     // A draft until the Purpose and Legal Basis Review (OI-08, OI-09); Synthetic Data only.
-    version: 'registry-draft-4',
+    version: 'registry-draft-5',
     purpose: 'ระบุและติดตามดูแลกลุ่มเปราะบางในอำเภอ',
     legalBasis: { pending: 'OI-08, OI-09' },
     // Each kind of Person data the registry stores, in GLOSSARY's terms (#105). A change to what
@@ -191,10 +194,10 @@ export const createRegistryModule = (
       'การอยู่ในกลุ่มเปราะบาง',
       'คำขอของโมดูลให้เริ่มการอยู่ในกลุ่มเปราะบางพร้อมผลการตัดสิน',
       // Care Responsibility: the Primary Responsible Unit or Unassigned with why it was decided,
-      // each Supporting Care Unit, and a Transfer request.
+      // each Supporting Care Unit, and a Transfer request with what became of it (#59).
       'หน่วยบริการหลักที่รับผิดชอบ หรือยังไม่มีหน่วยรับผิดชอบ พร้อมเหตุผล',
       'หน่วยบริการร่วมดูแล',
-      'คำขอโอนความรับผิดชอบพร้อมเหตุผล',
+      'คำขอโอนความรับผิดชอบพร้อมเหตุผล และผลของคำขอพร้อมเหตุผลหรือสาเหตุที่ยกเลิก',
       // Registration Status, and a Module's temporary reason for a Person being in the registry.
       'สถานะการขึ้นทะเบียนพร้อมเหตุผล และเหตุผลชั่วคราวจากโมดูลอื่นให้อยู่ในทะเบียน',
       // Vital Status, with the date of a death, where word of it came from, and why one was

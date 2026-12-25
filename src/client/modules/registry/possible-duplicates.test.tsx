@@ -91,6 +91,7 @@ function serve(items: () => Pair[], handler: Handler = () => undefined) {
         unassigned: { open: 3 },
         dataQuality: { open: 4, byType: [] },
         possibleDuplicates: { open: items().length },
+        transfers: { open: 0 },
       });
     }
     if (call.path === LIST) {

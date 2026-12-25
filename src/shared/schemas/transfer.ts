@@ -13,3 +13,7 @@ export const transferRequestSchema = z
   })
   .strict();
 export type TransferRequest = z.infer<typeof transferRequestSchema>;
+
+/** Transferring directly, by the office (#4 story 114): the unit that takes the Person over, and why. */
+export const directTransferSchema = transferRequestSchema;
+export type DirectTransfer = z.infer<typeof directTransferSchema>;

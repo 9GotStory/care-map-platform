@@ -11,6 +11,9 @@ export const REVIEW_QUEUE_PATH = '/district-work?tab=data-quality';
 /** Where the possible duplicates are (#60), its open pair after `#` too. */
 export const DUPLICATE_QUEUE_PATH = '/district-work?tab=duplicates';
 
+/** Where the Transfer requests are (#59), the open one after `#` too. */
+export const TRANSFER_QUEUE_PATH = '/district-work?tab=transfers';
+
 /** What a queue's list may be asked for; the possible duplicates have no type to choose. */
 type ListSchema = typeof dataQualityListQuerySchema | typeof duplicateListQuerySchema;
 

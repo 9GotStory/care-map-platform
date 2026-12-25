@@ -58,3 +58,4 @@ export const useUnassignedFigure = () => useQueueFigure((counts) => counts.unass
 export const useDataQualityFigure = () => useQueueFigure((counts) => counts.dataQuality.open);
 export const usePossibleDuplicatesFigure = () =>
   useQueueFigure((counts) => counts.possibleDuplicates.open);
+export const useTransfersFigure = () => useQueueFigure((counts) => counts.transfers.open);

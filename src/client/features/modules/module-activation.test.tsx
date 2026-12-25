@@ -19,7 +19,7 @@ const REGISTRY = {
   displayName: 'ทะเบียนกลุ่มเปราะบาง',
   status: 'not_activated',
   processingDeclaration: {
-    version: 'registry-draft-4',
+    version: 'registry-draft-5',
     purpose: 'ระบุและติดตามดูแลกลุ่มเปราะบางในอำเภอ',
     legalBasis: { pending: 'OI-08, OI-09' },
     // Two of the kinds of Person data it lists (#105).
@@ -236,7 +236,7 @@ describe('the Modules administration screen', () => {
     const registry = await screen.findByRole('region', { name: 'ทะเบียนกลุ่มเปราะบาง' });
     // The declaration is the list that its heading stands on.
     const declaration = within(registry).getByRole('heading', {
-      name: 'คำประกาศการประมวลผล ฉบับ registry-draft-4',
+      name: 'คำประกาศการประมวลผล ฉบับ registry-draft-5',
     }).nextElementSibling as HTMLElement;
     expect(within(declaration).getByText('ระบุและติดตามดูแลกลุ่มเปราะบางในอำเภอ')).toBeInTheDocument();
     expect(within(declaration).getAllByText('รอการทบทวน')).toHaveLength(2);
@@ -263,7 +263,7 @@ describe('the Modules administration screen', () => {
     renderAt('/modules');
 
     const registry = await screen.findByRole('region', { name: 'ทะเบียนกลุ่มเปราะบาง' });
-    const name = 'คำประกาศการประมวลผล ฉบับ registry-draft-4';
+    const name = 'คำประกาศการประมวลผล ฉบับ registry-draft-5';
     expect(within(registry).getAllByRole('heading', { name })).toHaveLength(1);
     // Nothing is named by the heading inside it: a screen reader would say the name twice.
     expect(within(registry).queryByRole('group', { name })).not.toBeInTheDocument();
@@ -275,7 +275,7 @@ describe('the Modules administration screen', () => {
 
     const registry = await screen.findByRole('region', { name: 'ทะเบียนกลุ่มเปราะบาง' });
     const form = within(registry).getByRole('form', { name: 'เปลี่ยนสถานะ' });
-    expect(form).toHaveTextContent('ยังไม่เปิดใช้ → เปิดใช้แล้ว ตามคำประกาศฉบับ registry-draft-4');
+    expect(form).toHaveTextContent('ยังไม่เปิดใช้ → เปิดใช้แล้ว ตามคำประกาศฉบับ registry-draft-5');
     expect(form).toHaveTextContent('โมดูลจะเริ่มทำงานและใช้ข้อมูลตามคำประกาศฉบับนี้');
     // One field for each review, each saying that only a document's number goes there.
     const evidence = within(form).getByRole('group', { name: 'หลักฐานการอนุมัติ' });
@@ -469,7 +469,7 @@ describe('the Modules administration screen', () => {
         path: '/api/module-activation/registry',
         body: {
           status: 'activated',
-          processingDeclarationVersion: 'registry-draft-4',
+          processingDeclarationVersion: 'registry-draft-5',
           reviewReferences: {
             purposeAndLegalBasisReview: 'PLBR-SYN-001',
             securityReview: 'SECURITY-SYN-001',

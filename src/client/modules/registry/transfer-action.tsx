@@ -16,19 +16,46 @@ import { SavedNotice } from '@/components/shell/saved-notice';
 import { usePageRead } from '@/lib/use-page-read';
 import type { TransferRequest } from '@shared/schemas/transfer';
 import { REASON_MAX_LENGTH } from '@shared/schemas/work-queues';
-import { TRANSFER_REFUSAL } from './people-labels';
+import { DIRECT_TRANSFER_REFUSAL, TRANSFER_REFUSAL } from './people-labels';
 import {
   registrationOptionsQueryOptions,
   requestTransfer,
+  transferPerson,
   usePersonChange,
   type PersonView,
 } from './people-queries';
 
+/** Everything in which the office's own Transfer differs from a unit's request for one. */
+const WAYS = {
+  request: {
+    title: 'ขอโอนความรับผิดชอบ',
+    submit: 'ส่งคำขอโอน',
+    done: () => 'ส่งคำขอโอนให้ สสอ. แล้ว',
+    reasonMissing: 'ระบุเหตุผลที่ขอโอน',
+    effect: (current: string) =>
+      `ระหว่างรอ สสอ. ตัดสิน หน่วยบริการหลักที่รับผิดชอบยังเป็น ${current} ถ้า สสอ. อนุมัติ หน่วยของคุณจะเปิดหน้าบุคคลนี้ไม่ได้อีก`,
+    refusals: TRANSFER_REFUSAL,
+    send: requestTransfer,
+  },
+  direct: {
+    title: 'โอนความรับผิดชอบ',
+    submit: 'โอนความรับผิดชอบ',
+    done: (to: string) => `โอนไป ${to} แล้ว`,
+    reasonMissing: 'ระบุเหตุผลที่โอน',
+    effect: (current: string, to = 'หน่วยที่เลือก') =>
+      `มีผลทันที ${to} จะเป็นหน่วยบริการหลักที่รับผิดชอบ และ ${current} จะเปิดหน้าบุคคลนี้ไม่ได้อีก`,
+    refusals: DIRECT_TRANSFER_REFUSAL,
+    send: transferPerson,
+  },
+} as const;
+type Way = keyof typeof WAYS;
+
 /**
- * Asking the District Health Office to move the Person to another unit (#1 story 96):
- * offered only where the server says this reader may ask, and the server decides again.
+ * Moving the Person to another unit: a unit asks the District Health Office for it (#1 story
+ * 96), the office does it itself (Spec #4 story 114). Offered only where the server says this
+ * reader may, and the server decides again.
  */
-export function TransferRequestAction({ handle, person }: { handle: string; person: PersonView }) {
+export function TransferAction({ handle, person }: { handle: string; person: PersonView }) {
   const [step, setStep] = useState<'idle' | 'open' | 'cancelled' | 'sent'>('idle');
   const opener = useRef<HTMLButtonElement>(null);
   // Cancelling gives the keyboard back to what opened the form.
@@ -36,21 +63,32 @@ export function TransferRequestAction({ handle, person }: { handle: string; pers
     if (step === 'cancelled') opener.current?.focus();
   }, [step]);
   const { responsibleUnit } = person;
+  const way: Way | null = person.canTransfer
+    ? 'direct'
+    : person.canRequestTransfer
+      ? 'request'
+      : null;
+  // What was done is kept: once sent, a unit may ask no more.
+  const [done, setDone] = useState<string | null>(null);
   if (step === 'sent') {
     return (
       <SavedNotice>
-        <strong>ส่งคำขอโอนให้ สสอ. แล้ว</strong>
+        <strong>{done}</strong>
       </SavedNotice>
     );
   }
-  if (!person.canRequestTransfer || responsibleUnit.kind !== 'unit') return null;
+  if (way === null || responsibleUnit.kind !== 'unit') return null;
   if (step === 'open') {
     return (
       <TransferForm
         handle={handle}
+        way={way}
         current={responsibleUnit}
         onCancel={() => setStep('cancelled')}
-        onSent={() => setStep('sent')}
+        onSent={(to) => {
+          setDone(WAYS[way].done(to));
+          setStep('sent');
+        }}
       />
     );
   }
@@ -61,37 +99,43 @@ export function TransferRequestAction({ handle, person }: { handle: string; pers
       onClick={() => setStep('open')}
       className={`${smallLinkClass} text-left`}
     >
-      ขอโอนความรับผิดชอบ…
+      {WAYS[way].title}…
     </button>
   );
 }
 
 function TransferForm({
   handle,
+  way,
   current,
   onCancel,
   onSent,
 }: {
   handle: string;
+  way: Way;
   current: { serviceUnitId: string; name: string };
   onCancel: () => void;
-  onSent: () => void;
+  onSent: (receivingUnit: string) => void;
 }) {
+  const { title: name, submit, reasonMissing, effect, refusals, send } = WAYS[way];
   const id = useId();
   const options = useQuery(registrationOptionsQueryOptions);
   const read = usePageRead(options);
   const [receivingUnitId, setReceivingUnitId] = useState('');
+  const receivingUnit = options.data?.serviceUnits.find(
+    (unit) => unit.serviceUnitId === receivingUnitId,
+  );
   const [reason, setReason] = useState('');
   const [tried, setTried] = useState(false);
   const request = usePersonChange(
     handle,
-    (input: TransferRequest) => requestTransfer(handle, input),
-    onSent,
+    (input: TransferRequest) => send(handle, input),
+    () => onSent(receivingUnit?.name ?? ''),
   );
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => title.current?.focus(), []);
   const unitProblem = receivingUnitId === '' ? 'เลือกหน่วยที่จะรับดูแลต่อ' : undefined;
-  const reasonProblem = reason.trim() === '' ? 'ระบุเหตุผลที่ขอโอน' : undefined;
+  const reasonProblem = reason.trim() === '' ? reasonMissing : undefined;
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     if (request.isPending) return;
@@ -116,7 +160,7 @@ function TransferForm({
         tabIndex={-1}
         className={`rounded-[4px] font-semibold ${focusRing}`}
       >
-        ขอโอนความรับผิดชอบ
+        {name}
       </h3>
       {read.status !== 'ready' ? (
         <PageReadState read={read} title="โหลดรายชื่อหน่วยบริการไม่สำเร็จ" />
@@ -153,15 +197,15 @@ function TransferForm({
             )}
           </Field>
           <p className="text-sm text-pretty text-mute">
-            ระหว่างรอ สสอ. ตัดสิน หน่วยบริการหลักที่รับผิดชอบยังเป็น {current.name}
+            {effect(current.name, receivingUnit?.name)}
           </p>
         </>
       )}
-      {request.isError && <SaveFailure failure={request.error} reasons={TRANSFER_REFUSAL} />}
+      {request.isError && <SaveFailure failure={request.error} reasons={refusals} />}
       <div className="flex flex-wrap items-center gap-4 max-sm:flex-col max-sm:items-stretch">
         {read.status === 'ready' && (
           <SaveButton
-            label="ส่งคำขอโอน"
+            label={submit}
             saving={request.isPending}
             className={`${secondaryButtonClass} max-sm:w-full`}
           />

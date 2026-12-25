@@ -32,6 +32,13 @@ import {
   registrationStatusVersions,
   type StatusOperation,
 } from './registration-status-repository';
+import {
+  cancelledTransfersSeen,
+  cancelledTransfersView,
+  cancelTransfers,
+  PENDING_TRANSFERS_CHANGED,
+} from './transfer-cancellation';
+import { pendingTransferRequests, type TransferRequestRow } from './transfer-repository';
 
 /** The actions this leaves in the Audit Log. */
 const ACTION = {
@@ -70,7 +77,10 @@ interface Planned {
     to: RegistrationStatus;
     /** What the registry keeps on the record as it is. */
     kept: ReturnType<typeof factsView>;
+    /** The receiving units of the pending Transfer requests it cancels; none for a reversal. */
+    cancelsTransfers: ReturnType<typeof cancelledTransfersView>;
   };
+  pending: readonly TransferRequestRow[];
   /** The consequences as an opaque token, and what they were worked out from. */
   seen: string;
   conditions: string;
@@ -87,15 +97,23 @@ async function planned(
 ): Promise<Planned> {
   const conditions = await conditionsSeen(c.env.DB, row.personId);
   const facts = await factsInEffect(c.env.DB, row.personId);
+  const pending =
+    to === 'registered_in_error' ? await pendingTransferRequests(c.env.DB, row.personId) : [];
   return {
     row,
     to,
+    pending,
     consequences: {
       from: row.registrationStatus,
       to,
       kept: factsView(facts),
+      cancelsTransfers: cancelledTransfersView(pending),
     },
-    seen: await seenToken([`status ${version}`, await factsSeen(facts)]),
+    seen: await seenToken([
+      `status ${version}`,
+      await factsSeen(facts),
+      ...cancelledTransfersSeen(pending),
+    ]),
     conditions,
   };
 }
@@ -159,12 +177,26 @@ async function makeChange(
     reason,
   });
   if ('refusal' in change) return refuse(c, audited, change.refusal);
+  // A reversal finds nothing to cancel, and gives back nothing that was.
+  const cancelled =
+    made.to === 'registered_in_error'
+      ? cancelTransfers(c, personId, made.pending, 'registered_in_error')
+      : { changes: [], events: [], entries: [] };
   await commitChange(c.env.DB, {
-    changes: [conditionsUnchangedStatement(c.env.DB, personId, made.conditions), change.statement],
-    events: [change.event],
+    changes: [
+      conditionsUnchangedStatement(c.env.DB, personId, made.conditions),
+      ...cancelled.changes,
+      change.statement,
+    ],
+    events: [...cancelled.events, change.event],
     audit: c.var.audit,
     entry: { ...audited, outcome: 'granted', targetReference: personId, reason: change.reason },
-    refusals: [REGISTRATION_STATUS_CHANGED_MEANWHILE, DISPOSITION_STARTED_MEANWHILE],
+    alsoEntries: cancelled.entries,
+    refusals: [
+      PENDING_TRANSFERS_CHANGED,
+      REGISTRATION_STATUS_CHANGED_MEANWHILE,
+      DISPOSITION_STARTED_MEANWHILE,
+    ],
   });
   return c.json({ registrationStatus: made.to }, 201);
 }

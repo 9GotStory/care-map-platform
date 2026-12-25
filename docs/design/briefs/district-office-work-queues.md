@@ -80,6 +80,8 @@ Confirmed by the Product Owner on 2026-12-09 through `/impeccable shape`. Workfl
    - The district office approves or rejects it with a reason, and may also transfer someone directly.
    - The Primary Responsible Unit does not change while a request is pending.
    - After approval the history is kept, and the receiving unit sees the person.
+   - Approving and rejecting stand side by side, neither more prominent, with one reason for either.
+   - A request that can no longer be approved, because the person is not `Active` or another unit is responsible by now, stays in the queue. It says what changed and can only be rejected.
 
 ## 5. States and ranges
 

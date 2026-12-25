@@ -13,8 +13,9 @@ import { checkedBody, refuse } from '../../../platform/http/refusal';
 import { effectiveTimeOn } from '../../../platform/thai-calendar';
 import { commitChange } from '../../../platform/transactions';
 import { DEATH_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
+import { seenToken } from '../seen-token';
 import { FACTS_CHANGED, endFactsStatements } from './death-repository';
-import { factsInEffect, factsSeen } from './facts-in-effect';
+import { factsInEffect, factsSeen, type FactsInEffect } from './facts-in-effect';
 import { factsView } from './facts-view';
 import { membershipEvents } from './membership-events';
 import {
@@ -26,6 +27,13 @@ import {
   registryAction,
   STATUS_FORBIDS,
 } from './person-operation';
+import {
+  cancelledTransfersSeen,
+  cancelledTransfersView,
+  cancelTransfers,
+  PENDING_TRANSFERS_CHANGED,
+} from './transfer-cancellation';
+import { pendingTransferRequests, type TransferRequestRow } from './transfer-repository';
 import {
   nextVitalStatusVersion,
   VITAL_STATUS_CHANGED,
@@ -56,6 +64,10 @@ const BEFORE_BIRTH = {
   message: 'A death is dated on or after the Date of Birth',
   status: 422,
 } as const;
+
+/** What a death would end and cancel, as the opaque token it is confirmed with. */
+const deathSeen = async (facts: FactsInEffect, pending: readonly TransferRequestRow[]) =>
+  seenToken([await factsSeen(facts), ...cancelledTransfersSeen(pending)]);
 
 /**
  * Reporting and confirming a death (#21; ADR-0008), under the Person's session-bound
@@ -111,6 +123,7 @@ export const deathRoutes = new Hono<AppEnv>()
       if ('refusal' in person) return refuse(c, ACTION.preview, person.refusal);
       const { personId } = person.row;
       const facts = await factsInEffect(c.env.DB, personId);
+      const pending = await pendingTransferRequests(c.env.DB, personId);
       await c.var.audit.record({
         ...ACTION.preview,
         outcome: 'granted',
@@ -120,10 +133,11 @@ export const deathRoutes = new Hono<AppEnv>()
       return c.json({
         consequences: {
           ...factsView(facts),
+          cancelsTransfers: cancelledTransfersView(pending),
           // With the Care Responsibility ended, only the office still reaches the Person (ADR-0009).
           endsYourAccess: c.var.organizationScope.kind === 'service-units',
         },
-        seen: await factsSeen(facts),
+        seen: await deathSeen(facts, pending),
       });
     },
   )
@@ -145,7 +159,8 @@ export const deathRoutes = new Hono<AppEnv>()
         return refuse(c, ACTION.confirm, { ...BEFORE_BIRTH, target: personId });
       }
       const facts = await factsInEffect(c.env.DB, personId);
-      if (seen !== (await factsSeen(facts))) {
+      const pending = await pendingTransferRequests(c.env.DB, personId);
+      if (seen !== (await deathSeen(facts, pending))) {
         return refuse(c, ACTION.confirm, {
           code: FACTS_CHANGED.code,
           message: FACTS_CHANGED.message,
@@ -157,6 +172,7 @@ export const deathRoutes = new Hono<AppEnv>()
       const recorded = recordedBy(c);
       const version = await nextVitalStatusVersion(c.env.DB, personId);
       const outbox = c.var.outbox;
+      const cancelled = cancelTransfers(c, personId, pending, 'deceased');
       await commitChange(c.env.DB, {
         changes: [
           ...endFactsStatements(c.env.DB, personId, facts, {
@@ -165,6 +181,7 @@ export const deathRoutes = new Hono<AppEnv>()
             now,
             deathVersion: version,
           }),
+          ...cancelled.changes,
           vitalStatusStatement(c.env.DB, personId, {
             version,
             status: 'deceased',
@@ -195,6 +212,7 @@ export const deathRoutes = new Hono<AppEnv>()
                   payload: {},
                 }),
               ]),
+          ...cancelled.events,
           outbox.event({
             ...DEATH_CONFIRMED,
             aggregateId: personId,
@@ -204,7 +222,13 @@ export const deathRoutes = new Hono<AppEnv>()
         ],
         audit: c.var.audit,
         entry: { ...ACTION.confirm, outcome: 'granted', targetReference: personId },
-        refusals: [VITAL_STATUS_CHANGED, FACTS_CHANGED, DISPOSITION_STARTED_MEANWHILE],
+        alsoEntries: cancelled.entries,
+        refusals: [
+          VITAL_STATUS_CHANGED,
+          FACTS_CHANGED,
+          PENDING_TRANSFERS_CHANGED,
+          DISPOSITION_STARTED_MEANWHILE,
+        ],
       });
       return c.json({ confirmed: true as const }, 201);
     },

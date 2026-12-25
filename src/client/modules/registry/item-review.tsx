@@ -13,6 +13,7 @@ import { VitalStatusText } from './vital-status-text';
 import { Decision, type Decided } from './review-decision';
 import { reviewQueryOptions, type ReviewView } from './review-queries';
 import { VillageConflict } from './village-conflict';
+import { raisedText } from './stamp-text';
 import type { OpenedItem } from './work-queue';
 
 /** Said when the corrected values still disagree: the count does not drop, and why. */
@@ -49,6 +50,7 @@ function ReviewedItem({
       about={about}
       asks={itemTypeName(itemTypeKey(item))}
       item={item}
+      raised={raisedText(item)}
       takesFocus={takesFocus}
     >
       {isVillage ? (

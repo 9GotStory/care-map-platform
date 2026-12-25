@@ -118,7 +118,7 @@ export function ErrorMarkForm({
 }
 
 function Consequences({
-  consequences: { to, kept },
+  consequences: { to, kept, cancelsTransfers },
   reversal,
   rejoinsLists,
 }: {
@@ -135,6 +135,11 @@ function Consequences({
         'ชื่อนี้จะไม่อยู่ในรายชื่อและยอดนับคนในความดูแลอีก แต่ยังค้นหาเจอพร้อมสถานะนี้',
         // The one thing a reversal does not undo.
         <strong className="font-bold">การติดตามในโมดูลอื่นที่ยังเปิดอยู่จะปิด และไม่เปิดคืนแม้ยกเลิกภายหลัง</strong>,
+        ...(cancelsTransfers.length > 0
+          ? [
+              `คำขอโอนไป ${cancelsTransfers.map(({ name }) => name).join(', ')} ที่รอ สสอ. ตัดสินจะถูกยกเลิก และไม่กลับมาแม้ยกเลิกเครื่องหมายภายหลัง`,
+            ]
+          : []),
       ];
   const { memberships, residence, responsibleUnit, supportingUnits } = kept;
   const keepsAny =

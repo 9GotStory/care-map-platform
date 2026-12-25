@@ -30,7 +30,8 @@ export type HandleKind =
   | 'monitoring-record'
   | 'issued-equipment'
   | 'work-item'
-  | 'possible-duplicates';
+  | 'possible-duplicates'
+  | 'transfer-request';
 
 export class Handles {
   #key: Promise<CryptoKey> | undefined;

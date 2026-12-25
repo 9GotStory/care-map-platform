@@ -6,11 +6,10 @@ import { reachedTitleClass } from '@/components/shell/page-style';
 import { PageReadState } from '@/components/shell/page-read-state';
 import { failureCode } from '@/lib/failure-code';
 import { usePageRead } from '@/lib/use-page-read';
-import type { WorkItemOrigin } from '@shared/schemas/data-quality';
-import type { ItemOutcome, ItemState, PairOutcome } from '@shared/schemas/work-queues';
+import type { ItemState } from '@shared/schemas/work-queues';
 import { ItemStateMark } from './item-state';
-import { ITEM_OUTCOME_WORD, waitedText } from './item-text';
-import { raisedText, stampText, type Recorded } from './stamp-text';
+import { ITEM_OUTCOME_WORD, waitedText, type AnyOutcome } from './item-text';
+import { stampText, type Recorded } from './stamp-text';
 
 /** Reads an item by its session handle, and says so when this session cannot open it. */
 export function ReadItem<View, Key extends QueryKey>({
@@ -43,6 +42,8 @@ export function ItemView({
   about,
   asks,
   item,
+  stands,
+  raised,
   takesFocus,
   children,
 }: {
@@ -51,9 +52,11 @@ export function ItemView({
   item: {
     state: ItemState;
     waitedDays: number | null;
-    origin: WorkItemOrigin;
-    opened: Recorded;
   };
+  /** Where it stands, where the word for its state would say more than is so. */
+  stands?: string;
+  /** When it was raised and by what. */
+  raised: string;
   takesFocus: boolean;
   children: ReactNode;
 }) {
@@ -76,16 +79,40 @@ export function ItemView({
           {about}
         </h2>
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 tabular-nums">
-          <span className="font-semibold">{asks}</span> <ItemStateMark state={item.state} />{' '}
+          <span className="font-semibold">{asks}</span>{' '}
+          <ItemStateMark state={item.state} word={stands} />{' '}
           {item.waitedDays !== null && (
             <span className="text-sm">{waitedText(item.waitedDays)}</span>
           )}
         </p>
-        <p className="text-sm text-pretty text-mute tabular-nums">{raisedText(item)}</p>
+        <p className="text-sm text-pretty text-mute tabular-nums">{raised}</p>
       </header>
       {children}
     </section>
   );
+}
+
+/** What a queue says of how an item ended. */
+interface ResolutionWords {
+  title: string;
+  why: string;
+  /** When, and by whom. */
+  stamp: string;
+  /** To whoever was deciding it, when something came first. */
+  overtaken: string;
+}
+
+const decisionWords = ({ reason, decided }: Settled): ResolutionWords => ({
+  title: 'ผลการตัดสิน',
+  why: `เหตุผล: ${reason}`,
+  stamp: stampText(decided),
+  overtaken: 'มีผู้อื่นตัดสินรายการนี้ไปก่อนแล้ว',
+});
+
+interface Settled {
+  outcome: AnyOutcome;
+  reason: string | null;
+  decided: Recorded;
 }
 
 /**
@@ -94,10 +121,13 @@ export function ItemView({
  */
 export function Resolution({
   resolution,
+  words = decisionWords(resolution),
   overtaken,
   onNext,
 }: {
-  resolution: { outcome: ItemOutcome | PairOutcome; reason: string; decided: Recorded };
+  resolution: Settled;
+  /** Where the item may have ended without a decision. */
+  words?: ResolutionWords;
   overtaken: boolean;
   onNext: () => Promise<void>;
 }) {
@@ -108,7 +138,7 @@ export function Resolution({
         <FailureMessage
           tone="critical"
           what="ยังไม่ได้บันทึก"
-          details={['มีผู้อื่นตัดสินรายการนี้ไปก่อนแล้ว', 'ผลการตัดสินอยู่ด้านล่าง ไม่ต้องบันทึกซ้ำ']}
+          details={[words.overtaken, `${words.title}อยู่ด้านล่าง ไม่ต้องบันทึกซ้ำ`]}
         />
       )}
       <div
@@ -117,11 +147,11 @@ export function Resolution({
         className="space-y-1 rounded-xl border border-line bg-card p-4 tabular-nums"
       >
         <h3 id={id} className="text-label font-semibold text-mute">
-          ผลการตัดสิน
+          {words.title}
         </h3>
         <p className="text-title font-bold">{ITEM_OUTCOME_WORD[resolution.outcome]}</p>
-        <p className="text-pretty break-words whitespace-pre-line">เหตุผล: {resolution.reason}</p>
-        <p className="text-sm text-mute">{stampText(resolution.decided)}</p>
+        <p className="text-pretty break-words whitespace-pre-line">{words.why}</p>
+        <p className="text-sm text-mute">{words.stamp}</p>
       </div>
       {overtaken && (
         <button type="button" onClick={() => void onNext()} className={secondaryButtonClass}>

@@ -471,6 +471,7 @@ const PENDING_TRANSFER = {
   receivingUnit: UNIT_TWO,
   reason: 'ย้ายไปอยู่กับลูก',
   opened: LATER,
+  handle: null as string | null,
 };
 
 describe('what waits for the District Health Office (#1 story 95)', () => {
@@ -538,8 +539,23 @@ describe('what waits for the District Health Office (#1 story 95)', () => {
       // A check found it: whoever saved the record is never said to have reported it.
       'พิกัดไม่ตรงตำบล รอ สสอ. ทบทวน ระบบตรวจพบเมื่อ 14 ธ.ค. 2569 จากข้อมูลที่ สมศรี ทดสอบ บันทึก',
       'ข้อมูลของคนนี้รอ สสอ. ทบทวน หน่วยแจ้งเมื่อ 14 ธ.ค. 2569 โดย สมศรี ทดสอบ',
-      'ขอโอนไป สสช.ทดสอบสอง · รอ สสอ. ตัดสิน เหตุผล: ย้ายไปอยู่กับลูก ขอเมื่อ 15 ธ.ค. 2569 โดย สมชาย ทดสอบ',
+      'ขอโอนไป สสช.ทดสอบสอง · รอ สสอ. ตัดสิน เหตุผล: ย้ายไปอยู่กับลูก รพ.สต.ทดสอบหนึ่ง ขอเมื่อ 15 ธ.ค. 2569 โดย สมชาย ทดสอบ',
     ]);
+  });
+
+  it.each([
+    ['opens in the queue for the office, by a handle the browser never sends', 'ask-1', 1],
+    ['is only said to a unit, which does not decide it', null, 0],
+  ])('a Transfer request %s', async (_what, handle, links) => {
+    serve({ ...PERSON, openItems: [{ ...PENDING_TRANSFER, handle }] });
+    renderPage();
+
+    const panel = await screen.findByRole('region', { name: 'เรื่องที่รอ สสอ.' });
+    expect(
+      within(panel)
+        .queryAllByRole('link', { name: 'เปิดรายการนี้' })
+        .map((link) => link.getAttribute('href')),
+    ).toEqual(links === 1 ? ['/district-work?tab=transfers#ask-1'] : []);
   });
 
   it('is absent when nothing waits', async () => {
@@ -599,9 +615,9 @@ describe('requesting a Transfer (#1 story 96)', () => {
 
     const form = await openTransferForm();
     // Said before it is sent: nothing changes until the office decides (GLOSSARY: Transfer).
-    expect(
-      within(form).getByText('ระหว่างรอ สสอ. ตัดสิน หน่วยบริการหลักที่รับผิดชอบยังเป็น รพ.สต.ทดสอบหนึ่ง'),
-    ).toBeVisible();
+    expect(form).toHaveTextContent('ระหว่างรอ สสอ. ตัดสิน หน่วยบริการหลักที่รับผิดชอบยังเป็น รพ.สต.ทดสอบหนึ่ง');
+    // Nor is what an approval takes from the unit that asks left for it to find out.
+    expect(form).toHaveTextContent('ถ้า สสอ. อนุมัติ หน่วยของคุณจะเปิดหน้าบุคคลนี้ไม่ได้อีก');
     const receiving = await within(form).findByLabelText('หน่วยที่จะรับดูแลต่อ');
     // The unit that has them already cannot receive them.
     expect(within(receiving).getAllByRole('option').map(textOf)).toEqual([
@@ -672,6 +688,131 @@ describe('requesting a Transfer (#1 story 96)', () => {
     renderPage();
     await sectionTitled('หน่วยรับผิดชอบ');
     expect(screen.queryByRole('button', { name: /ขอโอน/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('a Transfer request of a unit that reaches the Person no longer', () => {
+  it('is refused with the way that remains: the office, outside the system', async () => {
+    serveRequestable(() =>
+      Response.json({ error: { code: 'PERSON_NOT_FOUND', message: 'x' } }, { status: 404 }),
+    );
+    renderPage();
+
+    const form = await openTransferForm();
+    await userEvent.selectOptions(
+      await within(form).findByLabelText('หน่วยที่จะรับดูแลต่อ'),
+      'สสช.ทดสอบสอง',
+    );
+    await userEvent.type(within(form).getByLabelText('เหตุผล'), 'ย้ายไปอยู่กับลูก');
+    await userEvent.click(within(form).getByRole('button', { name: 'ส่งคำขอโอน' }));
+
+    expect(await within(form).findByRole('group', { name: 'ยังไม่ได้บันทึก' })).toHaveTextContent(
+      'ติดต่อ สสอ. โดยตรง',
+    );
+  });
+});
+
+const DIRECT_PATH = `${PERSON_PATH}/transfer`;
+const TRANSFERABLE = { ...PERSON, canTransfer: true };
+
+/** Serves the page to the office, which may transfer the Person itself. */
+const serveTransferable = (answer: () => Response) => {
+  let sent = false;
+  return serve(TRANSFERABLE, (call) => {
+    if (call.path === '/api/modules/registry/registration-options') return Response.json(OPTIONS);
+    if (call.path === DIRECT_PATH) {
+      const response = answer();
+      sent = response.ok;
+      return response;
+    }
+    if (call.path === PERSON_PATH && sent) {
+      return Response.json({
+        person: { ...TRANSFERABLE, responsibleUnit: { kind: 'unit', ...UNIT_TWO } },
+      });
+    }
+    return undefined;
+  });
+};
+
+async function openDirectForm() {
+  const units = await sectionTitled('หน่วยรับผิดชอบ');
+  await userEvent.click(within(units).getByRole('button', { name: 'โอนความรับผิดชอบ…' }));
+  return within(units).findByRole('form', { name: 'โอนความรับผิดชอบ' });
+}
+
+async function transferTo(form: HTMLElement, unit: string, reason: string) {
+  await userEvent.selectOptions(await within(form).findByLabelText('หน่วยที่จะรับดูแลต่อ'), unit);
+  await userEvent.type(within(form).getByLabelText('เหตุผล'), reason);
+  await userEvent.click(within(form).getByRole('button', { name: 'โอนความรับผิดชอบ' }));
+}
+
+describe('the office transferring a Person itself (Spec #4 story 114)', () => {
+  it('says that it takes effect at once, sends the unit and the reason, then shows the new unit', async () => {
+    const calls = serveTransferable(() => Response.json({ transferred: true }));
+    renderPage();
+
+    const form = await openDirectForm();
+    expect(form).toHaveTextContent('มีผลทันที');
+    expect(form).toHaveTextContent('รพ.สต.ทดสอบหนึ่ง จะเปิดหน้าบุคคลนี้ไม่ได้อีก');
+    await transferTo(form, 'สสช.ทดสอบสอง', ' ตกลงกันทั้งสองหน่วยแล้ว ');
+
+    const notice = (await screen.findByText('โอนไป สสช.ทดสอบสอง แล้ว')).closest('[role="status"]');
+    await waitFor(() => expect(notice).toHaveFocus());
+    expect(calls.filter((call) => call.method === 'POST')).toEqual([
+      {
+        method: 'POST',
+        path: DIRECT_PATH,
+        body: { receivingUnitId: 'SU-SYN-02', reason: 'ตกลงกันทั้งสองหน่วยแล้ว' },
+      },
+    ]);
+    expect(screen.getAllByText('สสช.ทดสอบสอง').length).toBeGreaterThan(0);
+  });
+
+  it('sends nothing without a reason', async () => {
+    const calls = serveTransferable(() => Response.json({}));
+    renderPage();
+
+    const form = await openDirectForm();
+    await transferTo(form, 'สสช.ทดสอบสอง', '   ');
+
+    expect(within(form).getByLabelText('เหตุผล')).toHaveFocus();
+    expect(within(form).getByLabelText('เหตุผล')).toHaveAccessibleDescription('ระบุเหตุผลที่โอน');
+    expect(calls.some((call) => call.method === 'POST')).toBe(false);
+  });
+
+  it.each([
+    [409, 'TRANSFER_PENDING', 'ตัดสินคำขอนั้นก่อน'],
+    [409, 'PERSON_NOT_ACTIVE', 'สถานะของคนนี้ไม่ใช่ “อยู่ในทะเบียน”'],
+    [409, 'RESPONSIBLE_UNIT_CHANGED', 'หน่วยบริการหลักที่รับผิดชอบเพิ่งเปลี่ยน'],
+  ])('says plainly why it was refused: %i %s', async (status, code, said) => {
+    serveTransferable(() => Response.json({ error: { code, message: 'x' } }, { status }));
+    renderPage();
+
+    const form = await openDirectForm();
+    await transferTo(form, 'สสช.ทดสอบสอง', 'ตกลงกันแล้ว');
+
+    expect(await within(form).findByRole('group', { name: 'ยังไม่ได้บันทึก' })).toHaveTextContent(said);
+    expect(within(form).getByLabelText('เหตุผล')).toHaveValue('ตกลงกันแล้ว');
+  });
+
+  it('names the unit chosen in what it will do', async () => {
+    serveTransferable(() => Response.json({}));
+    renderPage();
+
+    const form = await openDirectForm();
+    await userEvent.selectOptions(
+      await within(form).findByLabelText('หน่วยที่จะรับดูแลต่อ'),
+      'สสช.ทดสอบสอง',
+    );
+
+    expect(form).toHaveTextContent('สสช.ทดสอบสอง จะเป็นหน่วยบริการหลักที่รับผิดชอบ');
+  });
+
+  it('is not offered to a reader who may not', async () => {
+    serve();
+    renderPage();
+    await sectionTitled('หน่วยรับผิดชอบ');
+    expect(screen.queryByRole('button', { name: /โอนความรับผิดชอบ/ })).not.toBeInTheDocument();
   });
 });
 

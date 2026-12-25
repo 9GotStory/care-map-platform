@@ -4,7 +4,7 @@ import { itemTypeKey } from '@shared/schemas/data-quality';
 import { DataQualityTag } from '@/components/shell/data-quality-tag';
 import { smallLinkClass } from '@/components/shell/page-style';
 import { reviewFlag } from '@/lib/review-labels';
-import { DUPLICATE_QUEUE_PATH, REVIEW_QUEUE_PATH } from './review-address';
+import { DUPLICATE_QUEUE_PATH, REVIEW_QUEUE_PATH, TRANSFER_QUEUE_PATH } from './review-address';
 import { FoundPeople } from './found-people';
 import type { PersonView } from './people-queries';
 import { PossibleDuplicateTag } from './possible-duplicate-tag';
@@ -64,11 +64,7 @@ function OpenItemText({ item }: { item: OpenItem }) {
             </DataQualityTag>
           </p>{' '}
           <p className="text-sm text-mute">{raisedText(item)}</p>
-          {item.handle !== null && (
-            <Link to={`${REVIEW_QUEUE_PATH}#${item.handle}`} className={smallLinkClass}>
-              เปิดรายการนี้
-            </Link>
-          )}
+          <OpensItem path={REVIEW_QUEUE_PATH} handle={item.handle} />
         </>
       );
     case 'possible_duplicate':
@@ -111,10 +107,23 @@ function OpenItemText({ item }: { item: OpenItem }) {
         <>
           <PendingTransfer to={item.receivingUnit.name} />{' '}
           <p className="text-sm text-pretty">เหตุผล: {item.reason}</p>{' '}
-          <p className="text-sm text-mute">ขอเมื่อ {stampText(item.opened)}</p>
+          <p className="text-sm text-mute">
+            {item.requestingUnit.name} ขอเมื่อ {stampText(item.opened)}
+          </p>
+          <OpensItem path={TRANSFER_QUEUE_PATH} handle={item.handle} />
         </>
       );
   }
+}
+
+/** The item in its queue, for the office only: whoever does not decide it is given no handle. */
+function OpensItem({ path, handle }: { path: string; handle: string | null }) {
+  if (handle === null) return null;
+  return (
+    <Link to={`${path}#${handle}`} className={smallLinkClass}>
+      เปิดรายการนี้
+    </Link>
+  );
 }
 
 /** A Transfer request the office has not decided, dashed wherever it is said. */

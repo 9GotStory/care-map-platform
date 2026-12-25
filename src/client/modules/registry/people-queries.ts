@@ -26,7 +26,7 @@ import type {
   ReturnToActive,
   SetInactive,
 } from '@shared/schemas/registration-status';
-import type { TransferRequest } from '@shared/schemas/transfer';
+import type { DirectTransfer, TransferRequest } from '@shared/schemas/transfer';
 import {
   dwellingsClient,
   okBody,
@@ -453,6 +453,13 @@ export async function recordNoDevice(handle: string, none: RecordNone) {
 export async function requestTransfer(handle: string, request: TransferRequest) {
   return unwrap(
     await peopleClient[':handle']['transfer-request'].$post({ param: { handle }, json: request }),
+  );
+}
+
+/** Transfers the Person to another unit at once, by the District Health Office (#59). */
+export async function transferPerson(handle: string, transfer: DirectTransfer) {
+  return unwrap(
+    await peopleClient[':handle'].transfer.$post({ param: { handle }, json: transfer }),
   );
 }
 

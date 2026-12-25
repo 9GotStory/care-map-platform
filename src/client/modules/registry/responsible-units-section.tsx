@@ -8,7 +8,7 @@ import type { PersonView } from './people-queries';
 import { Section } from './person-section';
 import { useRecordClosed } from './record-state';
 import { stampText } from './stamp-text';
-import { TransferRequestAction } from './transfer-request';
+import { TransferAction } from './transfer-action';
 import { CurrentUnitText, ResponsibleUnitText } from './responsible-unit-text';
 
 type CareEntry = PersonView['careHistory'][number];
@@ -56,7 +56,7 @@ export function ResponsibleUnitsSection({
     <Section name="responsible_units" title="หน่วยรับผิดชอบ" state={person.sections.responsible_units}>
       {closed && <PrimaryUnitLines person={person} />}
       {pending && <PendingTransfer to={pending.receivingUnit.name} />}
-      <TransferRequestAction handle={handle} person={person} />
+      <TransferAction handle={handle} person={person} />
       <div className="space-y-1 pt-3">
         <h3 id={supportingId} className={subheadingClass}>
           หน่วยบริการร่วมดูแล

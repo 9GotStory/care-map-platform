@@ -16,10 +16,11 @@ import { RegisterPersonPage } from './register-person-page';
 import { RelocatePersonPage } from './relocate-person-page';
 import { ReturnToActivePage } from './return-to-active-page';
 import { ReverseErrorPage } from './reverse-error-page';
-import { DUPLICATE_QUEUE_PATH, REVIEW_QUEUE_PATH } from './review-address';
+import { DUPLICATE_QUEUE_PATH, REVIEW_QUEUE_PATH, TRANSFER_QUEUE_PATH } from './review-address';
 import {
   useDataQualityFigure,
   usePossibleDuplicatesFigure,
+  useTransfersFigure,
   useUnassignedFigure,
 } from './work-queue-queries';
 
@@ -77,6 +78,13 @@ export const registryFrontend: FrontendModuleManifest = {
       unit: 'คู่',
       to: DUPLICATE_QUEUE_PATH,
       useFigure: usePossibleDuplicatesFigure,
+    },
+    {
+      key: 'transfers',
+      label: 'คำขอโอน',
+      unit: 'คำขอ',
+      to: TRANSFER_QUEUE_PATH,
+      useFigure: useTransfersFigure,
     },
   ],
   personPageSections: [],

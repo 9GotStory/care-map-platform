@@ -62,7 +62,7 @@ import { stampOf } from './stamp';
 import { statusChangesOffered } from './status-changes-offered';
 import { supportingUnits, type SupportingUnitRow } from './supporting-unit-repository';
 import { temporaryReasonsOf } from './temporary-reason-repository';
-import { mayRequestTransfer } from './transfer';
+import { mayRequestTransfer, mayTransfer } from './transfer';
 import { vitalStatusVersions, type VitalStatusVersion } from './vital-status-repository';
 import { pendingTransferRequest, type TransferRequestRow } from './transfer-repository';
 
@@ -120,7 +120,7 @@ function openItemsOf(
   row: PersonRow,
   reviews: readonly (OpenItemRow & { handle: string | null })[],
   duplicate: PossibleDuplicateView | null,
-  transfer: TransferRequestRow | null,
+  transfer: (TransferRequestRow & { handle: string | null }) | null,
   names: Map<string, string>,
 ) {
   const opened = (recorded: RecordedRow) => stampOf(recorded, names);
@@ -169,6 +169,8 @@ function openItemsOf(
             },
             reason: transfer.reason,
             opened: opened(transfer),
+            // The request's own handle, for a reader who works the queue; null for anyone else (#59).
+            handle: transfer.handle,
           },
         ]),
   ].sort((a, b) => a.opened.at.localeCompare(b.opened.at));
@@ -439,7 +441,11 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
       outOfReach: inReach.length < open.mayBe.length,
     };
   }
-  const transfer = await pendingTransferRequest(c.env.DB, row.personId);
+  const pending = await pendingTransferRequest(c.env.DB, row.personId);
+  const transfer = pending && {
+    ...pending,
+    handle: worksTheQueue ? await c.var.handles.issue('transfer-request', pending.requestId) : null,
+  };
   const vitalStatuses = await vitalStatusVersions(c.env.DB, row.personId);
   const vitalStatus = vitalStatuses.at(-1);
   const registrationStatuses = (await registrationStatusVersions(c.env.DB, row.personId)).reverse();
@@ -504,6 +510,8 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
     openItems: openItemsOf(row, reviews, duplicate, transfer, names),
     // Whether the page offers the Transfer request to this reader (#20); the server decides again.
     canRequestTransfer: mayRequestTransfer(c.var.account, row, transfer !== null),
+    // The same of transferring them directly (#59).
+    canTransfer: mayTransfer(c.var.account, row, transfer !== null),
     supportingUnits: supportingUnitsView(supporting, names),
     // The operation behind the Registration Status; null while it is the one registered with (#22).
     registrationStatusRecord: currentStatus?.operation ? currentStatus : null,

@@ -274,7 +274,7 @@ describe('Module Activation Status', () => {
       status: 'not_activated',
       // What the approver approves, with what still awaits review marked as pending.
       processingDeclaration: {
-        version: 'registry-draft-4',
+        version: 'registry-draft-5',
         purpose: 'ระบุและติดตามดูแลกลุ่มเปราะบางในอำเภอ',
         legalBasis: { pending: 'OI-08, OI-09' },
         // Each kind of Person data the registry stores, in GLOSSARY's terms (#105).
@@ -287,7 +287,7 @@ describe('Module Activation Status', () => {
           'คำขอของโมดูลให้เริ่มการอยู่ในกลุ่มเปราะบางพร้อมผลการตัดสิน',
           'หน่วยบริการหลักที่รับผิดชอบ หรือยังไม่มีหน่วยรับผิดชอบ พร้อมเหตุผล',
           'หน่วยบริการร่วมดูแล',
-          'คำขอโอนความรับผิดชอบพร้อมเหตุผล',
+          'คำขอโอนความรับผิดชอบพร้อมเหตุผล และผลของคำขอพร้อมเหตุผลหรือสาเหตุที่ยกเลิก',
           'สถานะการขึ้นทะเบียนพร้อมเหตุผล และเหตุผลชั่วคราวจากโมดูลอื่นให้อยู่ในทะเบียน',
           'สถานะการมีชีวิต พร้อมวันที่เสียชีวิต แหล่งข้อมูล และเหตุผลของการแก้ไข',
           'เครือข่ายผู้ดูแล: ชื่อและบทบาทของผู้ดูแล ผู้ดูแลหลัก ชื่อ อสม. และการไม่มีผู้ดูแล (มีข้อมูลของบุคคลที่สาม)',
@@ -420,7 +420,7 @@ describe('Module Activation Status', () => {
   it('approves the registry only under the declaration it makes now, and records the refusal (#105)', async () => {
     const replaced = await changeStatus(APPROVER, 'registry', {
       ...activation,
-      processingDeclarationVersion: 'registry-draft-3',
+      processingDeclarationVersion: 'registry-draft-4',
     });
     expect(replaced.status).toBe(409);
     expect(await errorCode(replaced)).toBe('DECLARATION_VERSION_MISMATCH');
@@ -428,7 +428,7 @@ describe('Module Activation Status', () => {
 
     const declared = await changeStatus(APPROVER, 'registry', {
       ...activation,
-      processingDeclarationVersion: 'registry-draft-4',
+      processingDeclarationVersion: 'registry-draft-5',
     });
     expect(declared.status).toBe(200);
 
@@ -441,7 +441,7 @@ describe('Module Activation Status', () => {
     expect(registry?.history).toEqual([
       expect.objectContaining({
         toStatus: 'activated',
-        processingDeclarationVersion: 'registry-draft-4',
+        processingDeclarationVersion: 'registry-draft-5',
       }),
     ]);
     expect(await auditedChanges('registry')).toContainEqual(statusChange('registry', 'granted'));

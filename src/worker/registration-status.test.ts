@@ -841,6 +841,8 @@ describe('Registered in Error and its reversal (#1 stories 22, 117)', () => {
         responsibleUnit: expect.objectContaining({ serviceUnitId: UNIT_A_ID }) as unknown,
         supportingUnits: [],
       },
+      // Nothing is waiting to be decided about them (#59).
+      cancelsTransfers: [],
     });
     expect((await pageOf(handle, STEWARD)).registrationStatus).toBe('active');
   });

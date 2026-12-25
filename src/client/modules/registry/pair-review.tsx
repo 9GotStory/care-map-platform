@@ -4,6 +4,7 @@ import { ITEM_OUTCOME_WORD, pairText } from './item-text';
 import { ItemView, ReadItem, Resolution } from './opened-item';
 import { PairComparison } from './pair-comparison';
 import { PairDecision } from './pair-decision';
+import { raisedText } from './stamp-text';
 import type { OpenedItem } from './work-queue';
 
 /** One pair's resolution view (Spec #4 stories 57, 58; #60): both records, then the decision. */
@@ -36,7 +37,13 @@ function ReviewedPair({
   }
   const about = pairText(people.map(({ person }) => person));
   return (
-    <ItemView about={about} asks="อาจซ้ำกัน" item={item} takesFocus={takesFocus}>
+    <ItemView
+      about={about}
+      asks="อาจซ้ำกัน"
+      item={item}
+      raised={raisedText(item)}
+      takesFocus={takesFocus}
+    >
       <PairComparison sides={[first, second]} wayBack={{ path, label: 'คู่ที่อาจซ้ำกัน' }} />
       {item.resolution ? (
         <Resolution resolution={item.resolution} overtaken={overtaken} onNext={onNext} />

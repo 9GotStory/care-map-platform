@@ -81,6 +81,12 @@ A section the user has no permission for is not shown at all (ADR-0009).
 
 Every section shows whether its data is recorded, not recorded or unknown, and when it was last confirmed. A new module adds a section without changing the page's structure (ADR-0013). A `Transfer` request starts from this page, and the District Health Office decides it in its work queues.
 
+**A `Transfer`** (Product Owner, 2026-12-25, with `9GotStory/care-map#59`):
+
+- While a request waits, every reader of the page sees which unit asked for it, where to and why. The District Health Office also gets a link to it in the queue.
+- The District Health Office transfers someone itself from the same place a unit asks: it chooses the unit and gives a reason, and the page says that it takes effect at once. This is not offered while a request waits; that request is decided first.
+- Confirming a death, or marking a record `Registered in Error`, cancels a request that waits. Both pages say so before they can be confirmed. The request does not come back when either is undone.
+
 **No shareable link.** A person page cannot be bookmarked or shared. It is reached only from a list, a search or a work queue, because no `Person ID` may travel in a URL or reach a platform log (ADR-0029). Back and reload still work by keeping the reference in the part of the address the browser never sends to the server.
 
 ## 6. Flood
@@ -113,7 +119,7 @@ One page with a tab for each queue:
 - `Data Quality Review`;
 - `Registration Review`;
 - possible duplicates, leading to `Person Merge`;
-- `Transfer` requests, which units start from the person page (added 2026-12-09).
+- `Transfer` requests, which units start from the person page (added 2026-12-09). Its second list holds every request that ended, including those cancelled, so it is not called decided (Product Owner, 2026-12-25, with `9GotStory/care-map#59`).
 
 The workflows are set out in `docs/design/briefs/district-office-work-queues.md`.
 

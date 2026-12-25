@@ -1,7 +1,7 @@
 import { MASTER_DATA_KINDS } from '../schemas/master-data';
 import { moduleIdSchema } from '../schemas/modules';
 import { REGISTRATION_STATUSES } from '../schemas/person';
-import { ITEM_OUTCOMES } from '../schemas/work-queues';
+import { ITEM_OUTCOMES, TRANSFER_OUTCOMES } from '../schemas/work-queues';
 import { VULNERABILITY_GROUPS } from './adl-criteria';
 
 /**
@@ -170,6 +170,18 @@ export const TRANSFER_REQUESTED = {
   schemaVersion: 1,
   payloadSchema: {},
 };
+
+/**
+ * The Domain Event written when a Transfer request is settled (#59): the request's ID as the
+ * aggregate, version 1, for a request is settled once. Its payload is the outcome alone; never
+ * who it is about, the units, the reason or why it was cancelled (BEH-063). An approval also
+ * writes the change of Primary Responsible Unit.
+ */
+export const TRANSFER_REQUEST_RESOLVED = {
+  eventType: 'registry.transfer-request-resolved',
+  schemaVersion: 1,
+  payloadSchema: { outcome: { kind: 'code', oneOf: TRANSFER_OUTCOMES } },
+} as const;
 
 /**
  * The Domain Event written when the office decides a Data Quality Review item (Spec #4,

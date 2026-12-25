@@ -222,7 +222,12 @@ const KEPT = {
   supportingUnits: [UNIT_TWO],
 };
 const ERROR_CONSEQUENCES = {
-  consequences: { from: 'active', to: 'registered_in_error', kept: KEPT },
+  consequences: {
+    from: 'active',
+    to: 'registered_in_error',
+    kept: KEPT,
+    cancelsTransfers: [] as (typeof UNIT_TWO)[],
+  },
   seen: 'seen-one',
 };
 const type = async (label: string, text: string) =>
@@ -454,6 +459,30 @@ describe('marking a record Registered in Error (#1 story 117)', () => {
         body: { reason: 'บันทึกซ้ำคน', seen: 'seen-one' },
       },
     ]);
+  });
+
+  it.each([
+    ['is told to be cancelled, naming where to', [UNIT_TWO], true],
+    ['is not spoken of when there is none', [], false],
+  ])('a Transfer request that waits %s (Spec #4 story 117)', async (_what, cancels, told) => {
+    serve(
+      OFFICE,
+      () => STEWARD_VIEW,
+      ({ path }) =>
+        path === CONSEQUENCES_PATH
+          ? Response.json({
+              ...ERROR_CONSEQUENCES,
+              consequences: { ...ERROR_CONSEQUENCES.consequences, cancelsTransfers: cancels },
+            })
+          : undefined,
+    );
+    renderAt('/person/registration-status#handle-one');
+    await choose(/^ขึ้นทะเบียนผิดพลาด/);
+
+    const section = (await heading('เมื่อยืนยันแล้ว')).closest('section')!;
+    const words = 'คำขอโอนไป สสช.ทดสอบสอง ที่รอ สสอ. ตัดสินจะถูกยกเลิก และไม่กลับมาแม้ยกเลิกเครื่องหมายภายหลัง';
+    if (told) expect(section).toHaveTextContent(words);
+    else expect(section).not.toHaveTextContent('คำขอโอน');
   });
 
   it('shows the consequences again when they changed, before anyone confirms again', async () => {
