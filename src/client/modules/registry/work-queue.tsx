@@ -29,6 +29,8 @@ export interface OpenedItem {
 
 /** What a queue calls its list, and says of it when there is none. */
 interface QueueWords {
+  /** What its two lists are chosen by, where not every item of the second was decided. */
+  states?: Record<ItemState, string>;
   list: Record<ItemState, string>;
   unread: string;
   empty: Record<ItemState, readonly [what: string, why: string]>;
@@ -131,7 +133,12 @@ export function WorkQueue<Item extends QueueItem>({
   return (
     <div className="space-y-3">
       <div hidden={hidden} className={isOpen ? 'max-lg:hidden' : undefined}>
-        <ReviewFilters address={address} listedRef={listedButton} onClear={clearFilters} />
+        <ReviewFilters
+          address={address}
+          states={words.states}
+          listedRef={listedButton}
+          onClear={clearFilters}
+        />
       </div>
       <p role="status" className="sr-only">
         {list.isSuccess && !list.isPlaceholderData && listedText(list.data)}

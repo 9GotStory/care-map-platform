@@ -226,7 +226,7 @@ const ERROR_CONSEQUENCES = {
     from: 'active',
     to: 'registered_in_error',
     kept: KEPT,
-    cancelsTransfers: [] as (typeof UNIT_ONE)[],
+    cancelsTransfers: [] as (typeof UNIT_TWO)[],
   },
   seen: 'seen-one',
 };
@@ -462,7 +462,7 @@ describe('marking a record Registered in Error (#1 story 117)', () => {
   });
 
   it.each([
-    ['is told to be cancelled, naming whose it is', [UNIT_ONE], true],
+    ['is told to be cancelled, naming where to', [UNIT_TWO], true],
     ['is not spoken of when there is none', [], false],
   ])('a Transfer request that waits %s (Spec #4 story 117)', async (_what, cancels, told) => {
     serve(
@@ -480,8 +480,7 @@ describe('marking a record Registered in Error (#1 story 117)', () => {
     await choose(/^ขึ้นทะเบียนผิดพลาด/);
 
     const section = (await heading('เมื่อยืนยันแล้ว')).closest('section')!;
-    const words =
-      'คำขอโอนของ รพ.สต.ทดสอบหนึ่ง ที่รอ สสอ. ตัดสินจะถูกยกเลิก และไม่กลับมาแม้ยกเลิกเครื่องหมายภายหลัง';
+    const words = 'คำขอโอนไป สสช.ทดสอบสอง ที่รอ สสอ. ตัดสินจะถูกยกเลิก และไม่กลับมาแม้ยกเลิกเครื่องหมายภายหลัง';
     if (told) expect(section).toHaveTextContent(words);
     else expect(section).not.toHaveTextContent('คำขอโอน');
   });

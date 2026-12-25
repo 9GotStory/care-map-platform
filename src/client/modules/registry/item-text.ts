@@ -44,10 +44,13 @@ export const ITEM_OUTCOME_WORD: Record<AnyOutcome, string> = {
 /** The outcomes nobody at the office decided, so that they are never said to have. */
 const NOT_DECIDED: readonly AnyOutcome[] = ['withdrawn', 'cancelled'];
 
+/** Of an item that no longer waits when nothing says it was decided. */
+export const ENDED = 'สิ้นสุดแล้ว';
+
 /** What is said of an item that no longer waits: that it was decided, or only that it ended. */
 export const settledText = (outcome: AnyOutcome) =>
   NOT_DECIDED.includes(outcome)
-    ? ({ state: 'สิ้นสุดแล้ว', since: 'สิ้นสุดเมื่อ' } as const)
+    ? ({ state: ENDED, since: 'สิ้นสุดเมื่อ' } as const)
     : ({ state: ITEM_STATE_WORD.resolved, since: 'ตัดสินเมื่อ' } as const);
 
 /** Where a row's Person or house is, as far as it is recorded. */

@@ -1,6 +1,6 @@
 import { DataQualityTag } from '@/components/shell/data-quality-tag';
 import { transferListQuerySchema } from '@shared/schemas/work-queues';
-import { placeText } from './item-text';
+import { ENDED, ITEM_STATE_WORD, placeText } from './item-text';
 import { RowLink, RowStanding } from './queue-rows';
 import { useReviewAddress } from './review-address';
 import { transferLists } from './transfer-queries';
@@ -8,6 +8,7 @@ import { FromUnitToUnit, TransferReview } from './transfer-review';
 import { WorkQueue } from './work-queue';
 
 const WORDS = {
+  states: { ...ITEM_STATE_WORD, resolved: ENDED },
   list: { open: 'คำขอที่รอตัดสิน', resolved: 'คำขอที่สิ้นสุดแล้ว' },
   unread: 'โหลดคำขอโอนไม่สำเร็จ',
   empty: {

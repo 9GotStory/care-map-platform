@@ -106,7 +106,7 @@ describe('where a death is recorded from', () => {
 
 describe('a Transfer request that waits when a death is confirmed (Spec #4 story 117)', () => {
   it.each([
-    ['is told to be cancelled, naming whose it is', [UNIT_ONE], true],
+    ['is told to be cancelled, naming where to', [UNIT_TWO], true],
     ['is not spoken of when there is none', [], false],
   ])('%s', async (_what, cancelsTransfers, told) => {
     serve(
@@ -123,10 +123,10 @@ describe('a Transfer request that waits when a death is confirmed (Spec #4 story
     const ends = (await screen.findByRole('heading', { name: 'เมื่อยืนยันแล้ว สิ่งเหล่านี้จะสิ้นสุด' })).closest(
       'section',
     )!;
-    const words = 'คำขอโอนที่รอ สสอ. ตัดสิน';
+    const words = 'คำขอโอน';
     if (told) {
       expect(ends).toHaveTextContent(words);
-      expect(ends).toHaveTextContent('คำขอของ รพ.สต.ทดสอบหนึ่ง จะถูกยกเลิก');
+      expect(ends).toHaveTextContent('คำขอโอนไป สสช.ทดสอบสอง จะถูกยกเลิก');
     } else {
       expect(ends).not.toHaveTextContent(words);
     }

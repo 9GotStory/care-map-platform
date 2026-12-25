@@ -137,7 +137,7 @@ function Consequences({
         <strong className="font-bold">การติดตามในโมดูลอื่นที่ยังเปิดอยู่จะปิด และไม่เปิดคืนแม้ยกเลิกภายหลัง</strong>,
         ...(cancelsTransfers.length > 0
           ? [
-              `คำขอโอนของ ${cancelsTransfers.map(({ name }) => name).join(', ')} ที่รอ สสอ. ตัดสินจะถูกยกเลิก และไม่กลับมาแม้ยกเลิกเครื่องหมายภายหลัง`,
+              `คำขอโอนไป ${cancelsTransfers.map(({ name }) => name).join(', ')} ที่รอ สสอ. ตัดสินจะถูกยกเลิก และไม่กลับมาแม้ยกเลิกเครื่องหมายภายหลัง`,
             ]
           : []),
       ];

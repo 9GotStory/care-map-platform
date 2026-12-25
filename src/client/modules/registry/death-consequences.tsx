@@ -15,8 +15,8 @@ export function DeathConsequencesList({ consequences }: { consequences: DeathCon
       <dl className="divide-y divide-rule">
         <FactRows facts={consequences} />
         {cancelsTransfers.length > 0 && (
-          <FactRow what="คำขอโอนที่รอ สสอ. ตัดสิน">
-            คำขอของ {cancelsTransfers.map(({ name }) => name).join(', ')} จะถูกยกเลิก
+          <FactRow what="คำขอที่รอ สสอ. ตัดสิน">
+            คำขอโอนไป {cancelsTransfers.map(({ name }) => name).join(', ')} จะถูกยกเลิก
           </FactRow>
         )}
         <FactRow what="การติดตามในโมดูลอื่น">ทุกรายการที่ยังเปิดอยู่</FactRow>

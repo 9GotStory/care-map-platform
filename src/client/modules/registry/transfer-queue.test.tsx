@@ -183,6 +183,18 @@ describe('the Transfer requests queue (Spec #4 stories 2, 3, 5–7, 12)', () => 
     expect(within(rows[1]!).getByText('เปิดวันนี้')).toBeVisible();
   });
 
+  it('names the other list for all it holds: some of those requests nobody decided', async () => {
+    serve(() => [FIRST]);
+    renderAt();
+    await list();
+
+    const shown = within(screen.getByRole('group', { name: 'สถานะรายการ' }));
+    expect(shown.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'เปิดอยู่',
+      'สิ้นสุดแล้ว',
+    ]);
+  });
+
   it('says how many wait on its tab and on the district overview', async () => {
     serve(() => [FIRST, SECOND]);
     renderAt('/');
