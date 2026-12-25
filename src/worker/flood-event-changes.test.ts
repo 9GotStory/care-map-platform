@@ -3,7 +3,8 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp, type AppDependencies } from './app';
 import { MODULES } from './modules';
 import { seedAccount } from './test/accounts';
-import { named, recordMembership, registeringAnyway } from './test/registry';
+import { recordEnrollment } from './test/flood';
+import { mergeAway, named, recordMembership, registeringAnyway } from './test/registry';
 import { withStatuses } from './test/modules';
 import { overtakenBy } from './test/overtaken';
 
@@ -476,6 +477,41 @@ describe('previewing an adjustment', () => {
     // Only looked at: nothing has moved.
     expect(await namesOn(eventId)).toHaveLength(3);
   });
+
+  it('counts someone who is there only by their Emergency Enrollment in this event', async () => {
+    const fullName = 'นางสมมติ โคกฉุกเฉิน';
+    await register(fullName, '45/1', OTHER_EMPTY);
+    await recordMembership(env.DB, fullName, {
+      group: 'bed_bound',
+      state: 'ended',
+      effectiveFrom: '2026-12-14',
+    });
+    const eventId = await declare([TWO, OTHER_EMPTY]);
+    const leaving = async () =>
+      ((await (await preview(eventId, [TWO])).json()) as { leaving: number }).leaving;
+    expect(await leaving()).toBe(0);
+
+    await recordEnrollment(env.DB, fullName, { from: DECLARED_AT, eventId });
+
+    expect(await leaving()).toBe(1);
+  });
+
+  it('counts a merged Person once, as awaiting by a status recorded before the merge', async () => {
+    await register('นางสมมติ โคกซ้ำ', '44/1', EMPTY);
+    await register('นางสมมติ โคกจริง', '44/2', EMPTY);
+    const eventId = await declare([TWO, EMPTY]);
+    await recordStatus(eventId, 'นางสมมติ โคกซ้ำ');
+    await mergeAway(env.DB, 'person', 'นางสมมติ โคกซ้ำ', 'นางสมมติ โคกจริง');
+
+    expect(await (await preview(eventId, [TWO])).json()).toMatchObject({
+      leaving: 1,
+      leavingAwaiting: 1,
+    });
+    expect((await adjust(eventId, [TWO])).status).toBe(200);
+    expect((await adjust(eventId, [TWO, EMPTY], 2)).status).toBe(200);
+    const back = (await listOf(eventId)).people.find((row) => row.fullName === 'นางสมมติ โคกจริง');
+    expect(back?.evacuationStatus.status).toBe('awaiting');
+  });
 });
 
 describe('what a change is made from', () => {
@@ -653,10 +689,9 @@ describe("correcting an open event's name or start", () => {
 
     expect(answer.status).toBe(422);
     const { error } = (await answer.json()) as { error: { code: string; details: unknown } };
-    expect(error).toMatchObject({
-      code: 'START_AFTER_STATUS',
-      details: { earliestStatusAt: '2026-12-15T01:00:00.000Z' },
-    });
+    expect(error.code).toBe('START_AFTER_STATUS');
+    // The time and nothing else: never whose status it is.
+    expect(error.details).toEqual({ earliestStatusAt: '2026-12-15T01:00:00.000Z' });
     // From the same minute on it may start.
     expect((await correct(eventId, { startedAt: '2026-12-15T01:00:00.000Z' })).status).toBe(200);
   });

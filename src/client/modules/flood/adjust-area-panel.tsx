@@ -17,16 +17,19 @@ import {
   lastChangeText,
   movedLines,
   UNANSWERED,
+  useChangedSince,
   useReadEventAgain,
   type ChangeOutcome,
   type CoordinatedEvent,
 } from './coordinated-event';
-import { areaOf } from './declare-draft';
-import { ADJUST_REFUSAL, isFinalRefusal, reasonsFor } from './flood-labels';
+import {
+  ADJUST_REFUSAL,
+  isFinalRefusal,
+  movementText,
+  peopleText,
+  reasonsFor,
+} from './flood-labels';
 import { adjustFloodArea, previewAdjustment, type AreaMovement } from './flood-queries';
-
-const countFormat = new Intl.NumberFormat('th-TH');
-const people = (count: number) => `${countFormat.format(count)} คน`;
 
 /**
  * Adjusting an open event's area (Spec #2 stories 8 and 9), one button at a time: who would join
@@ -45,6 +48,7 @@ export function AdjustAreaPanel({
   const id = useId();
   const { eventId } = opened;
   const readAgain = useReadEventAgain(eventId);
+  const changedSince = useChangedSince(eventId);
   // What is chosen is told against this. It moves on only when the area turns out to have changed.
   const [from, setFrom] = useState(opened);
   const { coordination } = from;
@@ -55,25 +59,22 @@ export function AdjustAreaPanel({
   const stopped = useFirstProblem();
 
   /** Follows a request that may have been overtaken, or saved with its answer lost. */
-  const catchUp = async (failure: unknown, { version }: AdjustFloodArea) => {
-    const code = failureCode(failure);
-    if (code !== undefined && code !== 'AREA_CHANGED') return;
-    const now = await readAgain();
-    if (!now || now.coordination.areaVersion === version) return;
-    if (!sameArea(now.coordination.villageCodes, [...chosen])) {
-      setFrom(now);
-      return;
-    }
-    const changed = `ปรับพื้นที่${lastChangeText(now, 'area')}`;
-    onDone(
-      code === undefined
-        ? {
-            kind: 'already',
-            what: UNANSWERED,
-            details: ['พื้นที่ตอนนี้เป็นตามที่คุณเลือกแล้ว', changed],
-          }
-        : { kind: 'already', what: 'มีคนปรับเป็นพื้นที่นี้ไปก่อนแล้ว', details: [changed] },
+  const catchUp = async (failure: unknown, { version, area }: AdjustFloodArea) => {
+    const now = await changedSince(
+      failure,
+      'AREA_CHANGED',
+      ({ coordination: { areaVersion } }) => areaVersion,
+      version,
     );
+    if (!now) return;
+    if (!sameArea(now.coordination.villageCodes, area.villageCodes)) return setFrom(now);
+    const changed = `ปรับพื้นที่${lastChangeText(now, 'area')}`;
+    onDone({
+      kind: 'already',
+      ...(failureCode(failure) === undefined
+        ? { what: UNANSWERED, details: ['พื้นที่ตอนนี้เป็นตามที่คุณเลือกแล้ว', changed] }
+        : { what: 'มีคนปรับเป็นพื้นที่นี้ไปก่อนแล้ว', details: [changed] }),
+    });
   };
   const preview = useMutation({
     networkMode: 'always',
@@ -88,7 +89,7 @@ export function AdjustAreaPanel({
       await readAgain();
       onDone({
         kind: 'saved',
-        text: `ปรับพื้นที่แล้ว: เข้ารายชื่อ ${people(moved.joining)} · ออกจากรายชื่อ ${people(moved.leaving)} เมื่อ ${thaiDateTimeOfInstant(changedAt)}`,
+        text: `ปรับพื้นที่แล้ว: ${movementText(moved)} เมื่อ ${thaiDateTimeOfInstant(changedAt)}`,
       });
     },
     onError: catchUp,
@@ -97,19 +98,24 @@ export function AdjustAreaPanel({
   // Counts speak only for the area they were set against, as well as the one asked of.
   const counted = preview.data && preview.variables.version === coordination.areaVersion;
 
-  const area = areaOf(coordination.subdistricts, chosen);
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (preview.isPending || save.isPending) return;
-    const found = !area
-      ? 'ต้องเหลืออย่างน้อย 1 หมู่บ้าน'
-      : sameArea(coordination.villageCodes, [...chosen])
-        ? 'พื้นที่ยังเหมือนเดิม เลือกเพิ่มหรือนำออกอย่างน้อย 1 หมู่บ้าน'
-        : undefined;
+    const found =
+      chosen.size === 0
+        ? 'ต้องเหลืออย่างน้อย 1 หมู่บ้าน'
+        : sameArea(coordination.villageCodes, [...chosen])
+          ? 'พื้นที่ยังเหมือนเดิม เลือกเพิ่มหรือนำออกอย่างน้อย 1 หมู่บ้าน'
+          : undefined;
     setProblem(found);
-    if (found !== undefined || !area) return stopped(event);
+    if (found !== undefined) return stopped(event);
     save.reset();
-    const adjustment = { area, version: coordination.areaVersion };
+    // Village by village, even where a subdistrict is chosen whole: one added to it since it was
+    // read was never on the screen, so it is not taken in unseen.
+    const adjustment = {
+      area: { subdistrictCodes: [], villageCodes: [...chosen].sort() },
+      version: coordination.areaVersion,
+    };
     if (counted) save.mutate(adjustment);
     else preview.mutate(adjustment, { onError: catchUp });
   };
@@ -127,6 +133,7 @@ export function AdjustAreaPanel({
           {from.name} · ตอนนี้: {from.area}
         </p>
       }
+      fromTop
       busy={preview.isPending || save.isPending}
       submit={
         counted
@@ -239,7 +246,7 @@ function Movement({
           ))}
         </div>
         <p>
-          <b className="font-semibold">เข้ารายชื่อ {people(joining)}</b>
+          <b className="font-semibold">เข้ารายชื่อ {peopleText(joining)}</b>
           {joining === 0 && (
             <span className="block text-sm">
               <DataQualityTag>ไม่มีคนในทะเบียนเข้าเพิ่ม</DataQualityTag> ไม่ได้แปลว่าไม่มีคนเสี่ยง
@@ -247,10 +254,10 @@ function Movement({
           )}
         </p>
         <p>
-          <b className="font-semibold">ออกจากรายชื่อ {people(leaving)}</b>
+          <b className="font-semibold">ออกจากรายชื่อ {peopleText(leaving)}</b>
           {leavingAwaiting > 0 && (
-            <span className="block text-sm font-semibold">
-              ในคนที่ออก มี {people(leavingAwaiting)}กำลังรออพยพ
+            <span className="block font-semibold">
+              ในคนที่ออก มี {peopleText(leavingAwaiting)}กำลังรออพยพ
             </span>
           )}
           {leaving > 0 && (

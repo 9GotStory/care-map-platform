@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -65,6 +65,7 @@ function open(
     }
     if (pathname === '/api/open-events') state.strips += 1;
     if (pathname === EVENT_PATH) {
+      if (state.event instanceof Promise) return (await state.event) as Response;
       return state.event instanceof Response ? state.event.clone() : Response.json(state.event);
     }
     return others(input, init);
@@ -96,10 +97,24 @@ describe("a Flood Event's history", () => {
     );
     expect(corrected).toHaveTextContent(`เหตุผล: ${REASON}`);
     expect(corrected).toHaveTextContent('สมหญิง ทดสอบ');
-    expect(narrowed).toHaveTextContent('ปรับพื้นที่เป็น ต.สมมติหนึ่ง ม.1 บ้านสมมติเหนือ');
+    expect(narrowed).toHaveTextContent('ปรับพื้นที่จาก ต.สมมติหนึ่ง ทั้งตำบล เป็น ต.สมมติหนึ่ง ม.1 บ้านสมมติเหนือ');
     expect(narrowed).toHaveTextContent('เข้ารายชื่อ 0 คน · ออกจากรายชื่อ 1,204 คน (กำลังรออพยพ 2 คน)');
     expect(narrowed).toHaveTextContent(/15\s*ธ\.ค\.\s*2569 10:12 น\. · สมปอง ทดสอบ/);
     expect(declared).toHaveTextContent('ประกาศเหตุการณ์ ต.สมมติหนึ่ง ทั้งตำบล');
+  });
+
+  it('says whose name is missing, by what they did', async () => {
+    const nobody = { changedBy: null };
+    open(DHO, {
+      ...EVENT_PAGE,
+      history: HISTORY.map((entry) => ({ ...entry, ...nobody })),
+    });
+
+    const [corrected, narrowed, declared] = await entries();
+
+    expect(corrected).toHaveTextContent('ไม่ทราบชื่อผู้แก้ไข');
+    expect(narrowed).toHaveTextContent('ไม่ทราบชื่อผู้แก้ไข');
+    expect(declared).toHaveTextContent('ไม่ทราบชื่อผู้ประกาศ');
   });
 
   it('says nothing of how many moved where the server gives no counts', async () => {
@@ -107,7 +122,7 @@ describe("a Flood Event's history", () => {
 
     const [, narrowed] = await entries();
 
-    expect(narrowed).toHaveTextContent('ปรับพื้นที่เป็น');
+    expect(narrowed).toHaveTextContent('ปรับพื้นที่จาก');
     expect(narrowed).not.toHaveTextContent('คน');
   });
 
@@ -117,9 +132,17 @@ describe("a Flood Event's history", () => {
       failure(500, 'INTERNAL_SERVER_ERROR')(new URL('https://caremap.test')),
     );
 
-    expect(await screen.findByText('โหลดประวัติเหตุการณ์ไม่สำเร็จ')).toBeVisible();
-    state.event = EVENT_PAGE;
-    await userEvent.click(screen.getByRole('button', { name: 'โหลดประวัติเหตุการณ์อีกครั้ง' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('โหลดประวัติเหตุการณ์ไม่สำเร็จ');
+    // Pressed, it stays where the keyboard is until the history is read.
+    let answer: (response: Response) => void = () => undefined;
+    state.event = new Promise<Response>((resolve) => {
+      answer = resolve;
+    });
+    const again = within(alert).getByRole('button');
+    await userEvent.click(again);
+    expect(again).toHaveFocus();
+    answer(Response.json(EVENT_PAGE));
 
     expect(await screen.findByText('ประวัติเหตุการณ์ (1)')).toBeVisible();
   });
@@ -188,7 +211,8 @@ describe("adjusting an event's area", () => {
     leavingAwaiting: 2,
   };
   const SENT = {
-    area: { subdistrictCodes: ['990102'], villageCodes: ['99010101'] },
+    // By its villages even where a subdistrict is chosen whole: only what was on the screen.
+    area: { subdistrictCodes: [], villageCodes: ['99010101', '99010201'] },
     version: 1,
   };
   const ADJUSTED = {
@@ -256,13 +280,31 @@ describe("adjusting an event's area", () => {
 
     // As the server counted it when it saved, which may not be as previewed.
     expect(
-      await screen.findByText(/^ปรับพื้นที่แล้ว: เข้ารายชื่อ 4 คน · ออกจากรายชื่อ 1,204 คน เมื่อ .*10:12\sน\.$/),
+      await screen.findByText(
+        /^ปรับพื้นที่แล้ว: เข้ารายชื่อ 4 คน · ออกจากรายชื่อ 1,204 คน \(กำลังรออพยพ 2 คน\) เมื่อ .*10:12\sน\.$/,
+      ),
     ).toBeVisible();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(state.sent[1]).toEqual(['/area', SENT]);
     expect(state.listed).toBeGreaterThan(listed);
     expect(state.strips).toBeGreaterThan(strips);
     expect(screen.getByText('ประวัติเหตุการณ์ (2)')).toBeVisible();
+  });
+
+  it('is not confirmed by the second press of a double-click on the button before it', async () => {
+    const state = open(DHO, COORDINATED, {
+      '/area/preview': previewed,
+      '/area': () => Response.json(ADJUSTED),
+    });
+    const panel = await asked();
+
+    fireEvent.click(await within(panel).findByRole('button', { name: 'ยืนยันปรับพื้นที่' }), {
+      detail: 2,
+    });
+
+    expect(state.sent.map(([to]) => to)).toEqual(['/area/preview']);
+    await press(panel, 'ยืนยันปรับพื้นที่');
+    await waitFor(() => expect(state.sent.map(([to]) => to)).toEqual(['/area/preview', '/area']));
   });
 
   it('never lets counts of another area be confirmed', async () => {
@@ -464,7 +506,11 @@ describe("correcting an event's name or start", () => {
     const { listed, strips } = state;
     await corrected();
 
-    expect(await screen.findByText(/^แก้ข้อมูลเหตุการณ์แล้ว เมื่อ .*10:12\sน\.$/)).toBeVisible();
+    expect(
+      await screen.findByText(
+        /^แก้แล้ว: ชื่อเป็น “น้ำท่วมสมมติ ลุ่มน้ำยม” · เวลาเริ่มเป็น 15\sธ\.ค\.\s2569\s05:30\sน\. เมื่อ .*10:12\sน\.$/,
+      ),
+    ).toBeVisible();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(state.sent).toEqual([['/correction', SENT]]);
     expect(state.listed).toBeGreaterThan(listed);
@@ -561,7 +607,7 @@ describe("correcting an event's name or start", () => {
 
     expect(await screen.findByRole('group', { name: title })).toBeVisible();
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.queryByText(/^แก้ข้อมูลเหตุการณ์แล้ว/)).toBeNull();
+    expect(screen.queryByText(/^แก้แล้ว/)).toBeNull();
   });
 
   it.each([

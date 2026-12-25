@@ -1,6 +1,8 @@
 import { FLOOD_MODULE } from '@shared/modules/flood';
+import type { ErrorCode } from '@shared/schemas/error-code';
 import { useQueryClient } from '@tanstack/react-query';
 import { openEventsQueryOptions } from '@/features/open-events/queries';
+import { failureCode } from '@/lib/failure-code';
 import { thaiDateTimeOfInstant } from '@/lib/thai-date';
 import { UNKNOWN_CHANGER, villageName } from './flood-labels';
 import { eventQueryOptions, type AreaSubdistrict, type FloodEventPage } from './flood-queries';
@@ -35,6 +37,25 @@ export function useReadEventAgain(eventId: string) {
     ]);
     const event = queryClient.getQueryData(eventQueryOptions(eventId).queryKey);
     return event && isCoordinated(event) ? event : undefined;
+  };
+}
+
+/**
+ * The event as it stands after a change of it failed, if it was changed since `seen`: a colleague's
+ * came first, which `overtaken` says, or this one was saved and only its answer was lost.
+ */
+export function useChangedSince(eventId: string) {
+  const readAgain = useReadEventAgain(eventId);
+  return async (
+    failure: unknown,
+    overtaken: ErrorCode,
+    versionOf: (event: CoordinatedEvent) => number,
+    seen: number,
+  ) => {
+    const code = failureCode(failure);
+    if (code !== undefined && code !== overtaken) return undefined;
+    const now = await readAgain();
+    return now && versionOf(now) !== seen ? now : undefined;
   };
 }
 

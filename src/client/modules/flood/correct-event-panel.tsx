@@ -18,6 +18,7 @@ import { thaiDateTimeOfInstant } from '@/lib/thai-date';
 import {
   lastChangeText,
   UNANSWERED,
+  useChangedSince,
   useReadEventAgain,
   type ChangeOutcome,
   type CoordinatedEvent,
@@ -27,6 +28,17 @@ import { correctionReasonsFor, isFinalRefusal } from './flood-labels';
 import { correctFloodEvent } from './flood-queries';
 
 type Problems = Partial<Record<'name' | 'reason' | MomentPart, string>>;
+
+const sameTime = (one: string, other: string) => Date.parse(one) === Date.parse(other);
+
+/** What a correction made of the event, in words. */
+const correctedText = (from: CoordinatedEvent, { name, startedAt }: CorrectFloodEvent) =>
+  [
+    ...(name === from.name ? [] : [`ชื่อเป็น “${name}”`]),
+    ...(sameTime(startedAt, from.startedAt)
+      ? []
+      : [`เวลาเริ่มเป็น ${thaiDateTimeOfInstant(startedAt)}`]),
+  ].join(' · ');
 
 /** Correcting an open event's name or start time, with a reason (Spec #2 story 10). */
 export function CorrectEventPanel({
@@ -41,6 +53,7 @@ export function CorrectEventPanel({
 }) {
   const id = useId();
   const readAgain = useReadEventAgain(opened.eventId);
+  const changedSince = useChangedSince(opened.eventId);
   // What is typed corrects this. It moves on only when the event turns out to have been corrected.
   const [from, setFrom] = useState(opened);
   // Only what was typed over: anything else stays as the event has it.
@@ -56,35 +69,35 @@ export function CorrectEventPanel({
     // Without a signal it fails at once and says so, rather than waiting to be sent unseen.
     networkMode: 'always',
     mutationFn: (correction: CorrectFloodEvent) => correctFloodEvent(opened.eventId, correction),
-    onSuccess: async ({ changedAt }) => {
+    onSuccess: async ({ changedAt }, sent) => {
       await readAgain();
       onDone({
         kind: 'saved',
-        text: `แก้ข้อมูลเหตุการณ์แล้ว เมื่อ ${thaiDateTimeOfInstant(changedAt)}`,
+        text: `แก้แล้ว: ${correctedText(from, sent)} เมื่อ ${thaiDateTimeOfInstant(changedAt)}`,
       });
     },
     onError: async (failure, sent) => {
-      const code = failureCode(failure);
-      if (code !== undefined && code !== 'CHANGED_MEANWHILE') return;
-      const now = await readAgain();
-      if (!now || now.coordination.correctionVersion === sent.version) return;
-      if (now.name !== sent.name || Date.parse(now.startedAt) !== Date.parse(sent.startedAt)) {
-        return setFrom(now);
-      }
+      const now = await changedSince(
+        failure,
+        'CHANGED_MEANWHILE',
+        ({ coordination: { correctionVersion } }) => correctionVersion,
+        sent.version,
+      );
+      if (!now) return;
+      if (now.name !== sent.name || !sameTime(now.startedAt, sent.startedAt)) return setFrom(now);
       const changed = `แก้${lastChangeText(now, 'correction')}`;
-      onDone(
-        code === undefined
+      onDone({
+        kind: 'already',
+        ...(failureCode(failure) === undefined
           ? {
-              kind: 'already',
               what: UNANSWERED,
               details: ['ชื่อและเวลาเริ่มตอนนี้เป็นตามที่คุณกรอกแล้ว', changed],
             }
           : {
-              kind: 'already',
               what: 'มีคนแก้เป็นแบบนี้ไปก่อนแล้ว',
               details: ['เหตุผลที่คุณกรอกไม่ได้บันทึก', changed],
-            },
-      );
+            }),
+      });
     },
   });
 
@@ -102,7 +115,7 @@ export function CorrectEventPanel({
     const declaredAt = from.history.find(({ kind }) => kind === 'declared')?.changedAt;
     if (declaredAt !== undefined && Date.parse(startedAt) > Date.parse(declaredAt)) {
       found.time = `ต้องไม่หลังเวลาที่ประกาศเหตุการณ์ (${thaiDateTimeOfInstant(declaredAt)})`;
-    } else if (name.trim() === from.name && Date.parse(startedAt) === Date.parse(from.startedAt)) {
+    } else if (name.trim() === from.name && sameTime(startedAt, from.startedAt)) {
       found.name = 'ยังเหมือนเดิม แก้ชื่อหรือเวลาเริ่มอย่างน้อยหนึ่งอย่าง';
     }
     return Object.keys(found).length > 0

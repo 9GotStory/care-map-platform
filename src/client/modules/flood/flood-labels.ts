@@ -1,7 +1,7 @@
 import { startAfterStatusDetailsSchema } from '@shared/schemas/flood-event';
 import { failureDetails, isRefused, type RefusalReasons, type Refusals } from '@/lib/failure-code';
 import { thaiDateTimeOfInstant } from '@/lib/thai-date';
-import { FloodError, type ResponsibleUnit } from './flood-queries';
+import { FloodError, type AreaMovement, type ResponsibleUnit } from './flood-queries';
 
 export const NO_UNIT = 'ไม่มีหน่วยรับผิดชอบ';
 export const unitName = (unit: ResponsibleUnit) => (unit.kind === 'unit' ? unit.name : NO_UNIT);
@@ -50,8 +50,19 @@ export const EVENT_REFUSAL: Refusals = {
   EVENT_NOT_FOUND: 'ไม่พบเหตุการณ์น้ำท่วมนี้',
 };
 
-/** Said where the account that made a change has no name to show. */
-export const UNKNOWN_CHANGER = 'ไม่ทราบชื่อผู้ปรับ';
+/** Said where the account that declared an event, or changed it, has no name to show. */
+export const UNKNOWN_DECLARER = 'ไม่ทราบชื่อผู้ประกาศ';
+export const UNKNOWN_CHANGER = 'ไม่ทราบชื่อผู้แก้ไข';
+
+const countFormat = new Intl.NumberFormat('th-TH');
+/** A number of people, never parted from its unit at the end of a line. */
+export const peopleText = (count: number) => `${countFormat.format(count)}\u00a0คน`;
+
+/** How many people a change of area moved, those awaiting evacuation told apart. */
+export const movementText = ({ joining, leaving, leavingAwaiting }: Omit<AreaMovement, 'area'>) =>
+  `เข้ารายชื่อ ${peopleText(joining)} · ออกจากรายชื่อ ${peopleText(leaving)}${
+    leavingAwaiting > 0 ? ` (กำลังรออพยพ ${peopleText(leavingAwaiting)})` : ''
+  }`;
 
 /** Why the server refused a preview or a declaration, by its code. */
 export const DECLARE_REFUSAL: RefusalReasons = {

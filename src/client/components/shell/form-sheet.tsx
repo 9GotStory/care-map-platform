@@ -15,6 +15,7 @@ export function FormSheet({
   about,
   submit: { label = 'บันทึก', busyLabel, describedBy, className },
   busy,
+  fromTop,
   onClose,
   onSubmit,
   onKeyDown,
@@ -31,6 +32,8 @@ export function FormSheet({
     className: string;
   };
   busy: boolean;
+  /** Stands from the top on a desktop, where what it holds grows and shrinks. */
+  fromTop?: boolean;
   onClose: () => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   onKeyDown?: (event: KeyboardEvent<HTMLFormElement>) => void;
@@ -39,7 +42,7 @@ export function FormSheet({
   const id = useId();
   const session = useQuery(sessionQueryOptions);
   return (
-    <PanelDialog labelledBy={`${id}-title`} held={busy} onClose={onClose}>
+    <PanelDialog labelledBy={`${id}-title`} held={busy} fromTop={fromTop} onClose={onClose}>
       <form noValidate onSubmit={onSubmit} onKeyDown={onKeyDown}>
         <div className="flex items-start justify-between gap-3">
           <h2 id={`${id}-title`} className="text-title font-bold">

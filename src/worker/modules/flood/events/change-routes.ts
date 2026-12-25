@@ -14,7 +14,7 @@ import { errorBody, type AppEnv } from '../../../platform/http/app-env';
 import { requireEventCoordinator } from '../../../platform/http/permission-guard';
 import { checkedBody, refuse, type Refusal } from '../../../platform/http/refusal';
 import { ChangeRefusedError, commitChange } from '../../../platform/transactions';
-import { registryContractOf, type ListReader } from '../../registry/public-contract';
+import { listReaderOf } from '../list-reader';
 import { earliestStatusAt } from '../evacuation-status/status-repository';
 import { FLOOD_ACTIONS, FLOOD_PERMISSIONS } from '../permissions';
 import { toTheMinute } from '../to-the-minute';
@@ -91,12 +91,6 @@ const mayAdjust = [
   checkedBody(adjustFloodAreaSchema, ADJUST),
 ] as const;
 
-const readerOf = (c: Context<AppEnv>): ListReader => ({
-  db: c.env.DB,
-  registry: registryContractOf(c),
-  context: c.var.authorization,
-});
-
 /** The event, and the area it may take; or the refusal, already recorded. Asked alike of a preview and a save. */
 async function settledFor(
   c: Context<AppEnv>,
@@ -127,7 +121,7 @@ export const eventChangeRoutes = new Hono<AppEnv>()
       const settled = await settledFor(c, c.req.valid('json'), c.req.param('eventId'));
       if (settled instanceof Response) return settled;
       const { event, area } = settled;
-      const movement = await movementTo(readerOf(c), event, area.villageCodes);
+      const movement = await movementTo(listReaderOf(c), event, area.villageCodes);
       c.header('Cache-Control', 'no-store');
       return c.json({ area: area.description, ...movement });
     },
@@ -139,7 +133,7 @@ export const eventChangeRoutes = new Hono<AppEnv>()
     const { event, area } = settled;
     const { eventId } = event;
     const changedAt = new Date(c.var.now()).toISOString();
-    const reader = readerOf(c);
+    const reader = listReaderOf(c);
     const { db, registry, context } = reader;
     // Counted again as it is saved, so the history never rests on figures the browser sent.
     const [held, moved] = await Promise.all([
