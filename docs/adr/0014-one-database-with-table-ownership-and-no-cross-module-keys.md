@@ -4,6 +4,8 @@ status: accepted
 
 # One D1 database per environment, with owned tables and no cross-module foreign keys
 
+**Amended by ADR-0044 (2026-12-25):** the registry owns the Population Copy, and Person Merge no longer exists. The text below records the original decision.
+
 "Domain-owned data model" could mean a database per module. We use one D1 database per environment in V1 instead, and make ownership a rule: every table has exactly one owner, a `Module` or a platform component, shown by a table prefix and an ownership declaration. A module may not read, write, join or create a view over another module's tables. We chose one database because a D1 `batch()` is a transaction on a single database, so the transactional outbox of ADR-0013 needs the change and its event in the same database, and because separate databases would each have their own restore point, making the restore rule of ADR-0011 harder to keep. This is logical isolation, not physical isolation and not a database-level security boundary.
 
 There are no cross-module foreign keys and no cross-module cascades. Modules refer to each other's data only by stable IDs such as `Person ID` and `Dwelling ID`. A cascade would let the registry delete a module's rows directly, bypassing the disposition contract in which each module confirms; without a cascade, the foreign key would let a module block the registry.

@@ -4,6 +4,8 @@ status: accepted
 
 # The central registry is a Vulnerable Person Registry
 
+**Amended by ADR-0044 (2026-12-25):** people now come from a read-only Population Copy of the public-health source. The registry stays the people with a membership, and legacy data no longer seeds it. The text below records the original decision.
+
 The legacy Care Map is a list of about 350 bed-bound and home-bound patients, every one of whom has an ADL group. The replatformed system's central registry is instead a `Vulnerable Person Registry`: it holds any `Person` in Song district who belongs to at least one `Vulnerability Group`, with an `ADL Assessment` as one fact in their `Health Profile` and not a condition of entry. We chose this because the second module, PM2.5, mostly concerns people the legacy list cannot admit (a four-year-old with asthma has no ADL score), and a registry that cannot hold them would force each module to keep its own list of people.
 
 `Person Identity`, `Health Profile`, `Vulnerability Membership` and `Module Enrollment` are four separate things. A `Person` has exactly one permanent `Person ID` and may hold several memberships and several enrollments at once.

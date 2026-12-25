@@ -6,6 +6,8 @@ status: accepted
 
 **Amended by ADR-0043 (2026-12-24):** the Geographic Scope never changes for the life of a Deployment's data; master data outside it means the Deployment is misconfigured, and every request is refused. The text below records the original decision.
 
+**Amended by ADR-0044 (2026-12-25):** master data is copied from the source and is read-only in Care Map. The text below records the original decision.
+
 The registry is for people in Song district (ADR-0001), but nothing so far said how many districts the system's structure supports, and that is hard to change later because it touches every table and every permission. The legacy system scatters "Song district" through its code: a default map centre, a boundary file name, the unit code `00588`, footer text. The ThaiPHC Portal uses one constant. The starter template has no notion of tenancy. We decided that one `Deployment` serves exactly one district. There is no multi-tenant architecture and no `tenant_id` on every table. Another district that wants the system gets its own deployment of the same codebase.
 
 We chose this because a shared database would hold the health data of two organisations with different data controllers under one set of keys, where one faulty query exposes data across districts, and every permission would need a fifth dimension to test. Separate deployments give the strongest isolation at no added complexity in V1.

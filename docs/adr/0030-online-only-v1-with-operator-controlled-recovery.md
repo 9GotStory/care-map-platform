@@ -4,6 +4,8 @@ status: accepted
 
 # V1 is online-only, recovers through Time Travel and operator-held Recovery Sets, and stays on the free tier
 
+**Amended by ADR-0044 (2026-12-25):** a machine outside Cloudflare starts each step of a Source Update. The text below records the original decision.
+
 The platform is used hardest when infrastructure is most likely to fail, and it runs on a free plan with no service-level agreement. Research found that D1 Time Travel on the free plan restores within 7 days and that its storage location is undocumented; that long-term backup must be built by the customer; and that when a daily D1 quota is exhausted (5 million rows read, 100,000 written) queries stop until 00:00 UTC, which is 07:00 in Thailand. The legacy system has no offline mode and no backup mechanism in its code. V1 is an online-only application: there is no offline mode and no local database on users' devices. When the system is unavailable, field work is supported by a `Handoff Export` prepared in advance, under the rules already set in ADR-0009 and ADR-0022.
 
 We rule out an offline mode because it would put health data on staff devices, changing the whole security model and running against the bans on keeping tokens, identifiers and imported data in the browser (ADR-0020, ADR-0022, ADR-0033); it should not arrive without a deliberate decision.

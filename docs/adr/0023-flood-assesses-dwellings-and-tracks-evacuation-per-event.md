@@ -4,6 +4,8 @@ status: accepted
 
 # Flood assesses dwellings, calculates priority per person, and records evacuation within declared events
 
+**Amended by ADR-0044 (2026-12-25):** Emergency Enrollment may make a Person of someone the source lists, and someone it does not list is an Event Outsider, recorded in the Flood Event only. The text below records the original decision.
+
 The legacy system has one hand-entered `risk_level` per patient with four values that are two different things: ปลอดภัย / เฝ้าระวัง / เสี่ยงสูง are standing levels of risk, while อพยพด่วน is an operational status during a flood. Two people in the same house can carry different levels although the water reaches the same house. Evacuation urgency is computed inside a screen component, and there is no flood event at all: "emergency mode" is a circle the user draws, never saved, so afterwards nobody can say who was evacuated or when. The Flood `Module` separates three things the legacy value merged.
 
 - `Flood Exposure Assessment` is made for a `Dwelling`, as dated history with assessor, source and criteria version. It describes the house's exposure in general and is separate from the situation in any one `Flood Event`.

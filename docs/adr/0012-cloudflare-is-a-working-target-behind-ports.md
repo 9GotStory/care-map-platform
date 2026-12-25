@@ -4,6 +4,8 @@ status: accepted
 
 # Cloudflare Workers + D1 is the working target, kept behind ports, not an approved production platform
 
+**Amended by ADR-0044 (2026-12-25):** a machine outside Cloudflare starts each step of a Source Update. The text below records the original decision.
+
 **Clarified on 2026-12-24 (9GotStory/care-map#278):** the port a Module's event and lifecycle handlers are written against carries SQL over the Module's own tables, and stays so. See "The port of a Module's handlers" below. The rest of the text records the original decision.
 
 Research (`docs/research/cloudflare-hosting-for-thai-health-data.md`, read 2026-12-08) found that D1 has no Thailand storage option, only a best-effort `apac` location hint, that Cloudflare's data-localisation product is Enterprise-only with no Thai region, and that whether such storage counts as a cross-border transfer under the PDPC notifications is an open legal question. We therefore treat Cloudflare Workers + D1, on the `react-cf-d1-starter-template` foundation, as the `Working Target`: the platform we design and build against, using `Synthetic Data` only, until `Legal and Privacy Approval` (ADR-0010). It is not the approved production platform.
