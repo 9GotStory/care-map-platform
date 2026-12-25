@@ -387,5 +387,6 @@ export type { EquipmentRoutes } from './modules/pm25/equipment/equipment-routes'
 export type { MonitoringRoutes } from './modules/pm25/enrollment/monitoring-routes';
 export type { ReadingHistoryRoutes } from './modules/pm25/watch/history-routes';
 export type { WatchRoutes } from './modules/pm25/watch/watch-routes';
+export type { UnitTransferRoutes } from './modules/registry/transfers/unit-transfer-routes';
 export type { WorkQueueRoutes } from './modules/registry/work-queues/work-queue-routes';
 export const app = createApp();

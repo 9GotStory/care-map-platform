@@ -1,6 +1,6 @@
-import { useId, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { focusField } from '@/components/shell/focus-field';
-import { secondaryButtonClass } from '@/components/shell/form-controls';
+import { focusRing, secondaryButtonClass } from '@/components/shell/form-controls';
 import { SaveButton } from '@/components/shell/save-button';
 import { DECISION_REASON_MISSING, ReasonField } from './reason-field';
 
@@ -23,6 +23,8 @@ export function DecisionForm({
   clearFailure,
   onDecide,
   other,
+  reasonMissing = DECISION_REASON_MISSING,
+  takesFocus = false,
   children,
 }: {
   title: string;
@@ -36,11 +38,19 @@ export function DecisionForm({
   onDecide: () => void;
   /** The other answer the same reason may be given for, beside the first and no less prominent. */
   other?: { action: string; effect: ReactNode; saving: boolean; onDecide: () => void };
+  /** What is said when no reason is given, where it is no decision of the office's. */
+  reasonMissing?: string;
+  /** Whether the keyboard goes to it once it shows, as to a form that a button opened. */
+  takesFocus?: boolean;
   /** Any other way on, beside the answers. */
   children?: ReactNode;
 }) {
   const [checked, setChecked] = useState(false);
   const id = useId();
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (takesFocus) heading.current?.focus();
+  }, [takesFocus]);
   const reasonId = `${id}-reason`;
   const missing = reason.trim() === '';
   const blocked = saving || (other?.saving ?? false);
@@ -64,13 +74,18 @@ export function DecisionForm({
       aria-labelledby={`${id}-title`}
       className="space-y-3 rounded-xl border border-line bg-card p-4"
     >
-      <h3 id={`${id}-title`} className="text-title font-bold">
+      <h3
+        id={`${id}-title`}
+        ref={heading}
+        tabIndex={-1}
+        className={`rounded-[4px] text-title font-bold ${focusRing}`}
+      >
         {title}
       </h3>
       <ReasonField
         id={reasonId}
         value={reason}
-        error={checked && missing ? DECISION_REASON_MISSING : undefined}
+        error={checked && missing ? reasonMissing : undefined}
         onChange={setReason}
       />
       {failure}

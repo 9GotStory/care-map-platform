@@ -70,7 +70,8 @@ export function TransferAction({ handle, person }: { handle: string; person: Per
       : null;
   // What was done is kept: once sent, a unit may ask no more.
   const [done, setDone] = useState<string | null>(null);
-  if (step === 'sent') {
+  // Once a unit may ask again, what it sent before is settled and no longer news.
+  if (step === 'sent' && way !== 'request') {
     return (
       <SavedNotice>
         <strong>{done}</strong>

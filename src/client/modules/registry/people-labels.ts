@@ -228,6 +228,14 @@ export const TRANSFER_DECISION_REFUSAL: RefusalReasons = {
   FORBIDDEN: 'บัญชีนี้ตัดสินคำขอโอนไม่ได้',
 };
 
+/** Why a unit's Transfer request was not withdrawn, by the server's refusal code (#59). */
+export const TRANSFER_WITHDRAWAL_REFUSAL: RefusalReasons = {
+  ITEM_ALREADY_DECIDED: 'คำขอนี้สิ้นสุดไปก่อนแล้ว ดูผลที่ “คำขอโอนของหน่วย”',
+  ITEM_NOT_FOUND: 'ไม่พบคำขอนี้แล้ว โหลดหน้านี้ใหม่อีกครั้ง',
+  REASON_REQUIRED: 'ต้องระบุเหตุผลที่ถอน',
+  FORBIDDEN: 'บัญชีนี้ถอนคำขอนี้ไม่ได้',
+};
+
 /** Where a recorded address or location came from (#17). */
 export const RESIDENCE_SOURCE_LABEL: Partial<Record<string, string>> = {
   registration: 'ตอนลงทะเบียน',

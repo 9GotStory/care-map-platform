@@ -472,6 +472,7 @@ const PENDING_TRANSFER = {
   reason: 'ย้ายไปอยู่กับลูก',
   opened: LATER,
   handle: null as string | null,
+  withdrawal: null as string | null,
 };
 
 describe('what waits for the District Health Office (#1 story 95)', () => {
@@ -691,6 +692,150 @@ describe('requesting a Transfer (#1 story 96)', () => {
   });
 });
 
+const WITHDRAWAL_PATH = '/api/modules/registry/transfer-requests/own-1/withdrawal';
+const WAITING = { ...PERSON, openItems: [{ ...PENDING_TRANSFER, withdrawal: 'own-1' }] };
+
+/** Serves the page to the unit that asked, with its request waiting until it is withdrawn. */
+const serveWaiting = (answer: () => Response) => {
+  let sent = false;
+  return serve(WAITING, (call) => {
+    if (call.path === '/api/modules/registry/registration-options') return Response.json(OPTIONS);
+    if (call.path === WITHDRAWAL_PATH) {
+      const answered = answer();
+      sent = answered.ok;
+      return answered;
+    }
+    if (call.path === PERSON_PATH && sent) return Response.json({ person: REQUESTABLE });
+    return undefined;
+  });
+};
+
+async function openWithdrawal() {
+  const units = await sectionTitled('หน่วยรับผิดชอบ');
+  await userEvent.click(within(units).getByRole('button', { name: 'ถอนคำขอ…' }));
+  return within(units).findByRole('form', { name: 'ถอนคำขอโอน' });
+}
+
+describe('withdrawing a Transfer request (Spec #4 story 110)', () => {
+  it('sends the reason, says it is withdrawn, and offers to ask again', async () => {
+    const calls = serveWaiting(() => Response.json({ decided: true }));
+    renderPage();
+
+    const form = await openWithdrawal();
+    expect(within(form).getByRole('heading', { name: 'ถอนคำขอโอน' })).toHaveFocus();
+    expect(within(form).getByRole('button', { name: 'ถอนคำขอ' })).toHaveAccessibleDescription(
+      'สสอ. จะไม่ตัดสินคำขอนี้อีก หน่วยที่รับผิดชอบไม่เปลี่ยน และขอโอนใหม่ได้',
+    );
+    await userEvent.type(within(form).getByLabelText('เหตุผล'), ' ครอบครัวยังไม่ย้าย ');
+    await userEvent.click(within(form).getByRole('button', { name: 'ถอนคำขอ' }));
+
+    const notice = (await screen.findByText('ถอนคำขอโอนแล้ว')).closest('[role="status"]');
+    await waitFor(() => expect(notice).toHaveFocus());
+    expect(calls.find((call) => call.method === 'POST')).toMatchObject({
+      path: WITHDRAWAL_PATH,
+      body: { reason: 'ครอบครัวยังไม่ย้าย' },
+    });
+    expect(screen.queryByText(/รอ สสอ. ตัดสิน/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'ขอโอนความรับผิดชอบ…' })).toBeVisible();
+  });
+
+  it('says so also when the page cannot be read again', async () => {
+    let sent = false;
+    serve(WAITING, (call) => {
+      if (call.path === WITHDRAWAL_PATH) {
+        sent = true;
+        return Response.json({ decided: true });
+      }
+      return call.path === PERSON_PATH && sent ? new Response(null, { status: 503 }) : undefined;
+    });
+    renderPage();
+
+    const form = await openWithdrawal();
+    await userEvent.type(within(form).getByLabelText('เหตุผล'), 'ครอบครัวยังไม่ย้าย');
+    await userEvent.click(within(form).getByRole('button', { name: 'ถอนคำขอ' }));
+
+    expect(await screen.findByText('ถอนคำขอโอนแล้ว')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'ถอนคำขอ' })).not.toBeInTheDocument();
+  });
+
+  it('asks for the reason and sends nothing without one', async () => {
+    const calls = serveWaiting(() => Response.json({}));
+    renderPage();
+
+    const form = await openWithdrawal();
+    await userEvent.click(within(form).getByRole('button', { name: 'ถอนคำขอ' }));
+
+    const reason = within(form).getByLabelText('เหตุผล');
+    expect(reason).toHaveAccessibleDescription('ระบุเหตุผลที่ถอน');
+    expect(reason).toHaveFocus();
+    expect(calls.some((call) => call.method === 'POST')).toBe(false);
+  });
+
+  it('says when the office decided first, and where to read what became of it', async () => {
+    serveWaiting(() =>
+      Response.json({ error: { code: 'ITEM_ALREADY_DECIDED', message: 'x' } }, { status: 409 }),
+    );
+    renderPage();
+
+    const form = await openWithdrawal();
+    await userEvent.type(within(form).getByLabelText('เหตุผล'), 'ครอบครัวยังไม่ย้าย');
+    await userEvent.click(within(form).getByRole('button', { name: 'ถอนคำขอ' }));
+
+    expect(await within(form).findByRole('group', { name: 'ยังไม่ได้บันทึก' })).toHaveTextContent(
+      'คำขอนี้สิ้นสุดไปก่อนแล้ว ดูผลที่ “คำขอโอนของหน่วย”',
+    );
+    expect(within(form).getByLabelText('เหตุผล')).toHaveValue('ครอบครัวยังไม่ย้าย');
+  });
+
+  it('gives the keyboard back when it is not withdrawn, and is not offered to anyone else', async () => {
+    serveWaiting(() => Response.json({}));
+    const page = renderPage();
+
+    const form = await openWithdrawal();
+    await userEvent.click(within(form).getByRole('button', { name: 'ไม่ถอน' }));
+    expect(screen.getByRole('button', { name: 'ถอนคำขอ…' })).toHaveFocus();
+
+    page.unmount();
+    vi.restoreAllMocks();
+    serve({ ...PERSON, openItems: [PENDING_TRANSFER] });
+    renderPage();
+    await sectionTitled('หน่วยรับผิดชอบ');
+    expect(screen.queryByRole('button', { name: 'ถอนคำขอ…' })).not.toBeInTheDocument();
+  });
+
+  it('no longer says that a request was sent once that same request is withdrawn', async () => {
+    let pending = false;
+    let asked = false;
+    serve(REQUESTABLE, (call) => {
+      if (call.path === '/api/modules/registry/registration-options') return Response.json(OPTIONS);
+      if (call.path === TRANSFER_PATH) {
+        pending = asked = true;
+        return Response.json({ requested: true }, { status: 201 });
+      }
+      if (call.path === WITHDRAWAL_PATH) {
+        pending = false;
+        return Response.json({ decided: true });
+      }
+      if (call.path === PERSON_PATH && asked) {
+        return Response.json({ person: pending ? WAITING : REQUESTABLE });
+      }
+      return undefined;
+    });
+    renderPage();
+    const asking = await openTransferForm();
+    await transferTo(asking, 'สสช.ทดสอบสอง', 'ย้ายไปอยู่กับลูก', 'ส่งคำขอโอน');
+    await screen.findByText('ส่งคำขอโอนให้ สสอ. แล้ว');
+
+    const form = await openWithdrawal();
+    await userEvent.type(within(form).getByLabelText('เหตุผล'), 'ครอบครัวยังไม่ย้าย');
+    await userEvent.click(within(form).getByRole('button', { name: 'ถอนคำขอ' }));
+
+    expect(await screen.findByText('ถอนคำขอโอนแล้ว')).toBeVisible();
+    expect(screen.queryByText('ส่งคำขอโอนให้ สสอ. แล้ว')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'ขอโอนความรับผิดชอบ…' })).toBeVisible();
+  });
+});
+
 describe('a Transfer request of a unit that reaches the Person no longer', () => {
   it('is refused with the way that remains: the office, outside the system', async () => {
     serveRequestable(() =>
@@ -740,10 +885,15 @@ async function openDirectForm() {
   return within(units).findByRole('form', { name: 'โอนความรับผิดชอบ' });
 }
 
-async function transferTo(form: HTMLElement, unit: string, reason: string) {
+async function transferTo(
+  form: HTMLElement,
+  unit: string,
+  reason: string,
+  submit = 'โอนความรับผิดชอบ',
+) {
   await userEvent.selectOptions(await within(form).findByLabelText('หน่วยที่จะรับดูแลต่อ'), unit);
   await userEvent.type(within(form).getByLabelText('เหตุผล'), reason);
-  await userEvent.click(within(form).getByRole('button', { name: 'โอนความรับผิดชอบ' }));
+  await userEvent.click(within(form).getByRole('button', { name: submit }));
 }
 
 describe('the office transferring a Person itself (Spec #4 story 114)', () => {
