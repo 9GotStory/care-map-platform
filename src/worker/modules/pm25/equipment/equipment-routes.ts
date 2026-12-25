@@ -174,6 +174,7 @@ export const equipmentRoutes = (criteria: DeclaredCriteria) =>
           entry: { ...ISSUE, outcome: 'granted', targetReference: personId },
           refusals: [
             ...guard.refusals,
+            // Two saves of one item at once: the second finds the first already written.
             {
               matches: /UNIQUE constraint failed: pm25_issued_equipment\.equipment_id/,
               ...RECORD_ID_TAKEN,

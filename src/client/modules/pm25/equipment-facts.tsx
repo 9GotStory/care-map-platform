@@ -31,7 +31,8 @@ export function EquipmentFacts({
       {out.length === 0 ? (
         <p>{returned.length === 0 ? 'ยังไม่มีบันทึกการให้ยืม' : 'คืนครบแล้ว'}</p>
       ) : (
-        <ul aria-label={EQUIPMENT_TERM} className="space-y-2">
+        // Set apart from the action below, which is the house's and not the last item's.
+        <ul aria-label={EQUIPMENT_TERM} className="space-y-2 pb-2">
           {out.map((item) => (
             <OutItem key={item.mark} handle={handle} item={item} after={after} />
           ))}
@@ -81,7 +82,7 @@ function OutItem({ handle, item, after }: { handle: string; item: IssuedItem; af
         <strong className="font-bold">{item.label}</strong> ให้ยืมตั้งแต่{' '}
         {thaiDateOfInstant(item.issued.effectiveAt)}
       </p>
-      {!item.atCurrentDwelling && <p>ให้ยืมไว้ที่บ้านหลังก่อน</p>}
+      {item.atFormerDwelling && <p>ให้ยืมไว้ที่บ้านหลังก่อน</p>}
       <p className="text-sm text-mute">{enteredText(item.issued)}</p>
       <ReturnAction handle={handle} item={item} after={after} />
     </li>

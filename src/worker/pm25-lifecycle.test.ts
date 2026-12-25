@@ -357,7 +357,8 @@ describe('equipment still out when someone dies (#50)', () => {
     const { equipment } = await sectionOf(office);
     expect(equipment).toMatchObject({
       issuing: { open: false, because: 'person_deceased' },
-      out: [{ kind: 'air_purifier' }],
+      // Their Residence ended with them, which is no move: it is still at the house it was lent to.
+      out: [{ kind: 'air_purifier', atFormerDwelling: false }],
     });
     // No unit answers for them any more, so the unit that lent it no longer reaches the record.
     const unit = await post(`${PM25}/people/${handle}/equipment/return`, UNIT, {

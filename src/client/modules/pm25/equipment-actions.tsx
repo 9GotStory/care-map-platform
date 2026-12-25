@@ -14,6 +14,9 @@ import {
 } from './monitoring-queries';
 import { ISSUE_REFUSAL, RETURN_REFUSAL } from './pm25-labels';
 
+/** Said before saving, as nothing puts a mistaken record right yet. */
+const KEPT_AS_SAVED = 'บันทึกแล้วแก้ไขไม่ได้';
+
 /** Records that one item was issued to the house they live in now (Spec #3 story 71). */
 export function IssueAction({
   handle,
@@ -46,7 +49,6 @@ export function IssueAction({
     <DatedAction
       {...SHARED_FORM}
       {...rest}
-      reasons={ISSUE_REFUSAL}
       whenNotSaved={(failure) =>
         failureCode(failure) === 'RECORD_ID_TAKEN'
           ? 'ดูรายการในส่วนนี้ ถ้าจะให้ยืมอีกเครื่อง ยกเลิกแล้วเปิดฟอร์มใหม่'
@@ -55,7 +57,7 @@ export function IssueAction({
       label="บันทึกให้ยืมอุปกรณ์…"
       dateLabel="ให้ยืมตั้งแต่วันที่"
       confirmLabel="บันทึกให้ยืม"
-      explanation={`ให้บ้านเลขที่ ${dwelling.houseNumber} ${dwelling.villageName} ม.${dwelling.villageNumber}`}
+      explanation={`ให้บ้านเลขที่ ${dwelling.houseNumber} ${dwelling.villageName} ม.${dwelling.villageNumber} · ${KEPT_AS_SAVED}`}
       value={chosen ?? null}
       dateProblem={(date) => tooEarly(date, enrolledAt, 'วันที่เริ่มติดตาม')}
       onOpen={() => {
@@ -111,11 +113,11 @@ export function ReturnAction({
         what: `บันทึกรับคืน${item.label}แล้ว`,
         when: `เมื่อวันที่ ${thaiDate(date)}`,
       }))}
-      reasons={RETURN_REFUSAL}
       label="บันทึกรับคืน…"
       about={`${item.label} ที่ให้ยืม ${thaiDateOfInstant(item.issued.effectiveAt)}`}
       dateLabel="รับคืนเมื่อวันที่"
       confirmLabel="บันทึกรับคืน"
+      explanation={KEPT_AS_SAVED}
       dateProblem={(date) => tooEarly(date, item.issued.effectiveAt, 'วันที่ให้ยืม')}
       save={(effectiveDate) => returnEquipment(handle, { equipment: item.handle, effectiveDate })}
     />

@@ -41,6 +41,7 @@ export function useMonitoringForms(handle: string) {
     reasons: RefusalReasons,
     said: (...saved: Saved) => Said,
   ) => ({
+    reasons,
     onOpen: () => setOutcome({ kind: 'open', offer }),
     // What was saved is still to be said once the form has closed; a failure went with its form.
     onClose: () => setOutcome((last) => (last?.kind === 'saved' ? last : null)),

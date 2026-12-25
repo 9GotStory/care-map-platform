@@ -36,7 +36,7 @@ const PURIFIER = {
   mark: 'mark-one',
   kind: 'air_purifier',
   label: 'เครื่องฟอกอากาศ',
-  atCurrentDwelling: true,
+  atFormerDwelling: false,
   issued: {
     effectiveAt: '2026-12-11T17:00:00.000Z',
     enteredAt: '2026-12-13T03:00:00.000Z',
@@ -91,7 +91,7 @@ describe('what it says of the equipment', () => {
   });
 
   it('says when it is at a house they have moved from', async () => {
-    serve(() => withEquipment({ out: [{ ...PURIFIER, atCurrentDwelling: false }] }));
+    serve(() => withEquipment({ out: [{ ...PURIFIER, atFormerDwelling: true }] }));
     renderPage();
     expect(textOf(await equipmentPart())).toContain('ให้ยืมไว้ที่บ้านหลังก่อน');
   });
@@ -156,7 +156,7 @@ describe('recording that it was issued', () => {
     const kind = within(form).getByLabelText('อุปกรณ์');
     expect(kind).toHaveFocus();
     expect(kind).toHaveValue('air_purifier');
-    expect(textOf(form)).toContain('ให้บ้านเลขที่ 50/1 บ้านเครื่องหนึ่ง ม.3');
+    expect(textOf(form)).toContain('ให้บ้านเลขที่ 50/1 บ้านเครื่องหนึ่ง ม.3 · บันทึกแล้วแก้ไขไม่ได้');
     await userEvent.click(within(form).getByRole('button', { name: 'บันทึกให้ยืม' }));
 
     const notice = (await screen.findByText('บันทึกให้ยืมเครื่องฟอกอากาศแล้ว')).closest('[role="status"]');
@@ -246,6 +246,7 @@ describe('recording that it came back', () => {
     renderPage();
 
     const form = await openReturn();
+    expect(textOf(form)).toContain('บันทึกแล้วแก้ไขไม่ได้');
     await userEvent.click(within(form).getByRole('button', { name: 'บันทึกรับคืน' }));
 
     const notice = (await screen.findByText('บันทึกรับคืนเครื่องฟอกอากาศแล้ว')).closest('[role="status"]');

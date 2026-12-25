@@ -4,6 +4,7 @@ import { useId, useState } from 'react';
 import { DatedAction } from '@/components/shell/dated-action';
 import { controlClass, textareaClass } from '@/components/shell/form-controls';
 import { Field, invalidControl } from '@/components/shell/form-fields';
+import type { RefusalReasons } from '@/lib/failure-code';
 import { MEDICAL_DEVICE_LABEL } from '@/lib/person-labels';
 import { thaiDateOfInstant } from '@/lib/thai-date';
 import { SHARED_FORM, tooEarly } from './dated-form';
@@ -13,11 +14,11 @@ import {
   type CurrentEnrollment,
   type EligibleReason,
 } from './monitoring-queries';
-import { MONITORING_REFUSAL } from './pm25-labels';
 
 /** What both actions need: whose section it is, and what follows a save or its failure. */
 interface MonitoringActionProps {
   handle: string;
+  reasons: RefusalReasons;
   onOpen: () => void;
   onSaved: () => Promise<void>;
   onFailed: (failure: unknown) => void;
@@ -43,7 +44,6 @@ export function StartMonitoringAction({
   return (
     <DatedAction
       {...SHARED_FORM}
-      reasons={MONITORING_REFUSAL}
       {...after}
       label="เริ่มการติดตามรายบุคคล…"
       dateLabel="เริ่มติดตามตั้งแต่วันที่"
@@ -101,7 +101,6 @@ export function EndMonitoringAction({
   return (
     <DatedAction
       {...SHARED_FORM}
-      reasons={MONITORING_REFUSAL}
       {...after}
       label="ยุติการติดตาม…"
       dateLabel="ติดตามถึงวันที่"

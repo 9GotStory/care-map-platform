@@ -8,7 +8,9 @@ import { registryModule } from './modules/registry/manifest';
 import { seedAccount } from './test/accounts';
 import { overtakenBy } from './test/overtaken';
 import { withStatuses } from './test/modules';
+import { recordMonitoring } from './test/pm25';
 import {
+  insertPersonWithoutResidence,
   mergeAway,
   named,
   recordedIdOf,
@@ -124,7 +126,7 @@ interface Item {
   mark: string;
   kind: string;
   label: string;
-  atCurrentDwelling: boolean;
+  atFormerDwelling: boolean;
   issued: Record<string, unknown>;
 }
 
@@ -269,7 +271,7 @@ describe('issuing equipment to a Dwelling (Spec #3 story 71)', () => {
         mark: expect.any(String) as string,
         kind: 'air_purifier',
         label: 'เครื่องฟอกอากาศ',
-        atCurrentDwelling: true,
+        atFormerDwelling: false,
         issued: {
           effectiveAt: '2026-12-11T17:00:00.000Z',
           enteredAt: '2026-12-16T03:00:00.000Z',
@@ -322,6 +324,54 @@ describe('for whom nothing is issued', () => {
   );
 });
 
+/** The handle this reader's list gives for the Person of this name. */
+async function handleOf(fullName: string, headers: Headers = UNIT_A): Promise<string> {
+  const { people } = await (
+    await careMap().get(`${REGISTRY}/people`, headers)
+  ).json<{ people: { handle: string; fullName: string }[] }>();
+  const found = people.find((person) => person.fullName === fullName);
+  if (!found) throw new Error(`${fullName} is not listed`);
+  return found.handle;
+}
+
+describe('someone enrolled with no Residence', () => {
+  it('is issued nothing, for equipment goes to a Dwelling', async () => {
+    const fullName = 'นางสมมติ ไม่มีบ้านให้ยืม';
+    const personId = crypto.randomUUID();
+    await insertPersonWithoutResidence(env.DB, personId, fullName);
+    await recordResponsibleUnit(env.DB, personId, UNIT_A_ID);
+    await recordMonitoring(env.DB, personId);
+    const handle = await handleOf(fullName);
+    const elsewhere = await purifierFor(await enrolled('นางสมมติ มีบ้านให้ยืม'));
+
+    const response = await careMap().issue(handle, elsewhere);
+
+    expect(response.status).toBe(409);
+    expect(await codeOf(response)).toBe('NO_PRIMARY_RESIDENCE');
+    expect((await careMap().section(handle)).equipment).toMatchObject({
+      issuing: { open: false, because: 'no_primary_residence' },
+      out: [],
+    });
+  });
+});
+
+describe('two people of one Dwelling, both under Individual Monitoring', () => {
+  it('shows an item only for the Person it was issued for (Product Owner, 2026-12-25)', async () => {
+    const lent = await lentTo('นางสมมติ ผู้ยืมในบ้าน');
+    const { person } = await (
+      await careMap().get(`${REGISTRY}/people/${lent}`, UNIT_A)
+    ).json<{ person: { dwelling: { handle: string } } }>();
+    const housemate = await enrolled('นายสมมติ ร่วมบ้าน', {
+      dwelling: { handle: person.dwelling.handle },
+    });
+
+    expect((await careMap().section(lent)).equipment.out).toHaveLength(1);
+    const { equipment } = await careMap().section(housemate);
+    expect(equipment.issuing.open).toBe(true);
+    expect(equipment).toMatchObject({ out: [], returned: [] });
+  });
+});
+
 describe('what is issued, where and when', () => {
   it('takes only a kind of the declared list', async () => {
     const handle = await enrolled('นางสมมติ ชนิดไม่มีในรายการ');
@@ -369,7 +419,7 @@ describe('what is issued, where and when', () => {
     expect((await careMap().issue(handle, await purifierFor(handle))).status).toBe(201);
     await relocate(handle);
     expect((await careMap().section(handle)).equipment.out).toMatchObject([
-      { atCurrentDwelling: false },
+      { atFormerDwelling: true },
     ]);
   });
 });
@@ -452,6 +502,23 @@ describe('recording its return (Spec #3 story 71)', () => {
     ]);
   });
 
+  it('is recorded after they have moved from the Dwelling, or moved out', async () => {
+    const moved = await lentTo('นางสมมติ ย้ายแล้วคืน');
+    await relocate(moved);
+    const gone = await lentTo('นางสมมติ ย้ายออกแล้วคืน');
+    await recordStatus(env.DB, 'นางสมมติ ย้ายออกแล้วคืน', {
+      kind: 'registration',
+      status: 'moved_out',
+    });
+    for (const handle of [moved, gone]) {
+      expect((await careMap().giveBack(handle)).status).toBe(200);
+      expect((await careMap().section(handle)).equipment).toMatchObject({
+        out: [],
+        returned: [{ kind: 'air_purifier' }],
+      });
+    }
+  });
+
   it('never dates it before it was issued, nor after today', async () => {
     const handle = await lentTo('นางสมมติ วันคืน');
     for (const [effectiveDate, code] of [
@@ -499,7 +566,7 @@ describe('after the enrolment it was issued under has ended', () => {
 
     expect((await careMap().section(handle)).equipment).toMatchObject({
       issuing: { open: false, because: 'not_enrolled' },
-      out: [{ kind: 'air_purifier', atCurrentDwelling: true }],
+      out: [{ kind: 'air_purifier', atFormerDwelling: false }],
     });
     const response = await careMap().issue(handle, more);
     expect(response.status).toBe(409);
@@ -526,7 +593,7 @@ describe('a Dwelling merged into another (ADR-0004)', () => {
     await enrolled('นางสมมติ บ้านที่คงไว้');
     await mergeAway(env.DB, 'dwelling', 'นางสมมติ บ้านถูกรวม', 'นางสมมติ บ้านที่คงไว้');
     expect((await careMap().section(handle)).equipment.out).toMatchObject([
-      { atCurrentDwelling: true },
+      { atFormerDwelling: false },
     ]);
   });
 });

@@ -38,6 +38,9 @@ export async function equipmentView(c: Context<AppEnv>, person: PersonMonitoring
       standingDwellingId === dwelling?.dwellingId ? [dwellingId] : [],
     ),
   );
+  // A death ends the Residence too, and is no move.
+  const hasLeft = ({ dwellingId }: IssuedEquipment) =>
+    dwelling ? !livesThere.has(dwellingId) : person.state.vitalStatus !== 'deceased';
   const itemOf = async (item: IssuedEquipment) => ({
     // Names this item when its return is recorded.
     handle: await c.var.handles.issue('issued-equipment', item.equipmentId),
@@ -45,7 +48,7 @@ export async function equipmentView(c: Context<AppEnv>, person: PersonMonitoring
     mark: await c.var.handles.mark('issued-equipment', item.equipmentId),
     kind: item.kind,
     label: kindLabelOf(item.kindsVersion, item.kind),
-    atCurrentDwelling: livesThere.has(item.dwellingId),
+    atFormerDwelling: hasLeft(item),
     issued: recordedStampOf(item.issued, names, units),
   });
   return {

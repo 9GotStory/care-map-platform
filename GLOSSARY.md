@@ -610,7 +610,7 @@ _Avoid_: Campaign, distribution list, beneficiary record
 The PM2.5 **Module**'s history of what was done for a **Person** under **Individual Monitoring**: contacts made, advice given, protective measures provided and the outcome of any referral. It holds no diagnosis and no treatment.
 _Avoid_: Medical record, visit note, case file
 
-**Issued Equipment** (อุปกรณ์ที่ให้หลังคาเรือนยืม):
+**Issued Equipment** (อุปกรณ์ที่ให้บ้านยืม):
 One item, such as an air purifier, that the PM2.5 **Module** records as lent to the **Dwelling** of a **Person** under **Individual Monitoring**, with the day it was issued and later the day it came back. Its kind comes from a declared list. It refers to the **Dwelling** and to the enrollment it was issued under, and is never a fact of the registry's **Dwelling**. A return is recorded even after that enrollment has ended.
 _Avoid_: Medical device (a **Medical Device Dependency** is the Person's own health fact), donation, supplies
 

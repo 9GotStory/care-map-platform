@@ -107,7 +107,7 @@ const ENDED = {
     last ? `ถึงวันที่ ${thaiDateOfInstant(last.ended.effectiveAt)}` : undefined,
 };
 
-/** Enrolment, eligibility and risk, each said on its own: none is ever read from another. */
+/** Enrolment, eligibility, risk and equipment, each said on its own: none is ever read from another. */
 function MonitoringFacts({
   handle,
   monitoring,
