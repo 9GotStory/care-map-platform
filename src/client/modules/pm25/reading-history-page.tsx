@@ -1,6 +1,6 @@
 import { PM25_MODULE, PM25_SECTION_PATH } from '@shared/modules/pm25';
 import { DEFAULT_HISTORY_SPAN, HISTORY_SPANS, type HistorySpan } from '@shared/schemas/air-quality';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { DataQualityTag, NotRecorded } from '@/components/shell/data-quality-tag';
@@ -22,6 +22,7 @@ import {
 } from './pm25-labels';
 import { ReadingChart } from './reading-chart';
 import {
+  readingHistoryKey,
   readingHistoryQueryOptions,
   readingsOf,
   type PeriodHistory,
@@ -56,8 +57,14 @@ export function ReadingHistoryPage() {
   const { subdistrictCode = '' } = useParams();
   const [span, chooseSpan] = useSpanInAddress();
   const query = useQuery(readingHistoryQueryOptions(subdistrictCode, span));
-  const shown = isRefused(query.error, PAGE_REFUSAL) ? undefined : query.data;
-  const name = shown?.subdistrict.name;
+  const readBefore = useQueryClient()
+    .getQueriesData<ReadingHistory>({ queryKey: readingHistoryKey(subdistrictCode) })
+    .find(([, data]) => data)?.[1];
+  // Another span says which subdistrict this is while the one chosen is read.
+  const subdistrict = isRefused(query.error, PAGE_REFUSAL)
+    ? undefined
+    : (query.data ?? readBefore)?.subdistrict;
+  const name = subdistrict?.name;
   useDocumentTitle(name ? `${TITLE} ต.${name}` : TITLE);
   return (
     <section className="space-y-4">
@@ -68,7 +75,7 @@ export function ReadingHistoryPage() {
         <h1 className={`flex items-center gap-2.5 ${pageTitleClass}`}>
           <span aria-hidden="true" className="h-[18px] w-[9px] shrink-0 bg-haze" />
           <span>
-            {TITLE} {shown && <SubdistrictName subdistrict={shown.subdistrict} />}
+            {TITLE} {subdistrict && <SubdistrictName subdistrict={subdistrict} />}
           </span>
         </h1>
       </div>
@@ -153,13 +160,16 @@ function PeriodSection({
         <LatestReading latest={latest} stateKnown={stateKnown} />
       </div>
       {gaps.length === entries.length ? (
-        <p>
-          <NotRecorded>ไม่มีข้อมูลตลอดช่วงที่เลือก</NotRecorded>
-        </p>
+        // Where no value ever came, the line above has said so and no other span shows more.
+        latest.state !== 'unavailable' && (
+          <p>
+            <NotRecorded>ไม่มีข้อมูลตลอดช่วงที่เลือก</NotRecorded>
+          </p>
+        )
       ) : (
         <>
           <ReadingChart history={period} span={span} from={from} to={to} ticks={ticks} />
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm">
             {gaps.length === 0 ? (
               <p className="text-mute">ไม่มีช่วงที่ขาดข้อมูล</p>
             ) : (
@@ -201,10 +211,14 @@ function LatestReading({
       {UNIT} ·{' '}
       {latest.state === 'stale' ? (
         <>
-          <DataQualityTag>{STATE_LABEL.stale}</DataQualityTag> ข้อมูลเมื่อ {time}
+          <DataQualityTag>{STATE_LABEL.stale}</DataQualityTag>{' '}
+          <span className="whitespace-nowrap">ข้อมูลเมื่อ {time}</span>
         </>
       ) : (
-        `${stateKnown ? `${STATE_LABEL.current} · ` : 'ข้อมูลเมื่อ '}${time}`
+        <span className="whitespace-nowrap">
+          {stateKnown ? `${STATE_LABEL.current} · ` : 'ข้อมูลเมื่อ '}
+          {time}
+        </span>
       )}
     </p>
   );

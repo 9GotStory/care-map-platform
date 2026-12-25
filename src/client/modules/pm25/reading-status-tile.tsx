@@ -94,7 +94,7 @@ function State({ reading }: { reading: WatchedReading }) {
   return (
     <span className="max-sm:text-right">
       <DataQualityTag>{STATE_LABEL.stale}</DataQualityTag>{' '}
-      <span className="block text-label text-mute">
+      <span className="mt-0.5 block text-label text-mute">
         ข้อมูลเมื่อ {thaiDateTimeOfInstant(reading.dataTime)}
       </span>
     </span>

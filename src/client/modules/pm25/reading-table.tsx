@@ -26,7 +26,8 @@ export function ReadingTable({
         onClick={() => setShown(!shown)}
         className={smallLinkClass}
       >
-        {shown ? 'ซ่อนตาราง' : 'ดูเป็นตาราง'}
+        {shown ? 'ซ่อนตาราง' : 'ดูเป็นตาราง'}{' '}
+        <span className="sr-only">{PERIOD_LABEL[averagingPeriod]}</span>
       </button>
       <div
         id={id}
@@ -71,7 +72,10 @@ function EntryRow({ entry }: { entry: HistoryEntry }) {
         {entry.kind === 'gap' ? (
           <DataQualityTag>ไม่มีข้อมูล {gapLength([entry])}</DataQualityTag>
         ) : (
-          <b className="font-bold">{figureOf(entry.value)}</b>
+          // Wide enough for three digits, so decimal points line up down the column.
+          <b className="inline-block min-w-[4.5ch] text-right font-bold tabular-nums">
+            {figureOf(entry.value)}
+          </b>
         )}
       </td>
     </tr>

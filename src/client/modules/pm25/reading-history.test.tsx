@@ -63,7 +63,7 @@ const HISTORY = {
 };
 
 /** Fakes the API; the history answers with each response in turn, then the last again. */
-function serve(...answers: (() => Response)[]) {
+function serve(...answers: (() => Response | Promise<Response>)[]) {
   const asked: string[] = [];
   let reads = 0;
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
@@ -136,13 +136,15 @@ describe('The reading history of a subdistrict', () => {
     expect(within(oneHour).getByText('ไม่มีข้อมูล 1 ช่วง รวม 3 ชั่วโมง')).toBeVisible();
   });
 
-  it('draws nothing for an averaging period with no value in the whole span, and says so', async () => {
+  it('draws nothing for an averaging period that never had a value, and says so once', async () => {
     serve(() => Response.json(HISTORY));
     renderHistory();
 
     const day = await period('เฉลี่ย 24 ชั่วโมง');
     expect(within(day).queryByRole('img')).not.toBeInTheDocument();
-    expect(within(day).getByText('ไม่มีข้อมูลตลอดช่วงที่เลือก')).toBeVisible();
+    expect(within(day).getByText('ไม่มีข้อมูล')).toBeVisible();
+    // Another span would show no more, so nothing is said of this one.
+    expect(day).not.toHaveTextContent('ช่วงที่เลือก');
     expect(day).not.toHaveTextContent(/0\.0/);
   });
 
@@ -160,7 +162,7 @@ describe('The reading history of a subdistrict', () => {
     const oneHour = await period('เฉลี่ย 1 ชั่วโมง');
     expect(within(oneHour).queryByRole('table')).not.toBeInTheDocument();
 
-    await userEvent.click(within(oneHour).getByRole('button', { name: 'ดูเป็นตาราง' }));
+    await userEvent.click(within(oneHour).getByRole('button', { name: 'ดูเป็นตาราง เฉลี่ย 1 ชั่วโมง' }));
 
     const rows = within(within(oneHour).getByRole('table')).getAllByRole('row').slice(1);
     expect(rows).toHaveLength(6);
@@ -169,6 +171,22 @@ describe('The reading history of a subdistrict', () => {
       /15\s*ธ\.ค\.\s*2569 09:00\s*น\. – 12:00\s*น\.\s*ไม่มีข้อมูล 3 ชั่วโมง/,
     );
     expect(rows[5]).toHaveTextContent(/07:00\s*น\.\s*0\.0/);
+  });
+
+  it('keeps the readout of a finger once it is lifted, and not that of a mouse gone by', async () => {
+    serve(() => Response.json(HISTORY));
+    renderHistory();
+    const oneHour = await period('เฉลี่ย 1 ชั่วโมง');
+    const chart = within(oneHour).getByRole('img');
+    vi.spyOn(chart, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 750, 160));
+
+    fireEvent.pointerDown(chart, { clientX: 520, pointerType: 'touch' });
+    fireEvent.pointerLeave(chart, { pointerType: 'touch' });
+    expect(within(oneHour).getByTestId('readout')).toHaveTextContent('31.6');
+
+    fireEvent.pointerMove(chart, { clientX: 520, pointerType: 'mouse' });
+    fireEvent.pointerLeave(chart, { pointerType: 'mouse' });
+    expect(within(oneHour).queryByTestId('readout')).not.toBeInTheDocument();
   });
 
   it('reads out the value or the gap under the pointer', async () => {
@@ -216,6 +234,7 @@ describe('A latest reading from before the span', () => {
 
     expect(oneHour).toHaveTextContent('22.5');
     expect(within(oneHour).getByText('ข้อมูลไม่เป็นปัจจุบัน')).toBeVisible();
+    expect(within(oneHour).getByText('ไม่มีข้อมูลตลอดช่วงที่เลือก')).toBeVisible();
     expect(oneHour).toHaveTextContent(/ข้อมูลเมื่อ 13\s*ธ\.ค\.\s*2569 14:00/);
     expect(screen.getByText(/^แหล่ง:/)).toHaveTextContent(
       'แหล่ง: ข้อมูลจำลอง (ไม่ใช่ข้อมูลจริง) · ประมาณจากข้อมูลดาวเทียม',
@@ -224,6 +243,26 @@ describe('A latest reading from before the span', () => {
 });
 
 describe('How far back the reading history goes', () => {
+  it('still names the subdistrict while another span is read, with no chart of the old one', async () => {
+    let answer: (response: Response) => void = () => undefined;
+    const waiting = new Promise<Response>((resolve) => {
+      answer = resolve;
+    });
+    serve(
+      () => Response.json(HISTORY),
+      () => waiting,
+    );
+    renderHistory();
+    await period('เฉลี่ย 1 ชั่วโมง');
+
+    await userEvent.click(screen.getByRole('button', { name: '30 วัน' }));
+
+    expect(screen.getByRole('heading', { name: 'ค่าฝุ่นย้อนหลัง ต.สมมติหนึ่ง', level: 1 })).toBeVisible();
+    expect(screen.queryByRole('region', { name: 'เฉลี่ย 1 ชั่วโมง' })).not.toBeInTheDocument();
+    answer(Response.json({ ...HISTORY, span: '30d' }));
+    expect(await period('เฉลี่ย 1 ชั่วโมง')).toBeVisible();
+  });
+
   it('is seven days at first, and what is chosen after that, kept in the address', async () => {
     const asked = serve(() => Response.json(HISTORY));
     renderHistory();

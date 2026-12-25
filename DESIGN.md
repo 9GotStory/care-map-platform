@@ -474,7 +474,7 @@ What was done for the public in a PM2.5 Episode (Product Owner, 2026-12-21; 9Got
 One subdistrict's PM2.5 readings over time, on a page of its own opened by ดูย้อนหลัง in the watch view (Product Owner, 2026-12-25; 9GotStory/care-map#42). A segmented switch chooses 24 ชั่วโมง, 7 วัน (first) or 30 วัน, in Haze Ochre; the address keeps the choice. Under it stand the line saying that no health criteria are approved, then the source and nature.
 - **One card for each averaging period,** never two on one chart, and all on the same scale: the period, the latest value with its freshness and time, the chart, then how many gaps there are and how long in all.
 - **The line** is ink, 2px, over Ruled Line gridlines and a scale that starts at nought. The latest reading has a dot. A reading alone between two gaps has a smaller one, since no line shows it.
-- **A gap** breaks the line, and is a Third Language band with dotted edges, saying ไม่มีข้อมูล where it has the room. It says that data is missing and never why. A period with no reading at all says so in words, with no empty chart.
+- **A gap** breaks the line, and is a Third Language band with dotted edges, saying ไม่มีข้อมูล where it has the room; one too narrow for two edges has one. It says that data is missing and never why. A period with no reading in the span says so in words, with no empty chart.
 - **The pointer** reads out the nearest reading, or the gap, with its time. ดูเป็นตาราง folds out the same readings and gaps, the latest first, for the keyboard, a screen reader or an exact figure.
 
 **The Line Does Not Judge Rule.** While no Level Bands are approved, no colour, band, threshold line or word on the chart says that the air is good or bad.

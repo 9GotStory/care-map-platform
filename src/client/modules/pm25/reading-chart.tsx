@@ -17,6 +17,8 @@ const DRAWN = 1000;
 const dotClass =
   'absolute size-2 -translate-1/2 rounded-full bg-ink outline-2 outline-card outline-solid';
 
+const gapEdgeClass = 'absolute inset-y-0 border-l-[1.5px] border-dotted border-dq';
+
 /** The readings between one gap and the next. */
 function stretchesOf(entries: readonly HistoryEntry[]): HistoryReading[][] {
   const stretches: HistoryReading[][] = [[]];
@@ -103,7 +105,8 @@ export function ReadingChart({
         aria-label={`กราฟ${PERIOD_LABEL[averagingPeriod].replace('เฉลี่ย', 'ค่าเฉลี่ย')} ตั้งแต่ ${thaiDateTimeOfInstant(from)} ถึง ${thaiDateTimeOfInstant(to)} ต่ำสุด ${figureOf(Math.min(...values))} สูงสุด ${figureOf(Math.max(...values))} ${UNIT}`}
         onPointerMove={point}
         onPointerDown={point}
-        onPointerLeave={() => setPointed(null)}
+        // A finger hides what it points at, so what it read stays once it is lifted.
+        onPointerLeave={(event) => event.pointerType !== 'touch' && setPointed(null)}
         className="relative h-40 touch-pan-y"
       >
         {ticks.map((tick) => (
@@ -130,12 +133,15 @@ export function ReadingChart({
         {gaps.map((gap) => (
           <div
             key={gap.from}
-            className="@container absolute inset-y-0 border-x-[1.5px] border-dotted border-dq bg-dq-tint pt-1 text-center font-semibold text-dq"
+            className="@container absolute inset-y-0 bg-dq-tint pt-1 text-center font-semibold text-dq"
             style={{
               left: `${across(Date.parse(gap.from))}%`,
               width: `${across(Date.parse(gap.to)) - across(Date.parse(gap.from))}%`,
             }}
           >
+            <span className={`left-0 ${gapEdgeClass}`} />
+            {/* A band too narrow for two edges to be told apart has one. */}
+            <span className={`right-0 hidden @min-[6px]:block ${gapEdgeClass}`} />
             {/* Said in the band where it has the room; the count beneath says it always. */}
             <span className="hidden whitespace-nowrap @min-[3.75rem]:inline">ไม่มีข้อมูล</span>
           </div>
@@ -211,7 +217,8 @@ function Readout({
         ) : (
           <>
             <b className="block text-sm font-bold text-dq">ไม่มีข้อมูล</b>
-            {gapTimes(entry)}
+            {/* On two lines, to cover less of the line beside the gap. */}
+            <span className="block w-max max-w-40 whitespace-normal">{gapTimes(entry)}</span>
           </>
         )}
       </span>

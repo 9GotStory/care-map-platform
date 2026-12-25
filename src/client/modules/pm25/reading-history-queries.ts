@@ -18,10 +18,14 @@ export type HistoryGap = Extract<HistoryEntry, { kind: 'gap' }>;
 export const readingsOf = ({ entries }: PeriodHistory): HistoryReading[] =>
   entries.filter((entry) => entry.kind === 'reading');
 
+/** Every span of one subdistrict's history. */
+export const readingHistoryKey = (subdistrictCode: string) =>
+  [PM25_MODULE.moduleId, 'watch', subdistrictCode, 'history'] as const;
+
 /** Read again as the watch view is, and for the same reason: only the server says what is Stale. */
 export const readingHistoryQueryOptions = (subdistrictCode: string, span: HistorySpan) =>
   queryOptions({
-    queryKey: [PM25_MODULE.moduleId, 'watch', subdistrictCode, 'history', span] as const,
+    queryKey: [...readingHistoryKey(subdistrictCode), span] as const,
     ...KEPT_UP_TO_DATE,
     queryFn: async () =>
       okBody(await history.$get({ param: { subdistrictCode }, query: { span } }), pm25Error),
