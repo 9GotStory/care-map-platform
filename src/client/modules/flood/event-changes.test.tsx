@@ -243,7 +243,8 @@ describe("adjusting an event's area", () => {
     expect(panel).toHaveTextContent(`${EVENT_PAGE.name} · ตอนนี้: ต.สมมติหนึ่ง ทั้งตำบล`);
     const counts = await within(panel).findByRole('region', { name: 'ถ้าปรับพื้นที่นี้' });
     expect(within(panel).getByRole('heading', { name: 'ถ้าปรับพื้นที่นี้' })).toHaveFocus();
-    expect(counts).toHaveTextContent('เพิ่ม ต.สมมติสอง ทั้งตำบล · นำออก ต.สมมติหนึ่ง ม.2 บ้านสมมติใต้');
+    expect(within(counts).getByText('เพิ่ม ต.สมมติสอง ทั้งตำบล')).toBeVisible();
+    expect(within(counts).getByText('นำออก ต.สมมติหนึ่ง ม.2 บ้านสมมติใต้')).toBeVisible();
     expect(counts).toHaveTextContent('เข้ารายชื่อ 3 คน');
     expect(counts).toHaveTextContent('ออกจากรายชื่อ 1,204 คน');
     expect(counts).toHaveTextContent('ในคนที่ออก มี 2 คนกำลังรออพยพ');

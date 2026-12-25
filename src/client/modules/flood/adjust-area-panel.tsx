@@ -15,7 +15,7 @@ import { thaiDateTimeOfInstant } from '@/lib/thai-date';
 import { AreaPicker } from './area-picker';
 import {
   lastChangeText,
-  movedText,
+  movedLines,
   UNANSWERED,
   useReadEventAgain,
   type ChangeOutcome,
@@ -160,7 +160,7 @@ export function AdjustAreaPanel({
       {counted && (
         <Movement
           id={`${id}-moved`}
-          moved={movedText(coordination, chosen)}
+          moved={movedLines(coordination, chosen)}
           movement={preview.data}
         />
       )}
@@ -209,7 +209,7 @@ function Movement({
   movement: { joining, leaving, leavingAwaiting },
 }: {
   id: string;
-  moved: string;
+  moved: readonly string[];
   movement: AreaMovement;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -233,7 +233,11 @@ function Movement({
         ถ้าปรับพื้นที่นี้
       </h3>
       <div id={id} className="space-y-2 text-pretty break-words tabular-nums">
-        <p className="text-sm">{moved}</p>
+        <div className="text-sm">
+          {moved.map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+        </div>
         <p>
           <b className="font-semibold">เข้ารายชื่อ {people(joining)}</b>
           {joining === 0 && (

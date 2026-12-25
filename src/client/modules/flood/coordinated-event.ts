@@ -46,7 +46,7 @@ export function lastChangeText({ history }: FloodEventPage, kind: 'area' | 'corr
     : '';
 }
 
-/** These villages in words, a whole subdistrict as one: "ต.… ทั้งตำบล, ต.… ม.2 …". */
+/** These villages in words as the server says an area, a whole subdistrict as one: "ต.… ทั้งตำบล · ต.… ม.2 …". */
 const placesText = (subdistricts: readonly AreaSubdistrict[], codes: ReadonlySet<string>) =>
   subdistricts
     .flatMap(({ name, villages }) => {
@@ -56,17 +56,17 @@ const placesText = (subdistricts: readonly AreaSubdistrict[], codes: ReadonlySet
         ? [`ต.${name} ทั้งตำบล`]
         : [`ต.${name} ${named.map(villageName).join(', ')}`];
     })
-    .join(', ');
+    .join(' · ');
 
-/** What moves between two areas, in words: "เพิ่ม … · นำออก …"; empty when nothing does. */
-export function movedText(
+/** What moves between two areas, a line each for what is added and what is taken out. */
+export function movedLines(
   { subdistricts, villageCodes }: CoordinatedEvent['coordination'],
   chosen: ReadonlySet<string>,
-): string {
+): string[] {
   const added = new Set([...chosen].filter((code) => !villageCodes.includes(code)));
   const removed = new Set(villageCodes.filter((code) => !chosen.has(code)));
   return [
     ...(added.size > 0 ? [`เพิ่ม ${placesText(subdistricts, added)}`] : []),
     ...(removed.size > 0 ? [`นำออก ${placesText(subdistricts, removed)}`] : []),
-  ].join(' · ');
+  ];
 }
