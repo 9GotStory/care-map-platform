@@ -62,7 +62,7 @@ import { stampOf } from './stamp';
 import { statusChangesOffered } from './status-changes-offered';
 import { supportingUnits, type SupportingUnitRow } from './supporting-unit-repository';
 import { temporaryReasonsOf } from './temporary-reason-repository';
-import { mayRequestTransfer, mayTransfer } from './transfer';
+import { mayRequestTransfer, mayTransfer, mayWithdrawTransfer } from './transfer';
 import { vitalStatusVersions, type VitalStatusVersion } from './vital-status-repository';
 import { pendingTransferRequest, type TransferRequestRow } from './transfer-repository';
 
@@ -120,7 +120,7 @@ function openItemsOf(
   row: PersonRow,
   reviews: readonly (OpenItemRow & { handle: string | null })[],
   duplicate: PossibleDuplicateView | null,
-  transfer: (TransferRequestRow & { handle: string | null }) | null,
+  transfer: (TransferRequestRow & { handle: string | null; withdrawal: string | null }) | null,
   names: Map<string, string>,
 ) {
   const opened = (recorded: RecordedRow) => stampOf(recorded, names);
@@ -171,6 +171,8 @@ function openItemsOf(
             opened: opened(transfer),
             // The request's own handle, for a reader who works the queue; null for anyone else (#59).
             handle: transfer.handle,
+            // The same request's, for the unit that asked, to withdraw it; null for anyone else.
+            withdrawal: transfer.withdrawal,
           },
         ]),
   ].sort((a, b) => a.opened.at.localeCompare(b.opened.at));
@@ -442,9 +444,15 @@ export async function personPageOf(c: Context<AppEnv>, row: PersonRow) {
     };
   }
   const pending = await pendingTransferRequest(c.env.DB, row.personId);
+  const handleIf = async (may: boolean, requestId: string) =>
+    may ? c.var.handles.issue('transfer-request', requestId) : null;
   const transfer = pending && {
     ...pending,
-    handle: worksTheQueue ? await c.var.handles.issue('transfer-request', pending.requestId) : null,
+    handle: await handleIf(worksTheQueue, pending.requestId),
+    withdrawal: await handleIf(
+      mayWithdrawTransfer(c.var.account, pending.requestingUnitId),
+      pending.requestId,
+    ),
   };
   const vitalStatuses = await vitalStatusVersions(c.env.DB, row.personId);
   const vitalStatus = vitalStatuses.at(-1);

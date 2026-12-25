@@ -2,6 +2,7 @@ import type {
   ItemOutcome,
   ItemState,
   PairOutcome,
+  TransferCancellation,
   TransferOutcome,
 } from '@shared/schemas/work-queues';
 
@@ -52,6 +53,12 @@ export const settledText = (outcome: AnyOutcome) =>
   NOT_DECIDED.includes(outcome)
     ? ({ state: ENDED, since: 'สิ้นสุดเมื่อ' } as const)
     : ({ state: ITEM_STATE_WORD.resolved, since: 'ตัดสินเมื่อ' } as const);
+
+/** What cancelled a request that nobody decided (story 117). */
+export const CANCELLED_BECAUSE: Record<TransferCancellation, string> = {
+  deceased: 'คนนี้เสียชีวิต',
+  registered_in_error: 'รายชื่อนี้ขึ้นทะเบียนผิดพลาด',
+};
 
 /** Where a row's Person or house is, as far as it is recorded. */
 export const placeText = ({

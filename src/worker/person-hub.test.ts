@@ -336,6 +336,8 @@ describe('a Transfer is requested from the person page (#1 story 96; #4 story 10
         opened: { at: new Date(NOW).toISOString(), by: BY_UNIT_A },
         // Only whoever decides it opens the request itself (#59).
         handle: null,
+        // The unit that asked may withdraw it.
+        withdrawal: expect.any(String),
       },
     ]);
     expect(page.responsibleUnit).toMatchObject({ kind: 'unit', serviceUnitId: UNIT_A_ID });

@@ -1,5 +1,6 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { subheadingClass } from '@/components/shell/page-style';
+import { SavedNotice } from '@/components/shell/saved-notice';
 import { thaiDate, thaiDateOfInstant } from '@/lib/thai-date';
 import { PendingTransfer } from './open-items';
 import { History, HistoryEntry } from '@/components/shell/history';
@@ -9,6 +10,7 @@ import { Section } from './person-section';
 import { useRecordClosed } from './record-state';
 import { stampText } from './stamp-text';
 import { TransferAction } from './transfer-action';
+import { WithdrawTransfer } from './transfer-withdrawal';
 import { CurrentUnitText, ResponsibleUnitText } from './responsible-unit-text';
 
 type CareEntry = PersonView['careHistory'][number];
@@ -51,12 +53,33 @@ export function ResponsibleUnitsSection({
   const closed = useRecordClosed();
   const before = person.careHistory.slice(1);
   const supporting = person.supportingUnits;
-  const pending = person.openItems.find((item) => item.kind === 'transfer_request');
+  const waiting = person.openItems.find((item) => item.kind === 'transfer_request');
+  // Which request was withdrawn here, by when it was made: said even if the page could not be
+  // read again since, and no longer once another one waits.
+  const [withdrawn, setWithdrawn] = useState<string | null>(null);
+  const [withdrawals, setWithdrawals] = useState(0);
+  const pending = waiting?.opened.at === withdrawn ? undefined : waiting;
+  if (pending && withdrawn !== null) setWithdrawn(null);
   return (
     <Section name="responsible_units" title="หน่วยรับผิดชอบ" state={person.sections.responsible_units}>
       {closed && <PrimaryUnitLines person={person} />}
       {pending && <PendingTransfer to={pending.receivingUnit.name} />}
-      <TransferAction handle={handle} person={person} />
+      {withdrawn !== null && (
+        <SavedNotice>
+          <strong>ถอนคำขอโอนแล้ว</strong>
+        </SavedNotice>
+      )}
+      {/* Begun again once a request is withdrawn: that it was sent is no longer news. */}
+      <TransferAction key={withdrawals} handle={handle} person={person} />
+      {pending?.withdrawal && (
+        <WithdrawTransfer
+          request={pending.withdrawal}
+          onWithdrawn={() => {
+            setWithdrawn(pending.opened.at);
+            setWithdrawals((before) => before + 1);
+          }}
+        />
+      )}
       <div className="space-y-1 pt-3">
         <h3 id={supportingId} className={subheadingClass}>
           หน่วยบริการร่วมดูแล

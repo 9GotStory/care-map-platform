@@ -11,6 +11,7 @@ import {
   REGISTRY_MODULE,
   REGISTRY_PEOPLE_PATH,
   REGISTRY_REGISTRATION_OPTIONS_PATH,
+  REGISTRY_TRANSFER_REQUESTS_PATH,
   REGISTRY_WORK_QUEUES_PATH,
 } from '@shared/modules/registry';
 import { FLOOD_EVENTS_PATH, FLOOD_MODULE } from '@shared/modules/flood';
@@ -48,6 +49,7 @@ import type {
   RecordRoutes,
   ReferralOutcomeRoutes,
   RegistrationOptionsRoutes,
+  UnitTransferRoutes,
   WatchRoutes,
   WorkQueueRoutes,
   ReadingHistoryRoutes,
@@ -91,6 +93,12 @@ export const boundariesClient = hc<BoundaryRoutes>(
 /** The District Health Office's work queues (Spec #4), reached only by session-bound handles. */
 export const workQueuesClient = hc<WorkQueueRoutes>(
   `/api/modules/${REGISTRY_MODULE.moduleId}${REGISTRY_WORK_QUEUES_PATH}`,
+  { headers: REQUEST_HEADERS },
+);
+
+/** The Transfer requests a unit made (#59), reached only by session-bound handles. */
+export const unitTransfersClient = hc<UnitTransferRoutes>(
+  `/api/modules/${REGISTRY_MODULE.moduleId}${REGISTRY_TRANSFER_REQUESTS_PATH}`,
   { headers: REQUEST_HEADERS },
 );
 

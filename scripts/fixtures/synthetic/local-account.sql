@@ -16,6 +16,14 @@ INSERT OR IGNORE INTO platform_external_identity (issuer, subject, user_id)
 VALUES ('test', 'local-unit-staff', '0b9f6a2e-0000-4000-8000-00000000d002');
 INSERT OR IGNORE INTO platform_role_assignment (user_id, role, service_unit_id)
 VALUES ('0b9f6a2e-0000-4000-8000-00000000d002', 'service_unit_staff', 'SU-SYN-01');
+-- Staff of a second unit, which a Transfer can give a Person to (#59): set TEST_IDENTITY to
+-- test|local-second-unit-staff to act as them.
+INSERT OR IGNORE INTO platform_user_account (user_id, display_name, status)
+VALUES ('0b9f6a2e-0000-4000-8000-00000000d005', 'สมปอง ทดสอบ', 'approved');
+INSERT OR IGNORE INTO platform_external_identity (issuer, subject, user_id)
+VALUES ('test', 'local-second-unit-staff', '0b9f6a2e-0000-4000-8000-00000000d005');
+INSERT OR IGNORE INTO platform_role_assignment (user_id, role, service_unit_id)
+VALUES ('0b9f6a2e-0000-4000-8000-00000000d005', 'service_unit_staff', 'SU-SYN-02');
 -- A synthetic District Health Office Staff account, to register a Person for any unit
 -- or as Unassigned (#12): set TEST_IDENTITY to test|local-district-staff to act as them.
 INSERT OR IGNORE INTO platform_user_account (user_id, display_name, status)

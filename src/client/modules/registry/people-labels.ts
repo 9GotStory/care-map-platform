@@ -12,6 +12,8 @@ import type {
 import type { RefusalReasons, Refusals } from '@/lib/failure-code';
 import { NOT_ACTIVE } from '@/lib/person-labels';
 
+import { UNIT_TRANSFERS_TITLE } from './review-address';
+
 /** Thai labels for the registry's declared lists (#12), confirmed by the Product Owner (#104). */
 export const SEX_LABEL: Record<Sex, string> = {
   male: 'ชาย',
@@ -226,6 +228,15 @@ export const TRANSFER_DECISION_REFUSAL: RefusalReasons = {
   // Only since a merge: each of the two records had one.
   TRANSFER_PENDING: 'มีคำขอโอนอื่นของคนนี้รอตัดสินอยู่ด้วย ตัดสินคำขอนั้นก่อน',
   FORBIDDEN: 'บัญชีนี้ตัดสินคำขอโอนไม่ได้',
+};
+
+/** Why a unit's Transfer request was not withdrawn, by the server's refusal code (#59). */
+export const TRANSFER_WITHDRAWAL_REFUSAL: RefusalReasons = {
+  ITEM_ALREADY_DECIDED: `คำขอนี้สิ้นสุดไปก่อนแล้ว ดูผลที่ “${UNIT_TRANSFERS_TITLE}”`,
+  ITEM_NOT_FOUND: 'ไม่พบคำขอนี้แล้ว โหลดหน้านี้ใหม่อีกครั้ง',
+  DISPOSITION_STARTED: 'ข้อมูลของคนนี้เข้าสู่ขั้นตอนการกำจัดข้อมูลแล้ว จึงถอนคำขอไม่ได้',
+  REASON_REQUIRED: 'ต้องระบุเหตุผลที่ถอน',
+  FORBIDDEN: 'บัญชีนี้ถอนคำขอนี้ไม่ได้',
 };
 
 /** Where a recorded address or location came from (#17). */

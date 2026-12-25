@@ -58,9 +58,14 @@ export const CONTACT_NUMBER_ACTIONS = {
 
 /**
  * Requesting a Transfer (#20): Service Unit Staff, for a Person their unit is
- * responsible for.
+ * responsible for. Withdrawing one (Spec #4 story 110; #59): the unit that asked, for as long
+ * as it waits, whoever is responsible by then. Listing them (story 115): each unit its own.
  */
-export const TRANSFER_ACTIONS = { request: 'transfer.request' } as const;
+export const TRANSFER_ACTIONS = {
+  request: 'transfer.request',
+  withdraw: 'transfer.withdraw',
+  listOwn: 'transfer.list-own',
+} as const;
 
 /**
  * Deciding a Transfer request, and transferring directly without one (Spec #4 stories 112–114;

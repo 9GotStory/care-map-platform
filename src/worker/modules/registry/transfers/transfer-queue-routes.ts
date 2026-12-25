@@ -8,7 +8,7 @@ import { registryAction } from '../people/person-operation';
 import { QUEUE_ACTIONS, REGISTRY_PERMISSIONS, TRANSFER_DECISION_ACTIONS } from '../permissions';
 import { standingOf } from '../work-items/queue-list';
 import { placeOf, QUEUE_PAGE_SIZE, whereFrom } from '../work-queues/queue-row';
-import { DECISION_ACTION, decideTransfer, transferBehind } from './transfer-decision';
+import { decideTransfer, SETTLEMENT_ACTION, transferBehind } from './transfer-decision';
 import { listTransfers, placeOfTransfer, type ListedTransferRow } from './transfer-queue';
 import { transferView } from './transfer-view';
 
@@ -89,10 +89,10 @@ export const transferQueueRoutes = new Hono<AppEnv>()
     requirePermission(
       REGISTRY_PERMISSIONS,
       TRANSFER_DECISION_ACTIONS.approve,
-      DECISION_ACTION.approved,
+      SETTLEMENT_ACTION.approved,
       FIELDS,
     ),
-    checkedBody(transferDecisionSchema, DECISION_ACTION.approved),
+    checkedBody(transferDecisionSchema, SETTLEMENT_ACTION.approved),
     zValidator('json', transferDecisionSchema),
     (c) => decideTransfer(c, 'approved', c.req.param('handle'), c.req.valid('json').reason),
   )
@@ -101,10 +101,10 @@ export const transferQueueRoutes = new Hono<AppEnv>()
     requirePermission(
       REGISTRY_PERMISSIONS,
       TRANSFER_DECISION_ACTIONS.reject,
-      DECISION_ACTION.rejected,
+      SETTLEMENT_ACTION.rejected,
       FIELDS,
     ),
-    checkedBody(transferDecisionSchema, DECISION_ACTION.rejected),
+    checkedBody(transferDecisionSchema, SETTLEMENT_ACTION.rejected),
     zValidator('json', transferDecisionSchema),
     (c) => decideTransfer(c, 'rejected', c.req.param('handle'), c.req.valid('json').reason),
   );
