@@ -20,19 +20,23 @@ export interface DatedActionProps<T> {
   reasons: RefusalReasons;
   /** What to do when a save got no answer, where that is not to look in a list. */
   whenUnsure?: string;
+  /** What to do after this refusal, where that is not to correct the form and save again. */
+  whenNotSaved?: (failure: unknown) => string | undefined;
   /** What else the form asks before the day, shown with its problems once a save is tried. */
   fields?: (tried: boolean) => ReactNode;
   /** What those fields read as, or null while they still have a problem: nothing is sent. */
   value?: T | null;
   save: (effectiveDate: string, value: T) => Promise<unknown>;
-  /** Reads again what the save changed, before the form closes. */
-  onSaved: () => Promise<void>;
+  /** Reads again what the save changed, before the form closes; told what was saved. */
+  onSaved: (effectiveDate: string, value: T) => Promise<void>;
   onFailed?: (failure: unknown) => void;
   /** `always` lets a save made offline fail and say so, rather than be sent later, unseen. */
   networkMode?: NetworkMode;
   /** What else is wrong with a day that is not after today, if anything. */
   dateProblem?: (date: string) => string | undefined;
   onOpen?: () => void;
+  /** The save is said outside the form, by what takes the keyboard: closing leaves it there. */
+  saidElsewhere?: boolean;
   /** The form closed, saved or not: whatever its fields held is cleared. */
   onClose?: () => void;
 }
@@ -51,6 +55,7 @@ export function DatedAction<T = undefined>({
   about,
   onOpen,
   onClose,
+  saidElsewhere = false,
   ...form
 }: DatedActionProps<T>) {
   const [open, setOpen] = useState(false);
@@ -83,9 +88,9 @@ export function DatedAction<T = undefined>({
     <DatedForm
       {...form}
       title={named}
-      onDone={() => {
+      onDone={(saved) => {
         setOpen(false);
-        setClosed(true);
+        setClosed(!(saved && saidElsewhere));
         onClose?.();
       }}
     />
@@ -99,6 +104,7 @@ function DatedForm<T>({
   explanation,
   reasons,
   whenUnsure,
+  whenNotSaved,
   fields,
   value,
   save,
@@ -107,10 +113,10 @@ function DatedForm<T>({
   networkMode,
   title,
   onDone,
-}: Omit<DatedActionProps<T>, 'label' | 'about' | 'onOpen' | 'onClose'> & {
+}: Omit<DatedActionProps<T>, 'label' | 'about' | 'onOpen' | 'onClose' | 'saidElsewhere'> & {
   /** What the form does and to whom, as its accessible name. */
   title: string;
-  onDone: () => void;
+  onDone: (saved: boolean) => void;
 }) {
   const id = useId();
   const form = useRef<HTMLFormElement>(null);
@@ -123,9 +129,9 @@ function DatedForm<T>({
     networkMode,
     mutationFn: ({ effectiveDate, checked }: { effectiveDate: string; checked: T }) =>
       save(effectiveDate, checked),
-    onSuccess: async () => {
-      await onSaved();
-      onDone();
+    onSuccess: async (_answer, { effectiveDate, checked }) => {
+      await onSaved(effectiveDate, checked);
+      onDone(true);
     },
     onError: onFailed,
   });
@@ -176,7 +182,12 @@ function DatedForm<T>({
       />
       {explanation && <p className="text-sm text-pretty text-mute">{explanation}</p>}
       {mutation.isError && (
-        <SaveFailure failure={mutation.error} reasons={reasons} whenUnsure={whenUnsure} />
+        <SaveFailure
+          failure={mutation.error}
+          reasons={reasons}
+          whenNotSaved={whenNotSaved?.(mutation.error)}
+          whenUnsure={whenUnsure}
+        />
       )}
       <div className="flex flex-wrap items-center gap-4 max-sm:flex-col max-sm:items-stretch">
         <SaveButton
@@ -184,7 +195,11 @@ function DatedForm<T>({
           saving={mutation.isPending}
           className={`${secondaryButtonClass} max-sm:w-full`}
         />
-        <button type="button" onClick={onDone} className={`${smallLinkClass} justify-center`}>
+        <button
+          type="button"
+          onClick={() => onDone(false)}
+          className={`${smallLinkClass} justify-center`}
+        >
           ยกเลิก
         </button>
       </div>

@@ -41,6 +41,8 @@ export async function equipmentView(c: Context<AppEnv>, person: PersonMonitoring
   const itemOf = async (item: IssuedEquipment) => ({
     // Names this item when its return is recorded.
     handle: await c.var.handles.issue('issued-equipment', item.equipmentId),
+    // The same at every read, so that a form open on this item stays with it.
+    mark: await c.var.handles.mark('issued-equipment', item.equipmentId),
     kind: item.kind,
     label: kindLabelOf(item.kindsVersion, item.kind),
     atCurrentDwelling: livesThere.has(item.dwellingId),

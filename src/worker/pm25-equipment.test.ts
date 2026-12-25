@@ -121,6 +121,7 @@ function careMap({ now = NOW, pm25 = 'activated', extra, bindings = env }: Scene
 
 interface Item {
   handle: string;
+  mark: string;
   kind: string;
   label: string;
   atCurrentDwelling: boolean;
@@ -265,6 +266,7 @@ describe('issuing equipment to a Dwelling (Spec #3 story 71)', () => {
     expect(equipment.out).toEqual([
       {
         handle: expect.any(String) as string,
+        mark: expect.any(String) as string,
         kind: 'air_purifier',
         label: 'เครื่องฟอกอากาศ',
         atCurrentDwelling: true,
@@ -373,6 +375,18 @@ describe('what is issued, where and when', () => {
 });
 
 describe('one item, recorded once', () => {
+  it('is known by the same mark each time the page is read, and by no other item', async () => {
+    const handle = await enrolled('นางสมมติ สองเครื่อง');
+    for (let item = 0; item < 2; item += 1) {
+      expect((await careMap().issue(handle, await purifierFor(handle))).status).toBe(201);
+    }
+    const marks = async () =>
+      (await careMap().section(handle)).equipment.out.map(({ mark }) => mark);
+    const first = await marks();
+    expect(new Set(first).size).toBe(2);
+    expect(await marks()).toEqual(first);
+  });
+
   it('records a save sent again once, and a second item apart', async () => {
     const handle = await enrolled('นางสมมติ กดซ้ำ');
     const body = { ...(await purifierFor(handle)), effectiveDate: '2026-12-12' };
@@ -417,7 +431,7 @@ async function lentTo(
 describe('recording its return (Spec #3 story 71)', () => {
   it('keeps when it was issued and when it came back, each with who recorded it', async () => {
     const handle = await lentTo('นางสมมติ คืนเครื่อง');
-    const { handle: _handle, ...asIssued } = (await careMap().section(handle)).equipment.out[0]!;
+    const [asIssued] = (await careMap().section(handle)).equipment.out;
 
     const response = await careMap().giveBack(handle, { effectiveDate: '2026-12-15' });
 

@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/App';
+import { NOTHING_ISSUED } from '@/test/monitoring-section';
 import { HUB } from '@/test/person-hub';
 
 /**
@@ -175,6 +176,7 @@ const monitoring = (followUps: unknown[]) => ({
     started: stamp('2026-12-09T17:00:00.000Z'),
   },
   followUps,
+  equipment: NOTHING_ISSUED,
   earlier: [],
 });
 

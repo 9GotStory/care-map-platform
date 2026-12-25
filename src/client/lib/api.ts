@@ -39,6 +39,7 @@ import type {
   FollowUpOptionsRoutes,
   FollowUpRoutes,
   MasterDataRoutes,
+  EquipmentRoutes,
   MonitoringRoutes,
   PersonRoutes,
   Pm25EpisodeRoutes,
@@ -142,6 +143,12 @@ export const protectionClient = hc<ProtectionRoutes>(
 
 /** Individual Monitoring (#44): a Person's PM2.5 section, reached only by session-bound handles. */
 export const monitoringClient = hc<MonitoringRoutes>(
+  `/api/modules/${PM25_MODULE.moduleId}${PM25_PEOPLE_PATH}`,
+  { headers: REQUEST_HEADERS },
+);
+
+/** Equipment issued to the Dwelling of someone under Individual Monitoring (#50), and its return. */
+export const equipmentClient = hc<EquipmentRoutes>(
   `/api/modules/${PM25_MODULE.moduleId}${PM25_PEOPLE_PATH}`,
   { headers: REQUEST_HEADERS },
 );
