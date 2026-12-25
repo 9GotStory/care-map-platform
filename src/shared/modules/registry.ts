@@ -75,6 +75,9 @@ export const DWELLING_CORRECTED = {
 /** Where the registry serves the District Health Office's work queues (Spec #4; #53). */
 export const REGISTRY_WORK_QUEUES_PATH = '/work-queues';
 
+/** Where the Transfer requests a unit made are served to that unit, under the registry's path (#59). */
+export const REGISTRY_TRANSFER_REQUESTS_PATH = '/transfer-requests';
+
 /**
  * The Domain Event written with every change of Primary Responsible Unit (Spec #4,
  * Events): the Person ID as the aggregate, the Care Responsibility version it

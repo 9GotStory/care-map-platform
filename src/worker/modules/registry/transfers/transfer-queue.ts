@@ -3,9 +3,11 @@ import type {
   TransferListQuery,
   TransferOutcome,
 } from '@shared/schemas/work-queues';
+import type { OrganizationScope } from '../../../platform/authorization/authorization';
 import { standingIdOf } from '../aliases/alias-repository';
 import {
   CURRENT_FACTS,
+  inScope,
   LAST_VILLAGE_IF_ANY,
   type Condition,
   type PersonRow,
@@ -131,6 +133,48 @@ export async function listTransfers(
     )
     .bind(...binds, size + 1, (query.page - 1) * size)
     .all<ListedTransferRow>();
+  return { rows: results.slice(0, size), hasMore: results.length > size };
+}
+
+/** A request as the unit that made it is told of it, also once it reaches the Person no more. */
+export interface OwnTransferRow extends Pick<
+  TransferRow,
+  | 'requestId'
+  | 'personId'
+  | 'fullName'
+  | 'receivingUnitId'
+  | 'receivingUnitName'
+  | 'openedAt'
+  | 'outcome'
+  | 'outcomeReason'
+  | 'cancelledBecause'
+  | 'decidedAt'
+> {
+  /** 1 while the unit reaches the Person; 0, or null for one with no unit, when it does not. */
+  inReach: number | null;
+}
+
+/** The requests these units made: those that wait first, then the latest to end. */
+export async function listOwnTransfers(
+  db: D1Database,
+  scope: Extract<OrganizationScope, { kind: 'service-units' }>,
+  { page, size }: { page: number; size: number },
+): Promise<{ rows: OwnTransferRow[]; hasMore: boolean }> {
+  const reached = inScope(scope);
+  const { results } = await db
+    .prepare(
+      `SELECT w.item_id AS requestId, p.person_id AS personId, i.full_name AS fullName,
+              w.receiving_service_unit_id AS receivingUnitId, receiving.name AS receivingUnitName,
+              w.opened_at AS openedAt, d.outcome, d.reason AS outcomeReason,
+              d.cancelled_because AS cancelledBecause, d.decided_at AS decidedAt,
+              ${reached.sql} AS inReach
+         FROM ${REQUESTS} ${unitNamed('receiving', 'w.receiving_service_unit_id')}
+        WHERE w.requesting_service_unit_id IN (SELECT value FROM json_each(?))
+        ORDER BY d.item_id IS NOT NULL, COALESCE(d.decided_at, w.opened_at) DESC, w.item_id
+        LIMIT ? OFFSET ?`,
+    )
+    .bind(...reached.binds, JSON.stringify(scope.serviceUnitIds), size + 1, (page - 1) * size)
+    .all<OwnTransferRow>();
   return { rows: results.slice(0, size), hasMore: results.length > size };
 }
 

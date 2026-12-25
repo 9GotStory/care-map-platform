@@ -8,7 +8,7 @@ import { registryAction } from '../people/person-operation';
 import { QUEUE_ACTIONS, REGISTRY_PERMISSIONS, TRANSFER_DECISION_ACTIONS } from '../permissions';
 import { standingOf } from '../work-items/queue-list';
 import { placeOf, QUEUE_PAGE_SIZE, whereFrom } from '../work-queues/queue-row';
-import { DECISION_ACTION, decideTransfer, transferBehind } from './transfer-decision';
+import { DECISION_ACTION, settleTransfer, transferBehind } from './transfer-decision';
 import { listTransfers, placeOfTransfer, type ListedTransferRow } from './transfer-queue';
 import { transferView } from './transfer-view';
 
@@ -94,7 +94,13 @@ export const transferQueueRoutes = new Hono<AppEnv>()
     ),
     checkedBody(transferDecisionSchema, DECISION_ACTION.approved),
     zValidator('json', transferDecisionSchema),
-    (c) => decideTransfer(c, 'approved', c.req.param('handle'), c.req.valid('json').reason),
+    async (c) =>
+      settleTransfer(
+        c,
+        'approved',
+        await transferBehind(c, c.req.param('handle')),
+        c.req.valid('json').reason,
+      ),
   )
   .post(
     '/:handle/rejection',
@@ -106,5 +112,11 @@ export const transferQueueRoutes = new Hono<AppEnv>()
     ),
     checkedBody(transferDecisionSchema, DECISION_ACTION.rejected),
     zValidator('json', transferDecisionSchema),
-    (c) => decideTransfer(c, 'rejected', c.req.param('handle'), c.req.valid('json').reason),
+    async (c) =>
+      settleTransfer(
+        c,
+        'rejected',
+        await transferBehind(c, c.req.param('handle')),
+        c.req.valid('json').reason,
+      ),
   );

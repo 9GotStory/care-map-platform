@@ -273,7 +273,7 @@ const personPage = async (handle: string, headers = DHO, now = NOW) =>
 /** The handle this caller's own list gives for the Person of this name, if they are on it. */
 async function handleIn(fullName: string, headers: Headers) {
   const { people } = await bodyOf<{ people: { handle: string; fullName: string }[] }>(
-    read(`${REGISTRY}/people`, headers),
+    post(`${REGISTRY}/people/list`, headers, { name: fullName }),
   );
   return people.find((listed) => listed.fullName === fullName)?.handle;
 }
@@ -1185,3 +1185,366 @@ describe('who works the queue (Spec #4 stories 4, 19, 121)', () => {
     });
   });
 });
+
+/** The withdrawal a unit is offered on its own page of the Person, if it is offered one. */
+async function withdrawalOn(personHandle: string, headers = UNIT_A) {
+  const pending = (await personPage(personHandle, headers)).openItems.find(
+    ({ kind }) => kind === 'transfer_request',
+  );
+  return (pending?.withdrawal ?? null) as string | null;
+}
+
+const WITHDRAWAL = 'ครอบครัวยังไม่ย้าย';
+
+const withdraw = (
+  handle: string,
+  { reason = WITHDRAWAL, headers = UNIT_A, dependencies = at(NOW) } = {},
+) => post(`${REGISTRY}/transfer-requests/${handle}/withdrawal`, headers, { reason }, dependencies);
+
+describe('withdrawing a Transfer request (Spec #4 story 110)', () => {
+  it('ends the request with its reason, changes no unit, and lets the unit ask again', async () => {
+    const fullName = 'นางทดสอบ ถอนคำขอ';
+    const personHandle = await requested(fullName);
+    const inQueue = await requestOf(fullName);
+
+    const response = await withdraw((await withdrawalOn(personHandle))!, {
+      dependencies: at(NOW + DAY),
+    });
+
+    expect(response.status).toBe(200);
+    expect((await view(inQueue)).request).toMatchObject({
+      state: 'resolved',
+      resolution: {
+        outcome: 'withdrawn',
+        reason: WITHDRAWAL,
+        cancelledBecause: null,
+        decided: { at: new Date(NOW + DAY).toISOString(), by: 'เจ้าหน้าที่ transfer-unit-a' },
+      },
+    });
+    const page = await personPage(personHandle, UNIT_A);
+    expect(page.responsibleUnit).toMatchObject({ serviceUnitId: UNIT_A_ID });
+    expect(page.careHistory).toHaveLength(1);
+    expect(page.openItems).toEqual([]);
+    expect(page.canRequestTransfer).toBe(true);
+    await bodyOf(post(person(personHandle, '/transfer-request'), UNIT_A, REQUEST), 201);
+  });
+
+  it('is offered to the unit that asked alone, also once another unit is responsible', async () => {
+    const fullName = 'นางทดสอบ ถอนหลังเปลี่ยนหน่วย';
+    const personHandle = await requested(fullName);
+    const handle = (await withdrawalOn(personHandle))!;
+    await recordResponsibleUnit(env.DB, await recordedIdOf(env.DB, 'person', fullName), UNIT_B_ID);
+
+    expect(await withdrawalOn((await handleIn(fullName, UNIT_B))!, UNIT_B)).toBeNull();
+    expect(await withdrawalOn((await handleIn(fullName, DHO))!, DHO)).toBeNull();
+    expect((await withdraw(handle)).status).toBe(200);
+  });
+
+  it("answers another session's handle, and one that names nothing, as no such item", async () => {
+    const fullName = 'นางทดสอบ ถอนต่างเซสชัน';
+    const handle = (await withdrawalOn(await requested(fullName)))!;
+
+    const notFound = { status: 404, code: 'ITEM_NOT_FOUND' };
+    const headers = as('transfer-unit-a', 'session-2');
+    expect(await codeOf(await withdraw(handle, { headers }))).toEqual(notFound);
+    expect(await codeOf(await withdraw('no-such-handle'))).toEqual(notFound);
+    await expectUndecided(await requestOf(fullName));
+  });
+
+  it('refuses a request another unit made, whoever reaches the Person, and says no more', async () => {
+    // One account, first of the unit that asked, then moved to the other in the same session.
+    const userId = '0b9f6a2e-0000-4000-8000-0000000059b1';
+    await seedAccount(env.DB, {
+      userId,
+      displayName: 'เจ้าหน้าที่ ย้ายหน่วย',
+      status: 'approved',
+      issuer: 'test',
+      subject: 'transfer-moved-unit',
+      roles: [{ role: 'service_unit_staff', serviceUnitId: UNIT_A_ID }],
+    });
+    const headers = as('transfer-moved-unit');
+    const fullName = 'นางทดสอบ ถอนของหน่วยเดิม';
+    await requested(fullName);
+    const handle = (await withdrawalOn((await handleIn(fullName, headers))!, headers))!;
+    await env.DB.prepare(
+      'UPDATE platform_role_assignment SET service_unit_id = ? WHERE user_id = ?',
+    )
+      .bind(UNIT_B_ID, userId)
+      .run();
+
+    expect(await codeOf(await withdraw(handle, { headers }))).toEqual({
+      status: 404,
+      code: 'ITEM_NOT_FOUND',
+    });
+    await expectUndecided(await requestOf(fullName));
+    expect(
+      (await auditEntries('transfer.withdraw')).some(
+        ({ outcome, actorId }) => outcome === 'refused' && actorId === userId,
+      ),
+    ).toBe(true);
+  });
+
+  it('is refused without a reason, and the refusal is audited', async () => {
+    const fullName = 'นางทดสอบ ถอนไม่บอกเหตุผล';
+    const handle = (await withdrawalOn(await requested(fullName)))!;
+
+    expect(await codeOf(await withdraw(handle, { reason: '   ' }))).toEqual({
+      status: 422,
+      code: 'REASON_REQUIRED',
+    });
+
+    await expectUndecided(await requestOf(fullName));
+    expect(await auditEntries('transfer.withdraw')).toContainEqual(
+      expect.objectContaining({ outcome: 'refused', reason: 'REASON_REQUIRED' }),
+    );
+  });
+
+  it('is refused once the office decided, and the decision stands', async () => {
+    const fullName = 'นางทดสอบ ถอนหลังตัดสิน';
+    const handle = (await withdrawalOn(await requested(fullName)))!;
+    const inQueue = await requestOf(fullName);
+    expect((await decide(inQueue, 'rejection')).status).toBe(200);
+
+    const decided = { status: 409, code: 'ITEM_ALREADY_DECIDED' };
+    expect(await codeOf(await withdraw(handle))).toEqual(decided);
+    expect((await view(inQueue)).request.resolution).toMatchObject({ outcome: 'rejected' });
+  });
+
+  it('stops the office from deciding what was withdrawn', async () => {
+    const fullName = 'นางทดสอบ ตัดสินหลังถอน';
+    const handle = (await withdrawalOn(await requested(fullName)))!;
+    const inQueue = await requestOf(fullName);
+    expect((await withdraw(handle)).status).toBe(200);
+
+    expect(await codeOf(await decide(inQueue, 'approval'))).toEqual({
+      status: 409,
+      code: 'ITEM_ALREADY_DECIDED',
+    });
+  });
+
+  it('lets one of a withdrawal and an approval made at once through', async () => {
+    const fullName = 'นางทดสอบ ถอนพร้อมอนุมัติ';
+    const personHandle = await requested(fullName);
+    const handle = (await withdrawalOn(personHandle))!;
+    const inQueue = await requestOf(fullName);
+
+    const answers = await Promise.all([withdraw(handle), decide(inQueue, 'approval')]);
+
+    expect(answers.map(({ status }) => status).sort()).toEqual([200, 409]);
+    const { request, person: about } = await view(inQueue);
+    const approved = request.resolution!.outcome === 'approved';
+    expect(about.responsibleUnit).toMatchObject({
+      serviceUnitId: approved ? UNIT_B_ID : UNIT_A_ID,
+    });
+  });
+
+  it('is refused whole when the Audit Log cannot be written', async () => {
+    const fullName = 'นางทดสอบ ถอนบันทึกไม่ได้';
+    const handle = (await withdrawalOn(await requested(fullName)))!;
+
+    const response = await withdraw(handle, { dependencies: unavailableAudit });
+
+    expect(response.status).toBeGreaterThanOrEqual(500);
+    await expectUndecided(await requestOf(fullName));
+  });
+
+  it('is recorded with who withdrew it and why, and names nobody', async () => {
+    const reason = 'เหตุผลเฉพาะของการถอน';
+    const handle = (await withdrawalOn(await requested('นางทดสอบ ถอนบันทึกตรวจ')))!;
+
+    await withdraw(handle, { reason });
+
+    const entry = (await auditEntries('transfer.withdraw')).find((one) => one.reason === reason);
+    expect(entry).toMatchObject({
+      actorId: '0b9f6a2e-0000-4000-8000-0000000059a4',
+      outcome: 'granted',
+      targetReference: expect.any(String),
+    });
+    expect(JSON.stringify(entry)).not.toMatch(/ถอนบันทึกตรวจ|SU-T59-B/);
+  });
+
+  it('is no work of the office, nor of a unit whose role was revoked', async () => {
+    const fullName = 'นางทดสอบ ถอนไม่มีสิทธิ์';
+    await requested(fullName);
+    const userId = '0b9f6a2e-0000-4000-8000-0000000059b2';
+    await seedAccount(env.DB, {
+      userId,
+      displayName: 'เจ้าหน้าที่หน่วย ถูกถอนสิทธิ์',
+      status: 'approved',
+      issuer: 'test',
+      subject: 'transfer-unit-revoked',
+      roles: [{ role: 'service_unit_staff', serviceUnitId: UNIT_A_ID }],
+    });
+    const headers = as('transfer-unit-revoked');
+    const handle = (await withdrawalOn((await handleIn(fullName, headers))!, headers))!;
+    await env.DB.prepare('DELETE FROM platform_role_assignment WHERE user_id = ?')
+      .bind(userId)
+      .run();
+
+    const forbidden = { status: 403, code: 'FORBIDDEN' };
+    expect(await codeOf(await withdraw(handle, { headers }))).toEqual(forbidden);
+    const inQueue = await requestOf(fullName);
+    expect(await codeOf(await withdraw(inQueue, { headers: DHO }))).toEqual(forbidden);
+    await expectUndecided(inQueue);
+  });
+});
+
+interface UnitRequest {
+  handle: string;
+  fullName: string;
+  personHandle: string | null;
+  receivingUnit: { serviceUnitId: string; name: string };
+  state: string;
+  openedAt: string;
+  outcome: {
+    kind: string;
+    reason: string | null;
+    cancelledBecause: string | null;
+    at: string;
+  } | null;
+}
+
+/** Every request this caller's unit made, all its pages read. */
+async function ownRequests(headers: Headers = UNIT_A, now = NOW) {
+  const all: UnitRequest[] = [];
+  for (let page = 1; ; page += 1) {
+    const answer = await bodyOf<{ requests: UnitRequest[]; hasMore: boolean }>(
+      read(`${REGISTRY}/transfer-requests?page=${page}`, headers, at(now)),
+    );
+    all.push(...answer.requests);
+    if (!answer.hasMore) return all;
+  }
+}
+
+const ownRequestFor = async (fullName: string, headers = UNIT_A) =>
+  (await ownRequests(headers)).find((request) => request.fullName === fullName);
+
+describe("a unit's own requests (Spec #4 story 115)", () => {
+  it('shows one that waits: who, to which unit and since when, with the way to the Person', async () => {
+    const fullName = 'นางทดสอบ รายการของหน่วย';
+    await requested(fullName);
+
+    const listed = await ownRequestFor(fullName);
+
+    expect(listed).toEqual({
+      handle: expect.any(String),
+      fullName,
+      personHandle: expect.any(String),
+      receivingUnit: { serviceUnitId: UNIT_B_ID, name: 'รพ.สต.โอนบี' },
+      state: 'open',
+      openedAt: new Date(NOW).toISOString(),
+      outcome: null,
+    });
+    expect((await personPage(listed!.personHandle!, UNIT_A)).fullName).toBe(fullName);
+  });
+
+  it('tells of an approval with its reason, and gives no way to a Person it reaches no more', async () => {
+    const fullName = 'นางทดสอบ รายการอนุมัติ';
+    await requested(fullName);
+    await decide(await requestOf(fullName), 'approval', { dependencies: at(NOW + DAY) });
+
+    expect(await ownRequestFor(fullName)).toEqual({
+      handle: expect.any(String),
+      fullName,
+      personHandle: null,
+      receivingUnit: { serviceUnitId: UNIT_B_ID, name: 'รพ.สต.โอนบี' },
+      state: 'resolved',
+      openedAt: new Date(NOW).toISOString(),
+      outcome: {
+        kind: 'approved',
+        reason: APPROVAL,
+        cancelledBecause: null,
+        at: new Date(NOW + DAY).toISOString(),
+      },
+    });
+    // The unit they went to asked for nothing, and is not told of it here.
+    expect(await ownRequestFor(fullName, UNIT_B)).toBeUndefined();
+  });
+
+  it('tells of a rejection with its reason, and of its own withdrawal', async () => {
+    const [rejected, withdrawn] = ['นางทดสอบ รายการไม่อนุมัติ', 'นางทดสอบ รายการถอน'];
+    await requested(rejected);
+    await decide(await requestOf(rejected), 'rejection', { reason: 'ยังพักอยู่ในเขตเดิม' });
+    await requested(withdrawn);
+    // The handle the list gives withdraws it as well.
+    expect((await withdraw((await ownRequestFor(withdrawn))!.handle)).status).toBe(200);
+
+    expect(await ownRequestFor(rejected)).toMatchObject({
+      personHandle: expect.any(String),
+      outcome: { kind: 'rejected', reason: 'ยังพักอยู่ในเขตเดิม' },
+    });
+    expect(await ownRequestFor(withdrawn)).toMatchObject({
+      personHandle: expect.any(String),
+      outcome: { kind: 'withdrawn', reason: WITHDRAWAL },
+    });
+  });
+
+  it('puts those that wait first, then the latest to end', async () => {
+    const [first, second, waiting] = ['นางทดสอบ เรียงก่อน', 'นางทดสอบ เรียงหลัง', 'นางทดสอบ เรียงรอ'];
+    for (const fullName of [first, second, waiting]) await requested(fullName);
+    for (const [fullName, days] of [
+      [first, 5],
+      [second, 6],
+    ] as const) {
+      await decide(await requestOf(fullName), 'rejection', { dependencies: at(NOW + days * DAY) });
+    }
+
+    const names = (await ownRequests()).map(({ fullName }) => fullName);
+
+    const places = [waiting, second, first].map((fullName) => names.indexOf(fullName));
+    expect(places).not.toContain(-1);
+    expect(places).toEqual([...places].sort((a, b) => a - b));
+  });
+
+  it('is recorded as a list read with its count, and names nobody', async () => {
+    const before = (await auditEntries('transfer.list-own')).length;
+    await bodyOf(read(`${REGISTRY}/transfer-requests`, UNIT_B));
+
+    const entries = await auditEntries('transfer.list-own');
+    expect(entries.length).toBe(before + 1);
+    expect(JSON.stringify(entries)).toContain('own-transfer-requests');
+    expect(JSON.stringify(entries)).not.toContain('นางทดสอบ');
+  });
+
+  it('gives no ID of a request or of a Person', async () => {
+    const fullName = 'นางทดสอบ รายการไม่เห็นรหัส';
+    await requested(fullName);
+
+    const shown = JSON.stringify(await ownRequests());
+
+    expect(shown).not.toContain(await recordedIdOf(env.DB, 'person', fullName));
+    expect(shown).not.toContain(await requestIdOf(fullName));
+  });
+
+  it('is not for the office, which has its queue, nor for a System Administrator', async () => {
+    for (const headers of [DHO, ADMIN]) {
+      expect(await codeOf(await read(`${REGISTRY}/transfer-requests`, headers))).toEqual({
+        status: 403,
+        code: 'FORBIDDEN',
+      });
+    }
+  });
+});
+
+describe.each(ENDINGS)(
+  'a request cancelled because its Person was $because, to the unit that asked (Spec #4 story 117)',
+  ({ because, headers, shown, confirm }) => {
+    it('is told in its list, with the cause and when', async () => {
+      const fullName = `นางทดสอบ รายการยกเลิก ${because}`;
+      await requested(fullName);
+      const handle = (await handleIn(fullName, headers))!;
+      const { seen } = await bodyOf<Consequences>(read(person(handle, shown), headers));
+      expect((await confirm(handle, seen)).status).toBeLessThan(300);
+
+      expect(await ownRequestFor(fullName)).toMatchObject({
+        state: 'resolved',
+        outcome: {
+          kind: 'cancelled',
+          reason: null,
+          cancelledBecause: because,
+          at: new Date(NOW + DAY).toISOString(),
+        },
+      });
+    });
+  },
+);

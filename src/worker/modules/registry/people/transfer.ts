@@ -1,7 +1,7 @@
 import type { Context } from 'hono';
 import { CARE_RESPONSIBILITY_CHANGED, TRANSFER_REQUEST_RESOLVED } from '@shared/modules/registry';
 import type { TransferOutcome } from '@shared/schemas/work-queues';
-import { authorize } from '../../../platform/authorization/authorization';
+import { authorize, type OrganizationScope } from '../../../platform/authorization/authorization';
 import type { AppEnv } from '../../../platform/http/app-env';
 import type { Refusal } from '../../../platform/http/refusal';
 import type { ExpectedRefusal } from '../../../platform/transactions';
@@ -87,6 +87,10 @@ export const hasResponsibilityToTransfer = (
   row.vitalStatus !== 'deceased' &&
   row.registrationStatus !== 'registered_in_error';
 
+/** Whether the caller is of this unit itself: reaching its people some other way does not count. */
+export const isOfUnits = (scope: OrganizationScope, unitId: string | null): boolean =>
+  scope.kind === 'service-units' && scope.serviceUnitIds.some((own) => own === unitId);
+
 /** Whether a Transfer can begin now: the Person is Active, has a unit, and nothing is pending. */
 const transferable = (row: PersonRow, pending: boolean): boolean =>
   hasResponsibilityToTransfer(row) && row.registrationStatus === 'active' && !pending;
@@ -108,10 +112,22 @@ export function mayRequestTransfer(
   });
   return (
     decision.allowed &&
-    decision.organizationScope.kind === 'service-units' &&
-    decision.organizationScope.serviceUnitIds.some((unit) => unit === row.serviceUnitId) &&
+    isOfUnits(decision.organizationScope, row.serviceUnitId) &&
     transferable(row, pending)
   );
+}
+
+/** Whether this reader may withdraw a request that this unit made (Spec #4 story 110). */
+export function mayWithdrawTransfer(
+  account: Parameters<typeof authorize>[0],
+  requestingUnitId: string,
+): boolean {
+  const decision = authorize(account, {
+    permissions: REGISTRY_PERMISSIONS,
+    action: TRANSFER_ACTIONS.withdraw,
+    fields: ['care'],
+  });
+  return decision.allowed && isOfUnits(decision.organizationScope, requestingUnitId);
 }
 
 /** Whether the person page offers this reader to transfer the Person directly: the office alone (#59). */

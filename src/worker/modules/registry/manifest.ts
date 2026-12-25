@@ -27,6 +27,7 @@ import {
   REGISTRY_MODULE,
   REGISTRY_PEOPLE_PATH,
   REGISTRY_REGISTRATION_OPTIONS_PATH,
+  REGISTRY_TRANSFER_REQUESTS_PATH,
   REGISTRY_WORK_QUEUES_PATH,
   RESIDENCE_ENDED,
   RESIDENCE_RESTORED,
@@ -54,6 +55,7 @@ import { registrationOptionsRoutes } from './people/registration-options-routes'
 import { deathStands } from './people/vital-status-repository';
 import { REGISTRY_PERMISSIONS } from './permissions';
 import { REGISTRY_CONTRACT } from './public-contract';
+import { unitTransferRoutes } from './transfers/unit-transfer-routes';
 import { workQueueRoutes } from './work-queues/work-queue-routes';
 
 /**
@@ -125,6 +127,7 @@ export const createRegistryModule = (
     .route(REGISTRY_REGISTRATION_OPTIONS_PATH, registrationOptionsRoutes)
     .route(REGISTRY_DWELLINGS_PATH, dwellingRoutes)
     .route(REGISTRY_WORK_QUEUES_PATH, workQueueRoutes)
+    .route(REGISTRY_TRANSFER_REQUESTS_PATH, unitTransferRoutes)
     .route(REGISTRY_DISPOSITIONS_PATH, dispositionRoutes(retentionPolicies)),
   permissions: REGISTRY_PERMISSIONS,
   raisedEvents: [
