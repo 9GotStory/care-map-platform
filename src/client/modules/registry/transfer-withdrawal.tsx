@@ -68,7 +68,7 @@ function WithdrawalForm({
       setReason={setReason}
       reasonMissing="ระบุเหตุผลที่ถอน"
       action="ถอนคำขอ"
-      effect="สสอ. จะไม่ตัดสินคำขอนี้อีก หน่วยที่รับผิดชอบไม่เปลี่ยน และขอโอนใหม่ได้"
+      effect="สสอ. จะไม่ตัดสินคำขอนี้อีก และหน่วยที่รับผิดชอบไม่เปลี่ยน"
       saving={withdraw.isPending}
       failure={
         withdraw.isError && (

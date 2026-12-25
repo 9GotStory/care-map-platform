@@ -724,7 +724,7 @@ describe('withdrawing a Transfer request (Spec #4 story 110)', () => {
     const form = await openWithdrawal();
     expect(within(form).getByRole('heading', { name: 'ถอนคำขอโอน' })).toHaveFocus();
     expect(within(form).getByRole('button', { name: 'ถอนคำขอ' })).toHaveAccessibleDescription(
-      'สสอ. จะไม่ตัดสินคำขอนี้อีก หน่วยที่รับผิดชอบไม่เปลี่ยน และขอโอนใหม่ได้',
+      'สสอ. จะไม่ตัดสินคำขอนี้อีก และหน่วยที่รับผิดชอบไม่เปลี่ยน',
     );
     await userEvent.type(within(form).getByLabelText('เหตุผล'), ' ครอบครัวยังไม่ย้าย ');
     await userEvent.click(within(form).getByRole('button', { name: 'ถอนคำขอ' }));
