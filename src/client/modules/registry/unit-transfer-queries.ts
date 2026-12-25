@@ -1,6 +1,6 @@
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 import type { InferResponseType } from 'hono/client';
-import type { TransferDecision } from '@shared/schemas/work-queues';
+import type { TransferWithdrawal } from '@shared/schemas/transfer';
 import { unitTransfersClient } from '@/lib/api';
 import { READ_WHEN_ASKED } from './queue-lists';
 import { unwrap } from './work-queue-queries';
@@ -24,7 +24,7 @@ export const unitTransfersQueryOptions = (page: number) =>
   });
 
 /** Takes back a request this unit made, with the reason (Spec #4 story 110). */
-export const withdrawTransfer = async (handle: string, withdrawal: TransferDecision) =>
+export const withdrawTransfer = async (handle: string, withdrawal: TransferWithdrawal) =>
   unwrap(
     await unitTransfersClient[':handle'].withdrawal.$post({ param: { handle }, json: withdrawal }),
   );

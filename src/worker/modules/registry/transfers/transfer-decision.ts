@@ -23,7 +23,7 @@ import { ALREADY_DECIDED } from '../work-items/work-item-repository';
 import { findTransfer, type TransferRow } from './transfer-queue';
 
 /** How each answer to a request, or its withdrawal, is recorded in the Audit Log. */
-export const DECISION_ACTION = {
+export const SETTLEMENT_ACTION = {
   approved: registryAction(TRANSFER_DECISION_ACTIONS.approve),
   rejected: registryAction(TRANSFER_DECISION_ACTIONS.reject),
   withdrawn: registryAction(TRANSFER_ACTIONS.withdraw),
@@ -45,10 +45,7 @@ export async function transferBehind(c: Context<AppEnv>, handle: string): Promis
 }
 
 /** The same, of the requests the caller's unit made: another unit's is no such request to it. */
-export async function ownTransferBehind(
-  c: Context<AppEnv>,
-  handle: string,
-): Promise<FoundTransfer> {
+async function ownTransferBehind(c: Context<AppEnv>, handle: string): Promise<FoundTransfer> {
   const found = await transferBehind(c, handle);
   if ('refusal' in found || isOfUnits(c.var.organizationScope, found.row.requestingUnitId)) {
     return found;
@@ -73,13 +70,13 @@ export function approvalRefusal(row: TransferRow) {
  * receiving unit becomes the Primary Responsible Unit from now on; rejected or withdrawn, nothing
  * about the Person changes.
  */
-export async function settleTransfer(
+async function settleTransfer(
   c: Context<AppEnv>,
-  outcome: keyof typeof DECISION_ACTION,
+  outcome: keyof typeof SETTLEMENT_ACTION,
   found: FoundTransfer,
   stated: string,
 ) {
-  const audited = DECISION_ACTION[outcome];
+  const audited = SETTLEMENT_ACTION[outcome];
   if ('refusal' in found) return refuse(c, audited, found.refusal);
   const { row } = found;
   const refused = (refusal: Refusal) => refuse(c, audited, { ...refusal, target: row.personId });
@@ -88,7 +85,10 @@ export async function settleTransfer(
   if (reason === '') {
     return refused({
       code: 'REASON_REQUIRED',
-      message: 'State the reason for this decision',
+      message:
+        outcome === 'withdrawn'
+          ? 'State the reason for this withdrawal'
+          : 'State the reason for this decision',
       status: 422,
     });
   }
@@ -114,3 +114,15 @@ export async function settleTransfer(
   });
   return c.json({ decided: true as const });
 }
+
+/** The office's answer to a request (Spec #4 stories 112, 113). */
+export const decideTransfer = async (
+  c: Context<AppEnv>,
+  outcome: 'approved' | 'rejected',
+  handle: string,
+  reason: string,
+) => settleTransfer(c, outcome, await transferBehind(c, handle), reason);
+
+/** A unit taking back a request of its own (Spec #4 story 110). */
+export const withdrawTransfer = async (c: Context<AppEnv>, handle: string, reason: string) =>
+  settleTransfer(c, 'withdrawn', await ownTransferBehind(c, handle), reason);

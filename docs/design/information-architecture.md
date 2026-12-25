@@ -85,7 +85,7 @@ Every section shows whether its data is recorded, not recorded or unknown, and w
 
 - While a request waits, every reader of the page sees which unit asked for it, where to and why. The District Health Office also gets a link to it in the queue.
 - The unit that asked may take its request back from this page or from its own list, with a reason, while it waits.
-- A unit reads what became of its requests on a page of its own, คำขอโอนของหน่วย, opened from its people list and not from the main navigation. It shows the name, the receiving unit, the outcome and the office's reason. Once the unit no longer reaches the Person, it shows only that, with no way to the person page.
+- A unit reads what became of its requests on a page of its own, คำขอโอนของหน่วย, opened from its people list and not from the main navigation. It shows the name, the receiving unit, the outcome and the office's reason. Once the unit no longer reaches the Person, it shows only that, with no way to the person page. Those that wait for the office come first, under a heading of their own, and the ended ones after. Each ended request names its outcome in the mark itself, and only an approval has a tick, so a refusal is not skimmed as one.
 - The District Health Office transfers someone itself from the same place a unit asks: it chooses the unit and gives a reason, and the page says that it takes effect at once. This is not offered while a request waits; that request is decided first.
 - Confirming a death, or marking a record `Registered in Error`, cancels a request that waits. Both pages say so before they can be confirmed. The request does not come back when either is undone.
 

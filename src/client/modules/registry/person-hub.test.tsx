@@ -641,6 +641,24 @@ describe('requesting a Transfer (#1 story 96)', () => {
     expect(screen.queryByRole('button', { name: 'ขอโอนความรับผิดชอบ…' })).not.toBeInTheDocument();
   });
 
+  it('says that it was sent also when the page cannot be read again', async () => {
+    let sent = false;
+    serve(REQUESTABLE, (call) => {
+      if (call.path === '/api/modules/registry/registration-options') return Response.json(OPTIONS);
+      if (call.path === TRANSFER_PATH) {
+        sent = true;
+        return Response.json({ requested: true }, { status: 201 });
+      }
+      return call.path === PERSON_PATH && sent ? new Response(null, { status: 503 }) : undefined;
+    });
+    renderPage();
+
+    await transferTo(await openTransferForm(), 'สสช.ทดสอบสอง', 'ย้ายไปอยู่กับลูก', 'ส่งคำขอโอน');
+
+    expect(await screen.findByText('ส่งคำขอโอนให้ สสอ. แล้ว')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'ขอโอนความรับผิดชอบ…' })).not.toBeInTheDocument();
+  });
+
   it('names what is missing and sends nothing', async () => {
     const calls = serveRequestable(() => Response.json({}));
     renderPage();
@@ -726,7 +744,7 @@ describe('withdrawing a Transfer request (Spec #4 story 110)', () => {
     expect(within(form).getByRole('button', { name: 'ถอนคำขอ' })).toHaveAccessibleDescription(
       'สสอ. จะไม่ตัดสินคำขอนี้อีก และหน่วยที่รับผิดชอบไม่เปลี่ยน',
     );
-    await userEvent.type(within(form).getByLabelText('เหตุผล'), ' ครอบครัวยังไม่ย้าย ');
+    await userEvent.type(within(form).getByLabelText('เหตุผลที่ถอน'), ' ครอบครัวยังไม่ย้าย ');
     await userEvent.click(within(form).getByRole('button', { name: 'ถอนคำขอ' }));
 
     const notice = (await screen.findByText('ถอนคำขอโอนแล้ว')).closest('[role="status"]');
@@ -751,7 +769,7 @@ describe('withdrawing a Transfer request (Spec #4 story 110)', () => {
     renderPage();
 
     const form = await openWithdrawal();
-    await userEvent.type(within(form).getByLabelText('เหตุผล'), 'ครอบครัวยังไม่ย้าย');
+    await userEvent.type(within(form).getByLabelText('เหตุผลที่ถอน'), 'ครอบครัวยังไม่ย้าย');
     await userEvent.click(within(form).getByRole('button', { name: 'ถอนคำขอ' }));
 
     expect(await screen.findByText('ถอนคำขอโอนแล้ว')).toBeVisible();
@@ -765,7 +783,7 @@ describe('withdrawing a Transfer request (Spec #4 story 110)', () => {
     const form = await openWithdrawal();
     await userEvent.click(within(form).getByRole('button', { name: 'ถอนคำขอ' }));
 
-    const reason = within(form).getByLabelText('เหตุผล');
+    const reason = within(form).getByLabelText('เหตุผลที่ถอน');
     expect(reason).toHaveAccessibleDescription('ระบุเหตุผลที่ถอน');
     expect(reason).toHaveFocus();
     expect(calls.some((call) => call.method === 'POST')).toBe(false);
@@ -778,13 +796,14 @@ describe('withdrawing a Transfer request (Spec #4 story 110)', () => {
     renderPage();
 
     const form = await openWithdrawal();
-    await userEvent.type(within(form).getByLabelText('เหตุผล'), 'ครอบครัวยังไม่ย้าย');
+    await userEvent.type(within(form).getByLabelText('เหตุผลที่ถอน'), 'ครอบครัวยังไม่ย้าย');
     await userEvent.click(within(form).getByRole('button', { name: 'ถอนคำขอ' }));
 
-    expect(await within(form).findByRole('group', { name: 'ยังไม่ได้บันทึก' })).toHaveTextContent(
-      'คำขอนี้สิ้นสุดไปก่อนแล้ว ดูผลที่ “คำขอโอนของหน่วย”',
+    // Nothing is left to correct, so it is not told that it may try again.
+    expect(textOf(await within(form).findByRole('group', { name: 'ยังไม่ได้ถอนคำขอ' }))).toBe(
+      'ยังไม่ได้ถอนคำขอคำขอนี้สิ้นสุดไปก่อนแล้ว ดูผลที่ “คำขอโอนของหน่วย”',
     );
-    expect(within(form).getByLabelText('เหตุผล')).toHaveValue('ครอบครัวยังไม่ย้าย');
+    expect(within(form).getByLabelText('เหตุผลที่ถอน')).toHaveValue('ครอบครัวยังไม่ย้าย');
   });
 
   it('gives the keyboard back when it is not withdrawn, and is not offered to anyone else', async () => {
@@ -792,7 +811,7 @@ describe('withdrawing a Transfer request (Spec #4 story 110)', () => {
     const page = renderPage();
 
     const form = await openWithdrawal();
-    await userEvent.click(within(form).getByRole('button', { name: 'ไม่ถอน' }));
+    await userEvent.click(within(form).getByRole('button', { name: 'เก็บคำขอไว้' }));
     expect(screen.getByRole('button', { name: 'ถอนคำขอ…' })).toHaveFocus();
 
     page.unmount();
@@ -827,7 +846,7 @@ describe('withdrawing a Transfer request (Spec #4 story 110)', () => {
     await screen.findByText('ส่งคำขอโอนให้ สสอ. แล้ว');
 
     const form = await openWithdrawal();
-    await userEvent.type(within(form).getByLabelText('เหตุผล'), 'ครอบครัวยังไม่ย้าย');
+    await userEvent.type(within(form).getByLabelText('เหตุผลที่ถอน'), 'ครอบครัวยังไม่ย้าย');
     await userEvent.click(within(form).getByRole('button', { name: 'ถอนคำขอ' }));
 
     expect(await screen.findByText('ถอนคำขอโอนแล้ว')).toBeVisible();

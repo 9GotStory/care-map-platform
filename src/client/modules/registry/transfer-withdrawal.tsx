@@ -2,19 +2,30 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { smallLinkClass } from '@/components/shell/page-style';
 import { SaveFailure } from '@/components/shell/save-failure';
+import { hasCode } from '@/lib/failure-code';
+import type { ErrorCode } from '@shared/schemas/error-code';
 import { DecisionForm } from './decision-form';
 import { TRANSFER_WITHDRAWAL_REFUSAL } from './people-labels';
 import { PEOPLE_KEY, PERSON_KEY } from './people-queries';
 import { UNIT_TRANSFERS_KEY, withdrawTransfer } from './unit-transfer-queries';
 
-const ENDED_FIRST = 'คำขอนี้สิ้นสุดไปก่อนแล้ว โหลดหน้านี้ใหม่เพื่อดูผล';
+/** The same on the unit's own list, which tells what became of it once read again. */
+const ENDED_FIRST = 'คำขอนี้สิ้นสุดไปก่อนแล้ว กด “โหลดใหม่” เพื่อดูผล';
+
+/** Refusals that nothing entered can mend, so trying again is not offered. */
+const FOR_GOOD: ReadonlySet<ErrorCode> = new Set([
+  'ITEM_ALREADY_DECIDED',
+  'ITEM_NOT_FOUND',
+  'DISPOSITION_STARTED',
+  'FORBIDDEN',
+]);
 
 interface Withdrawal {
   /** The request's own handle. */
   request: string;
   /** Whose request it is, where the page is not theirs. */
   about?: string;
-  /** Once what shows the request was read again, to say there that it is withdrawn. */
+  /** Once it is withdrawn, and reading again what shows it was at least tried. */
   onWithdrawn: () => void;
 }
 
@@ -61,36 +72,41 @@ function WithdrawalForm({
     },
   });
   return (
-    <DecisionForm
-      title={about ? `ถอนคำขอโอน: ${about}` : 'ถอนคำขอโอน'}
-      takesFocus
-      reason={reason}
-      setReason={setReason}
-      reasonMissing="ระบุเหตุผลที่ถอน"
-      action="ถอนคำขอ"
-      effect="สสอ. จะไม่ตัดสินคำขอนี้อีก และหน่วยที่รับผิดชอบไม่เปลี่ยน"
-      saving={withdraw.isPending}
-      failure={
-        withdraw.isError && (
-          <SaveFailure
-            key={withdraw.submittedAt}
-            failure={withdraw.error}
-            // The unit's own list tells what became of it, and there needs reading again.
-            reasons={
-              about
-                ? { ...TRANSFER_WITHDRAWAL_REFUSAL, ITEM_ALREADY_DECIDED: ENDED_FIRST }
-                : TRANSFER_WITHDRAWAL_REFUSAL
-            }
-          />
-        )
-      }
-      clearFailure={withdraw.reset}
-      onDecide={() => withdraw.mutate()}
-    >
-      {/* Never "ยกเลิก", which beside a request reads as calling the request off. */}
-      <button type="button" onClick={onKept} className={`${smallLinkClass} justify-center`}>
-        ไม่ถอน
-      </button>
-    </DecisionForm>
+    <div className="w-full pt-1.5">
+      <DecisionForm
+        title={about ? `ถอนคำขอโอน: ${about}` : 'ถอนคำขอโอน'}
+        takesFocus
+        reason={reason}
+        setReason={setReason}
+        reasonLabel="เหตุผลที่ถอน"
+        reasonMissing="ระบุเหตุผลที่ถอน"
+        action="ถอนคำขอ"
+        effect="สสอ. จะไม่ตัดสินคำขอนี้อีก และหน่วยที่รับผิดชอบไม่เปลี่ยน"
+        saving={withdraw.isPending}
+        failure={
+          withdraw.isError && (
+            <SaveFailure
+              key={withdraw.submittedAt}
+              failure={withdraw.error}
+              doing="ถอนคำขอ"
+              whenNotSaved={hasCode(withdraw.error, FOR_GOOD) ? null : 'เหตุผลที่กรอกยังอยู่ ลองอีกครั้งได้'}
+              whenUnsure="โหลดหน้านี้ใหม่เพื่อดูว่าถอนแล้วหรือยัง"
+              reasons={
+                about
+                  ? { ...TRANSFER_WITHDRAWAL_REFUSAL, ITEM_ALREADY_DECIDED: ENDED_FIRST }
+                  : TRANSFER_WITHDRAWAL_REFUSAL
+              }
+            />
+          )
+        }
+        clearFailure={withdraw.reset}
+        onDecide={() => withdraw.mutate()}
+      >
+        {/* Never "ยกเลิก", which beside a request reads as calling the request off. */}
+        <button type="button" onClick={onKept} className={`${smallLinkClass} justify-center`}>
+          เก็บคำขอไว้
+        </button>
+      </DecisionForm>
+    </div>
   );
 }

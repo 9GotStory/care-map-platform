@@ -57,24 +57,29 @@ export function ResponsibleUnitsSection({
   // Which request was withdrawn here, by when it was made: said even if the page could not be
   // read again since, and no longer once another one waits.
   const [withdrawn, setWithdrawn] = useState<string | null>(null);
+  const [withdrawals, setWithdrawals] = useState(0);
   const pending = waiting?.opened.at === withdrawn ? undefined : waiting;
   if (pending && withdrawn !== null) setWithdrawn(null);
   return (
     <Section name="responsible_units" title="หน่วยรับผิดชอบ" state={person.sections.responsible_units}>
       {closed && <PrimaryUnitLines person={person} />}
       {pending && <PendingTransfer to={pending.receivingUnit.name} />}
-      {pending?.withdrawal && (
-        <WithdrawTransfer
-          request={pending.withdrawal}
-          onWithdrawn={() => setWithdrawn(pending.opened.at)}
-        />
-      )}
       {withdrawn !== null && (
         <SavedNotice>
           <strong>ถอนคำขอโอนแล้ว</strong>
         </SavedNotice>
       )}
-      <TransferAction handle={handle} person={person} />
+      {/* Begun again once a request is withdrawn: that it was sent is no longer news. */}
+      <TransferAction key={withdrawals} handle={handle} person={person} />
+      {pending?.withdrawal && (
+        <WithdrawTransfer
+          request={pending.withdrawal}
+          onWithdrawn={() => {
+            setWithdrawn(pending.opened.at);
+            setWithdrawals((before) => before + 1);
+          }}
+        />
+      )}
       <div className="space-y-1 pt-3">
         <h3 id={supportingId} className={subheadingClass}>
           หน่วยบริการร่วมดูแล

@@ -1394,7 +1394,6 @@ interface UnitRequest {
   fullName: string;
   personHandle: string | null;
   receivingUnit: { serviceUnitId: string; name: string };
-  state: string;
   openedAt: string;
   outcome: {
     kind: string;
@@ -1431,7 +1430,6 @@ describe("a unit's own requests (Spec #4 story 115)", () => {
       fullName,
       personHandle: expect.any(String),
       receivingUnit: { serviceUnitId: UNIT_B_ID, name: 'รพ.สต.โอนบี' },
-      state: 'open',
       openedAt: new Date(NOW).toISOString(),
       outcome: null,
     });
@@ -1448,7 +1446,6 @@ describe("a unit's own requests (Spec #4 story 115)", () => {
       fullName,
       personHandle: null,
       receivingUnit: { serviceUnitId: UNIT_B_ID, name: 'รพ.สต.โอนบี' },
-      state: 'resolved',
       openedAt: new Date(NOW).toISOString(),
       outcome: {
         kind: 'approved',
@@ -1496,6 +1493,20 @@ describe("a unit's own requests (Spec #4 story 115)", () => {
     expect(places).toEqual([...places].sort((a, b) => a - b));
   });
 
+  it('names whom it asked about, never the record they were merged into, once out of reach', async () => {
+    const [asked, standing] = ['นางทดสอบ รายการรวมระเบียน', 'นางทดสอบ ระเบียนของหน่วยอื่น'];
+    await requested(asked);
+    await register(standing);
+    await mergeAway(env.DB, 'person', asked, standing);
+    // While the unit reaches the record that stands, it is named as that record is.
+    expect(await ownRequestFor(standing)).toMatchObject({ personHandle: expect.any(String) });
+
+    await recordResponsibleUnit(env.DB, await recordedIdOf(env.DB, 'person', standing), UNIT_C_ID);
+
+    expect(await ownRequestFor(asked)).toMatchObject({ personHandle: null, outcome: null });
+    expect(await ownRequestFor(standing)).toBeUndefined();
+  });
+
   it('is recorded as a list read with its count, and names nobody', async () => {
     const before = (await auditEntries('transfer.list-own')).length;
     await bodyOf(read(`${REGISTRY}/transfer-requests`, UNIT_B));
@@ -1537,7 +1548,6 @@ describe.each(ENDINGS)(
       expect((await confirm(handle, seen)).status).toBeLessThan(300);
 
       expect(await ownRequestFor(fullName)).toMatchObject({
-        state: 'resolved',
         outcome: {
           kind: 'cancelled',
           reason: null,

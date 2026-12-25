@@ -1,14 +1,13 @@
 import { zValidator } from '@hono/zod-validator';
 import { Hono, type Context } from 'hono';
-import { ownTransferListQuerySchema } from '@shared/schemas/transfer';
-import { transferDecisionSchema } from '@shared/schemas/work-queues';
+import { ownTransferListQuerySchema, transferWithdrawalSchema } from '@shared/schemas/transfer';
 import { requirePermission } from '../../../platform/authorization/require-permission';
 import type { AppEnv } from '../../../platform/http/app-env';
 import { checkedBody, checkedQuery } from '../../../platform/http/refusal';
 import { registryAction } from '../people/person-operation';
 import { REGISTRY_PERMISSIONS, TRANSFER_ACTIONS } from '../permissions';
 import { QUEUE_PAGE_SIZE } from '../work-queues/queue-row';
-import { DECISION_ACTION, ownTransferBehind, settleTransfer } from './transfer-decision';
+import { SETTLEMENT_ACTION, withdrawTransfer } from './transfer-decision';
 import { listOwnTransfers, type OwnTransferRow } from './transfer-queue';
 
 const LIST = registryAction(TRANSFER_ACTIONS.listOwn);
@@ -19,10 +18,9 @@ const LIST = registryAction(TRANSFER_ACTIONS.listOwn);
  */
 const ownRequestView = async (c: Context<AppEnv>, row: OwnTransferRow) => ({
   handle: await c.var.handles.issue('transfer-request', row.requestId),
-  fullName: row.fullName,
+  fullName: row.inReach === 1 ? row.fullName : row.nameWhenAsked,
   personHandle: row.inReach === 1 ? await c.var.handles.issue('person', row.personId) : null,
   receivingUnit: { serviceUnitId: row.receivingUnitId, name: row.receivingUnitName },
-  state: row.outcome === null ? ('open' as const) : ('resolved' as const),
   openedAt: row.openedAt,
   outcome:
     row.outcome === null || row.decidedAt === null
@@ -67,18 +65,15 @@ export const unitTransferRoutes = new Hono<AppEnv>()
   )
   .post(
     '/:handle/withdrawal',
-    requirePermission(REGISTRY_PERMISSIONS, TRANSFER_ACTIONS.withdraw, DECISION_ACTION.withdrawn, [
-      'care',
-    ]),
-    checkedBody(transferDecisionSchema, DECISION_ACTION.withdrawn),
-    zValidator('json', transferDecisionSchema),
-    async (c) =>
-      settleTransfer(
-        c,
-        'withdrawn',
-        await ownTransferBehind(c, c.req.param('handle')),
-        c.req.valid('json').reason,
-      ),
+    requirePermission(
+      REGISTRY_PERMISSIONS,
+      TRANSFER_ACTIONS.withdraw,
+      SETTLEMENT_ACTION.withdrawn,
+      ['care'],
+    ),
+    checkedBody(transferWithdrawalSchema, SETTLEMENT_ACTION.withdrawn),
+    zValidator('json', transferWithdrawalSchema),
+    (c) => withdrawTransfer(c, c.req.param('handle'), c.req.valid('json').reason),
   );
 
 /** The routes' type, for the client's Hono RPC client (codegen-free). */

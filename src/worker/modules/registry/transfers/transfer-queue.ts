@@ -150,6 +150,8 @@ export interface OwnTransferRow extends Pick<
   | 'cancelledBecause'
   | 'decidedAt'
 > {
+  /** What the Person asked about was called then; whoever stands for them since may be another unit's. */
+  nameWhenAsked: string;
   /** 1 while the unit reaches the Person; 0, or null for one with no unit, when it does not. */
   inReach: number | null;
 }
@@ -164,11 +166,16 @@ export async function listOwnTransfers(
   const { results } = await db
     .prepare(
       `SELECT w.item_id AS requestId, p.person_id AS personId, i.full_name AS fullName,
+              named.full_name AS nameWhenAsked,
               w.receiving_service_unit_id AS receivingUnitId, receiving.name AS receivingUnitName,
               w.opened_at AS openedAt, d.outcome, d.reason AS outcomeReason,
               d.cancelled_because AS cancelledBecause, d.decided_at AS decidedAt,
               ${reached.sql} AS inReach
          FROM ${REQUESTS} ${unitNamed('receiving', 'w.receiving_service_unit_id')}
+         JOIN registry_person_identity_version named
+           ON named.person_id = w.person_id
+          AND named.version = (SELECT MAX(version) FROM registry_person_identity_version
+                                WHERE person_id = w.person_id AND recorded_at <= w.opened_at)
         WHERE w.requesting_service_unit_id IN (SELECT value FROM json_each(?))
         ORDER BY d.item_id IS NOT NULL, COALESCE(d.decided_at, w.opened_at) DESC, w.item_id
         LIMIT ? OFFSET ?`,

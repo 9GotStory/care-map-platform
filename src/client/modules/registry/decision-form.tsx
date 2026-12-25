@@ -23,6 +23,7 @@ export function DecisionForm({
   clearFailure,
   onDecide,
   other,
+  reasonLabel,
   reasonMissing = DECISION_REASON_MISSING,
   takesFocus = false,
   children,
@@ -38,7 +39,8 @@ export function DecisionForm({
   onDecide: () => void;
   /** The other answer the same reason may be given for, beside the first and no less prominent. */
   other?: { action: string; effect: ReactNode; saving: boolean; onDecide: () => void };
-  /** What is said when no reason is given, where it is no decision of the office's. */
+  /** What the reason is called, and what is said without one, where it is no decision of the office's. */
+  reasonLabel?: string;
   reasonMissing?: string;
   /** Whether the keyboard goes to it once it shows, as to a form that a button opened. */
   takesFocus?: boolean;
@@ -84,6 +86,7 @@ export function DecisionForm({
       </h3>
       <ReasonField
         id={reasonId}
+        label={reasonLabel}
         value={reason}
         error={checked && missing ? reasonMissing : undefined}
         onChange={setReason}

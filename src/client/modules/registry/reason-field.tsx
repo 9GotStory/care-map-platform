@@ -8,17 +8,20 @@ export const DECISION_REASON_MISSING = 'ระบุเหตุผลของ�
 /** Why the office decides as it does, on every queue (Spec #4 story 10). */
 export function ReasonField({
   id,
+  label = 'เหตุผล',
   value,
   error,
   onChange,
 }: {
   id: string;
+  /** What reason it asks for, where another was given before. */
+  label?: string;
   value: string;
   error?: string;
   onChange: (value: string) => void;
 }) {
   return (
-    <Field id={id} label="เหตุผล" error={error}>
+    <Field id={id} label={label} error={error}>
       {(control) => (
         <textarea
           {...control}

@@ -1,17 +1,18 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Link } from 'react-router';
 import { focusRing } from '@/components/shell/form-controls';
 import { Pager } from '@/components/shell/pager';
 import { pageTitleClass, smallLinkClass } from '@/components/shell/page-style';
+import { RereadButton } from '@/components/shell/page-read-state';
 import { RereadPage } from '@/components/shell/reread-page';
 import { SavedNotice } from '@/components/shell/saved-notice';
-import { thaiDateOfInstant } from '@/lib/thai-date';
+import { thaiDateOfInstant, thaiDateTimeOfInstant } from '@/lib/thai-date';
 import { useDocumentTitle } from '@/lib/use-document-title';
 import { usePageInAddress } from '@/lib/use-page-in-address';
 import { wayBackState } from '@/lib/way-back';
 import { ItemStateMark } from './item-state';
-import { CANCELLED_BECAUSE, ITEM_OUTCOME_WORD, settledText } from './item-text';
+import { CANCELLED_BECAUSE, ENDED, ITEM_OUTCOME_WORD, settledText } from './item-text';
 import { PendingTransfer } from './open-items';
 import { usePeopleListWords } from './people-list-words';
 import { UNIT_TRANSFERS_PATH, UNIT_TRANSFERS_TITLE } from './review-address';
@@ -36,6 +37,7 @@ export function UnitTransfersPage() {
           ‹ {listTitle}
         </Link>
         <h1 className={pageTitleClass}>{UNIT_TRANSFERS_TITLE}</h1>
+        <p className="text-sm text-pretty text-mute">คำขอที่หน่วยนี้ส่งให้ สสอ. ตัดสิน และผลของแต่ละคำขอ</p>
       </div>
       {withdrawn && (
         <SavedNotice key={withdrawn.key}>
@@ -52,29 +54,31 @@ export function UnitTransfersPage() {
       >
         {({ requests, hasMore }) => (
           <>
-            {requests.length === 0 ? (
-              <NoneMade page={page} />
-            ) : (
-              <ul
-                aria-label={UNIT_TRANSFERS_TITLE}
-                className="divide-y divide-rule rounded-xl border border-line bg-card tabular-nums"
-              >
-                {requests.map((request) => (
-                  <li key={request.handle} className="space-y-1.5 px-4 py-3">
-                    <Request
-                      request={request}
-                      page={page}
-                      onWithdrawn={() =>
-                        setWithdrawn((before) => ({
-                          key: (before?.key ?? 0) + 1,
-                          fullName: request.fullName,
-                        }))
-                      }
-                    />
-                  </li>
-                ))}
-              </ul>
-            )}
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+              <p className="text-sm text-mute tabular-nums">
+                ข้อมูลเมื่อ {thaiDateTimeOfInstant(new Date(list.dataUpdatedAt).toISOString())}
+              </p>
+              <p role="status" className="sr-only">
+                {list.isFetching ? 'กำลังโหลดคำขอ' : `โหลดคำขอหน้า ${page} แล้ว`}
+              </p>
+              <RereadButton reading={list.isFetching} readAgain={() => void list.refetch()}>
+                โหลดใหม่
+              </RereadButton>
+            </div>
+            {requests.length === 0 && <NoneMade page={page} />}
+            <Requests
+              title={WAITS}
+              requests={requests.filter(({ outcome }) => outcome === null)}
+              page={page}
+              onWithdrawn={(fullName) =>
+                setWithdrawn((before) => ({ key: (before?.key ?? 0) + 1, fullName }))
+              }
+            />
+            <Requests
+              title={ENDED}
+              requests={requests.filter(({ outcome }) => outcome !== null)}
+              page={page}
+            />
             <Pager
               page={page}
               hasMore={hasMore}
@@ -87,6 +91,47 @@ export function UnitTransfersPage() {
           </>
         )}
       </RereadPage>
+    </section>
+  );
+}
+
+/** What a request waits for, over those that wait. */
+const WAITS = 'รอ สสอ. ตัดสิน';
+
+/** The requests of this page that wait, or that ended; nothing when there is none. */
+function Requests({
+  title,
+  requests,
+  page,
+  onWithdrawn = () => undefined,
+}: {
+  title: string;
+  requests: readonly UnitTransfer[];
+  page: number;
+  onWithdrawn?: (fullName: string) => void;
+}) {
+  const id = useId();
+  if (requests.length === 0) return null;
+  return (
+    <section className="space-y-2">
+      <h2 id={id} className="text-title font-bold">
+        {title}
+      </h2>
+      <ul
+        aria-labelledby={id}
+        className="divide-y divide-rule rounded-xl border border-line bg-card tabular-nums"
+      >
+        {requests.map((request) => (
+          // Never by the handle, which is another on every read: a reason being typed would go.
+          <li key={`${request.openedAt} ${request.fullName}`} className="space-y-1 px-4 py-3">
+            <Request
+              request={request}
+              page={page}
+              onWithdrawn={() => onWithdrawn(request.fullName)}
+            />
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -105,26 +150,24 @@ function Request({
   const asked = <span className="text-sm text-mute">ขอเมื่อ {thaiDateOfInstant(openedAt)}</span>;
   return (
     <>
-      <p className="font-semibold break-words max-sm:text-title">
+      <p className="flex min-h-11 items-center font-semibold break-words max-sm:text-title sm:min-h-0">
         {personHandle === null ? (
           fullName
         ) : (
           <Link
             to={`/person#${personHandle}`}
             state={wayBackState({ path, label: UNIT_TRANSFERS_TITLE })}
-            className={`inline-flex min-h-11 items-center rounded-[4px] text-flood underline underline-offset-4 sm:min-h-0 ${focusRing}`}
+            className={`flex min-h-11 min-w-0 items-center rounded-[4px] text-flood underline underline-offset-4 sm:min-h-0 ${focusRing}`}
           >
             {fullName}
           </Link>
         )}
       </p>{' '}
       {outcome === null ? (
-        <>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <PendingTransfer to={receivingUnit.name} /> {asked}
-          </div>{' '}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <PendingTransfer to={receivingUnit.name} /> {asked}{' '}
           <WithdrawTransfer request={handle} about={fullName} onWithdrawn={onWithdrawn} />
-        </>
+        </div>
       ) : (
         <>
           <p>
@@ -139,14 +182,27 @@ function Request({
 
 type Ended = NonNullable<UnitTransfer['outcome']>;
 
+/** How each outcome is drawn, so that a refusal is not skimmed as an approval. */
+const DRAWN_AS = {
+  approved: 'resolved',
+  rejected: 'refused',
+  withdrawn: 'ended',
+  cancelled: 'ended',
+} as const satisfies Record<Ended['kind'], string>;
+
 /** What became of a request, when, and why. */
 function Outcome({ outcome }: { outcome: Ended }) {
   return (
     <>
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-        <ItemStateMark state="resolved" word={settledText(outcome.kind).state} />{' '}
-        <span className="font-semibold">{ITEM_OUTCOME_WORD[outcome.kind]}</span>{' '}
-        <span className="text-mute">{thaiDateOfInstant(outcome.at)}</span>
+        <ItemStateMark
+          state="resolved"
+          word={ITEM_OUTCOME_WORD[outcome.kind]}
+          drawn={DRAWN_AS[outcome.kind]}
+        />{' '}
+        <span className="text-mute">
+          {settledText(outcome.kind).since} {thaiDateOfInstant(outcome.at)}
+        </span>
       </p>{' '}
       <p className="text-sm text-pretty break-words whitespace-pre-line">{whyText(outcome)}</p>
     </>

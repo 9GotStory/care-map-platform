@@ -28,7 +28,6 @@ const request = (handle: string, fullName: string, over: object = {}) => ({
   fullName,
   personHandle: `person-of-${handle}` as string | null,
   receivingUnit: { serviceUnitId: 'SU-SYN-02', name: 'สสช.ทดสอบสอง' },
-  state: 'open',
   openedAt: '2026-12-15T03:00:00.000Z',
   outcome: null as object | null,
   ...over,
@@ -36,7 +35,6 @@ const request = (handle: string, fullName: string, over: object = {}) => ({
 type Listed = ReturnType<typeof request>;
 
 const ended = (kind: string, reason: string | null, cancelledBecause: string | null = null) => ({
-  state: 'resolved',
   outcome: { kind, reason, cancelledBecause, at: '2026-12-20T03:00:00.000Z' },
 });
 
@@ -98,8 +96,11 @@ function renderAt(path: string) {
   );
 }
 
-const rows = async () =>
-  within(await screen.findByRole('list', { name: 'คำขอโอนของหน่วย' })).getAllByRole('listitem');
+/** The requests under this heading. */
+const rows = async (heading: string) =>
+  within(await screen.findByRole('list', { name: heading })).getAllByRole('listitem');
+const WAITING = 'รอ สสอ. ตัดสิน';
+const ENDED = 'สิ้นสุดแล้ว';
 const textOf = (element: HTMLElement) => element.textContent.replace(/\s+/g, ' ').trim();
 
 afterEach(() => vi.restoreAllMocks());
@@ -138,13 +139,15 @@ describe("a unit's own Transfer requests (Spec #4 story 115)", () => {
     ]);
     renderAt(PAGE);
 
-    expect((await rows()).map(textOf)).toEqual([
+    expect((await rows(WAITING)).map(textOf)).toEqual([
       'นางบัวเรียน สมมุติ ขอโอนไป สสช.ทดสอบสอง · รอ สสอ. ตัดสิน ขอเมื่อ 15 ธ.ค. 2569 ถอนคำขอ…',
-      'นายคำ สมมุติ ขอโอนไป สสช.ทดสอบสอง ขอเมื่อ 15 ธ.ค. 2569 ตัดสินแล้ว อนุมัติการโอน 20 ธ.ค. 2569 เหตุผลของ สสอ.: บ้านลูกอยู่ในเขต สสช.',
-      'นางสาย สมมุติ ขอโอนไป สสช.ทดสอบสอง ขอเมื่อ 15 ธ.ค. 2569 ตัดสินแล้ว ไม่อนุมัติการโอน 20 ธ.ค. 2569 เหตุผลของ สสอ.: ยังพักอยู่ในเขตเดิม',
-      'นายดี สมมุติ ขอโอนไป สสช.ทดสอบสอง ขอเมื่อ 15 ธ.ค. 2569 สิ้นสุดแล้ว หน่วยถอนคำขอ 20 ธ.ค. 2569 เหตุผลที่ถอน: ครอบครัวยังไม่ย้าย',
-      'นางมี สมมุติ ขอโอนไป สสช.ทดสอบสอง ขอเมื่อ 15 ธ.ค. 2569 สิ้นสุดแล้ว ยกเลิกอัตโนมัติ 20 ธ.ค. 2569 สาเหตุ: คนนี้เสียชีวิต',
-      'นายมา สมมุติ ขอโอนไป สสช.ทดสอบสอง ขอเมื่อ 15 ธ.ค. 2569 สิ้นสุดแล้ว ยกเลิกอัตโนมัติ 20 ธ.ค. 2569 สาเหตุ: รายชื่อนี้ขึ้นทะเบียนผิดพลาด',
+    ]);
+    expect((await rows(ENDED)).map(textOf)).toEqual([
+      'นายคำ สมมุติ ขอโอนไป สสช.ทดสอบสอง ขอเมื่อ 15 ธ.ค. 2569 อนุมัติการโอน ตัดสินเมื่อ 20 ธ.ค. 2569 เหตุผลของ สสอ.: บ้านลูกอยู่ในเขต สสช.',
+      'นางสาย สมมุติ ขอโอนไป สสช.ทดสอบสอง ขอเมื่อ 15 ธ.ค. 2569 ไม่อนุมัติการโอน ตัดสินเมื่อ 20 ธ.ค. 2569 เหตุผลของ สสอ.: ยังพักอยู่ในเขตเดิม',
+      'นายดี สมมุติ ขอโอนไป สสช.ทดสอบสอง ขอเมื่อ 15 ธ.ค. 2569 หน่วยถอนคำขอ สิ้นสุดเมื่อ 20 ธ.ค. 2569 เหตุผลที่ถอน: ครอบครัวยังไม่ย้าย',
+      'นางมี สมมุติ ขอโอนไป สสช.ทดสอบสอง ขอเมื่อ 15 ธ.ค. 2569 ยกเลิกอัตโนมัติ สิ้นสุดเมื่อ 20 ธ.ค. 2569 สาเหตุ: คนนี้เสียชีวิต',
+      'นายมา สมมุติ ขอโอนไป สสช.ทดสอบสอง ขอเมื่อ 15 ธ.ค. 2569 ยกเลิกอัตโนมัติ สิ้นสุดเมื่อ 20 ธ.ค. 2569 สาเหตุ: รายชื่อนี้ขึ้นทะเบียนผิดพลาด',
     ]);
   });
 
@@ -155,7 +158,8 @@ describe("a unit's own Transfer requests (Spec #4 story 115)", () => {
     ]);
     renderAt(PAGE);
 
-    const [reached, gone] = await rows();
+    const [reached] = await rows(WAITING);
+    const [gone] = await rows(ENDED);
     expect(within(reached!).getByRole('link', { name: BUA })).toHaveAttribute(
       'href',
       '/person#person-of-own-1',
@@ -182,7 +186,7 @@ describe("a unit's own Transfer requests (Spec #4 story 115)", () => {
 
     await userEvent.click(await screen.findByRole('button', { name: `ถอนคำขอ… ${BUA}` }));
     const form = screen.getByRole('form', { name: `ถอนคำขอโอน: ${BUA}` });
-    await userEvent.type(within(form).getByLabelText('เหตุผล'), 'ครอบครัวยังไม่ย้าย');
+    await userEvent.type(within(form).getByLabelText('เหตุผลที่ถอน'), 'ครอบครัวยังไม่ย้าย');
     await userEvent.click(within(form).getByRole('button', { name: 'ถอนคำขอ' }));
 
     const notice = (await screen.findByText(`ถอนคำขอโอนแล้ว: ${BUA}`)).closest('[role="status"]');
@@ -190,12 +194,13 @@ describe("a unit's own Transfer requests (Spec #4 story 115)", () => {
     expect(calls.find(({ method }) => method === 'POST')).toMatchObject({
       body: { reason: 'ครอบครัวยังไม่ย้าย' },
     });
-    expect((await rows())[0]).toHaveTextContent('หน่วยถอนคำขอ');
+    expect((await rows(ENDED))[0]).toHaveTextContent('หน่วยถอนคำขอ');
     expect(screen.queryByRole('button', { name: `ถอนคำขอ… ${BUA}` })).not.toBeInTheDocument();
   });
 
   it('say when one ended before it was withdrawn, and how to read what became of it', async () => {
-    serve(() => [request('own-1', BUA)], {
+    let decided = false;
+    serve(() => [request('own-1', BUA, decided ? ended('rejected', 'ยังพักอยู่ในเขตเดิม') : {})], {
       handler: (call) =>
         call.method === 'POST'
           ? Response.json(
@@ -208,12 +213,53 @@ describe("a unit's own Transfer requests (Spec #4 story 115)", () => {
 
     await userEvent.click(await screen.findByRole('button', { name: `ถอนคำขอ… ${BUA}` }));
     const form = screen.getByRole('form', { name: `ถอนคำขอโอน: ${BUA}` });
-    await userEvent.type(within(form).getByLabelText('เหตุผล'), 'ครอบครัวยังไม่ย้าย');
+    await userEvent.type(within(form).getByLabelText('เหตุผลที่ถอน'), 'ครอบครัวยังไม่ย้าย');
     await userEvent.click(within(form).getByRole('button', { name: 'ถอนคำขอ' }));
 
-    expect(await within(form).findByRole('group', { name: 'ยังไม่ได้บันทึก' })).toHaveTextContent(
-      'คำขอนี้สิ้นสุดไปก่อนแล้ว โหลดหน้านี้ใหม่เพื่อดูผล',
+    expect(await within(form).findByRole('group', { name: 'ยังไม่ได้ถอนคำขอ' })).toHaveTextContent(
+      'คำขอนี้สิ้นสุดไปก่อนแล้ว กด “โหลดใหม่” เพื่อดูผล',
     );
+    decided = true;
+    await userEvent.click(screen.getByRole('button', { name: 'โหลดใหม่' }));
+    expect((await rows(ENDED))[0]).toHaveTextContent('ยังพักอยู่ในเขตเดิม');
+  });
+
+  it('keep a reason being typed for one while another is withdrawn', async () => {
+    let read = 0;
+    let withdrawn = false;
+    serve(
+      () => {
+        read += 1;
+        // Every read gives a request another handle.
+        return [
+          request(`first-${read}`, BUA, withdrawn ? ended('withdrawn', 'ครอบครัวยังไม่ย้าย') : {}),
+          request(`second-${read}`, KHAM),
+        ];
+      },
+      {
+        handler: (call) => {
+          if (call.method !== 'POST') return undefined;
+          withdrawn = true;
+          return Response.json({ decided: true });
+        },
+      },
+    );
+    renderAt(PAGE);
+    const typeFor = async (fullName: string, reason: string) => {
+      await userEvent.click(await screen.findByRole('button', { name: `ถอนคำขอ… ${fullName}` }));
+      const form = screen.getByRole('form', { name: `ถอนคำขอโอน: ${fullName}` });
+      await userEvent.type(within(form).getByLabelText('เหตุผลที่ถอน'), reason);
+      return form;
+    };
+    await typeFor(KHAM, 'กำลังพิมพ์');
+    const form = await typeFor(BUA, 'ครอบครัวยังไม่ย้าย');
+
+    await userEvent.click(within(form).getByRole('button', { name: 'ถอนคำขอ' }));
+    await screen.findByText(`ถอนคำขอโอนแล้ว: ${BUA}`);
+
+    expect(
+      within(screen.getByRole('form', { name: `ถอนคำขอโอน: ${KHAM}` })).getByLabelText('เหตุผลที่ถอน'),
+    ).toHaveValue('กำลังพิมพ์');
   });
 
   it('say where one is made when there is none', async () => {
