@@ -30,19 +30,20 @@ const WAYS = {
   request: {
     title: 'ขอโอนความรับผิดชอบ',
     submit: 'ส่งคำขอโอน',
-    done: 'ส่งคำขอโอนให้ สสอ. แล้ว',
+    done: () => 'ส่งคำขอโอนให้ สสอ. แล้ว',
     reasonMissing: 'ระบุเหตุผลที่ขอโอน',
-    effect: (current: string) => `ระหว่างรอ สสอ. ตัดสิน หน่วยบริการหลักที่รับผิดชอบยังเป็น ${current}`,
+    effect: (current: string) =>
+      `ระหว่างรอ สสอ. ตัดสิน หน่วยบริการหลักที่รับผิดชอบยังเป็น ${current} ถ้า สสอ. อนุมัติ หน่วยของคุณจะเปิดหน้าบุคคลนี้ไม่ได้อีก`,
     refusals: TRANSFER_REFUSAL,
     send: requestTransfer,
   },
   direct: {
     title: 'โอนความรับผิดชอบ',
     submit: 'โอนความรับผิดชอบ',
-    done: 'โอนความรับผิดชอบแล้ว',
+    done: (to: string) => `โอนไป ${to} แล้ว`,
     reasonMissing: 'ระบุเหตุผลที่โอน',
-    effect: (current: string) =>
-      `มีผลทันที หน่วยที่เลือกจะเป็นหน่วยบริการหลักที่รับผิดชอบ และ ${current} จะเปิดหน้าบุคคลนี้ไม่ได้อีก`,
+    effect: (current: string, to = 'หน่วยที่เลือก') =>
+      `มีผลทันที ${to} จะเป็นหน่วยบริการหลักที่รับผิดชอบ และ ${current} จะเปิดหน้าบุคคลนี้ไม่ได้อีก`,
     refusals: DIRECT_TRANSFER_REFUSAL,
     send: transferPerson,
   },
@@ -67,12 +68,12 @@ export function TransferAction({ handle, person }: { handle: string; person: Per
     : person.canRequestTransfer
       ? 'request'
       : null;
-  // Which it was is kept: once sent, a unit may ask no more.
-  const [sent, setSent] = useState<Way | null>(null);
-  if (step === 'sent' && sent) {
+  // What was done is kept: once sent, a unit may ask no more.
+  const [done, setDone] = useState<string | null>(null);
+  if (step === 'sent') {
     return (
       <SavedNotice>
-        <strong>{WAYS[sent].done}</strong>
+        <strong>{done}</strong>
       </SavedNotice>
     );
   }
@@ -84,8 +85,8 @@ export function TransferAction({ handle, person }: { handle: string; person: Per
         way={way}
         current={responsibleUnit}
         onCancel={() => setStep('cancelled')}
-        onSent={() => {
-          setSent(way);
+        onSent={(to) => {
+          setDone(WAYS[way].done(to));
           setStep('sent');
         }}
       />
@@ -114,16 +115,23 @@ function TransferForm({
   way: Way;
   current: { serviceUnitId: string; name: string };
   onCancel: () => void;
-  onSent: () => void;
+  onSent: (receivingUnit: string) => void;
 }) {
   const { title: name, submit, reasonMissing, effect, refusals, send } = WAYS[way];
   const id = useId();
   const options = useQuery(registrationOptionsQueryOptions);
   const read = usePageRead(options);
   const [receivingUnitId, setReceivingUnitId] = useState('');
+  const receivingUnit = options.data?.serviceUnits.find(
+    (unit) => unit.serviceUnitId === receivingUnitId,
+  );
   const [reason, setReason] = useState('');
   const [tried, setTried] = useState(false);
-  const request = usePersonChange(handle, (input: TransferRequest) => send(handle, input), onSent);
+  const request = usePersonChange(
+    handle,
+    (input: TransferRequest) => send(handle, input),
+    () => onSent(receivingUnit?.name ?? ''),
+  );
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => title.current?.focus(), []);
   const unitProblem = receivingUnitId === '' ? 'เลือกหน่วยที่จะรับดูแลต่อ' : undefined;
@@ -188,7 +196,9 @@ function TransferForm({
               />
             )}
           </Field>
-          <p className="text-sm text-pretty text-mute">{effect(current.name)}</p>
+          <p className="text-sm text-pretty text-mute">
+            {effect(current.name, receivingUnit?.name)}
+          </p>
         </>
       )}
       {request.isError && <SaveFailure failure={request.error} reasons={refusals} />}

@@ -7,10 +7,10 @@ import { standingIdOf } from '../aliases/alias-repository';
 import {
   CURRENT_FACTS,
   LAST_VILLAGE_IF_ANY,
-  latest,
   type Condition,
   type PersonRow,
 } from '../people/person-repository';
+import { unitNamed } from '../people/transfer-repository';
 import {
   inState,
   orderOf,
@@ -35,14 +35,8 @@ const REQUESTS = `
   JOIN registry_person p ON p.person_id = ${standingIdOf('person', 'w.person_id')}
   ${CURRENT_FACTS} ${LAST_VILLAGE_IF_ANY}`;
 
-/** The current name of the unit in this column of `w`, joined as `alias`. */
-const unitNamed = (alias: string, column: string) => `
-  JOIN registry_service_unit_version ${alias}
-    ON ${alias}.service_unit_id = w.${column}
-   AND ${latest('registry_service_unit_version', alias, 'service_unit_id')}`;
-
-const FROM_AND_TO = `${unitNamed('giving', 'current_service_unit_id')}
-  ${unitNamed('receiving', 'receiving_service_unit_id')}`;
+const FROM_AND_TO = `${unitNamed('giving', 'w.current_service_unit_id')}
+  ${unitNamed('receiving', 'w.receiving_service_unit_id')}`;
 
 /** A request as the list shows it, over REQUESTS and FROM_AND_TO. */
 const LISTED_COLUMNS = `
@@ -98,7 +92,7 @@ export async function findTransfer(db: D1Database, requestId: string): Promise<T
               p.person_id AS personId, r.status AS registrationStatus, v.status AS vitalStatus,
               c.primary_service_unit_id AS serviceUnitId, u.name AS serviceUnitName,
               c.version AS careVersion
-         FROM ${REQUESTS} ${FROM_AND_TO} ${unitNamed('asking', 'requesting_service_unit_id')}
+         FROM ${REQUESTS} ${FROM_AND_TO} ${unitNamed('asking', 'w.requesting_service_unit_id')}
         WHERE w.item_id = ?`,
     )
     .bind(requestId)

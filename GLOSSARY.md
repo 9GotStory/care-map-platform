@@ -201,7 +201,7 @@ A **Service Unit** that shares in the care of a **Person** alongside the **Prima
 _Avoid_: Secondary hospital, co-owner
 
 **Transfer** (การโอนความรับผิดชอบ):
-Moving the **Primary Responsible Unit** role for a **Person** from one **Service Unit** to another, done deliberately by an authorised person. The sending or receiving unit may request one with a reason; the **District Health Office** approves or rejects the request, or performs a Transfer directly. A Person has at most one pending request, which the requesting unit may withdraw. The Primary Responsible Unit does not change while a request is pending. A **Relocation** may prompt a review but never causes a Transfer.
+Moving the **Primary Responsible Unit** role for a **Person** from one **Service Unit** to another, done deliberately by an authorised person. The sending or receiving unit may request one with a reason; the **District Health Office** approves or rejects the request, or performs a Transfer directly. A Person has at most one pending request, which the requesting unit may withdraw. A request that waits is cancelled when the Person dies or is marked **Registered in Error**. The Primary Responsible Unit does not change while a request is pending. A **Relocation** may prompt a review but never causes a Transfer.
 _Avoid_: Changing hospital_id, reassignment on move
 
 **Unassigned** (ยังไม่มีหน่วยรับผิดชอบ):

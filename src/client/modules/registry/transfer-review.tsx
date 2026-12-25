@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { DataQualityTag } from '@/components/shell/data-quality-tag';
 import { smallLinkClass } from '@/components/shell/page-style';
 import { NOT_ACTIVE, REGISTRATION_STATUS_LABEL } from '@/lib/person-labels';
+import { thaiDateOfInstant } from '@/lib/thai-date';
 import { wayBackState, type WayBack } from '@/lib/way-back';
 import type { TransferCancellation } from '@shared/schemas/work-queues';
 import { FactRow } from './facts-list';
@@ -20,6 +21,20 @@ import type { OpenedItem } from './work-queue';
 const CANCELLED_BECAUSE: Record<TransferCancellation, string> = {
   deceased: 'คนนี้เสียชีวิต',
   registered_in_error: 'รายชื่อนี้ขึ้นทะเบียนผิดพลาด',
+};
+
+/** How a request ended: whoever caused a cancellation recorded something else, and decided nothing. */
+const endedWords = (resolution: NonNullable<TransferView['request']['resolution']>) => {
+  const { cancelledBecause, reason, decided } = resolution;
+  const said = { title: 'ผลของคำขอ', overtaken: 'คำขอนี้สิ้นสุดไปก่อนแล้ว' };
+  if (cancelledBecause === null) {
+    return { ...said, why: `เหตุผล: ${reason}`, stamp: stampText(decided) };
+  }
+  return {
+    ...said,
+    why: `สาเหตุ: ${CANCELLED_BECAUSE[cancelledBecause]}`,
+    stamp: `${thaiDateOfInstant(decided.at)}${decided.by ? ` จากการบันทึกของ ${decided.by}` : ''}`,
+  };
 };
 
 /** The units of a Transfer, the one that has the Person first. */
@@ -53,17 +68,18 @@ function ReviewedTransfer({
   const [overtaken, setOvertaken] = useState(false);
   const said: Record<TransferAnswer, string> = {
     approval: `อนุมัติการโอนแล้ว: ${person.fullName} ไป ${request.receivingUnit.name}`,
-    rejection: `บันทึกว่าไม่อนุมัติการโอนแล้ว: ${person.fullName}`,
+    rejection: `ไม่อนุมัติคำขอโอนแล้ว: ${person.fullName}`,
   };
   return (
     <ItemView
       about={person.fullName}
-      asks="ขอโอนหน่วยรับผิดชอบ"
+      asks="ขอโอนความรับผิดชอบ"
       item={request}
       stands={resolution ? settledText(resolution.outcome).state : undefined}
       raised={`${request.requestingUnit.name} ขอเมื่อ ${stampText(request.opened)}`}
       takesFocus={takesFocus}
     >
+      {cannotApprove !== null && <CannotApprove why={cannotApprove} person={person} />}
       <dl className="divide-y divide-rule rounded-xl border border-line bg-card px-4 py-2">
         <FactRow what="หน่วยบริการหลักที่รับผิดชอบ">
           <FromUnitToUnit from={request.currentUnit} to={request.receivingUnit} />
@@ -75,33 +91,24 @@ function ReviewedTransfer({
       <PersonNow person={person} wayBack={{ path, label: 'คำขอโอน' }} />
       {resolution ? (
         <Resolution
-          title="ผลของคำขอ"
           resolution={resolution}
-          why={
-            resolution.cancelledBecause === null
-              ? `เหตุผล: ${resolution.reason}`
-              : `สาเหตุ: ${CANCELLED_BECAUSE[resolution.cancelledBecause]}`
-          }
+          words={endedWords(resolution)}
           overtaken={overtaken}
-          overtakenBy="คำขอนี้สิ้นสุดไปก่อนแล้ว"
           onNext={onNext}
         />
       ) : (
-        <>
-          {cannotApprove !== null && <CannotApprove why={cannotApprove} person={person} />}
-          <TransferDecisionForm
-            requestHandle={handle}
-            from={request.currentUnit.name}
-            to={request.receivingUnit.name}
-            canApprove={cannotApprove === null}
-            onDecided={(answer) => onDecided(said[answer])}
-            onOvertaken={async () => {
-              await readAgain();
-              setOvertaken(true);
-            }}
-            readAgain={readAgain}
-          />
-        </>
+        <TransferDecisionForm
+          requestHandle={handle}
+          from={request.currentUnit.name}
+          to={request.receivingUnit.name}
+          canApprove={cannotApprove === null}
+          onDecided={(answer) => onDecided(said[answer])}
+          onOvertaken={async () => {
+            await readAgain();
+            setOvertaken(true);
+          }}
+          readAgain={readAgain}
+        />
       )}
     </ItemView>
   );
@@ -119,9 +126,12 @@ function PersonNow({ person, wayBack }: { person: TransferView['person']; wayBac
         {placeText(person) ?? <DataQualityTag>ยังไม่บันทึกที่อยู่</DataQualityTag>}
       </p>
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-        <RecordStateContext value={recordStateOf(person)}>
-          <CurrentUnitText unit={person.responsibleUnit} />
-        </RecordStateContext>{' '}
+        <span>
+          <span className="text-mute">หน่วยที่รับผิดชอบ:</span>{' '}
+          <RecordStateContext value={recordStateOf(person)}>
+            <CurrentUnitText unit={person.responsibleUnit} />
+          </RecordStateContext>
+        </span>{' '}
         <span>ทะเบียน: {REGISTRATION_STATUS_LABEL[person.registrationStatus]}</span>{' '}
         <VitalStatusText status={person.vitalStatus} />
       </p>
@@ -136,20 +146,34 @@ function PersonNow({ person, wayBack }: { person: TransferView['person']; wayBac
   );
 }
 
-/** Why the request can only be rejected now, with what changed (story 118). */
-function CannotApprove({ why, person }: { why: string; person: TransferView['person'] }) {
+type CannotApproveCode = NonNullable<TransferView['cannotApprove']>;
+
+/** Why the request can only be rejected now, and whether it may be asked for again (story 117). */
+function CannotApprove({
+  why,
+  person,
+}: {
+  why: CannotApproveCode;
+  person: TransferView['person'];
+}) {
   const id = useId();
-  const changed: ReactNode =
-    why === 'RESPONSIBLE_UNIT_CHANGED' ? (
-      <>
-        หน่วยบริการหลักที่รับผิดชอบเปลี่ยนไปแล้วหลังจากส่งคำขอนี้ ตอนนี้:{' '}
-        <ResponsibleUnitText unit={person.responsibleUnit} />
-      </>
-    ) : (
-      <>
-        {NOT_ACTIVE} แล้ว ตอนนี้: {REGISTRATION_STATUS_LABEL[person.registrationStatus]}
-      </>
-    );
+  const unit = person.responsibleUnit;
+  const changed: Record<CannotApproveCode, { what: ReactNode; next: string | null }> = {
+    PERSON_DECEASED: { what: 'คนนี้เสียชีวิตแล้ว จึงไม่มีความรับผิดชอบให้โอน', next: null },
+    PERSON_NOT_ACTIVE: {
+      what: `${NOT_ACTIVE} แล้ว ตอนนี้: ${REGISTRATION_STATUS_LABEL[person.registrationStatus]}`,
+      next: `ขอโอนใหม่ได้เมื่อกลับมา${REGISTRATION_STATUS_LABEL.active}`,
+    },
+    RESPONSIBLE_UNIT_CHANGED: {
+      what: (
+        <>
+          หน่วยบริการหลักที่รับผิดชอบเปลี่ยนไปแล้วหลังจากส่งคำขอนี้ ตอนนี้: <ResponsibleUnitText unit={unit} />
+        </>
+      ),
+      next: unit.kind === 'unit' ? `ถ้ายังต้องโอน ${unit.name} ส่งคำขอใหม่ได้` : null,
+    },
+  };
+  const { what, next } = changed[why];
   return (
     <div
       role="group"
@@ -159,10 +183,8 @@ function CannotApprove({ why, person }: { why: string; person: TransferView['per
       <p id={id} className="font-bold">
         คำขอนี้อนุมัติไม่ได้แล้ว
       </p>
-      <p className="text-pretty">{changed}</p>
-      <p className="text-sm text-pretty text-mute">
-        ปิดคำขอนี้ด้วยการไม่อนุมัติ ถ้ายังต้องโอน หน่วยส่งคำขอใหม่ได้
-      </p>
+      <p className="text-pretty">{what}</p>
+      <p className="text-sm text-pretty text-mute">ปิดคำขอนี้ด้วยการไม่อนุมัติ{next && ` ${next}`}</p>
     </div>
   );
 }

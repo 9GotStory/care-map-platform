@@ -38,7 +38,7 @@ export const ITEM_OUTCOME_WORD: Record<AnyOutcome, string> = {
   approved: 'อนุมัติการโอน',
   rejected: 'ไม่อนุมัติการโอน',
   withdrawn: 'หน่วยถอนคำขอ',
-  cancelled: 'ระบบยกเลิกคำขอ',
+  cancelled: 'ยกเลิกอัตโนมัติ',
 };
 
 /** The outcomes nobody at the office decided, so that they are never said to have. */

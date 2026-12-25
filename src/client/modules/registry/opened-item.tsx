@@ -92,25 +92,43 @@ export function ItemView({
   );
 }
 
+/** What a queue says of how an item ended. */
+interface ResolutionWords {
+  title: string;
+  why: string;
+  /** When, and by whom. */
+  stamp: string;
+  /** To whoever was deciding it, when something came first. */
+  overtaken: string;
+}
+
+const decisionWords = ({ reason, decided }: Settled): ResolutionWords => ({
+  title: 'ผลการตัดสิน',
+  why: `เหตุผล: ${reason}`,
+  stamp: stampText(decided),
+  overtaken: 'มีผู้อื่นตัดสินรายการนี้ไปก่อนแล้ว',
+});
+
+interface Settled {
+  outcome: AnyOutcome;
+  reason: string | null;
+  decided: Recorded;
+}
+
 /**
  * How an item was decided, kept to read (Spec #4 story 12); first to whoever was deciding it
  * when a colleague did (story 18), with the way on to the next.
  */
 export function Resolution({
   resolution,
-  title = 'ผลการตัดสิน',
-  why = `เหตุผล: ${resolution.reason}`,
+  words = decisionWords(resolution),
   overtaken,
-  overtakenBy = 'มีผู้อื่นตัดสินรายการนี้ไปก่อนแล้ว',
   onNext,
 }: {
-  resolution: { outcome: AnyOutcome; reason: string | null; decided: Recorded };
-  title?: string;
-  /** Why it ended so, where that is not a decision's reason. */
-  why?: string;
+  resolution: Settled;
+  /** Where the item may have ended without a decision. */
+  words?: ResolutionWords;
   overtaken: boolean;
-  /** What came first, where it may not have been a decision. */
-  overtakenBy?: string;
   onNext: () => Promise<void>;
 }) {
   const id = useId();
@@ -120,7 +138,7 @@ export function Resolution({
         <FailureMessage
           tone="critical"
           what="ยังไม่ได้บันทึก"
-          details={[overtakenBy, `${title}อยู่ด้านล่าง ไม่ต้องบันทึกซ้ำ`]}
+          details={[words.overtaken, `${words.title}อยู่ด้านล่าง ไม่ต้องบันทึกซ้ำ`]}
         />
       )}
       <div
@@ -129,11 +147,11 @@ export function Resolution({
         className="space-y-1 rounded-xl border border-line bg-card p-4 tabular-nums"
       >
         <h3 id={id} className="text-label font-semibold text-mute">
-          {title}
+          {words.title}
         </h3>
         <p className="text-title font-bold">{ITEM_OUTCOME_WORD[resolution.outcome]}</p>
-        <p className="text-pretty break-words whitespace-pre-line">{why}</p>
-        <p className="text-sm text-mute">{stampText(resolution.decided)}</p>
+        <p className="text-pretty break-words whitespace-pre-line">{words.why}</p>
+        <p className="text-sm text-mute">{words.stamp}</p>
       </div>
       {overtaken && (
         <button type="button" onClick={() => void onNext()} className={secondaryButtonClass}>

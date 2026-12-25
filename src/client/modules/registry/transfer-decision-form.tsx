@@ -1,6 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { SaveFailure } from '@/components/shell/save-failure';
-import { failureCode } from '@/lib/failure-code';
+import { failureCode, hasCode } from '@/lib/failure-code';
+import type { ErrorCode } from '@shared/schemas/error-code';
 import { DecisionForm } from './decision-form';
 import { TRANSFER_DECISION_REFUSAL } from './people-labels';
 import { useReasonDraft } from './reason-draft';
@@ -10,11 +11,11 @@ const APPROVE = 'อนุมัติการโอน';
 const REJECT = 'ไม่อนุมัติ';
 
 /** What changed about the Person since the request was opened: it is shown again as it is now. */
-const OUTDATED: readonly (string | undefined)[] = [
+const OUTDATED: ReadonlySet<ErrorCode> = new Set([
   'PERSON_NOT_ACTIVE',
   'PERSON_DECEASED',
   'RESPONSIBLE_UNIT_CHANGED',
-];
+]);
 
 /** Approves a Transfer request or not, with one reason for either (Spec #4 stories 10, 112, 113). */
 export function TransferDecisionForm({
@@ -44,19 +45,20 @@ export function TransferDecisionForm({
       await onDecided(answer);
     },
     onError: async (failure) => {
-      const code = failureCode(failure);
-      if (code === 'ITEM_ALREADY_DECIDED') await onOvertaken();
-      else if (OUTDATED.includes(code)) await readAgain();
+      if (failureCode(failure) === 'ITEM_ALREADY_DECIDED') await onOvertaken();
+      else if (hasCode(failure, OUTDATED)) await readAgain();
     },
   });
   const saving = (answer: TransferAnswer) => decide.isPending && decide.variables === answer;
   const reject = {
     action: REJECT,
+    effect: canApprove ? `${REJECT}: หน่วยที่รับผิดชอบยังเป็น ${from}` : 'ปิดคำขอนี้โดยหน่วยที่รับผิดชอบไม่เปลี่ยน',
     saving: saving('rejection'),
     onDecide: () => decide.mutate('rejection'),
   };
   const approve = {
     action: APPROVE,
+    effect: `อนุมัติ: ${to} จะเป็นหน่วยบริการหลักที่รับผิดชอบทันที และ ${from} จะเปิดหน้าบุคคลนี้ไม่ได้อีก`,
     saving: saving('approval'),
     onDecide: () => decide.mutate('approval'),
   };
@@ -66,11 +68,6 @@ export function TransferDecisionForm({
       reason={reason}
       setReason={setReason}
       {...(canApprove ? { ...approve, other: reject } : reject)}
-      effect={
-        canApprove
-          ? `ถ้าอนุมัติ ${to} จะเป็นหน่วยบริการหลักที่รับผิดชอบทันที และ ${from} จะเปิดหน้าบุคคลนี้ไม่ได้อีก ถ้าไม่อนุมัติ หน่วยที่รับผิดชอบไม่เปลี่ยน`
-          : 'ปิดคำขอนี้โดยหน่วยที่รับผิดชอบไม่เปลี่ยน'
-      }
       failure={
         decide.isError && (
           <SaveFailure

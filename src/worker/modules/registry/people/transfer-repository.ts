@@ -16,6 +16,12 @@ export interface TransferRequestRow extends RecordedRow {
   reason: string;
 }
 
+/** The current name of the unit in this column, joined as `alias`. */
+export const unitNamed = (alias: string, column: string) => `
+  JOIN registry_service_unit_version ${alias}
+    ON ${alias}.service_unit_id = ${column}
+   AND ${latest('registry_service_unit_version', alias, 'service_unit_id')}`;
+
 /** A request `t` nothing has decided, withdrawn or cancelled yet. */
 const PENDING = `NOT EXISTS (SELECT 1 FROM registry_transfer_outcome d
                               WHERE d.request_id = t.request_id)`;
@@ -28,10 +34,6 @@ export async function pendingTransferRequests(
   db: D1Database,
   personId: string,
 ): Promise<TransferRequestRow[]> {
-  const nameOf = (alias: string, column: string) => `
-    JOIN registry_service_unit_version ${alias}
-      ON ${alias}.service_unit_id = t.${column}
-     AND ${latest('registry_service_unit_version', alias, 'service_unit_id')}`;
   const { results } = await db
     .prepare(
       `SELECT t.request_id AS requestId, t.requesting_service_unit_id AS requestingUnitId,
@@ -39,8 +41,8 @@ export async function pendingTransferRequests(
               t.receiving_service_unit_id AS receivingUnitId, receiving.name AS receivingUnitName,
               t.reason, t.requested_at AS recordedAt, t.requested_by AS recordedBy
          FROM registry_transfer_request t
-         ${nameOf('asking', 'requesting_service_unit_id')}
-         ${nameOf('receiving', 'receiving_service_unit_id')}
+         ${unitNamed('asking', 't.requesting_service_unit_id')}
+         ${unitNamed('receiving', 't.receiving_service_unit_id')}
         WHERE t.person_id IN ${idsLeadingTo('person', '?1')} AND ${PENDING}
         ORDER BY t.requested_at, t.request_id`,
     )

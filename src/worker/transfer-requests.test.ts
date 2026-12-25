@@ -508,7 +508,7 @@ describe.each([
   },
 );
 
-describe('what changed about the Person while a request waited (Spec #4 story 118)', () => {
+describe('what changed about the Person while a request waited (Spec #4 story 117)', () => {
   it.each(['moved_out', 'inactive'] as const)(
     'keeps the request for a decision once they are %s, says so, and lets it only be rejected',
     async (status) => {
@@ -566,6 +566,24 @@ describe('what changed about the Person while a request waited (Spec #4 story 11
     expect((await personPage(standing!, UNIT_B)).responsibleUnit).toMatchObject({
       serviceUnitId: UNIT_B_ID,
     });
+  });
+
+  it('waits for the other request when both of two merged records had one, and says so', async () => {
+    const [mergedAway, standing] = ['นางทดสอบ สองคำขอ เก่า', 'นางทดสอบ สองคำขอ คงไว้'];
+    await requested(mergedAway);
+    const handle = await requestOf(mergedAway);
+    await requested(standing);
+    const other = await requestOf(standing);
+    await mergeAway(env.DB, 'person', mergedAway, standing);
+
+    expect(await codeOf(await decide(handle, 'approval'))).toEqual({
+      status: 409,
+      code: 'TRANSFER_PENDING',
+    });
+    await expectUndecided(handle);
+
+    expect((await decide(other, 'rejection')).status).toBe(200);
+    expect((await decide(handle, 'approval')).status).toBe(200);
   });
 });
 
@@ -660,7 +678,7 @@ async function registeredForOffice(fullName: string) {
   return (await handleIn(fullName, DHO))!;
 }
 
-describe('the office transfers directly (Spec #4 story 115)', () => {
+describe('the office transfers directly (Spec #4 story 114)', () => {
   it('makes the chosen unit responsible at once, with no request, and keeps the history', async () => {
     const handle = await registeredForOffice('นางทดสอบ โอนตรง');
 
@@ -796,7 +814,7 @@ describe('a unit asks only about someone Active (#59; Spec #4 story 107)', () =>
   });
 });
 
-describe('a Transfer on the person page (Spec #4 stories 13, 109, 115)', () => {
+describe('a Transfer on the person page (Spec #4 stories 13, 111, 114)', () => {
   it('opens the pending request in the queue for the office alone', async () => {
     const fullName = 'นางทดสอบ เปิดจากหน้าบุคคล';
     const unitHandle = await requested(fullName);
@@ -951,6 +969,26 @@ describe.each(ENDINGS)(
       }
     });
 
+    it('is never both approved and cancelled, when both are confirmed at the same moment', async () => {
+      for (const round of ['หนึ่ง', 'สอง', 'สาม']) {
+        const fullName = about(`อนุมัติชน${round}`);
+        await requested(fullName);
+        const request = await requestOf(fullName);
+        const handle = (await handleIn(fullName, headers))!;
+        const { seen } = await consequencesOf(handle);
+
+        const [approved, ended] = await Promise.all([
+          decide(request, 'approval'),
+          confirm(handle, seen),
+        ]);
+
+        expect([approved.status === 200, ended.status === 201].filter(Boolean)).toHaveLength(1);
+        expect((await view(request)).request.resolution?.outcome).toBe(
+          approved.status === 200 ? 'approved' : 'cancelled',
+        );
+      }
+    });
+
     it('still waits when the Audit Log cannot be written, and nothing else happened either', async () => {
       await requested(about('บันทึกล่ม'));
       const handle = (await handleIn(about('บันทึกล่ม'), headers))!;
@@ -1092,7 +1130,7 @@ describe('what never moves a Person to another unit (ADR-0007; Spec #4 story 119
 });
 
 describe('who works the queue (Spec #4 stories 4, 19, 121)', () => {
-  it('no longer does on the next request once their role is revoked', async () => {
+  it('no longer does anything on the next request once their role is revoked', async () => {
     const userId = '0b9f6a2e-0000-4000-8000-0000000059a9';
     await seedAccount(env.DB, {
       userId,
@@ -1102,21 +1140,25 @@ describe('who works the queue (Spec #4 stories 4, 19, 121)', () => {
       subject: 'transfer-revoked',
       roles: [{ role: 'district_health_office_staff' }],
     });
-    const revoked = as('transfer-revoked');
-    await requested('นางทดสอบ ถอนสิทธิ์');
-    const handle = (await transfers('', NOW, revoked)).find(
-      ({ fullName }) => fullName === 'นางทดสอบ ถอนสิทธิ์',
+    const headers = as('transfer-revoked');
+    const [waiting, unasked] = ['นางทดสอบ ถอนสิทธิ์', 'นางทดสอบ ถอนสิทธิ์โอนตรง'];
+    await requested(waiting);
+    await register(unasked);
+    const handle = (await transfers('', NOW, headers)).find(
+      ({ fullName }) => fullName === waiting,
     )!.handle;
+    const unaskedHandle = (await handleIn(unasked, headers))!;
 
     await env.DB.prepare('DELETE FROM platform_role_assignment WHERE user_id = ?')
       .bind(userId)
       .run();
 
-    expect(await codeOf(await decide(handle, 'approval', { headers: revoked }))).toEqual({
-      status: 403,
-      code: 'FORBIDDEN',
-    });
-    await expectUndecided(await requestOf('นางทดสอบ ถอนสิทธิ์'));
+    const forbidden = { status: 403, code: 'FORBIDDEN' };
+    expect(await codeOf(await decide(handle, 'approval', { headers }))).toEqual(forbidden);
+    expect(await codeOf(await decide(handle, 'rejection', { headers }))).toEqual(forbidden);
+    expect(await codeOf(await direct(unaskedHandle, { headers }))).toEqual(forbidden);
+    await expectUndecided(await requestOf(waiting));
+    expect((await personPage((await handleIn(unasked, DHO))!)).careHistory).toHaveLength(1);
   });
 
   it('is never given the ID of a request or of a Person', async () => {

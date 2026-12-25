@@ -126,7 +126,9 @@ describe('a Transfer request that waits when a death is confirmed (Spec #4 story
     const words = 'คำขอโอน';
     if (told) {
       expect(ends).toHaveTextContent(words);
-      expect(ends).toHaveTextContent('คำขอโอนไป สสช.ทดสอบสอง จะถูกยกเลิก');
+      expect(ends).toHaveTextContent(
+        'คำขอโอนไป สสช.ทดสอบสอง จะถูกยกเลิก และไม่กลับมาแม้แก้การบันทึกภายหลัง',
+      );
     } else {
       expect(ends).not.toHaveTextContent(words);
     }

@@ -63,8 +63,8 @@ export const CONTACT_NUMBER_ACTIONS = {
 export const TRANSFER_ACTIONS = { request: 'transfer.request' } as const;
 
 /**
- * Deciding a Transfer request, and transferring directly without one (Spec #4 stories 112, 113,
- * 115; #59): District Health Office Staff.
+ * Deciding a Transfer request, and transferring directly without one (Spec #4 stories 112–114;
+ * #59): District Health Office Staff.
  */
 export const TRANSFER_DECISION_ACTIONS = {
   approve: 'transfer.approve',

@@ -17,6 +17,7 @@ export function DeathConsequencesList({ consequences }: { consequences: DeathCon
         {cancelsTransfers.length > 0 && (
           <FactRow what="คำขอที่รอ สสอ. ตัดสิน">
             คำขอโอนไป {cancelsTransfers.map(({ name }) => name).join(', ')} จะถูกยกเลิก
+            และไม่กลับมาแม้แก้การบันทึกภายหลัง
           </FactRow>
         )}
         <FactRow what="การติดตามในโมดูลอื่น">ทุกรายการที่ยังเปิดอยู่</FactRow>

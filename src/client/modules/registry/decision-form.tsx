@@ -35,7 +35,7 @@ export function DecisionForm({
   clearFailure: () => void;
   onDecide: () => void;
   /** The other answer the same reason may be given for, beside the first and no less prominent. */
-  other?: { action: string; saving: boolean; onDecide: () => void };
+  other?: { action: string; effect: ReactNode; saving: boolean; onDecide: () => void };
   /** Any other way on, beside the answers. */
   children?: ReactNode;
 }) {
@@ -74,9 +74,10 @@ export function DecisionForm({
         onChange={setReason}
       />
       {failure}
-      <p id={`${id}-effect`} className="text-sm text-pretty text-mute">
-        {effect}
-      </p>
+      <div className="space-y-1 text-sm text-pretty text-mute">
+        <p id={`${id}-effect`}>{effect}</p>
+        {other && <p id={`${id}-other-effect`}>{other.effect}</p>}
+      </div>
       <div className="flex flex-wrap items-center gap-3 max-sm:flex-col max-sm:items-stretch">
         <SaveButton
           label={action}
@@ -91,7 +92,7 @@ export function DecisionForm({
             saving={other.saving}
             blocked={blocked}
             value={OTHER}
-            describedBy={`${id}-effect`}
+            describedBy={`${id}-other-effect`}
             className={`${secondaryButtonClass} max-sm:w-full`}
           />
         )}

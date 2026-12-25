@@ -231,7 +231,7 @@ describe('the Transfer requests queue (Spec #4 stories 2, 3, 5–7, 12)', () => 
     ['rejected', 'ไม่อนุมัติการโอน', 'ตัดสินแล้ว', 'ตัดสินเมื่อ'],
     // Nobody at the office decided these, so they are not said to have been.
     ['withdrawn', 'หน่วยถอนคำขอ', 'สิ้นสุดแล้ว', 'สิ้นสุดเมื่อ'],
-    ['cancelled', 'ระบบยกเลิกคำขอ', 'สิ้นสุดแล้ว', 'สิ้นสุดเมื่อ'],
+    ['cancelled', 'ยกเลิกอัตโนมัติ', 'สิ้นสุดแล้ว', 'สิ้นสุดเมื่อ'],
   ])(
     'shows the settled ones apart, with how each ended: %s',
     async (outcome, words, state, since) => {
@@ -315,6 +315,10 @@ describe('a Transfer request opened (Spec #4 stories 8, 111)', () => {
     await waitFor(() => expect(within(view).getByRole('heading', { level: 2 })).toHaveFocus());
     expect(view).toHaveTextContent('รพ.สต.ทดสอบหนึ่ง ขอเมื่อ 10 ธ.ค. 2569 โดย สมศรี ทดสอบ');
     expect(within(view).getByText('ย้ายไปอยู่กับลูก')).toBeVisible();
+    expect(view).toHaveTextContent('ขอโอนความรับผิดชอบ');
+    expect(within(view).getByRole('region', { name: 'ข้อมูลตอนนี้' })).toHaveTextContent(
+      'หน่วยที่รับผิดชอบ: รพ.สต.ทดสอบหนึ่ง',
+    );
     expect(view).toHaveTextContent('จาก รพ.สต.ทดสอบหนึ่ง ไป สสช.ทดสอบสอง');
     const link = within(view).getByRole('link', { name: 'เปิดหน้าบุคคล' });
     expect(link).toHaveAttribute('href', `/person#person-of-${BUA}`);
@@ -326,12 +330,18 @@ describe('a Transfer request opened (Spec #4 stories 8, 111)', () => {
     [
       'PERSON_NOT_ACTIVE',
       { registrationStatus: 'moved_out' },
-      ['สถานะของคนนี้ไม่ใช่ “อยู่ในทะเบียน”', 'ย้ายออก'],
+      ['สถานะของคนนี้ไม่ใช่ “อยู่ในทะเบียน”', 'ย้ายออก', 'ขอโอนใหม่ได้เมื่อกลับมาอยู่ในทะเบียน'],
     ],
     [
       'RESPONSIBLE_UNIT_CHANGED',
       { responsibleUnit: { kind: 'unit', ...UNIT_THREE } },
-      ['หน่วยบริการหลักที่รับผิดชอบเปลี่ยนไปแล้ว', 'รพ.สต.ทดสอบสาม'],
+      ['หน่วยบริการหลักที่รับผิดชอบเปลี่ยนไปแล้ว', 'รพ.สต.ทดสอบสาม', 'ถ้ายังต้องโอน รพ.สต.ทดสอบสาม ส่งคำขอใหม่ได้'],
+    ],
+    // Only a request older than the rule that a death cancels it.
+    [
+      'PERSON_DECEASED',
+      { vitalStatus: 'deceased', responsibleUnit: { kind: 'unassigned' } },
+      ['คนนี้เสียชีวิตแล้ว จึงไม่มีความรับผิดชอบให้โอน'],
     ],
   ])(
     'says why it can no longer be approved and offers only the rejection: %s',
@@ -341,8 +351,13 @@ describe('a Transfer request opened (Spec #4 stories 8, 111)', () => {
 
       const view = await request();
 
-      expect(view).toHaveTextContent('อนุมัติไม่ได้แล้ว');
-      for (const words of said) expect(view).toHaveTextContent(words);
+      const notice = within(view).getByRole('group', { name: 'คำขอนี้อนุมัติไม่ได้แล้ว' });
+      for (const words of said) expect(notice).toHaveTextContent(words);
+      // Told before the reader works through a request that has only one answer left.
+      expect(
+        notice.compareDocumentPosition(within(view).getByText('เหตุผลที่ขอ')) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
       expect(within(view).queryByRole('button', { name: 'อนุมัติการโอน' })).toBeNull();
       expect(within(view).getByRole('button', { name: 'ไม่อนุมัติ' })).toBeVisible();
     },
@@ -358,13 +373,13 @@ describe('a Transfer request opened (Spec #4 stories 8, 111)', () => {
     [
       'cancelled by a death',
       { outcome: 'cancelled', reason: null, cancelledBecause: 'deceased' },
-      ['ระบบยกเลิกคำขอ', 'สาเหตุ: คนนี้เสียชีวิต'],
+      ['ยกเลิกอัตโนมัติ', 'สาเหตุ: คนนี้เสียชีวิต', '15 ธ.ค. 2569 จากการบันทึกของ สมชาย ทดสอบ'],
       'สิ้นสุดแล้ว',
     ],
     [
       'cancelled by an error',
       { outcome: 'cancelled', reason: null, cancelledBecause: 'registered_in_error' },
-      ['ระบบยกเลิกคำขอ', 'สาเหตุ: รายชื่อนี้ขึ้นทะเบียนผิดพลาด'],
+      ['ยกเลิกอัตโนมัติ', 'สาเหตุ: รายชื่อนี้ขึ้นทะเบียนผิดพลาด'],
       'สิ้นสุดแล้ว',
     ],
   ])(
@@ -391,14 +406,18 @@ describe('a Transfer request opened (Spec #4 stories 8, 111)', () => {
 describe('deciding a Transfer request (Spec #4 stories 9, 10, 17, 18, 112, 113)', () => {
   it.each([
     ['อนุมัติการโอน', 'approval', `อนุมัติการโอนแล้ว: ${BUA} ไป สสช.ทดสอบสอง`],
-    ['ไม่อนุมัติ', 'rejection', `บันทึกว่าไม่อนุมัติการโอนแล้ว: ${BUA}`],
+    ['ไม่อนุมัติ', 'rejection', `ไม่อนุมัติคำขอโอนแล้ว: ${BUA}`],
   ])('%s: saves the reason, says so, and opens the next request', async (button, path, said) => {
     const calls = serveRequests();
     renderAt(`${TAB}#ask-first`);
     const view = await request();
-    // What each answer does is said before either is pressed.
-    expect(view).toHaveTextContent('สสช.ทดสอบสอง จะเป็นหน่วยบริการหลักที่รับผิดชอบทันที');
-    expect(view).toHaveTextContent('รพ.สต.ทดสอบหนึ่ง จะเปิดหน้าบุคคลนี้ไม่ได้อีก');
+    // What each answer does is said before it is pressed, each with its own button.
+    expect(within(view).getByRole('button', { name: 'อนุมัติการโอน' })).toHaveAccessibleDescription(
+      'อนุมัติ: สสช.ทดสอบสอง จะเป็นหน่วยบริการหลักที่รับผิดชอบทันที และ รพ.สต.ทดสอบหนึ่ง จะเปิดหน้าบุคคลนี้ไม่ได้อีก',
+    );
+    expect(within(view).getByRole('button', { name: 'ไม่อนุมัติ' })).toHaveAccessibleDescription(
+      'ไม่อนุมัติ: หน่วยที่รับผิดชอบยังเป็น รพ.สต.ทดสอบหนึ่ง',
+    );
 
     await userEvent.type(reasonIn(view), `  ${WHY} `);
     await press(view, button);

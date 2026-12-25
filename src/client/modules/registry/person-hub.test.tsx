@@ -615,9 +615,9 @@ describe('requesting a Transfer (#1 story 96)', () => {
 
     const form = await openTransferForm();
     // Said before it is sent: nothing changes until the office decides (GLOSSARY: Transfer).
-    expect(
-      within(form).getByText('ระหว่างรอ สสอ. ตัดสิน หน่วยบริการหลักที่รับผิดชอบยังเป็น รพ.สต.ทดสอบหนึ่ง'),
-    ).toBeVisible();
+    expect(form).toHaveTextContent('ระหว่างรอ สสอ. ตัดสิน หน่วยบริการหลักที่รับผิดชอบยังเป็น รพ.สต.ทดสอบหนึ่ง');
+    // Nor is what an approval takes from the unit that asks left for it to find out.
+    expect(form).toHaveTextContent('ถ้า สสอ. อนุมัติ หน่วยของคุณจะเปิดหน้าบุคคลนี้ไม่ได้อีก');
     const receiving = await within(form).findByLabelText('หน่วยที่จะรับดูแลต่อ');
     // The unit that has them already cannot receive them.
     expect(within(receiving).getAllByRole('option').map(textOf)).toEqual([
@@ -756,7 +756,7 @@ describe('the office transferring a Person itself (Spec #4 story 114)', () => {
     expect(form).toHaveTextContent('รพ.สต.ทดสอบหนึ่ง จะเปิดหน้าบุคคลนี้ไม่ได้อีก');
     await transferTo(form, 'สสช.ทดสอบสอง', ' ตกลงกันทั้งสองหน่วยแล้ว ');
 
-    const notice = (await screen.findByText('โอนความรับผิดชอบแล้ว')).closest('[role="status"]');
+    const notice = (await screen.findByText('โอนไป สสช.ทดสอบสอง แล้ว')).closest('[role="status"]');
     await waitFor(() => expect(notice).toHaveFocus());
     expect(calls.filter((call) => call.method === 'POST')).toEqual([
       {
@@ -793,6 +793,19 @@ describe('the office transferring a Person itself (Spec #4 story 114)', () => {
 
     expect(await within(form).findByRole('group', { name: 'ยังไม่ได้บันทึก' })).toHaveTextContent(said);
     expect(within(form).getByLabelText('เหตุผล')).toHaveValue('ตกลงกันแล้ว');
+  });
+
+  it('names the unit chosen in what it will do', async () => {
+    serveTransferable(() => Response.json({}));
+    renderPage();
+
+    const form = await openDirectForm();
+    await userEvent.selectOptions(
+      await within(form).findByLabelText('หน่วยที่จะรับดูแลต่อ'),
+      'สสช.ทดสอบสอง',
+    );
+
+    expect(form).toHaveTextContent('สสช.ทดสอบสอง จะเป็นหน่วยบริการหลักที่รับผิดชอบ');
   });
 
   it('is not offered to a reader who may not', async () => {

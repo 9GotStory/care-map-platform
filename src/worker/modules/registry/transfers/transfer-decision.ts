@@ -1,24 +1,24 @@
 import type { Context } from 'hono';
-import { CARE_RESPONSIBILITY_CHANGED } from '@shared/modules/registry';
 import type { AuditedAction } from '../../../platform/audit/audit-log';
 import type { AppEnv } from '../../../platform/http/app-env';
 import { refuse, type Refusal } from '../../../platform/http/refusal';
 import { commitChange, type ExpectedRefusal } from '../../../platform/transactions';
 import {
-  DECEASED_MEANWHILE,
-  DISPOSITION_STARTED_MEANWHILE,
-  NOT_ACTIVE_MEANWHILE,
   PERSON_DECEASED,
   PERSON_NOT_ACTIVE,
   recordedBy,
   registryAction,
 } from '../people/person-operation';
-import { transferResolvedEvent, UNIT_CHANGED, UNIT_CHANGED_MEANWHILE } from '../people/transfer';
+import {
+  TRANSFER_MEANWHILE,
+  transferResolvedEvent,
+  transferTo,
+  UNIT_CHANGED,
+} from '../people/transfer';
 import { transferOutcomeStatement } from '../people/transfer-repository';
 import { TRANSFER_DECISION_ACTIONS } from '../permissions';
 import { ITEM_NOT_FOUND } from '../work-items/decision';
 import { ALREADY_DECIDED } from '../work-items/work-item-repository';
-import { assignmentStatement } from '../work-queues/unassigned-repository';
 import { findTransfer, type TransferRow } from './transfer-queue';
 
 /** How each answer to a request is recorded in the Audit Log. */
@@ -45,12 +45,14 @@ export async function transferBehind(
 
 /**
  * Why a pending request can no longer be approved as it was asked, if it cannot: it then waits to
- * be rejected, shown with how the Person stands now (Spec #4 story 118).
+ * be rejected, shown with how the Person stands now (Spec #4 story 117).
  */
-export function approvalRefusal(row: TransferRow): Refusal | null {
+export function approvalRefusal(row: TransferRow) {
   if (row.vitalStatus === 'deceased') return PERSON_DECEASED;
   if (row.registrationStatus !== 'active') return PERSON_NOT_ACTIVE;
-  return row.serviceUnitId === row.currentUnitId ? null : { ...UNIT_CHANGED, status: 409 };
+  return row.serviceUnitId === row.currentUnitId
+    ? null
+    : ({ ...UNIT_CHANGED, status: 409 } as const);
 }
 
 /**
@@ -80,6 +82,7 @@ export async function decideTransfer(
   const outdated = outcome === 'approved' ? approvalRefusal(row) : null;
   if (outdated) return refused(outdated);
   const recorded = recordedBy(c);
+  const moved = outcome === 'approved' ? transferTo(c, row, { ...row, reason }, recorded) : null;
   await commitChange(c.env.DB, {
     changes: [
       transferOutcomeStatement(c.env.DB, {
@@ -88,44 +91,13 @@ export async function decideTransfer(
         reason,
         ...recorded,
       }),
-      ...(outcome === 'approved'
-        ? [
-            assignmentStatement(c.env.DB, {
-              personId: row.personId,
-              version: row.careVersion + 1,
-              serviceUnitId: row.receivingUnitId,
-              reason,
-              effectiveFrom: recorded.recordedAt,
-              source: 'transfer',
-              at: recorded.recordedAt,
-              by: recorded.recordedBy,
-            }),
-          ]
-        : []),
+      ...(moved ? [moved.change] : []),
     ],
-    events: [
-      transferResolvedEvent(c, row.requestId, outcome),
-      ...(outcome === 'approved'
-        ? [
-            c.var.outbox.event({
-              ...CARE_RESPONSIBILITY_CHANGED,
-              aggregateId: row.personId,
-              aggregateVersion: row.careVersion + 1,
-              payload: {},
-            }),
-          ]
-        : []),
-    ],
+    events: [transferResolvedEvent(c, row.requestId, outcome), ...(moved ? [moved.event] : [])],
     audit: c.var.audit,
     // Traced with its reason (Spec #4 story 120); never the units before or after.
     entry: { ...audited, outcome: 'granted', targetReference: row.personId, reason },
-    refusals: [
-      DECIDED_MEANWHILE,
-      UNIT_CHANGED_MEANWHILE,
-      DECEASED_MEANWHILE,
-      NOT_ACTIVE_MEANWHILE,
-      DISPOSITION_STARTED_MEANWHILE,
-    ],
+    refusals: [DECIDED_MEANWHILE, ...TRANSFER_MEANWHILE],
   });
   return c.json({ decided: true as const });
 }

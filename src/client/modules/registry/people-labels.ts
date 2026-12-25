@@ -223,6 +223,8 @@ export const TRANSFER_DECISION_REFUSAL: RefusalReasons = {
   PERSON_NOT_ACTIVE,
   PERSON_DECEASED,
   RESPONSIBLE_UNIT_CHANGED: 'หน่วยบริการหลักที่รับผิดชอบเปลี่ยนไปแล้วหลังจากส่งคำขอนี้',
+  // Only since a merge: each of the two records had one.
+  TRANSFER_PENDING: 'มีคำขอโอนอื่นของคนนี้รอตัดสินอยู่ด้วย ตัดสินคำขอนั้นก่อน',
   FORBIDDEN: 'บัญชีนี้ตัดสินคำขอโอนไม่ได้',
 };
 
