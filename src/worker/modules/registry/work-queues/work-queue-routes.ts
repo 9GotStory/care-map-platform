@@ -13,6 +13,8 @@ import { duplicateRoutes } from '../duplicates/duplicate-routes';
 import { exists, SERVICE_UNIT_NOT_FOUND } from '../master-data/master-data-repository';
 import { DECEASED_MEANWHILE, NOT_ACTIVE_MEANWHILE } from '../people/person-operation';
 import { QUEUE_ACTIONS, REGISTRY_PERMISSIONS } from '../permissions';
+import { countPendingTransfers } from '../transfers/transfer-queue';
+import { transferQueueRoutes } from '../transfers/transfer-queue-routes';
 import { countOpenItems } from '../work-items/data-quality-list';
 import {
   countOpenPossibleDuplicates,
@@ -84,6 +86,7 @@ export const workQueueRoutes = new Hono<AppEnv>()
       return c.json({
         unassigned: { open: await countUnassigned(c.env.DB) },
         possibleDuplicates: { open: await countOpenPossibleDuplicates(c.env.DB) },
+        transfers: { open: await countPendingTransfers(c.env.DB) },
         dataQuality: { open: byType.reduce((sum, { open }) => sum + open, 0), byType },
       });
     },
@@ -204,7 +207,8 @@ export const workQueueRoutes = new Hono<AppEnv>()
     },
   )
   .route('/data-quality', dataQualityRoutes)
-  .route('/duplicates', duplicateRoutes);
+  .route('/duplicates', duplicateRoutes)
+  .route('/transfers', transferQueueRoutes);
 
 /** The routes' type, for the client's Hono RPC client (codegen-free). */
 export type WorkQueueRoutes = typeof workQueueRoutes;

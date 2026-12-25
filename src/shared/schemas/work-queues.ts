@@ -66,6 +66,29 @@ export const duplicateListQuerySchema = dataQualityListQuerySchema.omit({ type: 
 export type DuplicateListQuery = z.infer<typeof duplicateListQuerySchema>;
 
 /**
+ * How a Transfer request ended (GLOSSARY: Transfer): decided by the office, withdrawn by the unit
+ * that asked, or cancelled because its Person died or was Registered in Error.
+ */
+export const TRANSFER_OUTCOMES = ['approved', 'rejected', 'withdrawn', 'cancelled'] as const;
+export type TransferOutcome = (typeof TRANSFER_OUTCOMES)[number];
+
+/** Why a pending Transfer request was cancelled with nobody deciding it. */
+export type TransferCancellation = 'deceased' | 'registered_in_error';
+
+/**
+ * Deciding a Transfer request (stories 112, 113): why it is approved, or why not. An empty reason
+ * is refused by the server as its own refusal (story 10).
+ */
+export const transferDecisionSchema = z
+  .object({ reason: z.string().max(REASON_MAX_LENGTH) })
+  .strict();
+export type TransferDecision = z.infer<typeof transferDecisionSchema>;
+
+/** A page of the Transfer requests (#59), filtered and sorted as the possible duplicates are. */
+export const transferListQuerySchema = duplicateListQuerySchema;
+export type TransferListQuery = z.infer<typeof transferListQuerySchema>;
+
+/**
  * Marking a pair as not the same Person (story 58): why. An empty reason is refused by the
  * server as its own refusal (story 10).
  */

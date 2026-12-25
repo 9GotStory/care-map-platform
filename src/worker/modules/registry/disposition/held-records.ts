@@ -29,7 +29,7 @@ const itemAbout = (item: string) =>
 /**
  * Every row the registry holds about a Person, in an order the foreign keys allow deleting them
  * in. The same rows are refused once a disposition starts, and may be deleted only by its final
- * step, by the triggers of migration 0035: a table added here is added there.
+ * step, by the triggers of migration 0035: a table added here brings its own.
  */
 const HELD: readonly HeldRows[] = [
   {
@@ -46,6 +46,7 @@ const HELD: readonly HeldRows[] = [
   of('statuses', 'registry_temporary_reason_end'),
   of('statuses', 'registry_temporary_reason'),
   of('health', 'registry_membership_request'),
+  through('care', 'registry_transfer_outcome', 'registry_transfer_request', 'request_id'),
   of('care', 'registry_transfer_request'),
   through('care', 'registry_supporting_care_unit_end', 'registry_supporting_care_unit', 'entry_id'),
   of('care', 'registry_supporting_care_unit'),

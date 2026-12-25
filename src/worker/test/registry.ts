@@ -363,6 +363,13 @@ export async function mentionEverywhere(
       requested_at: at,
       requested_by: 'test',
     }),
+    insert('registry_transfer_outcome', {
+      request_id: id('transfer'),
+      outcome: 'rejected',
+      reason: 'ข้อมูลสมมติ',
+      decided_at: at,
+      decided_by: 'test',
+    }),
     insert('registry_care_network_member', {
       member_id: id('member'),
       person_id: personId,

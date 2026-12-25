@@ -211,6 +211,8 @@ export interface PersonRow extends NamePartsRow {
   vitalStatus: VitalStatus;
   identityRecordedAt: string;
   identityRecordedBy: string;
+  /** The Care Responsibility version in effect: the next change of unit writes the one after. */
+  careVersion: number;
   /** Since when that unit has been responsible, or nobody has. */
   careEffectiveFrom: string;
   careRecordedAt: string;
@@ -224,7 +226,7 @@ const PERSON_COLUMNS = `
   c.primary_service_unit_id AS serviceUnitId, u.name AS serviceUnitName,
   r.status AS registrationStatus, v.status AS vitalStatus,
   i.recorded_at AS identityRecordedAt, i.recorded_by AS identityRecordedBy,
-  c.effective_from AS careEffectiveFrom, c.recorded_at AS careRecordedAt, c.recorded_by AS careRecordedBy`;
+  c.version AS careVersion, c.effective_from AS careEffectiveFrom, c.recorded_at AS careRecordedAt, c.recorded_by AS careRecordedBy`;
 
 /** One Person as they stand now, only when in scope. */
 export async function findPerson(

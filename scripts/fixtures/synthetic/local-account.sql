@@ -54,7 +54,7 @@ INSERT OR IGNORE INTO platform_module_status_change (module_id, sequence, from_s
   processing_declaration_version, purpose_and_legal_basis_review_reference,
   security_review_reference, migration_verification_reference, review_references,
   reason, approved_by, changed_at)
-VALUES ('registry', 1, 'not_activated', 'activated', 'registry-draft-4',
+VALUES ('registry', 1, 'not_activated', 'activated', 'registry-draft-5',
   'PLBR-SYN-LOCAL-001', 'SECURITY-SYN-LOCAL-001', 'MIGRATION-SYN-LOCAL-001',
   '["PLBR-SYN-LOCAL-001","SECURITY-SYN-LOCAL-001","MIGRATION-SYN-LOCAL-001"]',
   'เปิดใช้สำหรับการพัฒนาในเครื่อง (ข้อมูลสมมติ)',

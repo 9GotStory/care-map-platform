@@ -111,7 +111,7 @@ export function assignmentStatement(
     serviceUnitId: string;
     reason: string;
     effectiveFrom: string;
-    source: 'unit_assignment' | 'return_to_active';
+    source: 'unit_assignment' | 'return_to_active' | 'transfer';
     at: string;
     by: string;
   },

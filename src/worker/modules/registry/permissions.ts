@@ -58,10 +58,19 @@ export const CONTACT_NUMBER_ACTIONS = {
 
 /**
  * Requesting a Transfer (#20): Service Unit Staff, for a Person their unit is
- * responsible for. The District Health Office decides requests and transfers
- * directly instead (Spec #4; #59).
+ * responsible for.
  */
 export const TRANSFER_ACTIONS = { request: 'transfer.request' } as const;
+
+/**
+ * Deciding a Transfer request, and transferring directly without one (Spec #4 stories 112, 113,
+ * 115; #59): District Health Office Staff.
+ */
+export const TRANSFER_DECISION_ACTIONS = {
+  approve: 'transfer.approve',
+  reject: 'transfer.reject',
+  perform: 'transfer.perform',
+} as const;
 
 /**
  * Recording a death (#21; ADR-0008): an unconfirmed report, or the death confirmed once its
@@ -157,6 +166,9 @@ export const DISPOSITION_ACTIONS = {
   approve: 'disposition.approve',
 } as const;
 
+/** What a Transfer request cancelled by a death or an error is recorded as (#59): granted to no role. */
+export const CANCEL_TRANSFER_AUDIT_ACTION = 'transfer.cancel';
+
 /** What the registry records its own final step as (#25): the system's doing, granted to no role. */
 export const COMPLETE_DISPOSITION_AUDIT_ACTION = 'disposition.complete';
 
@@ -164,6 +176,7 @@ const UNIT_WORK = Object.values(TRANSFER_ACTIONS);
 
 const OFFICE_WORK = [
   ...Object.values(QUEUE_ACTIONS),
+  ...Object.values(TRANSFER_DECISION_ACTIONS),
   ...Object.values(DEATH_CORRECTION_ACTIONS),
   ...Object.values(INACTIVE_ACTIONS),
   ...Object.values(REGISTERED_IN_ERROR_ACTIONS),
