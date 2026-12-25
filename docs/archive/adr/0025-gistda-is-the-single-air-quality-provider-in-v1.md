@@ -4,6 +4,8 @@ status: accepted
 
 # GISTDA is the single air-quality provider in V1, behind an adapter
 
+**Set aside by ADR-0046 (2026-12-25):** Care Map's product is the Incident Map, and the air-quality provider of the PM2.5 Module is not part of it now. The decision is not reversed; what is built of it stays until OI-76 is decided.
+
 No source is both official and local for Song district (`docs/research/pm25-data-sources-and-thresholds.md`, read 2026-12-08). The Pollution Control Department's Air4Thai is the official reference, but its only Phrae station is about 37 km away in another district and it publishes no API documentation or terms. GISTDA's satellite-derived product returns a value for each of Song's eight subdistricts through a catalogued open-data API. DustBoy has three sensors in the district but needs an approved account and limits calls. For V1 the PM2.5 `Module` uses GISTDA alone. The principle is: single provider in V1, extensible architecture by design.
 
 Air4Thai and DustBoy are not connected in V1, to limit complexity and maintenance. Neither is used in V1, inside or outside the system, and the application does not refer to Air4Thai (Product Owner, 2026-12-08). Which source and thresholds Phrae provincial health office uses remains an open question (OI-21).

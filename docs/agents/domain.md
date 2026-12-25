@@ -6,7 +6,8 @@ How engineering skills consume Care Map's domain documentation when exploring th
 
 - **`GLOSSARY.md`** at the repo root — canonical Care Map domain vocabulary (Thai and English terms, plus `_Avoid_` synonyms).
 - **`docs/adr/`** at the repo root — canonical Care Map Architecture Decision Records (`ADR-0001` onwards); read the ADRs that touch the area you are working in.
-- **`DESIGN.md`** and **`docs/design/`** — canonical Care Map visual system, information architecture, and screen briefs (`ADR-0027`), required for any UI task.
+- **`DESIGN.md`** and **`docs/design/`** — canonical Care Map visual system and specimen (`ADR-0027`), required for any UI task.
+- **`docs/archive/` is reference-only:** it holds the ADRs, glossary, product record and screen briefs of the product before `ADR-0046`. Where it disagrees with `GLOSSARY.md`, `PRODUCT.md` or `docs/adr/`, those govern.
 - **`docs/template/` is reference-only:** it holds the starter template's own historical ADRs, glossary, and deployment guide. Where `docs/template/` (or template-inherited prose) disagrees with `GLOSSARY.md`, `docs/adr/`, or `DESIGN.md`, the Care Map documents govern.
 
 ## File structure

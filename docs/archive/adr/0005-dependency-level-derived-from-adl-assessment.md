@@ -6,6 +6,8 @@ status: accepted
 
 **Amended by ADR-0044 (2026-12-25):** a Dependency Level may come from the source or from a Staff Confirmation with no ADL score, and a membership needs no assessment. The text below records the original decision.
 
+**Set aside by ADR-0046 (2026-12-25):** Care Map's product is the Incident Map, and the ADL Assessment and a Dependency Level worked out in Care Map are not part of it now. The decision is not reversed; what is built of it stays until OI-76 is decided.
+
 In the legacy Care Map the ADL score cannot be edited but the ADL group can, and nothing ties them together, so a score of 3 can sit beside the group "ติดบ้าน" with no way to know which is true. In the registry an `ADL Assessment` is a dated `Health Assessment` kept as history, and the `Dependency Level` (ติดเตียง / ติดบ้าน / ติดสังคม) is always worked out from its score under approved, versioned `Assessment Criteria`; it can never be edited apart from the score. `Bed-bound` and `Home-bound` are `Vulnerability Groups` whose memberships the registry begins and ends from the `Current Assessment`. `Socially Active` (ติดสังคม) is a Dependency Level but not a Vulnerability Group, because it means the person manages without help.
 
 ## Considered Options

@@ -1,6 +1,6 @@
 # Agent Operating Guide (Care Map Platform)
 
-Canonical Layer 2 Project Rules (SSOT) for **Care Map** (`9GotStory/care-map-platform`), the multi-hazard health platform for สำนักงานสาธารณสุขอำเภอสอง, built on React (Vite) + TypeScript + Tailwind CSS v4 + shadcn/ui + TanStack Query on Cloudflare Workers + D1. Loaded by **Claude Code** (via `@AGENTS.md` in `CLAUDE.md`), **Codex CLI**, and **Antigravity**.
+Canonical Layer 2 Project Rules (SSOT) for **Care Map** (`9GotStory/care-map-platform`), the Incident Map (`ADR-0046`) of สำนักงานสาธารณสุขอำเภอสอง, built on React (Vite) + TypeScript + Tailwind CSS v4 + shadcn/ui + TanStack Query on Cloudflare Workers + D1. Loaded by **Claude Code** (via `@AGENTS.md` in `CLAUDE.md`), **Codex CLI**, and **Antigravity**.
 
 This repository started on 2026-12-09 with a clean history from the starter template snapshot `38f6549` (`ADR-0036`) and adopted the Global-First Multi-Agent & Frontend Design Baseline (`ADR-0042`). Legacy source and document history stay in `9GotStory/care-map`.
 
@@ -8,6 +8,7 @@ This repository started on 2026-12-09 with a clean history from the starter temp
 
 1. **Canonical Care Map authorities govern:** `GLOSSARY.md`, `docs/adr/` (`ADR-0001` onwards), `DESIGN.md`, `PRODUCT.md`, and `docs/design/` are authoritative.
 2. **Template reference is non-authoritative:** `docs/template/` holds the starter template's historical ADRs, glossary, and deployment guide for reference only. Whenever `docs/template/` or template-inherited prose disagrees with Care Map's canonical documents, Care Map's documents govern.
+3. **Archive is non-authoritative:** `docs/archive/` holds the ADRs, glossary, product record and screen briefs of the product as designed before `ADR-0046` (2026-12-25), for reference only. Code built before then still follows them until `OI-76` decides what is kept; build nothing new from them.
 
 ## Quick Routing (Read on Demand)
 
@@ -50,8 +51,9 @@ Load detailed Layer 3 playbooks and references only when the matching branch app
 - `docs/agent-workflow.md` — Read-on-demand Layer 3 execution workflow and 3-tier frontend design overlay.
 - `docs/agents/` — Split Repository agent configs (`issue-tracker.md`, `ticket-order.md`, `triage-labels.md`, `domain.md`).
 - `docs/adr/` & `docs/architecture/` — Canonical Care Map ADRs, decision index, rule catalog, exception registry, and open items register.
-- `DESIGN.md`, `PRODUCT.md`, `docs/design/` — Canonical Care Map design system (`ADR-0027`), product framing, information architecture, screen briefs, and specimen.
+- `DESIGN.md`, `PRODUCT.md`, `docs/design/` — Canonical Care Map design system (`ADR-0027`), product framing, and specimen.
 - `docs/template/` — Starter template historical ADRs, glossary, and deployment guide (reference only).
+- `docs/archive/` — Documents of the product before `ADR-0046`: set-aside ADRs, the earlier glossary, product record, information architecture and screen briefs (reference only).
 
 ## Verification Gate (Required)
 

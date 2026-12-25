@@ -8,7 +8,9 @@ The new Care Map for สำนักงานสาธารณสุขอำ�
 
 - `GLOSSARY.md` — the domain language.
 - `docs/adr/` — the architecture decisions (canonical); `docs/architecture/` holds the overview, rule catalog and open items.
-- `DESIGN.md` and `docs/design/` — the approved visual direction and the screen briefs.
+- `PRODUCT.md` — what Care Map is: the Incident Map (ADR-0046).
+- `DESIGN.md` and `docs/design/` — the approved visual direction and its specimen.
+- `docs/archive/` — documents of the product before ADR-0046, for reference only.
 - `AGENTS.md` — how to work in this repository.
 - Issues and specs live in [`9GotStory/care-map`](https://github.com/9GotStory/care-map/issues).
 

@@ -4,6 +4,8 @@ status: accepted
 
 # The public dashboard shows only approved, precomputed statistics, and is off until approved
 
+**Set aside by ADR-0046 (2026-12-25):** Care Map's product is the Incident Map, and the public dashboard is not part of it now. The decision is not reversed; what is built of it stays until OI-76 is decided.
+
 The legacy system's home page is a public dashboard with no sign-in. It computes its figures live from patient rows through an unauthenticated endpoint, breaks them down by subdistrict with no suppression of small numbers, and lets an administrator define a metric or grouping over any column, including ones that identify a person. A subdistrict with one concentrator user at high flood risk tells the neighbours who that is, with no name shown. The new platform keeps a public dashboard, because dropping a capability should be a decision and not a side effect, but rebuilds how it works: the public sees only `Published Statistics` in a `Publication Snapshot` that was calculated in advance and passed a privacy check. It is disabled by default until `Legal and Privacy Approval`.
 
 ## Considered Options
