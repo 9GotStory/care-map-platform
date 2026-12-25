@@ -41,7 +41,8 @@ export function SaveButton({
       aria-disabled={blocked}
       // Pressing it, or Enter in a field, while a save is under way sends nothing.
       onClick={(event) => {
-        if (blocked) event.preventDefault();
+        // Nor does the second press of a double-click: the button may have become the next step's.
+        if (blocked || event.detail > 1) event.preventDefault();
         else onPress?.();
       }}
       className={`${className} inline-grid place-items-center aria-disabled:cursor-not-allowed aria-disabled:border-rule aria-disabled:bg-card aria-disabled:text-faint aria-disabled:hover:bg-card aria-disabled:hover:no-underline`}

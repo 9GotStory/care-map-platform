@@ -39,7 +39,7 @@ describe("a Flood Event's page", () => {
     renderAt();
 
     expect(await screen.findByRole('heading', { name: EVENT.name, level: 1 })).toBeVisible();
-    expect(screen.getByText(EVENT.area)).toBeVisible();
+    expect(screen.getByText(EVENT.area, { selector: 'p' })).toBeVisible();
     const name = await cellOf(RECORDED.fullName, 'ชื่อและที่อยู่');
     expect(name).toHaveTextContent('82 ปี');
     expect(name).toHaveTextContent('28/1 ม.1 บ้านสมมติเหนือ ต.สมมติหนึ่ง');

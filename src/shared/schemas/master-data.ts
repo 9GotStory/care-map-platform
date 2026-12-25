@@ -99,3 +99,7 @@ export const MASTER_DATA_CODE_SCHEMA: Record<MasterDataKind, z.ZodString> = {
   'service-unit': serviceUnitIdSchema,
   'service-area': serviceUnitIdSchema,
 };
+
+/** Whether two areas are the same places, in whatever order; neither names one twice. */
+export const sameArea = (codes: readonly string[], others: readonly string[]) =>
+  codes.length === others.length && codes.every((code) => others.includes(code));

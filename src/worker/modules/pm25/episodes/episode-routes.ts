@@ -5,11 +5,11 @@ import {
   PM25_EPISODE_DISMISSED,
   PM25_MODULE,
 } from '@shared/modules/pm25';
+import { sameArea } from '@shared/schemas/master-data';
 import {
   adjustEpisodeAreaSchema,
   confirmEpisodeSchema,
   dismissEpisodeSchema,
-  sameArea,
 } from '@shared/schemas/pm25-episode';
 import { Hono, type Context } from 'hono';
 import { displayNamesOf } from '../../../platform/accounts/account-repository';

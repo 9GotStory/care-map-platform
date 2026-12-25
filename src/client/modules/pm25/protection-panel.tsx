@@ -30,7 +30,7 @@ import {
   type Protection,
   type ProtectionAction,
 } from './protection-queries';
-import { useFirstProblem } from './use-first-problem';
+import { useFirstProblem } from '@/components/shell/use-first-problem';
 
 /**
  * Recording one Protection Action (Spec #3 stories 63–68), in a Pm25Sheet: where, what, how much

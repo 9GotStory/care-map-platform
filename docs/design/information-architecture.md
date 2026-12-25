@@ -93,7 +93,10 @@ Every section shows whether its data is recorded, not recorded or unknown, and w
   - the overview by village and by unit (District Health Office);
   - the `Unassigned` people inside the area;
   - the `Handoff Export`.
-- **Event Coordinator controls.** Declare, adjust the area and close are shown only to an Event Coordinator.
+- **Event Coordinator controls.** Declare, adjust the area, correct the name or start time, and close are shown only to an Event Coordinator.
+- **Area.** An Event Coordinator adjusts an open event's area from a button under its name and area, on a desktop only; a phone says so in its place. How many people would join and leave the list is shown before it can be confirmed. No reason is asked for (Product Owner, 2026-12-25, with `9GotStory/care-map#33`).
+- **Name and start time.** Corrected from a button beside it, on a desktop only, always with a reason. A start later than a status already recorded is refused, and the refusal says from when that status is, not whose it is (Product Owner, 2026-12-25, with `9GotStory/care-map#33`).
+- **Event history.** It stands folded at the foot of the page: the declaration, each change of area and each correction, with what stood before, when and by whom. Everyone who can open the event sees it; how many people an area change moved is shown only to the District Health Office (Product Owner, 2026-12-25, with `9GotStory/care-map#33`).
 
 ## 7. PM2.5
 

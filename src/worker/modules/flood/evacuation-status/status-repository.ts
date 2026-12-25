@@ -85,3 +85,10 @@ export async function listEvacuationLocations(db: D1Database): Promise<Evacuatio
     .all<EvacuationLocationRow>();
   return results;
 }
+
+/** From when the earliest status recorded in the event is, or null while there is none. */
+export const earliestStatusAt = (db: D1Database, eventId: string): Promise<string | null> =>
+  db
+    .prepare('SELECT MIN(effective_at) AS at FROM flood_evacuation_status WHERE event_id = ?')
+    .bind(eventId)
+    .first<string | null>('at');

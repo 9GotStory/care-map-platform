@@ -30,6 +30,7 @@ import { usePageTurn } from '@/lib/use-page-turn';
 import { addPersonPath, FLOOD_SECTION_PATH } from '@shared/modules/flood';
 import type { EvacuationStatusView } from '@shared/schemas/evacuation-status';
 import type { EventListSort } from '@shared/schemas/flood-event';
+import { EventChanges } from './event-changes';
 import { EventCounts } from './event-counts';
 import {
   filterKey,
@@ -40,6 +41,7 @@ import {
   type ListLink,
 } from './event-list-address';
 import { EventFilters } from './event-filters';
+import { EventHistory } from './event-history';
 import { EventListRow } from './event-list-row';
 import { EventMap } from './event-map';
 import { EventOverview } from './event-overview';
@@ -252,6 +254,7 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
         </h1>
         {!atHome && event && <p className="text-pretty break-words">{event.area}</p>}
       </div>
+      {!atHome && <EventChanges eventId={eventId} />}
       {added && !refused && (
         <SavedNotice>
           <strong className="min-w-0 break-words">เพิ่ม {added.fullName} เข้ารายชื่อแล้ว</strong>
@@ -478,6 +481,7 @@ function EventList({ eventId, atHome = false }: { eventId: string; atHome?: bool
           ดูเหตุการณ์น้ำท่วมทั้งหมด
         </Link>
       )}
+      <EventHistory eventId={eventId} />
     </section>
   );
 }

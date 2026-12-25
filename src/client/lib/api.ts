@@ -33,6 +33,7 @@ import type {
   DwellingRoutes,
   EvacuationStatusRoutes,
   FloodEnrollmentRoutes,
+  FloodEventChangeRoutes,
   FloodEventListRoutes,
   FloodEventRoutes,
   FollowUpOptionsRoutes,
@@ -147,6 +148,12 @@ export const monitoringClient = hc<MonitoringRoutes>(
 
 /** Flood Events (#27): listed for staff, previewed and declared by an Event Coordinator. */
 export const floodEventsClient = hc<FloodEventRoutes>(
+  `/api/modules/${FLOOD_MODULE.moduleId}${FLOOD_EVENTS_PATH}`,
+  { headers: REQUEST_HEADERS },
+);
+
+/** Adjusting an open Flood Event's area, and correcting its name or start (#33). */
+export const floodEventChangesClient = hc<FloodEventChangeRoutes>(
   `/api/modules/${FLOOD_MODULE.moduleId}${FLOOD_EVENTS_PATH}`,
   { headers: REQUEST_HEADERS },
 );

@@ -12,7 +12,7 @@ import {
   type ExpectedRefusal,
   type ModuleChange,
 } from '../../../platform/transactions';
-import { registryContractOf, type ListReader } from '../../registry/public-contract';
+import { listReaderOf } from '../list-reader';
 import {
   isInArea,
   LIST_FIELDS,
@@ -101,12 +101,6 @@ async function openEventOf(c: Context<AppEnv>): Promise<ListedEventRow | { refus
   return event.closedAt === null ? event : { refusal: { ...EVENT_CLOSED, target: event.eventId } };
 }
 
-const readerOf = (c: Context<AppEnv>): ListReader => ({
-  db: c.env.DB,
-  registry: registryContractOf(c),
-  context: c.var.authorization,
-});
-
 /** What enrolling this Person in the event writes, alone or with their registration. */
 const enrollmentChange = (c: Context<AppEnv>, eventId: string, personId: string) =>
   ({
@@ -146,7 +140,7 @@ export const enrollmentRoutes = new Hono<AppEnv>()
     async (c) => {
       const event = await openEventOf(c);
       if ('refusal' in event) return refuse(c, ENROL, event.refusal);
-      const reader = readerOf(c);
+      const reader = listReaderOf(c);
       const named = await c.var.handles.resolve('person', c.req.valid('json').person);
       const [state] = await reader.registry.personStates(reader.context, {
         personIds: named ? [named] : [],
@@ -187,7 +181,7 @@ export const enrollmentRoutes = new Hono<AppEnv>()
       if ('refusal' in event) return refuse(c, ENROL, event.refusal);
       const { eventId } = event;
       const { dwelling, registerAnyway, ...facts } = c.req.valid('json');
-      const reader = readerOf(c);
+      const reader = listReaderOf(c);
       const result = await reader.registry.registerInEmergency(reader.context, {
         person: {
           ...facts,

@@ -1,8 +1,5 @@
-import {
-  MAX_AREA_REASON_LENGTH,
-  sameArea,
-  type AdjustEpisodeArea,
-} from '@shared/schemas/pm25-episode';
+import { sameArea } from '@shared/schemas/master-data';
+import { MAX_AREA_REASON_LENGTH, type AdjustEpisodeArea } from '@shared/schemas/pm25-episode';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useId, useState, type FormEvent } from 'react';
 import { textareaClass } from '@/components/shell/form-controls';
@@ -16,7 +13,7 @@ import { SAVE_AGAIN } from './follow-up-labels';
 import { ADJUST_REFUSAL, NOT_SERVED, savedText } from './pm25-labels';
 import { Pm25Sheet } from './pm25-sheet';
 import { SubdistrictChoices } from './subdistrict-choices';
-import { useFirstProblem } from './use-first-problem';
+import { useFirstProblem } from '@/components/shell/use-first-problem';
 
 /** How the panel ended by itself: with the area as it was chosen. */
 export type AreaOutcome =

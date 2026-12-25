@@ -34,11 +34,11 @@ const EFFECTIVE_IN_FUTURE: Refusal = {
   status: 422,
 };
 
-const EFFECTIVE_BEFORE_START: Refusal = {
+const EFFECTIVE_BEFORE_START = {
   code: 'EFFECTIVE_BEFORE_START',
   message: 'A status took effect after the Flood Event began',
   status: 422,
-};
+} as const satisfies Refusal;
 
 const LOCATION_NOT_FOUND: Refusal = {
   code: 'EVACUATION_LOCATION_NOT_FOUND',
@@ -162,6 +162,11 @@ export const evacuationStatusRoutes = new Hono<AppEnv>().post(
           // Two updates on the same version: the second finds the first already written.
           { matches: /UNIQUE constraint failed: flood_evacuation_status\./, ...STATUS_CHANGED },
           { matches: /a closed Flood Event is read-only/, ...EVENT_CLOSED },
+          // The event's start was corrected to a later one meanwhile (#33).
+          {
+            matches: /a status takes effect after its Flood Event began/,
+            ...EFFECTIVE_BEFORE_START,
+          },
         ],
       });
     } catch (error) {

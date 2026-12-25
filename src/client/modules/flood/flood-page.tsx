@@ -11,7 +11,7 @@ import { SavedNotice } from '@/components/shell/saved-notice';
 import { isRefused } from '@/lib/failure-code';
 import { thaiDateTimeOfInstant } from '@/lib/thai-date';
 import { useDocumentTitle } from '@/lib/use-document-title';
-import { PAGE_REFUSAL } from './flood-labels';
+import { PAGE_REFUSAL, UNKNOWN_DECLARER } from './flood-labels';
 import { floodEventsQueryOptions, type FloodEvent, type FloodEvents } from './flood-queries';
 
 /** What the declare page says through navigation state: the name of the event just declared. */
@@ -116,7 +116,7 @@ function EventRow({ event }: { event: FloodEvent }) {
           <Moment>เริ่ม {thaiDateTimeOfInstant(event.startedAt)}</Moment>
           <Moment>
             ประกาศ {thaiDateTimeOfInstant(event.declaredAt)} โดย{' '}
-            {event.declaredBy ?? <NotRecorded>ไม่ทราบชื่อผู้ประกาศ</NotRecorded>}
+            {event.declaredBy ?? <NotRecorded>{UNKNOWN_DECLARER}</NotRecorded>}
           </Moment>
           {event.closedAt !== undefined && (
             <Moment>ปิด {thaiDateTimeOfInstant(event.closedAt)}</Moment>

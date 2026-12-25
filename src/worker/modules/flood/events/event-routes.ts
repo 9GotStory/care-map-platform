@@ -1,29 +1,26 @@
 import { zValidator } from '@hono/zod-validator';
 import { FLOOD_EVENT_DECLARED, FLOOD_MODULE } from '@shared/modules/flood';
-import {
-  declareFloodEventSchema,
-  floodAreaSchema,
-  type FloodArea,
-  type OverlapDetails,
-} from '@shared/schemas/flood-event';
-import { Hono, type Context } from 'hono';
+import { declareFloodEventSchema, floodAreaSchema } from '@shared/schemas/flood-event';
+import { Hono } from 'hono';
 import { displayNamesOf } from '../../../platform/accounts/account-repository';
 import type { AuditedAction } from '../../../platform/audit/audit-log';
 import { requirePermission } from '../../../platform/authorization/require-permission';
-import { errorBody, type AppEnv } from '../../../platform/http/app-env';
+import type { AppEnv } from '../../../platform/http/app-env';
 import { requireEventCoordinator } from '../../../platform/http/permission-guard';
 import { checkedBody, refuse, type Refusal } from '../../../platform/http/refusal';
-import {
-  ChangeRefusedError,
-  commitChange,
-  type ExpectedRefusal,
-} from '../../../platform/transactions';
+import { commitChange } from '../../../platform/transactions';
 import { registryContractOf } from '../../registry/public-contract';
 import { FLOOD_ACTIONS, FLOOD_PERMISSIONS, mayCoordinate } from '../permissions';
 import { toTheMinute } from '../to-the-minute';
-import { expandArea, type SettledArea } from './area';
 import { PREVIEW_FIELDS, previewArea } from './area-preview';
-import { declarationStatements, listFloodEvents, openEventNamesOver } from './event-repository';
+import { historyOf } from './event-history';
+import {
+  declarationStatements,
+  EVENT_NOT_FOUND,
+  findFloodEvent,
+  listFloodEvents,
+} from './event-repository';
+import { answerRefused, OVERLAPPED_MEANWHILE, settleArea } from './settled-area';
 
 const action = (name: string): AuditedAction => ({
   moduleId: FLOOD_MODULE.moduleId,
@@ -38,33 +35,6 @@ const START_IN_FUTURE: Refusal = {
   message: 'A Flood Event starts now or earlier',
   status: 422,
 };
-
-/** Nobody is in two open events at once (Spec #2 story 3); answered with the events in the way. */
-const AREA_OVERLAPS = {
-  code: 'AREA_OVERLAPS',
-  message: 'The area overlaps an open Flood Event',
-  status: 409,
-} as const satisfies Refusal;
-
-/** Another declaration took a village first; the database refused this one, whole. */
-const OVERLAPPED_MEANWHILE: ExpectedRefusal = {
-  matches: /open flood events share a village/,
-  code: AREA_OVERLAPS.code,
-  message: AREA_OVERLAPS.message,
-};
-
-/** The chosen area as an event may hold it: its places known, and none in another open event. */
-async function settleArea(c: Context<AppEnv>, chosen: FloodArea): Promise<SettledArea> {
-  const expanded = expandArea(
-    await registryContractOf(c).subdistricts(c.var.authorization),
-    chosen,
-  );
-  if ('refusal' in expanded) return expanded;
-  const events = await openEventNamesOver(c.env.DB, expanded.area.villageCodes);
-  return events.length > 0
-    ? { refusal: { ...AREA_OVERLAPS, details: { events } satisfies OverlapDetails } }
-    : expanded;
-}
 
 const requireCoordinator = requireEventCoordinator(DECLARE);
 
@@ -99,6 +69,36 @@ export const eventRoutes = new Hono<AppEnv>()
     requireCoordinator,
     async (c) =>
       c.json({ subdistricts: await registryContractOf(c).subdistricts(c.var.authorization) }),
+  )
+  // One event and its history. It names no Person, so only refusals are recorded.
+  .get(
+    '/:eventId',
+    requirePermission(FLOOD_PERMISSIONS, FLOOD_ACTIONS.viewEvents, VIEW),
+    async (c) => {
+      const event = await findFloodEvent(c.env.DB, c.req.param('eventId'));
+      if (!event) return refuse(c, VIEW, EVENT_NOT_FOUND);
+      const { eventId, name, areaDescription, startedAt, closedAt, areaVersion, villageCodes } =
+        event;
+      const mayChange = closedAt === null && mayCoordinate(c.var.account);
+      const ofDistrict = c.var.authorization.organizationScope.kind === 'geographic-scope';
+      const { history, correctionVersion } = await historyOf(c.env.DB, eventId, { ofDistrict });
+      return c.json({
+        eventId,
+        name,
+        area: areaDescription,
+        startedAt,
+        history,
+        // What a change is made from, given only to whoever may make it.
+        coordination: mayChange
+          ? {
+              areaVersion,
+              correctionVersion,
+              villageCodes,
+              subdistricts: await registryContractOf(c).subdistricts(c.var.authorization),
+            }
+          : null,
+      });
+    },
   )
   // Counts name nobody, so only refusals are recorded.
   .post(
@@ -163,13 +163,7 @@ export const eventRoutes = new Hono<AppEnv>()
           refusals: [OVERLAPPED_MEANWHILE],
         });
       } catch (error) {
-        if (!(error instanceof ChangeRefusedError)) throw error;
-        // Already recorded as refused; the event that took the village is named here too.
-        const events = await openEventNamesOver(c.env.DB, area.villageCodes);
-        return c.json(
-          errorBody(error.code, error.message, { events } satisfies OverlapDetails),
-          error.status,
-        );
+        return answerRefused(c, error, area);
       }
       return c.json({ eventId }, 201);
     },

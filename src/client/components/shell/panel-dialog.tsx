@@ -10,6 +10,7 @@ export function PanelDialog({
   labelledBy,
   describedBy,
   held,
+  fromTop = false,
   onClose,
   children,
 }: {
@@ -18,6 +19,8 @@ export function PanelDialog({
   describedBy?: string;
   /** A save is under way: leaving now would leave its outcome untold. */
   held: boolean;
+  /** Stands from the top on a desktop, so that what grows below moves nothing under the pointer. */
+  fromTop?: boolean;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -43,7 +46,7 @@ export function PanelDialog({
         if (held) dialog.current.showModal();
         else onClose();
       }}
-      className="m-auto max-h-[86dvh] w-[min(100%-2rem,460px)] overflow-y-auto overscroll-contain scroll-pb-24 rounded-xl border border-line bg-card px-4 pt-4 text-body text-ink backdrop:bg-ink/40 max-sm:mx-0 max-sm:mb-0 max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none max-sm:rounded-t-2xl max-sm:border-0 max-sm:pt-[18px] max-sm:text-body-phone max-sm:shadow-[0_-8px_28px_rgba(28,38,34,.18)] motion-safe:max-sm:animate-sheet-rise"
+      className={`${fromTop ? 'mx-auto mt-[7dvh] mb-auto max-sm:mt-auto' : 'm-auto'} max-h-[86dvh] w-[min(100%-2rem,460px)] overflow-y-auto overscroll-contain scroll-pb-24 rounded-xl border border-line bg-card px-4 pt-4 text-body text-ink backdrop:bg-ink/40 max-sm:mx-0 max-sm:mb-0 max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none max-sm:rounded-t-2xl max-sm:border-0 max-sm:pt-[18px] max-sm:text-body-phone max-sm:shadow-[0_-8px_28px_rgba(28,38,34,.18)] motion-safe:max-sm:animate-sheet-rise`}
     >
       {children}
     </dialog>
