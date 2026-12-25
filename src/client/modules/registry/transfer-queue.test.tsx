@@ -252,6 +252,31 @@ describe('the Transfer requests queue (Spec #4 stories 2, 3, 5–7, 12)', () => 
   );
 });
 
+it('calls no unit missing for someone who died, whom nobody has to take up', async () => {
+  serveRequests(
+    opened(
+      BUA,
+      {
+        state: 'resolved',
+        waitedDays: null,
+        resolution: {
+          outcome: 'cancelled',
+          reason: null,
+          cancelledBecause: 'deceased',
+          decided: { at: '2026-12-15T03:00:00.000Z', by: 'สมชาย ทดสอบ' },
+        },
+      },
+      { responsibleUnit: { kind: 'unassigned' }, vitalStatus: 'deceased' },
+    ),
+  );
+  renderAt(`${TAB}&state=resolved#ask-first`);
+
+  const view = await request();
+
+  expect(within(view).getByText('ไม่มีหน่วยรับผิดชอบ')).toBeVisible();
+  expect(within(view).queryByText('ยังไม่มีหน่วยรับผิดชอบ')).toBeNull();
+});
+
 /** Fakes the queue with both requests open until one is decided; `decide` answers a decision. */
 function serveRequests(view: object = opened(BUA), decide: Handler = () => undefined) {
   let left = [FIRST, SECOND];

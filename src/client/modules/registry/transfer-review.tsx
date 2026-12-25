@@ -8,7 +8,8 @@ import type { TransferCancellation } from '@shared/schemas/work-queues';
 import { FactRow } from './facts-list';
 import { placeText, settledText } from './item-text';
 import { ItemView, ReadItem, Resolution } from './opened-item';
-import { ResponsibleUnitText } from './responsible-unit-text';
+import { RecordStateContext, recordStateOf } from './record-state';
+import { CurrentUnitText, ResponsibleUnitText } from './responsible-unit-text';
 import { stampText } from './stamp-text';
 import { TransferDecisionForm } from './transfer-decision-form';
 import { transferQueryOptions, type TransferAnswer, type TransferView } from './transfer-queries';
@@ -118,7 +119,9 @@ function PersonNow({ person, wayBack }: { person: TransferView['person']; wayBac
         {placeText(person) ?? <DataQualityTag>ยังไม่บันทึกที่อยู่</DataQualityTag>}
       </p>
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-        <ResponsibleUnitText unit={person.responsibleUnit} />{' '}
+        <RecordStateContext value={recordStateOf(person)}>
+          <CurrentUnitText unit={person.responsibleUnit} />
+        </RecordStateContext>{' '}
         <span>ทะเบียน: {REGISTRATION_STATUS_LABEL[person.registrationStatus]}</span>{' '}
         <VitalStatusText status={person.vitalStatus} />
       </p>
