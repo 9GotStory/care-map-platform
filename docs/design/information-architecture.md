@@ -19,7 +19,7 @@ A section the user has no permission for is not shown at all (ADR-0009).
 | Role | Home |
 |---|---|
 | `Service Unit Staff` | The unit's people list. During a `Flood Event` whose area holds people of the unit, the home becomes that event's list instead, with the ordinary list one tap away. A `PM2.5 Episode` does not change the home. |
-| `District Health Office Staff` | A district overview: open events, the size of each work queue, and the reading status of each subdistrict. Every figure opens the list behind it. |
+| `District Health Office Staff` | A district overview: open events, the size of each work queue, and the reading status of each subdistrict. Every figure opens the list behind it. The reading status is one tile that shows no PM2.5 figure and opens the PM2.5 section (Product Owner, 2026-12-25, with `9GotStory/care-map#42`). |
 | `System Administrator` | Account management. |
 
 ## 3. Open-event strip
@@ -101,6 +101,7 @@ Every section shows whether its data is recorded, not recorded or unknown, and w
 ## 7. PM2.5
 
 - **Watch view.** The section opens to the readings for Song's eight subdistricts. Everyone who can open the section sees it.
+- **Reading history.** Each subdistrict in the watch view leads to a page of its readings over the last 24 hours, 7 days or 30 days, each averaging period by itself, with the times no data arrived shown as gaps. Everyone who can open the section sees it. A gap says that data is missing, not why (Product Owner, 2026-12-25, with `9GotStory/care-map#42`).
 - **Episode page.** While an episode is open, it holds the unit's follow-up list and the `Protection Actions`. The list comes right after the episode's name and area, and how the episode began goes to the foot of the page. The District Health Office sees everyone in the area, with progress by unit first (Product Owner, 2026-12-17, with `9GotStory/care-map#45`). The list has the map as its companion view, as a Flood Event's has (Product Owner, 2026-12-22, with `9GotStory/care-map#46`).
 - **Area.** An Event Coordinator adjusts an open episode's area from a button beside it, on a desktop only; a phone says so in its place. Its history stands folded at the foot of the page, from the area it was confirmed with on, each change with its reason, time and author. Everyone who can open the episode sees it, because it says why their list changed (Product Owner, 2026-12-24, with `9GotStory/care-map#48`).
 - **History.** Closed episodes are kept with their reviews.

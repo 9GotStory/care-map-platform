@@ -137,7 +137,7 @@ export function ReadingChart({
             }}
           >
             {/* Said in the band where it has the room; the count beneath says it always. */}
-            <span className="hidden whitespace-nowrap @min-[5rem]:inline">ไม่มีข้อมูล</span>
+            <span className="hidden whitespace-nowrap @min-[3.75rem]:inline">ไม่มีข้อมูล</span>
           </div>
         ))}
         <svg
@@ -159,7 +159,11 @@ export function ReadingChart({
         {stretches.map(([only, ...others]) =>
           // A reading alone between two gaps has no line to be seen by.
           only && others.length === 0 && only !== last ? (
-            <span key={only.dataTime} className={dotClass} style={place(only)} />
+            <span
+              key={only.dataTime}
+              className="absolute size-[5px] -translate-1/2 rounded-full bg-ink"
+              style={place(only)}
+            />
           ) : null,
         )}
         {last && <span className={dotClass} style={place(last)} />}

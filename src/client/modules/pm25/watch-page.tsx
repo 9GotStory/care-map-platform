@@ -169,7 +169,7 @@ function ReadingTable({
               <Link
                 to={pm25ReadingHistoryPath(subdistrict.code)}
                 aria-label={`ดูย้อนหลัง ${subdistrict.name ?? subdistrict.code}`}
-                className={`w-fit sm:flex ${smallLinkClass}`}
+                className={`w-fit max-sm:ml-3 sm:flex ${smallLinkClass}`}
               >
                 ดูย้อนหลัง
               </Link>

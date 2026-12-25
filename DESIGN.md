@@ -470,6 +470,18 @@ What was done for the public in a PM2.5 Episode (Product Owner, 2026-12-21; 9Got
 - **บันทึกมาตรการ…:** the section's primary button, in Haze Ochre, beside the title and the full width of a phone. It opens a panel like the Follow-up Panel. From the top: for which organisation it is recorded; ตำบล, a select with none chosen and the episode's area first; มาตรการ, option rows two by two; จำนวน with the unit of the chosen measure beside it; วันที่ทำจริง and เวลา. The last line repeats what is about to be saved and says บันทึกแล้วแก้ไขไม่ได้, until 9GotStory/care-map#262 settles how a mistake is put right.
 - A saved action closes the panel and says what was saved under the button, where the keyboard returns to. A save that got no answer says that pressing again unchanged records it once; pressed again with other values, it says that the first press was recorded and to check the totals before recording another.
 
+### Reading History
+One subdistrict's PM2.5 readings over time, on a page of its own opened by ดูย้อนหลัง in the watch view (Product Owner, 2026-12-25; 9GotStory/care-map#42). A segmented switch chooses 24 ชั่วโมง, 7 วัน (first) or 30 วัน, in Haze Ochre; the address keeps the choice. Under it stand the line saying that no health criteria are approved, then the source and nature.
+- **One card for each averaging period,** never two on one chart: the period, the latest value with its freshness and time, the chart, then how many gaps there are and how long in all.
+- **The line** is ink, 2px, over Ruled Line gridlines and a scale that starts at nought. The latest reading has a dot. A reading alone between two gaps has a smaller one, since no line shows it.
+- **A gap** breaks the line, and is a Third Language band with dotted edges, saying ไม่มีข้อมูล where it has the room. It says that data is missing and never why. A period with no reading at all says so in words, with no empty chart.
+- **The pointer** reads out the nearest reading, or the gap, with its time. ดูเป็นตาราง folds out the same readings and gaps, the latest first, for the keyboard, a screen reader or an exact figure.
+
+**The Line Does Not Judge Rule.** While no Level Bands are approved, no colour, band, threshold line or word on the chart says that the air is good or bad.
+
+### Reading Status Tile
+Every subdistrict's reading status on the District Health Office's home, after the work queues (Product Owner, 2026-12-25; 9GotStory/care-map#42). One tile, all of it one link to the PM2.5 section, with the subdistricts in order of code: a grid on desktop, a list on a phone. Each says ปัจจุบัน in Pencil Grey, or ข้อมูลไม่เป็นปัจจุบัน with the time of its data, or ไม่มีข้อมูล, in the Third Language. Where the averaging periods differ, each is stated by name. The tile's head says ยังไม่มีเกณฑ์ while no Level Bands are approved, and that the status does not tell good air from bad. It shows no PM2.5 figure. When the readings cannot be read, the tile says ไม่ทราบสถานะ and names no subdistrict.
+
 ### Episode Capsule
 Where a PM2.5 Episode stands, beside its name on its own page and on the watch view (Product Owner, 2026-12-16). A fully round capsule, at least 28px tall, 13px/600 text and a 1.5px outline, in Haze Ochre while the episode is live. It is never a button. Its form says the state before its colour:
 - **รอยืนยัน (proposed):** dashed outline, as the strip's proposed chip.
