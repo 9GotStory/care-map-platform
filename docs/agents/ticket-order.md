@@ -7,7 +7,7 @@ Which ticket to start next. The live GitHub native blocking edges in `9GotStory/
 Open under **`#352`, Spec: Incident Map (V1)**, following the four steps of ADR-0049:
 
 - Step 1, the replacement of the repository's contents by the starter template (`#353`), is done.
-- `#354`, staff get in by a Test Identity and anyone without an open account is refused (step 2, as ADR-0050 amends it), is done by the pull request that brought this text.
+- `#354`, staff get in by a Test Identity and anyone without an open account is refused (step 2, as ADR-0050 amends it), is done.
 - **`#355`**, a System Administrator adds, changes and closes accounts (step 2), is next. Its layout is shown to the Product Owner before it is built.
 - **`#357`**, staff sign in with Gmail, can also be started; **`#358`**, every account needs a Second Factor and a System Administrator can reset it, is blocked by `#355` and `#357`. Both open with a short round with the Product Owner. Neither holds up step 3 or step 4, and both are done before anyone but a developer uses Care Map (ADR-0050).
 

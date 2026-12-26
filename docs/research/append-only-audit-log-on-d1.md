@@ -31,5 +31,5 @@ Those who can do it are the Operator, anyone holding an API token with write acc
 
 - For the Worker and its bugs, the triggers are enough. Against someone with access to the database they are a hindrance and not a protection.
 - A chain of hashes inside the same table would not change that by itself: whoever can rewrite the table can compute the chain again. It shows tampering only when its latest value is regularly kept somewhere the same person cannot write.
-- Whether that is wanted, and where such a copy would be kept, is not decided. Nothing is built for it. It stays open in OI-33.
+- Whether that is wanted, and where such a copy would be kept, is decided before real data: the Product Owner put it off on 2026-12-26. Nothing is built for it. It stays open in OI-33.
 - Removing entries at the end of a retention period (OI-12) needs a migration that lifts the `DELETE` trigger, or a rule the trigger itself allows. It cannot be done by accident.
