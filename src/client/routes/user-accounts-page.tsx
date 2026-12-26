@@ -1,6 +1,7 @@
 import type { UserAccount } from '@shared/schemas/user-account';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
+import { LoadError } from '@/components/load-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -17,7 +18,13 @@ function inOrder(accounts: UserAccount[]): UserAccount[] {
 }
 
 export function UserAccountsPage() {
-  const { data: accounts, isPending, error } = useQuery(userAccountsQueryOptions);
+  const {
+    data: accounts,
+    isPending,
+    error,
+    isFetching,
+    refetch,
+  } = useQuery(userAccountsQueryOptions);
 
   return (
     <Card className="mx-auto w-full max-w-xl">
@@ -39,9 +46,13 @@ export function UserAccountsPage() {
           </p>
         )}
         {error && (
-          <p role="alert" className="text-sm text-destructive">
-            โหลดบัญชีไม่สำเร็จ: {error.message}
-          </p>
+          <LoadError
+            message={`โหลดบัญชีไม่สำเร็จ: ${error.message}`}
+            isRetrying={isFetching}
+            onRetry={() => {
+              void refetch();
+            }}
+          />
         )}
         {accounts && (
           <ul aria-label="บัญชีผู้ใช้" className="-mx-3 divide-y">

@@ -11,7 +11,7 @@ export function NewUserAccountPage() {
     <Card className="mx-auto w-full max-w-md">
       <CardHeader>
         <CardTitle>เพิ่มบัญชี</CardTitle>
-        <CardDescription>เจ้าของบัญชีเข้าใช้ได้ทันทีด้วยอีเมลนี้</CardDescription>
+        <CardDescription>เจ้าของบัญชีเข้าใช้ได้ทันที อีเมลแก้ไขภายหลังไม่ได้</CardDescription>
       </CardHeader>
       <CardContent>
         <UserAccountForm

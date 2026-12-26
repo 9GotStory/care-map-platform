@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { userAccountStatusSchema, userSchema } from './session';
+import { userAccountStatusSchema, userSchema, type User } from './session';
 
 /** A User Account as a System Administrator sees it. */
 export const userAccountSchema = userSchema.extend({
@@ -15,7 +15,10 @@ export const userAccountsSchema = z.array(userAccountSchema);
 const detailsSchema = userSchema.extend({ name: z.string().trim().min(1) });
 
 /** An account that is neither staff nor a System Administrator could do nothing. */
-function hasRoleOrMark({ role, isSystemAdministrator }: z.infer<typeof detailsSchema>): boolean {
+export function hasRoleOrMark({
+  role,
+  isSystemAdministrator,
+}: Pick<User, 'role' | 'isSystemAdministrator'>): boolean {
   return role !== null || isSystemAdministrator;
 }
 

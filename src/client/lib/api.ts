@@ -1,4 +1,4 @@
-import type { ApiErrorResponse } from '@shared/schemas/api-error';
+import { apiErrorSchema } from '@shared/schemas/api-error';
 import { hc } from 'hono/client';
 import type { z } from 'zod';
 import type { AppType } from '../../worker/app';
@@ -12,22 +12,29 @@ interface ErrorLikeResponse {
   json(): Promise<unknown>;
 }
 
-async function parseApiError(response: ErrorLikeResponse): Promise<string> {
-  try {
-    const data = (await response.json()) as Partial<ApiErrorResponse>;
-    if (data.error?.message) {
-      return data.error.message;
-    }
-  } catch {
-    // Fall back to the HTTP status when the response is not JSON.
-  }
+/** What the Worker answered in its error envelope, with the code a screen can act on. */
+export class ApiError extends Error {
+  readonly code: string | undefined;
 
-  return `คำขอไม่สำเร็จ (รหัส ${response.status})`;
+  constructor(message: string, code?: string) {
+    super(message);
+    this.code = code;
+  }
+}
+
+async function parseApiError(response: ErrorLikeResponse): Promise<ApiError> {
+  try {
+    const { error } = apiErrorSchema.parse(await response.json());
+    return new ApiError(error.message, error.code);
+  } catch {
+    // Fall back to the HTTP status when the response is not the envelope.
+    return new ApiError(`คำขอไม่สำเร็จ (รหัส ${response.status})`);
+  }
 }
 
 export async function assertOk(response: ErrorLikeResponse & { ok: boolean }): Promise<void> {
   if (!response.ok) {
-    throw new Error(await parseApiError(response));
+    throw await parseApiError(response);
   }
 }
 

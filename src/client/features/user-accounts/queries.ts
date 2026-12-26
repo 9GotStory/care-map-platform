@@ -6,16 +6,23 @@ import {
   type UserAccountDetails,
 } from '@shared/schemas/user-account';
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
-import { sessionQueryOptions } from '@/features/session/queries';
+import { followRefusal, sessionQueryOptions } from '@/features/session/queries';
 import { apiClient, assertOk, parseApiResponse } from '@/lib/api';
 
 const client = apiClient.api['user-accounts'];
 
 export const userAccountsQueryOptions = queryOptions({
   queryKey: ['user-accounts'] as const,
-  queryFn: async (): Promise<UserAccount[]> => {
+  // Each refusal is an entry of the Audit Log, so a list that was refused is not asked for twice.
+  retry: false,
+  queryFn: async ({ client: queryClient }): Promise<UserAccount[]> => {
     const response = await client.$get();
-    await assertOk(response);
+    try {
+      await assertOk(response);
+    } catch (error) {
+      followRefusal(queryClient, error);
+      throw error;
+    }
     return parseApiResponse(userAccountsSchema, await response.json());
   },
 });
@@ -25,6 +32,9 @@ function useAccountMutation<T>(mutationFn: (variables: T) => Promise<void>) {
 
   return useMutation({
     mutationFn,
+    onError: (error) => {
+      followRefusal(queryClient, error);
+    },
     onSuccess: async () => {
       // Who changed their own account may not be let in any more, or may not manage accounts: ask
       // that first, and the list only when they still may.

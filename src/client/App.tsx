@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, Route, Routes, useLocation } from 'react-router';
 import { ErrorBoundary } from '@/components/error-boundary';
+import { LoadError } from '@/components/load-error';
 import { Button } from '@/components/ui/button';
 import { sessionQueryOptions, useSignOut } from '@/features/session/queries';
 import { AdministratorsOnlyPage } from '@/routes/administrators-only-page';
@@ -55,20 +56,13 @@ function SignedInRoutes() {
   }
   if (!session) {
     return (
-      <div className="space-y-3 text-sm">
-        <p role="alert" className="text-destructive">
-          ตรวจสอบบัญชีไม่สำเร็จ: {error?.message}
-        </p>
-        <Button
-          variant="outline"
-          disabled={isFetching}
-          onClick={() => {
-            void refetch();
-          }}
-        >
-          ลองอีกครั้ง
-        </Button>
-      </div>
+      <LoadError
+        message={`ตรวจสอบบัญชีไม่สำเร็จ: ${error?.message}`}
+        isRetrying={isFetching}
+        onRetry={() => {
+          void refetch();
+        }}
+      />
     );
   }
 

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   done,
   noUsableAccount,
+  notSignedIn,
   officeStaff,
   renderApp,
   signedInAs,
@@ -97,6 +98,75 @@ describe('The way to the User Accounts', () => {
   );
 });
 
+describe('Someone who may not manage accounts any more', () => {
+  const refused = (status: number, code: string) => () =>
+    Response.json({ error: { code, message: 'ถูกปฏิเสธ' } }, { status });
+
+  it.each([
+    [
+      'has lost the mark',
+      refused(403, 'NOT_SYSTEM_ADMINISTRATOR'),
+      signedInAs(),
+      'หน้านี้สำหรับผู้ดูแลระบบเท่านั้น',
+    ],
+    // The refusal ends the sign-in, so asking who is signed in would no longer say why.
+    ['was closed', refused(403, 'NO_USABLE_ACCOUNT'), notSignedIn, 'เข้าใช้งานไม่ได้'],
+    ['is not signed in', refused(401, 'NOT_SIGNED_IN'), notSignedIn, 'เลือกบัญชีทดสอบ'],
+  ])('sees so as soon as the server says it: %s', async (_, refusal, session, heading) => {
+    const answers = {
+      'GET /api/session': signedInAs(administrator),
+      'GET /api/user-accounts': allAccounts,
+      'GET /api/test-identity/accounts': accounts(),
+      'PUT /api/user-accounts/3': () => {
+        answers['GET /api/session'] = session;
+        return refusal();
+      },
+    };
+    stubApi(answers);
+    const user = userEvent.setup();
+    renderApp('/accounts/3');
+
+    await user.click(await screen.findByRole('button', { name: 'บันทึก' }));
+
+    expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument();
+  });
+
+  it('sees so when the list is refused as well', async () => {
+    const answers = {
+      'GET /api/session': signedInAs(administrator),
+      'GET /api/user-accounts': () => {
+        answers['GET /api/session'] = signedInAs();
+        return refused(403, 'NOT_SYSTEM_ADMINISTRATOR')();
+      },
+    };
+    stubApi(answers);
+    renderApp('/accounts');
+
+    expect(
+      await screen.findByRole('heading', { name: 'หน้านี้สำหรับผู้ดูแลระบบเท่านั้น' }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('A list of accounts that cannot be loaded', () => {
+  it.each(['/accounts', '/accounts/3'])('says so on %s and offers to try again', async (path) => {
+    const answers = {
+      'GET /api/session': signedInAs(administrator),
+      'GET /api/user-accounts': (() => new Response('', { status: 502 })) as () => Response,
+    };
+    stubApi(answers);
+    const user = userEvent.setup();
+    renderApp(path);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('โหลดบัญชีไม่สำเร็จ');
+
+    answers['GET /api/user-accounts'] = allAccounts;
+    await user.click(screen.getByRole('button', { name: 'ลองอีกครั้ง' }));
+
+    expect(await screen.findByText('office@example.com')).toBeInTheDocument();
+  });
+});
+
 describe('Adding an account', () => {
   it('sends what was typed, and comes back to the list with the new account', async () => {
     const answers = {
@@ -104,7 +174,7 @@ describe('Adding an account', () => {
       'GET /api/user-accounts': accounts(administratorAccount),
       'POST /api/user-accounts': () => {
         answers['GET /api/user-accounts'] = accounts(administratorAccount, staffAccount);
-        return Response.json(staffAccount, { status: 201 });
+        return done() as Response;
       },
     };
     const fetch = stubApi(answers);
@@ -227,7 +297,7 @@ describe('Closing an account', () => {
 
     await user.click(await screen.findByRole('button', { name: 'ปิดบัญชี' }));
     expect(screen.getByText(/ปิดบัญชีของ สมมติ เจ้าหน้าที่/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'ยืนยันปิดบัญชี' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'ยกเลิก' })).toHaveFocus();
     await user.click(screen.getByRole('button', { name: 'ยกเลิก' }));
     expect(screen.getByRole('button', { name: 'ปิดบัญชี' })).toHaveFocus();
     expect(fetch.mock.calls.every(([, init]) => init?.method !== 'PUT')).toBe(true);

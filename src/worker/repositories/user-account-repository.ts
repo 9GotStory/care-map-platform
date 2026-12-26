@@ -1,5 +1,6 @@
 import { roleSchema, type UserAccountStatus } from '@shared/schemas/session';
 import type { NewUserAccount, UserAccount, UserAccountDetails } from '@shared/schemas/user-account';
+import { accountEntryStatement, type AccountAction } from './audit-log-repository';
 
 interface UserAccountRow {
   id: number;
@@ -52,31 +53,30 @@ export async function listUserAccounts(db: D1Database): Promise<UserAccount[]> {
   return results.map(toUserAccount);
 }
 
-/** The entry goes in the same batch as the change, so that neither is there without the other. */
+/** False when the address has an account already. */
 export async function addUserAccount(
   db: D1Database,
   administratorId: number,
   { email, name, role, isSystemAdministrator }: NewUserAccount,
-): Promise<UserAccount> {
-  const [added] = await db.batch<UserAccountRow>([
-    db
-      .prepare(
-        `INSERT INTO user_account (email, name, role, is_system_administrator)
-         VALUES (?, ?, ?, ?) RETURNING ${COLUMNS}`,
-      )
-      .bind(email, name, role, isSystemAdministrator ? 1 : 0),
-    db
-      .prepare(
-        `INSERT INTO audit_log (user_account_id, action, outcome, target_user_account_id)
-         SELECT ?, 'add_account', 'allowed', id FROM user_account WHERE email = ?`,
-      )
-      .bind(administratorId, email),
-  ]);
-  const row = added?.results[0];
-  if (!row) {
-    throw new Error('The added User Account was not returned');
+): Promise<boolean> {
+  try {
+    await db.batch([
+      db
+        .prepare(
+          `INSERT INTO user_account (email, name, role, is_system_administrator)
+           VALUES (?, ?, ?, ?)`,
+        )
+        .bind(email, name, role, isSystemAdministrator ? 1 : 0),
+      accountEntryStatement(db, administratorId, 'add_account', 'email = ?', [email]),
+    ]);
+    return true;
+  } catch (error) {
+    // Asked only afterwards: someone else may enter the address between a question and the change.
+    if (await findUserAccountByEmail(db, email)) {
+      return false;
+    }
+    throw error;
   }
-  return toUserAccount(row);
 }
 
 /**
@@ -89,7 +89,7 @@ async function changeWithEntry(
   change: {
     administratorId: number;
     id: number;
-    action: 'change_account' | 'close_account' | 'reopen_account';
+    action: AccountAction;
     set: string;
     values: (string | number | null)[];
     /** An account that is an open System Administrator still is one afterwards. */
@@ -107,12 +107,7 @@ async function changeWithEntry(
 
   // The entry goes first: once the account is changed, the condition reads differently.
   const [entry] = await db.batch([
-    db
-      .prepare(
-        `INSERT INTO audit_log (user_account_id, action, outcome, target_user_account_id)
-         SELECT ?, ?, 'allowed', id FROM user_account WHERE ${allowed}`,
-      )
-      .bind(administratorId, action, ...allowedValues),
+    accountEntryStatement(db, administratorId, action, allowed, allowedValues),
     db.prepare(`UPDATE user_account SET ${set} WHERE ${allowed}`).bind(...values, ...allowedValues),
   ]);
   return entry?.meta.changes === 1;

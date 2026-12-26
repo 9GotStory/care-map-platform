@@ -1,4 +1,5 @@
 import {
+  hasRoleOrMark,
   newUserAccountSchema,
   type UserAccount,
   type UserAccountDetails,
@@ -15,13 +16,13 @@ interface Values extends UserAccountDetails {
 
 type FieldErrors = Partial<Record<'email' | 'name' | 'roles', string>>;
 
-function findErrors({ email, name, role, isSystemAdministrator }: Values): FieldErrors {
+function findErrors(values: Values): FieldErrors {
   return {
-    ...(!newUserAccountSchema.shape.email.safeParse(email).success && {
+    ...(!newUserAccountSchema.shape.email.safeParse(values.email).success && {
       email: 'กรอกอีเมลให้ครบ เช่น name@example.com',
     }),
-    ...(name.trim() === '' && { name: 'กรอกชื่อ' }),
-    ...(role === null && !isSystemAdministrator && { roles: 'เลือกบทบาทอย่างน้อยหนึ่งอย่าง' }),
+    ...(values.name.trim() === '' && { name: 'กรอกชื่อ' }),
+    ...(!hasRoleOrMark(values) && { roles: 'เลือกบทบาทอย่างน้อยหนึ่งอย่าง' }),
   };
 }
 
@@ -145,7 +146,7 @@ export function UserAccountForm({
 function FieldError({ id, message }: { id: string | undefined; message: string | undefined }) {
   return (
     message && (
-      <p id={id} className="text-sm text-destructive">
+      <p id={id} role="alert" className="text-sm text-destructive">
         {message}
       </p>
     )

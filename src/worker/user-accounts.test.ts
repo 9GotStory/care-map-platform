@@ -1,5 +1,5 @@
 import { apiErrorSchema } from '@shared/schemas/api-error';
-import { userAccountSchema, userAccountsSchema } from '@shared/schemas/user-account';
+import { userAccountsSchema } from '@shared/schemas/user-account';
 import { env } from 'cloudflare:workers';
 import { afterEach, describe, expect, it } from 'vitest';
 import localWorker from './index.local';
@@ -38,6 +38,11 @@ async function signedInAdministrator(email: string): Promise<{ id: number; cooki
   return { id, cookie: await signInAs(email) };
 }
 
+async function accountNow(cookie: string, email: string) {
+  const list = await call(cookie, 'GET', '/api/user-accounts');
+  return userAccountsSchema.parse(await list.json()).find((account) => account.email === email);
+}
+
 async function addAccount(cookie: string, email: string): Promise<number> {
   const response = await call(cookie, 'POST', '/api/user-accounts', {
     email,
@@ -45,12 +50,8 @@ async function addAccount(cookie: string, email: string): Promise<number> {
     role: 'district_health_office_staff',
     isSystemAdministrator: false,
   });
-  return userAccountSchema.parse(await response.json()).id;
-}
-
-async function accountNow(cookie: string, email: string) {
-  const list = await call(cookie, 'GET', '/api/user-accounts');
-  return userAccountsSchema.parse(await list.json()).find((account) => account.email === email);
+  expect(response.status).toBe(204);
+  return (await accountNow(cookie, email))?.id ?? 0;
 }
 
 describe('Adding a User Account', () => {
@@ -67,20 +68,17 @@ describe('Adding a User Account', () => {
       email: `new-${slug}@example.com`,
       ...details,
     });
-    expect(added.status).toBe(201);
-    const account = userAccountSchema.parse(await added.json());
-    expect(account).toEqual({
+    expect(added.status).toBe(204);
+
+    const session = await call(await signInAs(`new-${slug}@example.com`), 'GET', '/api/session');
+    expect(await session.json()).toEqual(details);
+
+    expect(await accountNow(cookie, `new-${slug}@example.com`)).toEqual({
       id: expect.any(Number),
       email: `new-${slug}@example.com`,
       status: 'open',
       ...details,
     });
-
-    const session = await call(await signInAs(`new-${slug}@example.com`), 'GET', '/api/session');
-    expect(await session.json()).toEqual(details);
-
-    const list = await call(cookie, 'GET', '/api/user-accounts');
-    expect(userAccountsSchema.parse(await list.json())).toContainEqual(account);
   });
 });
 
@@ -102,6 +100,21 @@ describe('Adding a User Account that cannot be', () => {
     expect([await accountNow(cookie, 'taken@example.com'), await auditLog()]).toEqual(before);
   });
 
+  it('gives one account to two who add the same address at once', async () => {
+    const { cookie } = await signedInAdministrator('admin-adds-at-once@example.com');
+    const add = () =>
+      call(cookie, 'POST', '/api/user-accounts', {
+        email: 'at-once@example.com',
+        name: 'สมมติ',
+        role: null,
+        isSystemAdministrator: true,
+      });
+
+    const statuses = (await Promise.all([add(), add()])).map(({ status }) => status);
+
+    expect(statuses.toSorted()).toEqual([204, 409]);
+  });
+
   it('takes away the spaces around an address and a name', async () => {
     const { cookie } = await signedInAdministrator('admin-adds-spaces@example.com');
 
@@ -112,10 +125,8 @@ describe('Adding a User Account that cannot be', () => {
       isSystemAdministrator: true,
     });
 
-    expect(await response.json()).toMatchObject({
-      email: 'spaces@example.com',
-      name: 'สมมติ เว้นวรรค',
-    });
+    expect(response.status).toBe(204);
+    expect(await accountNow(cookie, 'spaces@example.com')).toMatchObject({ name: 'สมมติ เว้นวรรค' });
   });
 
   it.each([
@@ -173,6 +184,21 @@ describe('Changing a User Account', () => {
     expect(response.status).toBe(204);
 
     expect((await call(other.cookie, 'GET', '/api/user-accounts')).status).toBe(403);
+  });
+
+  it('records nothing when what is saved is what the account holds already', async () => {
+    const { cookie } = await signedInAdministrator('admin-saves-same@example.com');
+    const target = await addAccount(cookie, 'saved-same@example.com');
+    const before = await auditLog();
+
+    const response = await call(cookie, 'PUT', `/api/user-accounts/${target}`, {
+      name: 'สมมติ คนใหม่',
+      role: 'district_health_office_staff',
+      isSystemAdministrator: false,
+    });
+
+    expect(response.status).toBe(204);
+    expect(await auditLog()).toEqual(before);
   });
 
   it('refuses to leave an account with neither a role nor the mark', async () => {

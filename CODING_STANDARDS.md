@@ -15,7 +15,7 @@ Concise engineering standards enforced across this repository (used by contribut
 ## Worker API & Error Contract
 
 - **Validate at the boundary**: validate all incoming payloads with Zod (`@hono/zod-validator`) using schemas in `src/shared/schemas/`.
-- **Uniform JSON error envelope**: every `/api/*` error (400, 401, 403, 404, 500, 503) must return `{ error: { code: string, message: string, details?: unknown } }` (`src/shared/schemas/api-error.ts`). The `message` may reach a screen, so it is in Thai.
+- **Uniform JSON error envelope**: every `/api/*` error (400, 401, 403, 404, 409, 500, 503) must return `{ error: { code: string, message: string, details?: unknown } }` (`src/shared/schemas/api-error.ts`). The `message` may reach a screen, so it is in Thai.
 - **Refused unless allowed**: a route goes after `requireOpenAccount` in `src/worker/app.ts`, so it needs an open `User Account`. Only the health route and the routes of the sign-in stand before it.
 - **Keep `/api/*` isolated from SPA fallback**: never remove `runWorkerFirst: ['/api/*']` in `cloudflare.config.ts`.
 - **Security baseline**: keep `secureHeaders()` enabled on `/api/*`, keep `public/_headers` for static assets (Cloudflare does not apply it to Worker responses), and never leak stack traces or internal SQL details in responses.

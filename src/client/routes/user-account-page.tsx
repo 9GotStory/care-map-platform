@@ -2,6 +2,7 @@ import type { UserAccount } from '@shared/schemas/user-account';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
+import { LoadError } from '@/components/load-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -15,13 +16,17 @@ import { NotFoundPage } from '@/routes/not-found-page';
 
 export function UserAccountPage() {
   const { id } = useParams();
-  const { data: accounts, error } = useQuery(userAccountsQueryOptions);
+  const { data: accounts, error, isFetching, refetch } = useQuery(userAccountsQueryOptions);
 
   if (error && !accounts) {
     return (
-      <p role="alert" className="text-sm text-destructive">
-        โหลดบัญชีไม่สำเร็จ: {error.message}
-      </p>
+      <LoadError
+        message={`โหลดบัญชีไม่สำเร็จ: ${error.message}`}
+        isRetrying={isFetching}
+        onRetry={() => {
+          void refetch();
+        }}
+      />
     );
   }
   if (!accounts) {
@@ -85,9 +90,7 @@ function AccountStatus({ account }: { account: UserAccount }) {
           </p>
           <div className="flex flex-wrap gap-2">
             <Button
-              autoFocus
               variant="destructive"
-              aria-describedby="close-question"
               disabled={setStatus.isPending}
               onClick={() => {
                 setStatus.mutate('closed', { onSuccess: () => setIsAsking(false) });
@@ -95,8 +98,11 @@ function AccountStatus({ account }: { account: UserAccount }) {
             >
               ยืนยันปิดบัญชี
             </Button>
+            {/* Focused first, so that a second press of Enter does not close the account. */}
             <Button
+              autoFocus
               variant="outline"
+              aria-describedby="close-question"
               disabled={setStatus.isPending}
               onClick={() => {
                 setIsAsking(false);
