@@ -6,6 +6,8 @@ status: accepted
 
 **Amends ADR-0036, ADR-0044, ADR-0046 and ADR-0047.**
 
+**Amended by ADR-0049 (2026-12-26):** the plan of the rebuild left open here (OI-80) is that record; and the national ID of an Added Person is kept as any other is, as a plain number that no screen shows, not protected under ADR-0022. The text below records the original decision.
+
 ADR-0047 was accepted on 2026-12-26. The same day the Product Owner asked what was still missing, and answered the questions that followed. Three of the answers reverse what ADR-0046 and ADR-0047 say: who draws on the map, whether a person can be added in Care Map, and what becomes of everything built so far.
 
 ## Decision

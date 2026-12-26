@@ -10,13 +10,13 @@ web
 
 ## Stack
 
-A React web application on Cloudflare Workers + D1 as the `Working Target` (ADR-0012), with Tailwind CSS v4 and shadcn/ui (ADR-0027). One responsive web application serves desktop and mobile browsers; there is no native app. Everything built so far is to be removed and built again from the starter template (ADR-0048); the technical decisions are taken again in that plan (OI-80).
+A React web application on Cloudflare Workers + D1 as the `Working Target` (ADR-0012), with Tailwind CSS v4 and shadcn/ui (ADR-0027). One responsive web application serves desktop and mobile browsers; there is no native app. Everything built so far is to be removed and built again from the starter template (ADR-0048), following the template's structure, in the four steps of ADR-0049.
 
 ## Users
 
 - **`Service Unit Staff`** (staff of a รพ.สต. or hospital in Song district) see the people of their own unit and of its `Service Area`, set the location of houses, and add a person the source does not list.
 - **`District Health Office Staff`** (สสอ.สอง) see the whole district. Only they draw on the map and enter the places people are moved to.
-- **`System Administrator`** manages accounts and sees no health data by default.
+- **`System Administrator`** manages accounts. The mark stands beside a staff role or alone, and alone it sees nobody's data.
 
 Health volunteers, caregivers and outside agencies have no accounts.
 
@@ -43,7 +43,7 @@ It asks no step of anyone during an incident. Nobody is enrolled, reviewed or gi
 
 Decided:
 
-- Access is deny-by-default. `Person Identifiers` are masked and revealed only on purpose, and every look at a person's data is in the `Audit Log` (ADR-0009, ADR-0022, ADR-0029).
+- Access is deny-by-default, and what a user may do comes from their role. No screen shows a national ID. Every look at a person's data is in the `Audit Log` (ADR-0048, ADR-0049).
 - Contact with outside services is denied by default (ADR-0031).
 - Only `Synthetic Data` is used in design, testing and development (ADR-0018). Care Map connects to the real source only after the `Real-Data Gate` (ADR-0034, ADR-0044).
 
@@ -55,11 +55,11 @@ Known limits:
 - Someone the source does not list in the district is on the map only once staff add them.
 - A change at the source may take up to seven days to show (OI-79).
 - There is no way to use the map without a connection. A printed list serves then.
-- The Incident Map needs a background with roads and rivers, whose provider is not chosen (OI-35).
+- The Incident Map needs a background with roads and rivers. The map is drawn with MapLibre GL JS, and a prototype decides the background (ADR-0049, OI-35). A phone that cannot start the map has the list and the counts only.
 
 Open:
 
-- The plan of the rebuild: everything built so far is removed and Care Map starts again from the starter template, with sign-in, permissions and the `Audit Log` decided again (ADR-0048, OI-80). The points under Decided above describe today's code and are carried into that plan as what the product needs.
+- The rebuild itself: everything built so far is removed and Care Map starts again from the starter template (ADR-0048), by the plan of ADR-0049. It waits for the Product Owner's instruction, and until then the code in this repository is the earlier one.
 
 ## Brand Commitments
 
