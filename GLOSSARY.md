@@ -139,7 +139,7 @@ Care Map's own record of someone allowed to use it, belonging to exactly one rea
 _Avoid_: Login, email account, operator
 
 **User Account Status**:
-Whether a **User Account** may be used: open or closed. A change takes effect on the user's next request.
+Whether a **User Account** may be used: open or closed. A change takes effect on the user's next request. A closed one can be opened again, and is never removed: an e-mail address has one account.
 _Avoid_: Active flag, locked
 
 **User ID**:
@@ -179,7 +179,7 @@ A user who works at the **District Health Office**. They reach everyone in the *
 _Avoid_: Supervisor, 00588 user, full-access user
 
 **System Administrator** (ผู้ดูแลระบบ):
-A **User Account** marked to manage accounts: to add, change and close them. The mark stands beside the account's role or alone, and on its own it reaches nobody's data. A System Administrator also resets a **Second Factor**. One System Administrator acts alone, and every change is recorded in the **Audit Log**.
+A **User Account** marked to manage accounts: to add, change and close them, and to open a closed one again. The mark stands beside the account's role or alone, and on its own it reaches nobody's data. A System Administrator also resets a **Second Factor**. One System Administrator acts alone, and every change is recorded in the **Audit Log**. The last open one can neither be closed nor lose the mark.
 _Avoid_: Admin (meaning sees everything), superuser
 
 ### Privacy and purpose

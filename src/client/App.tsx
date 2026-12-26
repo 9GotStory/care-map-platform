@@ -1,13 +1,18 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, Route, Routes, useLocation } from 'react-router';
 import { ErrorBoundary } from '@/components/error-boundary';
+import { LoadError } from '@/components/load-error';
 import { Button } from '@/components/ui/button';
 import { sessionQueryOptions, useSignOut } from '@/features/session/queries';
+import { AdministratorsOnlyPage } from '@/routes/administrators-only-page';
 import { HealthPage } from '@/routes/health-page';
 import { HomePage } from '@/routes/home-page';
+import { NewUserAccountPage } from '@/routes/new-user-account-page';
 import { NotFoundPage } from '@/routes/not-found-page';
 import { RefusedPage } from '@/routes/refused-page';
 import { SignInPage } from '@/routes/sign-in-page';
+import { UserAccountPage } from '@/routes/user-account-page';
+import { UserAccountsPage } from '@/routes/user-accounts-page';
 
 export function App() {
   const { pathname } = useLocation();
@@ -51,20 +56,13 @@ function SignedInRoutes() {
   }
   if (!session) {
     return (
-      <div className="space-y-3 text-sm">
-        <p role="alert" className="text-destructive">
-          ตรวจสอบบัญชีไม่สำเร็จ: {error?.message}
-        </p>
-        <Button
-          variant="outline"
-          disabled={isFetching}
-          onClick={() => {
-            void refetch();
-          }}
-        >
-          ลองอีกครั้ง
-        </Button>
-      </div>
+      <LoadError
+        message={`ตรวจสอบบัญชีไม่สำเร็จ: ${error?.message}`}
+        isRetrying={isFetching}
+        onRetry={() => {
+          void refetch();
+        }}
+      />
     );
   }
 
@@ -77,6 +75,15 @@ function SignedInRoutes() {
       return (
         <Routes>
           <Route path="/" element={<HomePage user={session.user} />} />
+          {session.user.isSystemAdministrator ? (
+            <>
+              <Route path="/accounts" element={<UserAccountsPage />} />
+              <Route path="/accounts/new" element={<NewUserAccountPage />} />
+              <Route path="/accounts/:id" element={<UserAccountPage />} />
+            </>
+          ) : (
+            <Route path="/accounts/*" element={<AdministratorsOnlyPage />} />
+          )}
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       );

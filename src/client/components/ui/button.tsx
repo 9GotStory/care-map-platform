@@ -12,7 +12,9 @@ const buttonVariants = cva(
         secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
         outline: 'border border-input bg-background hover:bg-accent hover:text-accent-foreground',
         ghost: 'hover:bg-accent hover:text-accent-foreground',
-        destructive: 'bg-destructive text-destructive-foreground hover:bg-destructive/90',
+        // Darker under the pointer: lighter would leave the text under 4.5:1.
+        destructive:
+          'bg-destructive text-destructive-foreground hover:bg-[color-mix(in_oklab,var(--destructive),black_12%)]',
       },
       size: {
         default: 'h-9 px-4 py-2',

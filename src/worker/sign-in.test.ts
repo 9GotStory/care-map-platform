@@ -2,10 +2,16 @@ import { apiErrorSchema } from '@shared/schemas/api-error';
 import { userSchema } from '@shared/schemas/session';
 import { testAccountsSchema } from '@shared/schemas/test-identity';
 import { env } from 'cloudflare:workers';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import deployedWorker from './index';
 import localWorker from './index.local';
-import { auditLog, closeAccount, enterAccount } from './test/accounts';
+import {
+  auditLog,
+  closeAccount,
+  enterAccount,
+  makeAuditLogUnwritable,
+  makeAuditLogWritable,
+} from './test/accounts';
 import { chooseTestIdentity, cookieAfter } from './test/sign-in';
 
 function openSession(cookie = '', worker = localWorker): Promise<Response> {
@@ -152,19 +158,7 @@ describe('Signing in with a Test Identity', () => {
 });
 
 describe('The Audit Log of signing in', () => {
-  afterEach(async () => {
-    vi.restoreAllMocks();
-    await env.DB.prepare('DROP TRIGGER IF EXISTS test_audit_log_is_unwritable').run();
-  });
-
-  /** From here to the end of the test, the database refuses every new entry. */
-  async function makeAuditLogUnwritable(): Promise<void> {
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    await env.DB.prepare(
-      `CREATE TRIGGER test_audit_log_is_unwritable BEFORE INSERT ON audit_log
-       BEGIN SELECT RAISE(ABORT, 'unwritable'); END`,
-    ).run();
-  }
+  afterEach(makeAuditLogWritable);
 
   it('holds who signed in and when, and nothing else about them', async () => {
     const id = await enterAccount({ email: 'recorded@example.com' });
@@ -180,6 +174,7 @@ describe('The Audit Log of signing in', () => {
         user_account_id: id,
         action: 'sign_in',
         outcome: 'allowed',
+        target_user_account_id: null,
       },
     ]);
     const occurredAt = Date.parse(String(entries[0]?.occurred_at));

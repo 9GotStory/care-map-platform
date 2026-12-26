@@ -3,6 +3,7 @@ import { HTTPException } from 'hono/http-exception';
 import { secureHeaders } from 'hono/secure-headers';
 import { checkDatabaseHealth } from './repositories/health-repository';
 import { requireOpenAccount, type AppEnv, type SignInMethod } from './sign-in';
+import { userAccountRoutes } from './user-accounts';
 
 export function createApp(signInMethod?: SignInMethod) {
   const app = new Hono<AppEnv>();
@@ -81,10 +82,12 @@ export function createApp(signInMethod?: SignInMethod) {
       });
     });
 
-  const accountRoutes = new Hono<AppEnv>().get('/session', (c) => {
-    const { name, role, isSystemAdministrator } = c.get('userAccount');
-    return c.json({ name, role, isSystemAdministrator });
-  });
+  const accountRoutes = new Hono<AppEnv>()
+    .get('/session', (c) => {
+      const { name, role, isSystemAdministrator } = c.get('userAccount');
+      return c.json({ name, role, isSystemAdministrator });
+    })
+    .route('/user-accounts', userAccountRoutes);
 
   // Order matters: whatever is added after the guard needs an open User Account.
   return app

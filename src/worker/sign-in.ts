@@ -1,10 +1,10 @@
+import type { UserAccount } from '@shared/schemas/user-account';
 import type { Context, Hono } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import { recordAuditEntry } from './repositories/audit-log-repository';
 import {
   findUserAccountByEmail,
   findUserAccountById,
-  type UserAccount,
 } from './repositories/user-account-repository';
 
 export interface AppEnv {
@@ -78,3 +78,25 @@ export function requireOpenAccount(signInMethod: SignInMethod | undefined) {
     return next();
   });
 }
+
+/** Goes after `requireOpenAccount`: lets through only an account that is marked System Administrator. */
+export const requireSystemAdministrator = createMiddleware<AppEnv>(async (c, next) => {
+  const { id, isSystemAdministrator } = c.get('userAccount');
+  if (!isSystemAdministrator) {
+    await recordAuditEntry(c.env.DB, {
+      userAccountId: id,
+      action: 'manage_accounts',
+      outcome: 'refused',
+    });
+    return c.json(
+      {
+        error: {
+          code: 'NOT_SYSTEM_ADMINISTRATOR',
+          message: 'เฉพาะผู้ดูแลระบบเท่านั้นที่จัดการบัญชีผู้ใช้ได้',
+        },
+      },
+      403,
+    );
+  }
+  return next();
+});
