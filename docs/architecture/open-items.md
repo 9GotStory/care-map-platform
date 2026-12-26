@@ -49,6 +49,7 @@ The register as it stood before the rebuild, with every closed item and every it
 | OI-27 | The health officer's endorsement of who is in the Vulnerable Group and the At-Risk Group, and of the Moving Order, as the Product Owner decided them in ADR-0047 and ADR-0048. It takes the place of the criteria for ADL, Flood and PM2.5 (OI-24 to OI-26), which are not part of the product. | 0034, 0047, 0048 | Health officer | Open | Signed-off, versioned criteria. | Final Architecture Sign-off |
 | OI-17 | Approve or refuse External Navigation that sends a Dwelling's location to an outside service. | 0031 | Legal/PDPA officer | Open; disabled by default | Written decision. | Feature approval (External Navigation) |
 | OI-68 | The Processing Declaration of Care Map for the Population Copy and the Added People, with its Purpose and Legal Basis Review; the names and numbers of the Three Doctors and of Health Volunteers as data of third parties; the Privacy Notice and Data Subject Requests for everyone listed; the source in the External Service Registry with the office's right to call it. | 0010, 0044, 0048 | Product Owner, Legal/PDPA officer | Open; the Product Owner extended the risk acceptance of ADR-0035 on 2026-12-25 | The approved declaration and the registry entry. | Production Readiness Sign-off |
+| OI-86 | The District Health Office's written approval for an AI agent to read records of real people: which fields, for what purpose and until when, which provider and kind of account, and what the provider does with what it is sent. It needs the person responsible for PDPA to be named first (OI-07). | 0051 | District Health Office, Product Owner | Open. Until it is closed no AI agent reads a record of a real person. A draft is in `docs/legal/ai-reading-approval-request.md` | The position that approved it, the day and where the paper is kept; no person's name. | An AI agent reading any record of a real person |
 
 ## Signing in (ADR-0049, ADR-0050)
 
@@ -64,7 +65,7 @@ The register as it stood before the rebuild, with every closed item and every it
 
 ## The source (step 3 of ADR-0049)
 
-Care Map connects to the source only after the Real-Data Gate. OI-61 to OI-65 are answered before it, by the Operator from the office's own access to the source and outside Care Map, as totals and observations and never a person's record.
+Before the Real-Data Gate Care Map connects to the source only on the Operator's machine (ADR-0051). OI-61 to OI-65 are answered by the Operator, there or from the office's own access to the source, as totals and observations and never a person's record.
 
 | ID | Item | ADR | Owner | Status | Required evidence | Blocking gate |
 |---|---|---|---|---|---|---|

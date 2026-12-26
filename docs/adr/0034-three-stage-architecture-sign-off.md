@@ -4,6 +4,8 @@ status: accepted
 
 # Sign-off has three stages, so work without real data can proceed while everything touching real data stays gated
 
+**Amended by ADR-0051 (2026-12-26):** Care Map reads the real sources on the Operator's machine before the Real-Data Gate. The gate stands for every Deployment.
+
 During discovery three gates were named but never defined, and read literally they deadlock: "Architecture Sign-off" blocks the PRD, tickets, template adoption and design discovery; "Final Architecture Sign-off" needs `Legal and Privacy Approval` first (ADR-0010); "Production Readiness Sign-off" needs merge protection and tested recovery (ADR-0028, ADR-0030). A single sign-off waiting on the legal reviewer would stop all work, against ADR-0012, which has us design and develop on the working target with `Synthetic Data` meanwhile. There are therefore three stages, and each name means one thing.
 
 **The Product Owner approved the Provisional Architecture Sign-off on 2026-12-08, with ADR-0010 still proposed and every open item still blocking at its own gate.** The discovery phase was formally closed the same day, after a final independent review of the closeout documents found no critical finding and the discovery record was committed to a local branch (`f331450`); see OI-58.

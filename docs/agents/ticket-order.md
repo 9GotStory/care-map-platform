@@ -10,7 +10,7 @@ Open under **`#352`, Spec: Incident Map (V1)**, following the four steps of ADR-
 - `#354`, staff get in by a Test Identity and anyone without an open account is refused (step 2, as ADR-0050 amends it), is done.
 - `#355`, a System Administrator adds, changes and closes accounts (step 2), is done.
 - `#361`, a System Administrator enters Service Unit Staff, whose unit comes from a copy of ThaiPHC (the first ticket of step 3), is done.
-- **Next is `#362`**, the people of a village, who reaches them, and the recorded look. Then `#363`, `#364` and `#365`, in that order.
+- **Next is a first look at the real sources (ADR-0051)**, which needs a ticket of its own: a client for each real source, and the Operator's folder. **`#362`**, the people of a village, who reaches them, and the recorded look, is designed after it. Then `#363`, `#364` and `#365`, in that order.
 - **`#357`**, staff sign in with Gmail, and **`#358`**, every account needs a Second Factor and a System Administrator can reset it, which `#357` blocks, open with a short round with the Product Owner. Neither holds up step 3 or step 4, and both are done before anyone but a developer uses Care Map (ADR-0050).
 
 The tickets of step 4 (the map) are cut when its work arrives. A throwaway prototype of the map, outside this repository, may run beside any step.

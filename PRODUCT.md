@@ -45,7 +45,7 @@ Decided:
 
 - Access is deny-by-default, and what a user may do comes from their role. No screen shows a national ID. Every look at a person's data is in the `Audit Log` (ADR-0048, ADR-0049).
 - An outside service is contacted only when it is named and weighed (ADR-0049).
-- Only `Synthetic Data` is used in design, testing and development (ADR-0018). Care Map connects to the real source only after the `Real-Data Gate` (ADR-0034, ADR-0044).
+- Screens are designed from what the real sources hold, which Care Map reads on the `Operator`'s machine only until the `Real-Data Gate`. Tests, and everything in this repository, use `Synthetic Data` only (ADR-0018, ADR-0051).
 
 Known limits:
 
