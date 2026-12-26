@@ -1,6 +1,6 @@
 # Care Map
 
-Domain language for Care Map, the Incident Map of the Song District Public Health Office (สสอ.สอง): a map of who lives where, opened when something happens (ADR-0046, ADR-0047, ADR-0048). The terms of what was built before that decision (the registry of vulnerable people, Flood and PM2.5) are in `docs/archive/GLOSSARY.md`, and the code that still holds those features uses them.
+Domain language for Care Map, the Incident Map of the Song District Public Health Office (สสอ.สอง): a map of who lives where, opened when something happens (ADR-0046, ADR-0047, ADR-0048, ADR-0049). The terms of what was built before that decision (the registry of vulnerable people, Flood and PM2.5) are in `docs/archive/GLOSSARY.md`, and the code that still holds those features uses them.
 
 ## Language
 
@@ -55,24 +55,12 @@ Someone the **Population Copy** lists, or an **Added Person**. Care Map gives no
 _Avoid_: Patient, case, registrant, citizen row
 
 **Person Identifier** (เอกสารระบุตัวตน):
-A number from an identity document of a **Person**, kept with its type. The Thai national ID is the one the **Source** states; a person the source gives none is shown as having none, and one is never invented.
+A number from an identity document of a **Person**, kept with its type. The Thai national ID is the one the **Source** states; a person the source gives none is shown as having none, and one is never invented. Care Map uses it only to recognise the same person or the same **Health Volunteer** again, and no screen of the **Incident Map** shows it.
 _Avoid_: id_card, ID number, เลขบัตรสมมติ
 
 **Identifier Validation**:
 Checking that a **Person Identifier** is well formed and held by no other record. One that fails is kept as the **Source** states it, shown as failing, and recognises nobody. It says nothing about whether the number belongs to this individual.
 _Avoid_: Identity check, verified ID
-
-**Masked Identifier**:
-A **Person Identifier** shown with most of it hidden, revealing only the part needed to recognise it. It is how an identifier appears by default on a detail view; lists, maps and dashboards show none at all.
-_Avoid_: Hidden ID, partial ID
-
-**Identifier Reveal** (การเปิดดูเลขเต็ม):
-Showing a **Person Identifier** in full to one user for a stated reason, allowed only by its own **Permission** and recorded every time.
-_Avoid_: Unmask, show ID, view detail
-
-**Identifier Search** (การค้นหาด้วยเลขระบุตัวตน):
-Finding a **Person** by their complete **Person Identifier**, allowed only by its own **Permission** and recorded. There is no search on part of an identifier.
-_Avoid_: ID lookup, partial search
 
 **Date of Birth** (วันเกิด):
 When a **Person** was born, as the **Source** states it: a full date, a year only, or unknown. A date is never invented to fill the gap.
@@ -147,72 +135,44 @@ _Avoid_: Catchment rule, automatic assignment
 ### Users and access
 
 **User Account** (บัญชีผู้ใช้):
-The platform's own record of someone allowed to use it, belonging to exactly one real person and never shared. It exists only once approved, and every **Permission** is given to it explicitly; nobody creates one for themselves.
+Care Map's own record of someone allowed to use it, belonging to exactly one real person and never shared. A **System Administrator** enters it ahead of time, with the e-mail address the person signs in with; nobody creates one for themselves. What it may do comes from its role.
 _Avoid_: Login, email account, operator
 
 **User Account Status**:
-Whether a **User Account** may be used, such as awaiting approval or suspended. A change takes effect on the user's next request. It is not the **Module Activation Status**, which also has a suspended state.
-_Avoid_: Active flag, locked, Suspended (unqualified)
+Whether a **User Account** may be used: open or closed. A change takes effect on the user's next request.
+_Avoid_: Active flag, locked
 
 **User ID**:
 The one permanent identifier of a **User Account**. An email address is never used in its place.
 _Avoid_: Email, username, uid
 
 **External Identity**:
-A sign-in identity issued by an outside identity provider and linked to a **User Account**, kept apart from it so the provider can change. A matching email address alone never links one to an account.
+The sign-in identity an outside identity provider issues for a person, kept apart from the **User Account** so the provider can change.
 _Avoid_: Google account (as the user), login email
 
-**Sign-in Reference** (รหัสอ้างอิงการเข้าสู่ระบบ):
-A short code, derived from an **External Identity** and the same every time, that the page shows someone who signed in without an approved **User Account**. They read it out to the District Health Office so that a System Administrator can create or link their account. It never links on its own: the email they give must also match.
-_Avoid_: Invitation code, registration code, OTP
-
-**Pending Sign-in**:
-What the platform keeps of a sign-in that has no **User Account** yet (the **External Identity**, the email the provider sent and when it last signed in), only so that a System Administrator can bind it by its **Sign-in Reference**. It binds only for a short period after its last sign-in, which is its **Retention Trigger**; signing in again restarts the period. After that it is permanently deleted without review, one of the few kinds of data that are.
-_Avoid_: Registration request, access request, pending account
-
 **Verified Identity**:
-The confirmation, for one request, that the caller has proven who they are. It says nothing about what they may do; that comes from the **User Account** and its **Permissions**.
+The confirmation, for one request, that the caller has proven who they are. It says nothing about what they may do; that comes from the **User Account** and its role.
 _Avoid_: Logged-in user, session, token
 
 **Audit Log** (บันทึกการตรวจสอบ):
-The platform's record of who did what, to whose data, under what authority and with what outcome, covering both access that was granted and access that was refused. It names people and records only by reference and never holds an identifier, health data or the values that were changed; a **Module** keeps its own history of changes.
+Care Map's record of who did what, to whose data and with what outcome, covering both access that was granted and access that was refused. One action is one entry: opening the list of an area is one entry that names the area, and opening one house or one person names that person. It names people and records only by reference and never holds an identifier, health data or the values that were changed. An entry is never changed or removed.
 _Avoid_: Log, activity log, change history
 
 **Operational Log**:
 Technical records kept to diagnose faults. It holds no personal data, health data, credentials or anything that could lead back to a **Person**, and it is never a substitute for the **Audit Log**.
 _Avoid_: Audit log, access log
 
-**Audit Viewer**:
-A user given the separate **Permission** to read the **Audit Log**. It does not come with being a **System Administrator**, and reading or exporting the Audit Log is itself recorded there.
-_Avoid_: Admin, log access
-
 **Service Unit Staff** (เจ้าหน้าที่หน่วยบริการ):
-A user who works at a **Service Unit** and reaches only the people whose **Primary Responsible Unit** it is and the people living or staying in its **Service Area**, within their own permissions. In a **Risk Area** they see only those people.
+A user who works at a **Service Unit** and reaches only the people whose **Primary Responsible Unit** it is and the people living or staying in its **Service Area**. In a **Risk Area** they see only those people.
 _Avoid_: Viewer, hospital user
 
 **District Health Office Staff** (เจ้าหน้าที่ สสอ.):
-A user who works at the **District Health Office**. District-wide access is granted to them explicitly for an oversight duty, never implied by where they work. That access covers everyone in the **Population Copy** and the data of every **Module**, whichever unit is responsible.
+A user who works at the **District Health Office**. They reach everyone in the **Population Copy** and every **Added Person** in the district, whichever unit is responsible. Only they draw on the map and enter the **Evacuation Places**.
 _Avoid_: Supervisor, 00588 user, full-access user
 
 **System Administrator** (ผู้ดูแลระบบ):
-A user who manages accounts and settings. The role carries no access to health data by default; they may grant it, to themselves included, and every such change is recorded in the **Audit Log**.
+A **User Account** marked to manage accounts: to add, change and close them. The mark stands beside the account's role or alone, and on its own it reaches nobody's data. One System Administrator acts alone, and every change is recorded in the **Audit Log**.
 _Avoid_: Admin (meaning sees everything), superuser
-
-**Permission**:
-What a user may do, defined along four dimensions together: the action, the organisations it covers (**Organization Scope**), the **Modules** it covers (**Module Scope**) and the fields it covers (**Field-level Access**). Nothing is allowed unless a Permission allows it.
-_Avoid_: Role (as the whole answer), access level
-
-**Organization Scope**:
-The part of a **Permission** that says which organisations' **Persons** it covers, such as one **Service Unit** or the whole district.
-_Avoid_: hospital_id filter, unit access
-
-**Module Scope**:
-The part of a **Permission** that says which **Modules** it covers. Access to the registry never implies access to a Module's data.
-_Avoid_: Feature access, module flag
-
-**Field-level Access**:
-The part of a **Permission** that says which fields it covers, so that reaching a **Person** does not mean seeing everything about them.
-_Avoid_: Column security, full record access
 
 ### Privacy and purpose
 

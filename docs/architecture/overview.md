@@ -1,6 +1,6 @@
 # Architecture overview
 
-Care Map is the Incident Map of Song district (ADR-0046, ADR-0047, ADR-0048): a read-only copy of the Ministry's population data, the people staff add, the location of houses, the Risk Areas and Evacuation Places the District Health Office enters, and a map to look at when something happens. This page says what stands in the code today. **All of it is to be removed and built again from the starter template (ADR-0048), once the plan is settled (OI-80) and the Product Owner instructs.** The overview of the earlier product is `docs/archive/architecture-overview.md`.
+Care Map is the Incident Map of Song district (ADR-0046, ADR-0047, ADR-0048): a read-only copy of the Ministry's population data, the people staff add, the location of houses, the Risk Areas and Evacuation Places the District Health Office enters, and a map to look at when something happens. This page says what stands in the code today. **All of it is to be removed and built again from the starter template (ADR-0048). The plan is settled (ADR-0049); the removal waits for the Product Owner's instruction.** The overview of the earlier product is `docs/archive/architecture-overview.md`.
 
 ## What the product needs
 
@@ -25,4 +25,4 @@ None of it is removed yet. ADR-0048 decides that it is removed, together with th
 
 ## Rules that still hold
 
-Until the replacement: the structure of the code (ADR-0012 to ADR-0016), the automated architecture rules (`docs/architecture/rule-catalog.md`), Synthetic Data only (ADR-0018), no deployment from this repository (ADR-0036), and the three-stage sign-off before any real data (ADR-0034). After it, Synthetic Data only, the Real-Data Gate and no AI agent on a real person's record are carried over as they are; the rest is decided again (OI-80).
+Until the replacement: the structure of the code (ADR-0012 to ADR-0016), the automated architecture rules (`docs/architecture/rule-catalog.md`), Synthetic Data only (ADR-0018), no deployment from this repository (ADR-0036), and the three-stage sign-off before any real data (ADR-0034). After it, Synthetic Data only, the Real-Data Gate and no AI agent on a real person's record are carried over as they are, with the product documents and the PR Gate; the rest is decided again, and ADR-0049 says how: the template's structure, a Google sign-in Care Map runs, accounts with rights from the role, one Audit Log entry for one action, MapLibre GL JS for the map, in four steps.
