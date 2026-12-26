@@ -3,6 +3,8 @@ import { hc } from 'hono/client';
 import type { z } from 'zod';
 import type { AppType } from '../../worker/app';
 
+export type { TestIdentityRoutes } from '../../worker/test-identity';
+
 export const apiClient = hc<AppType>('/');
 
 interface ErrorLikeResponse {
@@ -10,7 +12,7 @@ interface ErrorLikeResponse {
   json(): Promise<unknown>;
 }
 
-export async function parseApiError(response: ErrorLikeResponse): Promise<string> {
+async function parseApiError(response: ErrorLikeResponse): Promise<string> {
   try {
     const data = (await response.json()) as Partial<ApiErrorResponse>;
     if (data.error?.message) {
@@ -21,6 +23,12 @@ export async function parseApiError(response: ErrorLikeResponse): Promise<string
   }
 
   return `คำขอไม่สำเร็จ (รหัส ${response.status})`;
+}
+
+export async function assertOk(response: ErrorLikeResponse & { ok: boolean }): Promise<void> {
+  if (!response.ok) {
+    throw new Error(await parseApiError(response));
+  }
 }
 
 // The Hono RPC types describe what the Worker should send; this checks what actually arrived.

@@ -1,3 +1,4 @@
-import { app } from './app';
+import { createApp } from './app';
 
-export default app;
+// No way to sign in yet, so a deployed Care Map lets nobody in (ADR-0050).
+export default createApp();

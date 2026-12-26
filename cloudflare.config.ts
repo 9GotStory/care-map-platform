@@ -1,13 +1,20 @@
 import { bindings, defineConfig } from 'cf/config';
 
-// Every mode shares this configuration except for its name, APP_ENV and database. Select a mode with `--mode`.
-function worker(name: string, appEnv: string, database: { name: string; id: string }) {
+const LOCAL_DATABASE = { name: 'app-db-local', id: '00000000-0000-4000-8000-000000000000' };
+
+// Every mode shares this configuration except for its name, APP_ENV, database and entrypoint. Select a mode with `--mode`.
+function worker(
+  name: string,
+  appEnv: string,
+  database: { name: string; id: string },
+  entrypoint = 'src/worker/index.ts',
+) {
   return {
     worker: {
       name,
       compatibilityDate: '2026-04-01',
       compatibilityFlags: ['nodejs_compat'],
-      entrypoint: 'src/worker/index.ts',
+      entrypoint,
       observability: { enabled: true },
       assets: {
         notFoundHandling: 'single-page-application' as const,
@@ -34,14 +41,13 @@ export default defineConfig((ctx) => {
         name: 'REPLACE_WITH_PRODUCTION_D1_NAME',
         id: 'REPLACE_WITH_PRODUCTION_D1_ID',
       });
-    case undefined: // cf workers types
     case 'development': // vite dev
-    case 'production': // vite build without --mode (Verification Gate)
     case 'test': // vitest
-      return worker('care-map-local', 'local', {
-        name: 'app-db-local',
-        id: '00000000-0000-4000-8000-000000000000',
-      });
+      // The one entrypoint with the Test Identity, which no deployed mode may use (ADR-0050).
+      return worker('care-map-local', 'local', LOCAL_DATABASE, 'src/worker/index.local.ts');
+    case undefined: // cf workers types
+    case 'production': // vite build without --mode (Verification Gate)
+      return worker('care-map-local', 'local', LOCAL_DATABASE);
     default:
       throw new Error(
         `Unknown Cloudflare mode "${ctx.mode}". Use "staging" or "prod", or omit --mode for local.`,

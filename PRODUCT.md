@@ -59,7 +59,7 @@ Known limits:
 
 Open:
 
-- Nearly all of it is still to be built. The repository holds the starter template under Care Map's name (step 1 of ADR-0049). Accounts and the `Audit Log`, the data and the map follow, in that order, behind a `Test Identity`; staff sign in with Gmail and a `Second Factor` before anyone uses Care Map (ADR-0050).
+- Nearly all of it is still to be built. A developer signs in as a `Test Identity`, and every sign-in is in the `Audit Log` (step 2 of ADR-0049). The screen where accounts are managed, the data and the map follow, in that order; staff sign in with Gmail and a `Second Factor` before anyone uses Care Map (ADR-0050).
 
 ## Brand Commitments
 

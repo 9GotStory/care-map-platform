@@ -2,7 +2,7 @@
 
 The Incident Map of สำนักงานสาธารณสุขอำเภอสอง: a map that staff open when something happens, to see who lives in the area, who is moved first and where to. Built on Cloudflare Workers + D1, Hono, React, Tailwind CSS v4 and shadcn/ui, from the starter template [`9GotStory/react-cf-d1-starter-template`](https://github.com/9GotStory/react-cf-d1-starter-template).
 
-**Status:** step 1 of 4 (ADR-0049). The application has a home page, a health page and `GET /api/health`; there is no sign-in, no data and no map yet. `Synthetic Data` only. Nothing is deployed from this repository.
+**Status:** step 2 of 4 (ADR-0049). On a developer's machine someone signs in as a `Test Identity`, sees their name and role, and signs out; a deployed build lets nobody in until the real sign-in is built (ADR-0050). There are User Accounts and the Audit Log, no data about people and no map yet. `Synthetic Data` only. Nothing is deployed from this repository.
 
 ## Start here
 
@@ -18,14 +18,16 @@ Prerequisites: Node.js 26 and pnpm. No Cloudflare account and no `.dev.vars` are
 
 ```bash
 pnpm install
+pnpm db:migrate:local   # the first time, and after a new migration
 pnpm dev        # local Worker + SPA on http://localhost:5173 (PORT=<port> for another)
-pnpm verify     # the Verification Gate: types, lint, format, tests, build; offline
+pnpm verify     # the Verification Gate: types, lint, format, tests, builds; offline
 ```
 
 | Command                                         | What it does                                                           |
 | ----------------------------------------------- | ---------------------------------------------------------------------- |
 | `pnpm test:client` / `pnpm test:worker`         | Client, shared and script tests / Worker tests against an in-memory D1 |
 | `pnpm db:migrate:local` / `pnpm db:reset:local` | Apply the migrations to the local D1 / wipe it and apply them again    |
+| `pnpm check:deployed-builds`                    | Build Staging and Production and fail if one holds the Test Identity   |
 | `pnpm cf-typegen`                               | Regenerate `.cloudflare/types/` from `cloudflare.config.ts`            |
 | `pnpm format`                                   | Format with Prettier                                                   |
 

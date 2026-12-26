@@ -3,7 +3,10 @@ import { healthStatusSchema } from '@shared/schemas/health';
 import { env } from 'cloudflare:workers';
 import { HTTPException } from 'hono/http-exception';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { app } from './app';
+import app from './index';
+import localWorker from './index.local';
+import { enterAccount } from './test/accounts';
+import { chooseTestIdentity, cookieAfter } from './test/sign-in';
 
 function envWithFailingDatabase(error: Error): Cloudflare.Env {
   const DB = {
@@ -44,8 +47,15 @@ describe('Worker API + D1 integration', () => {
     expect(healthStatusSchema.safeParse(body).success).toBe(true);
   });
 
-  it('returns JSON 404 envelope for unknown /api/* routes', async () => {
-    const response = await app.request('/api/does-not-exist', {}, env);
+  it('returns JSON 404 envelope for unknown /api/* routes to someone signed in', async () => {
+    await enterAccount({ email: 'office@example.com' });
+    const cookie = cookieAfter(await chooseTestIdentity('office@example.com'));
+
+    const response = await localWorker.request(
+      '/api/does-not-exist',
+      { headers: { Cookie: cookie } },
+      env,
+    );
     expect(response.status).toBe(404);
     expect(apiErrorSchema.parse(await response.json()).error.code).toBe('NOT_FOUND');
   });
