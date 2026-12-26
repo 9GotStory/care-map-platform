@@ -6,6 +6,8 @@ status: accepted
 
 **Amends ADR-0044 and ADR-0046.**
 
+**Amended by ADR-0048 (2026-12-26):** District Health Office Staff draw the Risk Areas and enter the Evacuation Places, not each Service Unit, and only they draw a Temporary Area; staff may add a person the source does not list; the villages an area concerns are confirmed by its drawer; and the points marked as proposed below are settled there. The text below records the original decision.
+
 ADR-0046 made Care Map a map to look at when something happens, and left the way of working to be found. On 2026-12-26 the Product Owner chose it: talk the details through first, then decide. In that conversation the Product Owner described what the map has to answer. Staff go from the district down to a subdistrict, a village and a house or a point; they look at the area that is affected; and they need to know where people must move to, who moves first, how many people are in the area and how many of them are vulnerable or at risk. ADR-0046 answers the first of these and not the rest.
 
 ## Decision
