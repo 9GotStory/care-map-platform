@@ -1,6 +1,6 @@
 # Open Items Register
 
-What is unresolved and still matters after the rebuild (ADR-0048, ADR-0049). Each item has an owner, a status, the evidence that closes it and the gate it blocks (ADR-0034). All items are **Open** unless the status says otherwise. An ID is never used twice: the next is OI-83.
+What is unresolved and still matters after the rebuild (ADR-0048, ADR-0049). Each item has an owner, a status, the evidence that closes it and the gate it blocks (ADR-0034). All items are **Open** unless the status says otherwise. An ID is never used twice: the next is OI-85.
 
 The register as it stood before the rebuild, with every closed item and every item about what was removed, is `docs/archive/architecture/open-items-before-rebuild.md`.
 
@@ -17,7 +17,7 @@ The register as it stood before the rebuild, with every closed item and every it
 
 | Gate | Meaning |
 |---|---|
-| Step 2 | Before the sign-in of ADR-0049 is built, or as part of building it. |
+| Real sign-in | Before the Gmail sign-in of ADR-0050 is built, or as part of building it. |
 | Specification | Before the tickets of the step concerned can be completed. |
 | Legacy repository | Gates work on `9GotStory/care-map` only, not on this repository (ADR-0036). |
 | Final Architecture Sign-off | Stage 2 of ADR-0034. |
@@ -50,15 +50,17 @@ The register as it stood before the rebuild, with every closed item and every it
 | OI-17 | Approve or refuse External Navigation that sends a Dwelling's location to an outside service. | 0031 | Legal/PDPA officer | Open; disabled by default | Written decision. | Feature approval (External Navigation) |
 | OI-68 | The Processing Declaration of Care Map for the Population Copy and the Added People, with its Purpose and Legal Basis Review; the names and numbers of the Three Doctors and of Health Volunteers as data of third parties; the Privacy Notice and Data Subject Requests for everyone listed; the source in the External Service Registry with the office's right to call it. | 0010, 0044, 0048 | Product Owner, Legal/PDPA officer | Open; the Product Owner extended the risk acceptance of ADR-0035 on 2026-12-25 | The approved declaration and the registry entry. | Production Readiness Sign-off |
 
-## Signing in (step 2 of ADR-0049)
+## Signing in (ADR-0049, ADR-0050)
 
 | ID | Item | ADR | Owner | Status | Required evidence | Blocking gate |
 |---|---|---|---|---|---|---|
-| OI-69 | Try whether Google reports two-step verification to Care Map: a fresh sign-in with it, a sign-in on a remembered device, one that reuses an open Google session, one with a passkey, and an account with it off. | 0045 | Operator | Open; test accounts and a test client only | A dated note under `docs/research/`. | Step 2 |
-| OI-70 | Try whether Google will send its answer in the body of a request and not in a URL. | 0029, 0045 | Operator, Developer | Open | A dated note under `docs/research/`. | Step 2 |
-| OI-71 | Establish what must be done for anyone with a Google account to be able to try to sign in. | 0045 | Operator | Open | A dated note under `docs/research/`. | Step 2 |
-| OI-72 | Decide how requests from strangers are limited before they count against the free tier, once no gateway stands in front. | 0030, 0045 | Developer, Operator | Open | The limit, what it is keyed on and where it is applied. | Step 2 |
-| OI-33 | Evaluate database-level enforcement of an append-only audit log on D1 and a tamper-evident mechanism; state the limits for anyone with direct database access. | 0049 | Developer | Open; looked at when the Audit Log is built (step 2) | Spike note. | Final Architecture Sign-off |
+| OI-69 | Whether Google reports two-step verification to Care Map. | 0045, 0050 | Operator | Open; needed only if Care Map relies on Google's report, which ADR-0050 does not propose. Google's documents, read on 2026-12-26: it is reported only to a published and verified application with the setting on, and may be missing even when asked for | The Product Owner's answer on who asks for the Second Factor. If Google: a dated note under `docs/research/` of a trial. | Real sign-in |
+| OI-70 | Try whether Google will send its answer in the body of a request and not in a URL. | 0045 | Operator, Developer | Open. Google's reference, read on 2026-12-26, lists `form_post` as supported; not tried, nor checked against the library | A dated note under `docs/research/`. | Real sign-in |
+| OI-71 | Establish what must be done for anyone with a Google account to be able to try to sign in. | 0045 | Operator | Open. Google's documents, read on 2026-12-26: the application is set to "In production"; asking only for name and e-mail address, it need not be verified. Not tried, nor on a `workers.dev` address | A dated note under `docs/research/`. | Real sign-in |
+| OI-72 | Decide how requests from strangers are limited before they count against the free tier, once no gateway stands in front. | 0030, 0045, 0050 | Developer, Operator | Open. Proposed: Cloudflare's rate limiter inside Care Map, 60 a minute for one address on the sign-in routes, and no database read for a request with no session. Whether that limiter is on the free plan is not confirmed. A `workers.dev` address has no outer layer (OI-84) | The limit, what it is keyed on and where it is applied. | Real sign-in |
+| OI-83 | Whether staff may also sign in through the Ministry of Public Health's own sign-in: which addresses it accepts, `workers.dev` and `localhost` among them; what it says about the person, since an account is entered by e-mail address; whether it has a second factor and reports it; and whether there is a test system. | 0050 | Product Owner, Operator | Open; set aside for now by the Product Owner. No public document of it was found on 2026-12-26 | The answer of the Ministry's ICT to a letter. | None |
+| OI-84 | Look again at a domain of the office's own in place of the `workers.dev` address: Cloudflare recommends one for production, and only there can its rate limiting rule stop a stranger's request before it counts. | 0050 | Product Owner, Operator | Open; `workers.dev` for now | The decision. | Production Readiness Sign-off |
+| OI-33 | Evaluate database-level enforcement of an append-only audit log on D1 and a tamper-evident mechanism; state the limits for anyone with direct database access. | 0049 | Developer | Open; looked at when the Audit Log is built (`9GotStory/care-map#354`) | Spike note. | Final Architecture Sign-off |
 
 ## The source (step 3 of ADR-0049)
 
