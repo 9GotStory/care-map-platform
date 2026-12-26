@@ -1,5 +1,7 @@
 import type { User } from '@shared/schemas/session';
+import { Link } from 'react-router';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { roleLabels } from '@/features/session/role-labels';
 
@@ -16,8 +18,13 @@ export function HomePage({ user }: { user: User }) {
           ))}
         </ul>
       </CardHeader>
-      <CardContent>
+      <CardContent className="space-y-4">
         <p className="text-sm text-muted-foreground">แผนที่เมื่อเกิดเหตุกำลังสร้างใหม่ ยังไม่มีแผนที่ให้ดู</p>
+        {user.isSystemAdministrator && (
+          <Button asChild variant="outline">
+            <Link to="/accounts">จัดการบัญชีผู้ใช้</Link>
+          </Button>
+        )}
       </CardContent>
     </Card>
   );

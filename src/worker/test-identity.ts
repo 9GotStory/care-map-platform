@@ -1,11 +1,10 @@
-import { zValidator } from '@hono/zod-validator';
 import { testAccountsSchema, testSignInSchema } from '@shared/schemas/test-identity';
 import { Hono } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
-import { HTTPException } from 'hono/http-exception';
 import { enterMissingTestAccounts } from './repositories/test-identity-repository';
 import { listUserAccounts } from './repositories/user-account-repository';
 import { admit, refuse, type AppEnv, type SignInMethod } from './sign-in';
+import { validJson } from './validation';
 
 const COOKIE = 'care-map-test-identity';
 
@@ -14,23 +13,15 @@ const routes = new Hono<AppEnv>()
     await enterMissingTestAccounts(c.env.DB);
     return c.json(testAccountsSchema.parse(await listUserAccounts(c.env.DB)));
   })
-  .post(
-    '/test-identity/sign-in',
-    zValidator('json', testSignInSchema, (result) => {
-      if (!result.success) {
-        throw new HTTPException(400);
-      }
-    }),
-    async (c) => {
-      const account = await admit(c.env.DB, c.req.valid('json').email);
-      if (!account) {
-        testIdentity.signOut(c);
-        return refuse(c);
-      }
-      setCookie(c, COOKIE, String(account.id), { httpOnly: true, sameSite: 'Strict' });
-      return c.body(null, 204);
-    },
-  );
+  .post('/test-identity/sign-in', validJson(testSignInSchema), async (c) => {
+    const account = await admit(c.env.DB, c.req.valid('json').email);
+    if (!account) {
+      testIdentity.signOut(c);
+      return refuse(c);
+    }
+    setCookie(c, COOKIE, String(account.id), { httpOnly: true, sameSite: 'Strict' });
+    return c.body(null, 204);
+  });
 
 export type TestIdentityRoutes = typeof routes;
 

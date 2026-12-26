@@ -1,6 +1,6 @@
 interface AuditEntry {
   userAccountId: number;
-  action: 'sign_in' | 'signed_in_request';
+  action: 'sign_in' | 'signed_in_request' | 'manage_accounts';
   outcome: 'allowed' | 'refused';
 }
 

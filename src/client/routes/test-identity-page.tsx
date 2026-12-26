@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { roleLabels } from '@/features/session/role-labels';
+import { accountLabels } from '@/features/session/role-labels';
 import { testAccountsQueryOptions, useTestSignIn } from '@/features/test-identity/queries';
 
 interface Choice {
@@ -27,7 +27,7 @@ export function TestIdentityPage() {
     ...(accountsQuery.data ?? []).map((account) => ({
       email: account.email,
       name: account.name,
-      labels: [...roleLabels(account), ...(account.status === 'closed' ? ['บัญชีปิดแล้ว'] : [])],
+      labels: accountLabels(account),
       isUsable: account.status === 'open',
     })),
     NO_ACCOUNT,

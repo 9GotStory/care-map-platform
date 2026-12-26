@@ -44,6 +44,7 @@ Each point is marked **(PO)** where the Product Owner decided it on 2026-12-26, 
 - **(PO)** A `User Account` is `District Health Office Staff`, or `Service Unit Staff` of one `Service Unit`. Beside that it may be marked `System Administrator`. An account that is only a System Administrator sees nobody's data.
 - **(PO)** A System Administrator enters a member of staff ahead of time: e-mail address, name, role and unit. Whoever signs in with that address gets in at once. A sign-in with an address that was not entered is refused, and nothing about it is kept.
 - **(PO)** One System Administrator adds, changes and closes accounts alone. The first one is set in the deployment's configuration by the `Operator`.
+- **(PO, 2026-12-26, `9GotStory/care-map#355`)** The last open System Administrator cannot be closed or lose the mark. A closed account can be opened again, since an e-mail address has one account.
 - **(PO)** What a user may do comes from the role alone, as ADR-0048 states it. There are no permission sets, no temporary grants and no requests for access.
 - **(proposed)** At the first sign-in the account is tied to the identity Google issues, and is recognised by it afterwards, so that an address that later passes to someone else does not open the account.
 

@@ -9,6 +9,8 @@ const client = hc<TestIdentityRoutes>('/api')['test-identity'];
 
 export const testAccountsQueryOptions = queryOptions({
   queryKey: ['test-identity', 'accounts'] as const,
+  // An account a System Administrator has just entered is there to choose at once.
+  staleTime: 0,
   queryFn: async (): Promise<TestAccount[]> => {
     const response = await client.accounts.$get();
     await assertOk(response);
