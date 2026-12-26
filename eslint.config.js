@@ -8,14 +8,7 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   {
-    ignores: [
-      'dist/**',
-      '.wrangler/**',
-      'coverage/**',
-      'worker-configuration.d.ts',
-      '.agents/**',
-      '.impeccable/**',
-    ],
+    ignores: ['dist/**', '.cloudflare/**', 'coverage/**', '.agents/**', '.impeccable/**'],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
@@ -32,12 +25,29 @@ export default tseslint.config(
     rules: {
       ...reactHooks.configs.recommended.rules,
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['**/worker/**', '../worker/**', '../../worker/**'],
+              message: 'Client code must not import Worker runtime code directly.',
+            },
+          ],
+        },
+      ],
     },
   },
   {
     files: ['src/client/components/ui/**/*.{ts,tsx}'],
     rules: {
       'react-refresh/only-export-components': 'off',
+    },
+  },
+  {
+    files: ['src/client/lib/api.ts'],
+    rules: {
+      'no-restricted-imports': 'off',
     },
   },
   {

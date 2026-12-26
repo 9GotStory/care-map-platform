@@ -17,10 +17,7 @@ export default defineConfig({
     name: 'client',
     environment: 'jsdom',
     globals: true,
-    include: ['src/client/**/*.test.{ts,tsx}', 'src/shared/**/*.test.ts'],
+    include: ['src/client/**/*.test.{ts,tsx}', 'src/shared/**/*.test.ts', 'scripts/**/*.test.ts'],
     setupFiles: ['src/client/test/setup.ts'],
-    // The default, 5 seconds, runs out on a busy machine (9GotStory/care-map#276). Well above
-    // how long one `findBy…` waits, which src/client/test/setup.ts sets.
-    testTimeout: 30_000,
   },
 });

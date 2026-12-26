@@ -3,7 +3,10 @@ node_modules/
 
 # Build & runtime artifacts
 dist/
-.wrangler/
+.cloudflare/
+
+# Local design tool runtime artifacts
+.impeccable/
 
 # Local secrets (never commit real secrets)
 .dev.vars
@@ -21,8 +24,3 @@ test-results/
 # OS & editor files
 .DS_Store
 *.tsbuildinfo
-
-# Agent and design tool artifacts (ADR-0018)
-.impeccable/
-.playwright-cli/
-.playwright-mcp/

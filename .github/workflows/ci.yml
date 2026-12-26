@@ -28,18 +28,12 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Generate Worker types
-        run: pnpm cf-typegen
-
       - name: Run Verification Gate
         run: pnpm verify
 
   secrets:
     name: Secret Scan
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: read # gitleaks-action lists the pull request's commits
     steps:
       - name: Checkout
         uses: actions/checkout@v7

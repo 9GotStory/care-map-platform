@@ -1,0 +1,78 @@
+name: Deploy Production
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to Production
+    if: vars.ENABLE_CLOUDFLARE_DEPLOY == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ vars.APP_URL }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # The next step needs the history of main.
+
+      # A tag or a manual run can point at any commit; Production takes only commits on main.
+      - name: Require a commit on main
+        run: |
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::Production deploys only commits on main; $GITHUB_REF_NAME ($(git rev-parse --short HEAD)) is not on main."
+            exit 1
+          fi
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Deploys start without waiting for CI, so they run the Verification Gate themselves.
+      - name: Run Verification Gate
+        run: pnpm verify
+
+      # Builds with `--mode prod` and checks the output that the steps below deploy.
+      - name: Build and Deployment Preflight
+        run: pnpm preflight:production
+
+      - name: Apply remote D1 migrations (Production)
+        run: |
+          database_id=$(jq --exit-status --raw-output .env.DB.id .cloudflare/output/v1/workers/default/worker.config.json)
+          pnpm exec cf d1 migrations apply "$database_id"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Deploy Worker (Production)
+        run: pnpm exec cf deploy --prebuilt --mode prod
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Smoke check /api/health
+        if: vars.APP_URL != ''
+        run: |
+          health=$(curl --fail --silent --show-error "${{ vars.APP_URL }}/api/health")
+          echo "$health"
+          # Fail when the deployed Worker was built for another environment.
+          jq --exit-status '.environment == "production"' <<< "$health"

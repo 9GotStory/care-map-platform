@@ -1,7 +1,5 @@
-# Served with every page and static asset (ADR-0031, BEH-055). The API sets its own headers
-# in src/worker/app.ts. No outside service is named until the External Service Registry
-# approves one (OI-35).
+# Applied to static assets only. Worker responses under /api/* use secureHeaders() in src/worker/app.ts.
 /*
-  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'
-  Referrer-Policy: no-referrer
   X-Content-Type-Options: nosniff
+  X-Frame-Options: SAMEORIGIN
+  Referrer-Policy: no-referrer

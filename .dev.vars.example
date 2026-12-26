@@ -1,29 +1,5 @@
-# Local-only Worker variables. Copy to `.dev.vars` for `pnpm dev`; never commit `.dev.vars`.
-# They switch on the test authentication adapter, which Care Map accepts only when
-# APP_ENV is local (ADR-0020, BEH-027). wrangler.jsonc must never set these (DEC-025).
-# Synthetic Data only: the identity below is the synthetic local developer account
-# from scripts/fixtures/synthetic/local-account.sql.
-APP_ENV=local
-AUTH_MODE=test
-TEST_IDENTITY=test|local-developer
-# A synthetic Geographic Scope that is not Song district, matching the synthetic
-# master data in scripts/fixtures/synthetic/local-master-data.sql (ADR-0032, BEH-058).
-GEOGRAPHIC_SCOPE_PROVINCE=99
-GEOGRAPHIC_SCOPE_DISTRICT=9901
-# The synthetic names of that district's office, full and short (DEC-020): without them
-# every request answers CONFIGURATION_ERROR.
-DISTRICT_HEALTH_OFFICE_NAME=สำนักงานสาธารณสุขอำเภอสมมติ
-DISTRICT_HEALTH_OFFICE_SHORT_NAME=สสอ.สมมติ
-# The secret that seals session-bound handles (#12, BEH-051): synthetic, local only.
-# Staging and production set their own with `wrangler secret put HANDLE_SECRET`.
-HANDLE_SECRET=synthetic-local-handle-secret-not-for-deployment
-# Synthetic subdistrict boundaries (#17), matching the synthetic subdistricts above:
-# squares in open sea off 0°N 0°E, far from any real place. A real device position
-# falls outside them, so a located Dwelling goes to Data Quality Review locally.
-SUBDISTRICT_BOUNDARIES='{"990101":[[[[0,0],[0.1,0],[0.1,0.1],[0,0.1],[0,0]]]],"990102":[[[[0.1,0],[0.2,0],[0.2,0.1],[0.1,0.1],[0.1,0]]]]}'
-# What the mock air-quality provider plays (#41), local runs only: current (when unset),
-# old, partial, absent, invalid, future, zero, repeated, rising, falling or failure.
-# AIR_QUALITY_MOCK_SCRIPT=failure
-# Criteria marked synthetic (#43, #44, #31), for local runs and staging; production refuses them. With
-# them on and the mock set to rising, a PM2.5 Episode is proposed from 10:00 Thai time.
-# SYNTHETIC_CRITERIA=on
+# Local Cloudflare Worker secrets (optional).
+# Copy to `.dev.vars` only when your project needs local secrets.
+# The Base Template runs and passes `pnpm verify` without creating `.dev.vars`.
+#
+# EXAMPLE_API_KEY=replace-me-for-local-dev
