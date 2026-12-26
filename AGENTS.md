@@ -1,6 +1,6 @@
 # Agent Operating Guide
 
-**Care Map** (`9GotStory/care-map-platform`) is the Incident Map of สำนักงานสาธารณสุขอำเภอสอง (`ADR-0046` to `ADR-0049`), built on the starter template `9GotStory/react-cf-d1-starter-template`: React (Vite) + TypeScript + Tailwind CSS v4 + shadcn/ui + TanStack Query on Cloudflare Workers + D1.
+**Care Map** (`9GotStory/care-map-platform`) is the Incident Map of สำนักงานสาธารณสุขอำเภอสอง (`ADR-0046` to `ADR-0050`), built on the starter template `9GotStory/react-cf-d1-starter-template`: React (Vite) + TypeScript + Tailwind CSS v4 + shadcn/ui + TanStack Query on Cloudflare Workers + D1.
 
 **The rule of the rebuild (`ADR-0049`):** follow the template's structure as it is, and bring nothing in unless something uses it now.
 

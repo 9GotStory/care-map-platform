@@ -4,7 +4,7 @@ status: accepted
 
 # The rebuild follows the starter template, carries over little, and is built in four steps
 
-**Amends ADR-0048. Answers OI-80.**
+**Amends ADR-0048. Answers OI-80. Amended by ADR-0050: step 2 is built behind a test identity, and the Google sign-in, with a second factor, follows before anyone uses Care Map.**
 
 **Step 1 carried out (2026-12-26, `9GotStory/care-map#353`):** the template is taken at `f6c5b6e`, and the earlier code is under the tag `before-rebuild`. The Product Owner accepted that ADR-0010, ADR-0030, ADR-0032, ADR-0035 and ADR-0043, which hold the legal basis, online-only use and the one district, stay in `docs/adr/` beside the records this one names. The template's own ADRs are in `docs/template/adr/`, because their numbers are also Care Map's. The Product Owner also accepted that day that a System Administrator reads the Audit Log, marked **(proposed)** until then.
 

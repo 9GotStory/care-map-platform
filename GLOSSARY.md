@@ -154,8 +154,16 @@ _Avoid_: Google account (as the user), login email
 The confirmation, for one request, that the caller has proven who they are. It says nothing about what they may do; that comes from the **User Account** and its role.
 _Avoid_: Logged-in user, session, token
 
+**Second Factor** (การยืนยันชั้นที่สอง, 2FA):
+What a person proves beside their **External Identity** each time Care Map asks, so that a stolen e-mail account alone does not let anyone in. A **System Administrator** can reset it for someone who lost it; that person sets up a new one before they reach anything.
+_Avoid_: OTP (as the whole), PIN, password
+
+**Test Identity** (บัญชีทดสอบ):
+A made-up person a developer or an automated test signs in as, in place of an **External Identity**. It exists only on a developer's machine and in tests, never in a deployed Care Map.
+_Avoid_: Bypass, demo account, guest
+
 **Audit Log** (บันทึกการตรวจสอบ):
-Care Map's record of who did what, to whose data and with what outcome, covering both access that was granted and access that was refused. One action is one entry: opening the list of an area is one entry that names the area, and opening one house or one person names that person. It names people and records only by reference and never holds an identifier, health data or the values that were changed. An entry is never changed or removed.
+Care Map's record of who did what, to whose data and with what outcome, covering both access that was granted and access that was refused. A sign-in with an address that was never entered is the exception: nothing about it is kept. One action is one entry: opening the list of an area is one entry that names the area, and opening one house or one person names that person. It names people and records only by reference and never holds an identifier, health data or the values that were changed. An entry is never changed or removed.
 _Avoid_: Log, activity log, change history
 
 **Operational Log**:
@@ -171,7 +179,7 @@ A user who works at the **District Health Office**. They reach everyone in the *
 _Avoid_: Supervisor, 00588 user, full-access user
 
 **System Administrator** (ผู้ดูแลระบบ):
-A **User Account** marked to manage accounts: to add, change and close them. The mark stands beside the account's role or alone, and on its own it reaches nobody's data. One System Administrator acts alone, and every change is recorded in the **Audit Log**.
+A **User Account** marked to manage accounts: to add, change and close them. The mark stands beside the account's role or alone, and on its own it reaches nobody's data. A System Administrator also resets a **Second Factor**. One System Administrator acts alone, and every change is recorded in the **Audit Log**.
 _Avoid_: Admin (meaning sees everything), superuser
 
 ### Privacy and purpose
