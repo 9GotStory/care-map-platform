@@ -1,5 +1,5 @@
 {
-  "name": "react-cf-d1-starter-template",
+  "name": "care-map",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -21,14 +21,12 @@
     "test:worker": "vitest run --config vitest.worker.config.ts",
     "verify": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && pnpm build",
     "db:migrate:local": "cf d1 migrations apply 00000000-0000-4000-8000-000000000000 --local",
-    "db:seed:local": "cf d1 raw 00000000-0000-4000-8000-000000000000 --local --sql=\"$(cat ./scripts/seed.sql)\"",
     "db:reset:local": "rm -rf .cloudflare/state/v3/d1 && pnpm db:migrate:local",
     "init:project": "node scripts/init-project.mjs",
     "preflight:staging": "vite build --mode staging && node scripts/deployment-preflight.mjs staging",
     "preflight:production": "vite build --mode prod && node scripts/deployment-preflight.mjs production"
   },
   "dependencies": {
-    "@hono/zod-validator": "^0.9.1",
     "@radix-ui/react-slot": "^1.5.3",
     "@tanstack/react-query": "^5.108.8",
     "class-variance-authority": "^0.7.1",

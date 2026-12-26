@@ -27,7 +27,7 @@ describe('ErrorBoundary', () => {
     );
 
     expect(screen.getByText('Healthy content')).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Something went wrong' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'หน้านี้มีปัญหา' })).not.toBeInTheDocument();
   });
 
   it('replaces a crashed subtree with a fallback that hides the error from the screen', () => {
@@ -37,8 +37,8 @@ describe('ErrorBoundary', () => {
       </ErrorBoundary>,
     );
 
-    expect(screen.getByRole('heading', { name: 'Something went wrong' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'หน้านี้มีปัญหา' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'โหลดหน้าใหม่' })).toBeInTheDocument();
     expect(screen.queryByText(/secret internal detail/i)).not.toBeInTheDocument();
   });
 
@@ -67,7 +67,7 @@ describe('ErrorBoundary', () => {
       </ErrorBoundary>,
     );
 
-    await user.click(screen.getByRole('button', { name: 'Reload' }));
+    await user.click(screen.getByRole('button', { name: 'โหลดหน้าใหม่' }));
 
     expect(reload).toHaveBeenCalledOnce();
   });

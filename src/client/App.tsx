@@ -11,10 +11,8 @@ export function App() {
     <div className="min-h-screen bg-background text-foreground">
       <header className="border-b">
         <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-4">
-          <span className="text-sm font-semibold tracking-tight">
-            React + Cloudflare Workers + D1
-          </span>
-          <nav aria-label="Primary" className="flex items-center gap-4 text-sm">
+          <span className="text-sm font-semibold tracking-tight">Care Map</span>
+          <nav aria-label="เมนูหลัก" className="flex items-center gap-4 text-sm">
             <NavLink
               to="/"
               end
@@ -24,7 +22,7 @@ export function App() {
                   : 'text-muted-foreground hover:text-foreground'
               }
             >
-              Items
+              หน้าหลัก
             </NavLink>
             <NavLink
               to="/health"
@@ -34,7 +32,7 @@ export function App() {
                   : 'text-muted-foreground hover:text-foreground'
               }
             >
-              Health
+              สถานะระบบ
             </NavLink>
           </nav>
         </div>

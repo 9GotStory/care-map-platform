@@ -6,12 +6,12 @@ export function NotFoundPage() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Page not found</CardTitle>
-        <CardDescription>The page you are looking for does not exist.</CardDescription>
+        <CardTitle>ไม่พบหน้านี้</CardTitle>
+        <CardDescription>ที่อยู่นี้ไม่มีหน้าในระบบ</CardDescription>
       </CardHeader>
       <CardContent>
         <Button asChild>
-          <Link to="/">Back to Items</Link>
+          <Link to="/">กลับหน้าหลัก</Link>
         </Button>
       </CardContent>
     </Card>

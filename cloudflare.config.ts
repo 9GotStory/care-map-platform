@@ -24,13 +24,13 @@ function worker(name: string, appEnv: string, database: { name: string; id: stri
 export default defineConfig((ctx) => {
   switch (ctx.mode) {
     case 'staging':
-      return worker('react-cf-d1-starter-staging', 'staging', {
+      return worker('care-map-staging', 'staging', {
         name: 'REPLACE_WITH_STAGING_D1_NAME',
         id: 'REPLACE_WITH_STAGING_D1_ID',
       });
     // Named `prod` because Vite builds default to `production`, which must stay local.
     case 'prod':
-      return worker('react-cf-d1-starter-production', 'production', {
+      return worker('care-map-production', 'production', {
         name: 'REPLACE_WITH_PRODUCTION_D1_NAME',
         id: 'REPLACE_WITH_PRODUCTION_D1_ID',
       });
@@ -38,7 +38,7 @@ export default defineConfig((ctx) => {
     case 'development': // vite dev
     case 'production': // vite build without --mode (Verification Gate)
     case 'test': // vitest
-      return worker('react-cf-d1-starter-local', 'local', {
+      return worker('care-map-local', 'local', {
         name: 'app-db-local',
         id: '00000000-0000-4000-8000-000000000000',
       });

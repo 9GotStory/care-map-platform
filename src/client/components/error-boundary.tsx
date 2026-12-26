@@ -30,10 +30,8 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     return (
       <Card>
         <CardHeader>
-          <CardTitle>Something went wrong</CardTitle>
-          <CardDescription>
-            An unexpected error occurred. Reload the page to try again.
-          </CardDescription>
+          <CardTitle>หน้านี้มีปัญหา</CardTitle>
+          <CardDescription>เกิดข้อผิดพลาดที่ไม่คาดคิด ลองโหลดหน้าใหม่อีกครั้ง</CardDescription>
         </CardHeader>
         <CardContent>
           <Button
@@ -42,7 +40,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
               window.location.reload();
             }}
           >
-            Reload
+            โหลดหน้าใหม่
           </Button>
         </CardContent>
       </Card>

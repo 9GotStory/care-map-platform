@@ -1,9 +1,7 @@
-import { zValidator } from '@hono/zod-validator';
-import { createItemSchema } from '@shared/schemas/item';
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { secureHeaders } from 'hono/secure-headers';
-import { checkDatabaseHealth, createItem, listItems } from './repositories/items-repository';
+import { checkDatabaseHealth } from './repositories/health-repository';
 
 type WorkerBindings = Cloudflare.Env;
 
@@ -17,7 +15,7 @@ baseApp.onError((err, c) => {
       {
         error: {
           code: err.status === 400 ? 'BAD_REQUEST' : 'HTTP_ERROR',
-          message: err.message || 'Request failed',
+          message: err.message || 'คำขอไม่สำเร็จ',
         },
       },
       err.status,
@@ -30,64 +28,33 @@ baseApp.onError((err, c) => {
     {
       error: {
         code: 'INTERNAL_SERVER_ERROR',
-        message: 'An unexpected error occurred',
+        message: 'เกิดข้อผิดพลาดที่ไม่คาดคิด',
       },
     },
     500,
   );
 });
 
-const apiRoutes = new Hono<{ Bindings: WorkerBindings }>()
-  .get('/health', async (c) => {
-    const databaseOk = await checkDatabaseHealth(c.env.DB);
-    if (!databaseOk) {
-      return c.json(
-        {
-          error: {
-            code: 'DATABASE_UNAVAILABLE',
-            message: 'Database health check failed',
-          },
+const apiRoutes = new Hono<{ Bindings: WorkerBindings }>().get('/health', async (c) => {
+  const databaseOk = await checkDatabaseHealth(c.env.DB);
+  if (!databaseOk) {
+    return c.json(
+      {
+        error: {
+          code: 'DATABASE_UNAVAILABLE',
+          message: 'ติดต่อฐานข้อมูลไม่ได้',
         },
-        503,
-      );
-    }
+      },
+      503,
+    );
+  }
 
-    return c.json({
-      status: 'ok' as const,
-      environment: c.env.APP_ENV,
-      database: 'connected' as const,
-    });
-  })
-  .get('/items', async (c) => {
-    const items = await listItems(c.env.DB);
-    return c.json({ items });
-  })
-  .post(
-    '/items',
-    zValidator('json', createItemSchema, (result, c) => {
-      if (!result.success) {
-        return c.json(
-          {
-            error: {
-              code: 'VALIDATION_ERROR',
-              message: 'Invalid request payload',
-              details: result.error.issues.map((issue) => ({
-                path: issue.path.join('.'),
-                message: issue.message,
-              })),
-            },
-          },
-          400,
-        );
-      }
-      return undefined;
-    }),
-    async (c) => {
-      const { title } = c.req.valid('json');
-      const item = await createItem(c.env.DB, title);
-      return c.json({ item }, 201);
-    },
-  );
+  return c.json({
+    status: 'ok' as const,
+    environment: c.env.APP_ENV,
+    database: 'connected' as const,
+  });
+});
 
 const app = baseApp.route('/api', apiRoutes);
 
@@ -97,7 +64,7 @@ app.notFound((c) => {
       {
         error: {
           code: 'NOT_FOUND',
-          message: `Route ${c.req.method} ${c.req.path} not found`,
+          message: `ไม่พบ ${c.req.method} ${c.req.path}`,
         },
       },
       404,
