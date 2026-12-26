@@ -6,7 +6,7 @@ import {
   type UserAccountDetails,
 } from '@shared/schemas/user-account';
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
-import { followRefusal, sessionQueryOptions } from '@/features/session/queries';
+import { assertAllowed, followRefusal, sessionQueryOptions } from '@/features/session/queries';
 import { apiClient, assertOk, parseApiResponse } from '@/lib/api';
 
 const client = apiClient.api['user-accounts'];
@@ -17,12 +17,7 @@ export const userAccountsQueryOptions = queryOptions({
   retry: false,
   queryFn: async ({ client: queryClient }): Promise<UserAccount[]> => {
     const response = await client.$get();
-    try {
-      await assertOk(response);
-    } catch (error) {
-      followRefusal(queryClient, error);
-      throw error;
-    }
+    await assertAllowed(queryClient, response);
     return parseApiResponse(userAccountsSchema, await response.json());
   },
 });

@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -253,6 +253,32 @@ describe('Adding an account', () => {
     });
   });
 
+  it('asks for the unit again when the one chosen is gone from a newer list', async () => {
+    const answers = {
+      'GET /api/session': signedInAs(administrator),
+      'GET /api/service-units': units,
+    };
+    const fetch = stubApi(answers);
+    const user = userEvent.setup();
+    renderApp('/accounts/new');
+
+    await user.type(await screen.findByLabelText('อีเมลที่ใช้เข้าสู่ระบบ'), 'unit@example.com');
+    await user.type(screen.getByLabelText('ชื่อ'), 'สมมติ รพ.สต.');
+    await user.click(screen.getByRole('radio', { name: 'เจ้าหน้าที่หน่วยบริการ' }));
+    const unit = await screen.findByRole('combobox', { name: 'หน่วยบริการ' });
+    await user.selectOptions(unit, 'รพ.สต.สมมติหนึ่ง');
+
+    answers['GET /api/service-units'] = () => Response.json([{ code: 'U2', name: 'รพ.สมมติ' }]);
+    window.dispatchEvent(new Event('visibilitychange'));
+    await waitFor(() => {
+      expect(within(unit).queryByText('รพ.สต.สมมติหนึ่ง')).not.toBeInTheDocument();
+    });
+    await user.click(screen.getByRole('button', { name: 'เพิ่มบัญชี' }));
+
+    expect(unit).toHaveAccessibleDescription('ต้องระบุหน่วยบริการหนึ่งแห่ง');
+    expect(fetch.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(0);
+  });
+
   it('says so when the units cannot be loaded, and offers to try again', async () => {
     const answers = {
       'GET /api/session': signedInAs(administrator),
@@ -378,6 +404,24 @@ describe('Changing an account', () => {
       role: 'service_unit_staff',
       serviceUnitCode: 'U2',
     });
+  });
+
+  it('keeps the unit an account names when the list of units does not hold it', async () => {
+    const fetch = stubApi({
+      'GET /api/session': signedInAs(administrator),
+      'GET /api/user-accounts': accounts(administratorAccount, unitAccount),
+      'GET /api/service-units': () => Response.json([{ code: 'U2', name: 'รพ.สมมติ' }]),
+      'PUT /api/user-accounts/4': done,
+    });
+    const user = userEvent.setup();
+    renderApp('/accounts/4');
+
+    const unit = await screen.findByRole('combobox', { name: 'หน่วยบริการ' });
+    expect(unit).toHaveDisplayValue('รพ.สต.สมมติหนึ่ง');
+    await user.click(screen.getByRole('button', { name: 'บันทึก' }));
+
+    await screen.findByRole('heading', { name: 'บัญชีผู้ใช้' });
+    expect(sent(fetch, 'PUT').body).toMatchObject({ serviceUnitCode: 'U1' });
   });
 
   it('leaves the unit out when Service Unit Staff move to the office', async () => {

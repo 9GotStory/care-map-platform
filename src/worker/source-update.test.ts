@@ -115,6 +115,7 @@ describe('A Source Update from ThaiPHC', () => {
     });
   });
 
+  const answers = thaiPhcOf(district);
   const office = { code: 'OFFICE', name: 'สสอ.สมมติ', type: 'สำนักงานสาธารณสุขอำเภอ' };
 
   it.each([
@@ -133,11 +134,31 @@ describe('A Source Update from ThaiPHC', () => {
     expect(units).toMatchObject([{ code: 'U1' }, { code: 'U2' }]);
   });
 
-  const answers = thaiPhcOf(district);
   it.each<[string, ThaiPhc]>([
     ['lists no subdistrict', thaiPhcOf({ ...district, subdistricts: [], villages: [] })],
     ['lists no village', thaiPhcOf({ ...district, villages: [] })],
     ['lists no unit', thaiPhcOf({ ...district, units: [] })],
+    ['lists no unit but the District Health Office', thaiPhcOf({ ...district, units: [office] })],
+    [
+      'lists one code twice',
+      thaiPhcOf({ ...district, units: [...district.units, { code: 'U1', name: 'อีกชื่อ' }] }),
+    ],
+    ...['', null].map((number): [string, ThaiPhc] => [
+      `gives a village the number ${JSON.stringify(number)}`,
+      {
+        ...answers,
+        villages: async () => ({
+          items: [
+            {
+              code: '990101001',
+              village_no: number,
+              name_th: 'บ้านเหนือ',
+              subdistrict_code: '990101',
+            },
+          ],
+        }),
+      },
+    ]),
     [
       'answers with something else',
       { ...answers, villages: async () => ({ message: 'ปิดปรับปรุง' }) },

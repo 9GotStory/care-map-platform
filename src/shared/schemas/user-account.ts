@@ -26,7 +26,7 @@ export function hasRoleOrMark({
 }
 
 /** Service Unit Staff belong to one Service Unit, and nobody else to any. */
-export function hasUnitItsRoleNeeds({
+export function unitMatchesRole({
   role,
   serviceUnitCode,
 }: Pick<z.infer<typeof detailsSchema>, 'role' | 'serviceUnitCode'>): boolean {
@@ -36,13 +36,11 @@ export function hasUnitItsRoleNeeds({
 export const newUserAccountSchema = detailsSchema
   .extend({ email: z.string().trim().pipe(z.email()) })
   .refine(hasRoleOrMark)
-  .refine(hasUnitItsRoleNeeds);
+  .refine(unitMatchesRole);
 
 export type NewUserAccount = z.infer<typeof newUserAccountSchema>;
 
-export const userAccountDetailsSchema = detailsSchema
-  .refine(hasRoleOrMark)
-  .refine(hasUnitItsRoleNeeds);
+export const userAccountDetailsSchema = detailsSchema.refine(hasRoleOrMark).refine(unitMatchesRole);
 
 export type UserAccountDetails = z.infer<typeof userAccountDetailsSchema>;
 

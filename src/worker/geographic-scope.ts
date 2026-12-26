@@ -34,7 +34,7 @@ export function requireGeographicScope() {
           {
             error: {
               code: 'INTERNAL_SERVER_ERROR',
-              message: `ระบบใช้งานไม่ได้ในขณะนี้ กรุณาแจ้งผู้ดูแลระบบ รหัสอ้างอิง ${reference}`,
+              message: `ระบบใช้งานไม่ได้ในขณะนี้ กรุณาแจ้งผู้ปฏิบัติการ รหัสอ้างอิง ${reference}`,
             },
           },
           500,

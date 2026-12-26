@@ -1,6 +1,7 @@
+import type { ServiceUnit } from '@shared/schemas/service-unit';
 import {
   hasRoleOrMark,
-  hasUnitItsRoleNeeds,
+  unitMatchesRole,
   newUserAccountSchema,
   type UserAccount,
   type UserAccountDetails,
@@ -28,7 +29,7 @@ function findErrors(values: Values): FieldErrors {
       email: 'กรอกอีเมลให้ครบ เช่น name@example.com',
     }),
     ...(values.name.trim() === '' && { name: 'กรอกชื่อ' }),
-    ...(!hasUnitItsRoleNeeds(values) && { serviceUnitCode: 'ต้องระบุหน่วยบริการหนึ่งแห่ง' }),
+    ...(!unitMatchesRole(values) && { serviceUnitCode: 'ต้องระบุหน่วยบริการหนึ่งแห่ง' }),
     ...(!hasRoleOrMark(values) && {
       isSystemAdministrator: 'บัญชีที่ไม่มีบทบาทต้องเป็นผู้ดูแลระบบ',
     }),
@@ -138,7 +139,7 @@ export function UserAccountForm({
             <div className="space-y-1.5 pb-2 pl-6.5">
               <ServiceUnitField
                 id={`${id}-serviceUnitCode`}
-                initialCode={account?.serviceUnit?.code}
+                current={account?.serviceUnit ?? null}
                 errorId={errorId('serviceUnitCode')}
               />
               <FieldError id={errorId('serviceUnitCode')} message={errors.serviceUnitCode} />
@@ -203,11 +204,12 @@ function FieldError({ id, message }: { id: string | undefined; message: string |
 /** The unit of Service Unit Staff, chosen from those a Source Update has brought. */
 function ServiceUnitField({
   id,
-  initialCode,
+  current,
   errorId,
 }: {
   id: string;
-  initialCode: string | undefined;
+  /** The unit the account names. It can be chosen even when the list, read earlier, does not hold it. */
+  current: ServiceUnit | null;
   errorId: string | undefined;
 }) {
   const { data: units, error, isFetching, refetch } = useQuery(serviceUnitsQueryOptions);
@@ -234,6 +236,8 @@ function ServiceUnitField({
       </p>
     );
   }
+  const choices =
+    current && !units.some(({ code }) => code === current.code) ? [...units, current] : units;
   return (
     <>
       <label htmlFor={id} className="block text-sm font-medium">
@@ -243,14 +247,14 @@ function ServiceUnitField({
         id={id}
         name="serviceUnitCode"
         autoComplete="off"
-        defaultValue={initialCode ?? ''}
+        defaultValue={current?.code ?? ''}
         aria-invalid={Boolean(errorId)}
         aria-describedby={errorId}
       >
-        <option value="" disabled>
-          เลือกหน่วยบริการ
-        </option>
-        {units.map(({ code, name }) => (
+        {/* Not disabled: when the option chosen goes away, the browser falls back to the first that
+            is not, which would be another unit. */}
+        <option value="">เลือกหน่วยบริการ</option>
+        {choices.map(({ code, name }) => (
           <option key={code} value={code}>
             {name}
           </option>
