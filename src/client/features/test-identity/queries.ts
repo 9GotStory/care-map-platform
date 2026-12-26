@@ -2,7 +2,7 @@ import { testAccountsSchema, type TestAccount } from '@shared/schemas/test-ident
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import { hc } from 'hono/client';
 import { sessionQueryOptions } from '@/features/session/queries';
-import { parseApiError, parseApiResponse, type TestIdentityRoutes } from '@/lib/api';
+import { assertOk, parseApiResponse, type TestIdentityRoutes } from '@/lib/api';
 
 // A client of its own, so that no trace of the Test Identity is in the one that is deployed.
 const client = hc<TestIdentityRoutes>('/api')['test-identity'];
@@ -11,9 +11,7 @@ export const testAccountsQueryOptions = queryOptions({
   queryKey: ['test-identity', 'accounts'] as const,
   queryFn: async (): Promise<TestAccount[]> => {
     const response = await client.accounts.$get();
-    if (!response.ok) {
-      throw new Error(await parseApiError(response));
-    }
+    await assertOk(response);
     return parseApiResponse(testAccountsSchema, await response.json());
   },
 });
@@ -27,9 +25,7 @@ export function useTestSignIn() {
       if (response.status === 403) {
         return { isRefused: true };
       }
-      if (!response.ok) {
-        throw new Error(await parseApiError(response));
-      }
+      await assertOk(response);
       return { isRefused: false };
     },
     onSuccess: ({ isRefused }) => {

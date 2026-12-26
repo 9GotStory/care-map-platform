@@ -15,7 +15,8 @@ CREATE TABLE user_account (
 -- One entry for one action (ADR-0049). It names an account by its id, and holds no e-mail address,
 -- no national ID and no other value about a person.
 CREATE TABLE audit_log (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  -- Above 0: in a BEFORE INSERT trigger, an id that is not chosen yet reads as -1.
+  id INTEGER PRIMARY KEY AUTOINCREMENT CHECK (id > 0),
   occurred_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
   user_account_id INTEGER NOT NULL REFERENCES user_account (id),
   action TEXT NOT NULL,

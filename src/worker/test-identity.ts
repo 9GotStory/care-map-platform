@@ -24,9 +24,10 @@ const routes = new Hono<AppEnv>()
     async (c) => {
       const account = await admit(c.env.DB, c.req.valid('json').email);
       if (!account) {
+        testIdentity.signOut(c);
         return refuse(c);
       }
-      setCookie(c, COOKIE, account.email, { httpOnly: true, sameSite: 'Strict' });
+      setCookie(c, COOKIE, String(account.id), { httpOnly: true, sameSite: 'Strict' });
       return c.body(null, 204);
     },
   );
@@ -40,7 +41,10 @@ export type TestIdentityRoutes = typeof routes;
  */
 export const testIdentity: SignInMethod = {
   routes,
-  verifiedEmail: (c) => getCookie(c, COOKIE),
+  signedInUserId: (c) => {
+    const userId = Number(getCookie(c, COOKIE));
+    return Number.isInteger(userId) ? userId : undefined;
+  },
   signOut: (c) => {
     deleteCookie(c, COOKIE);
   },

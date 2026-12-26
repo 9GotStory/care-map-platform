@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -113,6 +113,26 @@ describe('Signing in', () => {
     await user.click(screen.getByRole('button', { name: 'กลับไปหน้าเข้าสู่ระบบ' }));
 
     expect(await screen.findByRole('heading', { name: 'เลือกบัญชีทดสอบ' })).toBeInTheDocument();
+  });
+
+  it('keeps the refusal on the screen when the person comes back to the tab', async () => {
+    const fetch = stubApi({
+      'GET /api/session': notSignedIn,
+      'GET /api/test-identity/accounts': accounts,
+      'POST /api/test-identity/sign-in': noUsableAccount,
+    });
+    const user = userEvent.setup();
+    renderApp();
+    await user.click(await screen.findByRole('button', { name: /ไม่มีบัญชี/ }));
+    await screen.findByRole('heading', { name: 'เข้าใช้งานไม่ได้' });
+    fetch.mockClear();
+
+    await act(async () => {
+      window.dispatchEvent(new Event('visibilitychange'));
+    });
+
+    expect(fetch).not.toHaveBeenCalled();
+    expect(screen.getByRole('heading', { name: 'เข้าใช้งานไม่ได้' })).toBeInTheDocument();
   });
 
   it('shows the same page to someone whose account was closed while they were signed in', async () => {

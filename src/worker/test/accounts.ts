@@ -1,11 +1,12 @@
+import type { User, UserAccountStatus } from '@shared/schemas/session';
 import { env } from 'cloudflare:workers';
 
 interface AccountFixture {
   email: string;
   name?: string;
-  role?: 'district_health_office_staff' | null;
+  role?: User['role'];
   isSystemAdministrator?: boolean;
-  status?: 'open' | 'closed';
+  status?: UserAccountStatus;
 }
 
 /** Enters a made-up User Account straight into the database: no route does it yet. */

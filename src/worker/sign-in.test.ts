@@ -17,21 +17,40 @@ async function errorCode(response: Response): Promise<string> {
 }
 
 describe('Signing in with a Test Identity', () => {
-  it('lets in someone whose address is on an open User Account and says who they are', async () => {
-    await enterAccount({ email: 'office@example.com', name: 'สมมติ เจ้าหน้าที่' });
+  it.each([
+    ['District Health Office Staff', 'district_health_office_staff' as const, false],
+    ['a System Administrator', null, true],
+    ['both', 'district_health_office_staff' as const, true],
+  ])('lets in %s with an open User Account and says who they are', async (kind, role, mark) => {
+    const email = `${kind.replaceAll(' ', '-')}@example.com`;
+    await enterAccount({ email, name: `สมมติ ${kind}`, role, isSystemAdministrator: mark });
 
-    const signIn = await chooseTestIdentity('office@example.com');
+    const signIn = await chooseTestIdentity(email);
     expect(signIn.status).toBe(204);
 
     const session = await openSession(cookieAfter(signIn));
     expect(session.status).toBe(200);
     const body = await session.json();
-    expect(body).toEqual({
-      name: 'สมมติ เจ้าหน้าที่',
-      role: 'district_health_office_staff',
-      isSystemAdministrator: false,
-    });
+    expect(body).toEqual({ name: `สมมติ ${kind}`, role, isSystemAdministrator: mark });
     expect(userSchema.safeParse(body).success).toBe(true);
+  });
+
+  it('knows someone signed in by their account, whatever becomes of its address', async () => {
+    const id = await enterAccount({ email: 'before@example.com', name: 'สมมติ คนเดิม' });
+    const cookie = cookieAfter(await chooseTestIdentity('before@example.com'));
+
+    await env.DB.prepare('UPDATE user_account SET email = ? WHERE id = ?')
+      .bind('after@example.com', id)
+      .run();
+    await enterAccount({ email: 'before@example.com', name: 'สมมติ คนใหม่' });
+
+    expect(await (await openSession(cookie)).json()).toMatchObject({ name: 'สมมติ คนเดิม' });
+  });
+
+  it('ends an earlier sign-in when the next one is refused', async () => {
+    const refused = await chooseTestIdentity('stranger@example.com');
+
+    expect(refused.headers.getSetCookie().join()).toContain('Max-Age=0');
   });
 
   it('offers a made-up account of each kind with nothing set up, and keeps what became of them', async () => {
@@ -193,7 +212,7 @@ describe('The Audit Log of signing in', () => {
     const entries = (await auditLog()).filter((entry) => entry.user_account_id === id);
     expect(entries).toMatchObject([
       { action: 'sign_in', outcome: 'allowed' },
-      { action: 'use', outcome: 'refused' },
+      { action: 'signed_in_request', outcome: 'refused' },
     ]);
   });
 
@@ -214,7 +233,7 @@ describe('The Audit Log of signing in', () => {
     [
       'replaced',
       `INSERT OR REPLACE INTO audit_log (id, user_account_id, action, outcome)
-       SELECT id, user_account_id, 'use', 'refused' FROM audit_log WHERE user_account_id = ?`,
+       SELECT id, user_account_id, 'sign_in', 'refused' FROM audit_log WHERE user_account_id = ?`,
     ],
   ])('refuses to let an entry be %s', async (how, sql) => {
     const id = await enterAccount({ email: `${how}@example.com` });
@@ -241,8 +260,8 @@ describe('Reaching the API without an open User Account', () => {
     },
   );
 
-  it('refuses a caller whose address has no User Account', async () => {
-    const response = await openSession('care-map-test-identity=stranger%40example.com');
+  it('refuses a caller whose User Account is not there, as after a reset of the local database', async () => {
+    const response = await openSession('care-map-test-identity=999999');
 
     expect(response.status).toBe(403);
     expect(await errorCode(response)).toBe('NO_USABLE_ACCOUNT');

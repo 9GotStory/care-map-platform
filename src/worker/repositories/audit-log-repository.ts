@@ -1,7 +1,6 @@
 interface AuditEntry {
   userAccountId: number;
-  /** `sign_in`: proving who one is. `use`: any request of someone signed in. */
-  action: 'sign_in' | 'use';
+  action: 'sign_in' | 'signed_in_request';
   outcome: 'allowed' | 'refused';
 }
 

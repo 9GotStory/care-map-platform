@@ -1,9 +1,9 @@
-import { roleSchema, type User } from '@shared/schemas/session';
+import { roleSchema, type User, type UserAccountStatus } from '@shared/schemas/session';
 
 export interface UserAccount extends User {
   id: number;
   email: string;
-  status: 'open' | 'closed';
+  status: UserAccountStatus;
 }
 
 interface UserAccountRow {
@@ -12,7 +12,7 @@ interface UserAccountRow {
   name: string;
   role: string | null;
   is_system_administrator: number;
-  status: 'open' | 'closed';
+  status: UserAccountStatus;
 }
 
 const COLUMNS = 'id, email, name, role, is_system_administrator, status';
@@ -35,6 +35,17 @@ export async function findUserAccountByEmail(
   const row = await db
     .prepare(`SELECT ${COLUMNS} FROM user_account WHERE email = ?`)
     .bind(email)
+    .first<UserAccountRow>();
+  return row ? toUserAccount(row) : undefined;
+}
+
+export async function findUserAccountById(
+  db: D1Database,
+  id: number,
+): Promise<UserAccount | undefined> {
+  const row = await db
+    .prepare(`SELECT ${COLUMNS} FROM user_account WHERE id = ?`)
+    .bind(id)
     .first<UserAccountRow>();
   return row ? toUserAccount(row) : undefined;
 }

@@ -1,7 +1,11 @@
 import type { Context, Hono } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import { recordAuditEntry } from './repositories/audit-log-repository';
-import { findUserAccountByEmail, type UserAccount } from './repositories/user-account-repository';
+import {
+  findUserAccountByEmail,
+  findUserAccountById,
+  type UserAccount,
+} from './repositories/user-account-repository';
 
 export interface AppEnv {
   Bindings: Cloudflare.Env;
@@ -12,8 +16,8 @@ export interface AppEnv {
 export interface SignInMethod {
   /** Its own routes under `/api`, reached without a User Account. */
   routes: Hono<AppEnv>;
-  /** The e-mail address the caller of this request has proven to be theirs. */
-  verifiedEmail(c: Context<AppEnv>): string | undefined;
+  /** The User ID of whoever signed in on this caller's browser. Their account may be closed since. */
+  signedInUserId(c: Context<AppEnv>): number | undefined;
   signOut(c: Context<AppEnv>): void;
 }
 
@@ -52,17 +56,17 @@ export async function admit(db: D1Database, email: string): Promise<UserAccount 
 /** Lets a request through only for someone signed in whose User Account is open at this moment. */
 export function requireOpenAccount(signInMethod: SignInMethod | undefined) {
   return createMiddleware<AppEnv>(async (c, next) => {
-    const email = signInMethod?.verifiedEmail(c);
-    if (!email) {
+    const userId = signInMethod?.signedInUserId(c);
+    if (userId === undefined) {
       return c.json({ error: { code: 'NOT_SIGNED_IN', message: 'กรุณาเข้าสู่ระบบ' } }, 401);
     }
 
-    const account = await findUserAccountByEmail(c.env.DB, email);
+    const account = await findUserAccountById(c.env.DB, userId);
     if (account?.status !== 'open') {
       if (account) {
         await recordAuditEntry(c.env.DB, {
           userAccountId: account.id,
-          action: 'use',
+          action: 'signed_in_request',
           outcome: 'refused',
         });
       }

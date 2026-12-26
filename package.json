@@ -20,12 +20,14 @@
     "test:client": "vitest run --config vitest.client.config.ts",
     "test:worker": "vitest run --config vitest.worker.config.ts",
     "verify": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && pnpm check:deployed-builds && pnpm build",
-    "check:deployed-builds": "vite build --mode staging && node scripts/check-no-test-identity.mjs && vite build --mode prod && node scripts/check-no-test-identity.mjs",
+    "build:staging": "vite build --mode staging && node scripts/check-no-test-identity.mjs",
+    "build:production": "vite build --mode prod && node scripts/check-no-test-identity.mjs",
+    "check:deployed-builds": "pnpm build:staging && pnpm build:production",
     "db:migrate:local": "cf d1 migrations apply 00000000-0000-4000-8000-000000000000 --local",
     "db:reset:local": "rm -rf .cloudflare/state/v3/d1 && pnpm db:migrate:local",
     "init:project": "node scripts/init-project.mjs",
-    "preflight:staging": "vite build --mode staging && node scripts/check-no-test-identity.mjs && node scripts/deployment-preflight.mjs staging",
-    "preflight:production": "vite build --mode prod && node scripts/check-no-test-identity.mjs && node scripts/deployment-preflight.mjs production"
+    "preflight:staging": "pnpm build:staging && node scripts/deployment-preflight.mjs staging",
+    "preflight:production": "pnpm build:production && node scripts/deployment-preflight.mjs production"
   },
   "dependencies": {
     "@hono/zod-validator": "^0.9.2",
