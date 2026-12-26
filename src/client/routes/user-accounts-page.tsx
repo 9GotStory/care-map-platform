@@ -78,6 +78,9 @@ function AccountRow({ account }: { account: UserAccount }) {
     >
       <span className="min-w-0 max-w-full">
         <span className="block break-words font-medium">{account.name}</span>
+        {account.serviceUnit && (
+          <span className="block break-words">{account.serviceUnit.name}</span>
+        )}
         <span className="block break-words text-muted-foreground">{account.email}</span>
       </span>
       <span className="flex flex-wrap gap-1">

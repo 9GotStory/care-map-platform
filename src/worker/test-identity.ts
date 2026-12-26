@@ -27,7 +27,7 @@ export type TestIdentityRoutes = typeof routes;
 
 /**
  * Stands in for the real sign-in on a developer's machine and in tests: whoever asks is believed.
- * Only `index.local.ts` imports it. `scripts/check-no-test-identity.mjs` finds it in a build by the
+ * Only `index.local.ts` imports it. `scripts/check-local-only-code.mjs` finds it in a build by the
  * path of its routes.
  */
 export const testIdentity: SignInMethod = {

@@ -59,7 +59,7 @@ Known limits:
 
 Open:
 
-- Nearly all of it is still to be built. A developer signs in as a `Test Identity`, a `System Administrator` manages accounts on a screen, and both are in the `Audit Log` (step 2 of ADR-0049). The data and the map follow, in that order; staff sign in with Gmail and a `Second Factor` before anyone uses Care Map (ADR-0050).
+- Nearly all of it is still to be built. A developer signs in as a `Test Identity`, a `System Administrator` manages accounts on a screen, `Service Unit Staff` among them, and both are in the `Audit Log`. The villages and `Service Units` are copied from a synthetic ThaiPHC (step 3 of ADR-0049). The people and the map follow, in that order; staff sign in with Gmail and a `Second Factor` before anyone uses Care Map (ADR-0050).
 
 ## Brand Commitments
 

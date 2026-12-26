@@ -2,7 +2,7 @@ import type { User } from '@shared/schemas/session';
 import { Link } from 'react-router';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { roleLabels } from '@/features/session/role-labels';
 
 export function HomePage({ user }: { user: User }) {
@@ -10,6 +10,7 @@ export function HomePage({ user }: { user: User }) {
     <Card className="mx-auto w-full max-w-md">
       <CardHeader>
         <CardTitle>สวัสดี {user.name}</CardTitle>
+        {user.serviceUnit && <CardDescription>{user.serviceUnit.name}</CardDescription>}
         <ul aria-label="บทบาท" className="flex flex-wrap gap-1">
           {roleLabels(user).map((label) => (
             <li key={label}>

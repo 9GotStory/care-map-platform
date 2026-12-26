@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
-// False in every build, which then leaves the page out (ADR-0050, scripts/check-no-test-identity.mjs).
+// False in every build, which then leaves the page out (ADR-0050, scripts/check-local-only-code.mjs).
 const TestIdentityPage = import.meta.env.DEV
   ? lazy(async () => {
       const { TestIdentityPage } = await import('@/routes/test-identity-page');

@@ -9,6 +9,7 @@ import {
   renderApp,
   signedInAs,
   stubApi,
+  unitStaff,
 } from '@/test/render-app';
 
 const health = () => Response.json({ status: 'ok', environment: 'local', database: 'connected' });
@@ -21,8 +22,10 @@ const accounts = () =>
       email: 'closed@example.com',
       role: null,
       isSystemAdministrator: true,
+      serviceUnit: null,
       status: 'closed',
     },
+    { ...unitStaff, email: 'unit@example.com', status: 'open' },
   ]);
 
 afterEach(() => {
@@ -38,12 +41,13 @@ describe('Signing in', () => {
     expect(screen.getByText(/เฉพาะบนเครื่องของนักพัฒนา/)).toBeInTheDocument();
 
     const choices = await screen.findAllByRole('button');
-    expect(choices).toHaveLength(3);
+    expect(choices).toHaveLength(4);
     expect(choices[0]).toHaveTextContent('สมมติ เจ้าหน้าที่');
     expect(choices[0]).toHaveTextContent('เจ้าหน้าที่ สสอ.');
     expect(choices[1]).toHaveTextContent('ผู้ดูแลระบบ');
     expect(choices[1]).toHaveTextContent('บัญชีปิดแล้ว');
-    expect(choices[2]).toHaveTextContent('ไม่มีบัญชี');
+    expect(choices[2]).toHaveTextContent('รพ.สต.สมมติหนึ่ง');
+    expect(choices[3]).toHaveTextContent('ไม่มีบัญชี');
     expect(screen.queryByRole('button', { name: 'ออกจากระบบ' })).not.toBeInTheDocument();
   });
 
@@ -94,6 +98,15 @@ describe('Signing in', () => {
         .getAllByRole('listitem')
         .map((item) => item.textContent),
     ).toEqual(labels);
+  });
+
+  it('greets Service Unit Staff with the name of their unit', async () => {
+    stubApi({ 'GET /api/session': signedInAs(unitStaff) });
+    renderApp();
+
+    expect(await screen.findByRole('heading', { name: 'สวัสดี สมมติ รพ.สต.' })).toBeInTheDocument();
+    expect(screen.getByText('รพ.สต.สมมติหนึ่ง')).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'บทบาท' })).toHaveTextContent('เจ้าหน้าที่หน่วยบริการ');
   });
 
   it('tells someone without a usable account whom to ask, with a way back', async () => {

@@ -16,11 +16,11 @@
 ## Repository Map
 
 - `src/client/` — React SPA (React Router v8 Library mode, TanStack Query, shadcn/ui under `components/ui/`, Hono RPC client in `lib/api.ts`).
-- `src/worker/` — Cloudflare Worker (entrypoint `index.ts`; `index.local.ts`, with the `Test Identity`, for `pnpm dev` and the tests only; Hono API under `/api/*`, parameterized Raw SQL repositories under `repositories/`).
+- `src/worker/` — Cloudflare Worker (entrypoint `index.ts`; `index.local.ts`, with the `Test Identity` and the synthetic source, for `pnpm dev` and the tests only; Hono API under `/api/*`, parameterized Raw SQL repositories under `repositories/`).
 - `src/shared/` — Runtime-agnostic Zod schemas and shared types (no React, DOM, or Worker imports).
 - `migrations/` — D1 SQL migrations (`0001_*.sql`), applied with `cf d1 migrations apply`.
 - `cloudflare.config.ts` — Worker configuration for every environment, selected with `--mode` (template ADR-0004).
-- `scripts/` — `Deployment Preflight` (`deployment-preflight.mjs`), the check that no deployed build holds the `Test Identity` (`check-no-test-identity.mjs`), project rename (`init-project.mjs`), and the PR Gate (`workflow/`), wired for Claude Code in `.claude/settings.json`.
+- `scripts/` — `Deployment Preflight` (`deployment-preflight.mjs`), the check that no deployed build holds the `Test Identity` or the synthetic source (`check-local-only-code.mjs`), project rename (`init-project.mjs`), and the PR Gate (`workflow/`), wired for Claude Code in `.claude/settings.json`.
 - `docs/agents/` — Agent configuration: issue tracker, ticket order, triage labels, domain docs.
 - `docs/deployment.md`, `docs/recipes/` — The template's guides. Nothing is deployed from this repository, and the Cloudflare Access recipe is not used (`ADR-0049`).
 

@@ -37,7 +37,12 @@ describe('Signing in with a Test Identity', () => {
     const session = await openSession(cookieAfter(signIn));
     expect(session.status).toBe(200);
     const body = await session.json();
-    expect(body).toEqual({ name: `สมมติ ${kind}`, role, isSystemAdministrator: mark });
+    expect(body).toEqual({
+      name: `สมมติ ${kind}`,
+      role,
+      isSystemAdministrator: mark,
+      serviceUnit: null,
+    });
     expect(userSchema.safeParse(body).success).toBe(true);
   });
 
@@ -83,6 +88,23 @@ describe('Signing in with a Test Identity', () => {
     expect((await accounts()).map(({ status }) => status)).not.toContain('open');
   });
 
+  it('offers staff of at least two Service Units once a Source Update has brought the units', async () => {
+    const update = await localWorker.request(
+      '/api/synthetic-source/update',
+      { method: 'POST' },
+      env,
+    );
+    expect(update.status).toBe(200);
+
+    const response = await localWorker.request('/api/test-identity/accounts', {}, env);
+
+    const staff = testAccountsSchema
+      .parse(await response.json())
+      .filter(({ role }) => role === 'service_unit_staff');
+    expect(new Set(staff.map(({ serviceUnit }) => serviceUnit?.name)).size).toBeGreaterThan(1);
+    expect((await chooseTestIdentity(staff[0]?.email ?? '')).status).toBe(204);
+  });
+
   it('offers every User Account to choose from, the closed ones too', async () => {
     await enterAccount({
       email: 'offered@example.com',
@@ -100,6 +122,7 @@ describe('Signing in with a Test Identity', () => {
       name: 'สมมติ ผู้ดูแล',
       role: null,
       isSystemAdministrator: true,
+      serviceUnit: null,
       status: 'closed',
     });
     expect(testAccountsSchema.safeParse(body).success).toBe(true);

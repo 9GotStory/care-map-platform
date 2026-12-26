@@ -8,6 +8,7 @@ import { testAccountsQueryOptions, useTestSignIn } from '@/features/test-identit
 interface Choice {
   email: string;
   name: string;
+  unit?: string;
   labels: string[];
   isUsable: boolean;
 }
@@ -27,6 +28,7 @@ export function TestIdentityPage() {
     ...(accountsQuery.data ?? []).map((account) => ({
       email: account.email,
       name: account.name,
+      unit: account.serviceUnit?.name,
       labels: accountLabels(account),
       isUsable: account.status === 'open',
     })),
@@ -57,7 +59,7 @@ export function TestIdentityPage() {
         )}
         {!accountsQuery.isPending && (
           <ul className="space-y-2">
-            {choices.map(({ email, name, labels, isUsable }) => (
+            {choices.map(({ email, name, unit, labels, isUsable }) => (
               <li key={email}>
                 <Button
                   variant="outline"
@@ -67,7 +69,10 @@ export function TestIdentityPage() {
                     signIn.mutate(email);
                   }}
                 >
-                  <span className="min-w-0 break-words">{name}</span>
+                  <span className="min-w-0 break-words">
+                    {name}
+                    {unit && <span className="block text-muted-foreground">{unit}</span>}
+                  </span>
                   <span className="flex flex-wrap gap-1">
                     {labels.map((label) => (
                       <Badge key={label} variant={isUsable ? 'secondary' : 'outline'}>

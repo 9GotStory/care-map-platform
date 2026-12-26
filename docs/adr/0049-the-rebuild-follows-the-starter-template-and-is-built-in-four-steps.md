@@ -75,6 +75,11 @@ The number itself has to be kept, and not only a value derived from it: the Mini
 - **(PO)** A phone that cannot start the map still lets its user choose a village from the list and gives the counts and the list.
 - **(proposed)** Whether a house lies inside an area is worked out on Care Map's server. Nothing about a person is sent to a provider of the background.
 
+### The data
+
+- **(PO, 2026-12-26, `9GotStory/care-map#361`)** Care Map reads the Ministry's two systems itself, as ADR-0044 decided, and does not take the copy `3doctor-dashboard` makes. The known cost is that two systems of one office read the same register (OI-79, OI-81).
+- **(PO, 2026-12-26, `9GotStory/care-map#361`)** For now a `Source Update` is started only on a developer's machine and in automated tests, from a synthetic source, as the `Test Identity` is. The machine in Thailand that starts it every night, its credential and the custody of the source's passwords are decided and built when Care Map is to be connected to the real sources (OI-73). Nothing is built for them ahead of time.
+
 ### The order of work
 
 - **(PO)** Step 1, the replacement: the last commit of the earlier code is tagged; one pull request puts the template in its place, removes the template's sample feature, and brings the carried documents.
@@ -127,5 +132,5 @@ Until the replacement, the code as it stands is still governed by the ADRs above
 ## Left for the step that needs it
 
 - Step 2: the sign-in library; the Product Owner's points in ADR-0045; how requests from strangers are limited (OI-72); what must be done for any Google account to be able to try (OI-71).
-- Step 3: the tables; how a `Source Update` is started and what runs on a schedule (OI-73, OI-67, OI-79); and whether Care Map reads the Ministry's population system itself or takes the copy the office's `3doctor-dashboard` already makes of the same register (OI-81).
+- Step 3: the tables; how a `Source Update` is started and what runs on a schedule (OI-73, OI-67, OI-79), answered in part under **The data**; whether Care Map reads the Ministry's population system itself (OI-81) is answered there.
 - Step 4: the new `DESIGN.md`; the background of the map, by the prototype (OI-35).

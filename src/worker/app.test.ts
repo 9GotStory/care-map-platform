@@ -3,6 +3,7 @@ import { healthStatusSchema } from '@shared/schemas/health';
 import { env } from 'cloudflare:workers';
 import { HTTPException } from 'hono/http-exception';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createApp } from './app';
 import app from './index';
 import localWorker from './index.local';
 import { enterAccount } from './test/accounts';
@@ -64,7 +65,7 @@ describe('Worker API + D1 integration', () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const error = new Error('D1 unavailable');
 
-    const response = await app.request('/api/health', {}, envWithFailingDatabase(error));
+    const response = await createApp().request('/api/health', {}, envWithFailingDatabase(error));
     expect(response.status).toBe(503);
 
     expect(apiErrorSchema.parse(await response.json()).error).toEqual({

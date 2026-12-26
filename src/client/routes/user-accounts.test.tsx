@@ -9,9 +9,15 @@ import {
   renderApp,
   signedInAs,
   stubApi,
+  unitStaff,
 } from '@/test/render-app';
 
-const administrator = { name: 'สมมติ ผู้ดูแล', role: null, isSystemAdministrator: true };
+const administrator = {
+  name: 'สมมติ ผู้ดูแล',
+  role: null,
+  isSystemAdministrator: true,
+  serviceUnit: null,
+};
 
 const administratorAccount = {
   ...administrator,
@@ -27,6 +33,14 @@ const closedAccount = {
   status: 'closed',
 };
 const staffAccount = { ...officeStaff, id: 3, email: 'office@example.com', status: 'open' };
+
+const unitAccount = { ...unitStaff, id: 4, email: 'unit@example.com', status: 'open' };
+
+const units = () =>
+  Response.json([
+    { code: 'U1', name: 'รพ.สต.สมมติหนึ่ง' },
+    { code: 'U2', name: 'รพ.สมมติ' },
+  ]);
 
 const accounts =
   (...list: object[]) =>
@@ -195,8 +209,79 @@ describe('Adding an account', () => {
         name: 'สมมติ เจ้าหน้าที่',
         role: 'district_health_office_staff',
         isSystemAdministrator: true,
+        serviceUnitCode: null,
       },
     });
+  });
+
+  it('asks which unit when the account is for Service Unit Staff, and sends it', async () => {
+    const answers = {
+      'GET /api/session': signedInAs(administrator),
+      'GET /api/user-accounts': accounts(administratorAccount),
+      'GET /api/service-units': units,
+      'POST /api/user-accounts': () => {
+        answers['GET /api/user-accounts'] = accounts(administratorAccount, unitAccount);
+        return done() as Response;
+      },
+    };
+    const fetch = stubApi(answers);
+    const user = userEvent.setup();
+    renderApp('/accounts/new');
+
+    await user.type(await screen.findByLabelText('อีเมลที่ใช้เข้าสู่ระบบ'), 'unit@example.com');
+    await user.type(screen.getByLabelText('ชื่อ'), 'สมมติ รพ.สต.');
+    expect(screen.queryByRole('combobox', { name: 'หน่วยบริการ' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'เจ้าหน้าที่หน่วยบริการ' }));
+
+    const unit = await screen.findByRole('combobox', { name: 'หน่วยบริการ' });
+    await user.click(screen.getByRole('button', { name: 'เพิ่มบัญชี' }));
+    expect(unit).toHaveAccessibleDescription('ต้องระบุหน่วยบริการหนึ่งแห่ง');
+    expect(unit).toHaveFocus();
+
+    await user.selectOptions(unit, 'รพ.สต.สมมติหนึ่ง');
+    await user.click(screen.getByRole('button', { name: 'เพิ่มบัญชี' }));
+
+    const row = await screen.findByRole('link', { name: /unit@example.com/ });
+    expect(row).toHaveTextContent('รพ.สต.สมมติหนึ่ง');
+    expect(row).toHaveTextContent('เจ้าหน้าที่หน่วยบริการ');
+    expect(sent(fetch, 'POST').body).toEqual({
+      email: 'unit@example.com',
+      name: 'สมมติ รพ.สต.',
+      role: 'service_unit_staff',
+      isSystemAdministrator: false,
+      serviceUnitCode: 'U1',
+    });
+  });
+
+  it('says so when the units cannot be loaded, and offers to try again', async () => {
+    const answers = {
+      'GET /api/session': signedInAs(administrator),
+      'GET /api/service-units': (() => new Response('', { status: 502 })) as () => Response,
+    };
+    stubApi(answers);
+    const user = userEvent.setup();
+    renderApp('/accounts/new');
+
+    await user.click(await screen.findByRole('radio', { name: 'เจ้าหน้าที่หน่วยบริการ' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('โหลดหน่วยบริการไม่สำเร็จ');
+
+    answers['GET /api/service-units'] = units;
+    await user.click(screen.getByRole('button', { name: 'ลองอีกครั้ง' }));
+
+    expect(await screen.findByRole('combobox', { name: 'หน่วยบริการ' })).toBeInTheDocument();
+  });
+
+  it('says so when there is no unit to choose yet', async () => {
+    stubApi({
+      'GET /api/session': signedInAs(administrator),
+      'GET /api/service-units': () => Response.json([]),
+    });
+    const user = userEvent.setup();
+    renderApp('/accounts/new');
+
+    await user.click(await screen.findByRole('radio', { name: 'เจ้าหน้าที่หน่วยบริการ' }));
+
+    expect(await screen.findByText(/ยังไม่มีหน่วยบริการให้เลือก/)).toBeInTheDocument();
   });
 
   it('names each thing that is missing beside it, and sends nothing', async () => {
@@ -205,15 +290,15 @@ describe('Adding an account', () => {
     renderApp('/accounts/new');
 
     await user.type(await screen.findByLabelText('อีเมลที่ใช้เข้าสู่ระบบ'), 'not-an-address');
-    await user.click(screen.getByRole('checkbox', { name: 'เจ้าหน้าที่ สสอ.' }));
+    await user.click(screen.getByRole('radio', { name: 'ไม่มี' }));
     await user.click(screen.getByRole('button', { name: 'เพิ่มบัญชี' }));
 
     const email = screen.getByLabelText('อีเมลที่ใช้เข้าสู่ระบบ');
     expect(email).toHaveAccessibleDescription(/กรอกอีเมลให้ครบ/);
     expect(email).toHaveFocus();
     expect(screen.getByLabelText('ชื่อ')).toHaveAccessibleDescription('กรอกชื่อ');
-    expect(screen.getByRole('group', { name: 'บทบาท' })).toHaveAccessibleDescription(
-      'เลือกบทบาทอย่างน้อยหนึ่งอย่าง',
+    expect(screen.getByRole('checkbox', { name: 'ผู้ดูแลระบบ' })).toHaveAccessibleDescription(
+      /บัญชีที่ไม่มีบทบาทต้องเป็นผู้ดูแลระบบ/,
     );
     expect(fetch).toHaveBeenCalledTimes(1);
   });
@@ -250,20 +335,69 @@ describe('Changing an account', () => {
     expect(await screen.findByRole('heading', { name: 'แก้ไขบัญชี' })).toBeInTheDocument();
     expect(screen.getByText('office@example.com')).toBeInTheDocument();
     expect(screen.queryByLabelText('อีเมลที่ใช้เข้าสู่ระบบ')).not.toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: 'เจ้าหน้าที่ สสอ.' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'เจ้าหน้าที่ สสอ.' })).toBeChecked();
 
     const name = screen.getByLabelText('ชื่อ');
     expect(name).toHaveValue('สมมติ เจ้าหน้าที่');
     await user.clear(name);
     await user.type(name, 'สมมติ ชื่อใหม่');
-    await user.click(screen.getByRole('checkbox', { name: 'เจ้าหน้าที่ สสอ.' }));
+    await user.click(screen.getByRole('radio', { name: 'ไม่มี' }));
     await user.click(screen.getByRole('checkbox', { name: 'ผู้ดูแลระบบ' }));
     await user.click(screen.getByRole('button', { name: 'บันทึก' }));
 
     expect(await screen.findByRole('heading', { name: 'บัญชีผู้ใช้' })).toBeInTheDocument();
     expect(sent(fetch, 'PUT')).toEqual({
       url: '/api/user-accounts/3',
-      body: { name: 'สมมติ ชื่อใหม่', role: null, isSystemAdministrator: true },
+      body: {
+        name: 'สมมติ ชื่อใหม่',
+        role: null,
+        isSystemAdministrator: true,
+        serviceUnitCode: null,
+      },
+    });
+  });
+
+  it('shows the unit an account names, and sends another', async () => {
+    const fetch = stubApi({
+      'GET /api/session': signedInAs(administrator),
+      'GET /api/user-accounts': accounts(administratorAccount, unitAccount),
+      'GET /api/service-units': units,
+      'PUT /api/user-accounts/4': done,
+    });
+    const user = userEvent.setup();
+    renderApp('/accounts/4');
+
+    const unit = await screen.findByRole('combobox', { name: 'หน่วยบริการ' });
+    expect(unit).toHaveDisplayValue('รพ.สต.สมมติหนึ่ง');
+
+    await user.selectOptions(unit, 'รพ.สมมติ');
+    await user.click(screen.getByRole('button', { name: 'บันทึก' }));
+
+    await screen.findByRole('heading', { name: 'บัญชีผู้ใช้' });
+    expect(sent(fetch, 'PUT').body).toMatchObject({
+      role: 'service_unit_staff',
+      serviceUnitCode: 'U2',
+    });
+  });
+
+  it('leaves the unit out when Service Unit Staff move to the office', async () => {
+    const fetch = stubApi({
+      'GET /api/session': signedInAs(administrator),
+      'GET /api/user-accounts': accounts(administratorAccount, unitAccount),
+      'GET /api/service-units': units,
+      'PUT /api/user-accounts/4': done,
+    });
+    const user = userEvent.setup();
+    renderApp('/accounts/4');
+
+    await screen.findByRole('combobox', { name: 'หน่วยบริการ' });
+    await user.click(screen.getByRole('radio', { name: 'เจ้าหน้าที่ สสอ.' }));
+    await user.click(screen.getByRole('button', { name: 'บันทึก' }));
+
+    await screen.findByRole('heading', { name: 'บัญชีผู้ใช้' });
+    expect(sent(fetch, 'PUT').body).toMatchObject({
+      role: 'district_health_office_staff',
+      serviceUnitCode: null,
     });
   });
 

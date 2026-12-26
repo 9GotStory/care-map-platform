@@ -60,9 +60,9 @@ function AccountCard({ account }: { account: UserAccount }) {
           submitLabel="บันทึก"
           isPending={changeAccount.isPending}
           error={changeAccount.error}
-          onSubmit={({ name, role, isSystemAdministrator }) => {
+          onSubmit={({ name, role, isSystemAdministrator, serviceUnitCode }) => {
             changeAccount.mutate(
-              { name, role, isSystemAdministrator },
+              { name, role, isSystemAdministrator, serviceUnitCode },
               { onSuccess: () => navigate('/accounts') },
             );
           }}
