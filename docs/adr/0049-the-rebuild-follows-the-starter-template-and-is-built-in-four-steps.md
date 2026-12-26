@@ -79,6 +79,7 @@ The number itself has to be kept, and not only a value derived from it: the Mini
 - **(PO)** Step 4: the map screen, then drawing Risk Areas, Evacuation Places, locating houses, Added People, and printing.
 - **(PO)** Sign-in comes before the map because nearly every question to the data depends on who asks. The prototype of the map runs beside the steps from the start, so that the Product Owner sees the map early.
 - **(PO)** Tickets are cut for step 1 and step 2 only. The others are cut when their work arrives. The replacement is done in a session of its own, when the Product Owner instructs.
+- **(PO)** When the tickets were cut, the same day, two things moved from step 2 to the first ticket of step 3, by the rule that nothing enters before something uses it: the accounts of Service Unit Staff, which name a Service Unit, a list that arrives with the copy of ThaiPHC; and the recording of a look at people's data, which has nothing to record before there are people. After step 2 an account is District Health Office Staff, a System Administrator, or both.
 
 ## What this changes
 
