@@ -1,6 +1,6 @@
 # Coding Standards
 
-Concise engineering standards enforced across this repository (used by contributors and `/code-review`).
+Concise engineering standards enforced across this repository (used by contributors and `/code-review`). They are the starter template's, with Care Map's own rules added.
 
 ## TypeScript & Runtime Boundaries
 
@@ -14,15 +14,15 @@ Concise engineering standards enforced across this repository (used by contribut
 
 ## Worker API & Error Contract
 
-- **Validate at the boundary**: validate all incoming payloads with Zod (`@hono/zod-validator`) using schemas in `src/shared/schemas/`.
-- **Uniform JSON error envelope**: every `/api/*` error (400, 404, 500, 503) must return `{ error: { code: string, message: string, details?: unknown } }`.
+- **Validate at the boundary**: validate all incoming payloads with Zod (`@hono/zod-validator`, added with the first route that takes one) using schemas in `src/shared/schemas/`.
+- **Uniform JSON error envelope**: every `/api/*` error (400, 404, 500, 503) must return `{ error: { code: string, message: string, details?: unknown } }` (`src/shared/schemas/api-error.ts`). The `message` may reach a screen, so it is in Thai.
 - **Keep `/api/*` isolated from SPA fallback**: never remove `runWorkerFirst: ['/api/*']` in `cloudflare.config.ts`.
 - **Security baseline**: keep `secureHeaders()` enabled on `/api/*`, keep `public/_headers` for static assets (Cloudflare does not apply it to Worker responses), and never leak stack traces or internal SQL details in responses.
 
 ## Cloudflare D1 & Migrations
 
 - **Parameterized Raw SQL only**: bind all dynamic values with `.bind(...)`; never interpolate user input into SQL strings.
-- **No ORM without an ADR**: do not add an ORM unless an accepted ADR supersedes `docs/adr/0002-raw-sql-wrangler-migrations.md`.
+- **No ORM without an ADR**: do not add an ORM unless an accepted ADR supersedes template ADR-0002 (`docs/template/adr/0002-raw-sql-wrangler-migrations.md`).
 - **Expand-and-contract migrations**: keep `migrations/*.sql` additive and backward-compatible across deployments; never edit an already-applied migration.
 
 ## React Client, TanStack Query & shadcn/ui
@@ -31,12 +31,14 @@ Concise engineering standards enforced across this repository (used by contribut
 - **Server state in TanStack Query**: define reusable `queryOptions` and mutation hooks per feature under `src/client/features/<domain>/`.
 - **Validate API responses**: parse every success response with a schema from `src/shared/schemas/` via `parseApiResponse` (`src/client/lib/api.ts`) before a query or mutation returns it; Hono RPC types describe what the Worker should send, not what arrived. Cover each response schema in `src/worker/app.test.ts` against real Worker output so the client never rejects a valid response.
 - **UI primitives**: place shadcn/ui primitives under `src/client/components/ui/` and add new ones via `pnpm dlx shadcn@latest add ...`.
-- **Project design system**: honor a committed project-level `DESIGN.md` (Open `DESIGN.md` Spec) when present; never invent or silently overwrite established design tokens, and keep `.impeccable/` runtime artifacts ignored.
+- **Screen text is Thai**: plain and polite, in the terms of `GLOSSARY.md`. Do not name the district or the office in code: they belong to the deployment's configuration (`ADR-0032`).
+- **Project design system**: there is none until the map screen is designed (`ADR-0049`); use the template's stock components and tokens, and keep `.impeccable/` runtime artifacts ignored.
 - **Accessible forms**: provide labels (`<label>` or `aria-label`), `role="alert"` for errors, and disable submit buttons while mutations are pending.
 
 ## Testing, Security & Git Hygiene
 
 - **Offline-first Verification Gate**: `pnpm verify` must pass 100% offline with zero Cloudflare credentials or `.dev.vars`.
-- **Test Worker + D1 with real SQLite**: write API/repository integration tests under `src/worker/*.test.ts` using `@cloudflare/vitest-plugin` (migrations auto-apply in-memory).
-- **Never commit secrets**: keep `.dev.vars` gitignored; Gitleaks must pass cleanly.
+- **Test at the agreed seams** (`9GotStory/care-map#352`): every rule through the Worker's HTTP API against the Local D1 Runtime (`src/worker/*.test.ts`, migrations auto-apply), with an allowed and a refused case for a rule about who may do something; the client with the API stubbed, only for what the screen itself decides. Write no test below them.
+- **`Synthetic Data` only** (`ADR-0018`): no fixture, test or screenshot holds a real person's data or a number that could be one.
+- **Never commit secrets**: keep `.dev.vars` gitignored; Gitleaks must pass cleanly. Keep national IDs out of every response, log and Audit Log entry (`ADR-0049`).
 - **Git conventions**: Trunk-based short-lived branches, Conventional Commits, squash merge into `main`.

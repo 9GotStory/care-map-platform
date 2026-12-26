@@ -1,6 +1,6 @@
 # Care Map
 
-Domain language for Care Map, the Incident Map of the Song District Public Health Office (สสอ.สอง): a map of who lives where, opened when something happens (ADR-0046, ADR-0047, ADR-0048, ADR-0049). The terms of what was built before that decision (the registry of vulnerable people, Flood and PM2.5) are in `docs/archive/GLOSSARY.md`, and the code that still holds those features uses them.
+Domain language for Care Map, the Incident Map of the Song District Public Health Office (สสอ.สอง): a map of who lives where, opened when something happens (ADR-0046, ADR-0047, ADR-0048, ADR-0049). The terms of what was built before that decision (the registry of vulnerable people, Flood and PM2.5) are in `docs/archive/GLOSSARY.md`.
 
 ## Language
 
@@ -51,7 +51,7 @@ Someone staff add to Care Map by hand because the **Source** does not list them 
 _Avoid_: Event Outsider, emergency enrollee, registrant, Not in Source
 
 **Person** (บุคคล):
-Someone the **Population Copy** lists, or an **Added Person**. Care Map gives nobody a status. In what was built before ADR-0046 a Person was someone the registry tracked under a Person ID; that meaning is in `docs/archive/GLOSSARY.md`.
+Someone the **Population Copy** lists, or an **Added Person**. Care Map gives nobody a status.
 _Avoid_: Patient, case, registrant, citizen row
 
 **Person Identifier** (เอกสารระบุตัวตน):
@@ -177,19 +177,19 @@ _Avoid_: Admin (meaning sees everything), superuser
 ### Privacy and purpose
 
 **Processing Purpose** (วัตถุประสงค์การประมวลผล):
-The stated reason the registry or a **Module** uses personal data. Data is used only for a declared purpose, and only as much of it as that purpose needs.
+The stated reason Care Map uses personal data. Data is used only for a declared purpose, and only as much of it as that purpose needs.
 _Avoid_: Use case, feature need
 
 **Processing Declaration**:
-The statement the registry and every **Module** must make before handling personal data: its **Processing Purpose**, legal basis, the data it requires, who may receive that data, and how long it is kept.
-_Avoid_: Module config, data request
+The statement Care Map must make before handling personal data: its **Processing Purpose**, legal basis, the data it requires, who may receive that data, and how long it is kept.
+_Avoid_: Data request
 
 **Purpose and Legal Basis Review**:
-The check a new **Module**'s **Processing Declaration** must pass before the Module is switched on. Being added to the platform gives a Module no right to registry data until it passes.
-_Avoid_: Module approval, onboarding
+The check a **Processing Declaration** must pass before personal data is handled under it. A new use of the data is declared and checked again.
+_Avoid_: Feature approval, onboarding
 
 **Privacy Notice** (ประกาศความเป็นส่วนตัว):
-The versioned statement telling someone whose data Care Map holds, **Person** or not, or their lawful representative, how their data is used. The registry records whether, when and to whom each version was given, including when it could not be given. It is not consent.
+The versioned statement telling someone whose data Care Map holds, **Person** or not, or their lawful representative, how their data is used. Care Map records whether, when and to whom each version was given, including when it could not be given. It is not consent.
 _Avoid_: Consent form, ใบยินยอม
 
 **Data Subject Request** (คำขอใช้สิทธิของเจ้าของข้อมูล):
@@ -201,15 +201,15 @@ The versioned rule for one category of data, within one domain and **Processing 
 _Avoid_: Retention setting, cleanup rule, TTL
 
 **Retention Trigger**:
-The identifiable event from which a retention period is counted, such as a **Person** leaving Active status, a confirmed death, a Person becoming **Not in Source** or the end of a Module Enrollment. The date a record was last edited is never one.
+The identifiable event from which a retention period is counted, such as a **Population Record** becoming **Not in Source**. The date a record was last edited is never one.
 _Avoid_: Last updated, age of record
 
 **Data Disposition** (การกำจัดข้อมูล):
-Disposing of data whose retention period has ended, by **Anonymization** or **Permanent Deletion**, after a person has reviewed and approved it. Each **Module** disposes of its own data; the registry coordinates disposition for a whole **Person** as a process, and the **Lifecycle Coordinator** delivers the **Lifecycle Command** to every Module and tracks its confirmation.
+Disposing of data whose retention period has ended, by **Anonymization** or **Permanent Deletion**, after a person has reviewed and approved it. A **Population Record** long **Not in Source** is the exception: it is deleted without review.
 _Avoid_: Cleanup, purge, auto-delete
 
 **Anonymization** (การทำให้เป็นข้อมูลนิรนาม):
-Changing data so that nobody can identify the **Person** again, used only when there is a purpose for keeping the statistics and re-identification can truly be prevented. Data that can still be linked back to a Person ID is pseudonymous, not anonymous.
+Changing data so that nobody can identify the **Person** again, used only when there is a purpose for keeping the statistics and re-identification can truly be prevented. Data that can still be linked back to a **Person** is pseudonymous, not anonymous.
 _Avoid_: De-identification, pseudonymization, masking
 
 **Permanent Deletion** (การลบถาวร):
@@ -229,7 +229,7 @@ Handing a **Dwelling**'s location to an outside mapping or routing service so a 
 _Avoid_: Open in Google Maps, map link
 
 **Legal and Privacy Approval**:
-The confirmation by the organisation's legal or data-protection officer. It is required before the architecture is finally signed off and before any real personal data enters the platform, and again, separately, for each feature an ADR names, such as public reporting and **External Navigation**.
+The confirmation by the organisation's legal or data-protection officer. It is required before the architecture is finally signed off and before any real personal data enters the platform, and again, separately, for each feature an ADR names, such as **External Navigation**.
 _Avoid_: Sign-off (unqualified), PDPA check
 
 ### Health
@@ -242,84 +242,14 @@ _Avoid_: ADL group, patient group
 One of the groups of long-term illness the **Source** states for a **Person**. Care Map shows it and lets staff choose people by it. It puts nobody in the **Vulnerable Group** or the **At-Risk Group**.
 _Avoid_: Diagnosis, NCD flag
 
-### Modules
-
-**Module**:
-A self-contained part of the platform that owns its own data and rules and is reached by others only through its **Public Contract**. Every Module is either the **Core Module** or a **Feature Module**.
-_Avoid_: Plugin, feature, sub-system
-
-**Platform Layer**:
-The shared services that every **Module** uses and none owns: authentication, authorization, the **Audit Log**, event delivery, the **Lifecycle Coordinator**, scheduling, cryptography, the import foundation, public reporting and the **Deployment** configuration. It is not a Module, though it owns tables of its own. Elsewhere in this glossary "the platform" means the whole system, and the **Working Target** means where it is hosted.
-_Avoid_: Core, shared module, infrastructure (for all of it)
-
-**Core Module**:
-The registry seen as a **Module**: it owns the **Population Copy**, each **Added Person**, the **Dwellings**, the **Risk Areas**, the **Evacuation Places** and the **Incident Map**. It obeys the same boundary and ownership rules as any other and knows nothing about any **Feature Module**.
-_Avoid_: Core layer, shared database, base
-
-**Feature Module**:
-A **Module** added beside the **Core Module** for one purpose. It may rely on the Core Module's **Public Contract** but never on another Feature Module. Flood and PM2.5 were built as such before ADR-0046 and are not part of the product now.
-_Avoid_: Hazard plugin, sub-app
-
-**Public Contract**:
-What a **Module** offers to the others: the questions it answers, the requests it accepts and the errors it can return. Nothing else inside a Module may be used from outside it.
-_Avoid_: Internal service, shared repository, API (unqualified)
-
-**Module ID**:
-The permanent identifier of a **Module**, which stays the same whatever name the Module is shown under.
-_Avoid_: Module name, display name, slug
-
-**Module Manifest**:
-A **Module**'s declaration of what it is and what it needs: what it depends on, what it offers, what it owns, what it listens to, what duties it carries and its **Processing Declaration**. It only declares; it holds no rules, secrets or personal data.
-_Avoid_: Plugin config, module settings
-
-**Module Activation Status**:
-Whether a **Module** may operate: **Not Activated**, **Activated**, **Suspended** or **Retired**. It is separate from the Module's code being present or deployed, changes only with approval, and is recorded with an audit trail.
-_Avoid_: Enabled flag, feature flag, deployed
-
-**Not Activated**:
-The **Module Activation Status** every new **Module** starts in. It cannot reach real personal data or do its normal work.
-_Avoid_: Disabled, hidden, coming soon
-
-**Activated**:
-The **Module Activation Status** of a **Module** approved to operate, reached only after its reviews pass and an authorised person approves. Named so that it is not confused with the Active Registration Status of a **Person**.
-_Avoid_: Active (for a Module), enabled, live
-
-**Suspended**:
-The **Module Activation Status** of a **Module** whose normal work has stopped but which still holds data. It must go on meeting its **Lifecycle Obligations**, with access limited to that task. This is a **Module Activation Status**; an account that may not be used is described by its **User Account Status**.
-_Avoid_: Disabled, off, paused
-
-**Awaiting Re-approval**:
-A **Module** that is **Activated** under an earlier version of its **Processing Declaration** than the one it now declares. It does no normal work until an authorised person approves the new version; its **Lifecycle Obligations** continue. It is a condition of the Module, not a **Module Activation Status**.
-_Avoid_: Stale, outdated, needs review
-
-**Retired**:
-The **Module Activation Status** of a **Module** that no longer holds any data and has nothing pending, reached only after its **Data Disposition** has been verified.
-_Avoid_: Removed, deleted, uninstalled
-
-**Lifecycle Obligation**:
-A duty a **Module** keeps for as long as it holds data about a **Person**, whatever its **Module Activation Status**: acting on a confirmed death and carrying out **Data Disposition**.
-_Avoid_: Cleanup task, optional handler
-
-**Domain Event**:
-A fact that has already happened inside a **Module**, announced so that others can react, such as a confirmed death, a Relocation or a Dwelling Correction. It carries only what is needed to act on it, and by itself it obliges nobody; where every Module must act on the fact, a **Lifecycle Command** follows it.
-_Avoid_: Notification, message, registry event
-
-**Lifecycle Command**:
-An instruction every **Module** concerned must carry out and confirm, sent by the **Lifecycle Coordinator**: to end active enrollments after a confirmed death, or to carry out **Data Disposition** for a **Person**. Unlike a **Domain Event**, it is not finished until every Module concerned has confirmed, and for Data Disposition until the result has been verified.
-_Avoid_: Event, broadcast, cleanup signal
-
-**Lifecycle Coordinator**:
-The part of the **Platform Layer** that sends a **Lifecycle Command** to every **Module** concerned, including one that is **Suspended** or has a **Lifecycle Obligation** outstanding, and tracks each one's confirmation.
-_Avoid_: Event dispatcher, cleanup job, registry callback
-
 ### Replatforming
 
 **Deployment** (การติดตั้ง):
-One running instance of the platform, serving exactly one district, with its own database, encryption keys, secrets, authentication and backups. Deployments share a codebase and nothing else; no data passes between them automatically.
+One running instance of the platform, serving exactly one district, with its own database, secrets, authentication and backups. Deployments share a codebase and nothing else; no data passes between them automatically.
 _Avoid_: Tenant, site, instance of a tenant
 
 **Geographic Scope** (ขอบเขตพื้นที่):
-The province and district a **Deployment** serves, stated once in its configuration, used by every **Module** alike, and never changed for the life of the Deployment's data. For Care Map it is Phrae (54), Song district (5406).
+The province and district a **Deployment** serves, stated once in its configuration, used everywhere alike, and never changed for the life of the Deployment's data. For Care Map it is Phrae (54), Song district (5406).
 _Avoid_: Hard-coded district, area filter, tenant
 
 **Provisional Architecture Sign-off**:
@@ -331,11 +261,11 @@ The confirmation that the architecture stands: **Legal and Privacy Approval** ha
 _Avoid_: Architecture Sign-off (unqualified), go-live approval
 
 **Production Readiness Sign-off**:
-The confirmation that the built system is ready for production use: its gates and controls verified in fact, recovery and migration rehearsed, and the operational and privacy documents ready. Real personal data also requires **Legal and Privacy Approval**, which this does not replace. Activating a **Module** or publishing the public dashboard still needs its own approval.
+The confirmation that the built system is ready for production use: its gates and controls verified in fact, recovery and migration rehearsed, and the operational and privacy documents ready. Real personal data also requires **Legal and Privacy Approval**, which this does not replace. A feature an ADR names still needs its own approval.
 _Avoid_: Go-live, launch approval, final sign-off
 
 **Real-Data Gate**:
-The approvals that must all be in place before a **Deployment** processes real personal data: **Legal and Privacy Approval** and the **Production Readiness Sign-off** (ADR-0034). A production Deployment declares that it has passed the gate by naming the record of each approval in its configuration, which the **Operator** sets. Only then may it turn the Synthetic Data label off (ADR-0039).
+The approvals that must all be in place before a **Deployment** processes real personal data: **Legal and Privacy Approval** and the **Production Readiness Sign-off** (ADR-0034).
 _Avoid_: Go-live switch, real-data mode, production flag
 
 **Operator** (ผู้ปฏิบัติการ):

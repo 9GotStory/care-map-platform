@@ -1,11 +1,36 @@
 ## Summary
 
 - What changed and why?
+- Issue: `9GotStory/care-map#<n>`
 
-## Checklist
+## Review
 
-- [ ] `pnpm verify` passes locally (offline Verification Gate)
-- [ ] If `migrations/` changed, migration follows expand-and-contract safety rules
-- [ ] No real secrets, tokens, or `.dev.vars` files committed
-- [ ] Updated docs / `GLOSSARY.md` / ADRs if architecture or domain terms changed
-- [ ] _(UI changes only)_ Honored project `DESIGN.md` (when present), obtained PO Design Approval for new UI surfaces or major redesigns, and verified responsive UI behavior
+_(For every PR that changes more than Markdown.)_
+
+### Standards
+
+No findings. _(Or `- [fixed] ...` / `- [follow-up] ...` lines)_
+
+### Spec
+
+No findings. _(Or `- [fixed] ...` / `- [follow-up] ...` lines)_
+
+## Evidence
+
+- `pnpm verify` passed offline.
+- `gitleaks git --redact=100` passed.
+- Diff and screenshots read: no real personal data, identifiers or endpoints, and no tool artifacts (ADR-0018).
+
+### UI
+
+_(When `src/client/`, `public/` or `index.html` changes; remove otherwise.)_
+
+- Product Owner's design approval:
+- `impeccable` critique:
+- `playwright-cli` at desktop and phone widths, screenshots uncommitted:
+  - `<desktop.png>`
+  - `<phone.png>`
+
+## Merge Danger
+
+- Low / Medium / High, and why. If `migrations/` changed, say how it stays expand-and-contract.
