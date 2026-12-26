@@ -198,6 +198,7 @@ describe('Adding an account', () => {
     await user.click(await screen.findByRole('link', { name: 'เพิ่มบัญชี' }));
     await user.type(await screen.findByLabelText('อีเมลที่ใช้เข้าสู่ระบบ'), 'office@example.com');
     await user.type(screen.getByLabelText('ชื่อ'), 'สมมติ เจ้าหน้าที่');
+    await user.click(screen.getByRole('radio', { name: 'เจ้าหน้าที่ สสอ.' }));
     await user.click(screen.getByRole('checkbox', { name: 'ผู้ดูแลระบบ' }));
     await user.click(screen.getByRole('button', { name: 'เพิ่มบัญชี' }));
 
@@ -291,10 +292,45 @@ describe('Adding an account', () => {
     await user.click(await screen.findByRole('radio', { name: 'เจ้าหน้าที่หน่วยบริการ' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('โหลดหน่วยบริการไม่สำเร็จ');
 
+    // Trying again does not send the form, which would say what is missing.
     answers['GET /api/service-units'] = units;
     await user.click(screen.getByRole('button', { name: 'ลองอีกครั้ง' }));
 
     expect(await screen.findByRole('combobox', { name: 'หน่วยบริการ' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('chooses no role for the one who adds the account, and asks for it', async () => {
+    const fetch = stubApi({ 'GET /api/session': signedInAs(administrator) });
+    const user = userEvent.setup();
+    renderApp('/accounts/new');
+
+    await user.type(await screen.findByLabelText('อีเมลที่ใช้เข้าสู่ระบบ'), 'office@example.com');
+    await user.type(screen.getByLabelText('ชื่อ'), 'สมมติ ไม่เลือก');
+    for (const role of screen.getAllByRole('radio')) {
+      expect(role).not.toBeChecked();
+    }
+    await user.click(screen.getByRole('button', { name: 'เพิ่มบัญชี' }));
+
+    expect(screen.getByRole('group', { name: 'บทบาท' })).toHaveAccessibleDescription('เลือกบทบาท');
+    expect(screen.getAllByRole('radio')[0]).toHaveFocus();
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes away what it said was wrong once that is changed', async () => {
+    stubApi({ 'GET /api/session': signedInAs(administrator) });
+    const user = userEvent.setup();
+    renderApp('/accounts/new');
+
+    await user.click(await screen.findByRole('radio', { name: 'ไม่มี' }));
+    await user.click(screen.getByRole('button', { name: 'เพิ่มบัญชี' }));
+    expect(screen.getAllByRole('alert')).toHaveLength(3);
+
+    await user.type(screen.getByLabelText('ชื่อ'), 'ส');
+    expect(screen.queryByText('กรอกชื่อ')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'เจ้าหน้าที่ สสอ.' }));
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(screen.getByRole('alert')).toHaveTextContent('กรอกอีเมลให้ครบ');
   });
 
   it('says so when there is no unit to choose yet', async () => {
@@ -339,6 +375,7 @@ describe('Adding an account', () => {
 
     await user.type(await screen.findByLabelText('อีเมลที่ใช้เข้าสู่ระบบ'), 'office@example.com');
     await user.type(screen.getByLabelText('ชื่อ'), 'สมมติ ซ้ำ');
+    await user.click(screen.getByRole('radio', { name: 'เจ้าหน้าที่ สสอ.' }));
     await user.click(screen.getByRole('button', { name: 'เพิ่มบัญชี' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('อีเมลนี้มีบัญชีอยู่แล้ว');

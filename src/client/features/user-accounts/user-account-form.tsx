@@ -23,16 +23,18 @@ interface Values extends UserAccountDetails {
 /** By the name of the control to put right. */
 type FieldErrors = Partial<Record<keyof Values, string>>;
 
-function findErrors(values: Values): FieldErrors {
+function findErrors(values: Values, hasChosenRole: boolean): FieldErrors {
   return {
     ...(!newUserAccountSchema.shape.email.safeParse(values.email).success && {
       email: 'กรอกอีเมลให้ครบ เช่น name@example.com',
     }),
     ...(values.name.trim() === '' && { name: 'กรอกชื่อ' }),
-    ...(!unitMatchesRole(values) && { serviceUnitCode: 'ต้องระบุหน่วยบริการหนึ่งแห่ง' }),
-    ...(!hasRoleOrMark(values) && {
-      isSystemAdministrator: 'บัญชีที่ไม่มีบทบาทต้องเป็นผู้ดูแลระบบ',
-    }),
+    ...(!hasChosenRole && { role: 'เลือกบทบาท' }),
+    ...(hasChosenRole && !unitMatchesRole(values) && { serviceUnitCode: 'ต้องระบุหน่วยบริการหนึ่งแห่ง' }),
+    ...(hasChosenRole &&
+      !hasRoleOrMark(values) && {
+        isSystemAdministrator: 'บัญชีที่ไม่มีบทบาทต้องเป็นผู้ดูแลระบบ',
+      }),
   };
 }
 
@@ -55,7 +57,8 @@ export function UserAccountForm({
 }: UserAccountFormProps) {
   const id = useId();
   const formRef = useRef<HTMLFormElement>(null);
-  const [role, setRole] = useState(account ? account.role : 'district_health_office_staff');
+  // Undefined until one is chosen: a role chosen beforehand could let someone reach too many people.
+  const [role, setRole] = useState(account?.role);
   const [errors, setErrors] = useState<FieldErrors>({});
 
   const errorId = (field: keyof FieldErrors) =>
@@ -67,11 +70,11 @@ export function UserAccountForm({
     const values: Values = {
       email: account?.email ?? String(form.get('email')),
       name: String(form.get('name')),
-      role,
+      role: role ?? null,
       isSystemAdministrator: form.has('isSystemAdministrator'),
       serviceUnitCode: String(form.get('serviceUnitCode') ?? '') || null,
     };
-    const found = findErrors(values);
+    const found = findErrors(values, role !== undefined);
     setErrors(found);
 
     const [firstWrong] = Object.keys(found);
@@ -82,9 +85,18 @@ export function UserAccountForm({
     onSubmit(values);
   }
 
+  /** What was wrong with a control is not known once it changes. The role decides two others. */
+  function forgetErrors(event: FormEvent<HTMLFormElement>) {
+    const { name } = event.target as HTMLInputElement | HTMLSelectElement;
+    const changed = name === 'role' ? ['role', 'serviceUnitCode', 'isSystemAdministrator'] : [name];
+    setErrors((shown) =>
+      Object.fromEntries(Object.entries(shown).filter(([field]) => !changed.includes(field))),
+    );
+  }
+
   return (
     // The page names what is wrong itself: the browser would do so in its own language.
-    <form ref={formRef} noValidate className="space-y-5" onSubmit={submit}>
+    <form ref={formRef} noValidate className="space-y-5" onChange={forgetErrors} onSubmit={submit}>
       {!account && (
         <div className="space-y-1.5">
           <label htmlFor={`${id}-email`} className="block text-sm font-medium">
@@ -118,7 +130,7 @@ export function UserAccountForm({
         <FieldError id={errorId('name')} message={errors.name} />
       </div>
 
-      <fieldset>
+      <fieldset aria-describedby={errorId('role')}>
         <legend className="text-sm font-medium">บทบาท</legend>
         <div className="mt-1">
           <RoleOption
@@ -153,6 +165,7 @@ export function UserAccountForm({
             checked={role === null}
             onChange={() => setRole(null)}
           />
+          <FieldError id={errorId('role')} message={errors.role} />
         </div>
       </fieldset>
 
