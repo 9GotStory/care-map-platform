@@ -4,6 +4,8 @@ status: accepted
 
 # Suspect snapshots in git history are investigated by a person before any template adoption
 
+**Amended by ADR-0051 (2026-12-26):** real data may be looked at to design and test Care Map on the Operator's machine. None is in this repository, and tests use Synthetic Data only.
+
 **Architecture decision: accepted.** The approach below is approved.
 **Privacy investigation result: REAL PERSONAL DATA.** Classified by the Product Owner on 2026-12-09 (see Result). The privacy review is open (OI-02) and covers this repository only; under ADR-0036 the new platform starts in a new repository and development does not wait for it.
 **Not approved:** history rewrite, force push, or any change to production.

@@ -4,6 +4,8 @@ status: accepted
 
 # Legacy data arrives as an exported file through a migration tool; nothing connects to the legacy system
 
+**Amended by ADR-0051 (2026-12-26):** an AI agent may read a record of a real person from the two sources, once the office has approved it in writing (OI-86).
+
 **Amended by ADR-0044 (2026-12-25):** the legacy file supplies only what Care Map records, not the people. The text below records the original decision.
 
 Care Map is rebuilt in full as a greenfield replatforming (ADR-0019). The legacy Google Sheet is only a source of data for migration. An operator exports the data from Google Sheets to a file, and a migration tool brings that file into D1. The tool covers validation, mapping, import, `Duplicate Detection` and `Data Quality Review`. It is tested with `Synthetic Data` before any real data is used.

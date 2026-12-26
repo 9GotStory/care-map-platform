@@ -4,6 +4,8 @@ status: accepted
 
 # A read-only Population Copy from the public-health source stands under the registry, and Care Map records only what the source lacks
 
+**Amended by ADR-0051 (2026-12-26):** the Operator may connect Care Map to the sources on their own machine before the Real-Data Gate, and an AI agent may read a record once OI-86 is closed.
+
 **Amends ADR-0001, 0002, 0003, 0004, 0005, 0006, 0007, 0008, 0009, 0011, 0012, 0014, 0022, 0023, 0024, 0026, 0029, 0030, 0032, 0033 and 0035.**
 
 **Amended by ADR-0046 (2026-12-25):** Care Map's product is the Incident Map. The Population Copy, the Source Update, who reaches whom and the location on the Dwelling stand; memberships, Staff Confirmation, the work lists and the other steps below are not built. The text below records the original decision.
