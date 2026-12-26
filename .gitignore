@@ -31,3 +31,6 @@ test-results/
 # Agent and design tool artifacts (ADR-0018)
 .playwright-cli/
 .playwright-mcp/
+
+# Codex CLI settings of one machine (project rules live in AGENTS.md)
+.codex/
