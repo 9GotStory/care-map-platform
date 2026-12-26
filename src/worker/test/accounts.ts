@@ -6,6 +6,7 @@ interface AccountFixture {
   email: string;
   name?: string;
   role?: User['role'];
+  serviceUnitCode?: string | null;
   isSystemAdministrator?: boolean;
   status?: UserAccountStatus;
 }
@@ -15,14 +16,15 @@ export async function enterAccount({
   email,
   name = 'สมมติ ทดสอบ',
   role = 'district_health_office_staff',
+  serviceUnitCode = null,
   isSystemAdministrator = false,
   status = 'open',
 }: AccountFixture): Promise<number> {
   const { meta } = await env.DB.prepare(
-    `INSERT INTO user_account (email, name, role, is_system_administrator, status)
-     VALUES (?, ?, ?, ?, ?)`,
+    `INSERT INTO user_account (email, name, role, service_unit_code, is_system_administrator, status)
+     VALUES (?, ?, ?, ?, ?, ?)`,
   )
-    .bind(email, name, role, isSystemAdministrator ? 1 : 0, status)
+    .bind(email, name, role, serviceUnitCode, isSystemAdministrator ? 1 : 0, status)
     .run();
   return meta.last_row_id;
 }

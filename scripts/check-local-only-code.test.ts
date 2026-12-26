@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const checkScript = path.join(repoRoot, 'scripts', 'check-no-test-identity.mjs');
+const checkScript = path.join(repoRoot, 'scripts', 'check-local-only-code.mjs');
 const WORKER = 'workers/default/bundle/index.js';
 const PAGE = 'workers/default/assets/assets/index-abc123.js';
 
@@ -15,7 +15,7 @@ const tempDirs: string[] = [];
 
 /** A project whose last build put these files in the output. */
 function createProject(files: Record<string, string>): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cf-test-identity-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cf-local-only-code-'));
   tempDirs.push(dir);
   for (const [name, content] of Object.entries(files)) {
     const file = path.join(dir, '.cloudflare/output/v1', name);
@@ -35,8 +35,8 @@ afterEach(() => {
   }
 });
 
-describe('check-no-test-identity.mjs', () => {
-  it('passes for a build without the Test Identity', () => {
+describe('check-local-only-code.mjs', () => {
+  it('passes for a build with neither the Test Identity nor the synthetic source', () => {
     const result = runCheck(createProject({ [WORKER]: 'export default app', [PAGE]: 'render()' }));
 
     expect(result.stderr).toBe('');
@@ -44,14 +44,15 @@ describe('check-no-test-identity.mjs', () => {
   });
 
   it.each([
-    ['the Worker', WORKER],
-    ['the page', PAGE],
-  ])('fails and names the file when %s contains it', (_part, file) => {
+    ['the Worker holds the Test Identity', WORKER, 'route("/test-identity/sign-in")'],
+    ['the page holds the Test Identity', PAGE, 'route("/test-identity/sign-in")'],
+    ['the Worker can start a Source Update', WORKER, 'route("/synthetic-source/update")'],
+  ])('fails and names the file when %s', (_what, file, code) => {
     const result = runCheck(
       createProject({
         [WORKER]: 'export default app',
         [PAGE]: 'render()',
-        [file]: 'route("/test-identity/sign-in")',
+        [file]: code,
       }),
     );
 
@@ -67,13 +68,14 @@ describe('check-no-test-identity.mjs', () => {
   });
 
   // What the check looks for must be in the code it guards, or it would pass whatever is built.
-  it.each(['src/worker/test-identity.ts', 'src/client/features/test-identity/queries.ts'])(
-    'recognises %s',
-    (source) => {
-      const content = fs.readFileSync(path.join(repoRoot, source), 'utf8');
-      const code = content.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$|^import .*$/gm, '');
+  it.each([
+    'src/worker/test-identity.ts',
+    'src/client/features/test-identity/queries.ts',
+    'src/worker/synthetic-thaiphc.ts',
+  ])('recognises %s', (source) => {
+    const content = fs.readFileSync(path.join(repoRoot, source), 'utf8');
+    const code = content.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$|^import .*$/gm, '');
 
-      expect(runCheck(createProject({ [WORKER]: code })).status).toBe(1);
-    },
-  );
+    expect(runCheck(createProject({ [WORKER]: code })).status).toBe(1);
+  });
 });

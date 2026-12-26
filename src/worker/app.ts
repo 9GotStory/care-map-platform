@@ -1,14 +1,18 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { secureHeaders } from 'hono/secure-headers';
+import { databaseUnavailable, requireGeographicScope } from './geographic-scope';
 import { checkDatabaseHealth } from './repositories/health-repository';
+import { listServiceUnits } from './repositories/thaiphc-copy-repository';
 import { requireOpenAccount, type AppEnv, type SignInMethod } from './sign-in';
 import { userAccountRoutes } from './user-accounts';
 
-export function createApp(signInMethod?: SignInMethod) {
+/** The second is only for a developer's machine and for tests, as the Test Identity is. */
+export function createApp(signInMethod?: SignInMethod, sourceUpdate?: Hono<AppEnv>) {
   const app = new Hono<AppEnv>();
 
   app.use('/api/*', secureHeaders());
+  app.use('/api/*', requireGeographicScope());
 
   app.onError((err, c) => {
     if (err instanceof HTTPException) {
@@ -55,6 +59,9 @@ export function createApp(signInMethod?: SignInMethod) {
   if (signInMethod) {
     app.route('/api', signInMethod.routes);
   }
+  if (sourceUpdate) {
+    app.route('/api', sourceUpdate);
+  }
 
   const openRoutes = new Hono<AppEnv>()
     .delete('/session', (c) => {
@@ -64,15 +71,7 @@ export function createApp(signInMethod?: SignInMethod) {
     .get('/health', async (c) => {
       const databaseOk = await checkDatabaseHealth(c.env.DB);
       if (!databaseOk) {
-        return c.json(
-          {
-            error: {
-              code: 'DATABASE_UNAVAILABLE',
-              message: 'ติดต่อฐานข้อมูลไม่ได้',
-            },
-          },
-          503,
-        );
+        return databaseUnavailable(c);
       }
 
       return c.json({
@@ -84,9 +83,10 @@ export function createApp(signInMethod?: SignInMethod) {
 
   const accountRoutes = new Hono<AppEnv>()
     .get('/session', (c) => {
-      const { name, role, isSystemAdministrator } = c.get('userAccount');
-      return c.json({ name, role, isSystemAdministrator });
+      const { name, role, isSystemAdministrator, serviceUnit } = c.get('userAccount');
+      return c.json({ name, role, isSystemAdministrator, serviceUnit });
     })
+    .get('/service-units', async (c) => c.json(await listServiceUnits(c.env.DB)))
     .route('/user-accounts', userAccountRoutes);
 
   // Order matters: whatever is added after the guard needs an open User Account.

@@ -34,6 +34,19 @@ export function followRefusal(queryClient: QueryClient, error: unknown): void {
   }
 }
 
+/** Throws what the server refused, once the page follows it. */
+export async function assertAllowed(
+  queryClient: QueryClient,
+  response: Parameters<typeof assertOk>[0],
+): Promise<void> {
+  try {
+    await assertOk(response);
+  } catch (error) {
+    followRefusal(queryClient, error);
+    throw error;
+  }
+}
+
 export function useSignOut() {
   const queryClient = useQueryClient();
 

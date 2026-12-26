@@ -1,28 +1,40 @@
+import type { ServiceUnit } from '@shared/schemas/service-unit';
 import {
   hasRoleOrMark,
+  unitMatchesRole,
   newUserAccountSchema,
   type UserAccount,
   type UserAccountDetails,
 } from '@shared/schemas/user-account';
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useId, useRef, useState, type FormEvent, type InputHTMLAttributes } from 'react';
 import { Link } from 'react-router';
+import { LoadError } from '@/components/load-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { NativeSelect } from '@/components/ui/native-select';
+import { serviceUnitsQueryOptions } from '@/features/service-units/queries';
 import { ROLE_LABELS, SYSTEM_ADMINISTRATOR_LABEL } from '@/features/session/role-labels';
 
 interface Values extends UserAccountDetails {
   email: string;
 }
 
-type FieldErrors = Partial<Record<'email' | 'name' | 'roles', string>>;
+/** By the name of the control to put right. */
+type FieldErrors = Partial<Record<keyof Values, string>>;
 
-function findErrors(values: Values): FieldErrors {
+function findErrors(values: Values, hasChosenRole: boolean): FieldErrors {
   return {
     ...(!newUserAccountSchema.shape.email.safeParse(values.email).success && {
       email: 'กรอกอีเมลให้ครบ เช่น name@example.com',
     }),
     ...(values.name.trim() === '' && { name: 'กรอกชื่อ' }),
-    ...(!hasRoleOrMark(values) && { roles: 'เลือกบทบาทอย่างน้อยหนึ่งอย่าง' }),
+    ...(!hasChosenRole && { role: 'เลือกบทบาท' }),
+    ...(hasChosenRole && !unitMatchesRole(values) && { serviceUnitCode: 'ต้องระบุหน่วยบริการหนึ่งแห่ง' }),
+    ...(hasChosenRole &&
+      !hasRoleOrMark(values) && {
+        isSystemAdministrator: 'บัญชีที่ไม่มีบทบาทต้องเป็นผู้ดูแลระบบ',
+      }),
   };
 }
 
@@ -45,6 +57,8 @@ export function UserAccountForm({
 }: UserAccountFormProps) {
   const id = useId();
   const formRef = useRef<HTMLFormElement>(null);
+  // Undefined until one is chosen: a role chosen beforehand could let someone reach too many people.
+  const [role, setRole] = useState(account?.role);
   const [errors, setErrors] = useState<FieldErrors>({});
 
   const errorId = (field: keyof FieldErrors) =>
@@ -56,24 +70,33 @@ export function UserAccountForm({
     const values: Values = {
       email: account?.email ?? String(form.get('email')),
       name: String(form.get('name')),
-      role: form.has('isOfficeStaff') ? 'district_health_office_staff' : null,
+      role: role ?? null,
       isSystemAdministrator: form.has('isSystemAdministrator'),
+      serviceUnitCode: String(form.get('serviceUnitCode') ?? '') || null,
     };
-    const found = findErrors(values);
+    const found = findErrors(values, role !== undefined);
     setErrors(found);
 
     const [firstWrong] = Object.keys(found);
     if (firstWrong) {
-      const name = firstWrong === 'roles' ? 'isOfficeStaff' : firstWrong;
-      formRef.current?.querySelector<HTMLInputElement>(`[name="${name}"]`)?.focus();
+      formRef.current?.querySelector<HTMLElement>(`[name="${firstWrong}"]`)?.focus();
       return;
     }
     onSubmit(values);
   }
 
+  /** What was wrong with a control is not known once it changes. The role decides two others. */
+  function forgetErrors(event: FormEvent<HTMLFormElement>) {
+    const { name } = event.target as HTMLInputElement | HTMLSelectElement;
+    const changed = name === 'role' ? ['role', 'serviceUnitCode', 'isSystemAdministrator'] : [name];
+    setErrors((shown) =>
+      Object.fromEntries(Object.entries(shown).filter(([field]) => !changed.includes(field))),
+    );
+  }
+
   return (
     // The page names what is wrong itself: the browser would do so in its own language.
-    <form ref={formRef} noValidate className="space-y-5" onSubmit={submit}>
+    <form ref={formRef} noValidate className="space-y-5" onChange={forgetErrors} onSubmit={submit}>
       {!account && (
         <div className="space-y-1.5">
           <label htmlFor={`${id}-email`} className="block text-sm font-medium">
@@ -107,23 +130,61 @@ export function UserAccountForm({
         <FieldError id={errorId('name')} message={errors.name} />
       </div>
 
-      <fieldset aria-describedby={errorId('roles')}>
+      <fieldset aria-describedby={errorId('role')}>
         <legend className="text-sm font-medium">บทบาท</legend>
         <div className="mt-1">
-          <RoleCheckbox
-            name="isOfficeStaff"
+          <RoleOption
+            type="radio"
+            name="role"
             label={ROLE_LABELS.district_health_office_staff}
-            isChecked={account ? account.role === 'district_health_office_staff' : true}
+            checked={role === 'district_health_office_staff'}
+            onChange={() => setRole('district_health_office_staff')}
           />
-          <RoleCheckbox
-            name="isSystemAdministrator"
-            label={SYSTEM_ADMINISTRATOR_LABEL}
-            description="เพิ่ม แก้ไข และปิดบัญชีได้"
-            isChecked={account?.isSystemAdministrator ?? false}
+          <RoleOption
+            type="radio"
+            name="role"
+            label={ROLE_LABELS.service_unit_staff}
+            checked={role === 'service_unit_staff'}
+            onChange={() => setRole('service_unit_staff')}
+          />
+          {role === 'service_unit_staff' && (
+            <div className="space-y-1.5 pb-2 pl-6.5">
+              <ServiceUnitField
+                id={`${id}-serviceUnitCode`}
+                current={account?.serviceUnit ?? null}
+                errorId={errorId('serviceUnitCode')}
+              />
+              <FieldError id={errorId('serviceUnitCode')} message={errors.serviceUnitCode} />
+            </div>
+          )}
+          <RoleOption
+            type="radio"
+            name="role"
+            label="ไม่มี"
+            description="เป็นผู้ดูแลระบบอย่างเดียว"
+            checked={role === null}
+            onChange={() => setRole(null)}
+          />
+          <FieldError id={errorId('role')} message={errors.role} />
+        </div>
+      </fieldset>
+
+      <div className="border-t pt-3">
+        <RoleOption
+          type="checkbox"
+          name="isSystemAdministrator"
+          label={SYSTEM_ADMINISTRATOR_LABEL}
+          description="เพิ่ม แก้ไข และปิดบัญชีได้"
+          defaultChecked={account?.isSystemAdministrator ?? false}
+          errorId={errorId('isSystemAdministrator')}
+        />
+        <div className="pl-6.5">
+          <FieldError
+            id={errorId('isSystemAdministrator')}
+            message={errors.isSystemAdministrator}
           />
         </div>
-        <FieldError id={errorId('roles')} message={errors.roles} />
-      </fieldset>
+      </div>
 
       {error && (
         <p role="alert" className="text-sm text-destructive">
@@ -153,28 +214,90 @@ function FieldError({ id, message }: { id: string | undefined; message: string |
   );
 }
 
-function RoleCheckbox({
-  name,
-  label,
-  description,
-  isChecked,
+/** The unit of Service Unit Staff, chosen from those a Source Update has brought. */
+function ServiceUnitField({
+  id,
+  current,
+  errorId,
 }: {
-  name: string;
+  id: string;
+  /** The unit the account names. It can be chosen even when the list, read earlier, does not hold it. */
+  current: ServiceUnit | null;
+  errorId: string | undefined;
+}) {
+  const { data: units, error, isFetching, refetch } = useQuery(serviceUnitsQueryOptions);
+
+  if (!units) {
+    return error ? (
+      <LoadError
+        message={`โหลดหน่วยบริการไม่สำเร็จ: ${error.message}`}
+        isRetrying={isFetching}
+        onRetry={() => {
+          void refetch();
+        }}
+      />
+    ) : (
+      <p role="status" className="text-sm text-muted-foreground">
+        กำลังโหลดหน่วยบริการ...
+      </p>
+    );
+  }
+  if (units.length === 0) {
+    return (
+      <p role="status" className="text-sm text-muted-foreground">
+        ยังไม่มีหน่วยบริการให้เลือก ต้องอัปเดตข้อมูลจากต้นทางก่อน
+      </p>
+    );
+  }
+  const choices =
+    current && !units.some(({ code }) => code === current.code) ? [...units, current] : units;
+  return (
+    <>
+      <label htmlFor={id} className="block text-sm font-medium">
+        หน่วยบริการ
+      </label>
+      <NativeSelect
+        id={id}
+        name="serviceUnitCode"
+        autoComplete="off"
+        defaultValue={current?.code ?? ''}
+        aria-invalid={Boolean(errorId)}
+        aria-describedby={errorId}
+      >
+        {/* Not disabled: when the option chosen goes away, the browser falls back to the first that
+            is not, which would be another unit. */}
+        <option value="">เลือกหน่วยบริการ</option>
+        {choices.map(({ code, name }) => (
+          <option key={code} value={code}>
+            {name}
+          </option>
+        ))}
+      </NativeSelect>
+    </>
+  );
+}
+
+interface RoleOptionProps extends Pick<
+  InputHTMLAttributes<HTMLInputElement>,
+  'type' | 'name' | 'checked' | 'defaultChecked' | 'onChange'
+> {
   label: string;
   description?: string;
-  isChecked: boolean;
-}) {
+  errorId?: string;
+}
+
+function RoleOption({ label, description, errorId, ...input }: RoleOptionProps) {
   const id = useId();
+  const describedBy = [description && `${id}-description`, errorId].filter(Boolean).join(' ');
 
   return (
     // The whole row is the control, and only its first line is the name of it.
     <label className="flex cursor-pointer items-start gap-2.5 py-2 text-sm">
       <input
-        name={name}
-        type="checkbox"
-        defaultChecked={isChecked}
+        {...input}
         aria-labelledby={`${id}-label`}
-        aria-describedby={description && `${id}-description`}
+        aria-describedby={describedBy || undefined}
+        aria-invalid={errorId ? true : undefined}
         className="mt-0.5 size-4 shrink-0 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       />
       <span className="min-w-0 flex-1">

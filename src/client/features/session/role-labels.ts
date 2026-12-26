@@ -2,6 +2,7 @@ import type { User, UserAccountStatus } from '@shared/schemas/session';
 
 export const ROLE_LABELS = {
   district_health_office_staff: 'เจ้าหน้าที่ สสอ.',
+  service_unit_staff: 'เจ้าหน้าที่หน่วยบริการ',
 } satisfies Record<NonNullable<User['role']>, string>;
 
 export const SYSTEM_ADMINISTRATOR_LABEL = 'ผู้ดูแลระบบ';

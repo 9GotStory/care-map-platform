@@ -13,7 +13,7 @@ export function LoadError({ message, isRetrying, onRetry }: LoadErrorProps) {
       <p role="alert" className="text-destructive">
         {message}
       </p>
-      <Button variant="outline" disabled={isRetrying} onClick={onRetry}>
+      <Button type="button" variant="outline" disabled={isRetrying} onClick={onRetry}>
         ลองอีกครั้ง
       </Button>
     </div>

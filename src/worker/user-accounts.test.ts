@@ -1,7 +1,9 @@
 import { apiErrorSchema } from '@shared/schemas/api-error';
+import { serviceUnitsSchema } from '@shared/schemas/service-unit';
+import { userSchema } from '@shared/schemas/session';
 import { userAccountsSchema } from '@shared/schemas/user-account';
 import { env } from 'cloudflare:workers';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import localWorker from './index.local';
 import {
   auditLog,
@@ -10,6 +12,7 @@ import {
   makeAuditLogWritable,
 } from './test/accounts';
 import { chooseTestIdentity, cookieAfter } from './test/sign-in';
+import { thaiPhcOf, updateFrom } from './test/thaiphc';
 
 /** Calls the API as whoever holds this cookie. */
 async function call(cookie: string, method: string, path: string, body?: unknown) {
@@ -71,14 +74,163 @@ describe('Adding a User Account', () => {
     expect(added.status).toBe(204);
 
     const session = await call(await signInAs(`new-${slug}@example.com`), 'GET', '/api/session');
-    expect(await session.json()).toEqual(details);
+    expect(await session.json()).toEqual({ ...details, serviceUnit: null });
 
     expect(await accountNow(cookie, `new-${slug}@example.com`)).toEqual({
       id: expect.any(Number),
       email: `new-${slug}@example.com`,
       status: 'open',
+      serviceUnit: null,
       ...details,
     });
+  });
+});
+
+describe('The accounts of Service Unit Staff', () => {
+  const units = [
+    { code: 'U1', name: 'รพ.สต.สมมติหนึ่ง' },
+    { code: 'U2', name: 'รพ.สต.สมมติสอง' },
+  ];
+  const [one, two] = units;
+  const district = {
+    subdistricts: [{ code: '990101', name: 'สมมติ' }],
+    villages: [{ code: '990101001', number: 1, name: 'บ้านเหนือ', subdistrict: '990101' }],
+    units,
+  };
+  const staff = {
+    name: 'สมมติ รพ.สต.',
+    role: 'service_unit_staff',
+    isSystemAdministrator: false,
+    serviceUnitCode: 'U1',
+  };
+
+  beforeEach(async () => {
+    await updateFrom(thaiPhcOf(district));
+  });
+
+  it.each([
+    ['staff', false],
+    ['staff-and-administrator', true],
+  ])('enters %s of a unit, who gets in and sees which unit is theirs', async (slug, mark) => {
+    const { id, cookie } = await signedInAdministrator(`admin-adds-unit-${slug}@example.com`);
+    const email = `unit-${slug}@example.com`;
+
+    const added = await call(cookie, 'POST', '/api/user-accounts', {
+      ...staff,
+      email,
+      isSystemAdministrator: mark,
+    });
+    expect(added.status).toBe(204);
+
+    const theirs = await signInAs(email);
+    const session = await (await call(theirs, 'GET', '/api/session')).json();
+    expect(session).toEqual({
+      name: 'สมมติ รพ.สต.',
+      role: 'service_unit_staff',
+      isSystemAdministrator: mark,
+      serviceUnit: one,
+    });
+    expect(userSchema.safeParse(session).success).toBe(true);
+    expect((await call(theirs, 'GET', '/api/user-accounts')).status).toBe(mark ? 200 : 403);
+
+    const account = await accountNow(cookie, email);
+    expect(account).toMatchObject({ role: 'service_unit_staff', serviceUnit: one });
+    expect(
+      (await auditLog()).filter((entry) => entry.target_user_account_id === account?.id),
+    ).toMatchObject([{ user_account_id: id, action: 'add_account', outcome: 'allowed' }]);
+  });
+
+  it.each([
+    ['staff of no unit', { serviceUnitCode: null }, 400, 'BAD_REQUEST'],
+    ['staff who name no unit at all', { serviceUnitCode: undefined }, 400, 'BAD_REQUEST'],
+    ['a unit that is not held', { serviceUnitCode: 'U9' }, 409, 'UNKNOWN_SERVICE_UNIT'],
+    [
+      'a unit on the staff of the office',
+      { role: 'district_health_office_staff' },
+      400,
+      'BAD_REQUEST',
+    ],
+    [
+      'a unit on a System Administrator only',
+      { role: null, isSystemAdministrator: true },
+      400,
+      'BAD_REQUEST',
+    ],
+  ])('refuses %s, on a new account and on one that is there', async (what, wrong, status, code) => {
+    const slug = what.replaceAll(' ', '-');
+    const { cookie } = await signedInAdministrator(`admin-${slug}@example.com`);
+    const target = await addAccount(cookie, `there-${slug}@example.com`);
+    const before = [await accountNow(cookie, `there-${slug}@example.com`), await auditLog()];
+    const details = { ...staff, ...wrong };
+
+    const added = await call(cookie, 'POST', '/api/user-accounts', {
+      ...details,
+      email: `new-${slug}@example.com`,
+    });
+    const changed = await call(cookie, 'PUT', `/api/user-accounts/${target}`, details);
+
+    expect([added.status, changed.status]).toEqual([status, status]);
+    expect([await errorCode(added), await errorCode(changed)]).toEqual([code, code]);
+    expect(await accountNow(cookie, `new-${slug}@example.com`)).toBeUndefined();
+    expect([await accountNow(cookie, `there-${slug}@example.com`), await auditLog()]).toEqual(
+      before,
+    );
+  });
+
+  it('changes the role and the unit, each of which is recorded, and nothing when they are the same', async () => {
+    const { cookie } = await signedInAdministrator('admin-moves-unit@example.com');
+    const target = await addAccount(cookie, 'moves-unit@example.com');
+    const theirs = await signInAs('moves-unit@example.com');
+    const change = async (details: object) => {
+      const response = await call(cookie, 'PUT', `/api/user-accounts/${target}`, details);
+      expect(response.status).toBe(204);
+      return (await call(theirs, 'GET', '/api/session')).json();
+    };
+    const office = { ...staff, role: 'district_health_office_staff', serviceUnitCode: null };
+
+    expect(await change(staff)).toMatchObject({ role: 'service_unit_staff', serviceUnit: one });
+    expect(await change({ ...staff, serviceUnitCode: 'U2' })).toMatchObject({ serviceUnit: two });
+    await change({ ...staff, serviceUnitCode: 'U2' });
+    expect(await change(office)).toMatchObject({ role: office.role, serviceUnit: null });
+
+    expect(
+      (await auditLog())
+        .filter((entry) => entry.target_user_account_id === target)
+        .map(({ action }) => action),
+    ).toEqual(['add_account', 'change_account', 'change_account', 'change_account']);
+  });
+
+  it('keeps the unit an account names when ThaiPHC stops listing it, and no other', async () => {
+    const { cookie } = await signedInAdministrator('admin-keeps-unit@example.com');
+    await enterAccount({
+      email: 'kept-unit@example.com',
+      role: 'service_unit_staff',
+      serviceUnitCode: 'U2',
+    });
+    await env.DB.prepare(
+      `UPDATE user_account SET role = NULL, is_system_administrator = 1, service_unit_code = NULL
+       WHERE service_unit_code = 'U1'`,
+    ).run();
+    const three = { code: 'U3', name: 'รพ.สต.สมมติสาม' };
+
+    expect((await updateFrom(thaiPhcOf({ ...district, units: [three] }))).status).toBe(200);
+
+    expect(await accountNow(cookie, 'kept-unit@example.com')).toMatchObject({ serviceUnit: two });
+    const held = await call(cookie, 'GET', '/api/service-units');
+    expect(serviceUnitsSchema.parse(await held.json())).toEqual([two, three]);
+  });
+
+  it('are chosen from the units, which only someone signed in is given', async () => {
+    const { cookie } = await signedInAdministrator('admin-lists-units@example.com');
+    const office = { code: 'U0', name: 'สสอ.สมมติ', type: 'สำนักงานสาธารณสุขอำเภอ' };
+    const hospital = { code: 'U4', name: 'รพ.สมมติ' };
+    await updateFrom(thaiPhcOf({ ...district, units: [...units, hospital, office] }));
+
+    const response = await call(cookie, 'GET', '/api/service-units');
+
+    expect(response.status).toBe(200);
+    expect(serviceUnitsSchema.parse(await response.json())).toEqual([...units, hospital]);
+    expect((await call('', 'GET', '/api/service-units')).status).toBe(401);
   });
 });
 
@@ -133,7 +285,7 @@ describe('Adding a User Account that cannot be', () => {
     ['no address', { email: '' }],
     ['no name', { name: '  ' }],
     ['neither a role nor the mark', { role: null, isSystemAdministrator: false }],
-    ['a role that is not known', { role: 'service_unit_staff' }],
+    ['a role that is not known', { role: 'supervisor' }],
   ])('refuses %s', async (what, wrong) => {
     const { cookie } = await signedInAdministrator(
       `admin-${what.replaceAll(' ', '-')}@example.com`,
@@ -163,7 +315,10 @@ describe('Changing a User Account', () => {
     const response = await call(cookie, 'PUT', `/api/user-accounts/${target}`, details);
     expect(response.status).toBe(204);
 
-    expect(await (await call(theirs, 'GET', '/api/session')).json()).toEqual(details);
+    expect(await (await call(theirs, 'GET', '/api/session')).json()).toEqual({
+      ...details,
+      serviceUnit: null,
+    });
     expect(
       (await auditLog()).filter((entry) => entry.target_user_account_id === target),
     ).toMatchObject([

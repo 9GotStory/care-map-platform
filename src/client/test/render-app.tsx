@@ -45,6 +45,13 @@ export const officeStaff = {
   name: 'สมมติ เจ้าหน้าที่',
   role: 'district_health_office_staff',
   isSystemAdministrator: false,
+  serviceUnit: null,
+};
+export const unitStaff = {
+  name: 'สมมติ รพ.สต.',
+  role: 'service_unit_staff',
+  isSystemAdministrator: false,
+  serviceUnit: { code: 'U1', name: 'รพ.สต.สมมติหนึ่ง' },
 };
 export const signedInAs =
   (user: object = officeStaff): Answer =>

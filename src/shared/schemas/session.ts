@@ -1,6 +1,7 @@
 import { z } from 'zod';
+import { serviceUnitSchema } from './service-unit';
 
-export const roleSchema = z.enum(['district_health_office_staff']);
+export const roleSchema = z.enum(['district_health_office_staff', 'service_unit_staff']);
 
 export const userAccountStatusSchema = z.enum(['open', 'closed']);
 
@@ -11,6 +12,8 @@ export const userSchema = z.object({
   name: z.string(),
   role: roleSchema.nullable(),
   isSystemAdministrator: z.boolean(),
+  /** Where Service Unit Staff work. Null for everyone else. */
+  serviceUnit: serviceUnitSchema.nullable(),
 });
 
 export type User = z.infer<typeof userSchema>;
