@@ -40,7 +40,7 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "^2.2.0",
+    "@cloudflare/vite-plugin": "^2.2.3",
     "@cloudflare/vitest-plugin": "^1.13.0",
     "@eslint/js": "^10.0.0",
     "@tailwindcss/vite": "^4.2.0",
