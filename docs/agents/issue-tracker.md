@@ -7,7 +7,7 @@ Care Map uses a **Split Repository Contract** (`ADR-0036`):
 
 All issues and specs are managed through the `gh` CLI against `9GotStory/care-map`. In commits and pull requests inside `9GotStory/care-map-platform`, refer to issues as `9GotStory/care-map#<n>`.
 
-> **Offline Verification Gate invariant:** Issue tracking lives strictly in `9GotStory/care-map` with **no** local markdown issue fallback (so ticket state never fragments outside GitHub, per `ADR-0018` and `ADR-0036`). Developing, testing, building, and passing `pnpm verify` (including `pnpm arch` and `pnpm test:workflow`) remain **100% offline** and require zero network or issue-tracker access.
+> **Offline Verification Gate invariant:** Issue tracking lives strictly in `9GotStory/care-map` with **no** local markdown issue fallback (so ticket state never fragments outside GitHub, per `ADR-0036`). Developing, testing, building, and passing `pnpm verify` remain **100% offline** and require zero network or issue-tracker access.
 
 ## Target Repository Safety Rules
 

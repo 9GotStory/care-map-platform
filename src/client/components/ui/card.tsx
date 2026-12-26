@@ -25,7 +25,8 @@ export function CardTitle({
   ...props
 }: React.HTMLAttributes<HTMLHeadingElement>): React.JSX.Element {
   return (
-    <h2 className={cn('text-lg font-semibold leading-none tracking-tight', className)} {...props} />
+    // Thai letters touch under tight tracking, and their marks need the line height.
+    <h2 className={cn('text-lg font-semibold leading-snug', className)} {...props} />
   );
 }
 

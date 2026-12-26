@@ -1,23 +1,37 @@
+import { apiErrorSchema } from '@shared/schemas/api-error';
+import { healthStatusSchema } from '@shared/schemas/health';
 import { env } from 'cloudflare:workers';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { HTTPException } from 'hono/http-exception';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { app } from './app';
-import { seedAccount } from './test/accounts';
 
-const signedIn = { headers: { 'X-Test-Identity': 'test|health-reader' } };
+function envWithFailingDatabase(error: Error): Cloudflare.Env {
+  const DB = {
+    prepare: () => {
+      throw error;
+    },
+  } as unknown as D1Database;
 
-beforeAll(async () => {
-  await seedAccount(env.DB, {
-    userId: '0b9f6a2e-0000-4000-8000-0000000000aa',
-    displayName: 'ผู้ทดสอบ ระบบ',
-    status: 'approved',
-    issuer: 'test',
-    subject: 'health-reader',
-  });
+  return { ...env, DB };
+}
+
+/** An environment that fails outside the database check, where no route expects it. */
+function envFailingUnexpectedly(error: Error): Cloudflare.Env {
+  return {
+    ...env,
+    get APP_ENV(): string {
+      throw error;
+    },
+  };
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 describe('Worker API + D1 integration', () => {
   it('returns ok and database connected on GET /api/health', async () => {
-    const response = await app.request('/api/health', signedIn, env);
+    const response = await app.request('/api/health', {}, env);
     expect(response.status).toBe(200);
 
     const body = await response.json();
@@ -26,13 +40,53 @@ describe('Worker API + D1 integration', () => {
       environment: 'local',
       database: 'connected',
     });
+    // The client rejects any response that fails this schema, so the Worker must satisfy it.
+    expect(healthStatusSchema.safeParse(body).success).toBe(true);
   });
 
   it('returns JSON 404 envelope for unknown /api/* routes', async () => {
-    const response = await app.request('/api/does-not-exist', signedIn, env);
+    const response = await app.request('/api/does-not-exist', {}, env);
     expect(response.status).toBe(404);
+    expect(apiErrorSchema.parse(await response.json()).error.code).toBe('NOT_FOUND');
+  });
 
-    const body = (await response.json()) as { error: { code: string; message: string } };
-    expect(body.error.code).toBe('NOT_FOUND');
+  it('returns 503 in Thai and logs the cause on GET /api/health when D1 throws', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const error = new Error('D1 unavailable');
+
+    const response = await app.request('/api/health', {}, envWithFailingDatabase(error));
+    expect(response.status).toBe(503);
+
+    expect(apiErrorSchema.parse(await response.json()).error).toEqual({
+      code: 'DATABASE_UNAVAILABLE',
+      message: 'ติดต่อฐานข้อมูลไม่ได้',
+    });
+    expect(consoleError).toHaveBeenCalledWith(expect.any(String), error);
+  });
+
+  it('answers a request the framework refuses in Thai, whatever its own message says', async () => {
+    const error = new HTTPException(400, { message: 'Malformed JSON in request body' });
+
+    const response = await app.request('/api/health', {}, envFailingUnexpectedly(error));
+    expect(response.status).toBe(400);
+
+    expect(apiErrorSchema.parse(await response.json()).error).toEqual({
+      code: 'BAD_REQUEST',
+      message: 'คำขอไม่สำเร็จ',
+    });
+  });
+
+  it('logs unexpected errors without leaking details in the 500 response', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const error = new Error('secret internal detail');
+
+    const response = await app.request('/api/health', {}, envFailingUnexpectedly(error));
+    expect(response.status).toBe(500);
+
+    expect(apiErrorSchema.parse(await response.json()).error).toEqual({
+      code: 'INTERNAL_SERVER_ERROR',
+      message: 'เกิดข้อผิดพลาดที่ไม่คาดคิด',
+    });
+    expect(consoleError).toHaveBeenCalledWith(expect.any(String), error);
   });
 });

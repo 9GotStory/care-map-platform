@@ -2,7 +2,7 @@
 
 <!-- impeccable:product-schema 1 -->
 
-Product record for Care Map. It states product truth only; visual decisions belong to `DESIGN.md` (ADR-0027). Terms in `code style` are defined in `GLOSSARY.md`, and the ADRs in `docs/adr/` govern where this file and an ADR differ. The product as it was described before 2026-12-25 is in `docs/archive/PRODUCT.md`.
+Product record for Care Map. It states product truth only; visual decisions belong to a new `DESIGN.md`, written when the map screen is designed (ADR-0049); the earlier one is `docs/archive/DESIGN.md`. Terms in `code style` are defined in `GLOSSARY.md`, and the ADRs in `docs/adr/` govern where this file and an ADR differ. The product as it was described before 2026-12-25 is in `docs/archive/PRODUCT.md`.
 
 ## Platform
 
@@ -10,7 +10,7 @@ web
 
 ## Stack
 
-A React web application on Cloudflare Workers + D1 as the `Working Target` (ADR-0012), with Tailwind CSS v4 and shadcn/ui (ADR-0027). One responsive web application serves desktop and mobile browsers; there is no native app. Everything built so far is to be removed and built again from the starter template (ADR-0048), following the template's structure, in the four steps of ADR-0049.
+A React web application on Cloudflare Workers + D1 as the `Working Target`, with Tailwind CSS v4 and shadcn/ui, in the structure of the starter template (ADR-0049). One responsive web application serves desktop and mobile browsers; there is no native app.
 
 ## Users
 
@@ -44,7 +44,7 @@ It asks no step of anyone during an incident. Nobody is enrolled, reviewed or gi
 Decided:
 
 - Access is deny-by-default, and what a user may do comes from their role. No screen shows a national ID. Every look at a person's data is in the `Audit Log` (ADR-0048, ADR-0049).
-- Contact with outside services is denied by default (ADR-0031).
+- An outside service is contacted only when it is named and weighed (ADR-0049).
 - Only `Synthetic Data` is used in design, testing and development (ADR-0018). Care Map connects to the real source only after the `Real-Data Gate` (ADR-0034, ADR-0044).
 
 Known limits:
@@ -59,14 +59,14 @@ Known limits:
 
 Open:
 
-- The rebuild itself: everything built so far is removed and Care Map starts again from the starter template (ADR-0048), by the plan of ADR-0049. It waits for the Product Owner's instruction, and until then the code in this repository is the earlier one.
+- Nearly all of it is still to be built. The repository holds the starter template under Care Map's name (step 1 of ADR-0049). Sign-in and accounts, the data and the map follow, in that order.
 
 ## Brand Commitments
 
 - **Name:** Care Map. There is no logo; none is to be created without the Product Owner.
 - **Owner:** สำนักงานสาธารณสุขอำเภอสอง (สสอ.สอง), Phrae.
 - **Voice:** plain, polite Thai for health staff. Clear and calm, neither bureaucratic nor casual.
-- **Family:** one of the office's systems alongside the ThaiPHC Portal. It should feel consistent with that portal without copying it (ADR-0027).
+- **Family:** one of the office's systems alongside the ThaiPHC Portal. It should feel consistent with that portal without copying it.
 
 ## Evidence on Hand
 
@@ -82,7 +82,7 @@ Open:
 
 ## Accessibility & Inclusion
 
-- WCAG 2.2 AA (ADR-0027).
+- WCAG 2.2 AA.
 - Colour is never the only signal.
 - Thai is the primary language.
 - The application must be usable on a phone in the field and on a desktop in the office.

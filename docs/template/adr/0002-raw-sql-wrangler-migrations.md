@@ -1,6 +1,6 @@
 # Raw SQL with Native Wrangler D1 Migrations
 
-Status: accepted
+Status: accepted (Wrangler commands replaced by `cf` in [ADR-0004](./0004-cloudflare-config-and-cf-cli.md))
 
 We access Cloudflare D1 using parameterized raw SQL inside thin typed repository modules and manage schema changes with native Wrangler SQL migrations (`migrations/*.sql`), rather than adopting an ORM. This keeps the Base Template zero-bloat, avoids codegen or schema-sync build steps, and makes queries and migrations transparent to both engineers and AI agents.
 

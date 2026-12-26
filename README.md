@@ -1,42 +1,36 @@
-# Care Map platform
+# Care Map
 
-The new Care Map for สำนักงานสาธารณสุขอำเภอสอง: a registry of vulnerable persons with Flood and PM2.5 modules, built on Cloudflare Workers + D1, Hono, React, Tailwind CSS v4 and shadcn/ui.
+The Incident Map of สำนักงานสาธารณสุขอำเภอสอง: a map that staff open when something happens, to see who lives in the area, who is moved first and where to. Built on Cloudflare Workers + D1, Hono, React, Tailwind CSS v4 and shadcn/ui, from the starter template [`9GotStory/react-cf-d1-starter-template`](https://github.com/9GotStory/react-cf-d1-starter-template).
 
-**Status:** foundation only. The application serves `GET /api/health` and a health screen. Synthetic Data only. The repository is not connected to any deployment (ADR-0036).
+**Status:** step 1 of 4 (ADR-0049). The application has a home page, a health page and `GET /api/health`; there is no sign-in, no data and no map yet. `Synthetic Data` only. Nothing is deployed from this repository.
 
 ## Start here
 
-- `GLOSSARY.md` — the domain language.
-- `docs/adr/` — the architecture decisions (canonical); `docs/architecture/` holds the overview, rule catalog and open items.
-- `PRODUCT.md` — what Care Map is: the Incident Map (ADR-0046, ADR-0047, ADR-0048).
-- `DESIGN.md` and `docs/design/` — the approved visual direction and its specimen.
-- `docs/archive/` — documents of the product before ADR-0046, for reference only.
-- `AGENTS.md` — how to work in this repository.
-- Issues and specs live in [`9GotStory/care-map`](https://github.com/9GotStory/care-map/issues).
+- [PRODUCT.md](./PRODUCT.md) — what Care Map is and for whom.
+- [GLOSSARY.md](./GLOSSARY.md) — the domain language.
+- [docs/architecture/decision-index.md](./docs/architecture/decision-index.md) — the decisions, in force and archived; [open items](./docs/architecture/open-items.md) beside it.
+- [AGENTS.md](./AGENTS.md) and [CODING_STANDARDS.md](./CODING_STANDARDS.md) — how to work here.
+- Issues and specs live in [`9GotStory/care-map`](https://github.com/9GotStory/care-map/issues); the Spec is `9GotStory/care-map#352`.
 
 ## Commands
 
+Prerequisites: Node.js 26 and pnpm. No Cloudflare account and no `.dev.vars` are needed.
+
 ```bash
 pnpm install
-pnpm cf-typegen
-cp .dev.vars.example .dev.vars   # local only: test sign-in, a synthetic Geographic Scope, office name and handle secret (never committed)
-pnpm db:migrate:local && pnpm db:seed:local   # synthetic local accounts and master data
-pnpm dev        # local Worker + SPA
-pnpm verify     # the single gate: types, lint, format, tests, architecture rules, build
+pnpm dev        # local Worker + SPA on http://localhost:5173 (PORT=<port> for another)
+pnpm verify     # the Verification Gate: types, lint, format, tests, build; offline
 ```
 
-`pnpm verify` runs offline with no Cloudflare credentials and no `.dev.vars`. CI runs the same command. Without `.dev.vars`, `pnpm dev` refuses every request, as a deployment of `wrangler.jsonc` would.
+| Command                                         | What it does                                                           |
+| ----------------------------------------------- | ---------------------------------------------------------------------- |
+| `pnpm test:client` / `pnpm test:worker`         | Client, shared and script tests / Worker tests against an in-memory D1 |
+| `pnpm db:migrate:local` / `pnpm db:reset:local` | Apply the migrations to the local D1 / wipe it and apply them again    |
+| `pnpm cf-typegen`                               | Regenerate `.cloudflare/types/` from `cloudflare.config.ts`            |
+| `pnpm format`                                   | Format with Prettier                                                   |
 
-### After a Processing Declaration version changes
-
-The account fixture that `pnpm db:seed:local` applies activates Modules, each under a version of its Processing Declaration. `pnpm verify` fails when that version is not the one the Module's manifest declares. Seeding never changes a status history that is already there, so a Local D1 seeded before a manifest moved to a new version still holds the old one. To bring it to the new version, reset it and seed again:
-
-```bash
-pnpm db:reset:local && pnpm db:seed:local
-```
-
-The reset deletes everything in the Local D1, including what you entered through the screens.
+`cf` acts on the **remote** Cloudflare account unless told otherwise: pass `--local`.
 
 ## Origin
 
-Started on 2026-12-09 from `react-cf-d1-starter-template` at commit `38f65498d384f5124069a432a0ec69b48ff53884` (MIT; see `LICENSE`), taken as files without history (ADR-0017, ADR-0036). The template's own ADRs, glossary and deployment guide are kept in `docs/template/`.
+Started on 2026-12-09. On 2026-12-26 the repository's contents were replaced by the starter template at `f6c5b6e93a25136faf8510c4a7af3b255db2db89` (MIT; see [LICENSE](./LICENSE)). The earlier code is under the tag `before-rebuild`, and its documents are in [docs/archive/](./docs/archive/README.md).
