@@ -4,3 +4,8 @@ coverage/
 pnpm-lock.yaml
 .agents/
 .impeccable/
+
+# Care Map prose documents keep their own form
+docs/
+GLOSSARY.md
+PRODUCT.md

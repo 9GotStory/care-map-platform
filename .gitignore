@@ -24,3 +24,7 @@ test-results/
 # OS & editor files
 .DS_Store
 *.tsbuildinfo
+
+# Agent and design tool artifacts (ADR-0018)
+.playwright-cli/
+.playwright-mcp/

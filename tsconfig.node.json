@@ -11,13 +11,14 @@
     "isolatedModules": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "types": ["node"]
+    "types": ["node"],
+    "allowImportingTsExtensions": true
   },
   "include": [
     "cloudflare.config.ts",
     "vite.config.ts",
     "vitest.client.config.ts",
     "vitest.worker.config.ts",
-    "scripts/**/*.test.ts"
+    "scripts/**/*.ts"
   ]
 }

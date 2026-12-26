@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { reviewPrCommand, validatePrSubmission, type GateEnvironment } from './pr-gate.ts';
 
