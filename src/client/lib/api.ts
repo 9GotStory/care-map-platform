@@ -3,6 +3,8 @@ import { hc } from 'hono/client';
 import type { z } from 'zod';
 import type { AppType } from '../../worker/app';
 
+export type { TestIdentityRoutes } from '../../worker/test-identity';
+
 export const apiClient = hc<AppType>('/');
 
 interface ErrorLikeResponse {

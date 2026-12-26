@@ -7,15 +7,16 @@ Concise engineering standards enforced across this repository (used by contribut
 - **Strict TypeScript everywhere**: `strict: true`, `noUncheckedIndexedAccess: true`, `noUnusedLocals`, `noUnusedParameters`, `verbatimModuleSyntax: true`.
 - **No `any`**: prefer explicit types, `unknown` with Zod parsing, or inferred Hono RPC / D1 row types.
 - **Respect runtime boundaries** (enforced by ESLint + split `tsconfig.*.json`):
-  - `src/client/**` — browser/React only; may import `type { AppType }` from `src/worker/app.ts` only inside `src/client/lib/api.ts`.
+  - `src/client/**` — browser/React only; may import types of the Worker's routes (`AppType`, `TestIdentityRoutes`) only inside `src/client/lib/api.ts`.
   - `src/worker/**` — Cloudflare Worker runtime only; never import React or browser DOM modules.
   - `src/shared/**` — runtime-agnostic Zod schemas and domain types only; never import `react`, `hono`, `client`, or `worker`.
 - **Generated Worker types**: `.cloudflare/types/` is generated and ignored; run `pnpm cf-typegen` after changing `cloudflare.config.ts`.
 
 ## Worker API & Error Contract
 
-- **Validate at the boundary**: validate all incoming payloads with Zod (`@hono/zod-validator`, added with the first route that takes one) using schemas in `src/shared/schemas/`.
-- **Uniform JSON error envelope**: every `/api/*` error (400, 404, 500, 503) must return `{ error: { code: string, message: string, details?: unknown } }` (`src/shared/schemas/api-error.ts`). The `message` may reach a screen, so it is in Thai.
+- **Validate at the boundary**: validate all incoming payloads with Zod (`@hono/zod-validator`) using schemas in `src/shared/schemas/`.
+- **Uniform JSON error envelope**: every `/api/*` error (400, 401, 403, 404, 500, 503) must return `{ error: { code: string, message: string, details?: unknown } }` (`src/shared/schemas/api-error.ts`). The `message` may reach a screen, so it is in Thai.
+- **Refused unless allowed**: a route goes after `requireOpenAccount` in `src/worker/app.ts`, so it needs an open `User Account`. Only the health route and the routes of the sign-in stand before it.
 - **Keep `/api/*` isolated from SPA fallback**: never remove `runWorkerFirst: ['/api/*']` in `cloudflare.config.ts`.
 - **Security baseline**: keep `secureHeaders()` enabled on `/api/*`, keep `public/_headers` for static assets (Cloudflare does not apply it to Worker responses), and never leak stack traces or internal SQL details in responses.
 

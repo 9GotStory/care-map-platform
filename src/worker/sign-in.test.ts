@@ -1,0 +1,275 @@
+import { apiErrorSchema } from '@shared/schemas/api-error';
+import { userSchema } from '@shared/schemas/session';
+import { testAccountsSchema } from '@shared/schemas/test-identity';
+import { env } from 'cloudflare:workers';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import deployedWorker from './index';
+import localWorker from './index.local';
+import { auditLog, closeAccount, enterAccount } from './test/accounts';
+import { chooseTestIdentity, cookieAfter } from './test/sign-in';
+
+function openSession(cookie = '', worker = localWorker): Promise<Response> {
+  return Promise.resolve(worker.request('/api/session', { headers: { Cookie: cookie } }, env));
+}
+
+async function errorCode(response: Response): Promise<string> {
+  return apiErrorSchema.parse(await response.json()).error.code;
+}
+
+describe('Signing in with a Test Identity', () => {
+  it('lets in someone whose address is on an open User Account and says who they are', async () => {
+    await enterAccount({ email: 'office@example.com', name: 'สมมติ เจ้าหน้าที่' });
+
+    const signIn = await chooseTestIdentity('office@example.com');
+    expect(signIn.status).toBe(204);
+
+    const session = await openSession(cookieAfter(signIn));
+    expect(session.status).toBe(200);
+    const body = await session.json();
+    expect(body).toEqual({
+      name: 'สมมติ เจ้าหน้าที่',
+      role: 'district_health_office_staff',
+      isSystemAdministrator: false,
+    });
+    expect(userSchema.safeParse(body).success).toBe(true);
+  });
+
+  it('offers a made-up account of each kind with nothing set up, and keeps what became of them', async () => {
+    const accounts = async () =>
+      testAccountsSchema.parse(
+        await (await localWorker.request('/api/test-identity/accounts', {}, env)).json(),
+      );
+
+    const kinds = (await accounts()).map(({ role, isSystemAdministrator, status }) => [
+      role,
+      isSystemAdministrator,
+      status,
+    ]);
+    expect(kinds).toEqual(
+      expect.arrayContaining([
+        ['district_health_office_staff', false, 'open'],
+        [null, true, 'open'],
+        ['district_health_office_staff', true, 'open'],
+        ['district_health_office_staff', false, 'closed'],
+      ]),
+    );
+
+    await env.DB.prepare(`UPDATE user_account SET status = 'closed'`).run();
+    expect((await accounts()).map(({ status }) => status)).not.toContain('open');
+  });
+
+  it('offers every User Account to choose from, the closed ones too', async () => {
+    await enterAccount({
+      email: 'offered@example.com',
+      name: 'สมมติ ผู้ดูแล',
+      role: null,
+      isSystemAdministrator: true,
+      status: 'closed',
+    });
+
+    const response = await localWorker.request('/api/test-identity/accounts', {}, env);
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body).toContainEqual({
+      email: 'offered@example.com',
+      name: 'สมมติ ผู้ดูแล',
+      role: null,
+      isSystemAdministrator: true,
+      status: 'closed',
+    });
+    expect(testAccountsSchema.safeParse(body).success).toBe(true);
+  });
+
+  it('refuses an address that was not entered, signs nobody in and keeps nothing', async () => {
+    const before = await auditLog();
+
+    const signIn = await chooseTestIdentity('stranger@example.com');
+
+    expect(signIn.status).toBe(403);
+    expect(await errorCode(signIn)).toBe('NO_USABLE_ACCOUNT');
+    expect(signIn.headers.getSetCookie().join()).not.toContain('stranger');
+    expect(cookieAfter(signIn)).toBe('');
+    expect(await auditLog()).toEqual(before);
+  });
+
+  it('refuses a closed account with the same answer as no account', async () => {
+    await enterAccount({ email: 'closed@example.com', status: 'closed' });
+
+    const closed = await chooseTestIdentity('closed@example.com');
+    const stranger = await chooseTestIdentity('stranger@example.com');
+
+    expect(closed.status).toBe(403);
+    expect(cookieAfter(closed)).toBe('');
+    expect(await closed.json()).toEqual(await stranger.json());
+  });
+
+  it('finds the account whatever the case of the address', async () => {
+    await enterAccount({ email: 'Mixed.Case@example.com' });
+
+    expect((await chooseTestIdentity('mixed.case@EXAMPLE.com')).status).toBe(204);
+  });
+
+  it('answers a request without an address in the error envelope', async () => {
+    const response = await chooseTestIdentity('');
+
+    expect(response.status).toBe(400);
+    expect(await errorCode(response)).toBe('BAD_REQUEST');
+  });
+
+  it('signs out, after which the caller is refused as anyone not signed in', async () => {
+    await enterAccount({ email: 'leaver@example.com' });
+    const cookie = cookieAfter(await chooseTestIdentity('leaver@example.com'));
+
+    const signOut = await localWorker.request(
+      '/api/session',
+      { method: 'DELETE', headers: { Cookie: cookie } },
+      env,
+    );
+    expect(signOut.status).toBe(204);
+    expect(signOut.headers.getSetCookie()).toHaveLength(1);
+
+    expect((await openSession(cookieAfter(signOut))).status).toBe(401);
+  });
+});
+
+describe('The Audit Log of signing in', () => {
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await env.DB.prepare('DROP TRIGGER IF EXISTS test_audit_log_is_unwritable').run();
+  });
+
+  /** From here to the end of the test, the database refuses every new entry. */
+  async function makeAuditLogUnwritable(): Promise<void> {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await env.DB.prepare(
+      `CREATE TRIGGER test_audit_log_is_unwritable BEFORE INSERT ON audit_log
+       BEGIN SELECT RAISE(ABORT, 'unwritable'); END`,
+    ).run();
+  }
+
+  it('holds who signed in and when, and nothing else about them', async () => {
+    const id = await enterAccount({ email: 'recorded@example.com' });
+    const before = Date.now();
+
+    await chooseTestIdentity('recorded@example.com');
+
+    const entries = (await auditLog()).filter((entry) => entry.user_account_id === id);
+    expect(entries).toEqual([
+      {
+        id: expect.any(Number),
+        occurred_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/),
+        user_account_id: id,
+        action: 'sign_in',
+        outcome: 'allowed',
+      },
+    ]);
+    const occurredAt = Date.parse(String(entries[0]?.occurred_at));
+    expect(occurredAt).toBeGreaterThanOrEqual(before);
+    expect(occurredAt).toBeLessThanOrEqual(Date.now());
+  });
+
+  it('holds the refusal of a closed account', async () => {
+    const id = await enterAccount({ email: 'shut@example.com', status: 'closed' });
+
+    await chooseTestIdentity('shut@example.com');
+
+    const entries = (await auditLog()).filter((entry) => entry.user_account_id === id);
+    expect(entries).toMatchObject([{ action: 'sign_in', outcome: 'refused' }]);
+  });
+
+  it('holds one entry when an account is closed while its owner is signed in', async () => {
+    const id = await enterAccount({ email: 'moved@example.com' });
+    const cookie = cookieAfter(await chooseTestIdentity('moved@example.com'));
+    expect((await openSession(cookie)).status).toBe(200);
+
+    await closeAccount(id);
+
+    const refused = await openSession(cookie);
+    expect(refused.status).toBe(403);
+    expect(await errorCode(refused)).toBe('NO_USABLE_ACCOUNT');
+    // The sign-in ends with the refusal, so a page that asks again adds no entry.
+    expect((await openSession(cookieAfter(refused))).status).toBe(401);
+
+    const entries = (await auditLog()).filter((entry) => entry.user_account_id === id);
+    expect(entries).toMatchObject([
+      { action: 'sign_in', outcome: 'allowed' },
+      { action: 'use', outcome: 'refused' },
+    ]);
+  });
+
+  it('lets nobody in when the entry cannot be written', async () => {
+    await enterAccount({ email: 'unrecorded@example.com' });
+    await makeAuditLogUnwritable();
+
+    const signIn = await chooseTestIdentity('unrecorded@example.com');
+
+    expect(signIn.status).toBe(500);
+    expect(await errorCode(signIn)).toBe('INTERNAL_SERVER_ERROR');
+    expect(cookieAfter(signIn)).toBe('');
+  });
+
+  it.each([
+    ['changed', `UPDATE audit_log SET outcome = 'refused' WHERE user_account_id = ?`],
+    ['removed', 'DELETE FROM audit_log WHERE user_account_id = ?'],
+    [
+      'replaced',
+      `INSERT OR REPLACE INTO audit_log (id, user_account_id, action, outcome)
+       SELECT id, user_account_id, 'use', 'refused' FROM audit_log WHERE user_account_id = ?`,
+    ],
+  ])('refuses to let an entry be %s', async (how, sql) => {
+    const id = await enterAccount({ email: `${how}@example.com` });
+    await chooseTestIdentity(`${how}@example.com`);
+    const before = await auditLog();
+    expect(before.filter((entry) => entry.user_account_id === id)).toHaveLength(1);
+
+    await expect(env.DB.prepare(sql).bind(id).run()).rejects.toThrow(
+      'an Audit Log entry is never changed or removed',
+    );
+
+    expect(await auditLog()).toEqual(before);
+  });
+});
+
+describe('Reaching the API without an open User Account', () => {
+  it.each(['/api/session', '/api/does-not-exist'])(
+    'refuses a caller who is not signed in on %s',
+    async (path) => {
+      const response = await localWorker.request(path, {}, env);
+
+      expect(response.status).toBe(401);
+      expect(await errorCode(response)).toBe('NOT_SIGNED_IN');
+    },
+  );
+
+  it('refuses a caller whose address has no User Account', async () => {
+    const response = await openSession('care-map-test-identity=stranger%40example.com');
+
+    expect(response.status).toBe(403);
+    expect(await errorCode(response)).toBe('NO_USABLE_ACCOUNT');
+  });
+
+  it('lets nobody in on a deployed Worker, which has no Test Identity', async () => {
+    await enterAccount({ email: 'deployed@example.com' });
+    const signIn = await chooseTestIdentity('deployed@example.com');
+    const cookie = cookieAfter(signIn);
+    expect((await openSession(cookie)).status).toBe(200);
+
+    const session = await openSession(cookie, deployedWorker);
+    expect(session.status).toBe(401);
+
+    const route = await deployedWorker.request(
+      '/api/test-identity/sign-in',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: 'deployed@example.com' }),
+      },
+      env,
+    );
+    expect(route.status).toBe(401);
+    expect(cookieAfter(route)).toBe('');
+
+    const accounts = await deployedWorker.request('/api/test-identity/accounts', {}, env);
+    expect(accounts.status).toBe(401);
+  });
+});

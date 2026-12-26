@@ -1,0 +1,36 @@
+import { env } from 'cloudflare:workers';
+
+interface AccountFixture {
+  email: string;
+  name?: string;
+  role?: 'district_health_office_staff' | null;
+  isSystemAdministrator?: boolean;
+  status?: 'open' | 'closed';
+}
+
+/** Enters a made-up User Account straight into the database: no route does it yet. */
+export async function enterAccount({
+  email,
+  name = 'สมมติ ทดสอบ',
+  role = 'district_health_office_staff',
+  isSystemAdministrator = false,
+  status = 'open',
+}: AccountFixture): Promise<number> {
+  const { meta } = await env.DB.prepare(
+    `INSERT INTO user_account (email, name, role, is_system_administrator, status)
+     VALUES (?, ?, ?, ?, ?)`,
+  )
+    .bind(email, name, role, isSystemAdministrator ? 1 : 0, status)
+    .run();
+  return meta.last_row_id;
+}
+
+export async function closeAccount(id: number): Promise<void> {
+  await env.DB.prepare(`UPDATE user_account SET status = 'closed' WHERE id = ?`).bind(id).run();
+}
+
+/** Everything the Audit Log holds, whole rows, oldest first: no route reads it yet. */
+export async function auditLog(): Promise<Record<string, unknown>[]> {
+  const { results } = await env.DB.prepare('SELECT * FROM audit_log ORDER BY id').all();
+  return results;
+}
