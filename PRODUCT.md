@@ -10,33 +10,33 @@ web
 
 ## Stack
 
-A React web application on Cloudflare Workers + D1 as the `Working Target` (ADR-0012), with Tailwind CSS v4 and shadcn/ui (ADR-0027). One responsive web application serves desktop and mobile browsers; there is no native app.
+A React web application on Cloudflare Workers + D1 as the `Working Target` (ADR-0012), with Tailwind CSS v4 and shadcn/ui (ADR-0027). One responsive web application serves desktop and mobile browsers; there is no native app. Everything built so far is to be removed and built again from the starter template (ADR-0048); the technical decisions are taken again in that plan (OI-80).
 
 ## Users
 
-- **`Service Unit Staff`** (staff of a รพ.สต. or hospital in Song district) see the people of their own unit and of its `Service Area`.
-- **`District Health Office Staff`** (สสอ.สอง) see the whole district.
+- **`Service Unit Staff`** (staff of a รพ.สต. or hospital in Song district) see the people of their own unit and of its `Service Area`, set the location of houses, and add a person the source does not list.
+- **`District Health Office Staff`** (สสอ.สอง) see the whole district. Only they draw on the map and enter the places people are moved to.
 - **`System Administrator`** manages accounts and sees no health data by default.
 
 Health volunteers, caregivers and outside agencies have no accounts.
 
 ## Product Purpose
 
-Care Map is the `Incident Map` of Song district (ADR-0046, ADR-0047): a map that staff open when something happens, such as a flood, a landslide or a wildfire, to see who lives in the area, who must be moved first and where to.
+Care Map is the `Incident Map` of Song district (ADR-0046, ADR-0047, ADR-0048): a map that staff open when something happens, such as a flood, a landslide or a wildfire, to see who lives in the area, who must be moved first and where to.
 
-It asks no step of anyone during an incident. Nobody is registered, enrolled, reviewed or given a status, and nothing about the incident is recorded.
+It asks no step of anyone during an incident. Nobody is enrolled, reviewed or given a status, and nothing about the incident is recorded.
 
 ## Positioning
 
 - People come from the Ministry's population system, and villages, service units and `Health Volunteers` from ThaiPHC, as a read-only `Population Copy` (ADR-0044). A mistake is corrected there, never in Care Map.
-- Care Map adds three things the sources do not hold: where a house stands, the `Risk Areas` of each unit, and the `Evacuation Places` people are moved to.
+- Care Map adds four things the sources do not hold: where a house stands, the `Risk Areas` of the district, the `Evacuation Places` people are moved to, and each `Added Person`, someone the source does not list in the district.
 - It is not a registry to keep up, not an event tracker and not a medical record.
 - It is built for one district office and its service units (ADR-0032), online only (ADR-0030).
 
 ## Operating Context
 
-- **When something happens.** A warning reaches staff from outside Care Map. They open the map, which shows the district with its `Risk Areas`, its `Evacuation Places` and the houses of the `Vulnerable Group` (bed-bound and home-bound). They choose an area: a Risk Area, a `Temporary Area` drawn on the spot, or a village from the list. The map counts everyone there, the Vulnerable Group and the `At-Risk Group` (the elderly and young children), lists the people in `Moving Order` with their telephone and their `Three Doctors`, and shows where to move them.
-- **In ordinary times.** Each service unit draws the Risk Areas of its own area, enters the Evacuation Places, and sets the location of houses, with the phone at the house or by a pin on the map. The houses of the two groups come first, those nearest a Risk Area before the others. People of the two groups whose house has no location are counted by village and said separately.
+- **When something happens.** A warning reaches staff from outside Care Map. They open the map, which shows the district with its `Risk Areas`, its `Evacuation Places` and the houses of the `Vulnerable Group` (bed-bound and home-bound). They choose an area: a Risk Area, a village from the list, or, for the District Health Office, a `Temporary Area` drawn on the spot. The map counts everyone there, the Vulnerable Group and the `At-Risk Group` (the elderly and young children), lists the people in `Moving Order` with their telephone and their `Three Doctors`, and shows where to move them. The list of an area can be printed, for when there is no signal.
+- **In ordinary times.** The District Health Office draws the Risk Areas and enters the Evacuation Places, told by each service unit where its area is at risk. Staff set the location of houses, with the phone at the house or by a pin on the map, and add a person the source does not list, who carries the badge `Unlisted` or `From Outside the District`. The houses of the two groups come first, those nearest a Risk Area before the others. People of the two groups whose house has no location are counted by village and said separately.
 - **Place.** One deployment serves one district (Song, Phrae), with the geographic scope set in configuration (ADR-0032, ADR-0043).
 
 ## Capabilities and Constraints
@@ -49,15 +49,17 @@ Decided:
 
 Known limits:
 
-- Someone the source does not mark as bed-bound or home-bound is not in the `Vulnerable Group`, and Care Map has nowhere to mark them. Whether the source accepts a level for a person who is not elderly is not yet known (OI-77).
-- Inside an area only located houses are counted by position. Everyone else is counted by village, and a village has no outline on the map (OI-78).
-- Someone the source does not list at an address in the district is not on the map.
-- What only staff know (a medical device at home, how a person can be moved, a caregiver in the house) is not on the map.
-- The map built so far draws the district's boundaries and no roads. The Incident Map needs a background with roads and rivers, whose provider is not chosen (OI-35).
+- Someone the source lists and does not mark as bed-bound or home-bound is not in the `Vulnerable Group`, and Care Map has nowhere to mark them. Whether the source accepts a level for a person who is not elderly is not yet known (OI-77).
+- A pregnant woman, a person with a disability and a person who depends on a medical device are in neither group: the sources do not say so, and nothing is typed in Care Map about a person the source lists.
+- Inside an area only located houses are counted by position. Everyone else is counted by village; a village has no outline on the map, so whoever draws an area confirms its villages.
+- Someone the source does not list in the district is on the map only once staff add them.
+- A change at the source may take up to seven days to show (OI-79).
+- There is no way to use the map without a connection. A printed list serves then.
+- The Incident Map needs a background with roads and rivers, whose provider is not chosen (OI-35).
 
 Open:
 
-- What becomes of what was built before ADR-0046 and is not part of this product: registration, memberships, the work queues, the Flood Module and the PM2.5 Module (OI-76).
+- The plan of the rebuild: everything built so far is removed and Care Map starts again from the starter template, with sign-in, permissions and the `Audit Log` decided again (ADR-0048, OI-80). The points under Decided above describe today's code and are carried into that plan as what the product needs.
 
 ## Brand Commitments
 

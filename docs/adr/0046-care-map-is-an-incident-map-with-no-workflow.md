@@ -4,6 +4,8 @@ status: accepted
 
 # Care Map is an Incident Map: staff look, and record only where a house stands
 
+**Amended by ADR-0048 (2026-12-26):** what was built before is removed, all of it, and Care Map is built again from the starter template (OI-76 is answered); and staff may add a person the source does not list.
+
 **Amended by ADR-0047 (2026-12-26):** staff record three things, not one (a house's location, Risk Areas and Evacuation Places); the map opens on the Vulnerable Group and counts it and the At-Risk Group inside a chosen area; and the way of working left open below was chosen.
 
 **Amends ADR-0001 and ADR-0044. Sets aside, without reversing, ADR-0001, 0002, 0003, 0005, 0006, 0007, 0008, 0021, 0023, 0024 and 0025, which move to `docs/archive/adr/`.**

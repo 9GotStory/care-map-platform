@@ -6,6 +6,8 @@ status: accepted
 
 **Amends ADR-0017** (where the template is adopted) **and ADR-0018** (what the privacy review blocks).
 
+**Amended by ADR-0048 (2026-12-26):** the repository and the Split Repository Contract stand; its contents are to start again from a later state of the same template, when the Product Owner instructs.
+
 On 2026-12-09 the investigation of ADR-0018 found real personal data in two files in this repository's git history (OI-01). ADR-0017 had placed the new platform on a long-lived branch of this repository. That would carry the data into every clone of the new platform, and the history could be cleaned only by a rewrite. A rewrite waits for the PDPA assessment and a specific approval (OI-02). The Product Owner directed that the privacy review must not hold up development.
 
 ## Decision

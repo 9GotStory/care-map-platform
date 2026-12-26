@@ -1,6 +1,6 @@
 # Care Map
 
-Domain language for Care Map, the Incident Map of the Song District Public Health Office (สสอ.สอง): a map of who lives where, opened when something happens (ADR-0046, ADR-0047). The terms of what was built before that decision (the registry of vulnerable people, Flood and PM2.5) are in `docs/archive/GLOSSARY.md`, and the code that still holds those features uses them.
+Domain language for Care Map, the Incident Map of the Song District Public Health Office (สสอ.สอง): a map of who lives where, opened when something happens (ADR-0046, ADR-0047, ADR-0048). The terms of what was built before that decision (the registry of vulnerable people, Flood and PM2.5) are in `docs/archive/GLOSSARY.md`, and the code that still holds those features uses them.
 
 ## Language
 
@@ -31,7 +31,7 @@ The totals one **Source Update** records about the **Population Copy**, includin
 _Avoid_: Snapshot, statistics table, headcount
 
 **Incident Map** (แผนที่เมื่อเกิดเหตุ):
-The map staff open when something happens, to see who lives where and plan their work. It shows the **Risk Areas**, the **Evacuation Places** and the people of the **Population Copy** at the location of their **Dwelling**. For an area staff choose, it counts the people, the **Vulnerable Group** and the **At-Risk Group**, and lists them in **Moving Order**, with those whose house has no location said separately. It records nothing about the incident: no event, no status of anyone and no step to take.
+The map staff open when something happens, to see who lives where and plan their work. It shows the **Risk Areas**, the **Evacuation Places**, and the people of the **Population Copy** and every **Added Person** at the location of their **Dwelling**. For an area staff choose, it counts the people, the **Vulnerable Group** and the **At-Risk Group**, and lists them in **Moving Order**, with those whose house has no location said separately. It records nothing about the incident: no event, no status of anyone and no step to take.
 _Avoid_: Dashboard, event map, rescue tracker, registry
 
 **Vulnerable Group** (กลุ่มเปราะบาง):
@@ -46,8 +46,12 @@ _Avoid_: Chronic patients, NCD group, vulnerable (for both groups)
 The order in which the **Incident Map** lists the people of an area: bed-bound, then home-bound, then the **At-Risk Group**, then everyone else. It is a way of reading the list. Care Map does not record who was moved.
 _Avoid_: Evacuation status, triage, priority score
 
+**Added Person** (คนที่เพิ่มเอง):
+Someone staff add to Care Map by hand because the **Source** does not list them in the district. There are two kinds, and each is a badge the person always carries: **Unlisted** (นอกทะเบียน), who lives in the district and whom the source does not list; and **From Outside the District** (นอกเขตอำเภอ), who is registered at an address outside the district and is staying in it. Staff choose the village where the person stays, which gives the **Service Unit** responsible, and state the name, sex, **Date of Birth**, telephone, house and **Dependency Level**; a national ID is asked for and not required. Staff of a Service Unit add someone staying in its **Service Area**, and **District Health Office Staff** anywhere in the district; whoever may add may change or remove, and nobody approves it. An Added Person is counted and listed with everyone else. When the source lists someone with the same national ID in the district, that **Population Record** takes the Added Person's place and the badge goes.
+_Avoid_: Event Outsider, emergency enrollee, registrant, Not in Source
+
 **Person** (บุคคล):
-Someone the **Population Copy** lists. Care Map registers nobody and gives nobody a status. In what was built before ADR-0046 a Person was someone the registry tracked under a Person ID; that meaning is in `docs/archive/GLOSSARY.md`.
+Someone the **Population Copy** lists, or an **Added Person**. Care Map gives nobody a status. In what was built before ADR-0046 a Person was someone the registry tracked under a Person ID; that meaning is in `docs/archive/GLOSSARY.md`.
 _Avoid_: Patient, case, registrant, citizen row
 
 **Person Identifier** (เอกสารระบุตัวตน):
@@ -85,7 +89,7 @@ _Avoid_: Timestamp (unqualified), created at, last updated
 ### Houses and contacts
 
 **Dwelling** (หลังคาเรือน):
-A physical place where one or more people of the **Population Copy** live, with its address and its location. It is made from the address the source states: people listed at the same house number, village and subdistrict share it, and staff type no address. Its location is where the house stands, set by staff with the phone at the house or by a pin on the map. A Dwelling has a location or has none. The houses of the **Vulnerable Group** and the **At-Risk Group** are the ones staff seek out, those nearest a **Risk Area** first.
+A physical place where one or more people live, with its address and its location. It is made from the address the source states: people listed at the same house number, village and subdistrict share it. Staff type an address only for an **Added Person** who stays at a house the source lists nobody at. Its location is where the house stands, set by staff with the phone at the house or by a pin on the map. A Dwelling has a location or has none. The houses of the **Vulnerable Group** and the **At-Risk Group** are the ones staff seek out, those nearest a **Risk Area** first.
 _Avoid_: Household (ครัวเรือน), house row, home coordinates
 
 **Dwelling ID**:
@@ -103,15 +107,15 @@ _Avoid_: Care team, responsible staff
 ### Areas and places
 
 **Risk Area** (พื้นที่เสี่ยง):
-An area a **Service Unit** draws on the map ahead of time, within its own **Service Area**, where a hazard is expected: a circle, a rectangle or a shape drawn by hand, with a name, the kind of hazard and a note. The unit changes or removes it whenever it needs to. It says where to look, not that anything has happened.
+An area **District Health Office Staff** draw on the map ahead of time, anywhere in the district, where a hazard is expected: a circle, a rectangle or a shape drawn by hand, with a name, the kind of hazard and a note. They also confirm the villages it concerns, which Care Map proposes from the located houses inside it, a village having no outline; the count of everyone is the people of those villages. They change or remove it whenever they need to, and it stays until they do. A **Service Unit** draws none: it tells the **District Health Office**, outside Care Map, where its area is at risk. Every user sees every Risk Area. It says where to look, not that anything has happened.
 _Avoid_: Flood zone, event area, incident, hotspot
 
 **Temporary Area** (พื้นที่ชั่วคราว):
-An area staff draw on the **Incident Map** during an incident, where no **Risk Area** was drawn, to see who is inside. It is not saved.
+An area **District Health Office Staff** draw on the **Incident Map** during an incident, where no **Risk Area** was drawn, to see who is inside, confirming the villages it concerns as for a Risk Area. It is not saved. Nobody else draws one.
 _Avoid_: Draft area, event, ad hoc zone
 
 **Evacuation Place** (จุดที่ย้ายไป):
-A place people are moved to, entered by the **Service Unit** of the area: its name, where it stands, someone to contact and a note. One place may serve several **Risk Areas**. Care Map does not record whether it is open, full or under water.
+A place people are moved to, entered by **District Health Office Staff**: its name, where it stands, someone to contact and a note. One place may serve several **Risk Areas**, and every user sees every one. Care Map does not record whether it is open, full or under water.
 _Avoid_: Shelter status, evacuation centre record, safe zone
 
 **Starting Place** (จุดตั้งต้น):
@@ -183,7 +187,7 @@ A user given the separate **Permission** to read the **Audit Log**. It does not 
 _Avoid_: Admin, log access
 
 **Service Unit Staff** (เจ้าหน้าที่หน่วยบริการ):
-A user who works at a **Service Unit** and reaches only the people whose **Primary Responsible Unit** it is and the people living in its **Service Area**, within their own permissions.
+A user who works at a **Service Unit** and reaches only the people whose **Primary Responsible Unit** it is and the people living or staying in its **Service Area**, within their own permissions. In a **Risk Area** they see only those people.
 _Avoid_: Viewer, hospital user
 
 **District Health Office Staff** (เจ้าหน้าที่ สสอ.):
@@ -271,7 +275,7 @@ _Avoid_: Sign-off (unqualified), PDPA check
 ### Health
 
 **Dependency Level** (ระดับภาวะพึ่งพิง):
-How far a **Person** depends on others, as the **Source** states it: bed-bound (ติดเตียง), home-bound (ติดบ้าน), socially active (ติดสังคม), or not stated. Care Map takes it as stated, whatever the person's age, and neither assesses nor changes it.
+How far a **Person** depends on others, as the **Source** states it: bed-bound (ติดเตียง), home-bound (ติดบ้าน), socially active (ติดสังคม), or not stated. Care Map takes it as stated, whatever the person's age, and neither assesses nor changes it. Only for an **Added Person**, whom the source does not list, do staff state it.
 _Avoid_: ADL group, patient group
 
 **Chronic Disease Group** (กลุ่มโรคเรื้อรัง):
@@ -289,7 +293,7 @@ The shared services that every **Module** uses and none owns: authentication, au
 _Avoid_: Core, shared module, infrastructure (for all of it)
 
 **Core Module**:
-The registry seen as a **Module**: it owns the **Population Copy**, the **Dwellings**, the **Risk Areas**, the **Evacuation Places** and the **Incident Map**. It obeys the same boundary and ownership rules as any other and knows nothing about any **Feature Module**.
+The registry seen as a **Module**: it owns the **Population Copy**, each **Added Person**, the **Dwellings**, the **Risk Areas**, the **Evacuation Places** and the **Incident Map**. It obeys the same boundary and ownership rules as any other and knows nothing about any **Feature Module**.
 _Avoid_: Core layer, shared database, base
 
 **Feature Module**:

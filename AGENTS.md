@@ -8,7 +8,7 @@ This repository started on 2026-12-09 with a clean history from the starter temp
 
 1. **Canonical Care Map authorities govern:** `GLOSSARY.md`, `docs/adr/` (`ADR-0001` onwards), `DESIGN.md`, `PRODUCT.md`, and `docs/design/` are authoritative.
 2. **Template reference is non-authoritative:** `docs/template/` holds the starter template's historical ADRs, glossary, and deployment guide for reference only. Whenever `docs/template/` or template-inherited prose disagrees with Care Map's canonical documents, Care Map's documents govern.
-3. **Archive is non-authoritative:** `docs/archive/` holds the ADRs, glossary, product record and screen briefs of the product as designed before `ADR-0046` (2026-12-25), for reference only. Code built before then still follows them until `OI-76` decides what is kept; build nothing new from them.
+3. **Archive is non-authoritative:** `docs/archive/` holds the ADRs, glossary, product record and screen briefs of the product as designed before `ADR-0046` (2026-12-25), for reference only. Code built before then still follows them until it is removed (`ADR-0048`); build nothing new from them.
 
 ## Quick Routing (Read on Demand)
 

@@ -1,6 +1,6 @@
 # Architecture overview
 
-Care Map is the Incident Map of Song district (ADR-0046, ADR-0047): a read-only copy of the Ministry's population data, the location of houses, the Risk Areas and Evacuation Places each unit enters, and a map to look at when something happens. This page says what stands in the code today. The overview of the earlier product is `docs/archive/architecture-overview.md`.
+Care Map is the Incident Map of Song district (ADR-0046, ADR-0047, ADR-0048): a read-only copy of the Ministry's population data, the people staff add, the location of houses, the Risk Areas and Evacuation Places the District Health Office enters, and a map to look at when something happens. This page says what stands in the code today. **All of it is to be removed and built again from the starter template (ADR-0048), once the plan is settled (OI-80) and the Product Owner instructs.** The overview of the earlier product is `docs/archive/architecture-overview.md`.
 
 ## What the product needs
 
@@ -21,8 +21,8 @@ Care Map is the Incident Map of Song district (ADR-0046, ADR-0047): a read-only 
 
 Registration and the person page, memberships and ADL Assessments, the Care Network, the registration lifecycle and Data Disposition, the District Health Office work queues, the Flood Module (`src/worker/modules/flood`, `src/client/modules/flood`) and the PM2.5 Module (`src/worker/modules/pm25`, `src/client/modules/pm25`).
 
-None of it is removed yet. Each is kept and shown, kept and hidden, or removed, by a decision still to make (OI-76). Until then it stays under test in `pnpm verify`, and no further work is done on it.
+None of it is removed yet. ADR-0048 decides that it is removed, together with the parts in the table above (OI-76). Until the Product Owner instructs, it stays under test in `pnpm verify`, and no further work is done on it.
 
 ## Rules that still hold
 
-The structure of the code (ADR-0012 to ADR-0016), the automated architecture rules (`docs/architecture/rule-catalog.md`), Synthetic Data only (ADR-0018), no deployment from this repository (ADR-0036), and the three-stage sign-off before any real data (ADR-0034).
+Until the replacement: the structure of the code (ADR-0012 to ADR-0016), the automated architecture rules (`docs/architecture/rule-catalog.md`), Synthetic Data only (ADR-0018), no deployment from this repository (ADR-0036), and the three-stage sign-off before any real data (ADR-0034). After it, Synthetic Data only, the Real-Data Gate and no AI agent on a real person's record are carried over as they are; the rest is decided again (OI-80).
