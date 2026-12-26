@@ -25,6 +25,9 @@ test-results/
 .DS_Store
 *.tsbuildinfo
 
+# Local state the earlier code left behind in a checkout
+.wrangler/
+
 # Agent and design tool artifacts (ADR-0018)
 .playwright-cli/
 .playwright-mcp/

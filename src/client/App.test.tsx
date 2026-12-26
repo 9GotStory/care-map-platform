@@ -44,7 +44,8 @@ describe('App', () => {
 
     renderApp(['/health']);
 
-    expect(await screen.findByText('connected')).toBeInTheDocument();
+    expect(await screen.findByText('เชื่อมต่อแล้ว')).toBeInTheDocument();
+    expect(screen.getByText('ปกติ')).toBeInTheDocument();
     expect(screen.getByText('local')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'สถานะระบบ' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'ตรวจอีกครั้ง' })).toBeInTheDocument();

@@ -9,3 +9,5 @@ Optional how-tos for a `Connected Project`. Nothing here is part of the `Base Te
 | [D1 backup and restore](./d1-backup.md)                  | You need to undo a bad change or keep a copy outside of D1 |
 
 After following a recipe, run `pnpm verify`.
+
+The examples use `items`, the template's sample table, which Care Map does not have. The Cloudflare Access recipe is not used (ADR-0049).

@@ -6,7 +6,7 @@ status: accepted
 
 **Amends ADR-0048. Answers OI-80.**
 
-**Step 1 carried out (2026-12-26, `9GotStory/care-map#353`):** the template is taken at `f6c5b6e`, and the earlier code is under the tag `before-rebuild`. The Product Owner accepted that ADR-0010, ADR-0030, ADR-0032, ADR-0035 and ADR-0043, which hold the legal basis, online-only use and the one district, stay in `docs/adr/` beside the records this one names. The template's own ADRs are in `docs/template/adr/`, because their numbers are also Care Map's.
+**Step 1 carried out (2026-12-26, `9GotStory/care-map#353`):** the template is taken at `f6c5b6e`, and the earlier code is under the tag `before-rebuild`. The Product Owner accepted that ADR-0010, ADR-0030, ADR-0032, ADR-0035 and ADR-0043, which hold the legal basis, online-only use and the one district, stay in `docs/adr/` beside the records this one names. The template's own ADRs are in `docs/template/adr/`, because their numbers are also Care Map's. The Product Owner also accepted that day that a System Administrator reads the Audit Log, marked **(proposed)** until then.
 
 ADR-0048 decided that everything built in this repository is removed and that Care Map starts again from the starter template, and left the plan of that rebuild open (OI-80). On 2026-12-26 the Product Owner said what was wrong with what had been built: it was cluttered, with code and features nobody used. The Product Owner asked for three things: follow the starter template, bring nothing that is not used, and draw the map with an existing library only. The questions that followed were answered the same day.
 

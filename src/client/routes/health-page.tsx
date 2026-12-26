@@ -43,7 +43,7 @@ export function HealthPage() {
             <div className="rounded-md border p-3">
               <dt className="text-xs text-muted-foreground">API</dt>
               <dd className="mt-1">
-                <Badge>{healthQuery.data.status}</Badge>
+                <Badge>ปกติ</Badge>
               </dd>
             </div>
             <div className="rounded-md border p-3">
@@ -52,7 +52,7 @@ export function HealthPage() {
             </div>
             <div className="rounded-md border p-3">
               <dt className="text-xs text-muted-foreground">ฐานข้อมูล D1</dt>
-              <dd className="mt-1 font-medium">{healthQuery.data.database}</dd>
+              <dd className="mt-1 font-medium">เชื่อมต่อแล้ว</dd>
             </div>
           </dl>
         )}

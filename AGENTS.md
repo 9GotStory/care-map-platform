@@ -26,7 +26,8 @@
 
 ## Hard Guardrails
 
-- **`Synthetic Data` only (`ADR-0018`, `ADR-0034`):** no real personal data, real identifier, real endpoint URL or secret in any file, test, fixture, commit, log or screenshot. No AI agent touches a record of a real person (`ADR-0026`, `ADR-0044`). This holds until the `Real-Data Gate`.
+- **`Synthetic Data` only (`ADR-0018`, `ADR-0034`):** no real personal data, real identifier, real endpoint URL or secret in any file, test, fixture, commit, log or screenshot, until the `Real-Data Gate`.
+- **No AI agent ever touches a record of a real person (`ADR-0026`, `ADR-0044`):** not before the `Real-Data Gate` and not after it.
 - **Never deploy, never act on a real Cloudflare resource (`ADR-0049`):** `cf` acts on the **remote** account by default, so every `cf` command that touches a resource carries `--local`. Never run `cf deploy` or `cf auth login`, and never set `ENABLE_CLOUDFLARE_DEPLOY` or push a `v*` tag. The two deployment workflows stay unchanged and switched off.
 - **Split Repository Contract (`ADR-0036`):** issues, specs and labels live in `9GotStory/care-map` (always `--repo 9GotStory/care-map`); code, branches and pull requests live here. Refer to an issue as `9GotStory/care-map#<n>`. See `docs/agents/issue-tracker.md`.
 - **PR Gate:** write the PR body to a file, then open the PR with `gh pr create --body-file <path>` in a command of its own. Claude Code runs the gate by its hook. **Codex CLI and Antigravity must run it first themselves:**

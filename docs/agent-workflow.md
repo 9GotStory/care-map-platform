@@ -53,4 +53,4 @@ Skills come from the host (template ADR-0003), never from this repository.
 
 - **On all three agents:** `grill-with-docs`, `grilling`, `domain-modeling`, `to-spec`, `to-tickets`, `triage`, `codebase-design`, `tdd`, `implement`, `diagnosing-bugs`, `code-review`, `pr`, `prototype`, `research`, `writing-for-agents`; `impeccable`, `frontend-design`, `web-design-guidelines`, `playwright-cli`; `gh`, `find-docs`.
 - **A skill is missing or switched off:** say so, never claim it ran, and do the same work by hand (questions instead of `grill-with-docs`, a Standards and Spec review instead of `code-review`). No gate is waived.
-- **Setting up a machine** is optional and by hand: the template's workflow document lists the sources and pinned versions.
+- **Setting up a machine** is optional and by hand: the template's [workflow document](https://github.com/9GotStory/react-cf-d1-starter-template/blob/f6c5b6e93a25136faf8510c4a7af3b255db2db89/docs/agent-workflow.md) lists the sources and pinned versions.

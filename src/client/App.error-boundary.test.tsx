@@ -52,7 +52,7 @@ describe('App when a page crashes', () => {
 
     await user.click(screen.getByRole('link', { name: 'สถานะระบบ' }));
 
-    expect(await screen.findByText('connected')).toBeInTheDocument();
+    expect(await screen.findByText('เชื่อมต่อแล้ว')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'หน้านี้มีปัญหา' })).not.toBeInTheDocument();
   });
 });

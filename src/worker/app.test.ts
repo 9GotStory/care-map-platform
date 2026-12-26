@@ -1,6 +1,7 @@
 import { apiErrorSchema } from '@shared/schemas/api-error';
 import { healthStatusSchema } from '@shared/schemas/health';
 import { env } from 'cloudflare:workers';
+import { HTTPException } from 'hono/http-exception';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { app } from './app';
 
@@ -61,6 +62,18 @@ describe('Worker API + D1 integration', () => {
       message: 'ติดต่อฐานข้อมูลไม่ได้',
     });
     expect(consoleError).toHaveBeenCalledWith(expect.any(String), error);
+  });
+
+  it('answers a request the framework refuses in Thai, whatever its own message says', async () => {
+    const error = new HTTPException(400, { message: 'Malformed JSON in request body' });
+
+    const response = await app.request('/api/health', {}, envFailingUnexpectedly(error));
+    expect(response.status).toBe(400);
+
+    expect(apiErrorSchema.parse(await response.json()).error).toEqual({
+      code: 'BAD_REQUEST',
+      message: 'คำขอไม่สำเร็จ',
+    });
   });
 
   it('logs unexpected errors without leaking details in the 500 response', async () => {

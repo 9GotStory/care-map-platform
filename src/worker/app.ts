@@ -15,7 +15,7 @@ baseApp.onError((err, c) => {
       {
         error: {
           code: err.status === 400 ? 'BAD_REQUEST' : 'HTTP_ERROR',
-          message: err.message || 'คำขอไม่สำเร็จ',
+          message: 'คำขอไม่สำเร็จ',
         },
       },
       err.status,
